@@ -33,7 +33,7 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 
 [API](infra/compose/coolify/api.yml)、[Web](infra/compose/coolify/web.yml)、[MySQL](infra/compose/coolify/mysql.yml) 和 [MinIO](infra/compose/coolify/minio.yml) 各自使用独立的 Coolify Compose 配置。部署需准备相应镜像、共享变量、`mes-app` 网络及模板中引用的挂载。
 
-## 开发规范
+## 文档索引
 
 | 要找的问题 | 文档 |
 | --- | --- |
