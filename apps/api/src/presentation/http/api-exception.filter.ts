@@ -1,0 +1,77 @@
+import {
+  type ArgumentsHost,
+  Catch,
+  type ExceptionFilter,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
+import { randomUUID } from 'node:crypto';
+import type { ServerResponse } from 'node:http';
+import { BusinessRuleError, type BusinessErrorKind } from '../../common/business-rule-error.js';
+import type { ApiRequest } from '../../common/http/request-context.middleware.js';
+import type { ApiErrorDto } from './api-error.dto.js';
+
+const businessStatus: Record<BusinessErrorKind, HttpStatus> = {
+  'invalid-input': HttpStatus.BAD_REQUEST,
+  'not-found': HttpStatus.NOT_FOUND,
+  conflict: HttpStatus.CONFLICT,
+};
+
+const httpErrors: Record<number, { code: string; message: string }> = {
+  [HttpStatus.BAD_REQUEST]: { code: 'VALIDATION_ERROR', message: '请求参数不符合要求' },
+  [HttpStatus.UNAUTHORIZED]: { code: 'UNAUTHORIZED', message: '访问凭据缺失或已失效' },
+  [HttpStatus.FORBIDDEN]: { code: 'FORBIDDEN', message: '无权执行此操作' },
+  [HttpStatus.NOT_FOUND]: { code: 'NOT_FOUND', message: '请求的资源不存在' },
+  [HttpStatus.PAYLOAD_TOO_LARGE]: { code: 'PAYLOAD_TOO_LARGE', message: '请求内容过大' },
+  [HttpStatus.INTERNAL_SERVER_ERROR]: {
+    code: 'INTERNAL_SERVER_ERROR',
+    message: '服务器内部错误，请稍后重试',
+  },
+};
+
+@Catch()
+export class ApiExceptionFilter implements ExceptionFilter {
+  constructor(private readonly adapterHost: HttpAdapterHost) {}
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const context = host.switchToHttp();
+    const request = context.getRequest<ApiRequest>();
+    const response = context.getResponse<ServerResponse>();
+    const { status, code, message } = describeError(exception);
+    const requestId = request.requestId ?? randomUUID();
+    const body: ApiErrorDto = {
+      status,
+      code,
+      message,
+      requestId,
+      timestamp: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().replace(/Z$/, '+08:00'),
+      path: (request.originalUrl ?? request.url ?? '/').split('?', 1)[0],
+    };
+
+    response.setHeader('x-request-id', requestId);
+    if (status === HttpStatus.UNAUTHORIZED) response.setHeader('www-authenticate', 'Bearer');
+    this.adapterHost.httpAdapter.reply(response, body, status);
+  }
+}
+
+function describeError(exception: unknown): Pick<ApiErrorDto, 'status' | 'code' | 'message'> {
+  if (exception instanceof BusinessRuleError) {
+    return { status: businessStatus[exception.kind], code: exception.code, message: exception.message };
+  }
+
+  let status = HttpStatus.INTERNAL_SERVER_ERROR;
+  if (exception instanceof HttpException) {
+    status = exception.getStatus();
+  } else if (typeof exception === 'object'
+    && exception !== null
+    && 'type' in exception
+    && exception.type === 'entity.too.large') {
+    status = HttpStatus.PAYLOAD_TOO_LARGE;
+  }
+
+  return {
+    status,
+    ...(httpErrors[status] ?? { code: HttpStatus[status] ?? 'HTTP_ERROR', message: '请求失败' }),
+  };
+}

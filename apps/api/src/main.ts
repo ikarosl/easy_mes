@@ -1,12 +1,13 @@
 import 'reflect-metadata';
 import { loadWorkspaceEnv, readPort } from '@mes/config';
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module.js';
+import { createApiApp } from './presentation/http/create-api-app.js';
+import { mountDevelopmentSwagger } from './presentation/http/openapi-document.js';
 
 loadWorkspaceEnv();
 const port = readPort('APP_PORT', 3000);
+const host = process.env.APP_HOST || '0.0.0.0';
 
-const app = await NestFactory.create(AppModule);
-app.setGlobalPrefix('api');
+const app = await createApiApp();
+mountDevelopmentSwagger(app);
 app.enableShutdownHooks();
-await app.listen(port, '0.0.0.0');
+await app.listen(port, host);

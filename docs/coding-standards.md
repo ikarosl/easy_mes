@@ -1,5 +1,6 @@
 # 编码约定
 
+- 在仓库根目录运行 `corepack pnpm format` 整理代码格式，运行 `corepack pnpm format:check` 检查格式。格式设置以 [Prettier 配置](../prettier.config.js)为准。
 - TypeScript 使用严格检查。外部输入以 `unknown` 接收并校验；公共接口写清参数和返回类型。用 `undefined` 表示未提供，用 `null` 表示明确为空。保留两者含义。
 - 代码里的名字怎么写？
   - Vue 组件名和 TypeScript 类型名用大驼峰命名，如 `ReceiptForm`。

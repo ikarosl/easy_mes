@@ -1,0 +1,17 @@
+# 操作审计数据库
+
+## `operation_log`
+
+每行记录一次已成功的业务操作，由[共用审计写入器](../transactional-audit-writer.ts)在业务事务中追加。供应商创建使用 `supplier.create`，编辑使用 `supplier.update`。变更前后的快照供事后追溯。供应商快照保存当时的 `id`、`supplierName`、`version`、`createdAt` 和 `updatedAt`，日期时间带 `+08:00` 偏移。供应商操作的人员 ID 来自已验证的令牌主体。
+
+| 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | 否 | 自增 | 审计记录 ID |
+| `actor_id` | `BIGINT UNSIGNED` | 否 | 由写入器提供 | 执行操作的人员 ID |
+| `action` | `VARCHAR(64)` | 否 | 由写入器提供 | 操作编码 |
+| `target_id` | `BIGINT UNSIGNED` | 否 | 由写入器提供 | 此操作涉及的业务记录 ID |
+| `before_data` | `JSON` | 是 | `NULL` | 变更前的业务记录快照，创建时为空 |
+| `after_data` | `JSON` | 否 | 由写入器提供 | 变更后的业务记录快照 |
+| `created_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)` | 审计记录写入时的北京时间 |
+
+`id` 是主键。`idx_operation_log_target_action` 支持按业务记录 ID 和操作编码查找。操作编码决定目标记录所属的业务。供应商操作的 `target_id` 对应[采购供应商 ID](../../../modules/procurement/docs/database.md#procurement_supplier)。审计表通过保存当时的目标 ID 和快照独立保留历史，因此这些 ID 无外键。

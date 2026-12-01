@@ -8,6 +8,14 @@
 - 允许匿名访问的接口标记 `@Public()`。其他业务接口由后端逐个检查权限，写入时再次核对当前状态和可操作范围。Access Token 只放内存，Refresh Token 只通过 HttpOnly Cookie 传递。
 - 使用 OpenAPI 生成前端类型或请求方法时，生成结果须与接口的分页、空值和实际响应一致。Swagger 声明只放在 HTTP 层，DTO 负责运行时校验。同一个字段只在一处手工定义。
 
+## 怎样查看接口和生成前端请求函数？
+
+开发时可在根目录的 `.env` 中设置 `API_SWAGGER_ENABLED=true`，重启 API 后打开 [Swagger 文档](http://127.0.0.1:3000/api/docs) 或 [OpenAPI JSON](http://127.0.0.1:3000/api/docs-json)。链接使用默认端口。生产环境关闭这两个入口。
+
+后端导出一份 OpenAPI 文档。Orval 按接口标签（`tags`）分文件，用每个操作的 `operationId` 命名请求函数。例如，供应商页面调用 `listSuppliers` 查询列表、`updateSupplier` 改名。页面负责处理重名、版本冲突等业务结果。
+
+接口变更后，在仓库根目录运行 `corepack pnpm openapi:generate` 更新[管理端请求函数和类型](../apps/admin-web/src/api/generated/)，再运行 `corepack pnpm typecheck` 检查调用。生成时无需启动服务或连接数据库。
+
 ## 列表与错误
 
 分页请求使用 `page`（从 1 开始）和 `pageSize`（默认 10，范围 1 至 100）。响应包含 `items`、`total`、`page`、`pageSize`。先筛选，再排序，最后分页。其他排序字段的值都相同时，按唯一 ID 排序。页码超出范围时返回空列表并保留请求页码。大列表在服务端分页；选项较少时，接口要说明返回了全部选项，还是只返回了部分搜索结果。单次搜索未出现某项，不足以判定它已停用。

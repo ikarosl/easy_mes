@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+.pnpm-store/
+temp/
+pnpm-lock.yaml
+*.log
+
+# 设计文档和 Markdown 内容由人工维护。
+docs/
+**/*.md

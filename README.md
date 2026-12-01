@@ -1,6 +1,6 @@
 # Easy MES
 
-轻量 MES 项目使用 pnpm 工作区。NestJS 提供 API，Vue 管理端显示 API 是否可用。`packages/config` 负责读取环境变量，数据库包见 [packages/database](packages/database/README.md)。
+轻量 MES 项目使用 pnpm 工作区。NestJS 提供 API，Vue 管理端显示服务状态。`packages/config` 负责读取环境变量，数据库包见 [packages/database](packages/database/README.md)。
 
 ## 本地启动
 
@@ -37,10 +37,11 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 
 | 要找的问题 | 文档 |
 | --- | --- |
+| 供应商怎么查询、新增和改名？ | [采购模块](apps/api/src/modules/procurement/README.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |
 | 类型、命名、依赖和日志怎么写？ | [编码约定](docs/coding-standards.md) |
-| 请求校验、权限、分页和重复提交怎么处理？ | [业务 HTTP 接口](docs/api-conventions.md) |
+| 接口、权限和分页有什么约定，前端请求函数怎么更新？ | [业务 HTTP 接口](docs/api-conventions.md) |
 | 业务表怎么设计，数据库怎么升级？ | [数据库设计与升级](docs/database-conventions.md) |
 | 标签切换、编辑草稿和错误提示有什么要求？ | [管理端页面与交互](apps/admin-web/docs/architecture.md) |
 | 哪些检查日常做，什么时候补回归测试？ | [验证与测试](docs/testing-strategy.md) |

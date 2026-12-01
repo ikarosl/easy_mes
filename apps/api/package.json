@@ -12,17 +12,25 @@
     "build": "corepack pnpm --workspace-root exec turbo run build:run --filter=@mes/api",
     "build:run": "tsc -p tsconfig.json",
     "typecheck": "corepack pnpm --workspace-root exec turbo run typecheck:run --filter=@mes/api",
-    "typecheck:run": "tsc -p tsconfig.json --noEmit"
+    "typecheck:run": "tsc -p tsconfig.json --noEmit",
+    "openapi:export": "node dist/openapi/export-openapi.js"
   },
   "dependencies": {
     "@mes/config": "workspace:*",
+    "@mes/database": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
+    "@nestjs/swagger": "catalog:",
+    "class-transformer": "catalog:",
+    "class-validator": "catalog:",
+    "jsonwebtoken": "catalog:",
+    "mysql2": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:"
   },
   "devDependencies": {
+    "@types/jsonwebtoken": "catalog:",
     "@types/node": "catalog:",
     "tsc-watch": "catalog:",
     "typescript": "catalog:"

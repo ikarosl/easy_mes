@@ -10,10 +10,13 @@
   },
   "scripts": {
     "dev": "turbo watch dev:serve",
+    "openapi:generate": "node scripts/generate-openapi.mjs",
     "dev:api": "turbo watch dev:serve --filter=@mes/api",
     "dev:admin": "turbo watch dev:serve --filter=@mes/admin-web",
     "build": "turbo run build:run",
-    "typecheck": "turbo run typecheck:run"
+    "typecheck": "turbo run typecheck:run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "pnpm": {
     "overrides": {
@@ -22,10 +25,13 @@
       "nanoid": "https://github.com/ai/nanoid/archive/refs/tags/3.3.18.tar.gz",
       "follow-redirects": "^1.16.2",
       "proxy-addr": "^2.0.8",
-      "source-map-js": "^1.2.2"
+      "source-map-js": "^1.2.2",
+      "orval@8.51.0>@scalar/openapi-parser": "0.29.15"
     }
   },
   "devDependencies": {
+    "orval": "8.51.0",
+    "prettier": "3.8.3",
     "turbo": "^2.10.5"
   }
 }

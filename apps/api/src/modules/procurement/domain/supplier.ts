@@ -1,0 +1,29 @@
+import { BusinessRuleError } from '../../../common/business-rule-error.js';
+
+export const supplierNameMaxLength = 100;
+export const supplierVersionMax = 4294967295;
+export const supplierErrorCodes = {
+  nameTaken: 'SUPPLIER_NAME_TAKEN',
+  notFound: 'SUPPLIER_NOT_FOUND',
+  concurrentModification: 'CONCURRENT_MODIFICATION',
+} as const;
+
+export interface Supplier {
+  id: string;
+  supplierName: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function normalizeSupplierName(supplierName: string): string {
+  const normalized = supplierName.trim();
+  if (!normalized || [...normalized].length > supplierNameMaxLength) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      `供应商名称不能为空且最多允许 ${supplierNameMaxLength} 个字符`,
+    );
+  }
+  return normalized;
+}

@@ -1,3 +1,41 @@
 # @mes/database
 
-这个包负责数据库连接、事务和迁移。目前只有包声明，见 [package.json](package.json)。
+这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[采购](../../apps/api/src/modules/procurement/docs/database.md)和[操作审计](../../apps/api/src/common/audit/docs/database.md)。
+
+## 怎样连接数据库？
+
+连接从仓库根目录的 `.env` 和进程环境读取 `DB_HOST`、`DB_NAME`、`DB_USER` 和 `DB_PASSWORD`。`DB_PORT` 默认为 3306，`DB_CONNECTION_LIMIT` 默认为 10。进程环境优先。MySQL 服务默认时区设置为 `+08:00`，连接会话与驱动也使用 `+08:00`。驱动按字符串返回日期时间与大整数，调用方可以在输出时间时保留北京时间偏移。
+
+通过 TCP 连接使用默认密码认证的 MySQL 8.4 时，需要配好 TLS 或固定服务端公钥，首次连接及认证缓存失效后才能完成认证。使用 TLS 时，将 `DB_TLS_CA_FILE` 设为受信任的 CA 证书路径，连接会校验证书及 `DB_HOST`。在隔离开发环境中使用无 TLS 连接时，将 `DB_SERVER_PUBLIC_KEY_FILE` 设为通过可信渠道取得的 MySQL RSA 公钥文件路径。RSA 公钥保护认证阶段的口令交换。环境变量可使用绝对路径或相对于仓库根目录的路径。
+
+基础设施代码通过 `getPool()` 进行单条查询。需要同一事务完成的操作通过 `withTransaction(work)` 使用回调接收的连接。应用关闭时调用 `closePool()` 释放连接池。
+
+## 怎样执行迁移和降级？
+
+在启动新版 API 前执行迁移。首次迁移使用空库，升级已有库时先按[数据库约定](../../docs/database-conventions.md#文档与迁移)准备备份并暂停 API 与其他写入进程。在仓库根目录构建后执行。
+
+```powershell
+corepack pnpm build
+corepack pnpm --filter @mes/database db:migrate up
+```
+
+`up` 按文件编号应用待执行的迁移。已应用的迁移会跳过。经授权可对目标库执行 `corepack pnpm --filter @mes/database db:migrate down`，每次撤回最新的一条迁移。撤回初始建表时会锁定目标表并检查是否有记录，表中已有记录时会终止。已开始写入业务数据的环境需要选择保留数据的升级或恢复方案。
+
+迁移文件放在 [migrations](migrations/)，按 `0001_<描述>.up.sql` 和 `0001_<描述>.down.sql` 成对追加。每个文件执行一条 SQL。降级须通过迁移命令，涉及数据的变更需要明确无损撤回的方法。无法无损撤回时，在 down 文件首行使用 `-- irreversible` 让命令在登记前拒绝执行，SQL 正文使用 `SIGNAL` 明确拒绝。业务表的完整设计由所属模块维护。
+
+## 中断后怎样恢复？
+
+同一目标库的迁移进程通过 MySQL 会话锁串行执行。运行器检查已登记的文件名、编号、两份 SQL 的 SHA-256 校验和，并校验初始建表的存在状态。迁移会先登记 `applying` 或 `reverting`，等 MySQL 完成 DDL 后再登记 `applied` 或 `reverted`。降级之后仍保留文件校验和。
+
+连接中断后保持停写并核对目标库及备份。初始建表与空表降级可按原方向重试，运行器用目标表是否存在判断是否需要重跑 SQL。其他迁移留在中间状态时，先核对 SQL、实际库结构和迁移前备份，确定恢复来源后再执行。文件校验失败或迁移登记与目标库不符时也按此流程处理。参见[验证与测试](../../docs/testing-strategy.md#数据库迁移)。
+
+### `_schema_migrations`
+
+迁移程序独占写入。每行保存一对迁移文件的校验和和当前执行状态。字段均为必填，登记表不引用业务表。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `name` | `VARCHAR(80)` | 文件编号和描述组成的标识，使用二进制比较的 ASCII 主键 |
+| `checksum` | `CHAR(64)` | up 和 down 内容之间用零字节分隔后计算的 SHA-256 十六进制值 |
+| `state` | `ENUM` | `applying`、`applied`、`reverting`、`reverted` |
+| `updated_at` | `DATETIME(3)` | 状态最后更新时间，默认当前时刻，由数据库在状态更新时刷新 |
