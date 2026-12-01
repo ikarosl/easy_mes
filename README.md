@@ -43,6 +43,6 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 类型、命名、依赖和日志怎么写？ | [编码约定](docs/coding-standards.md) |
 | 接口、权限和分页有什么约定，前端请求函数怎么更新？ | [业务 HTTP 接口](docs/api-conventions.md) |
 | 业务表怎么设计，数据库怎么升级？ | [数据库设计与升级](docs/database-conventions.md) |
-| 标签切换、编辑草稿和错误提示有什么要求？ | [管理端页面与交互](apps/admin-web/docs/architecture.md) |
+| 管理端怎么切换标签、保留草稿、处理错误和连接扫码枪、打印机？ | [管理端页面与交互](apps/admin-web/docs/architecture.md) |
 | 哪些检查日常做，什么时候补回归测试？ | [验证与测试](docs/testing-strategy.md) |
 | 接手任务时先读什么，文档怎么维护？ | [开发约定](AGENTS.md) |

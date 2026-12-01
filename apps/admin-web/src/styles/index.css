@@ -1,0 +1,213 @@
+:root {
+  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', Arial, sans-serif;
+  color: #1f2937;
+  background: #f5f7fa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.shell {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.sidebar {
+  display: flex;
+  flex: 0 0 220px;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--el-bg-color);
+  border-right: 1px solid var(--el-border-color-lighter);
+}
+
+.brand {
+  display: flex;
+  flex: 0 0 60px;
+  align-items: center;
+  padding: 0 20px;
+  color: var(--el-color-primary);
+  font-weight: 700;
+}
+
+.sidebar .el-menu {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 0;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  flex: 0 0 60px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 20px;
+  background: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.topbar-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.sidebar-toggle.el-button {
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
+}
+
+.sidebar-toggle.el-button:focus-visible,
+.tab :is(a, button):focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.tabs {
+  display: flex;
+  flex: 0 0 42px;
+  gap: 4px;
+  padding: 6px 16px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  white-space: nowrap;
+}
+
+.tab.active {
+  color: var(--el-color-primary);
+  background: var(--el-bg-color-page);
+}
+
+.tab a {
+  padding: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tab a:hover {
+  color: var(--el-color-primary);
+}
+
+.tab button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tab button:enabled:hover {
+  background: var(--el-fill-color);
+  color: var(--el-text-color-primary);
+}
+
+.tab button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  isolation: isolate;
+  padding: 20px;
+}
+
+.route-dialog-overlay.el-overlay,
+.content > .el-overlay.is-message-box {
+  position: fixed;
+  inset: var(--route-overlay-top, 0px) auto auto var(--route-overlay-left, 0px);
+  width: var(--route-overlay-width, 100%);
+  height: var(--route-overlay-height, 100%);
+}
+
+.route-dialog-overlay > .el-overlay-dialog,
+.content > .el-overlay.is-message-box > .el-overlay-message-box {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.content > .el-overlay.is-message-box > .el-overlay-message-box {
+  padding: 0 16px;
+}
+
+.content > .el-overlay.is-message-box > .el-overlay-message-box::after {
+  content: none;
+}
+
+.route-dialog-overlay > .el-overlay-dialog > .el-dialog,
+.content > .el-overlay.is-message-box > .el-overlay-message-box > .el-message-box {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 90%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.route-dialog-overlay .el-dialog > .el-dialog__header,
+.route-dialog-overlay .el-dialog > .el-dialog__footer,
+.content > .el-overlay.is-message-box .el-message-box > .el-message-box__header,
+.content > .el-overlay.is-message-box .el-message-box > .el-message-box__btns {
+  flex-shrink: 0;
+}
+
+.route-dialog-overlay .el-dialog > .el-dialog__body,
+.content > .el-overlay.is-message-box .el-message-box > .el-message-box__content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}

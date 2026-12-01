@@ -12,6 +12,8 @@
     "typecheck:run": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@element-plus/icons-vue": "catalog:",
+    "element-plus": "catalog:",
     "pinia": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:"
