@@ -1,6 +1,6 @@
 # 管理端页面与交互
 
-管理端采用 Vue Router、Pinia 和 KeepAlive。当前首页显示 API 状态。以下约定用于后续接入业务页面。
+管理端使用 Vue Router 管理路由、Pinia 共享状态、KeepAlive 缓存页面。
 
 ## 页面、草稿和权限
 
