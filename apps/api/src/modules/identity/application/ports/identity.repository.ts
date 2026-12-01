@@ -2,20 +2,100 @@ import type {
   IdentityPrincipal,
   IdentitySession,
   IdentitySessionKey,
+  IdentityUserStatus,
 } from '../../domain/identity.js';
+
+export interface IdentityUserListFilter {
+  keyword?: string;
+  username?: string;
+  displayName?: string;
+  roleId?: string;
+  status?: IdentityUserStatus;
+  page: number;
+  pageSize: number;
+}
+
+export interface IdentityRoleOption {
+  id: string;
+  name: string;
+}
+
+export interface IdentityUserNames {
+  username: string;
+  displayName: string;
+}
+
+export interface IdentityUserListItem extends IdentityUserNames {
+  id: string;
+  enabled: boolean;
+  roles: IdentityRoleOption[];
+  lastLoginAt: string | null;
+}
+
+export interface IdentityUserPage {
+  items: IdentityUserListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
 
 export interface UserCredential {
   userId: string;
   passwordHash: string;
 }
 
-export type UserManagementCommand =
-  | { kind: 'resetPassword'; passwordHash: string }
-  | { kind: 'disableUser' };
+export interface IdentityUserRegistration extends IdentityUserNames {
+  enabled: boolean;
+  roleIds: string[];
+  passwordHash: string;
+}
 
-export type UserManagementResult = 'updated' | 'session-revoked' | 'forbidden' | 'not-found';
+export interface IdentityUserUpdate extends IdentityUserNames {
+  expectedUsername: string;
+  expectedDisplayName: string;
+}
+
+export interface IdentityRoleAssignment {
+  roleIds: string[];
+  expectedRoleIds: string[];
+}
+
+export interface IdentityUserPasswordReset {
+  userId: string;
+  passwordHash: string;
+}
+
+export type UserManagementCommand =
+  | ({ kind: 'updateUser' } & IdentityUserUpdate)
+  | ({ kind: 'assignRoles' } & IdentityRoleAssignment)
+  | { kind: 'enableUser' | 'disableUser' };
+
+export type UserManagementFailure =
+  | 'session-revoked'
+  | 'forbidden'
+  | 'not-found'
+  | 'username-exists'
+  | 'role-not-found'
+  | 'concurrent-modification'
+  | 'self-disable-not-allowed';
+
+export type UserManagementResult = 'updated' | UserManagementFailure;
 
 export abstract class IdentityRepository {
+  abstract listUsers(filter: IdentityUserListFilter): Promise<IdentityUserPage>;
+
+  abstract listRoles(assignmentPermissions?: readonly string[]): Promise<IdentityRoleOption[]>;
+
+  abstract createUser(
+    session: IdentitySessionKey,
+    registration: IdentityUserRegistration,
+  ): Promise<{ id: string } | UserManagementFailure>;
+
+  abstract resetUserPasswords(
+    session: IdentitySessionKey,
+    resets: readonly IdentityUserPasswordReset[],
+  ): Promise<UserManagementResult>;
+
   abstract findLoginCredential(username: string): Promise<UserCredential | undefined>;
 
   abstract findSessionCredential(session: IdentitySessionKey): Promise<UserCredential | undefined>;

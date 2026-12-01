@@ -1,19 +1,32 @@
 # Easy MES
 
-轻量 MES 项目使用 pnpm 工作区。NestJS 提供 API，Vue 管理端显示服务状态。`packages/config` 负责读取环境变量，数据库包见 [packages/database](packages/database/README.md)。
+轻量 MES 项目使用 pnpm 工作区。NestJS 提供 API，Vue 提供管理端界面。`packages/config` 负责读取环境变量，数据库包见 [packages/database](packages/database/README.md)。
 
 ## 本地启动
 
-使用 Node.js 22.18 或更高版本。在仓库根目录运行。
+使用 Node.js 22.18 或更高版本，在仓库根目录安装依赖。
 
 ```powershell
 corepack pnpm install --frozen-lockfile
+```
+
+首次使用时先配置根目录的 `.env`。使用本机容器，按[本机开发容器](#怎样启动本机开发容器)初始化；连接自己准备的 MySQL，按[数据库初始化](#怎样初始化数据库)准备表和管理员账号。随后启动 API 与管理端。
+
+```powershell
 corepack pnpm dev
 ```
 
 管理端地址为 [http://127.0.0.1:5173](http://127.0.0.1:5173)。API 默认监听 3000，提供 `GET /api/health/live` 和 `GET /api/health/ready`。管理端开发服务器将 `/api` 转发到 API。前者检查 API 进程是否在运行，后者检查 HTTP 服务是否可以接收请求。
 
-需要调整端口时，可将 [.env.example](.env.example) 复制为根目录 `.env`，设置 `APP_PORT` 和 `WEB_PORT`。也可在启动进程中设置环境变量覆盖文件配置。可分别运行 `corepack pnpm dev:api` 和 `corepack pnpm dev:admin` 启动 API 与管理端。
+API 和管理端的端口可在 `.env` 中通过 `APP_PORT` 和 `WEB_PORT` 调整。也可在启动进程中设置环境变量覆盖文件配置。可分别运行 `corepack pnpm dev:api` 和 `corepack pnpm dev:admin` 启动 API 与管理端。
+
+## 怎样启动本机开发容器？
+
+安装 Docker 并启动 Docker 引擎。将 [.env.example](.env.example) 复制为根目录的 `.env`，填好 MySQL、MinIO 和初始管理员凭据以及 `JWT_SECRET`。使用已有 `.env` 时，先确认 `DB_HOST=127.0.0.1`，`DB_PORT` 是本机 MySQL 容器映射的端口。将 `S3_ENDPOINT` 留空，或设为 `http://127.0.0.1:<MINIO_API_PORT>`，让建桶命令也连接本机。进程环境变量会覆盖文件中的同名设置。将本机使用的 MinIO AIStor 许可放在 `infra/compose/secrets/minio.license`。
+
+在仓库根目录运行 `corepack pnpm infra:init`。它启动 MySQL 和 MinIO、创建存储桶，再执行数据库迁移并初始化管理员。只启动基础设施和准备存储桶可用 `corepack pnpm infra:up`。重复初始化会保留已有数据和管理员密码。
+
+数据库客户端连接 `127.0.0.1`，端口、库名和账号取自 `.env` 的 `DB_PORT`、`DB_NAME`、`DB_USER`。开发容器使用独立数据卷。四个部署服务的配置见[镜像与 Coolify](#镜像与-coolify)。
 
 ## 怎样初始化数据库？
 
@@ -41,7 +54,8 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 
 | 要找的问题 | 文档 |
 | --- | --- |
-| 怎样初始化管理员、登录和管理会话？ | [身份与权限](apps/api/src/modules/identity/README.md) |
+| 管理端如何保存登录、刷新令牌和退出？ | [登录客户端](packages/auth-client/README.md) |
+| 怎样初始化管理员、登录和管理用户？ | [身份与权限](apps/api/src/modules/identity/README.md) |
 | 供应商怎么查询、新增和改名？ | [采购模块](apps/api/src/modules/procurement/README.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |

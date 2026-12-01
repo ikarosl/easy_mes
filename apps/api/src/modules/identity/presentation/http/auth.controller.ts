@@ -106,7 +106,8 @@ export class AuthController {
   @ApiOperation({
     operationId: 'logout',
     summary: '退出当前会话',
-    description: '刷新凭据已轮换时，可以同时提供同一会话有效的访问令牌。当前会话已结束时返回 204。',
+    description:
+      '刷新凭据已轮换时，可以同时提供同一会话有效的访问令牌。当前会话已结束时返回 204。访问令牌与 Cookie 属于不同会话时返回 401 并保留 Cookie。',
   })
   @ApiUnauthorizedResponse({
     type: ApiErrorDto,
@@ -125,7 +126,9 @@ export class AuthController {
     if (refreshToken) {
       await this.identityService.logout(
         refreshToken,
-        readBearerToken(request.headers.authorization),
+        request.headers.authorization === undefined
+          ? undefined
+          : (readBearerToken(request.headers.authorization) ?? null),
       );
     }
     this.refreshCookie.clear(response);

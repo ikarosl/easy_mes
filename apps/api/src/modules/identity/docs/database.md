@@ -13,6 +13,7 @@
 | `display_name` | `VARCHAR(64)` | 必填 | 界面显示的姓名，允许重名 |
 | `password_hash` | `VARCHAR(255)` | 必填 | 密码哈希，包含校验密码所需的算法参数 |
 | `enabled` | `TINYINT UNSIGNED` | 非空，默认 `1` | `1` 启用，`0` 停用。仅启用的账号允许登录 |
+| `last_login_at` | `DATETIME(3)` | 可空，默认 `NULL` | 最近一次验证密码并成功登录的时间。没有记录时留空。刷新会话不更新此字段 |
 | `mobile` | `VARCHAR(32)` | 可空，默认 `NULL` | 预留手机号 |
 | `email` | `VARCHAR(128)` | 可空，默认 `NULL` | 预留邮箱 |
 

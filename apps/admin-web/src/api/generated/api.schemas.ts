@@ -24,6 +24,162 @@ export interface ApiErrorDto {
   path: string;
 }
 
+export interface LoginDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  username: string;
+  /**
+   * @minLength 1
+   * @maxLength 128
+   */
+  password: string;
+}
+
+export interface IdentityUserDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  username: string;
+  displayName: string;
+  permissions: string[];
+}
+
+export interface AuthSessionDto {
+  accessToken: string;
+  user: IdentityUserDto;
+}
+
+export interface ChangePasswordDto {
+  /**
+   * @minLength 6
+   * @maxLength 128
+   */
+  newPassword: string;
+  /**
+   * @minLength 1
+   * @maxLength 128
+   */
+  currentPassword: string;
+}
+
+export interface IdentityRoleOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  name: string;
+}
+
+export interface IdentityUserListItemDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  username: string;
+  displayName: string;
+  enabled: boolean;
+  roles: IdentityRoleOptionDto[];
+  /** @nullable */
+  lastLoginAt: string | null;
+}
+
+export interface IdentityUserPageDto {
+  items: IdentityUserListItemDto[];
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+}
+
+export interface CreateIdentityUserDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  username: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  displayName: string;
+  /**
+   * @minLength 6
+   * @maxLength 128
+   */
+  password: string;
+  enabled: boolean;
+  /**
+   * @maxItems 50
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  roleIds: string[];
+}
+
+export interface IdentityUserCreatedDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+}
+
+export interface UpdateIdentityUserDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  username: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  displayName: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  expectedUsername: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  expectedDisplayName: string;
+}
+
+export interface AssignIdentityUserRolesDto {
+  /**
+   * @maxItems 50
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  roleIds: string[];
+  /** @items.pattern ^[1-9][0-9]{0,19}$ */
+  expectedRoleIds: string[];
+}
+
+export interface BatchResetIdentityUserPasswordsDto {
+  /**
+   * @minLength 6
+   * @maxLength 128
+   */
+  newPassword: string;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  userIds: string[];
+}
+
+export interface NewPasswordDto {
+  /**
+   * @minLength 6
+   * @maxLength 128
+   */
+  newPassword: string;
+}
+
 export interface SupplierItemDto {
   /**
    * @minLength 1
@@ -77,6 +233,36 @@ export interface UpdateSupplierDto {
    */
   version: number;
 }
+
+export type ListIdentityUsersParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 64 */
+  keyword?: string;
+  /** @maxLength 64 */
+  username?: string;
+  /** @maxLength 64 */
+  displayName?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  roleId?: string;
+  status?: ListIdentityUsersStatus;
+};
+
+export type ListIdentityUsersStatus =
+  (typeof ListIdentityUsersStatus)[keyof typeof ListIdentityUsersStatus];
+
+export const ListIdentityUsersStatus = {
+  enabled: 'enabled',
+  disabled: 'disabled',
+} as const;
 
 export type ListSuppliersParams = {
   /**

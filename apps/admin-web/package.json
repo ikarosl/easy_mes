@@ -12,7 +12,9 @@
     "typecheck:run": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@mes/auth-client": "workspace:*",
     "@element-plus/icons-vue": "catalog:",
+    "axios": "catalog:",
     "element-plus": "catalog:",
     "pinia": "catalog:",
     "vue": "catalog:",

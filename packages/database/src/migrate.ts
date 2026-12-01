@@ -37,6 +37,8 @@ const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
   [identityMigration, identityTables],
 ]);
 
+const migrationsKeepingInitialTables = new Set(['0004_identity_users_view', '0005_identity_user_management']);
+
 class MigrationError extends Error {}
 
 async function readMigrations(): Promise<Migration[]> {
@@ -129,7 +131,9 @@ async function readHistory(
   }
 
   // Subsequent migrations can legitimately rename or remove bootstrap tables.
-  const hasLaterSchemaChanges = records.some(({ name, state }) => !initialTables.has(name) && state !== 'reverted');
+  const hasLaterSchemaChanges = records.some(
+    ({ name, state }) => state !== 'reverted' && !initialTables.has(name) && !migrationsKeepingInitialTables.has(name),
+  );
   if (!hasLaterSchemaChanges) {
     for (const [index, migration] of migrations.entries()) {
       const { tableNames } = migration;

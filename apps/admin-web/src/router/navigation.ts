@@ -1,4 +1,5 @@
-import type { Router } from 'vue-router';
+import type { RouteMeta, Router } from 'vue-router';
+import { useAuthStore } from '../stores/auth';
 import type { ViewTab } from '../stores/tabs';
 
 interface NavigationItem {
@@ -18,10 +19,18 @@ interface Navigation {
   groups: NavigationGroup[];
 }
 
+export function canOpenPage(meta: RouteMeta): boolean {
+  const auth = useAuthStore();
+  return (
+    auth.status === 'authenticated' && (!meta.permission || auth.hasPermission(meta.permission))
+  );
+}
+
 export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): Navigation {
   function resolveItem(name: string): NavigationItem | undefined {
     if (!router.hasRoute(name)) return;
     const target = router.resolve({ name });
+    if (!canOpenPage(target.meta)) return;
     const tab = tabs.find((tab) => tab.name === name);
     return {
       path: target.path,
@@ -30,9 +39,11 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
     };
   }
 
+  const groups: NavigationGroup[] = [];
+  const users = resolveItem('system-users');
+  if (users) groups.push({ key: 'system', title: '系统管理', items: [users] });
   const suppliers = resolveItem('procurement-suppliers');
-  return {
-    home: resolveItem('home'),
-    groups: suppliers ? [{ key: 'procurement', title: '采购管理', items: [suppliers] }] : [],
-  };
+  if (suppliers) groups.push({ key: 'procurement', title: '采购管理', items: [suppliers] });
+
+  return { home: resolveItem('home'), groups };
 }

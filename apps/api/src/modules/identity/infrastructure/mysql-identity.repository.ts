@@ -1,20 +1,26 @@
 import { timingSafeEqual } from 'node:crypto';
 import { getPool, withTransaction } from '@mes/database';
 import { Injectable } from '@nestjs/common';
-import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import {
   IdentityRepository,
   type UserCredential,
-  type UserManagementCommand,
-  type UserManagementResult,
 } from '../application/ports/identity.repository.js';
+import type { IdentityPrincipal, IdentitySession, IdentitySessionKey } from '../domain/identity.js';
 import {
-  identityPermissions,
-  type IdentityPrincipal,
-  type IdentitySession,
-  type IdentitySessionKey,
-} from '../domain/identity.js';
+  type IdentitySessionRow,
+  type IdentityUserRow,
+  lockSession,
+  lockUser,
+  readPermissions,
+  writePassword,
+} from './mysql-identity-storage.js';
+import {
+  createIdentityUser,
+  manageIdentityUser,
+  resetIdentityUserPasswords,
+} from './mysql-identity-user-management.js';
+import { listIdentityRoles, listIdentityUsers } from './mysql-identity-user-queries.js';
 
 interface IdRow extends RowDataPacket {
   id: string;
@@ -25,23 +31,8 @@ interface UserCredentialRow extends RowDataPacket {
   password_hash: string;
 }
 
-interface UserRow extends UserCredentialRow {
-  username: string;
-  display_name: string;
-  enabled: number;
-}
-
 interface SessionOwnerRow extends RowDataPacket {
   user_id: string;
-}
-
-interface SessionRow extends RowDataPacket {
-  refresh_token_hash: Buffer;
-  expires_at: string;
-}
-
-interface PermissionRow extends RowDataPacket {
-  permission_code: string;
 }
 
 interface PrincipalRow extends RowDataPacket {
@@ -49,8 +40,6 @@ interface PrincipalRow extends RowDataPacket {
   display_name: string;
   permission_code: string | null;
 }
-
-type PasswordAction = 'identity.user.change_password' | 'identity.user.reset_password';
 
 const currentUserSession = `FROM identity_session AS s
   JOIN identity_user AS u ON u.id = s.user_id`;
@@ -61,6 +50,12 @@ const currentSessionConditions = `WHERE s.id = CAST(? AS UNSIGNED)
 
 @Injectable()
 export class MysqlIdentityRepository extends IdentityRepository {
+  listUsers = listIdentityUsers;
+  listRoles = listIdentityRoles;
+  createUser = createIdentityUser;
+  manageUser = manageIdentityUser;
+  resetUserPasswords = resetIdentityUserPasswords;
+
   async findLoginCredential(username: string): Promise<UserCredential | undefined> {
     const [[row]] = await getPool().execute<UserCredentialRow[]>(
       'SELECT id, password_hash FROM identity_user WHERE username = ? AND enabled = 1',
@@ -93,6 +88,10 @@ export class MysqlIdentityRepository extends IdentityRepository {
         `INSERT INTO identity_session (user_id, refresh_token_hash, expires_at)
          VALUES (CAST(? AS UNSIGNED), ?, ?)`,
         [credential.userId, Buffer.from(refreshDigest), expiresAt],
+      );
+      await connection.execute(
+        'UPDATE identity_user SET last_login_at = CURRENT_TIMESTAMP(3) WHERE id = CAST(? AS UNSIGNED)',
+        [credential.userId],
       );
       const [[session]] = await connection.execute<IdRow[]>(
         'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
@@ -190,84 +189,15 @@ export class MysqlIdentityRepository extends IdentityRepository {
       return true;
     });
   }
-
-  manageUser(
-    session: IdentitySessionKey,
-    targetId: string,
-    command: UserManagementCommand,
-  ): Promise<UserManagementResult> {
-    return withTransaction(async (connection) => {
-      // Use a consistent order when operations involve two users.
-      const [firstId, secondId] = [session.userId, targetId].sort();
-      const first = await lockUser(connection, firstId);
-      const second = firstId === secondId ? first : await lockUser(connection, secondId);
-      const actorFirst = firstId === session.userId;
-      const actor = actorFirst ? first : second;
-      const target = actorFirst ? second : first;
-
-      if (!actor || actor.enabled !== 1 || !(await lockSession(connection, session))) {
-        return 'session-revoked';
-      }
-      const permissions = await readPermissions(connection, session.userId);
-      if (!permissions.includes(identityPermissions[command.kind])) return 'forbidden';
-      if (!target) return 'not-found';
-
-      if (command.kind === 'resetPassword') {
-        await writePassword(
-          connection,
-          target,
-          session.userId,
-          command.passwordHash,
-          'identity.user.reset_password',
-        );
-      } else if (target.enabled === 1) {
-        await connection.execute(
-          'UPDATE identity_user SET enabled = 0 WHERE id = CAST(? AS UNSIGNED)',
-          [targetId],
-        );
-        const sessionsRevoked = await revokeUserSessions(connection, targetId);
-        const before = userAuditSnapshot(target);
-        await writeTransactionalAudit(connection, {
-          actorId: session.userId,
-          action: 'identity.user.disable',
-          targetId,
-          before,
-          after: { ...before, enabled: false, sessionsRevoked },
-        });
-      }
-      return 'updated';
-    });
-  }
-}
-
-async function lockUser(connection: PoolConnection, userId: string): Promise<UserRow | undefined> {
-  const [[row]] = await connection.execute<UserRow[]>(
-    `SELECT id, username, display_name, password_hash, enabled
-     FROM identity_user WHERE id = CAST(? AS UNSIGNED)
-     FOR UPDATE`,
-    [userId],
-  );
-  return row;
-}
-
-async function lockSession(
-  connection: PoolConnection,
-  session: IdentitySessionKey,
-): Promise<SessionRow | undefined> {
-  const [[row]] = await connection.execute<SessionRow[]>(
-    `SELECT refresh_token_hash, expires_at
-     FROM identity_session
-     WHERE id = CAST(? AS UNSIGNED) AND user_id = CAST(? AS UNSIGNED)
-       AND expires_at > CURRENT_TIMESTAMP(3)
-     FOR UPDATE`,
-    [session.sessionId, session.userId],
-  );
-  return row;
 }
 
 async function withLockedSession<T>(
   sessionId: string,
-  useSession: (connection: PoolConnection, user: UserRow, session: SessionRow) => Promise<T>,
+  useSession: (
+    connection: PoolConnection,
+    user: IdentityUserRow,
+    session: IdentitySessionRow,
+  ) => Promise<T>,
 ): Promise<T | undefined> {
   // Discover the owner without locking. Recheck the session after locking the user.
   const [[owner]] = await getPool().execute<SessionOwnerRow[]>(
@@ -285,22 +215,9 @@ async function withLockedSession<T>(
   });
 }
 
-async function readPermissions(connection: PoolConnection, userId: string): Promise<string[]> {
-  const [rows] = await connection.execute<PermissionRow[]>(
-    `SELECT DISTINCT rp.permission_code
-     FROM identity_user_role AS ur
-     JOIN identity_role AS r ON r.id = ur.role_id
-     JOIN identity_role_permission AS rp ON rp.role_id = r.id
-     WHERE ur.user_id = CAST(? AS UNSIGNED)
-     ORDER BY rp.permission_code`,
-    [userId],
-  );
-  return rows.map((row) => row.permission_code);
-}
-
 async function readUserPrincipal(
   connection: PoolConnection,
-  user: UserRow,
+  user: IdentityUserRow,
   sessionId: string,
 ): Promise<IdentityPrincipal> {
   const userId = String(user.id);
@@ -310,45 +227,5 @@ async function readUserPrincipal(
     username: user.username,
     displayName: user.display_name,
     permissions: await readPermissions(connection, userId),
-  };
-}
-
-async function revokeUserSessions(connection: PoolConnection, userId: string): Promise<number> {
-  const [result] = await connection.execute<ResultSetHeader>(
-    'DELETE FROM identity_session WHERE user_id = CAST(? AS UNSIGNED)',
-    [userId],
-  );
-  return result.affectedRows;
-}
-
-async function writePassword(
-  connection: PoolConnection,
-  target: UserRow,
-  actorId: string,
-  passwordHash: string,
-  action: PasswordAction,
-): Promise<void> {
-  const targetId = String(target.id);
-  await connection.execute(
-    'UPDATE identity_user SET password_hash = ? WHERE id = CAST(? AS UNSIGNED)',
-    [passwordHash, targetId],
-  );
-  const sessionsRevoked = await revokeUserSessions(connection, targetId);
-  const before = userAuditSnapshot(target);
-  await writeTransactionalAudit(connection, {
-    actorId,
-    action,
-    targetId,
-    before,
-    after: { ...before, sessionsRevoked },
-  });
-}
-
-function userAuditSnapshot(user: UserRow) {
-  return {
-    id: String(user.id),
-    username: user.username,
-    displayName: user.display_name,
-    enabled: user.enabled === 1,
   };
 }

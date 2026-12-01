@@ -13,9 +13,11 @@
     "build:run": "tsc -p tsconfig.json",
     "typecheck": "corepack pnpm --workspace-root exec turbo run typecheck:run --filter=@mes/api",
     "typecheck:run": "tsc -p tsconfig.json --noEmit",
-    "openapi:export": "node dist/openapi/export-openapi.js"
+    "openapi:export": "node dist/openapi/export-openapi.js",
+    "storage:ensure-bucket": "corepack pnpm run build && node dist/scripts/ensure-technical-file-bucket.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "catalog:",
     "@mes/config": "workspace:*",
     "@mes/database": "workspace:*",
     "@nestjs/common": "catalog:",

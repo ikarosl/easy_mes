@@ -15,9 +15,21 @@ export interface IdentitySession {
 }
 
 export const identityPermissions = {
+  viewUsers: 'identity:users:view',
   resetPassword: 'identity:users:reset-password',
   disableUser: 'identity:users:disable',
+  createUser: 'identity:users:create',
+  updateUser: 'identity:users:update',
+  enableUser: 'identity:users:enable',
+  assignRoles: 'identity:users:assign-roles',
 } as const;
+
+export const identityUserStatuses = {
+  enabled: 'enabled',
+  disabled: 'disabled',
+} as const;
+
+export type IdentityUserStatus = (typeof identityUserStatuses)[keyof typeof identityUserStatuses];
 
 export const identityErrorCodes = {
   unauthorized: 'UNAUTHORIZED',
@@ -28,10 +40,15 @@ export const identityErrorCodes = {
   currentPasswordMismatch: 'CURRENT_PASSWORD_MISMATCH',
   forbidden: 'FORBIDDEN',
   userNotFound: 'IDENTITY_USER_NOT_FOUND',
+  usernameExists: 'IDENTITY_USERNAME_EXISTS',
+  roleNotFound: 'IDENTITY_ROLE_NOT_FOUND',
+  concurrentModification: 'CONCURRENT_MODIFICATION',
   selfDisableNotAllowed: 'SELF_DISABLE_NOT_ALLOWED',
 } as const;
 
 export const identityNameMaxLength = 64;
+export const identityUserRoleLimit = 50;
+export const identityUserBatchLimit = 100;
 export const identityPasswordLength = { min: 6, max: 128 } as const;
 
 function fitsIdentityText(value: string, min: number, max: number): boolean {

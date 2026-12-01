@@ -1,14 +1,24 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocationNamedRaw,
+  type RouteLocationNormalized,
+  type RouteRecordRaw,
+} from 'vue-router';
 import AdminLayout from '../layouts/AdminLayout.vue';
+import { useAuthStore } from '../stores/auth';
 import { useTabsStore } from '../stores/tabs';
 import { RouteMessageBox } from '../utils/route-message-box';
 import HomeView from '../views/HomeView.vue';
+import { canOpenPage } from './navigation';
 
 declare module 'vue-router' {
   interface RouteMeta {
     title?: string;
     keepAliveName?: string;
     pinnedTab?: boolean;
+    permission?: string;
+    public?: boolean;
   }
 }
 
@@ -19,28 +29,95 @@ const pages: RouteRecordRaw[] = [
     component: HomeView,
     meta: { title: '首页', keepAliveName: 'HomeView', pinnedTab: true },
   },
-];
-
-if (import.meta.env.DEV) {
-  pages.push({
+  {
     path: 'procurement/suppliers',
     name: 'procurement-suppliers',
     component: () => import('../views/procurement/SuppliersPage.vue'),
-    meta: { title: '供应商配置', keepAliveName: 'SuppliersPage' },
-  });
-}
+    meta: {
+      title: '供应商配置',
+      keepAliveName: 'SuppliersPage',
+      permission: 'procurement:suppliers:view',
+    },
+  },
+  {
+    path: 'system/users',
+    name: 'system-users',
+    component: () => import('../views/system/UsersPage.vue'),
+    meta: {
+      title: '用户管理',
+      keepAliveName: 'UsersPage',
+      permission: 'identity:users:view',
+    },
+  },
+  {
+    path: 'no-permission',
+    name: 'no-permission',
+    component: () => import('../views/NoPermissionPage.vue'),
+    meta: { title: '无权限' },
+  },
+];
 
 export const router = createRouter({
   history: createWebHistory(),
-  routes: [{ path: '/', component: AdminLayout, children: pages }],
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('../views/LoginPage.vue'),
+      meta: { title: '登录', public: true },
+    },
+    { path: '/', component: AdminLayout, children: pages },
+    { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
+  ],
 });
 
-router.beforeEach(() => {
+export function loginLocation(to: RouteLocationNormalized): RouteLocationNamedRaw {
+  return {
+    name: 'login',
+    query: to.meta.keepAliveName && to.fullPath !== '/' ? { redirect: to.fullPath } : undefined,
+    replace: true,
+  };
+}
+
+export function resolveLoginReturn(redirect: unknown): RouteLocationNamedRaw {
+  if (typeof redirect !== 'string') return { name: 'home' };
+  const [path = ''] = redirect.split(/[?#]/u, 1);
+  if (path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')) {
+    const target = router.resolve(redirect);
+    if (target.name && target.meta.keepAliveName && canOpenPage(target.meta)) {
+      return { name: target.name, params: target.params, query: target.query, hash: target.hash };
+    }
+  }
+  return { name: 'home' };
+}
+
+export function rejectPagePermission(routeName: string): void {
+  if (!router.hasRoute(routeName)) return;
+  const { permission } = router.resolve({ name: routeName }).meta;
+  if (permission) useAuthStore().rejectPagePermission(permission);
+}
+
+function checkPageAccess(to: RouteLocationNormalized): RouteLocationNamedRaw | undefined {
+  const auth = useAuthStore();
+  if (to.name === 'login' && auth.status === 'authenticated') {
+    return { ...resolveLoginReturn(to.query.redirect), replace: true };
+  }
+  if (to.meta.public) return;
+  if (auth.status !== 'authenticated') return loginLocation(to);
+  if (!canOpenPage(to.meta)) return { name: 'no-permission', replace: true };
+}
+
+router.beforeEach(async (to) => {
   RouteMessageBox.close();
+  const auth = useAuthStore();
+  if (auth.status === 'uninitialized' || auth.status === 'restoring') await auth.restore();
+  return checkPageAccess(to);
 });
+
+router.beforeResolve(checkPageAccess);
 
 router.afterEach((to, _from, failure) => {
-  if (failure || !to.meta.keepAliveName) return;
+  if (failure || to.meta.public || !canOpenPage(to.meta)) return;
 
   const tabs = useTabsStore();
   if (!tabs.tabs.length) tabs.visit(router.resolve({ name: 'home' }));

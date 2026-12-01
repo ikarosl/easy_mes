@@ -10,7 +10,7 @@ import {
   normalizeIdentityUsername,
 } from '../../domain/identity.js';
 
-function IdentityPassword(validate: (password: string) => boolean): PropertyDecorator {
+export function IdentityPassword(validate: (password: string) => boolean): PropertyDecorator {
   return ValidateBy({
     name: 'identityPassword',
     validator: {

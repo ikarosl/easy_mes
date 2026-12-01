@@ -3,16 +3,32 @@ import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
 import {
   identityErrorCodes,
+  identityNameMaxLength,
   identityPasswordLength,
   identityPermissions,
+  identityUserBatchLimit,
+  identityUserRoleLimit,
   type IdentityPrincipal,
   type IdentitySession,
   isValidIdentityPassword,
   isValidIdentityPasswordInput,
+  normalizeIdentityDisplayName,
   normalizeIdentityUsername,
 } from '../domain/identity.js';
 import { IdentityCredentials, type RefreshSecret } from './ports/identity-credentials.js';
-import { IdentityRepository, type UserManagementCommand } from './ports/identity.repository.js';
+import {
+  type IdentityRoleAssignment,
+  type IdentityRoleOption,
+  IdentityRepository,
+  type IdentityUserListFilter,
+  type IdentityUserNames,
+  type IdentityUserPage,
+  type IdentityUserPasswordReset,
+  type IdentityUserRegistration,
+  type IdentityUserUpdate,
+  type UserManagementCommand,
+  type UserManagementFailure,
+} from './ports/identity.repository.js';
 
 export interface IdentityGrant {
   accessToken: string;
@@ -20,6 +36,9 @@ export interface IdentityGrant {
   expiresAt: Date;
   principal: IdentityPrincipal;
 }
+
+export const identityUserPageDefaults = { page: 1, pageSize: 10 };
+export const identityUserPageSizeMax = 100;
 
 const refreshTokenPattern = /^([1-9][0-9]{0,19})\.([A-Za-z0-9_-]{43})$/;
 
@@ -29,6 +48,18 @@ export class IdentityService {
     private readonly repository: IdentityRepository,
     private readonly credentials: IdentityCredentials,
   ) {}
+
+  listUsers(query: Partial<IdentityUserListFilter>): Promise<IdentityUserPage> {
+    return this.repository.listUsers({
+      keyword: query.keyword?.trim() || undefined,
+      username: query.username?.trim() || undefined,
+      displayName: query.displayName?.trim() || undefined,
+      roleId: query.roleId,
+      status: query.status,
+      page: query.page ?? identityUserPageDefaults.page,
+      pageSize: query.pageSize ?? identityUserPageDefaults.pageSize,
+    });
+  }
 
   async login(username: string, password: string): Promise<IdentityGrant> {
     const normalizedUsername = normalizeIdentityUsername(username);
@@ -59,13 +90,17 @@ export class IdentityService {
     return grant(session, refresh, issueAccessToken);
   }
 
-  async logout(refreshToken: string, accessToken?: string): Promise<void> {
+  async logout(refreshToken: string, accessToken?: string | null): Promise<void> {
     const { sessionId, digest } = this.readRefreshToken(refreshToken);
     const access = accessToken ? this.credentials.verifyAccessToken(accessToken) : undefined;
+    if (
+      accessToken !== undefined &&
+      (access?.kind !== 'verified' || access.session.sessionId !== sessionId)
+    ) {
+      throw invalidRefreshToken();
+    }
     const authorizedSession =
-      access?.kind === 'verified' && !access.expired && access.session.sessionId === sessionId
-        ? access.session
-        : undefined;
+      access?.kind === 'verified' && !access.expired ? access.session : undefined;
     const result = await this.repository.revokeSession(sessionId, digest, authorizedSession);
     if (result === 'invalid-refresh-token') throw invalidRefreshToken();
   }
@@ -116,26 +151,104 @@ export class IdentityService {
     }
   }
 
+  listRoles(): Promise<IdentityRoleOption[]> {
+    return this.repository.listRoles();
+  }
+
+  listAssignableRoles(actor: IdentityPrincipal): Promise<IdentityRoleOption[]> {
+    if (!actor.permissions.includes(identityPermissions.assignRoles)) throw forbidden();
+    return this.repository.listRoles(actor.permissions);
+  }
+
+  async createUser(
+    actor: IdentityPrincipal,
+    input: Omit<IdentityUserRegistration, 'passwordHash'> & { password: string },
+  ): Promise<{ id: string }> {
+    if (!actor.permissions.includes(identityPermissions.createUser)) throw forbidden();
+    assertIdSet(input.roleIds, '角色 ID 无效或重复', identityUserRoleLimit);
+    if (input.roleIds.length && !actor.permissions.includes(identityPermissions.assignRoles)) {
+      throw forbidden();
+    }
+    const names = normalizeUserNames(input);
+    assertPassword(input.password);
+    const result = await this.repository.createUser(actor, {
+      ...names,
+      enabled: input.enabled,
+      roleIds: input.roleIds,
+      passwordHash: await this.credentials.hashPassword(input.password),
+    });
+    if (typeof result === 'string') throwUserManagementError(result);
+    return result;
+  }
+
+  async updateUser(
+    actor: IdentityPrincipal,
+    userId: string,
+    input: IdentityUserUpdate,
+  ): Promise<void> {
+    assertUserManagementInput(actor, userId, identityPermissions.updateUser);
+    await this.manageUser(actor, userId, {
+      kind: 'updateUser',
+      ...normalizeUserNames(input),
+      expectedUsername: input.expectedUsername,
+      expectedDisplayName: input.expectedDisplayName,
+    });
+  }
+
+  async assignRoles(
+    actor: IdentityPrincipal,
+    userId: string,
+    input: IdentityRoleAssignment,
+  ): Promise<void> {
+    assertUserManagementInput(actor, userId, identityPermissions.assignRoles);
+    assertIdSet(input.roleIds, '角色 ID 无效或重复', identityUserRoleLimit);
+    assertIdSet(input.expectedRoleIds, '原角色 ID 无效或重复');
+    await this.manageUser(actor, userId, { kind: 'assignRoles', ...input });
+  }
+
   async resetPassword(
     actor: IdentityPrincipal,
     userId: string,
     newPassword: string,
   ): Promise<void> {
     assertUserManagementInput(actor, userId, identityPermissions.resetPassword);
+    await this.resetUserPasswords(actor, [userId], newPassword);
+  }
+
+  async resetUserPasswords(
+    actor: IdentityPrincipal,
+    userIds: string[],
+    newPassword: string,
+  ): Promise<void> {
+    if (!actor.permissions.includes(identityPermissions.resetPassword)) throw forbidden();
+    assertIdSet(userIds, '账号 ID 无效或重复', identityUserBatchLimit, 1);
     assertPassword(newPassword);
-    const passwordHash = await this.credentials.hashPassword(newPassword);
-    await this.manageUser(actor, userId, { kind: 'resetPassword', passwordHash });
+
+    const resets: IdentityUserPasswordReset[] = [];
+    const parallelHashes = 4;
+    for (let offset = 0; offset < userIds.length; offset += parallelHashes) {
+      const group = userIds.slice(offset, offset + parallelHashes);
+      resets.push(
+        ...(await Promise.all(
+          group.map(async (userId) => ({
+            userId,
+            passwordHash: await this.credentials.hashPassword(newPassword),
+          })),
+        )),
+      );
+    }
+    const result = await this.repository.resetUserPasswords(actor, resets);
+    if (result !== 'updated') throwUserManagementError(result);
+  }
+
+  async enableUser(actor: IdentityPrincipal, userId: string): Promise<void> {
+    assertUserManagementInput(actor, userId, identityPermissions.enableUser);
+    await this.manageUser(actor, userId, { kind: 'enableUser' });
   }
 
   async disableUser(actor: IdentityPrincipal, userId: string): Promise<void> {
     assertUserManagementInput(actor, userId, identityPermissions.disableUser);
-    if (actor.userId === userId) {
-      throw new BusinessRuleError(
-        'conflict',
-        identityErrorCodes.selfDisableNotAllowed,
-        '不能停用当前登录账号',
-      );
-    }
+    if (actor.userId === userId) throwUserManagementError('self-disable-not-allowed');
     await this.manageUser(actor, userId, { kind: 'disableUser' });
   }
 
@@ -151,11 +264,7 @@ export class IdentityService {
     command: UserManagementCommand,
   ): Promise<void> {
     const result = await this.repository.manageUser(actor, userId, command);
-    if (result === 'session-revoked') throw sessionRevoked();
-    if (result === 'forbidden') throw forbidden();
-    if (result === 'not-found') {
-      throw new BusinessRuleError('not-found', identityErrorCodes.userNotFound, '登录账号不存在');
-    }
+    if (result !== 'updated') throwUserManagementError(result);
   }
 }
 
@@ -180,6 +289,65 @@ function assertUserManagementInput(
   if (!actor.permissions.includes(permission)) throw forbidden();
   if (!isDatabaseId(userId)) {
     throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '账号 ID 无效');
+  }
+}
+
+function normalizeUserNames(input: IdentityUserNames): IdentityUserNames {
+  const username = normalizeIdentityUsername(input.username);
+  const displayName = normalizeIdentityDisplayName(input.displayName);
+  if (!username || !displayName) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '登录名和姓名须为 1 至 ' + identityNameMaxLength + ' 个字符',
+    );
+  }
+  return { username, displayName };
+}
+
+function assertIdSet(ids: string[], message: string, max = Number.MAX_SAFE_INTEGER, min = 0): void {
+  if (
+    ids.length < min ||
+    ids.length > max ||
+    !ids.every(isDatabaseId) ||
+    new Set(ids).size !== ids.length
+  ) {
+    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', message);
+  }
+}
+
+function throwUserManagementError(result: UserManagementFailure): never {
+  switch (result) {
+    case 'session-revoked':
+      throw sessionRevoked();
+    case 'forbidden':
+      throw forbidden();
+    case 'not-found':
+      throw new BusinessRuleError('not-found', identityErrorCodes.userNotFound, '登录账号不存在');
+    case 'username-exists':
+      throw new BusinessRuleError(
+        'conflict',
+        identityErrorCodes.usernameExists,
+        '登录名已存在，请使用其他登录名',
+      );
+    case 'role-not-found':
+      throw new BusinessRuleError(
+        'invalid-input',
+        identityErrorCodes.roleNotFound,
+        '所选角色不存在',
+      );
+    case 'concurrent-modification':
+      throw new BusinessRuleError(
+        'conflict',
+        identityErrorCodes.concurrentModification,
+        '用户信息或角色已变更，请刷新后核对',
+      );
+    case 'self-disable-not-allowed':
+      throw new BusinessRuleError(
+        'conflict',
+        identityErrorCodes.selfDisableNotAllowed,
+        '不能停用当前登录账号',
+      );
   }
 }
 

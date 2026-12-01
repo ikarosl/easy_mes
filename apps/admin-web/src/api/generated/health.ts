@@ -6,56 +6,32 @@
  */
 import type { HealthResponseDto } from './api.schemas';
 
-import { fetchJson } from '../fetch-json';
+import { apiRequest } from '../http';
 
-export type healthLiveResponse200 = {
-  data: HealthResponseDto;
-  status: 200;
-};
-
-export type healthLiveResponseSuccess = healthLiveResponse200 & {
-  headers: Headers;
-};
-export type healthLiveResponse = healthLiveResponseSuccess;
-
-export const getHealthLiveUrl = () => {
-  return `/api/health/live`;
-};
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
  * @summary 检查 API 进程存活
  */
-export const healthLive = async (
-  options?: Parameters<typeof fetchJson>[1],
-): Promise<healthLiveResponse> => {
-  return fetchJson<healthLiveResponse>(getHealthLiveUrl(), {
-    ...options,
-    method: 'GET',
-  });
+export const healthLive = (options?: SecondParameter<typeof apiRequest<HealthResponseDto>>) => {
+  return apiRequest<HealthResponseDto>(
+    { url: `/api/health/live`, method: 'GET' },
+    { skipAuth: true, ...options },
+  );
 };
-
-export type healthReadyResponse200 = {
-  data: HealthResponseDto;
-  status: 200;
-};
-
-export type healthReadyResponseSuccess = healthReadyResponse200 & {
-  headers: Headers;
-};
-export type healthReadyResponse = healthReadyResponseSuccess;
-
-export const getHealthReadyUrl = () => {
-  return `/api/health/ready`;
-};
-
 /**
  * @summary 检查 API 可以接收请求
  */
-export const healthReady = async (
-  options?: Parameters<typeof fetchJson>[1],
-): Promise<healthReadyResponse> => {
-  return fetchJson<healthReadyResponse>(getHealthReadyUrl(), {
-    ...options,
-    method: 'GET',
-  });
+export const healthReady = (options?: SecondParameter<typeof apiRequest<HealthResponseDto>>) => {
+  return apiRequest<HealthResponseDto>(
+    { url: `/api/health/ready`, method: 'GET' },
+    { skipAuth: true, ...options },
+  );
 };
+
+type AwaitedInput<T> = PromiseLike<T> | T;
+
+type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
+
+export type HealthLiveResult = NonNullable<Awaited<ReturnType<typeof healthLive>>>;
+export type HealthReadyResult = NonNullable<Awaited<ReturnType<typeof healthReady>>>;

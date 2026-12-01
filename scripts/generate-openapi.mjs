@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generate } from 'orval';
@@ -12,6 +20,20 @@ function run(...args) {
   execFileSync(process.execPath, [pnpm, ...args], { cwd: root, stdio: 'inherit' });
 }
 
+function publicRequestOptions(document) {
+  const options = [];
+  for (const path of Object.values(document.paths)) {
+    for (const operation of Object.values(path)) {
+      if (!operation?.operationId) continue;
+      const security = operation.security ?? document.security ?? [];
+      if (!security.some((requirement) => Object.hasOwn(requirement, 'bearer'))) {
+        options.push([operation.operationId, { requestOptions: { skipAuth: true } }]);
+      }
+    }
+  }
+  return Object.fromEntries(options);
+}
+
 const api = join(root, 'apps/admin-web/src/api');
 const target = join(api, 'generated');
 const temp = join(root, 'temp');
@@ -19,7 +41,7 @@ mkdirSync(temp, { recursive: true });
 const work = mkdtempSync(join(temp, 'openapi-'));
 const schema = join(work, 'openapi.json');
 const staged = join(work, 'generated');
-const mutator = join(work, 'fetch-json.ts');
+const mutator = join(work, 'http.ts');
 const previous = join(work, 'previous');
 let published = false;
 
@@ -27,22 +49,20 @@ try {
   run('--filter', '@mes/api', 'build');
   run('--filter', '@mes/api', 'openapi:export', '--output', schema);
   // 暂存目录沿用发布目录的相对导入路径。
-  copyFileSync(join(api, 'fetch-json.ts'), mutator);
+  copyFileSync(join(api, 'http.ts'), mutator);
+  const document = JSON.parse(readFileSync(schema, 'utf8'));
   await generate(
     {
       input: schema,
       output: {
         target: join(staged, 'api.ts'),
         mode: 'tags',
-        client: 'fetch',
+        client: 'axios-functions',
         indexFiles: false,
         urlEncodeParameters: true,
         override: {
-          mutator: { path: mutator, name: 'fetchJson' },
-          fetch: {
-            includeHttpResponseReturnType: true,
-            forceSuccessResponse: false,
-          },
+          mutator: { path: mutator, name: 'apiRequest' },
+          operations: publicRequestOptions(document),
         },
       },
     },

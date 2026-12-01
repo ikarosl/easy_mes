@@ -7,7 +7,7 @@
     <RouterView v-slot="{ Component, route }">
       <KeepAlive :include="tabs.keepAliveNames">
         <component
-          v-if="Component"
+          v-if="Component && canOpenPage(route.meta)"
           :is="Component"
           :key="route.name"
         />
@@ -19,6 +19,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterView } from 'vue-router';
+import { canOpenPage } from '../../router/navigation';
 import { useTabsStore } from '../../stores/tabs';
 
 const props = defineProps<{ sidebarCollapsed: boolean }>();

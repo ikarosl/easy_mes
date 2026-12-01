@@ -5,7 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
-  ApiErrorDto,
   CreateSupplierDto,
   ListSuppliersParams,
   SupplierItemDto,
@@ -13,254 +12,62 @@ import type {
   UpdateSupplierDto,
 } from './api.schemas';
 
-import { fetchJson } from '../fetch-json';
+import { apiRequest } from '../http';
 
-const getHeaders = (
-  ...sources: (
-    | RequestInit['headers']
-    | Record<string, string | number | boolean | bigint | readonly string[] | undefined>
-  )[]
-) => {
-  const seen = new Set<string>();
-  const layers: [string, string | readonly string[]][][] = [];
-  for (const source of sources.reverse()) {
-    if (!source) continue;
-    const entries =
-      source instanceof Headers
-        ? source.entries()
-        : Symbol.iterator in source
-          ? Array.from(
-              source as Iterable<Iterable<string>>,
-              (entry) => Array.from(entry) as [string, string],
-            )
-          : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(
-              source,
-            );
-    const layer: [string, string | readonly string[]][] = [];
-    for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase()))
-        layer.push([name, typeof value === 'object' ? value : String(value)]);
-    }
-    for (const [name] of layer) seen.add(name.toLowerCase());
-    layers.push(layer);
-  }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<
-    RequestInit['headers'],
-    Record<string, unknown>
-  >;
-};
-
-export type listSuppliersResponse200 = {
-  data: SupplierPageDto;
-  status: 200;
-};
-
-export type listSuppliersResponse400 = {
-  data: ApiErrorDto;
-  status: 400;
-};
-
-export type listSuppliersResponse401 = {
-  data: ApiErrorDto;
-  status: 401;
-};
-
-export type listSuppliersResponse403 = {
-  data: ApiErrorDto;
-  status: 403;
-};
-
-export type listSuppliersResponse500 = {
-  data: ApiErrorDto;
-  status: 500;
-};
-
-export type listSuppliersResponseSuccess = listSuppliersResponse200 & {
-  headers: Headers;
-};
-export type listSuppliersResponseError = (
-  | listSuppliersResponse400
-  | listSuppliersResponse401
-  | listSuppliersResponse403
-  | listSuppliersResponse500
-) & {
-  headers: Headers;
-};
-
-export type listSuppliersResponse = listSuppliersResponseSuccess | listSuppliersResponseError;
-
-export const getListSuppliersUrl = (params?: ListSuppliersParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/procurement/suppliers?${stringifiedParams}`
-    : `/api/procurement/suppliers`;
-};
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
  * @summary 查询供应商列表
  */
-export const listSuppliers = async (
+export const listSuppliers = (
   params?: ListSuppliersParams,
-  options?: Parameters<typeof fetchJson>[1],
-): Promise<listSuppliersResponse> => {
-  return fetchJson<listSuppliersResponse>(getListSuppliersUrl(params), {
-    ...options,
-    method: 'GET',
-  });
+  options?: SecondParameter<typeof apiRequest<SupplierPageDto>>,
+) => {
+  return apiRequest<SupplierPageDto>(
+    { url: `/api/procurement/suppliers`, method: 'GET', params },
+    options,
+  );
 };
-
-export type createSupplierResponse201 = {
-  data: SupplierItemDto;
-  status: 201;
-};
-
-export type createSupplierResponse400 = {
-  data: ApiErrorDto;
-  status: 400;
-};
-
-export type createSupplierResponse401 = {
-  data: ApiErrorDto;
-  status: 401;
-};
-
-export type createSupplierResponse403 = {
-  data: ApiErrorDto;
-  status: 403;
-};
-
-export type createSupplierResponse409 = {
-  data: ApiErrorDto;
-  status: 409;
-};
-
-export type createSupplierResponse413 = {
-  data: ApiErrorDto;
-  status: 413;
-};
-
-export type createSupplierResponse500 = {
-  data: ApiErrorDto;
-  status: 500;
-};
-
-export type createSupplierResponseSuccess = createSupplierResponse201 & {
-  headers: Headers;
-};
-export type createSupplierResponseError = (
-  | createSupplierResponse400
-  | createSupplierResponse401
-  | createSupplierResponse403
-  | createSupplierResponse409
-  | createSupplierResponse413
-  | createSupplierResponse500
-) & {
-  headers: Headers;
-};
-
-export type createSupplierResponse = createSupplierResponseSuccess | createSupplierResponseError;
-
-export const getCreateSupplierUrl = () => {
-  return `/api/procurement/suppliers`;
-};
-
 /**
  * @summary 创建供应商
  */
-export const createSupplier = async (
+export const createSupplier = (
   createSupplierDto: CreateSupplierDto,
-  options?: Parameters<typeof fetchJson>[1],
-): Promise<createSupplierResponse> => {
-  return fetchJson<createSupplierResponse>(getCreateSupplierUrl(), {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createSupplierDto),
-  });
+  options?: SecondParameter<typeof apiRequest<SupplierItemDto>>,
+) => {
+  return apiRequest<SupplierItemDto>(
+    {
+      url: `/api/procurement/suppliers`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: createSupplierDto,
+    },
+    options,
+  );
 };
-
-export type updateSupplierResponse200 = {
-  data: SupplierItemDto;
-  status: 200;
-};
-
-export type updateSupplierResponse400 = {
-  data: ApiErrorDto;
-  status: 400;
-};
-
-export type updateSupplierResponse401 = {
-  data: ApiErrorDto;
-  status: 401;
-};
-
-export type updateSupplierResponse403 = {
-  data: ApiErrorDto;
-  status: 403;
-};
-
-export type updateSupplierResponse404 = {
-  data: ApiErrorDto;
-  status: 404;
-};
-
-export type updateSupplierResponse409 = {
-  data: ApiErrorDto;
-  status: 409;
-};
-
-export type updateSupplierResponse413 = {
-  data: ApiErrorDto;
-  status: 413;
-};
-
-export type updateSupplierResponse500 = {
-  data: ApiErrorDto;
-  status: 500;
-};
-
-export type updateSupplierResponseSuccess = updateSupplierResponse200 & {
-  headers: Headers;
-};
-export type updateSupplierResponseError = (
-  | updateSupplierResponse400
-  | updateSupplierResponse401
-  | updateSupplierResponse403
-  | updateSupplierResponse404
-  | updateSupplierResponse409
-  | updateSupplierResponse413
-  | updateSupplierResponse500
-) & {
-  headers: Headers;
-};
-
-export type updateSupplierResponse = updateSupplierResponseSuccess | updateSupplierResponseError;
-
-export const getUpdateSupplierUrl = (id: string) => {
-  return `/api/procurement/suppliers/${encodeURIComponent(String(id))}`;
-};
-
 /**
  * @summary 修改供应商名称
  */
-export const updateSupplier = async (
+export const updateSupplier = (
   id: string,
   updateSupplierDto: UpdateSupplierDto,
-  options?: Parameters<typeof fetchJson>[1],
-): Promise<updateSupplierResponse> => {
-  return fetchJson<updateSupplierResponse>(getUpdateSupplierUrl(id), {
-    ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateSupplierDto),
-  });
+  options?: SecondParameter<typeof apiRequest<SupplierItemDto>>,
+) => {
+  return apiRequest<SupplierItemDto>(
+    {
+      url: `/api/procurement/suppliers/${encodeURIComponent(String(id))}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: updateSupplierDto,
+    },
+    options,
+  );
 };
+
+type AwaitedInput<T> = PromiseLike<T> | T;
+
+type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
+
+export type ListSuppliersResult = NonNullable<Awaited<ReturnType<typeof listSuppliers>>>;
+export type CreateSupplierResult = NonNullable<Awaited<ReturnType<typeof createSupplier>>>;
+export type UpdateSupplierResult = NonNullable<Awaited<ReturnType<typeof updateSupplier>>>;
