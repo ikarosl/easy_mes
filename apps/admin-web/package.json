@@ -1,0 +1,27 @@
+{
+  "name": "@mes/admin-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "corepack pnpm --workspace-root exec turbo watch dev:serve --filter=@mes/admin-web",
+    "dev:serve": "vite",
+    "build": "corepack pnpm --workspace-root exec turbo run build:run --filter=@mes/admin-web",
+    "build:run": "vue-tsc --noEmit && vite build",
+    "typecheck": "corepack pnpm --workspace-root exec turbo run typecheck:run --filter=@mes/admin-web",
+    "typecheck:run": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "pinia": "catalog:",
+    "vue": "catalog:",
+    "vue-router": "catalog:"
+  },
+  "devDependencies": {
+    "@mes/config": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vue-tsc": "catalog:"
+  }
+}

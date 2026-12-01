@@ -1,0 +1,56 @@
+# 通过 Docker DNS 跟随 API 容器地址变化，允许 Web 在 API 就绪前启动。
+upstream mes_api {
+  zone mes_api 64k;
+  resolver 127.0.0.11 valid=5s ipv6=off;
+  server api:${API_PORT} resolve;
+}
+
+# HTTP 仅用于证书验证、容器内部健康检查及跳转，不接受明文业务请求。
+server {
+  listen 80;
+  server_name ${TLS_SERVER_NAME};
+
+  # 外部80端口续期验证静态文件代理
+  location ^~ /.well-known/acme-challenge/ {
+    root /var/www/acme;
+    default_type text/plain;
+    try_files $uri =404;
+  }
+
+  location = /api/health/live {
+    allow 127.0.0.1;
+    deny all;
+    proxy_pass http://mes_api;
+  }
+
+  location / {
+    return 308 https://${TLS_SERVER_NAME}:${HTTPS_PORT}$request_uri;
+  }
+}
+
+server {
+  listen 443 ssl;
+  server_name ${TLS_SERVER_NAME};
+  root /usr/share/nginx/html;
+
+  # 挂载整个 Certbot 目录，保留 live/ 到 archive/ 的软链接和自动续期结果。
+  ssl_certificate /etc/letsencrypt/live/easy-mes/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/easy-mes/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:TLS:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  location /api/ {
+    client_max_body_size 21m;
+    proxy_pass http://mes_api;
+    proxy_set_header Host $host;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}

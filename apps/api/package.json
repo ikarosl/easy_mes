@@ -1,0 +1,30 @@
+{
+  "name": "@mes/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "corepack pnpm --workspace-root exec turbo watch dev:serve --filter=@mes/api",
+    "dev:serve": "tsc-watch -p tsconfig.json --onSuccess \"node dist/main.js\"",
+    "build": "corepack pnpm --workspace-root exec turbo run build:run --filter=@mes/api",
+    "build:run": "tsc -p tsconfig.json",
+    "typecheck": "corepack pnpm --workspace-root exec turbo run typecheck:run --filter=@mes/api",
+    "typecheck:run": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@mes/config": "workspace:*",
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/platform-express": "catalog:",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsc-watch": "catalog:",
+    "typescript": "catalog:"
+  }
+}

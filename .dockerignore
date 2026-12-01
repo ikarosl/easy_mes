@@ -1,0 +1,15 @@
+node_modules
+**/dist
+coverage
+.turbo
+.pnpm-store
+.git
+.worktrees
+.claude/worktrees
+temp
+ai_output
+.env*
+!.env.example
+**/deploy.env
+**/*.license
+*.log

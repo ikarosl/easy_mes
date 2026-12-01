@@ -1,0 +1,33 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "tsconfig.base.json"
+  ],
+  "tasks": {
+    "build:run": {
+      "dependsOn": [
+        "^build:run"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "typecheck:run": {
+      "dependsOn": [
+        "^build:run"
+      ]
+    },
+    "dev:serve": {
+      "dependsOn": [
+        "^build:run"
+      ],
+      "cache": false,
+      "persistent": true,
+      "interruptible": true,
+      "passThroughEnv": [
+        "APP_PORT",
+        "WEB_PORT"
+      ]
+    }
+  }
+}
