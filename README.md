@@ -32,3 +32,16 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 ```
 
 [API](infra/compose/coolify/api.yml)、[Web](infra/compose/coolify/web.yml)、[MySQL](infra/compose/coolify/mysql.yml) 和 [MinIO](infra/compose/coolify/minio.yml) 使用原 Coolify 部署配置。部署需准备相应镜像、共享变量、`mes-app` 网络及模板中引用的挂载。
+
+## 开发规范
+
+| 要找的问题 | 文档 |
+| --- | --- |
+| 这次移植负责哪些业务？ | [产品范围](docs/product-scope.md) |
+| 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |
+| 类型、命名、依赖和日志怎么写？ | [编码约定](docs/coding-standards.md) |
+| 请求校验、权限、分页和重复提交怎么处理？ | [业务 HTTP 接口](docs/api-conventions.md) |
+| 第一张业务表怎么设计，以后怎么升级？ | [数据库设计与升级](docs/database-conventions.md) |
+| 标签切换、编辑草稿和错误提示有什么要求？ | [管理端页面与交互](apps/admin-web/docs/architecture.md) |
+| 哪些检查日常做，什么时候补回归测试？ | [验证与测试](docs/testing-strategy.md) |
+| 接手任务时先读什么，文档怎么维护？ | [开发约定](AGENTS.md) |
