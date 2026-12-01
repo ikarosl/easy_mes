@@ -1,6 +1,6 @@
 # Easy MES
 
-轻量 MES 的 pnpm workspace。NestJS 提供 API，Vue 管理端显示 API 就绪状态。共享环境加载器位于 `packages/config`，数据库 workspace 位于 [packages/database](packages/database/README.md)。
+轻量 MES 项目使用 pnpm 工作区。NestJS 提供 API，Vue 管理端显示 API 是否可用。`packages/config` 负责读取环境变量，数据库包见 [packages/database](packages/database/README.md)。
 
 ## 本地启动
 
@@ -11,7 +11,7 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
-管理端地址为 [http://127.0.0.1:5173](http://127.0.0.1:5173)。API 默认监听 3000，提供 `GET /api/health/live` 和 `GET /api/health/ready`。管理端开发服务器将 `/api` 转发到 API。两个端点分别用于检查 API 进程是否存活、HTTP 服务是否就绪。
+管理端地址为 [http://127.0.0.1:5173](http://127.0.0.1:5173)。API 默认监听 3000，提供 `GET /api/health/live` 和 `GET /api/health/ready`。管理端开发服务器将 `/api` 转发到 API。前者检查 API 进程是否在运行，后者检查 HTTP 服务是否可以接收请求。
 
 需要调整端口时，可将 [.env.example](.env.example) 复制为根目录 `.env`，设置 `APP_PORT` 和 `WEB_PORT`。也可在启动进程中设置环境变量覆盖文件配置。可分别运行 `corepack pnpm dev:api` 和 `corepack pnpm dev:admin` 启动 API 与管理端。
 
