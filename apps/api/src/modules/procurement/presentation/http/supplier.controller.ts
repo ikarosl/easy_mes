@@ -16,7 +16,7 @@ import {
 import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
 import { SupplierService } from '../../application/supplier.service.js';
-import { supplierErrorCodes } from '../../domain/supplier.js';
+import { supplierErrorCodes, supplierPermissions } from '../../domain/supplier.js';
 import {
   CreateSupplierDto,
   SupplierIdParamDto,
@@ -37,7 +37,7 @@ export class SupplierController {
   constructor(private readonly supplierService: SupplierService) {}
 
   @Get()
-  @RequirePermission('procurement:suppliers:view')
+  @RequirePermission(supplierPermissions.view)
   @ApiOperation({ operationId: 'listSuppliers', summary: '查询供应商列表' })
   @ApiOkResponse({ type: SupplierPageDto })
   list(@Query() query: SupplierQueryDto): Promise<SupplierPageDto> {
@@ -45,7 +45,7 @@ export class SupplierController {
   }
 
   @Post()
-  @RequirePermission('procurement:suppliers:create')
+  @RequirePermission(supplierPermissions.create)
   @ApiOperation({ operationId: 'createSupplier', summary: '创建供应商' })
   @ApiCreatedResponse({ type: SupplierItemDto })
   @ApiConflictResponse({ type: ApiErrorDto, description: supplierErrorCodes.nameTaken })
@@ -55,7 +55,7 @@ export class SupplierController {
   }
 
   @Patch(':id')
-  @RequirePermission('procurement:suppliers:update')
+  @RequirePermission(supplierPermissions.update)
   @ApiOperation({ operationId: 'updateSupplier', summary: '修改供应商名称' })
   @ApiOkResponse({ type: SupplierItemDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: supplierErrorCodes.notFound })

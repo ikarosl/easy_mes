@@ -1,6 +1,6 @@
 # @mes/database
 
-这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[采购](../../apps/api/src/modules/procurement/docs/database.md)和[操作审计](../../apps/api/src/common/audit/docs/database.md)。
+这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)和[操作审计](../../apps/api/src/common/audit/docs/database.md)。
 
 ## 怎样连接数据库？
 
@@ -16,18 +16,20 @@
 
 ```powershell
 corepack pnpm build
-corepack pnpm --filter @mes/database db:migrate up
+corepack pnpm db:migrate
 ```
 
-`up` 按文件编号应用待执行的迁移。已应用的迁移会跳过。经授权可对目标库执行 `corepack pnpm --filter @mes/database db:migrate down`，每次撤回最新的一条迁移。撤回初始建表时会锁定目标表并检查是否有记录，表中已有记录时会终止。已开始写入业务数据的环境需要选择保留数据的升级或恢复方案。
+API 容器内用 `node node_modules/@mes/database/dist/migrate.js up` 升级数据库。首次启用账号登录时，还需[创建第一个管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)。
 
-迁移文件放在 [migrations](migrations/)，按 `0001_<描述>.up.sql` 和 `0001_<描述>.down.sql` 成对追加。每个文件执行一条 SQL。降级须通过迁移命令，涉及数据的变更需要明确无损撤回的方法。无法无损撤回时，在 down 文件首行使用 `-- irreversible` 让命令在登记前拒绝执行，SQL 正文使用 `SIGNAL` 明确拒绝。业务表的完整设计由所属模块维护。
+`up` 按文件编号应用待执行的迁移。已应用的迁移会跳过。经授权可对目标库执行 `corepack pnpm --filter @mes/database db:migrate down`，每次撤回最新的一条迁移。撤回初始建表时会锁定同一编号下的所有表，其中任一张表有记录就终止。已开始写入业务数据的环境需要选择保留数据的升级或恢复方案。
+
+迁移文件放在 [migrations](migrations/)，按 `0001_<描述>.up.sql` 和 `0001_<描述>.down.sql` 成对追加。按一次需要一起发布和撤回的改动分组。同一个模块首次建表可以共用一对文件。已发布的文件保持原样，后续改表追加新编号。在[迁移运行器](src/migrate.ts)的 `initialTables` 中按建表顺序登记这个编号涉及的所有表，运行器据此在降级前逐表查空。多条建表语句之间用单独一行 `-- @statement` 分隔。降级须通过迁移命令，涉及数据的变更需要明确无损撤回的方法。无法无损撤回时，在 down 文件首行使用 `-- irreversible` 让命令在登记前拒绝执行，SQL 正文使用 `SIGNAL` 明确拒绝。业务表的完整设计由所属模块维护。
 
 ## 中断后怎样恢复？
 
 同一目标库的迁移进程通过 MySQL 会话锁串行执行。运行器检查已登记的文件名、编号、两份 SQL 的 SHA-256 校验和，并校验初始建表的存在状态。迁移会先登记 `applying` 或 `reverting`，等 MySQL 完成 DDL 后再登记 `applied` 或 `reverted`。降级之后仍保留文件校验和。
 
-连接中断后保持停写并核对目标库及备份。初始建表与空表降级可按原方向重试，运行器用目标表是否存在判断是否需要重跑 SQL。其他迁移留在中间状态时，先核对 SQL、实际库结构和迁移前备份，确定恢复来源后再执行。文件校验失败或迁移登记与目标库不符时也按此流程处理。参见[验证与测试](../../docs/testing-strategy.md#数据库迁移)。
+连接中断后保持停写并核对目标库及备份。已登记的初始建表中断后可按原方向重试。对于身份模块的 `0003_identity`，运行器核对已创建的表，再继续执行剩余语句。其他迁移留在中间状态时，先核对 SQL、实际库结构和迁移前备份，确定恢复来源后再执行。文件校验失败或迁移登记与目标库不符时也按此流程处理。参见[验证与测试](../../docs/testing-strategy.md#数据库迁移)。
 
 ### `_schema_migrations`
 

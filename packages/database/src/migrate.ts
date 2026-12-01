@@ -8,8 +8,9 @@ type MigrationState = 'applying' | 'applied' | 'reverting' | 'reverted';
 
 interface Migration {
   name: string;
-  up: string;
+  upStatements: string[];
   down: string;
+  tableNames: readonly string[];
   checksum: string;
 }
 
@@ -21,9 +22,19 @@ interface MigrationRecord extends RowDataPacket {
 
 const migrationsDirectory = new URL('../migrations/', import.meta.url);
 const historyTable = '_schema_migrations';
-const initialTables: ReadonlyMap<string, string> = new Map([
-  ['0001_procurement_supplier', 'procurement_supplier'],
-  ['0002_operation_log', 'operation_log'],
+const identityMigration = '0003_identity';
+const identityTables = [
+  'identity_user',
+  'identity_session',
+  'identity_role',
+  'identity_user_role',
+  'identity_role_permission',
+];
+const maxUnsignedBigint = 18_446_744_073_709_551_615n;
+const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0001_procurement_supplier', ['procurement_supplier']],
+  ['0002_operation_log', ['operation_log']],
+  [identityMigration, identityTables],
 ]);
 
 class MigrationError extends Error {}
@@ -53,8 +64,24 @@ async function readMigrations(): Promise<Migration[]> {
     if (!up.trim() || !down.trim()) {
       throw new MigrationError(`${name} 的 up 和 down 文件都必须有内容。`);
     }
+    const upStatements = up.split(/^-- @statement[ \t]*\r?$/m);
+    const tableNames = initialTables.get(name) ?? [];
+    if (
+      upStatements.some((statement) => !statement.trim()) ||
+      (tableNames.length > 0 && upStatements.length !== tableNames.length)
+    ) {
+      throw new MigrationError(`${name} 的 up 分段与迁移登记不符。`);
+    }
+    if (
+      tableNames.length > 1 &&
+      upStatements.some(
+        (statement, index) => !statement.trimStart().startsWith(`CREATE TABLE \`${tableNames[index]}\` (`),
+      )
+    ) {
+      throw new MigrationError(`${name} 的建表顺序与迁移登记不符。`);
+    }
     const checksum = createHash('sha256').update(up).update('\0').update(down).digest('hex');
-    return { name, up, down, checksum };
+    return { name, upStatements, down, tableNames, checksum };
   }));
 }
 
@@ -105,16 +132,20 @@ async function readHistory(
   const hasLaterSchemaChanges = records.some(({ name, state }) => !initialTables.has(name) && state !== 'reverted');
   if (!hasLaterSchemaChanges) {
     for (const [index, migration] of migrations.entries()) {
-      const table = initialTables.get(migration.name);
-      if (!table) continue;
+      const { tableNames } = migration;
+      if (tableNames.length === 0) continue;
       const state = records[index]?.state;
-      const exists = tables.has(table);
+      const existing = tableNames.filter((table) => tables.has(table));
+      const complete = existing.length === tableNames.length;
       if (
-        (exists && tables.get(table) !== 'InnoDB') ||
-        (state === 'applied' && !exists) ||
-        (exists && (state === undefined || state === 'reverted'))
+        existing.some((table) => tables.get(table) !== 'InnoDB') ||
+        (state === 'applied' && !complete) ||
+        (existing.length > 0 && (state === undefined || state === 'reverted')) ||
+        (state === 'reverting' && existing.length > 0 && !complete)
       ) {
-        throw new MigrationError(`${table} 的实际状态与迁移登记不符，请核对备份和目标库。`);
+        throw new MigrationError(
+          `${tableNames.join('、')} 的实际状态与迁移登记不符，请核对备份和目标库。`,
+        );
       }
     }
   }
@@ -136,12 +167,67 @@ async function updateState(
   }
 }
 
+async function readFirstIdentityUserId(connection: PoolConnection): Promise<bigint> {
+  const [[{ maxActorId }]] = await connection.query<(RowDataPacket & { maxActorId: string | null })[]>(
+    'SELECT CAST(MAX(actor_id) AS CHAR) AS maxActorId FROM operation_log',
+  );
+  const firstUserId = BigInt(maxActorId ?? '0') + 1n;
+  if (firstUserId > maxUnsignedBigint) {
+    throw new MigrationError('历史办理人 ID 已达 BIGINT UNSIGNED 上限，无法分配正式用户 ID。');
+  }
+  return firstUserId;
+}
+
+function normalizeCreateTable(sql: string): string {
+  return sql
+    .replace(/\bAUTO_INCREMENT\s*=\s*(?:[0-9]+|\?)(?=\s|;|$)/i, '')
+    .replace(/;\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function verifyInterruptedIdentityTables(
+  connection: PoolConnection,
+  migration: Migration,
+  existingTables: string[],
+  firstUserId?: bigint,
+): Promise<void> {
+  if (existingTables.some((table, index) => table !== migration.tableNames[index])) {
+    throw new MigrationError(`${migration.name} 的已建表顺序与迁移登记不符，请保持停写并核对实际结构。`);
+  }
+  for (const [index, table] of existingTables.entries()) {
+    const [[row]] = await connection.query<(RowDataPacket & { 'Create Table': string })[]>(
+      'SHOW CREATE TABLE ??',
+      [table],
+    );
+    const actual = row['Create Table'];
+    if (normalizeCreateTable(actual) !== normalizeCreateTable(migration.upStatements[index])) {
+      throw new MigrationError(`${table} 的结构与 ${migration.name} 不符，请保持停写并核对备份。`);
+    }
+    if (index === 0 && firstUserId !== undefined) {
+      const nextId = BigInt(/\bAUTO_INCREMENT\s*=\s*([0-9]+)\b/i.exec(actual)?.[1] ?? '1');
+      if (nextId < firstUserId) {
+        throw new MigrationError('正式用户的自增起点未覆盖历史办理人 ID，请保持停写并核对备份。');
+      }
+    }
+  }
+}
+
 async function applyMigration(
   connection: PoolConnection,
   migration: Migration,
   state: MigrationState | undefined,
-  tableExists: boolean,
+  existingTables: string[],
 ): Promise<void> {
+  if (state !== 'applying' && existingTables.length > 0) {
+    throw new MigrationError(`${migration.name} 有未登记的预存表，请核对目标库。`);
+  }
+  const firstUserId =
+    migration.name === identityMigration ? await readFirstIdentityUserId(connection) : undefined;
+  if (firstUserId !== undefined && existingTables.length > 0) {
+    await verifyInterruptedIdentityTables(connection, migration, existingTables, firstUserId);
+  }
+
   if (state === undefined) {
     await connection.execute(
       "INSERT INTO _schema_migrations (name, checksum, state) VALUES (?, ?, 'applying')",
@@ -150,8 +236,12 @@ async function applyMigration(
   } else if (state === 'reverted') {
     await updateState(connection, migration, 'reverted', 'applying');
   }
-  // MySQL commits the single InnoDB DDL independently of its journal entry.
-  if (!tableExists) await connection.query(migration.up);
+  // MySQL commits each DDL independently. The registered group can resume a verified prefix.
+  for (const [index, statement] of migration.upStatements.entries()) {
+    if (index < existingTables.length) continue;
+    const values = index === 0 && firstUserId !== undefined ? [firstUserId] : [];
+    await connection.query(statement, values);
+  }
   await updateState(connection, migration, 'applying', 'applied');
 }
 
@@ -159,25 +249,33 @@ async function revertMigration(
   connection: PoolConnection,
   migration: Migration,
   state: MigrationState | undefined,
-  table: string | undefined,
-  tableExists: boolean,
+  existingTables: string[],
 ): Promise<void> {
   if (/^-- irreversible(?:\r?\n|$)/.test(migration.down)) {
     throw new MigrationError(`${migration.name} 无法无损降级。请使用已确认的恢复方案。`);
   }
 
-  if (table && tableExists) {
-    // Both locks stay on the dedicated connection until it is closed.
-    await connection.query('LOCK TABLES ?? WRITE, _schema_migrations WRITE', [table]);
-    const [rows] = await connection.query<RowDataPacket[]>('SELECT 1 FROM ?? LIMIT 1', [table]);
-    if (rows.length > 0) {
-      if (state === 'reverting') await updateState(connection, migration, 'reverting', 'applied');
-      throw new MigrationError(`${table} 已有数据，本次降级停止。`);
+  if (existingTables.length > 0) {
+    // Hold all target locks while checking the group and executing its atomic DROP.
+    const lockTables = [...existingTables, historyTable];
+    const lockSql = lockTables.map(() => '?? WRITE').join(', ');
+    await connection.query(`LOCK TABLES ${lockSql}`, lockTables);
+    if (state === 'reverting' && migration.name === identityMigration) {
+      await verifyInterruptedIdentityTables(connection, migration, existingTables);
+    }
+    for (const table of existingTables) {
+      const [rows] = await connection.query<RowDataPacket[]>('SELECT 1 FROM ?? LIMIT 1', [table]);
+      if (rows.length > 0) {
+        if (state === 'reverting') await updateState(connection, migration, 'reverting', 'applied');
+        throw new MigrationError(`${table} 已有数据，本次降级停止。`);
+      }
     }
   }
 
   if (state === 'applied') await updateState(connection, migration, 'applied', 'reverting');
-  if (!table || tableExists) await connection.query(migration.down);
+  if (migration.tableNames.length === 0 || existingTables.length > 0) {
+    await connection.query(migration.down);
+  }
   await updateState(connection, migration, 'reverting', 'reverted');
 }
 
@@ -193,7 +291,9 @@ async function runMigrations(direction: Direction): Promise<void> {
   const migrations = await readMigrations();
   const connection = await getPool().getConnection();
   try {
-    await connection.query('SET SESSION autocommit = 1, lock_wait_timeout = 30');
+    await connection.query(
+      'SET SESSION autocommit = 1, lock_wait_timeout = 30, sql_quote_show_create = 1',
+    );
     const [[{ databaseName }]] = await connection.query<(RowDataPacket & { databaseName: string })[]>(
       'SELECT DATABASE() AS databaseName',
     );
@@ -223,18 +323,19 @@ async function runMigrations(direction: Direction): Promise<void> {
     if (selected.length === 0) console.info('没有待执行的迁移。');
 
     for (const { migration, state } of selected) {
-      const table = initialTables.get(migration.name);
-      const tableExists = table !== undefined && tables.has(table);
+      const existingTables = migration.tableNames.filter((table) => tables.has(table));
       try {
         if (direction === 'up') {
-          await applyMigration(connection, migration, state, tableExists);
+          await applyMigration(connection, migration, state, existingTables);
         } else {
-          await revertMigration(connection, migration, state, table, tableExists);
+          await revertMigration(connection, migration, state, existingTables);
         }
         console.info(`${migration.name} ${direction} 完成。`);
       } catch (error) {
         if (error instanceof MigrationError) throw error;
-        const recovery = table ? '核对状态后按原方向重试' : '核对实际结构和迁移前备份后恢复';
+        const recovery = migration.tableNames.length > 0
+          ? '核对状态后按原方向重试'
+          : '核对实际结构和迁移前备份后恢复';
         throw new MigrationError(
           `${migration.name} ${direction} 失败（${mysqlErrorCode(error)}）。请保持停写，${recovery}。`,
         );

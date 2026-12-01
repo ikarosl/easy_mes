@@ -14,6 +14,8 @@ import type { ApiErrorDto } from './api-error.dto.js';
 
 const businessStatus: Record<BusinessErrorKind, HttpStatus> = {
   'invalid-input': HttpStatus.BAD_REQUEST,
+  unauthorized: HttpStatus.UNAUTHORIZED,
+  forbidden: HttpStatus.FORBIDDEN,
   'not-found': HttpStatus.NOT_FOUND,
   conflict: HttpStatus.CONFLICT,
 };

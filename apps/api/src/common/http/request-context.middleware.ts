@@ -1,11 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IdentityPrincipal } from '../../modules/identity/public.js';
 
 export interface ApiRequest extends IncomingMessage {
   originalUrl?: string;
   requestId?: string;
-  actorId?: string;
+  principal?: IdentityPrincipal;
 }
 
 const logger = new Logger('HttpRequest');

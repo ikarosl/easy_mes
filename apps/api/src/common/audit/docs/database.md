@@ -7,11 +7,11 @@
 | 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | 否 | 自增 | 审计记录 ID |
-| `actor_id` | `BIGINT UNSIGNED` | 否 | 由写入器提供 | 执行操作的人员 ID |
+| `actor_id` | `BIGINT UNSIGNED` | 否 | 由写入器提供 | 执行操作的用户 ID。命令行首次初始化管理员使用系统操作人 0 |
 | `action` | `VARCHAR(64)` | 否 | 由写入器提供 | 操作编码 |
 | `target_id` | `BIGINT UNSIGNED` | 否 | 由写入器提供 | 此操作涉及的业务记录 ID |
 | `before_data` | `JSON` | 是 | `NULL` | 变更前的业务记录快照，创建时为空 |
 | `after_data` | `JSON` | 否 | 由写入器提供 | 变更后的业务记录快照 |
 | `created_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)` | 审计记录写入时的北京时间 |
 
-`id` 是主键。`idx_operation_log_target_action` 支持按业务记录 ID 和操作编码查找。操作编码决定目标记录所属的业务。供应商操作的 `target_id` 对应[采购供应商 ID](../../../modules/procurement/docs/database.md#procurement_supplier)。审计表通过保存当时的目标 ID 和快照独立保留历史，因此这些 ID 无外键。
+`id` 是主键。`idx_operation_log_target_action` 支持按业务记录 ID 和操作编码查找。操作编码决定目标记录所属的业务。供应商操作的 `target_id` 对应[采购供应商 ID](../../../modules/procurement/docs/database.md#procurement_supplier)。初始化管理员、修改密码和停用账号时，目标是被操作的用户，见[身份模块表结构](../../../modules/identity/docs/database.md)。已有日志保留写入时的办理人编号。审计表通过保存当时的目标 ID 和快照独立保留历史，因此这些 ID 无外键。

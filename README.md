@@ -15,6 +15,10 @@ corepack pnpm dev
 
 需要调整端口时，可将 [.env.example](.env.example) 复制为根目录 `.env`，设置 `APP_PORT` 和 `WEB_PORT`。也可在启动进程中设置环境变量覆盖文件配置。可分别运行 `corepack pnpm dev:api` 和 `corepack pnpm dev:admin` 启动 API 与管理端。
 
+## 怎样初始化数据库？
+
+准备好 MySQL 数据库和连接配置，设置至少 32 字节的随机 `JWT_SECRET`。从仓库根目录运行 `corepack pnpm build`。首次启用账号登录时，设置 `ADMIN_PASSWORD` 并运行 `corepack pnpm db:init`，空库和已有业务表的库都用这个入口。命令执行迁移，并在用户表为空时创建第一个管理员。已有登录账号的环境升级用 `corepack pnpm db:migrate`。操作前的备份和停写要求见[数据库包](packages/database/README.md#怎样执行迁移和降级)。
+
 ## 类型检查与构建
 
 ```powershell
@@ -37,6 +41,7 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 
 | 要找的问题 | 文档 |
 | --- | --- |
+| 怎样初始化管理员、登录和管理会话？ | [身份与权限](apps/api/src/modules/identity/README.md) |
 | 供应商怎么查询、新增和改名？ | [采购模块](apps/api/src/modules/procurement/README.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |

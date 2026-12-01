@@ -16,7 +16,9 @@
     "build": "turbo run build:run",
     "typecheck": "turbo run typecheck:run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:migrate": "node packages/database/dist/migrate.js up",
+    "db:init": "corepack pnpm db:migrate && node apps/api/dist/cli/bootstrap-admin.js"
   },
   "pnpm": {
     "overrides": {

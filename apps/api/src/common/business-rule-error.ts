@@ -1,4 +1,4 @@
-export type BusinessErrorKind = 'invalid-input' | 'not-found' | 'conflict';
+export type BusinessErrorKind = 'invalid-input' | 'unauthorized' | 'forbidden' | 'not-found' | 'conflict';
 
 export class BusinessRuleError extends Error {
   constructor(

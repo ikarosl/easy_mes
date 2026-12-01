@@ -1,11 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import { RefreshCookie, refreshCookieSecurityScheme } from '../../common/security/refresh-cookie.js';
 
 export function buildApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('Easy MES API')
     .setVersion('0.1.0')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
+    .addCookieAuth(new RefreshCookie().name, { type: 'apiKey' }, refreshCookieSecurityScheme)
     .build();
 
   return SwaggerModule.createDocument(app, config);

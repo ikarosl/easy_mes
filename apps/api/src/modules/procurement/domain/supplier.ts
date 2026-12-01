@@ -1,5 +1,11 @@
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 
+export const supplierPermissions = {
+  view: 'procurement:suppliers:view',
+  create: 'procurement:suppliers:create',
+  update: 'procurement:suppliers:update',
+} as const;
+
 export const supplierNameMaxLength = 100;
 export const supplierVersionMax = 4294967295;
 export const supplierErrorCodes = {
