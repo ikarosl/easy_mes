@@ -1,6 +1,7 @@
 import { ALL_PERMISSIONS } from '@mes/utils';
 import { getPool } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { readSystemInitializationTargets } from '../../../common/audit/system-initialization-audit.js';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import {
   identityPasswordLength,
@@ -17,6 +18,23 @@ interface FirstAdministrator {
 }
 
 export class AdministratorInitializationError extends Error {}
+
+const administratorInitializationAction = 'identity.admin.initialize';
+
+export async function readEnabledInitialAdministratorId(connection: PoolConnection): Promise<string | null> {
+  const targets = await readSystemInitializationTargets(connection, administratorInitializationAction);
+  if (targets.length > 1) {
+    throw new AdministratorInitializationError('发现重复的管理员初始化记录，请核对操作日志。');
+  }
+  const [userId] = targets;
+  if (!userId) return null;
+  const [[user]] = await connection.execute<(RowDataPacket & { id: string })[]>(
+    `SELECT CAST(id AS CHAR) AS id FROM identity_user
+     WHERE id = CAST(? AS UNSIGNED) AND enabled = 1 FOR SHARE`,
+    [userId],
+  );
+  return user?.id ?? null;
+}
 
 export async function initializeFirstAdministrator(input: {
   username: string;
@@ -101,7 +119,7 @@ async function insertAdministrator(
 
   await writeTransactionalAudit(connection, {
     actorId: '0',
-    action: 'identity.admin.initialize',
+    action: administratorInitializationAction,
     targetId: userId,
     before: null,
     after: { id: userId, username, displayName, enabled: true, roleId, permissions },

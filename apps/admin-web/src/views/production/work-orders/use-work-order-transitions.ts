@@ -1,0 +1,171 @@
+import { ElMessage } from 'element-plus';
+import { onScopeDispose, ref } from 'vue';
+import type { WorkOrderDetailDto, WorkOrderItemDto } from '../../../api/generated/api.schemas';
+import {
+  cancelWorkOrder,
+  closeWorkOrder,
+  releaseWorkOrder,
+} from '../../../api/generated/work-orders';
+import { getRequestError } from '../../../api/http';
+import { maxWorkOrderReasonLength } from './work-order-form';
+import {
+  canShowRequestError,
+  readWorkOrder,
+  requireWorkOrderDetail,
+  showWorkOrderReadError,
+  type WorkOrderPageScope,
+} from './work-order-requests';
+
+export type WorkOrderTransitionMode = 'release' | 'cancel' | 'complete' | 'early-close';
+
+export const workOrderActions = {
+  release: { title: '下达工单', confirm: '确认下达', success: '已下达' },
+  cancel: { title: '取消工单', confirm: '确认取消', success: '已取消' },
+  complete: { title: '确认工单完工', confirm: '确认工单完工', success: '已完工' },
+  'early-close': { title: '提前关闭工单', confirm: '确认提前关闭', success: '已关闭' },
+} as const;
+
+export interface WorkOrderTransition {
+  id: string;
+  workOrderNo: string;
+  mode: WorkOrderTransitionMode;
+  order?: WorkOrderDetailDto;
+  reason: string;
+  reasonError?: string;
+  failure?: string;
+  needsRefresh: boolean;
+  loading: boolean;
+  submitting: boolean;
+}
+
+export function canConfirmWorkOrderTransition(transition: WorkOrderTransition): boolean {
+  const { order, mode, needsRefresh, loading, submitting } = transition;
+  if (!order || needsRefresh || loading || submitting) return false;
+  if (mode === 'release') return order.status === 'draft' && order.ownerEnabled === true;
+  if (mode === 'cancel') return order.status === 'draft' && !order.batches.length;
+  return mode === 'early-close' && order.status === 'released' && !order.batches.length;
+}
+
+export function useWorkOrderTransitions(
+  scope: WorkOrderPageScope,
+  onSaved: (order: WorkOrderDetailDto) => void,
+) {
+  const transition = ref<WorkOrderTransition>();
+  let detailRequest: AbortController | undefined;
+
+  function openTransition(row: WorkOrderItemDto, mode: WorkOrderTransitionMode): void {
+    if (transition.value || !scope.isCurrent()) return;
+    transition.value = {
+      id: row.id,
+      workOrderNo: row.workOrderNo,
+      mode,
+      reason: '',
+      needsRefresh: false,
+      loading: false,
+      submitting: false,
+    };
+    void refreshTransition();
+  }
+
+  async function refreshTransition(): Promise<void> {
+    const action = transition.value;
+    if (!action || action.loading || action.submitting || !scope.isCurrent()) return;
+    const request = new AbortController();
+    detailRequest = request;
+    action.loading = true;
+    const isLatest = () =>
+      scope.isCurrent() && detailRequest === request && transition.value === action;
+    try {
+      const order = await readWorkOrder(action.id, request.signal);
+      if (isLatest()) {
+        action.order = order;
+        action.failure = undefined;
+        action.needsRefresh = false;
+      }
+    } catch (cause) {
+      if (isLatest()) {
+        showWorkOrderReadError(cause, '工单未加载，请刷新工单后重试。', scope.isActive());
+        action.failure = '工单未加载，请刷新工单后重试。';
+        action.needsRefresh = true;
+      }
+    } finally {
+      if (isLatest()) action.loading = false;
+    }
+  }
+
+  function discardTransition(): void {
+    const request = detailRequest;
+    detailRequest = undefined;
+    request?.abort();
+    transition.value = undefined;
+  }
+
+  async function confirmTransition(): Promise<void> {
+    const action = transition.value;
+    if (!action?.order || !scope.isCurrent() || !canConfirmWorkOrderTransition(action)) return;
+    const { order, mode } = action;
+    const reason = action.reason.trim();
+    if (mode !== 'release') {
+      if (!reason) {
+        action.reasonError = mode === 'cancel' ? '请填写取消原因。' : '请填写关闭原因。';
+        return;
+      }
+      if ([...reason].length > maxWorkOrderReasonLength) {
+        action.reasonError = `原因最多可填写 ${maxWorkOrderReasonLength} 个字符。`;
+        return;
+      }
+    }
+
+    action.reasonError = undefined;
+    action.failure = undefined;
+    action.submitting = true;
+    let sent = false;
+    try {
+      const { id, version } = order;
+      const options = {
+        onAuthenticatedSend: () => {
+          sent = true;
+        },
+      };
+      const response =
+        mode === 'release'
+          ? await releaseWorkOrder(id, { version }, options)
+          : mode === 'cancel'
+            ? await cancelWorkOrder(id, { version, reason }, options)
+            : await closeWorkOrder(id, { version, reason }, options);
+      const saved = requireWorkOrderDetail(response.data, id);
+      if (!scope.isCurrent()) return;
+      discardTransition();
+      if (scope.isActive())
+        ElMessage.success(`工单 ${saved.workOrderNo} ${workOrderActions[mode].success}。`);
+      onSaved(saved);
+    } catch (cause) {
+      if (!scope.isCurrent()) return;
+      const error = getRequestError(cause);
+      if (!canShowRequestError(error)) return;
+      if (sent && (error.isIndeterminate || error.status === 408)) {
+        action.needsRefresh = true;
+        action.failure = '办理结果待确认。请刷新工单，核对当前状态后再办理。';
+      } else if (error.code === 'CONCURRENT_MODIFICATION') {
+        action.needsRefresh = true;
+        action.failure = '工单已有更新，请刷新工单并核对后再办理。';
+      } else if (
+        error.code === 'WORK_ORDER_OWNER_UNAVAILABLE' ||
+        error.code === 'WORK_ORDER_OWNER_REQUIRED'
+      ) {
+        action.needsRefresh = true;
+        action.failure = '负责人未填写或已停用。请刷新工单，核对负责人后再下达。';
+      } else {
+        action.failure = error.status === 403 ? '当前账号没有办理工单状态的权限。' : error.message;
+      }
+      if ((!sent || error.isIndeterminate || error.status === 408) && scope.isActive()) {
+        ElMessage.warning({ message: action.failure, grouping: true });
+      }
+    } finally {
+      action.submitting = false;
+    }
+  }
+
+  onScopeDispose(discardTransition);
+  return { transition, openTransition, refreshTransition, discardTransition, confirmTransition };
+}

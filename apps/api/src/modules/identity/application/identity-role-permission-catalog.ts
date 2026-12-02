@@ -1,4 +1,5 @@
 import { supplierPermissions } from '../../procurement/public.js';
+import { workOrderPermissions } from '../../production/public.js';
 import {
   type IdentityRolePermissionCatalogEntry,
   identityRolePermissions,
@@ -81,6 +82,25 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   { group: '供应商管理', name: '查看供应商', code: supplierPermissions.view },
   { group: '供应商管理', name: '新增供应商', code: supplierPermissions.create },
   { group: '供应商管理', name: '修改供应商名称', code: supplierPermissions.update },
+  { parentGroup: '生产管理', group: '工单管理', name: '查看工单', code: workOrderPermissions.view },
+  {
+    parentGroup: '生产管理',
+    group: '工单管理',
+    name: '新增工单',
+    code: workOrderPermissions.create,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '工单管理',
+    name: '编辑工单',
+    code: workOrderPermissions.update,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '工单管理',
+    name: '办理工单状态',
+    code: workOrderPermissions.transition,
+  },
 ];
 
 export const declaredIdentityRolePermissionCodes: ReadonlySet<string> = new Set(

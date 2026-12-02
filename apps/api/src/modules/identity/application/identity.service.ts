@@ -24,6 +24,9 @@ import {
   IdentityRepository,
   type IdentityUserListFilter,
   type IdentityUserNames,
+  type IdentityUserOption,
+  type IdentityUserOptionFilter,
+  type IdentityUserOptionPage,
   type IdentityUserPage,
   type IdentityUserPasswordReset,
   type IdentityUserRegistration,
@@ -61,6 +64,23 @@ export class IdentityService {
       page: query.page ?? identityUserPageDefaults.page,
       pageSize: query.pageSize ?? identityUserPageDefaults.pageSize,
     });
+  }
+
+  listUserOptions(query: Partial<IdentityUserOptionFilter>): Promise<IdentityUserOptionPage> {
+    return this.repository.listUserOptions({
+      keyword: query.keyword?.trim() || undefined,
+      page: query.page ?? identityUserPageDefaults.page,
+      pageSize: query.pageSize ?? identityUserPageDefaults.pageSize,
+    });
+  }
+
+  findUserOptions(ids: readonly string[]): Promise<Map<string, IdentityUserOption>> {
+    return this.repository.findUserOptions(ids);
+  }
+
+  /** 调用方在业务事务内复核，账号行的共享锁保持到业务提交。 */
+  lockEnabledUser(id: string): Promise<boolean> {
+    return this.repository.lockEnabledUser(id);
   }
 
   async login(username: string, password: string): Promise<IdentityGrant> {

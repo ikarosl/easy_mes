@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { BusinessRuleError, type BusinessErrorKind } from '../../common/business-rule-error.js';
 import type { ApiRequest } from '../../common/http/request-context.middleware.js';
+import { IdempotencyStorageError } from '../../common/idempotency/idempotency-storage-error.js';
 import type { ApiErrorDto } from './api-error.dto.js';
 
 const businessStatus: Record<BusinessErrorKind, HttpStatus> = {
@@ -49,12 +50,18 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const requestId = request.requestId ?? randomUUID();
     if (status === 500 && exception instanceof Error) {
       const source = exception instanceof DatabaseError ? exception.cause : exception;
-      const code = safeErrorCode(readField(source, 'code'));
+      const databaseCode = safeErrorCode(readField(source, 'code'));
       const errno = safeErrno(readField(source, 'errno'));
       const sqlState = safeSqlState(readField(source, 'sqlState'));
-      if (exception instanceof DatabaseError || sqlState) {
+      if (exception instanceof DatabaseError || exception instanceof IdempotencyStorageError || sqlState) {
         try {
-          this.logger.error({ requestId, stage: databaseStage(exception.message), code, errno, sqlState });
+          this.logger.error({
+            requestId,
+            stage: databaseStage(exception.message),
+            code: databaseCode ?? code,
+            errno,
+            sqlState,
+          });
         } catch {
           // 即使日志不可用，客户端也应收到原错误响应。
         }
@@ -78,6 +85,13 @@ export class ApiExceptionFilter implements ExceptionFilter {
 function describeError(exception: unknown): Pick<ApiErrorDto, 'status' | 'code' | 'message'> {
   if (exception instanceof BusinessRuleError) {
     return { status: businessStatus[exception.kind], code: exception.code, message: exception.message };
+  }
+  if (exception instanceof IdempotencyStorageError) {
+    return {
+      status: exception.kind === 'retryable' ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.INTERNAL_SERVER_ERROR,
+      code: exception.kind === 'retryable' ? 'IDEMPOTENCY_STORAGE_RETRYABLE' : 'IDEMPOTENCY_RESULT_CORRUPT',
+      message: exception.message,
+    };
   }
 
   let status = HttpStatus.INTERNAL_SERVER_ERROR;

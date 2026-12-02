@@ -1,0 +1,1 @@
+DROP TABLE http_idempotency_records, business_number_daily_sequence, production_work_order;

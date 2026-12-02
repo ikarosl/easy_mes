@@ -1,0 +1,222 @@
+<template>
+  <el-dialog
+    :model-value="visible"
+    :title="action.title"
+    width="min(760px, calc(100% - 32px))"
+    modal-class="route-dialog-overlay"
+    :lock-scroll="false"
+    :close-on-click-modal="false"
+    :close-on-press-escape="!transition.submitting"
+    :show-close="!transition.submitting"
+    :before-close="() => $emit('close')"
+  >
+    <el-alert
+      v-if="transition.failure"
+      class="transition-alert"
+      type="warning"
+      :title="transition.failure"
+      :closable="false"
+      show-icon
+    />
+    <el-skeleton
+      v-if="!order && transition.loading"
+      :rows="5"
+      animated
+    />
+    <template v-if="order">
+      <el-alert
+        class="transition-alert"
+        :title="instruction"
+        :type="
+          transition.mode === 'release' && order.ownerEnabled && order.status === 'draft'
+            ? 'info'
+            : 'warning'
+        "
+        :closable="false"
+        show-icon
+      />
+      <el-descriptions
+        :column="2"
+        border
+      >
+        <el-descriptions-item label="工单号"
+          ><strong>{{ order.workOrderNo }}</strong></el-descriptions-item
+        >
+        <el-descriptions-item label="状态">
+          <el-tag :type="orderStatusMeta(order.status).type">{{
+            orderStatusMeta(order.status).label
+          }}</el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="产品">{{ order.productName }}</el-descriptions-item>
+        <el-descriptions-item label="计划数量">{{
+          formatQuantity(order.plannedQuantity, order.unit)
+        }}</el-descriptions-item>
+        <el-descriptions-item label="负责人">{{ formatOwner(order) }}</el-descriptions-item>
+        <el-descriptions-item
+          v-if="transition.mode === 'complete' || transition.mode === 'early-close'"
+          label="实际最终产出"
+        >
+          {{ formatQuantity(order.finalOutput.availableQuantity, order.unit) }}
+        </el-descriptions-item>
+      </el-descriptions>
+      <section
+        v-if="transition.mode === 'complete' || transition.mode === 'early-close'"
+        class="task-summary"
+      >
+        <h3>生产任务</h3>
+        <div
+          v-if="!order.batches.length"
+          class="empty-hint"
+        >
+          暂无生产任务
+        </div>
+      </section>
+      <el-form
+        v-if="reasonLabel"
+        class="reason-form"
+        label-position="top"
+        @submit.prevent="$emit('confirm')"
+      >
+        <el-form-item
+          :label="reasonLabel"
+          :error="transition.reasonError"
+          required
+        >
+          <el-input
+            v-model="reason"
+            type="textarea"
+            :rows="3"
+            :maxlength="maxWorkOrderReasonLength"
+            :placeholder="`请填写${reasonLabel}`"
+            :readonly="transition.submitting"
+            show-word-limit
+          />
+        </el-form-item>
+      </el-form>
+    </template>
+    <p
+      v-else-if="!transition.loading"
+      class="empty-hint"
+    >
+      工单 {{ transition.workOrderNo }}
+    </p>
+
+    <template #footer>
+      <div class="dialog-actions">
+        <el-button
+          :disabled="transition.submitting"
+          @click="$emit('close')"
+          >返回</el-button
+        >
+        <el-button
+          v-if="canOpenEdit"
+          :disabled="transition.loading"
+          @click="$emit('edit')"
+          >编辑工单</el-button
+        >
+        <el-button
+          v-if="transition.needsRefresh || !order"
+          :loading="transition.loading"
+          @click="$emit('refresh')"
+        >
+          刷新工单
+        </el-button>
+        <el-button
+          :type="reasonLabel ? 'danger' : 'primary'"
+          :loading="transition.submitting"
+          :disabled="!canConfirm"
+          @click="$emit('confirm')"
+        >
+          {{ action.confirm }}
+        </el-button>
+      </div>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import {
+  canConfirmWorkOrderTransition,
+  workOrderActions,
+  type WorkOrderTransition,
+} from './use-work-order-transitions';
+import { maxWorkOrderReasonLength } from './work-order-form';
+import { formatOwner, formatQuantity, orderStatusMeta } from './work-order-presentation';
+
+const props = defineProps<{
+  visible: boolean;
+  canEdit: boolean;
+  transition: WorkOrderTransition;
+}>();
+const reason = defineModel<string>('reason', { required: true });
+defineEmits<{ close: []; confirm: []; edit: []; refresh: [] }>();
+
+const order = computed(() => props.transition.order);
+const action = computed(() => workOrderActions[props.transition.mode]);
+const reasonLabel = computed(() => {
+  if (props.transition.mode === 'cancel') return '取消原因';
+  if (props.transition.mode === 'early-close') return '关闭原因';
+  return '';
+});
+const canConfirm = computed(
+  () =>
+    canConfirmWorkOrderTransition(props.transition) &&
+    (!reasonLabel.value || Boolean(reason.value.trim())),
+);
+const canOpenEdit = computed(
+  () =>
+    props.canEdit &&
+    props.transition.mode === 'release' &&
+    order.value?.status === 'draft' &&
+    order.value.ownerEnabled !== true,
+);
+const instruction = computed(() => {
+  const selected = order.value;
+  const { mode } = props.transition;
+  if (!selected) return '';
+  if (mode === 'complete') return '当前工单暂无生产任务，无法确认完工。';
+  const neededStatus = mode === 'early-close' ? 'released' : 'draft';
+  if (selected.status !== neededStatus) {
+    return `工单现为${orderStatusMeta(selected.status).label}，办理前请核对详情。`;
+  }
+  if (mode === 'release') {
+    if (selected.ownerEnabled === true) return '确认后工单变为“已下达”，计划资料将锁定。';
+    return props.canEdit
+      ? '下达前，请编辑草稿并选择启用的负责人。'
+      : '请有工单编辑权限的人员先为草稿选择启用的负责人。';
+  }
+  if (mode === 'cancel') return '确认后工单变为“已取消”，此操作无法撤回。';
+  return '确认后工单将按未生产关闭，状态变为“已关闭”，此操作无法撤回。';
+});
+</script>
+
+<style scoped>
+.transition-alert {
+  margin-bottom: 16px;
+}
+.reason-form,
+.task-summary {
+  margin-top: 18px;
+}
+.task-summary h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.empty-hint {
+  padding: 16px;
+  border: 1px dashed var(--el-border-color-light);
+  border-radius: 6px;
+  text-align: center;
+  color: var(--el-text-color-regular);
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+.dialog-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+</style>

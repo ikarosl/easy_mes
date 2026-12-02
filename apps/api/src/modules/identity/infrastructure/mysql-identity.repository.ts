@@ -21,7 +21,13 @@ import {
   manageIdentityUser,
   resetIdentityUserPasswords,
 } from './mysql-identity-user-management.js';
-import { listIdentityRoles, listIdentityUsers } from './mysql-identity-user-queries.js';
+import {
+  findIdentityUserOptions,
+  listIdentityRoles,
+  listIdentityUserOptions,
+  listIdentityUsers,
+  lockEnabledIdentityUser,
+} from './mysql-identity-user-queries.js';
 
 interface IdRow extends RowDataPacket {
   id: string;
@@ -52,6 +58,9 @@ const currentSessionConditions = `WHERE s.id = CAST(? AS UNSIGNED)
 @Injectable()
 export class MysqlIdentityRepository extends IdentityRepository {
   listUsers = listIdentityUsers;
+  listUserOptions = listIdentityUserOptions;
+  findUserOptions = findIdentityUserOptions;
+  lockEnabledUser = lockEnabledIdentityUser;
   listRoles = listIdentityRoles;
   createUser = createIdentityUser;
   manageUser = manageIdentityUser;

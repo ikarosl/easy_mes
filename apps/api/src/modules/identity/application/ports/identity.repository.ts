@@ -39,6 +39,18 @@ export interface IdentityUserPage {
   pageSize: number;
 }
 
+export interface IdentityUserOption {
+  id: string;
+  displayName: string;
+  enabled: boolean;
+}
+
+export type IdentityUserOptionFilter = Pick<IdentityUserListFilter, 'keyword' | 'page' | 'pageSize'>;
+
+export type IdentityUserOptionPage = Omit<IdentityUserPage, 'items'> & {
+  items: IdentityUserOption[];
+};
+
 export interface UserCredential {
   userId: string;
   passwordHash: string;
@@ -84,6 +96,12 @@ export type UserManagementResult = 'updated' | UserManagementFailure;
 
 export abstract class IdentityRepository {
   abstract listUsers(filter: IdentityUserListFilter): Promise<IdentityUserPage>;
+
+  abstract listUserOptions(filter: IdentityUserOptionFilter): Promise<IdentityUserOptionPage>;
+
+  abstract findUserOptions(ids: readonly string[]): Promise<Map<string, IdentityUserOption>>;
+
+  abstract lockEnabledUser(id: string): Promise<boolean>;
 
   abstract listRoles(assignmentPermissions?: readonly string[]): Promise<IdentityRoleOption[]>;
 

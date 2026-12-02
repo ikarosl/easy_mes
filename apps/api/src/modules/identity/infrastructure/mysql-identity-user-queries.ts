@@ -1,9 +1,12 @@
-import { getPool, withTransaction } from '@mes/database';
+import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { permissionMatches } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type {
   IdentityRoleOption,
   IdentityUserListFilter,
+  IdentityUserOption,
+  IdentityUserOptionFilter,
+  IdentityUserOptionPage,
   IdentityUserPage,
 } from '../application/ports/identity.repository.js';
 import { identityUserStatuses } from '../domain/identity.js';
@@ -20,6 +23,12 @@ interface UserListRow extends IdentityUserSnapshotRow {
 
 interface CountRow extends RowDataPacket {
   total: string;
+}
+
+interface UserOptionRow extends RowDataPacket {
+  id: string;
+  display_name: string;
+  enabled: number;
 }
 
 interface RoleOptionRow extends RowDataPacket {
@@ -105,6 +114,59 @@ export function listIdentityUsers(filter: IdentityUserListFilter): Promise<Ident
   });
 }
 
+export function listIdentityUserOptions(
+  filter: IdentityUserOptionFilter,
+): Promise<IdentityUserOptionPage> {
+  const { keyword, page, pageSize } = filter;
+  const where = keyword ? "WHERE username LIKE ? ESCAPE '!' OR display_name LIKE ? ESCAPE '!'" : '';
+  const parameters = keyword ? [containsPattern(keyword), containsPattern(keyword)] : [];
+
+  return withTransaction(async (connection) => {
+    const [[count]] = await connection.execute<CountRow[]>(
+      `SELECT COUNT(*) AS total FROM identity_user ${where}`,
+      parameters,
+    );
+    const total = Number(count.total);
+    if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
+
+    const [rows] = await connection.execute<UserOptionRow[]>(
+      `SELECT id, display_name, enabled FROM identity_user ${where}
+       ORDER BY display_name, id LIMIT ? OFFSET ?`,
+      [...parameters, pageSize, (page - 1) * pageSize],
+    );
+    return { items: rows.map(mapUserOption), total, page, pageSize };
+  });
+}
+
+export async function findIdentityUserOptions(
+  ids: readonly string[],
+): Promise<Map<string, IdentityUserOption>> {
+  const uniqueIds = [...new Set(ids)];
+  if (uniqueIds.length === 0) return new Map();
+
+  return withActiveConnection(getPool(), async (executor) => {
+    const [rows] = await executor.execute<UserOptionRow[]>(
+      `SELECT id, display_name, enabled FROM identity_user
+       WHERE id IN (${unsignedIdPlaceholders(uniqueIds)})`,
+      uniqueIds,
+    );
+    return new Map(rows.map((row) => [String(row.id), mapUserOption(row)]));
+  });
+}
+
+export function lockEnabledIdentityUser(id: string): Promise<boolean> {
+  return withActiveConnection(getPool(), async (executor) => {
+    if (!('beginTransaction' in executor)) {
+      throw new Error('核对账号是否可用时需要业务事务');
+    }
+    const [[row]] = await executor.execute<(RowDataPacket & { enabled: number })[]>(
+      'SELECT enabled FROM identity_user WHERE id = CAST(? AS UNSIGNED) FOR SHARE',
+      [id],
+    );
+    return row?.enabled === 1;
+  });
+}
+
 export async function listIdentityRoles(
   assignmentPermissions?: readonly string[],
 ): Promise<IdentityRoleOption[]> {
@@ -181,6 +243,10 @@ async function readUserRoleOptions(
 
 function mapRoleOption(row: RoleOptionRow): IdentityRoleOption {
   return { id: String(row.id), name: row.name };
+}
+
+function mapUserOption(row: UserOptionRow): IdentityUserOption {
+  return { id: String(row.id), displayName: row.display_name, enabled: row.enabled === 1 };
 }
 
 function containsPattern(text: string): string {

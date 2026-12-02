@@ -1,6 +1,6 @@
 # @mes/database
 
-这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)和[操作审计](../../apps/api/src/common/audit/docs/database.md)。
+这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)和[生产工单](../../apps/api/src/modules/production/docs/database.md#1-一张工单计划做什么)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
 
 ## 怎样连接数据库？
 
@@ -31,11 +31,27 @@ API 容器内用 `node node_modules/@mes/database/dist/migrate.js up` 升级数�
 
 `0007_identity_administrator_full_access` 按初始化日志的角色 ID 给未删除的内置管理员角色补充全权限。已停用的角色保持停用，其授权只在重新启用后生效。没有初始化记录时跳过，不按角色名称或编码补发。其他角色出现 `*` 或日志指向多个初始角色时，先核对授权来源。降级使用升级前备份。
 
+`0008_production_work_orders` 建立生产工单、业务日编号和请求去重三张空表。已发布的业务表和授权继续使用现有数据。降级前逐表检查存量，任一张表已有记录即终止。
+
+## 怎样加载演示工单？
+
+先构建项目，确认数据库连接指向已迁移的开发库或测试库。首次创建或补建演示工单时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。
+
+```powershell
+$env:ALLOW_DEMO_SEED = '1'
+corepack pnpm db:seed:demo
+Remove-Item Env:ALLOW_DEMO_SEED
+```
+
+命令使用初始管理员创建两张手填产品草稿，批量工单规格留空，研发工单填写规格。计划开始日取数据库的北京时间当天，完成日为七天后。两张工单都可在管理端按单号或产品名称查找。程序核对操作日志里记录的原工单 ID，重复运行保留原单号和人工编辑。发现重复初始化记录或原工单缺失时，整次执行回滚，请核对操作日志和原工单。
+
+`db:init`、`infra:init` 和常规迁移只做各自的基础初始化或升级。演示命令要求设置 `ALLOW_DEMO_SEED=1`，并拒绝在 `NODE_ENV=production` 时运行。
+
 ## 中断后怎样恢复？
 
 同一目标库的迁移进程通过 MySQL 会话锁串行执行。运行器检查已登记的文件名、编号、两份 SQL 的 SHA-256 校验和，并校验初始建表的存在状态。迁移会先登记 `applying` 或 `reverting`，等 MySQL 完成 DDL 后再登记 `applied` 或 `reverted`。降级之后仍保留文件校验和。
 
-连接中断后保持停写并核对目标库及备份。已登记的初始建表中断后可按原方向重试。对于身份模块的 `0003_identity`，运行器核对已创建的表，再继续执行剩余语句。其他迁移留在中间状态时，先核对 SQL、实际库结构和迁移前备份，确定恢复来源后再执行。文件校验失败或迁移登记与目标库不符时也按此流程处理。参见[验证与测试](../../docs/testing-strategy.md#数据库迁移)。
+连接中断后保持停写并核对目标库及备份。已登记的初始建表中断后可按原方向重试。一次新建多张表时，运行器按建表顺序核对已创建的表及其结构，再继续执行剩余语句。保留原表的变更迁移留在中间状态时，先核对 SQL、实际库结构和迁移前备份，确定恢复来源后再执行。文件校验失败或迁移登记与目标库不符时也按此流程处理。参见[验证与测试](../../docs/testing-strategy.md#数据库迁移)。
 
 ### `_schema_migrations`
 

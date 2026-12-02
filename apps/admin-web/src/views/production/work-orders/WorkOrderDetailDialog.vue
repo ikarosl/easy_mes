@@ -1,0 +1,304 @@
+<template>
+  <el-dialog
+    :model-value="visible"
+    title="工单详情"
+    width="min(1000px, calc(100% - 32px))"
+    modal-class="route-dialog-overlay"
+    :lock-scroll="false"
+    :close-on-click-modal="false"
+    :before-close="() => $emit('close')"
+  >
+    <el-alert
+      v-if="detailFailed"
+      type="error"
+      title="工单详情未加载，请点“刷新详情”重试。"
+      :closable="false"
+      class="detail-alert"
+    />
+    <el-skeleton
+      v-if="!order && loading"
+      :rows="8"
+      animated
+    />
+    <template v-if="order">
+      <div class="order-identity">
+        <div class="order-heading">
+          <strong>{{ order.workOrderNo }}</strong>
+          <el-tag
+            :type="orderTypes[order.orderType].type"
+            effect="light"
+          >
+            {{ orderTypes[order.orderType].label }}
+          </el-tag>
+          <el-tag :type="orderStatusMeta(order.status).type">
+            {{ orderStatusMeta(order.status).label }}
+          </el-tag>
+        </div>
+        <div class="product-heading">
+          <strong>{{ order.productName }}</strong>
+          <span v-if="order.productCode">{{ order.productCode }}</span>
+        </div>
+      </div>
+
+      <el-descriptions
+        class="order-descriptions"
+        :column="2"
+        border
+      >
+        <el-descriptions-item label="规格">{{ order.productSpec || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="单位">{{ order.unit }}</el-descriptions-item>
+        <el-descriptions-item label="负责人">{{ formatOwner(order) }}</el-descriptions-item>
+        <el-descriptions-item label="客户名称">{{
+          order.customerName || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item label="外部订单号">{{
+          order.externalOrderNo || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item label="质量等级">{{
+          order.qualityLevel || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item label="计划开始">{{ order.planStartDate }}</el-descriptions-item>
+        <el-descriptions-item label="计划完成">{{ order.planEndDate }}</el-descriptions-item>
+        <el-descriptions-item
+          label="创建时间"
+          :span="order.releasedAt ? 1 : 2"
+        >
+          {{ formatOrderTime(order.createdAt) }}
+        </el-descriptions-item>
+        <el-descriptions-item
+          v-if="order.releasedAt"
+          label="下达时间"
+        >
+          {{ formatOrderTime(order.releasedAt) }}
+        </el-descriptions-item>
+        <el-descriptions-item
+          label="备注"
+          :span="2"
+        >
+          <span class="multiline-text">{{ order.remark || '—' }}</span>
+        </el-descriptions-item>
+      </el-descriptions>
+
+      <section
+        class="detail-section"
+        aria-label="计划与实际产出"
+      >
+        <h3 class="dialog-section-title">计划与实际产出</h3>
+        <el-descriptions
+          class="order-descriptions"
+          :column="2"
+          border
+        >
+          <el-descriptions-item label="计划数量">
+            <strong>{{ formatQuantity(order.plannedQuantity, order.unit) }}</strong>
+          </el-descriptions-item>
+          <el-descriptions-item label="累计已分配">
+            <strong>{{ formatQuantity(order.assignedQuantity, order.unit) }}</strong>
+          </el-descriptions-item>
+          <el-descriptions-item label="实际最终产出">
+            <strong>{{ formatQuantity(order.finalOutput.availableQuantity, order.unit) }}</strong>
+          </el-descriptions-item>
+          <el-descriptions-item label="终检确认次数">
+            {{ order.finalOutput.confirmedOutputCount }} 次
+          </el-descriptions-item>
+          <el-descriptions-item
+            label="产出与计划比较"
+            :span="2"
+          >
+            <strong>{{
+              plannedOutputGapText(order.finalOutput.plannedShortfallQuantity, order.unit)
+            }}</strong>
+          </el-descriptions-item>
+        </el-descriptions>
+        <InlineHint class="output-note">
+          累计已分配按未取消任务的计划量合计。实际最终产出按终检确认量合计。
+        </InlineHint>
+        <div
+          v-if="outputFailed"
+          class="empty-hint"
+          role="status"
+        >
+          产出记录未加载，请刷新详情。
+        </div>
+        <div
+          v-else-if="outputTotal === 0"
+          class="empty-hint"
+        >
+          暂无终检确认记录
+        </div>
+      </section>
+
+      <section
+        v-if="order.status === 'cancelled'"
+        class="detail-section"
+        aria-label="取消记录"
+      >
+        <h3 class="dialog-section-title">取消记录</h3>
+        <el-descriptions
+          class="order-descriptions"
+          :column="2"
+          border
+        >
+          <el-descriptions-item label="取消人">
+            {{ order.cancelledByName || order.cancelledBy || '—' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="取消时间">
+            {{ formatOrderTime(order.cancelledAt) }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            label="取消原因"
+            :span="2"
+          >
+            <span class="multiline-text">{{ order.cancelReason || '历史数据未记录' }}</span>
+          </el-descriptions-item>
+        </el-descriptions>
+      </section>
+
+      <section
+        v-if="order.status === 'closed'"
+        class="detail-section"
+        aria-label="关闭记录"
+      >
+        <h3 class="dialog-section-title">关闭记录</h3>
+        <el-descriptions
+          class="order-descriptions"
+          :column="2"
+          border
+        >
+          <el-descriptions-item label="关闭类型">{{
+            formatCloseType(order.closeType)
+          }}</el-descriptions-item>
+          <el-descriptions-item label="关闭人">
+            {{ order.closedByName || order.closedBy || '—' }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            label="关闭时间"
+            :span="2"
+          >
+            {{ formatOrderTime(order.closedAt) }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            v-if="order.closeType !== 'completed_archive'"
+            label="关闭原因"
+            :span="2"
+          >
+            <span class="multiline-text">{{ order.closeReason || '历史数据未记录' }}</span>
+          </el-descriptions-item>
+        </el-descriptions>
+      </section>
+
+      <section
+        class="detail-section"
+        aria-label="生产任务"
+      >
+        <h3 class="dialog-section-title">
+          生产任务 <span class="section-count">{{ order.batches.length }} 张</span>
+        </h3>
+        <div
+          v-if="!order.batches.length"
+          class="empty-hint"
+        >
+          暂无生产任务
+        </div>
+      </section>
+    </template>
+
+    <template #footer>
+      <el-button @click="$emit('close')">关闭</el-button>
+      <el-button
+        :loading="loading"
+        @click="$emit('refresh')"
+        >刷新详情</el-button
+      >
+    </template>
+  </el-dialog>
+</template>
+
+<script setup lang="ts">
+import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
+import InlineHint from '../../../components/InlineHint.vue';
+import {
+  formatCloseType,
+  formatOrderTime,
+  formatOwner,
+  formatQuantity,
+  orderStatusMeta,
+  orderTypes,
+  plannedOutputGapText,
+} from './work-order-presentation';
+
+defineProps<{
+  visible: boolean;
+  loading: boolean;
+  order?: WorkOrderDetailDto;
+  detailFailed: boolean;
+  outputFailed: boolean;
+  outputTotal?: number;
+}>();
+defineEmits<{ close: []; refresh: [] }>();
+</script>
+
+<style scoped>
+.detail-alert,
+.order-identity {
+  margin-bottom: 16px;
+}
+.order-identity {
+  color: var(--el-text-color-primary);
+  overflow-wrap: anywhere;
+}
+.order-heading,
+.product-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.order-heading > strong {
+  font-size: 16px;
+}
+.product-heading {
+  margin-top: 8px;
+  line-height: 1.6;
+}
+.product-heading > span,
+.section-count {
+  color: var(--el-text-color-regular);
+}
+.order-descriptions :deep(.el-descriptions__table) {
+  table-layout: fixed;
+}
+.order-descriptions :deep(.el-descriptions__cell) {
+  overflow-wrap: anywhere;
+}
+.order-descriptions :deep(.el-descriptions__label) {
+  width: clamp(66px, 10vw, 120px);
+}
+.order-descriptions :deep(.el-descriptions__content) {
+  font-variant-numeric: tabular-nums;
+}
+.multiline-text {
+  white-space: pre-wrap;
+}
+.detail-section {
+  margin-top: 20px;
+}
+.dialog-section-title {
+  margin: 0 0 12px;
+  color: var(--el-text-color-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+.section-count {
+  margin-left: 8px;
+  font-weight: 400;
+}
+.output-note {
+  margin-top: 10px;
+}
+.empty-hint {
+  padding: 16px;
+  text-align: center;
+  color: var(--el-text-color-regular);
+}
+</style>

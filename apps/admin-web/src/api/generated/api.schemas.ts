@@ -361,6 +361,477 @@ export interface UpdateSupplierDto {
   version: number;
 }
 
+export type WorkOrderStatus = (typeof WorkOrderStatus)[keyof typeof WorkOrderStatus];
+
+export const WorkOrderStatus = {
+  draft: 'draft',
+  released: 'released',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  closed: 'closed',
+} as const;
+
+export type WorkOrderType = (typeof WorkOrderType)[keyof typeof WorkOrderType];
+
+export const WorkOrderType = {
+  mass_production: 'mass_production',
+  research: 'research',
+} as const;
+
+export interface WorkOrderFinalOutputDto {
+  /** @minimum 0 */
+  availableQuantity: number;
+  /** @minimum 0 */
+  inboundQuantity: number;
+  /** @minimum 0 */
+  pendingInboundQuantity: number;
+  plannedShortfallQuantity: number;
+  /** @minimum 0 */
+  finalizedBatchCount: number;
+  /** @minimum 0 */
+  confirmedOutputCount: number;
+}
+
+/**
+ * @nullable
+ */
+export type WorkOrderItemDtoCloseType =
+  | (typeof WorkOrderItemDtoCloseType)[keyof typeof WorkOrderItemDtoCloseType]
+  | null;
+
+export const WorkOrderItemDtoCloseType = {
+  unproduced: 'unproduced',
+  underproduced: 'underproduced',
+  completed_archive: 'completed_archive',
+} as const;
+
+export interface WorkOrderItemDto {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName: string;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  planStartDate: string;
+  planEndDate: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  workOrderNo: string;
+  orderType: WorkOrderType;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  productId: string | null;
+  /** @nullable */
+  productCode: string | null;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  productSpec: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderOwnerId: string | null;
+  /** @nullable */
+  ownerName: string | null;
+  /** @nullable */
+  ownerEnabled: boolean | null;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  customerName: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  externalOrderNo: string | null;
+  /**
+   * @maxLength 50
+   * @nullable
+   */
+  qualityLevel: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  status: WorkOrderStatus;
+  /** @minimum 0 */
+  assignedQuantity: number;
+  /** @nullable */
+  releasedAt: string | null;
+  /** @nullable */
+  cancelledAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  cancelledBy: string | null;
+  /** @nullable */
+  cancelledByName: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  cancelReason: string | null;
+  /** @nullable */
+  closedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  closedBy: string | null;
+  /** @nullable */
+  closedByName: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  closeReason: string | null;
+  /** @nullable */
+  closeType: WorkOrderItemDtoCloseType;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  finalOutput: WorkOrderFinalOutputDto;
+}
+
+export interface WorkOrderPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: WorkOrderItemDto[];
+}
+
+export interface WorkOrderOwnerOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  displayName: string;
+  enabled: boolean;
+}
+
+export interface WorkOrderOwnerOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  /** 当前页用户，含启用与停用账号。 */
+  items: WorkOrderOwnerOptionDto[];
+}
+
+/**
+ * @nullable
+ */
+export type WorkOrderDetailDtoCloseType =
+  | (typeof WorkOrderDetailDtoCloseType)[keyof typeof WorkOrderDetailDtoCloseType]
+  | null;
+
+export const WorkOrderDetailDtoCloseType = {
+  unproduced: 'unproduced',
+  underproduced: 'underproduced',
+  completed_archive: 'completed_archive',
+} as const;
+
+export type WorkOrderDetailDtoBatchesItem = { [key: string]: unknown };
+
+export interface WorkOrderDetailDto {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName: string;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  planStartDate: string;
+  planEndDate: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  workOrderNo: string;
+  orderType: WorkOrderType;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  productId: string | null;
+  /** @nullable */
+  productCode: string | null;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  productSpec: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderOwnerId: string | null;
+  /** @nullable */
+  ownerName: string | null;
+  /** @nullable */
+  ownerEnabled: boolean | null;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  customerName: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  externalOrderNo: string | null;
+  /**
+   * @maxLength 50
+   * @nullable
+   */
+  qualityLevel: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  status: WorkOrderStatus;
+  /** @minimum 0 */
+  assignedQuantity: number;
+  /** @nullable */
+  releasedAt: string | null;
+  /** @nullable */
+  cancelledAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  cancelledBy: string | null;
+  /** @nullable */
+  cancelledByName: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  cancelReason: string | null;
+  /** @nullable */
+  closedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  closedBy: string | null;
+  /** @nullable */
+  closedByName: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  closeReason: string | null;
+  /** @nullable */
+  closeType: WorkOrderDetailDtoCloseType;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  finalOutput: WorkOrderFinalOutputDto;
+  /**
+   * 本阶段尚无生产任务，返回空列表。
+   * @maxItems 0
+   */
+  batches: WorkOrderDetailDtoBatchesItem[];
+}
+
+export type WorkOrderOutputPageDtoItemsItem = { [key: string]: unknown };
+
+export interface WorkOrderOutputPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  /**
+   * 本阶段尚无产出，返回空列表。
+   * @maxItems 0
+   */
+  items: WorkOrderOutputPageDtoItemsItem[];
+}
+
+export interface CreateWorkOrderDto {
+  orderType?: WorkOrderType;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  productSpec?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderOwnerId?: string | null;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  customerName?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  externalOrderNo?: string | null;
+  /**
+   * @maxLength 50
+   * @nullable
+   */
+  qualityLevel?: string | null;
+  planStartDate: string;
+  planEndDate: string;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+}
+
+export interface UpdateWorkOrderDto {
+  orderType?: WorkOrderType;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName?: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  productSpec?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit?: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity?: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderOwnerId?: string | null;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  customerName?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  externalOrderNo?: string | null;
+  /**
+   * @maxLength 50
+   * @nullable
+   */
+  qualityLevel?: string | null;
+  planStartDate?: string;
+  planEndDate?: string;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface WorkOrderVersionDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface WorkOrderReasonDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+}
+
 export type ListIdentityUsersParams = {
   /**
    * @minimum 1
@@ -440,4 +911,50 @@ export type ListSuppliersParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+};
+
+export type ListWorkOrdersParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  status?: WorkOrderStatus;
+};
+
+export type ListWorkOrderOwnerOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 64 */
+  keyword?: string;
+};
+
+export type ListWorkOrderOutputsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };

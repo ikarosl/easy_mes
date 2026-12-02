@@ -40,6 +40,16 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'production/orders',
+    name: 'production-orders',
+    component: () => import('../views/production/work-orders/ProductionOrdersPage.vue'),
+    meta: {
+      title: '工单管理',
+      keepAliveName: 'ProductionOrdersPage',
+      permission: 'production:orders:view',
+    },
+  },
+  {
     path: 'system/users',
     name: 'system-users',
     component: () => import('../views/system/UsersPage.vue'),

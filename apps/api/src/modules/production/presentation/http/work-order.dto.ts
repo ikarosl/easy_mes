@@ -1,0 +1,394 @@
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateBy,
+  ValidateIf,
+} from 'class-validator';
+import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
+import {
+  identityNameMaxLength,
+  type IdentityUserOption,
+  type IdentityUserOptionPage,
+} from '../../../identity/public.js';
+import type {
+  WorkOrderDetail,
+  WorkOrderFinalOutput,
+  WorkOrderItem,
+  WorkOrderPage,
+} from '../../application/ports/work-order.repository.js';
+import {
+  workOrderPageDefaults,
+  workOrderPageSizeMax,
+} from '../../application/work-order.service.js';
+import {
+  isWorkOrderDate,
+  workOrderCloseTypes,
+  workOrderMaxLength,
+  workOrderQuantityMax,
+  workOrderStatuses,
+  workOrderTypes,
+  workOrderVersionMax,
+  type CreateWorkOrderInput,
+  type UpdateWorkOrderInput,
+} from '../../domain/work-order.js';
+
+const trimString = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+const toQueryInteger = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' && /^[0-9]+$/.test(value) ? Number(value) : value;
+
+const databaseId = { pattern: databaseIdPattern.source, example: '1' };
+const nullableId = { ...databaseId, type: String, nullable: true };
+const nullableString = { type: String, nullable: true };
+const dateTime = { type: String, format: 'date-time', example: '2026-12-01T09:00:00.000+08:00' };
+const nullableDateTime = { ...dateTime, nullable: true };
+const workOrderTypeEnum = { enum: [...workOrderTypes], enumName: 'WorkOrderType' };
+const workOrderStatusEnum = { enum: [...workOrderStatuses], enumName: 'WorkOrderStatus' };
+
+export class WorkOrderPageQueryDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
+    default: workOrderPageDefaults.page,
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryInteger)
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  page?: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: workOrderPageSizeMax,
+    default: workOrderPageDefaults.pageSize,
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryInteger)
+  @IsInt()
+  @Min(1)
+  @Max(workOrderPageSizeMax)
+  pageSize?: number;
+}
+
+export class WorkOrderListQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.keyword)
+  keyword?: string;
+
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  productId?: string;
+
+  @ApiPropertyOptional(workOrderStatusEnum)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(workOrderStatuses)
+  status?: WorkOrderItem['status'];
+}
+
+export class WorkOrderOwnerOptionsQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({ maxLength: identityNameMaxLength })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(identityNameMaxLength)
+  keyword?: string;
+}
+
+export class WorkOrderIdParamDto {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  id!: string;
+}
+
+export class CreateWorkOrderDto implements CreateWorkOrderInput {
+  @ApiPropertyOptional(workOrderTypeEnum)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(workOrderTypes)
+  orderType?: WorkOrderItem['orderType'];
+
+  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.productName })
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(workOrderMaxLength.productName)
+  productName!: string;
+
+  @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.productSpec })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.productSpec)
+  productSpec?: string | null;
+
+  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.unit })
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(workOrderMaxLength.unit)
+  unit!: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: workOrderQuantityMax })
+  @IsInt()
+  @Min(1)
+  @Max(workOrderQuantityMax)
+  plannedQuantity!: number;
+
+  @ApiPropertyOptional(nullableId)
+  @IsOptional()
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  workOrderOwnerId?: string | null;
+
+  @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.customerName })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.customerName)
+  customerName?: string | null;
+
+  @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.externalOrderNo })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.externalOrderNo)
+  externalOrderNo?: string | null;
+
+  @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.qualityLevel })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.qualityLevel)
+  qualityLevel?: string | null;
+
+  @ApiProperty({ format: 'date', example: '2026-12-01' })
+  @ValidateBy({ name: 'workOrderDate', validator: { validate: isWorkOrderDate } })
+  planStartDate!: string;
+
+  @ApiProperty({ format: 'date', example: '2026-12-02' })
+  @ValidateBy({ name: 'workOrderDate', validator: { validate: isWorkOrderDate } })
+  planEndDate!: string;
+
+  @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.remark })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.remark)
+  remark?: string | null;
+}
+
+export class WorkOrderVersionDto {
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: workOrderVersionMax })
+  @IsInt()
+  @Min(1)
+  @Max(workOrderVersionMax)
+  version!: number;
+}
+
+export class UpdateWorkOrderDto
+  extends IntersectionType(
+    PartialType(CreateWorkOrderDto, { skipNullProperties: false }),
+    WorkOrderVersionDto,
+  )
+  implements UpdateWorkOrderInput {}
+
+export class WorkOrderReasonDto extends WorkOrderVersionDto {
+  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.reason })
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(workOrderMaxLength.reason)
+  reason!: string;
+}
+
+export class WorkOrderFinalOutputDto implements WorkOrderFinalOutput {
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  availableQuantity!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  inboundQuantity!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  pendingInboundQuantity!: number;
+
+  @ApiProperty({ type: 'integer' })
+  plannedShortfallQuantity!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  finalizedBatchCount!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  confirmedOutputCount!: number;
+}
+
+export class WorkOrderItemDto
+  extends OmitType(CreateWorkOrderDto, [
+    'orderType',
+    'productSpec',
+    'workOrderOwnerId',
+    'customerName',
+    'externalOrderNo',
+    'qualityLevel',
+    'remark',
+  ] as const)
+  implements WorkOrderItem
+{
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty({ example: 'GD20261201-1' })
+  workOrderNo!: string;
+
+  @ApiProperty(workOrderTypeEnum)
+  orderType!: WorkOrderItem['orderType'];
+
+  @ApiProperty(nullableId)
+  productId!: string | null;
+
+  @ApiProperty(nullableString)
+  productCode!: string | null;
+
+  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.productSpec })
+  productSpec!: string | null;
+
+  @ApiProperty(nullableId)
+  workOrderOwnerId!: string | null;
+
+  @ApiProperty(nullableString)
+  ownerName!: string | null;
+
+  @ApiProperty({ type: Boolean, nullable: true })
+  ownerEnabled!: boolean | null;
+
+  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.customerName })
+  customerName!: string | null;
+
+  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.externalOrderNo })
+  externalOrderNo!: string | null;
+
+  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.qualityLevel })
+  qualityLevel!: string | null;
+
+  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.remark })
+  remark!: string | null;
+
+  @ApiProperty(workOrderStatusEnum)
+  status!: WorkOrderItem['status'];
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  assignedQuantity!: number;
+
+  @ApiProperty(nullableDateTime)
+  releasedAt!: string | null;
+
+  @ApiProperty(nullableDateTime)
+  cancelledAt!: string | null;
+
+  @ApiProperty(nullableId)
+  cancelledBy!: string | null;
+
+  @ApiProperty(nullableString)
+  cancelledByName!: string | null;
+
+  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.reason })
+  cancelReason!: string | null;
+
+  @ApiProperty(nullableDateTime)
+  closedAt!: string | null;
+
+  @ApiProperty(nullableId)
+  closedBy!: string | null;
+
+  @ApiProperty(nullableString)
+  closedByName!: string | null;
+
+  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.reason })
+  closeReason!: string | null;
+
+  @ApiProperty({ type: String, enum: [...workOrderCloseTypes], nullable: true })
+  closeType!: WorkOrderItem['closeType'];
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: workOrderVersionMax })
+  version!: number;
+
+  @ApiProperty(dateTime)
+  createdAt!: string;
+
+  @ApiProperty(dateTime)
+  updatedAt!: string;
+
+  @ApiProperty({ type: WorkOrderFinalOutputDto })
+  finalOutput!: WorkOrderFinalOutputDto;
+}
+
+export class WorkOrderDetailDto extends WorkOrderItemDto implements WorkOrderDetail {
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object' },
+    maxItems: 0,
+    description: '本阶段尚无生产任务，返回空列表。',
+  })
+  batches!: never[];
+}
+
+class PageDto {
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  total!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER })
+  page!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: workOrderPageSizeMax })
+  pageSize!: number;
+}
+
+export class WorkOrderPageDto extends PageDto implements WorkOrderPage<WorkOrderItemDto> {
+  @ApiProperty({ type: [WorkOrderItemDto] })
+  items!: WorkOrderItemDto[];
+}
+
+export class WorkOrderOwnerOptionDto implements IdentityUserOption {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty()
+  displayName!: string;
+
+  @ApiProperty()
+  enabled!: boolean;
+}
+
+export class WorkOrderOwnerOptionPageDto extends PageDto implements IdentityUserOptionPage {
+  @ApiProperty({ type: [WorkOrderOwnerOptionDto], description: '当前页用户，含启用与停用账号。' })
+  items!: WorkOrderOwnerOptionDto[];
+}
+
+export class WorkOrderOutputPageDto extends PageDto implements WorkOrderPage<never> {
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object' },
+    maxItems: 0,
+    description: '本阶段尚无产出，返回空列表。',
+  })
+  items!: never[];
+}

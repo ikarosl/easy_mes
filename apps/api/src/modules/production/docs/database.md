@@ -1,6 +1,6 @@
-# 工单、任务和追踪卡准备怎样建表？
+# 工单、任务和追踪卡怎样建表？
 
-工单的计划日期、负责人选择和研发工单独立创建规则已确认。各阶段按下列设计评审建表。生产模块负责写入这七张核心表。[模块首页](../README.md)说明工单关联、产品更正与库存补差的业务规则。表设计确认后，按阶段追加增量 migration，保留新库已有数据。旧库的 SQL、种子和历史记录不迁入。
+生产模块写入工单表 `production_work_order`。下文的任务、任务工序、卡及其计数、到站和实物码绑定六张表为后续阶段的设计提案。工单办理和任务关联规则见[模块首页](../README.md)。
 
 | 从哪里查 | 查到什么 | 这样存的原因 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@
 | --- | --- | --- |
 | `work_order_no` | VARCHAR(100) | 唯一工单号 |
 | `owner_id` | ID，可空 | 工单负责人的管理账号。草稿可空。从全部用户中选择，停用账号仍显示。仅启用账号可新指派。下达时必须已有负责人且账号仍启用。历史单据按账号 ID 显示原负责人 |
-| `order_type` | VARCHAR(30) | 批量生产或研发，建议沿用 `mass_production`、`research` |
+| `order_type` | VARCHAR(30) | 批量生产为 `mass_production`，研发为 `research` |
 | `customer_name` / `external_order_no` / `quality_level` | VARCHAR(255) / VARCHAR(100) / VARCHAR(50)，可空 | 原工单表单的客户、外部订单号和质量等级 |
 | `status` | VARCHAR(30)，默认 `draft` | 草稿、已下达、执行中、已完工、已取消、已关闭，对应 `draft/released/doing/completed/cancelled/closed` |
 | `released_at` / `cancelled_at` / `closed_at` | 时间点，可空 | 详情中显示的下达、取消和关闭时间 |
@@ -47,7 +47,7 @@
 | `cancel_reason` / `close_reason` | TEXT，可空 | 取消或关闭的原因 |
 | `close_type` | VARCHAR(30)，可空 | 未生产关闭、短产关闭或完工归档 |
 
-工单号格式为 `GDYYYYMMDD-n`，每日序号从 1 开始，不补零。工单号建唯一索引。工单号和任务号沿用后端按业务类型、北京自然日取号的方式，创建时同事务取号，已提交的号码不回收。工单创建在同一事务内通过公共表 `business_number_daily_sequence` 取号，写入工单、成功操作日志及 `http_idempotency_records` 的首次成功结果。同一办理人用同一请求标识和相同内容重试，返回首次成功结果。按任务的工单 ID 汇总非取消任务的计划量；已报工数量和最终产出各自按对应记录查询。办理人和更改经过写[操作日志](../../../common/audit/docs/database.md)。
+工单号格式为 `GDYYYYMMDD-n`，每日序号从 1 开始，不补零。工单号建唯一索引。工单号和任务号沿用后端按业务类型、北京自然日取号的方式，创建时同事务取号，已提交的号码不回收。工单创建在同一事务内通过[公共日序号表](../../../common/numbering/docs/database.md)取号，写入工单、成功操作日志及[幂等表](../../../common/idempotency/docs/database.md)的首次成功结果。同一办理人用同一请求标识和相同内容重试，返回首次成功结果。按任务的工单 ID 汇总非取消任务的计划量；已报工数量和最终产出各自按对应记录查询。办理人和更改经过写[操作日志](../../../common/audit/docs/database.md)。
 
 ### 2. 独立任务的产品和路线存在哪里？
 

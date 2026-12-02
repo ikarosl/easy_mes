@@ -1,4 +1,10 @@
 export { type IdentityGrant, IdentityService } from './application/identity.service.js';
+export type {
+  IdentityUserOption,
+  IdentityUserOptionFilter,
+  IdentityUserOptionPage,
+} from './application/ports/identity.repository.js';
+export { IdentityModule } from './identity.module.js';
 export {
   identityErrorCodes,
   identityNameMaxLength,
@@ -12,4 +18,5 @@ export {
 export {
   AdministratorInitializationError,
   initializeFirstAdministrator,
+  readEnabledInitialAdministratorId,
 } from './infrastructure/mysql-initialize-admin.js';

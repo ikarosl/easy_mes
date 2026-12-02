@@ -35,6 +35,10 @@ const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
   ['0001_procurement_supplier', ['procurement_supplier']],
   ['0002_operation_log', ['operation_log']],
   [identityMigration, identityTables],
+  [
+    '0008_production_work_orders',
+    ['production_work_order', 'business_number_daily_sequence', 'http_idempotency_records'],
+  ],
 ]);
 
 const migrationsKeepingInitialTables = new Set([
@@ -195,7 +199,7 @@ function normalizeCreateTable(sql: string): string {
     .trim();
 }
 
-async function verifyInterruptedIdentityTables(
+async function verifyInterruptedTables(
   connection: PoolConnection,
   migration: Migration,
   existingTables: string[],
@@ -249,8 +253,8 @@ async function applyMigration(
   }
   const firstUserId =
     migration.name === identityMigration ? await readFirstIdentityUserId(connection) : undefined;
-  if (firstUserId !== undefined && existingTables.length > 0) {
-    await verifyInterruptedIdentityTables(connection, migration, existingTables, firstUserId);
+  if (migration.tableNames.length > 1 && existingTables.length > 0) {
+    await verifyInterruptedTables(connection, migration, existingTables, firstUserId);
   }
 
   if (state === undefined) {
@@ -285,8 +289,8 @@ async function revertMigration(
     const lockTables = [...existingTables, historyTable];
     const lockSql = lockTables.map(() => '?? WRITE').join(', ');
     await connection.query(`LOCK TABLES ${lockSql}`, lockTables);
-    if (state === 'reverting' && migration.name === identityMigration) {
-      await verifyInterruptedIdentityTables(connection, migration, existingTables);
+    if (state === 'reverting' && migration.tableNames.length > 1) {
+      await verifyInterruptedTables(connection, migration, existingTables);
     }
     for (const table of existingTables) {
       const [rows] = await connection.query<RowDataPacket[]>('SELECT 1 FROM ?? LIMIT 1', [table]);

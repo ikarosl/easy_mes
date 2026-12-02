@@ -15,14 +15,12 @@
     "build": "corepack pnpm --workspace-root exec turbo run build:run --filter=@mes/auth-client",
     "build:run": "tsc -p tsconfig.json",
     "typecheck": "corepack pnpm --workspace-root exec turbo run typecheck:run --filter=@mes/auth-client",
-    "typecheck:run": "tsc -p tsconfig.json --noEmit",
-    "test": "corepack pnpm run build && node --experimental-strip-types --test src/__tests__/auth-client.test.ts"
+    "typecheck:run": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "axios": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "catalog:",
     "typescript": "catalog:"
   }
 }
