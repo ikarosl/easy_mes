@@ -287,12 +287,6 @@
               >批量预生成</el-button
             >
             <el-button
-              :icon="Printer"
-              :disabled="printer.busy.value"
-              @click="printerSettings = true"
-              >打印设置</el-button
-            >
-            <el-button
               v-if="context && canOpenTracking"
               link
               type="primary"
@@ -402,7 +396,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowRight, FullScreen, InfoFilled, Printer, Refresh } from '@element-plus/icons-vue';
+import { ArrowRight, FullScreen, InfoFilled, Refresh } from '@element-plus/icons-vue';
 import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';

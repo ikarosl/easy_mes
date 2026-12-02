@@ -174,13 +174,6 @@
         <template #tools>
           <el-button
             v-if="view === 'cards'"
-            :icon="Printer"
-            :disabled="printer.busy.value"
-            @click="printerSettings = true"
-            >打印设置</el-button
-          >
-          <el-button
-            v-if="view === 'cards'"
             :disabled="!selectedCards.length || loading || failed || !!labelCards"
             @click="showLabels(selectedCards)"
             >打印所选（{{ selectedCards.length }}）</el-button
@@ -401,7 +394,7 @@
 </template>
 
 <script setup lang="ts">
-import { Printer, Refresh } from '@element-plus/icons-vue';
+import { Refresh } from '@element-plus/icons-vue';
 import {
   trackingCardStatuses,
   trackingCardStatusLabels,
@@ -420,7 +413,6 @@ import PaginationFooter from '../../../components/PaginationFooter.vue';
 import TableToolbar from '../../../components/TableToolbar.vue';
 import LabelPrinterSettingsDialog from '../../../devices/label-printer/LabelPrinterSettingsDialog.vue';
 import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
-import { useLabelPrinter } from '../../../devices/label-printer/use-label-printer';
 import { useAuthStore } from '../../../stores/auth';
 import { lastTaskChange } from '../tasks/task-changes';
 import { taskStatusMeta } from '../tasks/task-presentation';
@@ -449,7 +441,6 @@ import { useTrackingWorkbench } from './use-tracking-workbench';
 
 defineOptions({ name: 'ProductionTrackingPage' });
 const auth = useAuthStore();
-const printer = useLabelPrinter();
 const route = useRoute();
 const router = useRouter();
 const { scope, active } = useTrackingPageScope('production-tracking', trackingPermissions.view);
