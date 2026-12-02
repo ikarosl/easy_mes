@@ -49,9 +49,12 @@ import {
   workOrderVersionMax,
   type CreateWorkOrderInput,
   type UpdateWorkOrderInput,
+  type WorkOrderTaskProgress,
+  type WorkOrderTaskSummary,
 } from '../../domain/work-order.js';
+import { taskStatuses } from '../../tasks/domain/production-task.js';
 
-const trimString = ({ value }: { value: unknown }): unknown =>
+export const trimString = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
 const toQueryInteger = ({ value }: { value: unknown }): unknown =>
@@ -60,12 +63,16 @@ const toQueryInteger = ({ value }: { value: unknown }): unknown =>
 const toQueryBoolean = ({ value }: { value: unknown }): unknown =>
   value === 'true' ? true : value === 'false' ? false : value;
 
-const databaseId = { pattern: databaseIdPattern.source, example: '1' };
-const nullableId = { ...databaseId, type: String, nullable: true };
-const nullableString = { type: String, nullable: true };
-const dateTime = { type: String, format: 'date-time', example: '2026-12-01T09:00:00.000+08:00' };
-const nullableDateTime = { ...dateTime, nullable: true };
-const workOrderTypeEnum = { enum: [...workOrderTypes], enumName: 'WorkOrderType' };
+export const databaseId = { pattern: databaseIdPattern.source, example: '1' };
+export const nullableId = { ...databaseId, type: String, nullable: true };
+export const nullableString = { type: String, nullable: true };
+export const dateTime = {
+  type: String,
+  format: 'date-time',
+  example: '2026-12-01T09:00:00.000+08:00',
+};
+export const nullableDateTime = { ...dateTime, nullable: true };
+export const workOrderTypeEnum = { enum: [...workOrderTypes], enumName: 'WorkOrderType' };
 const workOrderStatusEnum = { enum: [...workOrderStatuses], enumName: 'WorkOrderStatus' };
 
 export class WorkOrderPageQueryDto {
@@ -96,7 +103,7 @@ export class WorkOrderPageQueryDto {
   pageSize?: number;
 }
 
-class WorkOrderSearchQueryDto extends WorkOrderPageQueryDto {
+export class WorkOrderSearchQueryDto extends WorkOrderPageQueryDto {
   @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
@@ -115,6 +122,14 @@ export class WorkOrderListQueryDto extends WorkOrderSearchQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(workOrderStatuses)
   status?: WorkOrderItem['status'];
+
+  @ApiPropertyOptional({
+    description: '按是否至少有一张当前关联且执行中的任务筛选工单。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  hasRunningTasks?: boolean;
 }
 
 export class WorkOrderProductOptionsQueryDto extends WorkOrderSearchQueryDto {
@@ -226,6 +241,19 @@ export class WorkOrderReasonDto extends WorkOrderVersionDto {
   reason!: string;
 }
 
+export class WorkOrderCloseDto extends WorkOrderVersionDto {
+  @ApiPropertyOptional({
+    ...nullableString,
+    maxLength: workOrderMaxLength.reason,
+    description: '未生产关闭时必填。完工归档时可省略。',
+  })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.reason)
+  reason?: string | null;
+}
+
 export class WorkOrderFinalOutputDto implements WorkOrderFinalOutput {
   @ApiProperty({ type: 'integer', minimum: 0 })
   availableQuantity!: number;
@@ -236,14 +264,48 @@ export class WorkOrderFinalOutputDto implements WorkOrderFinalOutput {
   @ApiProperty({ type: 'integer', minimum: 0 })
   pendingInboundQuantity!: number;
 
-  @ApiProperty({ type: 'integer' })
-  plannedShortfallQuantity!: number;
+  @ApiProperty({ type: 'integer', nullable: true, description: '没有已确认产出时，产量差额未知。' })
+  plannedShortfallQuantity!: number | null;
 
   @ApiProperty({ type: 'integer', minimum: 0 })
   finalizedBatchCount!: number;
 
   @ApiProperty({ type: 'integer', minimum: 0 })
   confirmedOutputCount!: number;
+}
+
+export class WorkOrderTaskProgressDto implements WorkOrderTaskProgress {
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  draftCount!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  pendingCount!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  doingCount!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  completedCount!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  cancelledCount!: number;
+}
+
+export class WorkOrderTaskSummaryDto implements WorkOrderTaskSummary {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty({ example: 'SC20261201-1' })
+  taskNo!: string;
+
+  @ApiProperty({ enum: [...taskStatuses], enumName: 'ProductionTaskStatus' })
+  status!: WorkOrderTaskSummary['status'];
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: workOrderQuantityMax })
+  plannedQuantity!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: workOrderVersionMax })
+  version!: number;
 }
 
 export class WorkOrderItemDto
@@ -309,6 +371,9 @@ export class WorkOrderItemDto
   @ApiProperty({ type: 'integer', minimum: 0 })
   assignedQuantity!: number;
 
+  @ApiProperty({ type: WorkOrderTaskProgressDto, description: '当前关联的任务按状态统计。' })
+  taskProgress!: WorkOrderTaskProgressDto;
+
   @ApiProperty(nullableDateTime)
   releasedAt!: string | null;
 
@@ -354,15 +419,13 @@ export class WorkOrderItemDto
 
 export class WorkOrderDetailDto extends WorkOrderItemDto implements WorkOrderDetail {
   @ApiProperty({
-    type: 'array',
-    items: { type: 'object' },
-    maxItems: 0,
-    description: '本阶段尚无生产任务，返回空列表。',
+    type: [WorkOrderTaskSummaryDto],
+    description: '当前关联的生产任务。',
   })
-  batches!: never[];
+  batches!: WorkOrderTaskSummaryDto[];
 }
 
-class PageDto {
+export class PageDto {
   @ApiProperty({ type: 'integer', minimum: 0 })
   total!: number;
 

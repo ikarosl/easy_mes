@@ -57,7 +57,11 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
   const suppliers = resolveItem('procurement-suppliers');
   if (suppliers) groups.push({ key: 'procurement', title: '采购管理', items: [suppliers] });
   const orders = resolveItem('production-orders');
-  if (orders) groups.push({ key: 'production', title: '生产管理', items: [orders] });
+  const tasks = resolveItem('production-tasks');
+  const productionItems = [orders, tasks].filter((item) => item !== undefined);
+  if (productionItems.length) {
+    groups.push({ key: 'production', title: '生产管理', items: productionItems });
+  }
 
   return { home: resolveItem('home'), groups };
 }

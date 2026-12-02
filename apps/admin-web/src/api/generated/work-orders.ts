@@ -11,6 +11,7 @@ import type {
   ListWorkOrderProductOptionsParams,
   ListWorkOrdersParams,
   UpdateWorkOrderDto,
+  WorkOrderCloseDto,
   WorkOrderDetailDto,
   WorkOrderOutputPageDto,
   WorkOrderOwnerOptionPageDto,
@@ -162,11 +163,31 @@ export const cancelWorkOrder = (
   );
 };
 /**
- * @summary 未生产关闭工单
+ * 已下达的工单须至少有一张未取消任务，且所有未取消任务均已结束。
+ * @summary 确认工单完工
+ */
+export const completeWorkOrder = (
+  id: string,
+  workOrderVersionDto: WorkOrderVersionDto,
+  options?: SecondParameter<typeof apiRequest<WorkOrderDetailDto>>,
+) => {
+  return apiRequest<WorkOrderDetailDto>(
+    {
+      url: `/api/production/work-orders/${encodeURIComponent(String(id))}/actions/complete`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: workOrderVersionDto,
+    },
+    options,
+  );
+};
+/**
+ * 已下达的工单没有未取消任务时可以填写原因关闭。已完工的工单可以归档。
+ * @summary 未生产关闭或完工归档
  */
 export const closeWorkOrder = (
   id: string,
-  workOrderReasonDto: WorkOrderReasonDto,
+  workOrderCloseDto: WorkOrderCloseDto,
   options?: SecondParameter<typeof apiRequest<WorkOrderDetailDto>>,
 ) => {
   return apiRequest<WorkOrderDetailDto>(
@@ -174,7 +195,7 @@ export const closeWorkOrder = (
       url: `/api/production/work-orders/${encodeURIComponent(String(id))}/actions/close`,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      data: workOrderReasonDto,
+      data: workOrderCloseDto,
     },
     options,
   );
@@ -199,4 +220,5 @@ export type ListWorkOrderOutputsResult = NonNullable<
 >;
 export type ReleaseWorkOrderResult = NonNullable<Awaited<ReturnType<typeof releaseWorkOrder>>>;
 export type CancelWorkOrderResult = NonNullable<Awaited<ReturnType<typeof cancelWorkOrder>>>;
+export type CompleteWorkOrderResult = NonNullable<Awaited<ReturnType<typeof completeWorkOrder>>>;
 export type CloseWorkOrderResult = NonNullable<Awaited<ReturnType<typeof closeWorkOrder>>>;

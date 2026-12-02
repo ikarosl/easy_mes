@@ -60,7 +60,11 @@
           v-if="transition.mode === 'complete' || transition.mode === 'early-close'"
           label="实际最终产出"
         >
-          {{ formatQuantity(order.finalOutput.availableQuantity, order.unit) }}
+          {{
+            order.finalOutput.confirmedOutputCount
+              ? formatQuantity(order.finalOutput.availableQuantity, order.unit)
+              : '暂无终检确认记录'
+          }}
         </el-descriptions-item>
       </el-descriptions>
       <section
@@ -68,12 +72,7 @@
         class="task-summary"
       >
         <h3>生产任务</h3>
-        <div
-          v-if="!order.batches.length"
-          class="empty-hint"
-        >
-          暂无生产任务
-        </div>
+        <div class="empty-hint">{{ taskSummary }}</div>
       </section>
       <el-form
         v-if="reasonLabel"
@@ -84,7 +83,7 @@
         <el-form-item
           :label="reasonLabel"
           :error="transition.reasonError"
-          required
+          :required="reasonRequired"
         >
           <el-input
             v-model="reason"
@@ -146,7 +145,14 @@ import {
   type WorkOrderTransition,
 } from './use-work-order-transitions';
 import { maxWorkOrderReasonLength } from './work-order-form';
-import { formatOwner, formatQuantity, orderStatusMeta } from './work-order-presentation';
+import {
+  canCloseUnproducedWorkOrder,
+  canCompleteWorkOrder,
+  formatOwner,
+  formatQuantity,
+  orderStatusMeta,
+  orderTaskProgress,
+} from './work-order-presentation';
 
 const props = defineProps<{
   visible: boolean;
@@ -161,13 +167,21 @@ const action = computed(() => workOrderActions[props.transition.mode]);
 const reasonLabel = computed(() => {
   if (props.transition.mode === 'cancel') return '取消原因';
   if (props.transition.mode === 'early-close') return '关闭原因';
+  if (props.transition.mode === 'archive') return '归档备注';
   return '';
 });
+const reasonRequired = computed(() => ['cancel', 'early-close'].includes(props.transition.mode));
 const canConfirm = computed(
   () =>
     canConfirmWorkOrderTransition(props.transition) &&
-    (!reasonLabel.value || Boolean(reason.value.trim())),
+    (!reasonRequired.value || Boolean(reason.value.trim())),
 );
+const taskSummary = computed(() => {
+  const progress = order.value ? orderTaskProgress(order.value) : [];
+  return progress.length
+    ? progress.map(({ label, count }) => `${label} ${count} 张`).join('，')
+    : '暂无生产任务';
+});
 const releaseMissingFields = computed(() => {
   const selected = order.value;
   if (props.transition.mode !== 'release' || selected?.status !== 'draft') return [];
@@ -181,8 +195,12 @@ const instruction = computed(() => {
   const selected = order.value;
   const { mode } = props.transition;
   if (!selected) return '';
-  if (mode === 'complete') return '当前工单暂无生产任务，无法确认完工。';
-  const neededStatus = mode === 'early-close' ? 'released' : 'draft';
+  const neededStatus =
+    mode === 'archive'
+      ? 'completed'
+      : mode === 'complete' || mode === 'early-close'
+        ? 'released'
+        : 'draft';
   if (selected.status !== neededStatus) {
     return `工单现为${orderStatusMeta(selected.status).label}，办理前请核对详情。`;
   }
@@ -194,6 +212,15 @@ const instruction = computed(() => {
       : `请有工单编辑权限的人员先为草稿选择${fields}。`;
   }
   if (mode === 'cancel') return '确认后工单变为“已取消”，此操作无法撤回。';
+  if (mode === 'complete') {
+    return canCompleteWorkOrder(selected)
+      ? '关联的非取消任务均已结束。确认后工单变为“已完工”。'
+      : '至少需要一张非取消任务，且所有非取消任务均已结束，才可确认工单完工。';
+  }
+  if (mode === 'archive') return '确认后工单归档，状态变为“已关闭”。';
+  if (!canCloseUnproducedWorkOrder(selected)) {
+    return '当前工单仍有关联的非取消任务，无法按未生产关闭。';
+  }
   return '确认后工单将按未生产关闭，状态变为“已关闭”，此操作无法撤回。';
 });
 </script>

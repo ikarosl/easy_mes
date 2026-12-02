@@ -99,17 +99,10 @@
           :error="fieldErrors.plannedQuantity"
           required
         >
-          <el-input-number
+          <ProductionQuantityInput
             :key="order?.version"
-            :model-value="plannedQuantity"
-            :min="1"
-            :max="maxWorkOrderQuantity"
-            :precision="0"
-            :step="1"
-            inputmode="numeric"
-            :formatter="formatPlannedQuantity"
-            :parser="parsePlannedQuantityInput"
-            @update:model-value="updatePlannedQuantity"
+            v-model="fields.plannedQuantity"
+            @update:model-value="$emit('field-change', 'plannedQuantity')"
           />
         </el-form-item>
         <el-form-item
@@ -264,13 +257,12 @@ import WorkOrderOwnerPicker from './WorkOrderOwnerPicker.vue';
 import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
 import {
   changedWorkOrderReview,
-  maxWorkOrderQuantity,
-  parseWorkOrderQuantity,
   workOrderTextLengths,
   type WorkOrderField,
   type WorkOrderFieldErrors,
   type WorkOrderFields,
 } from './work-order-form';
+import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { orderStatusMeta, orderTypes } from './work-order-presentation';
 import type { WorkOrderPageScope } from './work-order-requests';
 import type { WorkOrderSaveFailure } from './use-work-order-editor';
@@ -322,30 +314,9 @@ const originalProduct = computed(() => {
     name: order.productName,
   };
 });
-const plannedQuantity = computed(() => parseWorkOrderQuantity(fields.value.plannedQuantity));
 const latestChanges = computed(() =>
   props.order && props.latestOrder ? changedWorkOrderReview(props.order, props.latestOrder) : [],
 );
-
-function formatPlannedQuantity(): string {
-  return fields.value.plannedQuantity;
-}
-
-function parsePlannedQuantityInput(text: string): string {
-  setPlannedQuantity(text);
-  // 保留原始输入，避免数字框将小数或越界值改成可保存的数量。
-  return plannedQuantity.value === null ? '' : text;
-}
-
-function updatePlannedQuantity(quantity: number | null | undefined): void {
-  if (quantity != null && quantity !== plannedQuantity.value) setPlannedQuantity(String(quantity));
-}
-
-function setPlannedQuantity(text: string): void {
-  if (text === fields.value.plannedQuantity) return;
-  fields.value.plannedQuantity = text;
-  emit('field-change', 'plannedQuantity');
-}
 
 function requestSave(): void {
   if (!props.submitting && !createRecovery.value && !editRecovery.value) emit('save');

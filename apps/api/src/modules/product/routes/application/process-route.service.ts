@@ -13,6 +13,7 @@ import {
   type ProcessRouteFilter,
   type ReplaceProcessRouteSteps,
   type SetProcessRouteStatus,
+  type TaskRouteDefinition,
   type UpdateProcessRoute,
 } from './process-route.repository.js';
 
@@ -30,6 +31,14 @@ export class ProcessRouteService {
 
   listOptions(): Promise<ProcessRouteOption[]> {
     return this.routes.listOptions();
+  }
+
+  readEnabledForTask(id: string): Promise<TaskRouteDefinition> {
+    return this.routes.readEnabledForTask(id);
+  }
+
+  findTaskRouteCodes(ids: readonly string[]): Promise<Map<string, string>> {
+    return this.routes.findTaskRouteCodes(ids);
   }
 
   create(

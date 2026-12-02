@@ -8,9 +8,14 @@ import {
 } from '../../identity/public.js';
 import { ProductService, type WorkOrderProductOptionPage } from '../../product/public.js';
 import {
+  addWorkOrderTaskTotals,
   assertDraftCanBeEdited,
   assertWorkOrderAction,
+  assertWorkOrderTasksCompleted,
+  displayWorkOrderStatus,
+  emptyWorkOrderTaskTotals,
   prepareWorkOrderPlan,
+  resolveWorkOrderCloseType,
   workOrderErrorCodes,
   type CreateWorkOrderInput,
   type UpdateWorkOrderInput,
@@ -26,6 +31,8 @@ import {
   type WorkOrderListFilter,
   type WorkOrderPage,
   type WorkOrderPagination,
+  type WorkOrderWithTaskTotals,
+  type WorkOrderWithTasks,
 } from './ports/work-order.repository.js';
 
 export const workOrderPageDefaults = { page: 1, pageSize: 10 };
@@ -45,6 +52,7 @@ export class WorkOrderService {
       keyword: query.keyword?.trim() || undefined,
       status: query.status,
       productId: query.productId,
+      hasRunningTasks: query.hasRunningTasks,
     });
     const users = await this.resolveUsers(page.items);
     return { ...page, items: page.items.map((order) => displayOrder(order, users)) };
@@ -65,7 +73,7 @@ export class WorkOrderService {
   }
 
   async get(id: string): Promise<WorkOrderDetail> {
-    return this.displayDetail(await this.repository.find(id));
+    return this.displayDetail(await this.repository.findWithTasks(id));
   }
 
   async listOutputs(
@@ -81,9 +89,8 @@ export class WorkOrderService {
     return this.repository.createOnce(context, draft, async () => {
       if (draft.workOrderOwnerId !== null) await this.requireEnabledOwner(draft.workOrderOwnerId);
       const product = await this.requireProduct(draft.productId);
-      return this.displayDetail(
-        await this.repository.create({ ...draft, ...product }, context.actorId),
-      );
+      const order = await this.repository.create({ ...draft, ...product }, context.actorId);
+      return this.displayDetail({ order, tasks: [] });
     });
   }
 
@@ -92,7 +99,7 @@ export class WorkOrderService {
       id,
       input.version,
       actorId,
-      async (before) => {
+      async ({ order: before }) => {
         assertDraftCanBeEdited(before.status);
         const plan = prepareWorkOrderPlan(input, before);
         if (plan.workOrderOwnerId !== null && plan.workOrderOwnerId !== before.workOrderOwnerId) {
@@ -120,7 +127,7 @@ export class WorkOrderService {
     action: WorkOrderAction,
     actorId: string,
   ): Promise<WorkOrderDetail> {
-    if ('reason' in action) {
+    if (action.type === 'cancel') {
       const reason = action.reason.trim();
       if (!reason) {
         throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写操作原因');
@@ -131,7 +138,7 @@ export class WorkOrderService {
       id,
       version,
       actorId,
-      async (before) => {
+      async ({ order: before, tasks }) => {
         assertWorkOrderAction(before.status, action.type);
         if (action.type === 'release') {
           if (before.workOrderOwnerId === null) {
@@ -144,6 +151,14 @@ export class WorkOrderService {
           prepareWorkOrderPlan(before);
           await this.requireEnabledOwner(before.workOrderOwnerId);
           return { type: 'release', product: await this.requireProduct(before.productId) };
+        }
+        if (action.type === 'complete') {
+          assertWorkOrderTasksCompleted(tasks);
+        }
+        if (action.type === 'close') {
+          const reason = action.reason?.trim() || null;
+          const closeType = resolveWorkOrderCloseType(before.status, tasks, reason);
+          return { type: 'close', closeType, reason };
         }
         return action;
       },
@@ -185,9 +200,13 @@ export class WorkOrderService {
     }
   }
 
-  private async displayDetail(order: WorkOrderRecord): Promise<WorkOrderDetail> {
+  private async displayDetail({ order, tasks }: WorkOrderWithTasks): Promise<WorkOrderDetail> {
+    const totals = emptyWorkOrderTaskTotals();
+    for (const task of tasks) {
+      addWorkOrderTaskTotals(totals, task.status, 1, task.plannedQuantity);
+    }
     const users = await this.resolveUsers([order]);
-    return { ...displayOrder(order, users), batches: [] };
+    return { ...displayOrder({ ...order, ...totals }, users), batches: tasks };
   }
 
   private resolveUsers(
@@ -212,23 +231,23 @@ function resolvePagination(query: Partial<WorkOrderPagination>): WorkOrderPagina
 }
 
 function displayOrder(
-  order: WorkOrderRecord,
+  order: WorkOrderWithTaskTotals,
   users: Map<string, IdentityUserOption>,
 ): WorkOrderItem {
   const owner = order.workOrderOwnerId === null ? undefined : users.get(order.workOrderOwnerId);
   return {
     ...order,
+    status: displayWorkOrderStatus(order.status),
     ownerName: owner?.displayName ?? null,
     ownerEnabled: owner?.enabled ?? null,
     cancelledByName:
       order.cancelledBy === null ? null : (users.get(order.cancelledBy)?.displayName ?? null),
     closedByName: order.closedBy === null ? null : (users.get(order.closedBy)?.displayName ?? null),
-    assignedQuantity: 0,
     finalOutput: {
       availableQuantity: 0,
       inboundQuantity: 0,
       pendingInboundQuantity: 0,
-      plannedShortfallQuantity: order.plannedQuantity,
+      plannedShortfallQuantity: null,
       finalizedBatchCount: 0,
       confirmedOutputCount: 0,
     },

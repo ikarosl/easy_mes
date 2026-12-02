@@ -1,4 +1,4 @@
-import { getPool, withTransaction } from '@mes/database';
+import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
@@ -18,6 +18,7 @@ import {
   type ProcessRouteFilter,
   type ReplaceProcessRouteSteps,
   type SetProcessRouteStatus,
+  type TaskRouteDefinition,
   type UpdateProcessRoute,
 } from '../application/process-route.repository.js';
 import {
@@ -70,6 +71,37 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
     private readonly attachmentReferences: AttachmentReferenceService,
   ) {
     super();
+  }
+
+  readEnabledForTask(id: string): Promise<TaskRouteDefinition> {
+    const pool = getPool();
+    return withActiveConnection(pool, async (connection) => {
+      if (connection === pool) throw new Error('须在保存任务的事务中核对所选路线');
+      const [[route]] = await connection.execute<RouteOptionRow[]>(
+        `SELECT id, route_code, route_name FROM process_routes
+         WHERE id = CAST(? AS UNSIGNED) AND is_deleted = 0 AND status = 'enabled' FOR SHARE`,
+        [id],
+      );
+      if (!route)
+        throw new BusinessRuleError('conflict', 'TASK_ROUTE_UNAVAILABLE', '请选择已启用的工艺路线');
+      const steps = await readRouteSteps(connection, id, true);
+      return { id: route.id, routeCode: route.route_code, routeName: route.route_name, steps };
+    });
+  }
+
+  async findTaskRouteCodes(ids: readonly string[]): Promise<Map<string, string>> {
+    const uniqueIds = [...new Set(ids)];
+    if (!uniqueIds.length) return new Map();
+    return withActiveConnection(getPool(), async (connection) => {
+      const [rows] = await connection.execute<
+        (RowDataPacket & { id: string; route_code: string })[]
+      >(
+        `SELECT id, route_code FROM process_routes
+         WHERE is_deleted = 0 AND id IN (${uniqueIds.map(() => '?').join(', ')})`,
+        uniqueIds,
+      );
+      return new Map(rows.map((row) => [String(row.id), row.route_code]));
+    });
   }
 
   list(filter: ProcessRouteFilter): Promise<CatalogPage<ProcessRouteListItem>> {

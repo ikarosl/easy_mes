@@ -5,9 +5,10 @@ import { WorkOrderRepository } from './application/ports/work-order.repository.j
 import { WorkOrderService } from './application/work-order.service.js';
 import { MysqlWorkOrderRepository } from './infrastructure/mysql-work-order.repository.js';
 import { WorkOrderController } from './presentation/http/work-order.controller.js';
+import { ProductionTaskModule } from './tasks/production-task.module.js';
 
 @Module({
-  imports: [IdentityModule, ProductModule],
+  imports: [IdentityModule, ProductModule, ProductionTaskModule],
   controllers: [WorkOrderController],
   providers: [
     WorkOrderService,

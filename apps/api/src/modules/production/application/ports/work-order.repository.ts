@@ -1,10 +1,13 @@
 import type {
   WorkOrderAction,
+  WorkOrderCloseType,
   WorkOrderDraft,
   WorkOrderDraftInput,
   WorkOrderProductSnapshot,
   WorkOrderRecord,
   WorkOrderStatus,
+  WorkOrderTaskSummary,
+  WorkOrderTaskTotals,
 } from '../../domain/work-order.js';
 
 export interface WorkOrderPagination {
@@ -16,6 +19,7 @@ export interface WorkOrderListFilter extends WorkOrderPagination {
   keyword?: string;
   productId?: string;
   status?: WorkOrderStatus;
+  hasRunningTasks?: boolean;
 }
 
 export interface WorkOrderPage<Item> extends WorkOrderPagination {
@@ -27,22 +31,29 @@ export interface WorkOrderFinalOutput {
   availableQuantity: number;
   inboundQuantity: number;
   pendingInboundQuantity: number;
-  plannedShortfallQuantity: number;
+  plannedShortfallQuantity: number | null;
   finalizedBatchCount: number;
   confirmedOutputCount: number;
 }
 
-export interface WorkOrderItem extends WorkOrderRecord {
+export interface WorkOrderWithTaskTotals extends WorkOrderRecord, WorkOrderTaskTotals {}
+
+export interface WorkOrderWithTasks {
+  order: WorkOrderRecord;
+  tasks: WorkOrderTaskSummary[];
+}
+
+export interface WorkOrderItem extends Omit<WorkOrderWithTaskTotals, 'status'> {
+  status: WorkOrderStatus;
   ownerName: string | null;
   ownerEnabled: boolean | null;
   cancelledByName: string | null;
   closedByName: string | null;
-  assignedQuantity: number;
   finalOutput: WorkOrderFinalOutput;
 }
 
 export interface WorkOrderDetail extends WorkOrderItem {
-  batches: never[];
+  batches: WorkOrderTaskSummary[];
 }
 
 export interface WorkOrderCreateContext {
@@ -52,14 +63,17 @@ export interface WorkOrderCreateContext {
 }
 
 export type WorkOrderChange =
-  | Exclude<WorkOrderAction, { type: 'release' }>
+  | Exclude<WorkOrderAction, { type: 'release' | 'close' }>
   | { type: 'release'; product: WorkOrderProductSnapshot }
+  | { type: 'close'; reason: string | null; closeType: WorkOrderCloseType }
   | { type: 'update'; draft: WorkOrderDraft };
 
 export abstract class WorkOrderRepository {
-  abstract list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderRecord>>;
+  abstract list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderWithTaskTotals>>;
 
   abstract find(id: string): Promise<WorkOrderRecord>;
+
+  abstract findWithTasks(id: string): Promise<WorkOrderWithTasks>;
 
   abstract createOnce(
     context: WorkOrderCreateContext,
@@ -73,7 +87,7 @@ export abstract class WorkOrderRepository {
     id: string,
     version: number,
     actorId: string,
-    prepare: (before: WorkOrderRecord) => Promise<WorkOrderChange>,
-    render: (after: WorkOrderRecord) => Promise<WorkOrderDetail>,
+    prepare: (before: WorkOrderWithTasks) => Promise<WorkOrderChange>,
+    render: (after: WorkOrderWithTasks) => Promise<WorkOrderDetail>,
   ): Promise<WorkOrderDetail>;
 }

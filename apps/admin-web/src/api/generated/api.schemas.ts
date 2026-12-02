@@ -1604,7 +1604,6 @@ export type WorkOrderStatus = (typeof WorkOrderStatus)[keyof typeof WorkOrderSta
 export const WorkOrderStatus = {
   draft: 'draft',
   released: 'released',
-  doing: 'doing',
   completed: 'completed',
   cancelled: 'cancelled',
   closed: 'closed',
@@ -1617,6 +1616,19 @@ export const WorkOrderType = {
   research: 'research',
 } as const;
 
+export interface WorkOrderTaskProgressDto {
+  /** @minimum 0 */
+  draftCount: number;
+  /** @minimum 0 */
+  pendingCount: number;
+  /** @minimum 0 */
+  doingCount: number;
+  /** @minimum 0 */
+  completedCount: number;
+  /** @minimum 0 */
+  cancelledCount: number;
+}
+
 export interface WorkOrderFinalOutputDto {
   /** @minimum 0 */
   availableQuantity: number;
@@ -1624,7 +1636,11 @@ export interface WorkOrderFinalOutputDto {
   inboundQuantity: number;
   /** @minimum 0 */
   pendingInboundQuantity: number;
-  plannedShortfallQuantity: number;
+  /**
+   * 没有已确认产出时，产量差额未知。
+   * @nullable
+   */
+  plannedShortfallQuantity: number | null;
   /** @minimum 0 */
   finalizedBatchCount: number;
   /** @minimum 0 */
@@ -1710,6 +1726,8 @@ export interface WorkOrderItemDto {
   status: WorkOrderStatus;
   /** @minimum 0 */
   assignedQuantity: number;
+  /** 当前关联的任务按状态统计。 */
+  taskProgress: WorkOrderTaskProgressDto;
   /** @nullable */
   releasedAt: string | null;
   /** @nullable */
@@ -1816,6 +1834,33 @@ export interface WorkOrderProductOptionPageDto {
   items: WorkOrderProductOptionDto[];
 }
 
+export type ProductionTaskStatus = (typeof ProductionTaskStatus)[keyof typeof ProductionTaskStatus];
+
+export const ProductionTaskStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface WorkOrderTaskSummaryDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  taskNo: string;
+  status: ProductionTaskStatus;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
 /**
  * @nullable
  */
@@ -1828,8 +1873,6 @@ export const WorkOrderDetailDtoCloseType = {
   underproduced: 'underproduced',
   completed_archive: 'completed_archive',
 } as const;
-
-export type WorkOrderDetailDtoBatchesItem = { [key: string]: unknown };
 
 export interface WorkOrderDetailDto {
   /**
@@ -1897,6 +1940,8 @@ export interface WorkOrderDetailDto {
   status: WorkOrderStatus;
   /** @minimum 0 */
   assignedQuantity: number;
+  /** 当前关联的任务按状态统计。 */
+  taskProgress: WorkOrderTaskProgressDto;
   /** @nullable */
   releasedAt: string | null;
   /** @nullable */
@@ -1937,11 +1982,8 @@ export interface WorkOrderDetailDto {
   createdAt: string;
   updatedAt: string;
   finalOutput: WorkOrderFinalOutputDto;
-  /**
-   * 本阶段尚无生产任务，返回空列表。
-   * @maxItems 0
-   */
-  batches: WorkOrderDetailDtoBatchesItem[];
+  /** 当前关联的生产任务。 */
+  batches: WorkOrderTaskSummaryDto[];
 }
 
 export type WorkOrderOutputPageDtoItemsItem = { [key: string]: unknown };
@@ -2066,6 +2108,569 @@ export interface WorkOrderReasonDto {
    * @maxLength 5000
    */
   reason: string;
+}
+
+export interface WorkOrderCloseDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * 未生产关闭时必填。完工归档时可省略。
+   * @maxLength 5000
+   * @nullable
+   */
+  reason?: string | null;
+}
+
+export type ProductionTaskType = (typeof ProductionTaskType)[keyof typeof ProductionTaskType];
+
+export const ProductionTaskType = {
+  mass_production: 'mass_production',
+  research: 'research',
+} as const;
+
+export type ProductionTaskFinishMode =
+  (typeof ProductionTaskFinishMode)[keyof typeof ProductionTaskFinishMode];
+
+export const ProductionTaskFinishMode = {
+  normal: 'normal',
+  early: 'early',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ProductionTaskItemDtoWorkOrderStatus =
+  | (typeof ProductionTaskItemDtoWorkOrderStatus)[keyof typeof ProductionTaskItemDtoWorkOrderStatus]
+  | null;
+
+export const ProductionTaskItemDtoWorkOrderStatus = {
+  draft: 'draft',
+  released: 'released',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  closed: 'closed',
+} as const;
+
+export type ProductionTaskItemDtoMaterialStatus =
+  (typeof ProductionTaskItemDtoMaterialStatus)[keyof typeof ProductionTaskItemDtoMaterialStatus];
+
+export const ProductionTaskItemDtoMaterialStatus = {
+  unconfigured: 'unconfigured',
+} as const;
+
+export interface ProductionTaskItemDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  taskNo: string;
+  taskType: ProductionTaskType;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  /** @nullable */
+  workOrderStatus: ProductionTaskItemDtoWorkOrderStatus;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  ownerId: string;
+  /** @nullable */
+  ownerName: string | null;
+  /** @nullable */
+  ownerEnabled: boolean | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /** @nullable */
+  planStartDate: string | null;
+  /** @nullable */
+  planEndDate: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  routeId: string | null;
+  /** @nullable */
+  routeCode: string | null;
+  status: ProductionTaskStatus;
+  materialStatus: ProductionTaskItemDtoMaterialStatus;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  /** @nullable */
+  releasedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  releasedBy: string | null;
+  /** @nullable */
+  releasedByName: string | null;
+  /** @nullable */
+  startedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  startedBy: string | null;
+  /** @nullable */
+  startedByName: string | null;
+  /** @nullable */
+  completedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  completedBy: string | null;
+  /** @nullable */
+  completedByName: string | null;
+  finishMode: ProductionTaskFinishMode | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  finishReason: string | null;
+  /** @nullable */
+  cancelledAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  cancelledBy: string | null;
+  /** @nullable */
+  cancelledByName: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  cancelReason: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductionTaskPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductionTaskItemDto[];
+}
+
+export interface ProductionTaskWorkOrderOptionDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /**
+   * 当前归属工单且未取消的任务计划量合计。
+   * @minimum 0
+   */
+  assignedQuantity: number;
+  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  workOrderNo: string;
+  orderType: WorkOrderType;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  /** @nullable */
+  productCode: string | null;
+  productName: string;
+}
+
+export interface ProductionTaskWorkOrderOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductionTaskWorkOrderOptionDto[];
+}
+
+export interface ProductionTaskAssignmentCandidateDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  taskNo: string;
+  status: ProductionTaskStatus;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  unit: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+}
+
+export interface ProductionTaskAssignmentCandidatePageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductionTaskAssignmentCandidateDto[];
+}
+
+export interface ProductionTaskStepDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  routeStepId: string;
+  /** @minimum 1 */
+  stepOrder: number;
+  stepCode: string;
+  stepName: string;
+  /** @nullable */
+  description: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  defaultSopFileId: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  overrideSopFileId: string | null;
+  /** @nullable */
+  defaultSopName: string | null;
+  /** @nullable */
+  overrideSopName: string | null;
+  /** @nullable */
+  remark: string | null;
+}
+
+export interface ProductionTaskWorkOrderAllocationDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /**
+   * 当前归属工单且未取消的任务计划量合计。
+   * @minimum 0
+   */
+  assignedQuantity: number;
+  unit: string;
+}
+
+/**
+ * @nullable
+ */
+export type ProductionTaskDetailDtoWorkOrderStatus =
+  | (typeof ProductionTaskDetailDtoWorkOrderStatus)[keyof typeof ProductionTaskDetailDtoWorkOrderStatus]
+  | null;
+
+export const ProductionTaskDetailDtoWorkOrderStatus = {
+  draft: 'draft',
+  released: 'released',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  closed: 'closed',
+} as const;
+
+export type ProductionTaskDetailDtoMaterialStatus =
+  (typeof ProductionTaskDetailDtoMaterialStatus)[keyof typeof ProductionTaskDetailDtoMaterialStatus];
+
+export const ProductionTaskDetailDtoMaterialStatus = {
+  unconfigured: 'unconfigured',
+} as const;
+
+export interface ProductionTaskDetailDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  taskNo: string;
+  taskType: ProductionTaskType;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  /** @nullable */
+  workOrderStatus: ProductionTaskDetailDtoWorkOrderStatus;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  ownerId: string;
+  /** @nullable */
+  ownerName: string | null;
+  /** @nullable */
+  ownerEnabled: boolean | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /** @nullable */
+  planStartDate: string | null;
+  /** @nullable */
+  planEndDate: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  routeId: string | null;
+  /** @nullable */
+  routeCode: string | null;
+  status: ProductionTaskStatus;
+  materialStatus: ProductionTaskDetailDtoMaterialStatus;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  /** @nullable */
+  releasedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  releasedBy: string | null;
+  /** @nullable */
+  releasedByName: string | null;
+  /** @nullable */
+  startedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  startedBy: string | null;
+  /** @nullable */
+  startedByName: string | null;
+  /** @nullable */
+  completedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  completedBy: string | null;
+  /** @nullable */
+  completedByName: string | null;
+  finishMode: ProductionTaskFinishMode | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  finishReason: string | null;
+  /** @nullable */
+  cancelledAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  cancelledBy: string | null;
+  /** @nullable */
+  cancelledByName: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  cancelReason: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  steps: ProductionTaskStepDto[];
+  workOrderAllocation: ProductionTaskWorkOrderAllocationDto | null;
+}
+
+export interface CreateProductionTaskDto {
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId?: string | null;
+  /**
+   * 从工单建任务时可以沿用工单成品。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  productId?: string;
+  /** 从工单建任务时可以沿用工单类型。 */
+  taskType?: ProductionTaskType;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  ownerId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  routeId?: string | null;
+  /** @nullable */
+  planStartDate?: string | null;
+  /** @nullable */
+  planEndDate?: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+}
+
+export interface UpdateProductionTaskDto {
+  /**
+   * 从工单建任务时可以沿用工单成品。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  productId?: string;
+  /** 从工单建任务时可以沿用工单类型。 */
+  taskType?: ProductionTaskType;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  ownerId?: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity?: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  routeId?: string | null;
+  /** @nullable */
+  planStartDate?: string | null;
+  /** @nullable */
+  planEndDate?: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface ProductionTaskSopOverrideDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  routeStepId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  sopFileId: string;
+}
+
+export interface ReleaseProductionTaskDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @maxItems 200 */
+  stepOverrides?: ProductionTaskSopOverrideDto[];
+}
+
+export interface FinishProductionTaskDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+  mode: ProductionTaskFinishMode;
+}
+
+export interface AssignProductionTaskWorkOrderDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+  /**
+   * 传空值解除关联。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+}
+
+export interface CorrectProductionTaskProductDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
 }
 
 export type ListIdentityUsersParams = {
@@ -2334,6 +2939,8 @@ export type ListWorkOrdersParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
   status?: WorkOrderStatus;
+  /** 按是否至少有一张当前关联且执行中的任务筛选工单。 */
+  hasRunningTasks?: boolean;
 };
 
 export type ListWorkOrderOwnerOptionsParams = {
@@ -2369,6 +2976,108 @@ export type ListWorkOrderProductOptionsParams = {
 };
 
 export type ListWorkOrderOutputsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListProductionTasksParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  ownerId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  status?: ProductionTaskStatus;
+  taskType?: ProductionTaskType;
+};
+
+export type ListProductionTaskOwnerOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 64 */
+  keyword?: string;
+};
+
+export type ListProductionTaskProductOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** 默认仅返回启用分类下已启用的自制成品。按成品筛选历史工单时，设为 true 可查询全部成品。 */
+  includeInactive?: boolean;
+};
+
+export type ListProductionTaskWorkOrderOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+};
+
+export type ListProductionTaskAssignmentCandidatesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId: string;
+};
+
+export type ListProductionTaskOutputsParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991

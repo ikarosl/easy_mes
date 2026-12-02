@@ -1,0 +1,696 @@
+<template>
+  <div class="tasks-page">
+    <section
+      class="query-panel"
+      aria-label="任务筛选"
+    >
+      <el-form
+        class="query-form"
+        inline
+        :model="query"
+        @submit.prevent="searchTasks"
+      >
+        <el-form-item label="关键字">
+          <el-input
+            v-model="query.keyword"
+            maxlength="100"
+            clearable
+            placeholder="任务号 / 工单号 / 产品"
+          />
+        </el-form-item>
+        <el-form-item label="成品">
+          <WorkOrderProductPicker
+            v-model="query.productId"
+            task-candidates
+            include-inactive
+            :visible="pageActive"
+            :scope="scope"
+          />
+        </el-form-item>
+        <el-form-item label="任务类型">
+          <el-select
+            v-model="query.taskType"
+            clearable
+            placeholder="全部"
+            :value-on-clear="''"
+          >
+            <el-option
+              v-for="(meta, type) in taskTypeMeta"
+              :key="type"
+              :label="meta.label"
+              :value="type"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select
+            v-model="query.status"
+            clearable
+            placeholder="全部"
+            :value-on-clear="''"
+          >
+            <el-option
+              v-for="item in taskStatusOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item class="query-actions">
+          <el-button
+            type="primary"
+            native-type="submit"
+            :loading="loading"
+            >查询</el-button
+          >
+          <el-button @click="resetQuery">重置</el-button>
+        </el-form-item>
+      </el-form>
+    </section>
+
+    <section
+      class="table-panel"
+      aria-label="生产任务列表"
+      :aria-busy="loading"
+    >
+      <TableToolbar>
+        <template #actions>
+          <el-button
+            v-if="canCreate"
+            type="primary"
+            :icon="Plus"
+            :disabled="Boolean(mutation)"
+            @click="mutation = { type: 'form' }"
+            >新增任务草稿</el-button
+          >
+        </template>
+        <template #tools>
+          <el-tooltip
+            content="刷新列表"
+            placement="top"
+          >
+            <el-button
+              :icon="Refresh"
+              text
+              circle
+              aria-label="刷新列表"
+              :loading="loading"
+              @click="loadTasks"
+            />
+          </el-tooltip>
+        </template>
+      </TableToolbar>
+      <el-table
+        v-loading="loading"
+        :data="result?.items ?? []"
+        :empty-text="failed ? '任务列表未加载' : '暂无生产任务'"
+        row-key="id"
+        class="tasks-table"
+      >
+        <el-table-column
+          label="任务 / 工单"
+          min-width="175"
+        >
+          <template #default="{ row }">
+            <strong class="task-no">{{ row.taskNo }}</strong>
+            <div class="sub-text">{{ row.workOrderNo || '未关联工单' }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="产品"
+          min-width="186"
+        >
+          <template #default="{ row }">
+            <strong class="product-name">{{ row.productName }}</strong>
+            <div class="product-meta">
+              <span class="sub-text">{{ row.productCode }}</span>
+              <el-tag
+                :type="typeOfTask(row.taskType).type"
+                size="small"
+                >{{ typeOfTask(row.taskType).label }}</el-tag
+              >
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="计划数量"
+          min-width="120"
+          align="right"
+        >
+          <template #default="{ row }">{{
+            formatQuantity(row.plannedQuantity, row.unit)
+          }}</template>
+        </el-table-column>
+        <el-table-column
+          label="终检产出"
+          min-width="110"
+          align="right"
+        >
+          <template #default><span class="sub-text">—</span></template>
+        </el-table-column>
+        <el-table-column
+          label="已入库 / 待入库"
+          min-width="145"
+          align="right"
+        >
+          <template #default><span class="sub-text">— / —</span></template>
+        </el-table-column>
+        <el-table-column
+          label="状态"
+          min-width="132"
+        >
+          <template #default="{ row }">
+            <el-tag :type="taskStatusMeta(row.status).type">{{
+              taskStatusMeta(row.status).label
+            }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="用料情况"
+          min-width="126"
+        >
+          <template #default="{ row }">{{ taskMaterialLabel(row.materialStatus) }}</template>
+        </el-table-column>
+        <el-table-column
+          label="计划交期"
+          width="115"
+        >
+          <template #default="{ row }">{{ row.planEndDate || '未设置' }}</template>
+        </el-table-column>
+        <el-table-column
+          label="负责人"
+          min-width="120"
+        >
+          <template #default="{ row }">{{ taskOwnerName(row) }}</template>
+        </el-table-column>
+        <el-table-column
+          label="操作"
+          :width="canUpdate || canTransition ? 282 : 156"
+          fixed="right"
+        >
+          <template #default="{ row }">
+            <div class="task-actions">
+              <el-button
+                link
+                type="primary"
+                @click="openDetail(row.id)"
+                >详情</el-button
+              >
+              <el-button
+                v-if="row.status !== 'draft'"
+                link
+                type="primary"
+                @click="outputTask = row"
+                >产出与入库</el-button
+              >
+              <el-button
+                v-if="canTransition && mainAction(row)"
+                link
+                type="primary"
+                :loading="actionLoadingId === row.id"
+                :disabled="Boolean(mutation)"
+                @click="openPrimaryAction(row)"
+                >{{ mainAction(row)?.label }}</el-button
+              >
+              <el-dropdown
+                v-if="hasMoreActions(row)"
+                trigger="click"
+                :disabled="Boolean(mutation)"
+              >
+                <el-button
+                  link
+                  type="primary"
+                  :disabled="Boolean(mutation)"
+                  >更多<el-icon><ArrowDown /></el-icon
+                ></el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item
+                      v-if="canUpdate && canEditTask(row)"
+                      @click="openEditor(row)"
+                      >编辑</el-dropdown-item
+                    >
+                    <el-dropdown-item
+                      v-if="canUpdate && canAssociate(row)"
+                      @click="openAssigner(row)"
+                      >{{ row.workOrderId ? '变更所属工单' : '关联工单' }}</el-dropdown-item
+                    >
+                    <el-dropdown-item
+                      v-if="canUpdate && ['pending', 'doing', 'completed'].includes(row.status)"
+                      @click="openCommand(row, 'correct-product')"
+                      >更正成品</el-dropdown-item
+                    >
+                    <el-dropdown-item
+                      v-if="canTransition && row.status === 'pending'"
+                      @click="openCommand(row, 'finish')"
+                      >提前结束任务</el-dropdown-item
+                    >
+                    <el-dropdown-item
+                      v-if="canTransition && canReopen(row)"
+                      @click="openCommand(row, 'reopen')"
+                      >重新打开任务</el-dropdown-item
+                    >
+                    <el-dropdown-item
+                      v-if="canTransition && canCancel(row)"
+                      @click="openCommand(row, 'cancel')"
+                      >取消任务</el-dropdown-item
+                    >
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+          </template>
+        </el-table-column>
+      </el-table>
+      <PaginationFooter
+        :total="result?.total ?? 0"
+        :current-page="currentPage"
+        :page-size="pageSize"
+        :disabled="loading"
+        @update:page-size="changePageSize"
+        @page-change="changePage"
+      />
+    </section>
+
+    <TaskDetailDialog
+      v-if="detailId"
+      :visible="pageActive && !mutation && !outputTask"
+      :task="selectedTask"
+      :loading="detailLoading"
+      :failed="detailFailed"
+      :can-update="canUpdate"
+      :can-transition="canTransition"
+      :can-view-work-order="canViewWorkOrder"
+      @close="closeDetail"
+      @refresh="refreshDetail"
+      @edit="openEditor"
+      @assign="openAssigner"
+      @command="openCommand"
+      @outputs="outputTask = $event"
+      @open-work-order="openWorkOrder"
+    />
+    <TaskFormDialog
+      v-if="mutation?.type === 'form'"
+      ref="formDialog"
+      :visible="pageActive"
+      :task="mutation.task"
+      :scope="scope"
+      @close="closeMutation"
+      @saved="onTaskSaved"
+    />
+    <TaskWorkOrderDialog
+      v-if="mutation?.type === 'assign'"
+      ref="assignmentDialog"
+      :visible="pageActive"
+      :task="mutation.task"
+      :scope="scope"
+      @close="closeMutation"
+      @saved="onTaskSaved"
+    />
+    <TaskLifecycleDialog
+      v-if="mutation?.type === 'command'"
+      ref="commandDialog"
+      :visible="pageActive"
+      :task="mutation.task"
+      :mode="mutation.command"
+      :scope="scope"
+      @close="closeMutation"
+      @saved="onTaskSaved"
+    />
+    <TaskOutputDialog
+      v-if="outputTask"
+      :key="outputTask.id"
+      :visible="pageActive"
+      :task="outputTask"
+      :scope="scope"
+      @close="outputTask = undefined"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
+import {
+  computed,
+  onActivated,
+  onDeactivated,
+  onMounted,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import PaginationFooter from '../../../components/PaginationFooter.vue';
+import TableToolbar from '../../../components/TableToolbar.vue';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { useAuthStore } from '../../../stores/auth';
+import { useTabsStore } from '../../../stores/tabs';
+import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
+import { formatQuantity } from '../work-orders/work-order-presentation';
+import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
+import TaskDetailDialog from './TaskDetailDialog.vue';
+import TaskFormDialog from './TaskFormDialog.vue';
+import TaskLifecycleDialog from './TaskLifecycleDialog.vue';
+import TaskOutputDialog from './TaskOutputDialog.vue';
+import TaskWorkOrderDialog from './TaskWorkOrderDialog.vue';
+import { lastTaskChange, publishTaskChange } from './task-changes';
+import {
+  canChangeTaskWorkOrder,
+  canEditTask,
+  primaryTaskCommand,
+  taskCommands,
+  taskMaterialLabel,
+  taskOwnerName,
+  taskStatusMeta,
+  taskStatusOptions,
+  taskTypeMeta,
+  typeOfTask,
+  type TaskCommand,
+} from './task-presentation';
+import {
+  readProductionTask,
+  showTaskReadError,
+  type ProductionTask,
+  type ProductionTaskItem,
+} from './task-requests';
+import { useProductionTasksList } from './use-production-tasks-list';
+
+defineOptions({ name: 'ProductionTasksPage' });
+const auth = useAuthStore();
+const generation = auth.sessionGeneration;
+const route = useRoute();
+const router = useRouter();
+const pageActive = ref(true);
+let disposed = false;
+const scope: WorkOrderPageScope = {
+  isCurrent: () =>
+    !disposed &&
+    auth.sessionGeneration === generation &&
+    auth.hasPermission('production:tasks:view'),
+  isActive: () => pageActive.value,
+};
+const canCreate = computed(() => auth.hasPermission('production:tasks:create'));
+const canUpdate = computed(() => auth.hasPermission('production:tasks:update'));
+const canTransition = computed(() => auth.hasPermission('production:tasks:transition'));
+const canViewWorkOrder = computed(() => auth.hasPermission('production:orders:view'));
+
+const {
+  query,
+  result,
+  currentPage,
+  pageSize,
+  loading,
+  failed,
+  loadTasks,
+  changePage,
+  changePageSize,
+  searchTasks,
+  resetQuery,
+} = useProductionTasksList(scope);
+const detailId = ref<string>();
+const detailLoading = ref(false);
+const detailFailed = ref(false);
+const selectedTask = shallowRef<ProductionTask>();
+const outputTask = shallowRef<ProductionTaskItem>();
+const detailReads = useLatestReadRequest(() => (detailLoading.value = false));
+const actionLoadingId = ref<string>();
+const actionReads = useLatestReadRequest(() => (actionLoadingId.value = undefined));
+let needsListRefresh = false;
+
+type Mutation =
+  | { type: 'form'; task?: ProductionTask }
+  | { type: 'assign'; task: ProductionTask }
+  | { type: 'command'; task: ProductionTask; command: TaskCommand };
+const mutation = shallowRef<Mutation>();
+type MutationDialog = { submitting: boolean; dirty: boolean };
+const formDialog = useTemplateRef<MutationDialog>('formDialog');
+const assignmentDialog = useTemplateRef<MutationDialog>('assignmentDialog');
+const commandDialog = useTemplateRef<MutationDialog>('commandDialog');
+const activeMutation = computed(
+  () => formDialog.value ?? assignmentDialog.value ?? commandDialog.value,
+);
+const unregisterCloseGuard = useTabsStore().registerCloseGuard('production-tasks', () => {
+  if (activeMutation.value?.submitting) return 'saving';
+  return activeMutation.value?.dirty ? 'dirty' : 'clean';
+});
+
+function mainAction(task: ProductionTaskItem) {
+  const command = primaryTaskCommand(task);
+  return command ? taskCommands[command] : undefined;
+}
+function canAssociate(task: ProductionTaskItem): boolean {
+  return task.status !== 'cancelled' && canChangeTaskWorkOrder(task);
+}
+function canReopen(task: ProductionTaskItem): boolean {
+  return task.status === 'completed' && canChangeTaskWorkOrder(task);
+}
+function canCancel(task: ProductionTaskItem): boolean {
+  return task.status === 'draft' || task.status === 'pending';
+}
+function hasMoreActions(task: ProductionTaskItem): boolean {
+  return (
+    (canUpdate.value && task.status !== 'cancelled') ||
+    (canTransition.value && (canCancel(task) || canReopen(task)))
+  );
+}
+
+function openDetail(id: string): void {
+  if (mutation.value || outputTask.value) return;
+  actionReads.invalidate();
+  if (detailId.value !== id) selectedTask.value = undefined;
+  detailId.value = id;
+  void refreshDetail();
+}
+
+async function refreshDetail(): Promise<void> {
+  const id = detailId.value;
+  if (!id || !scope.isCurrent() || !pageActive.value) return;
+  const read = detailReads.begin(() => scope.isCurrent() && detailId.value === id);
+  detailLoading.value = true;
+  detailFailed.value = false;
+  try {
+    const task = await readProductionTask(id, read.signal);
+    if (read.isCurrent()) selectedTask.value = task;
+  } catch (cause) {
+    if (!read.isCurrent()) return;
+    detailFailed.value = true;
+    showTaskReadError(cause, '任务详情未加载，请刷新详情重试。', scope.isActive(), true);
+  } finally {
+    if (read.isCurrent()) detailLoading.value = false;
+  }
+}
+
+function closeDetail(): void {
+  detailReads.invalidate();
+  actionReads.invalidate();
+  detailId.value = undefined;
+  selectedTask.value = undefined;
+  if (route.name === 'production-tasks' && route.query.taskId) {
+    void router.replace({ name: 'production-tasks', query: { ...route.query, taskId: undefined } });
+  }
+}
+
+function openWorkOrder(id: string): void {
+  if (canViewWorkOrder.value)
+    void router.push({ name: 'production-orders', query: { workOrderId: id } });
+}
+
+async function prepareMutation(
+  row: ProductionTaskItem,
+  create: (task: ProductionTask) => Mutation | undefined,
+): Promise<void> {
+  if (mutation.value || !scope.isCurrent() || !pageActive.value) return;
+  const read = actionReads.begin(() => scope.isCurrent() && pageActive.value && !mutation.value);
+  actionLoadingId.value = row.id;
+  try {
+    const task = await readProductionTask(row.id, read.signal);
+    if (!read.isCurrent()) return;
+    if (detailId.value === task.id) selectedTask.value = task;
+    const next = create(task);
+    if (!next) {
+      ElMessage.warning('任务状态已变化，请核对当前任务。');
+      void loadTasks();
+      return;
+    }
+    mutation.value = next;
+  } catch (cause) {
+    if (read.isCurrent())
+      showTaskReadError(cause, '任务未加载，请重新打开办理。', scope.isActive(), true);
+  } finally {
+    if (actionLoadingId.value === row.id) actionLoadingId.value = undefined;
+  }
+}
+
+function openEditor(row: ProductionTaskItem): void {
+  if (canUpdate.value)
+    void prepareMutation(row, (task) => (canEditTask(task) ? { type: 'form', task } : undefined));
+}
+function openAssigner(row: ProductionTaskItem): void {
+  if (canUpdate.value)
+    void prepareMutation(row, (task) =>
+      canAssociate(task) ? { type: 'assign', task } : undefined,
+    );
+}
+function openCommand(row: ProductionTaskItem, command: TaskCommand): void {
+  if (command === 'correct-product' ? canUpdate.value : canTransition.value) {
+    void prepareMutation(row, (task) => ({ type: 'command', task, command }));
+  }
+}
+function openPrimaryAction(row: ProductionTaskItem): void {
+  const command = primaryTaskCommand(row);
+  if (command) openCommand(row, command);
+}
+function closeMutation(): void {
+  mutation.value = undefined;
+}
+function onTaskSaved(task: ProductionTask, previousWorkOrderId?: string | null): void {
+  if (detailId.value === task.id) {
+    detailReads.invalidate();
+    selectedTask.value = task;
+    detailFailed.value = false;
+  }
+  mutation.value = undefined;
+  refreshListAfterChange();
+  publishTaskChange({ task, previousWorkOrderId, origin: 'tasks' });
+}
+
+function refreshListAfterChange(): void {
+  if (pageActive.value) void loadTasks();
+  else needsListRefresh = true;
+}
+watch(lastTaskChange, (change) => {
+  if (change?.origin !== 'work-orders' || !scope.isCurrent()) return;
+  if (detailId.value === change.task.id) {
+    detailReads.invalidate();
+    selectedTask.value = change.task;
+    detailFailed.value = false;
+  }
+  refreshListAfterChange();
+});
+
+function locateTask(): void {
+  const id = route.query.taskId;
+  if (
+    !pageActive.value ||
+    route.name !== 'production-tasks' ||
+    typeof id !== 'string' ||
+    detailId.value === id ||
+    mutation.value ||
+    outputTask.value
+  )
+    return;
+  if (/^[1-9][0-9]{0,19}$/u.test(id)) openDetail(id);
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+  event.returnValue = '';
+}
+
+watch(
+  () => Boolean(activeMutation.value?.dirty || activeMutation.value?.submitting),
+  (pending) => {
+    if (pending) window.addEventListener('beforeunload', warnBeforeUnload);
+    else window.removeEventListener('beforeunload', warnBeforeUnload);
+  },
+);
+
+watch([() => route.name, () => route.query.taskId, pageActive, mutation, outputTask], locateTask, {
+  immediate: true,
+});
+onMounted(loadTasks);
+onActivated(() => {
+  pageActive.value = true;
+  if (needsListRefresh || (!result.value && !failed.value && !loading.value)) {
+    needsListRefresh = false;
+    void loadTasks();
+  }
+  if (detailId.value && !selectedTask.value && !detailFailed.value && !detailLoading.value)
+    void refreshDetail();
+});
+onDeactivated(() => (pageActive.value = false));
+onScopeDispose(() => {
+  disposed = true;
+  unregisterCloseGuard();
+  window.removeEventListener('beforeunload', warnBeforeUnload);
+});
+</script>
+
+<style scoped>
+.tasks-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.query-panel,
+.table-panel {
+  min-width: 0;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+}
+.query-panel {
+  padding: 16px 20px;
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.query-form :deep(.el-form-item) {
+  margin: 0;
+}
+.query-form :deep(.el-input),
+.query-form :deep(.el-select) {
+  width: 180px;
+}
+.query-form .query-actions {
+  margin-left: auto;
+}
+.table-panel {
+  overflow: hidden;
+}
+.table-toolbar {
+  align-items: center;
+  min-height: 56px;
+  border-bottom: 1px solid var(--el-border-color-light);
+}
+.tasks-table :deep(.el-table__header th) {
+  height: 48px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+}
+.tasks-table :deep(.el-table__row) {
+  height: 48px;
+}
+.task-no,
+.product-name {
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sub-text {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+.product-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.task-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+</style>

@@ -93,9 +93,18 @@
           </el-descriptions-item>
           <el-descriptions-item label="累计已分配">
             <strong>{{ formatQuantity(order.assignedQuantity, order.unit) }}</strong>
+            <span
+              v-if="orderAllocationOverage(order)"
+              class="allocation-overage"
+              >{{ orderAllocationOverage(order) }}</span
+            >
           </el-descriptions-item>
           <el-descriptions-item label="实际最终产出">
-            <strong>{{ formatQuantity(order.finalOutput.availableQuantity, order.unit) }}</strong>
+            <strong>{{
+              order.finalOutput.confirmedOutputCount
+                ? formatQuantity(order.finalOutput.availableQuantity, order.unit)
+                : '—'
+            }}</strong>
           </el-descriptions-item>
           <el-descriptions-item label="终检确认次数">
             {{ order.finalOutput.confirmedOutputCount }} 次
@@ -177,8 +186,8 @@
             {{ formatOrderTime(order.closedAt) }}
           </el-descriptions-item>
           <el-descriptions-item
-            v-if="order.closeType !== 'completed_archive'"
-            label="关闭原因"
+            v-if="order.closeType !== 'completed_archive' || order.closeReason"
+            :label="order.closeType === 'completed_archive' ? '归档备注' : '关闭原因'"
             :span="2"
           >
             <span class="multiline-text">{{ order.closeReason || '历史数据未记录' }}</span>
@@ -188,17 +197,112 @@
 
       <section
         class="detail-section"
-        aria-label="生产任务"
+        aria-label="关联任务"
       >
-        <h3 class="dialog-section-title">
-          生产任务 <span class="section-count">{{ order.batches.length }} 张</span>
-        </h3>
+        <div class="task-section-header">
+          <h3 class="dialog-section-title">
+            关联任务 <span class="section-count">{{ order.batches.length }} 张</span>
+          </h3>
+          <div
+            v-if="workOrderAllowsTaskChanges(order)"
+            class="task-section-actions"
+          >
+            <el-button
+              v-if="canCreateTask"
+              type="primary"
+              :disabled="loading || detailFailed"
+              @click="$emit('create-task', order)"
+              >新增任务草稿</el-button
+            >
+            <el-button
+              v-if="canUpdateTask"
+              :disabled="loading || detailFailed"
+              @click="$emit('choose-task', order)"
+              >关联已有任务</el-button
+            >
+          </div>
+        </div>
+        <div
+          v-if="order.batches.length"
+          class="task-progress"
+        >
+          <span
+            v-for="entry in orderTaskProgress(order)"
+            :key="entry.label"
+            >{{ entry.label }} {{ entry.count }} 张</span
+          >
+        </div>
         <div
           v-if="!order.batches.length"
           class="empty-hint"
         >
           暂无生产任务
         </div>
+        <el-table
+          v-else
+          :data="order.batches"
+          row-key="id"
+          border
+        >
+          <el-table-column
+            label="任务号"
+            min-width="165"
+          >
+            <template #default="{ row }">
+              <el-button
+                v-if="canViewTask"
+                link
+                type="primary"
+                @click="$emit('open-task', row.id)"
+                >{{ row.taskNo }}</el-button
+              >
+              <strong v-else>{{ row.taskNo }}</strong>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="状态"
+            min-width="140"
+          >
+            <template #default="{ row }"
+              ><el-tag :type="taskStatusMeta(row.status).type">{{
+                taskStatusMeta(row.status).label
+              }}</el-tag></template
+            >
+          </el-table-column>
+          <el-table-column
+            label="计划数量"
+            min-width="130"
+            align="right"
+          >
+            <template #default="{ row }">{{
+              formatQuantity(row.plannedQuantity, order.unit)
+            }}</template>
+          </el-table-column>
+          <el-table-column
+            v-if="canUpdateTask && workOrderAllowsTaskChanges(order)"
+            label="操作"
+            min-width="166"
+          >
+            <template #default="{ row }">
+              <template v-if="row.status !== 'cancelled'">
+                <el-button
+                  link
+                  type="primary"
+                  :disabled="loading || detailFailed"
+                  @click="$emit('move-task', order, row)"
+                  >改挂</el-button
+                >
+                <el-button
+                  link
+                  type="danger"
+                  :disabled="loading || detailFailed"
+                  @click="$emit('unlink-task', order, row)"
+                  >解除关联</el-button
+                >
+              </template>
+            </template>
+          </el-table-column>
+        </el-table>
       </section>
     </template>
 
@@ -216,14 +320,18 @@
 <script setup lang="ts">
 import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
 import InlineHint from '../../../components/InlineHint.vue';
+import { taskStatusMeta } from '../tasks/task-presentation';
 import {
   formatCloseType,
   formatOrderTime,
   formatOwner,
   formatQuantity,
+  orderAllocationOverage,
   orderStatusMeta,
+  orderTaskProgress,
   orderTypes,
   plannedOutputGapText,
+  workOrderAllowsTaskChanges,
 } from './work-order-presentation';
 
 defineProps<{
@@ -233,8 +341,20 @@ defineProps<{
   detailFailed: boolean;
   outputFailed: boolean;
   outputTotal?: number;
+  canCreateTask: boolean;
+  canUpdateTask: boolean;
+  canViewTask: boolean;
 }>();
-defineEmits<{ close: []; refresh: [] }>();
+type OrderTask = WorkOrderDetailDto['batches'][number];
+defineEmits<{
+  close: [];
+  refresh: [];
+  'create-task': [order: WorkOrderDetailDto];
+  'choose-task': [order: WorkOrderDetailDto];
+  'move-task': [order: WorkOrderDetailDto, task: OrderTask];
+  'unlink-task': [order: WorkOrderDetailDto, task: OrderTask];
+  'open-task': [id: string];
+}>();
 </script>
 
 <style scoped>
@@ -263,6 +383,32 @@ defineEmits<{ close: []; refresh: [] }>();
 .product-heading > span,
 .section-count {
   color: var(--el-text-color-regular);
+}
+.task-section-header,
+.task-section-actions,
+.task-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.task-section-header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.task-section-header .dialog-section-title {
+  margin: 0;
+}
+.task-section-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+.task-progress {
+  margin-bottom: 12px;
+  color: var(--el-text-color-regular);
+}
+.allocation-overage {
+  display: block;
+  color: var(--el-color-warning-dark-2);
 }
 .order-descriptions :deep(.el-descriptions__table) {
   table-layout: fixed;

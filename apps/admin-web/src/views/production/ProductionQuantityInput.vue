@@ -1,0 +1,31 @@
+<template>
+  <el-input-number
+    :model-value="quantity"
+    :min="1"
+    :max="maxProductionQuantity"
+    :precision="0"
+    :step="1"
+    inputmode="numeric"
+    :formatter="() => input"
+    :parser="parseInput"
+    @update:model-value="updateQuantity"
+  />
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import { maxProductionQuantity, parseProductionQuantity } from './production-quantity';
+
+const input = defineModel<string>({ required: true });
+const quantity = computed(() => parseProductionQuantity(input.value));
+
+function parseInput(text: string): string {
+  // 校验时保留原始输入，避免小数或越界值被数字框改成可保存的数量。
+  input.value = text;
+  return parseProductionQuantity(text) === null ? '' : text;
+}
+
+function updateQuantity(value?: number | null): void {
+  if (value != null && value !== quantity.value) input.value = String(value);
+}
+</script>

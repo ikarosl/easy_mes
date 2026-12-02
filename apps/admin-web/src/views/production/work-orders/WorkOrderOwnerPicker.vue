@@ -3,7 +3,7 @@
     ref="ownerSelect"
     v-model="ownerId"
     aria-label="负责人"
-    placeholder="请选择工单负责人"
+    :placeholder="placeholder ?? '请选择工单负责人'"
     empty-text="暂无符合条件的用户"
     :options="options"
     :loading="loading"
@@ -21,15 +21,19 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import type { WorkOrderOwnerOptionDto } from '../../../api/generated/api.schemas';
+import { listProductionTaskOwnerOptions } from '../../../api/generated/production-tasks';
 import { listWorkOrderOwnerOptions } from '../../../api/generated/work-orders';
 import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
+import { showTaskReadError } from '../tasks/task-requests';
 import { showWorkOrderReadError, type WorkOrderPageScope } from './work-order-requests';
 
 type SelectedOwner = Omit<WorkOrderOwnerOptionDto, 'enabled'> & { enabled: boolean | null };
 
 const props = defineProps<{
   originalOwner?: SelectedOwner;
+  taskCandidates?: boolean;
+  placeholder?: string;
   visible: boolean;
   scope: WorkOrderPageScope;
 }>();
@@ -39,14 +43,19 @@ const rememberedOwner = shallowRef<WorkOrderOwnerOptionDto>();
 const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
   usePagedSearchOptions<WorkOrderOwnerOptionDto>({
     async fetchPage(query, signal) {
-      const { data } = await listWorkOrderOwnerOptions(query, { signal });
+      const searchOptions = props.taskCandidates
+        ? listProductionTaskOwnerOptions
+        : listWorkOrderOwnerOptions;
+      const { data } = await searchOptions(query, { signal });
       return data;
     },
     active: () => props.visible && props.scope.isCurrent(),
     keywordLimit: 64,
     pageSize: 50,
-    onError: (cause) =>
-      showWorkOrderReadError(cause, '负责人候选未加载，请重试加载。', props.visible),
+    onError: (cause) => {
+      const showError = props.taskCandidates ? showTaskReadError : showWorkOrderReadError;
+      showError(cause, '负责人候选未加载，请重试加载。', props.visible);
+    },
   });
 
 const options = computed(() =>

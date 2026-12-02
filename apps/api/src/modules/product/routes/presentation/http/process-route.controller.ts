@@ -31,7 +31,10 @@ import {
   RequirePermission,
 } from '../../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../../presentation/http/api-error.dto.js';
-import { workOrderPermissions } from '../../../../production/public-permissions.js';
+import {
+  taskPermissions,
+  workOrderPermissions,
+} from '../../../../production/public-permissions.js';
 import { CatalogIdParamDto } from '../../../presentation/http/catalog.dto.js';
 import { ProcessRouteService } from '../../application/process-route.service.js';
 import type { CatalogPage } from '../../../application/ports/product.repository.js';
@@ -69,7 +72,11 @@ export class ProcessRouteController {
   }
 
   @Get('options')
-  @RequirePermission([processRoutePermissions.view, workOrderPermissions.view])
+  @RequirePermission([
+    processRoutePermissions.view,
+    workOrderPermissions.view,
+    taskPermissions.view,
+  ])
   @ApiOperation({ operationId: 'listProcessRouteOptions', summary: '查询全部启用的工艺路线选项' })
   @ApiOkResponse({ type: [ProcessRouteOptionDto] })
   listOptions(): Promise<ProcessRouteOptionDto[]> {

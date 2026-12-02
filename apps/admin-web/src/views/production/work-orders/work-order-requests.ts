@@ -31,6 +31,7 @@ export function requireWorkOrderDetail(order: WorkOrderDetailDto, id?: string): 
     typeof order.workOrderNo !== 'string' ||
     !Number.isInteger(order.version) ||
     !Array.isArray(order.batches) ||
+    !order.taskProgress ||
     (id !== undefined && order.id !== id)
   ) {
     throw new ApiRequestError('工单详情未能加载，请刷新后重试。', { isIndeterminate: true });

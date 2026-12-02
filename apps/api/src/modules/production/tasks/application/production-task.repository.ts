@@ -1,0 +1,129 @@
+import type {
+  TaskAction,
+  TaskDraft,
+  TaskPlan,
+  TaskProductSnapshot,
+  TaskRecord,
+  StoredTaskStep,
+  TaskStatus,
+  TaskStep,
+  TaskStepDraft,
+  TaskType,
+  TaskWorkOrder,
+  TaskWorkOrderStatus,
+} from '../domain/production-task.js';
+
+export interface TaskPagination {
+  page: number;
+  pageSize: number;
+}
+
+export interface TaskPage<T> extends TaskPagination {
+  items: T[];
+  total: number;
+}
+
+export interface TaskSearchFilter extends TaskPagination {
+  keyword?: string;
+  productId?: string;
+}
+
+export interface TaskListFilter extends TaskSearchFilter {
+  workOrderId?: string;
+  ownerId?: string;
+  status?: TaskStatus;
+  taskType?: TaskType;
+  assignmentCandidateFor?: string;
+}
+
+export interface TaskWorkOrderAllocation {
+  plannedQuantity: number;
+  assignedQuantity: number;
+  unit: string;
+}
+
+export type TaskWorkOrderOption = Omit<TaskWorkOrder, 'status' | 'productId'> &
+  TaskWorkOrderAllocation & {
+    productId: string;
+  };
+
+export interface TaskWithOrder extends TaskRecord {
+  workOrderNo: string | null;
+  workOrderStatus: TaskWorkOrderStatus | null;
+}
+
+export type TaskAssignmentCandidate = Pick<
+  TaskWithOrder,
+  | 'id'
+  | 'taskNo'
+  | 'plannedQuantity'
+  | 'unit'
+  | 'status'
+  | 'version'
+  | 'workOrderId'
+  | 'workOrderNo'
+>;
+
+export interface TaskItem extends TaskWithOrder {
+  ownerName: string | null;
+  ownerEnabled: boolean | null;
+  releasedByName: string | null;
+  startedByName: string | null;
+  completedByName: string | null;
+  cancelledByName: string | null;
+  materialStatus: 'unconfigured';
+}
+
+export interface TaskDetail extends TaskItem {
+  steps: TaskStep[];
+  workOrderAllocation: TaskWorkOrderAllocation | null;
+}
+
+export interface TaskStoredDetail extends TaskWithOrder {
+  steps: StoredTaskStep[];
+  workOrderAllocation: TaskWorkOrderAllocation | null;
+}
+
+export interface TaskCommandContext {
+  actorId: string;
+  key: string;
+  requestId: string;
+}
+
+export type TaskChange =
+  | { type: 'update'; plan: TaskPlan; product: TaskProductSnapshot }
+  | { type: 'release'; routeCode: string | null; steps: TaskStepDraft[] }
+  | { type: 'reopen'; status: 'pending' | 'doing'; reason: string }
+  | { type: 'correct-product'; product: TaskProductSnapshot; reason: string }
+  | Exclude<TaskAction, { type: 'release' | 'reopen' | 'correct-product' }>;
+
+export abstract class ProductionTaskRepository {
+  abstract list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>>;
+  abstract listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>>;
+  abstract find(id: string): Promise<TaskStoredDetail>;
+
+  abstract executeOnce(
+    context: TaskCommandContext,
+    action: 'create' | TaskAction['type'],
+    input: object,
+    work: () => Promise<TaskDetail>,
+  ): Promise<TaskDetail>;
+
+  abstract create(
+    actorId: string,
+    workOrderId: string | null,
+    prepare: (order?: TaskWorkOrder) => Promise<TaskDraft>,
+  ): Promise<TaskStoredDetail>;
+
+  abstract change(
+    id: string,
+    version: number,
+    actorId: string,
+    targetOrderId: string | null,
+    prepare: (
+      before: TaskRecord,
+      orders: ReadonlyMap<string, TaskWorkOrder>,
+    ) => Promise<TaskChange>,
+    render: (after: TaskStoredDetail) => Promise<TaskDetail>,
+  ): Promise<TaskDetail>;
+}

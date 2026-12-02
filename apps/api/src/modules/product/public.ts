@@ -14,6 +14,10 @@ export {
   ensureDemoProduct,
 } from './infrastructure/mysql-seed-demo-products.js';
 export { ProductModule } from './product.module.js';
+export { ProcessRouteService } from './routes/application/process-route.service.js';
+export { ProcessRouteOptionDto } from './routes/presentation/http/process-route.dto.js';
+export type { TaskRouteDefinition } from './routes/application/process-route.repository.js';
+export type { ProcessRouteStep } from './routes/domain/process-route.js';
 export { CatalogDemoSeedError } from './infrastructure/mysql-seed-demo-catalog.js';
 export { seedDemoRoute } from './infrastructure/mysql-seed-demo-route.js';
 export {

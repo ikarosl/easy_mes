@@ -9,7 +9,7 @@ import {
   productPermissions,
   technicalFilePermissions,
 } from '../../product/public-permissions.js';
-import { workOrderPermissions } from '../../production/public-permissions.js';
+import { taskPermissions, workOrderPermissions } from '../../production/public-permissions.js';
 import {
   type IdentityRolePermissionCatalogEntry,
   identityRolePermissions,
@@ -297,6 +297,20 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     group: '工单管理',
     name: '办理工单状态',
     code: workOrderPermissions.transition,
+  },
+  { parentGroup: '生产管理', group: '生产任务', name: '查看任务', code: taskPermissions.view },
+  { parentGroup: '生产管理', group: '生产任务', name: '新增任务', code: taskPermissions.create },
+  {
+    parentGroup: '生产管理',
+    group: '生产任务',
+    name: '编辑任务和关联工单',
+    code: taskPermissions.update,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '生产任务',
+    name: '办理任务状态',
+    code: taskPermissions.transition,
   },
 ];
 

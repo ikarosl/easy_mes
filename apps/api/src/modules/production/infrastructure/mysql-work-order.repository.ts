@@ -13,14 +13,19 @@ import {
   type WorkOrderDetail,
   type WorkOrderListFilter,
   type WorkOrderPage,
+  type WorkOrderWithTaskTotals,
+  type WorkOrderWithTasks,
 } from '../application/ports/work-order.repository.js';
 import {
+  emptyWorkOrderTaskTotals,
   workOrderErrorCodes,
   type WorkOrderDraft,
   type WorkOrderDraftInput,
   type WorkOrderProductSnapshot,
   type WorkOrderRecord,
+  type WorkOrderTaskSummary,
 } from '../domain/work-order.js';
+import { readWorkOrderTaskTotals } from './mysql-work-order-task-totals.js';
 import { decodeWorkOrderCreateResult } from './work-order-create-result.js';
 
 interface WorkOrderRow extends RowDataPacket {
@@ -58,6 +63,14 @@ interface CountRow extends RowDataPacket {
   total: string;
 }
 
+interface WorkOrderTaskRow extends RowDataPacket {
+  id: string;
+  task_no: string;
+  status: WorkOrderTaskSummary['status'];
+  planned_quantity: number;
+  version: number;
+}
+
 const selectOrders = `SELECT id, work_order_no, order_type, product_id, product_code, product_name,
   product_spec, unit, planned_quantity, owner_id, customer_name, external_order_no, quality_level,
   plan_start_date, plan_end_date, remark, status, released_at, cancelled_at, cancelled_by,
@@ -71,14 +84,15 @@ const transitionUpdates = {
   release: `${productAssignments}, status = 'released', released_at = CURRENT_TIMESTAMP(3)`,
   cancel: `status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP(3),
     cancelled_by = CAST(? AS UNSIGNED), cancel_reason = ?`,
+  complete: `status = 'completed'`,
   close: `status = 'closed', closed_at = CURRENT_TIMESTAMP(3),
-    closed_by = CAST(? AS UNSIGNED), close_reason = ?, close_type = 'unproduced'`,
+    closed_by = CAST(? AS UNSIGNED), close_reason = ?, close_type = ?`,
 } as const;
 
 @Injectable()
 export class MysqlWorkOrderRepository extends WorkOrderRepository {
-  list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderRecord>> {
-    const { page, pageSize, keyword, status, productId } = filter;
+  list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderWithTaskTotals>> {
+    const { page, pageSize, keyword, status, productId, hasRunningTasks } = filter;
     const conditions: string[] = [];
     const parameters: (string | number)[] = [];
     if (keyword) {
@@ -88,13 +102,21 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
       );
       parameters.push(search, search, search);
     }
-    if (status) {
+    if (status === 'released') {
+      conditions.push("status IN ('released', 'doing')");
+    } else if (status) {
       conditions.push('status = ?');
       parameters.push(status);
     }
     if (productId) {
       conditions.push('product_id = CAST(? AS UNSIGNED)');
       parameters.push(productId);
+    }
+    if (hasRunningTasks !== undefined) {
+      conditions.push(`${hasRunningTasks ? 'EXISTS' : 'NOT EXISTS'} (
+        SELECT 1 FROM production_task AS task
+        WHERE task.work_order_id = production_work_order.id AND task.status = 'doing'
+      )`);
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
@@ -110,12 +132,29 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
         `${selectOrders} ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         [...parameters, pageSize, (page - 1) * pageSize],
       );
-      return { items: rows.map(mapWorkOrder), total, page, pageSize };
+      const orders = rows.map(mapWorkOrder);
+      const totals = await readWorkOrderTaskTotals(
+        connection,
+        orders.map(({ id }) => id),
+      );
+      const items = orders.map((order) => ({
+        ...order,
+        ...(totals.get(order.id) ?? emptyWorkOrderTaskTotals()),
+      }));
+      return { items, total, page, pageSize };
     });
   }
 
   find(id: string): Promise<WorkOrderRecord> {
     return withActiveConnection(getPool(), (executor) => readWorkOrder(executor, id));
+  }
+
+  findWithTasks(id: string): Promise<WorkOrderWithTasks> {
+    return withTransaction(async (connection) => {
+      const order = await readWorkOrder(connection, id);
+      const tasks = await readWorkOrderTasks(connection, id);
+      return { order, tasks };
+    });
   }
 
   createOnce(
@@ -142,14 +181,16 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
     id: string,
     version: number,
     actorId: string,
-    prepare: (before: WorkOrderRecord) => Promise<WorkOrderChange>,
-    render: (after: WorkOrderRecord) => Promise<WorkOrderDetail>,
+    prepare: (before: WorkOrderWithTasks) => Promise<WorkOrderChange>,
+    render: (after: WorkOrderWithTasks) => Promise<WorkOrderDetail>,
   ): Promise<WorkOrderDetail> {
     return withTransaction(async (connection) => {
       const before = await readWorkOrder(connection, id, true);
       if (before.version !== version) throw versionConflict();
 
-      const change = await prepare(before);
+      // 任务写入先取得所属工单的锁。取得工单锁后再建立一致性读视图，不锁任务行。
+      const tasks = await readWorkOrderTasks(connection, id);
+      const change = await prepare({ order: before, tasks });
       const { assignments, values } = workOrderChangeSql(change, actorId);
       const [result] = await connection.execute<ResultSetHeader>(
         `UPDATE production_work_order SET ${assignments}, version = version + 1
@@ -166,7 +207,7 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
         before,
         after,
       });
-      return render(after);
+      return render({ order: after, tasks });
     });
   }
 }
@@ -207,10 +248,17 @@ function workOrderChangeSql(change: WorkOrderChange, actorId: string) {
       values: draftValues(change.draft),
     };
   }
-  return {
-    assignments: transitionUpdates[change.type],
-    values: change.type === 'release' ? productValues(change.product) : [actorId, change.reason],
-  };
+  const assignments = transitionUpdates[change.type];
+  switch (change.type) {
+    case 'release':
+      return { assignments, values: productValues(change.product) };
+    case 'cancel':
+      return { assignments, values: [actorId, change.reason] };
+    case 'complete':
+      return { assignments, values: [] };
+    case 'close':
+      return { assignments, values: [actorId, change.reason, change.closeType] };
+  }
 }
 
 function draftValues(draft: WorkOrderDraft): (string | number | null)[] {
@@ -250,6 +298,25 @@ async function readWorkOrder(
     throw new BusinessRuleError('not-found', workOrderErrorCodes.notFound, '生产工单不存在');
   }
   return mapWorkOrder(row);
+}
+
+async function readWorkOrderTasks(
+  connection: PoolConnection,
+  id: string,
+): Promise<WorkOrderTaskSummary[]> {
+  const [rows] = await connection.execute<WorkOrderTaskRow[]>(
+    `SELECT id, task_no, status, planned_quantity, version
+     FROM production_task WHERE work_order_id = CAST(? AS UNSIGNED)
+     ORDER BY created_at DESC, id DESC`,
+    [id],
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    taskNo: row.task_no,
+    status: row.status,
+    plannedQuantity: row.planned_quantity,
+    version: row.version,
+  }));
 }
 
 function versionConflict(): BusinessRuleError {

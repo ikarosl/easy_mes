@@ -10,7 +10,11 @@ import {
   seedDemoMaterial,
   seedDemoRoute,
 } from '../modules/product/public.js';
-import { DemoWorkOrderSeedError, seedDemoWorkOrders } from '../modules/production/public.js';
+import {
+  DemoWorkOrderSeedError,
+  seedDemoTask,
+  seedDemoWorkOrders,
+} from '../modules/production/public.js';
 
 class DemoSeedSettingsError extends Error {}
 
@@ -33,6 +37,8 @@ try {
   console.info(`新建演示工单 ${created} 张，已有 ${existing} 张，其中本次补选成品 ${linked} 张。`);
   const routeCreated = await seedDemoRoute(readEnabledInitialAdministratorId);
   console.info(`${routeCreated ? '已新建' : '已有'}演示装配路线 DEMO-ASSEMBLY。`);
+  const taskNo = await seedDemoTask(readEnabledInitialAdministratorId);
+  console.info(`演示生产任务 ${taskNo}。`);
 } catch (error) {
   console.error(
     error instanceof DemoSeedSettingsError ||

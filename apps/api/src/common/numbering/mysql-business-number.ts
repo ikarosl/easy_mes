@@ -2,6 +2,7 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 
 const businessNumberPrefix = {
   work_order: 'GD',
+  production_batch: 'SC',
 } as const;
 
 type BusinessNumberKind = keyof typeof businessNumberPrefix;

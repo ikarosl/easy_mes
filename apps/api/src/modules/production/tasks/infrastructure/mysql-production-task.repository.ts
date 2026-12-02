@@ -1,0 +1,252 @@
+import { withTransaction } from '@mes/database';
+import { Injectable } from '@nestjs/common';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { writeTransactionalAudit } from '../../../../common/audit/transactional-audit-writer.js';
+import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { executeIdempotently } from '../../../../common/idempotency/mysql-idempotency.js';
+import { allocateBusinessNumber } from '../../../../common/numbering/mysql-business-number.js';
+import {
+  ProductionTaskRepository,
+  type TaskChange,
+  type TaskCommandContext,
+  type TaskDetail,
+  type TaskListFilter,
+  type TaskPage,
+  type TaskSearchFilter,
+  type TaskStoredDetail,
+  type TaskWithOrder,
+  type TaskWorkOrderOption,
+} from '../application/production-task.repository.js';
+import {
+  taskErrorCodes,
+  type TaskAction,
+  type TaskDraft,
+  type TaskPlan,
+  type TaskProductSnapshot,
+  type TaskRecord,
+  type TaskStepDraft,
+  type TaskWorkOrder,
+} from '../domain/production-task.js';
+import {
+  listOpenTaskWorkOrders,
+  listTasks,
+  lockTask,
+  lockTaskWorkOrders,
+  readTaskDetail,
+} from './mysql-production-task-query.js';
+import { decodeTaskResult } from './production-task-result.js';
+
+type SqlValue = string | number | null;
+type ChangeSql = { assignments: string; values: SqlValue[] };
+
+const productAssignments =
+  'product_id = CAST(? AS UNSIGNED), product_code = ?, product_name = ?, unit = ?';
+
+@Injectable()
+export class MysqlProductionTaskRepository extends ProductionTaskRepository {
+  list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>> {
+    return withTransaction((db) => listTasks(db, filter));
+  }
+
+  listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>> {
+    return withTransaction((db) => listOpenTaskWorkOrders(db, filter));
+  }
+
+  find(id: string): Promise<TaskStoredDetail> {
+    return withTransaction((db) => readTaskDetail(db, id));
+  }
+
+  executeOnce(
+    context: TaskCommandContext,
+    action: 'create' | TaskAction['type'],
+    input: object,
+    work: () => Promise<TaskDetail>,
+  ): Promise<TaskDetail> {
+    return executeIdempotently(
+      { ...context, input, scope: `production.task.${action}.v1`, decodeResult: decodeTaskResult },
+      work,
+    );
+  }
+
+  create(
+    actorId: string,
+    workOrderId: string | null,
+    prepare: (order?: TaskWorkOrder) => Promise<TaskDraft>,
+  ): Promise<TaskStoredDetail> {
+    return withTransaction(async (db) => {
+      const orders = await lockTaskWorkOrders(db, [workOrderId]);
+      const draft = await prepare(workOrderId === null ? undefined : orders.get(workOrderId));
+      const taskNo = await allocateBusinessNumber(db, 'production_batch');
+      await db.execute<ResultSetHeader>(
+        `INSERT INTO production_task (
+           task_no, work_order_id, task_type, owner_id, planned_quantity, route_id,
+           plan_start_date, plan_end_date, remark, product_id, product_code, product_name, unit, created_by
+         ) VALUES (?, CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED),
+           ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, ?, CAST(? AS UNSIGNED))`,
+        [taskNo, draft.workOrderId, ...planValues(draft), ...productValues(draft), actorId],
+      );
+      const [[{ id }]] = await db.execute<(RowDataPacket & { id: string })[]>(
+        'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
+      );
+      const after = await readTaskDetail(db, id);
+      await writeTransactionalAudit(db, {
+        actorId,
+        action: 'production-task.create',
+        targetId: id,
+        before: null,
+        after: taskAudit(after),
+      });
+      return after;
+    });
+  }
+
+  change(
+    id: string,
+    version: number,
+    actorId: string,
+    targetOrderId: string | null,
+    prepare: (
+      before: TaskRecord,
+      orders: ReadonlyMap<string, TaskWorkOrder>,
+    ) => Promise<TaskChange>,
+    render: (after: TaskStoredDetail) => Promise<TaskDetail>,
+  ): Promise<TaskDetail> {
+    return withTransaction(async (db) => {
+      // 先锁任务，再按 ID 锁工单。工单完工只锁工单，以普通查询读取已提交的任务。
+      const before = await lockTask(db, id);
+      if (before.version !== version) throw versionConflict();
+      const orders = await lockTaskWorkOrders(db, [before.workOrderId, targetOrderId]);
+      const change = await prepare(before, orders);
+      const { assignments, values } = changeSql(change, actorId);
+      const [result] = await db.execute<ResultSetHeader>(
+        `UPDATE production_task SET ${assignments}, version = version + 1
+         WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
+        [...values, id, version],
+      );
+      if (result.affectedRows !== 1) throw versionConflict();
+      if (change.type === 'release') await writeTaskSteps(db, id, change.steps);
+      const after = await readTaskDetail(db, id);
+      const audit = taskAudit(after);
+      await writeTransactionalAudit(db, {
+        actorId,
+        action: `production-task.${change.type}`,
+        targetId: id,
+        before,
+        after: 'reason' in change ? { ...audit, reason: change.reason } : audit,
+      });
+      return render(after);
+    });
+  }
+}
+
+function changeSql(change: TaskChange, actorId: string): ChangeSql {
+  switch (change.type) {
+    case 'update':
+      return {
+        assignments: `task_type = ?, owner_id = CAST(? AS UNSIGNED), planned_quantity = ?,
+          route_id = CAST(? AS UNSIGNED), plan_start_date = ?, plan_end_date = ?, remark = ?,
+          ${productAssignments}`,
+        values: [...planValues(change.plan), ...productValues(change.product)],
+      };
+    case 'release':
+      return {
+        assignments: `status = 'pending', route_code = ?, released_at = CURRENT_TIMESTAMP(3),
+          released_by = CAST(? AS UNSIGNED)`,
+        values: [change.routeCode, actorId],
+      };
+    case 'start':
+      return {
+        assignments: `status = 'doing', started_at = CURRENT_TIMESTAMP(3), started_by = CAST(? AS UNSIGNED)`,
+        values: [actorId],
+      };
+    case 'finish':
+      return {
+        assignments: `status = 'completed', completed_at = CURRENT_TIMESTAMP(3),
+          completed_by = CAST(? AS UNSIGNED), finish_mode = ?, finish_reason = ?`,
+        values: [actorId, change.mode, change.reason],
+      };
+    case 'cancel':
+      return {
+        assignments: `status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP(3),
+          cancelled_by = CAST(? AS UNSIGNED), cancel_reason = ?`,
+        values: [actorId, change.reason],
+      };
+    case 'reopen':
+      return {
+        assignments:
+          'status = ?, completed_at = NULL, completed_by = NULL, finish_mode = NULL, finish_reason = NULL',
+        values: [change.status],
+      };
+    case 'assign-work-order':
+      return { assignments: 'work_order_id = CAST(? AS UNSIGNED)', values: [change.workOrderId] };
+    case 'correct-product':
+      return { assignments: productAssignments, values: productValues(change.product) };
+  }
+}
+
+async function writeTaskSteps(
+  db: PoolConnection,
+  taskId: string,
+  steps: TaskStepDraft[],
+): Promise<void> {
+  if (steps.length === 0) return;
+  const values = steps.flatMap((step) => [
+    taskId,
+    step.routeStepId,
+    step.stepOrder,
+    step.stepCode,
+    step.stepName,
+    step.description,
+    step.defaultSopFileId,
+    step.defaultSopName,
+    step.defaultSopObjectKey,
+    step.overrideSopFileId,
+    step.overrideSopName,
+    step.overrideSopObjectKey,
+    step.remark,
+  ]);
+  const placeholders = steps.map(
+    () =>
+      '(CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, CAST(? AS UNSIGNED), ?, ?, ?)',
+  );
+  await db.execute(
+    `INSERT INTO production_task_step (
+       task_id, route_step_id, step_order, step_code, step_name, description,
+       default_sop_file_id, default_sop_name, default_sop_object_key,
+       override_sop_file_id, override_sop_name, override_sop_object_key, remark
+     ) VALUES ${placeholders.join(', ')}`,
+    values,
+  );
+}
+
+function planValues(plan: TaskPlan): SqlValue[] {
+  return [
+    plan.taskType,
+    plan.ownerId,
+    plan.plannedQuantity,
+    plan.routeId,
+    plan.planStartDate,
+    plan.planEndDate,
+    plan.remark,
+  ];
+}
+
+function productValues(product: TaskProductSnapshot): SqlValue[] {
+  return [product.productId, product.productCode, product.productName, product.unit];
+}
+
+function taskAudit({
+  steps: _steps,
+  workOrderAllocation: _allocation,
+  ...task
+}: TaskStoredDetail): TaskWithOrder {
+  return task;
+}
+
+function versionConflict(): BusinessRuleError {
+  return new BusinessRuleError(
+    'conflict',
+    taskErrorCodes.concurrentModification,
+    '生产任务已被修改，请刷新后重试',
+  );
+}

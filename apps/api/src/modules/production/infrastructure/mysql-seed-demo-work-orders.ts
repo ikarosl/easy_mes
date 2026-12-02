@@ -2,6 +2,7 @@ import { getPool } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { readSystemInitializationTargets } from '../../../common/audit/system-initialization-audit.js';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
+import { allocateBusinessNumber } from '../../../common/numbering/mysql-business-number.js';
 import { ensureDemoProduct } from '../../product/public.js';
 import type { WorkOrderRecord } from '../domain/work-order.js';
 import { createWorkOrder } from './mysql-work-order.repository.js';
@@ -35,6 +36,64 @@ export class DemoWorkOrderSeedError extends Error {}
 export async function seedDemoWorkOrders(
   readActorId: ReadDemoActorId,
 ): Promise<{ created: number; existing: number; linked: number }> {
+  return withDemoTransaction((connection) => initializeDemoOrders(connection, readActorId));
+}
+
+export async function seedDemoTask(readActorId: ReadDemoActorId): Promise<string> {
+  const action = 'production.task.demo.initialize';
+  return withDemoTransaction(async (connection) => {
+    const ids = await readSystemInitializationTargets(connection, action);
+    if (ids.length > 1)
+      throw new DemoWorkOrderSeedError('演示任务的初始化记录重复，请核对操作日志。');
+    if (ids.length) {
+      const [[task]] = await connection.execute<(RowDataPacket & { task_no: string })[]>(
+        'SELECT task_no FROM production_task WHERE id=?',
+        [ids[0]],
+      );
+      if (!task) throw new DemoWorkOrderSeedError('演示任务缺失，请核对原任务和操作日志。');
+      return task.task_no;
+    }
+    const actorId = await readActorId(connection);
+    if (!actorId) throw new DemoWorkOrderSeedError('请先启用初始管理员，再创建演示任务。');
+    const sample = demoOrders[0];
+    const product = await ensureDemoProduct(
+      connection,
+      actorId,
+      sample.productCode,
+      sample.productName,
+    );
+    const taskNo = await allocateBusinessNumber(connection, 'production_batch');
+    await connection.execute(
+      `INSERT INTO production_task
+         (task_no,task_type,product_id,product_code,product_name,unit,planned_quantity,owner_id,created_by)
+       VALUES (?, 'mass_production', ?, ?, ?, ?, 10, ?, ?)`,
+      [
+        taskNo,
+        product.productId,
+        product.productCode,
+        product.productName,
+        product.unit,
+        actorId,
+        actorId,
+      ],
+    );
+    const [[row]] = await connection.query<(RowDataPacket & { id: string })[]>(
+      'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
+    );
+    await writeTransactionalAudit(connection, {
+      actorId: '0',
+      action,
+      targetId: row.id,
+      before: null,
+      after: { taskNo, productId: product.productId },
+    });
+    return taskNo;
+  });
+}
+
+async function withDemoTransaction<T>(
+  work: (connection: PoolConnection) => Promise<T>,
+): Promise<T> {
   const connection = await getPool().getConnection();
   try {
     const [[{ acquired }]] = await connection.query<
@@ -44,11 +103,11 @@ export async function seedDemoWorkOrders(
               AS acquired`,
     );
     if (acquired !== 1 && acquired !== '1') {
-      throw new DemoWorkOrderSeedError('无法取得演示工单初始化锁，请稍后重试。');
+      throw new DemoWorkOrderSeedError('无法取得生产演示数据初始化锁，请稍后重试。');
     }
     await connection.beginTransaction();
     try {
-      const result = await initializeDemoOrders(connection, readActorId);
+      const result = await work(connection);
       await connection.commit();
       return result;
     } catch (error) {

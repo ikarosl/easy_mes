@@ -1,6 +1,6 @@
 # @mes/database
 
-这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)、[产品资料](../../apps/api/src/modules/product/docs/database.md)、[附件管理](../../apps/api/src/modules/attachment/docs/database.md)和[生产工单](../../apps/api/src/modules/production/docs/database.md#1-一张工单计划做什么)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
+这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)、[产品资料](../../apps/api/src/modules/product/docs/database.md)、[附件管理](../../apps/api/src/modules/attachment/docs/database.md)和[工单与生产任务](../../apps/api/src/modules/production/docs/database.md)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
 
 ## 怎样连接数据库？
 
@@ -37,9 +37,11 @@ API 容器内用 `node node_modules/@mes/database/dist/migrate.js up` 升级数�
 
 `0012_materials` 建立[物料与版本](../../apps/api/src/modules/product/materials/docs/database.md)两张空表。撤回时两张表都须为空。
 
+`0015_production_tasks` 建立[生产任务和任务工序](../../apps/api/src/modules/production/docs/database.md)两张空表，保留已有工单。任一张新表已有数据时，迁移命令会拒绝撤回。
+
 ## 怎样加载演示数据？
 
-先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。
+先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。
 
 ```powershell
 $env:ALLOW_DEMO_SEED = '1'
@@ -52,6 +54,8 @@ Remove-Item Env:ALLOW_DEMO_SEED
 演示物料提交后，命令准备“演示成品”分类、定位支架和散热外壳两份自制成品档案，再分别创建批量和研发工单草稿。计划开始日取数据库的北京时间当天，完成日为七天后。重复运行会按初始化日志识别原工单。仍为原始手填草稿的演示工单会补上成品，保留单号和计划。已编辑或已办理的工单保留原值。发现重复初始化记录或原工单缺失时，请核对操作日志和原工单后重试。
 
 演示命令还创建装配、终检两道标准工序，并按这个顺序发布 `DEMO-ASSEMBLY` 路线。默认 SOP 留空。重复执行保留已有工序资料和路线状态。
+
+“生产管理 → 生产任务”中有一张演示批量任务。首次加载时为独立草稿，成品是演示定位支架，计划 10 件，负责人为初始管理员。可以选路线并下达，也可以关联同一成品的已下达工单。再次加载保留原任务及当前归属。
 
 `db:init`、`infra:init` 和常规迁移只做各自的基础初始化或升级。演示命令要求设置 `ALLOW_DEMO_SEED=1`，并拒绝在 `NODE_ENV=production` 时运行。
 

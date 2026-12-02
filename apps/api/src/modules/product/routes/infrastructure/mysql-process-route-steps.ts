@@ -26,14 +26,16 @@ export type ProcessRouteStepSnapshot = Omit<ProcessRouteStep, 'id'> & {
 };
 
 export async function readRouteSteps(
-  db: PoolConnection,
+  db: Pick<PoolConnection, 'execute'>,
   routeId: string,
+  enabledForTask = false,
 ): Promise<ProcessRouteStep[]> {
   const [rows] = await db.execute<ProcessRouteStepRow[]>(
     `SELECT id, process_step_id, step_order, step_code_snapshot, step_name_snapshot,
        description_snapshot, sop_file_id, sop_file_name_snapshot, sop_version_no_snapshot, status, remark
      FROM process_route_steps WHERE route_id = CAST(? AS UNSIGNED) AND is_deleted = 0
-     ORDER BY step_order`,
+     ${enabledForTask ? 'AND status = 1' : ''}
+     ORDER BY step_order${enabledForTask ? ' FOR SHARE' : ''}`,
     [routeId],
   );
   return rows.map((row) => ({

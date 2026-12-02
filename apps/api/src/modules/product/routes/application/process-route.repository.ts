@@ -5,6 +5,7 @@ import type {
   ProcessRouteOption,
   ProcessRouteStatus,
   ProcessRouteStatusTarget,
+  ProcessRouteStep,
   ProcessRouteStepInput,
   ProcessRouteSteps,
 } from '../domain/process-route.js';
@@ -15,6 +16,10 @@ export interface ProcessRouteFilter extends CatalogPageFilter {
 }
 
 export type UpdateProcessRoute = Partial<ProcessRouteFields> & { version: number };
+
+export type TaskRouteDefinition = Pick<ProcessRouteOption, 'id' | 'routeCode' | 'routeName'> & {
+  steps: ProcessRouteStep[];
+};
 
 export interface SetProcessRouteStatus {
   version: number;
@@ -29,6 +34,8 @@ export interface ReplaceProcessRouteSteps {
 export abstract class ProcessRouteRepository {
   abstract list(filter: ProcessRouteFilter): Promise<CatalogPage<ProcessRouteListItem>>;
   abstract listOptions(): Promise<ProcessRouteOption[]>;
+  abstract readEnabledForTask(id: string): Promise<TaskRouteDefinition>;
+  abstract findTaskRouteCodes(ids: readonly string[]): Promise<Map<string, string>>;
   abstract create(input: ProcessRouteFields, actorId: string): Promise<ProcessRouteListItem>;
   abstract update(
     id: string,

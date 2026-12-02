@@ -41,6 +41,23 @@
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="关联任务">
+          <el-select
+            v-model="query.runningTasks"
+            clearable
+            placeholder="全部"
+            :value-on-clear="''"
+          >
+            <el-option
+              value="yes"
+              label="有执行中的任务"
+            />
+            <el-option
+              value="no"
+              label="无执行中的任务"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item class="query-actions">
           <el-button
             type="primary"
@@ -154,22 +171,35 @@
               <span>累计已分配</span>
             </el-tooltip>
           </template>
-          <template #default="{ row }">{{
-            formatQuantity(row.assignedQuantity, row.unit)
-          }}</template>
+          <template #default="{ row }">
+            <div>{{ formatQuantity(row.assignedQuantity, row.unit) }}</div>
+            <span
+              v-if="orderAllocationOverage(row)"
+              class="allocation-overage"
+              >{{ orderAllocationOverage(row) }}</span
+            >
+          </template>
         </el-table-column>
         <el-table-column
           label="实际最终产出"
           min-width="210"
         >
           <template #default="{ row }">
-            <div class="order-output-summary">
+            <div
+              v-if="row.finalOutput.confirmedOutputCount"
+              class="order-output-summary"
+            >
               <strong>{{ formatQuantity(row.finalOutput.availableQuantity, row.unit) }}</strong>
               <span>{{ row.finalOutput.confirmedOutputCount }} 次终检确认</span>
               <span>{{
                 plannedOutputGapText(row.finalOutput.plannedShortfallQuantity, row.unit)
               }}</span>
             </div>
+            <span
+              v-else
+              class="sub-text"
+              >暂无终检确认记录</span
+            >
           </template>
         </el-table-column>
         <el-table-column
@@ -212,6 +242,28 @@
             >
               {{ orderStatusMeta(row.status).label }}
             </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="关联任务"
+          min-width="160"
+        >
+          <template #default="{ row }">
+            <div
+              v-if="orderTaskProgress(row).length"
+              class="order-task-summary"
+            >
+              <span
+                v-for="entry in orderTaskProgress(row)"
+                :key="entry.label"
+                >{{ entry.label }} {{ entry.count }}</span
+              >
+            </div>
+            <span
+              v-else
+              class="sub-text"
+              >暂无关联任务</span
+            >
           </template>
         </el-table-column>
         <el-table-column
@@ -260,7 +312,7 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item
-                      v-if="canComplete(row)"
+                      v-if="row.status === 'released'"
                       @click="openTransition(row, 'complete')"
                       >确认工单完工</el-dropdown-item
                     >
@@ -273,6 +325,11 @@
                       v-if="row.status === 'draft'"
                       @click="openTransition(row, 'cancel')"
                       >取消工单</el-dropdown-item
+                    >
+                    <el-dropdown-item
+                      v-if="row.status === 'completed'"
+                      @click="openTransition(row, 'archive')"
+                      >归档完工工单</el-dropdown-item
                     >
                   </el-dropdown-menu>
                 </template>
@@ -313,14 +370,42 @@
     />
     <WorkOrderDetailDialog
       v-if="detailId"
-      :visible="pageActive"
+      :visible="pageActive && !taskFormOrder && !taskAssignment"
       :order="activeOrder"
       :loading="detailLoading"
       :detail-failed="detailFailed"
       :output-failed="outputFailed"
       :output-total="outputTotal"
+      :can-create-task="canCreateTask"
+      :can-update-task="canUpdateTask"
+      :can-view-task="canViewTask"
       @close="closeDetail"
       @refresh="refreshDetail"
+      @create-task="createTaskFromOrder"
+      @choose-task="attachExistingTask"
+      @move-task="moveTaskFromOrder"
+      @unlink-task="unlinkTaskFromOrder"
+      @open-task="openTask"
+    />
+    <TaskFormDialog
+      v-if="taskFormOrder"
+      ref="taskFormDialog"
+      :visible="pageActive"
+      :scope="scope"
+      :work-order="taskFormOrder"
+      @close="taskFormOrder = undefined"
+      @saved="onTaskSaved"
+    />
+    <TaskWorkOrderDialog
+      v-if="taskAssignment"
+      ref="taskAssignmentDialog"
+      :visible="pageActive"
+      :scope="scope"
+      :work-order="taskAssignment.order"
+      :task="taskAssignment.task"
+      :unlink="taskAssignment.unlink"
+      @close="taskAssignment = undefined"
+      @saved="onTaskSaved"
     />
     <WorkOrderTransitionDialog
       v-if="transition"
@@ -347,8 +432,10 @@ import {
   onScopeDispose,
   ref,
   shallowRef,
+  useTemplateRef,
   watch,
 } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import type { WorkOrderDetailDto, WorkOrderItemDto } from '../../../api/generated/api.schemas';
 import { listWorkOrderOutputs } from '../../../api/generated/work-orders';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
@@ -356,6 +443,14 @@ import TableToolbar from '../../../components/TableToolbar.vue';
 import { useAuthStore } from '../../../stores/auth';
 import { useTabsStore } from '../../../stores/tabs';
 import { RouteMessageBox } from '../../../utils/route-message-box';
+import TaskFormDialog from '../tasks/TaskFormDialog.vue';
+import TaskWorkOrderDialog from '../tasks/TaskWorkOrderDialog.vue';
+import { lastTaskChange, publishTaskChange } from '../tasks/task-changes';
+import {
+  workOrderTaskSubject,
+  type ProductionTask,
+  type TaskAssignmentSubject,
+} from '../tasks/task-requests';
 import WorkOrderDetailDialog from './WorkOrderDetailDialog.vue';
 import WorkOrderFormDialog from './WorkOrderFormDialog.vue';
 import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
@@ -369,11 +464,14 @@ import { useWorkOrdersList } from './use-work-orders-list';
 import {
   formatOwner,
   formatQuantity,
+  orderAllocationOverage,
   orderDeadline,
   orderStatusMeta,
   orderStatusOptions,
+  orderTaskProgress,
   orderTypeMeta,
   plannedOutputGapText,
+  workOrderAllowsTaskChanges,
 } from './work-order-presentation';
 import {
   readWorkOrder,
@@ -384,6 +482,8 @@ import {
 defineOptions({ name: 'ProductionOrdersPage' });
 
 const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
 const sessionGeneration = auth.sessionGeneration;
 const pageActive = ref(true);
 let disposed = false;
@@ -397,6 +497,9 @@ const scope: WorkOrderPageScope = {
 const canCreate = computed(() => auth.hasPermission('production:orders:create'));
 const canUpdate = computed(() => auth.hasPermission('production:orders:update'));
 const canTransition = computed(() => auth.hasPermission('production:orders:transition'));
+const canCreateTask = computed(() => auth.hasPermission('production:tasks:create'));
+const canUpdateTask = computed(() => auth.hasPermission('production:tasks:update'));
+const canViewTask = computed(() => auth.hasPermission('production:tasks:view'));
 const actionColumnWidth = computed(
   () => 86 + (canUpdate.value ? 44 : 0) + (canTransition.value ? 94 : 0),
 );
@@ -422,9 +525,21 @@ const detailFailed = ref(false);
 const outputFailed = ref(false);
 const outputTotal = ref<number>();
 const loadingEditId = ref<string>();
+const taskFormOrder = shallowRef<WorkOrderDetailDto>();
+const taskAssignment = shallowRef<{
+  order: WorkOrderDetailDto;
+  task?: TaskAssignmentSubject;
+  unlink?: boolean;
+}>();
+type TaskDialog = { submitting: boolean; dirty: boolean };
+const taskFormDialog = useTemplateRef<TaskDialog>('taskFormDialog');
+const taskAssignmentDialog = useTemplateRef<TaskDialog>('taskAssignmentDialog');
+const taskDialog = computed(() => taskFormDialog.value ?? taskAssignmentDialog.value);
 let detailRequest: AbortController | undefined;
 let editRequest: AbortController | undefined;
 let confirmingDiscard = false;
+let refreshAffectedOrderList = false;
+let refreshAffectedOrderDetail = false;
 
 const {
   draft,
@@ -450,10 +565,13 @@ const {
   confirmTransition,
 } = useWorkOrderTransitions(scope, applySavedOrder);
 
-const pendingWrite = computed(() => submitting.value || Boolean(transition.value?.submitting));
+const pendingWrite = computed(
+  () => submitting.value || Boolean(transition.value?.submitting || taskDialog.value?.submitting),
+);
 const pendingChange = computed(
   () =>
     hasUnsavedDraft.value ||
+    Boolean(taskDialog.value?.dirty) ||
     Boolean(transition.value?.reason.trim() || transition.value?.needsRefresh),
 );
 const unregisterCloseGuard = useTabsStore().registerCloseGuard('production-orders', () => {
@@ -465,12 +583,8 @@ function orderRowClass({ row }: { row: WorkOrderItemDto }): string {
   return orderDeadline(row).tone === 'overdue' ? 'deadline-overdue-row' : '';
 }
 
-function canComplete(row: WorkOrderItemDto): boolean {
-  return row.status === 'released' || row.status === 'doing';
-}
-
 function hasMoreActions(row: WorkOrderItemDto): boolean {
-  return row.status === 'draft' || canComplete(row);
+  return ['draft', 'released', 'completed'].includes(row.status);
 }
 
 function applySavedOrder(order: WorkOrderDetailDto): void {
@@ -496,12 +610,16 @@ function openTransition(row: WorkOrderItemDto, mode: WorkOrderTransitionMode): v
 }
 
 function openDetail(row: WorkOrderItemDto): void {
+  showOrderDetail(row.id);
+}
+
+function showOrderDetail(id: string): void {
   stopEditRead();
-  if (detailId.value !== row.id) {
+  if (detailId.value !== id) {
     activeOrder.value = undefined;
     outputTotal.value = undefined;
   }
-  detailId.value = row.id;
+  detailId.value = id;
   void refreshDetail();
 }
 
@@ -544,6 +662,74 @@ function closeDetail(): void {
   detailRequest?.abort();
   detailRequest = undefined;
   detailId.value = undefined;
+  if (route.name === 'production-orders' && route.query.workOrderId) {
+    void router.replace({
+      name: 'production-orders',
+      query: { ...route.query, workOrderId: undefined },
+    });
+  }
+}
+
+function createTaskFromOrder(order: WorkOrderDetailDto): void {
+  if (canCreateTask.value && workOrderAllowsTaskChanges(order)) taskFormOrder.value = order;
+}
+
+function attachExistingTask(order: WorkOrderDetailDto): void {
+  if (canUpdateTask.value && workOrderAllowsTaskChanges(order)) taskAssignment.value = { order };
+}
+
+function setTaskAssignment(
+  order: WorkOrderDetailDto,
+  row: WorkOrderDetailDto['batches'][number],
+  unlink: boolean,
+): void {
+  if (!canUpdateTask.value || !workOrderAllowsTaskChanges(order) || row.status === 'cancelled')
+    return;
+  const task = workOrderTaskSubject(order, row);
+  if (task) taskAssignment.value = { order, task, unlink };
+}
+
+function moveTaskFromOrder(
+  order: WorkOrderDetailDto,
+  row: WorkOrderDetailDto['batches'][number],
+): void {
+  setTaskAssignment(order, row, false);
+}
+
+function unlinkTaskFromOrder(
+  order: WorkOrderDetailDto,
+  row: WorkOrderDetailDto['batches'][number],
+): void {
+  setTaskAssignment(order, row, true);
+}
+
+function openTask(id: string): void {
+  if (canViewTask.value) void router.push({ name: 'production-tasks', query: { taskId: id } });
+}
+
+function onTaskSaved(task: ProductionTask, previousWorkOrderId?: string | null): void {
+  taskFormOrder.value = undefined;
+  taskAssignment.value = undefined;
+  refreshOrdersAfterTaskChange(task, previousWorkOrderId);
+  publishTaskChange({ task, previousWorkOrderId, origin: 'work-orders' });
+}
+
+function refreshOrdersAfterTaskChange(
+  task: ProductionTask,
+  previousWorkOrderId?: string | null,
+): void {
+  if (!task.workOrderId && !previousWorkOrderId) return;
+  const affectsDetail = Boolean(
+    detailId.value &&
+    (detailId.value === task.workOrderId || detailId.value === previousWorkOrderId),
+  );
+  if (!pageActive.value) {
+    refreshAffectedOrderList = true;
+    refreshAffectedOrderDetail ||= affectsDetail;
+    return;
+  }
+  void loadOrders();
+  if (affectsDetail) void refreshDetail();
 }
 
 async function openEdit(row: WorkOrderItemDto): Promise<void> {
@@ -626,6 +812,40 @@ function warnBeforeUnload(event: BeforeUnloadEvent): void {
   event.returnValue = '';
 }
 
+function locateWorkOrder(): void {
+  const id = route.query.workOrderId;
+  if (
+    !pageActive.value ||
+    route.name !== 'production-orders' ||
+    typeof id !== 'string' ||
+    detailId.value === id ||
+    draft.value ||
+    transition.value ||
+    taskFormOrder.value ||
+    taskAssignment.value
+  )
+    return;
+  if (/^[1-9][0-9]{0,19}$/u.test(id)) showOrderDetail(id);
+}
+
+watch(
+  [
+    () => route.name,
+    () => route.query.workOrderId,
+    pageActive,
+    draft,
+    transition,
+    taskFormOrder,
+    taskAssignment,
+  ],
+  locateWorkOrder,
+  { immediate: true },
+);
+watch(lastTaskChange, (change) => {
+  if (change?.origin === 'tasks' && scope.isCurrent())
+    refreshOrdersAfterTaskChange(change.task, change.previousWorkOrderId);
+});
+
 watch(
   () => pendingWrite.value || pendingChange.value,
   (pending) => {
@@ -637,6 +857,14 @@ watch(
 onMounted(loadOrders);
 onActivated(() => {
   pageActive.value = true;
+  if (refreshAffectedOrderList) {
+    refreshAffectedOrderList = false;
+    void loadOrders();
+  }
+  if (refreshAffectedOrderDetail) {
+    refreshAffectedOrderDetail = false;
+    void refreshDetail();
+  }
 });
 onDeactivated(() => {
   pageActive.value = false;
@@ -731,6 +959,15 @@ onScopeDispose(() => {
 .order-output-summary strong {
   color: var(--el-text-color-primary);
   font-size: 14px;
+}
+.order-task-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.allocation-overage {
+  color: var(--el-color-warning-dark-2);
+  font-size: 12px;
 }
 .deadline-badge {
   display: inline-block;

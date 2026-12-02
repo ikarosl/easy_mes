@@ -8,6 +8,7 @@ import { ProcessRouteController } from './presentation/http/process-route.contro
 
 @Module({
   imports: [AttachmentModule, ProcessStepModule],
+  exports: [ProcessRouteService],
   controllers: [ProcessRouteController],
   providers: [
     ProcessRouteService,

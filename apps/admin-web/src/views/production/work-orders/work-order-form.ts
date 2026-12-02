@@ -4,6 +4,7 @@ import type {
   UpdateWorkOrderDto,
   WorkOrderDetailDto,
 } from '../../../api/generated/api.schemas';
+import { parseProductionQuantity } from '../production-quantity';
 import { formatOwner, orderTypes } from './work-order-presentation';
 
 export const workOrderTextLengths = {
@@ -13,7 +14,6 @@ export const workOrderTextLengths = {
   remark: 5000,
 } as const;
 
-export const maxWorkOrderQuantity = 99_999_999;
 export const maxWorkOrderReasonLength = 5000;
 
 export function workOrderFields(order?: WorkOrderDetailDto) {
@@ -85,19 +85,13 @@ function optionalText(value: string): string | null {
   return value.trim() || null;
 }
 
-export function parseWorkOrderQuantity(value: string): number | null {
-  const text = value.trim();
-  const quantity = Number(text);
-  return /^\d+$/u.test(text) && quantity >= 1 && quantity <= maxWorkOrderQuantity ? quantity : null;
-}
-
 export function validateWorkOrderFields(fields: WorkOrderFields): {
   errors: WorkOrderFieldErrors;
   payload?: CreateWorkOrderDto;
 } {
   const errors: WorkOrderFieldErrors = {};
   const { productId, planStartDate, planEndDate } = fields;
-  const plannedQuantity = parseWorkOrderQuantity(fields.plannedQuantity);
+  const plannedQuantity = parseProductionQuantity(fields.plannedQuantity);
   if (!productId) errors.productId = '请选择成品。';
 
   for (const field of Object.keys(workOrderTextLengths) as Array<

@@ -1,6 +1,11 @@
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
 import type { WorkOrderDetail } from '../application/ports/work-order.repository.js';
-import { isWorkOrderDate, workOrderQuantityMax, workOrderTypes } from '../domain/work-order.js';
+import {
+  emptyWorkOrderTaskTotals,
+  isWorkOrderDate,
+  workOrderQuantityMax,
+  workOrderTypes,
+} from '../domain/work-order.js';
 
 const isText = (value: unknown) => typeof value === 'string';
 const isNullableText = (value: unknown) => value === null || isText(value);
@@ -14,7 +19,19 @@ const isPositiveQuantity = (value: unknown) =>
 const isDateTime = (value: unknown) =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+08:00$/.test(value);
 
-const createResultFields = {
+const emptyOutputFields = {
+  availableQuantity: isZero,
+  inboundQuantity: isZero,
+  pendingInboundQuantity: isZero,
+  finalizedBatchCount: isZero,
+  confirmedOutputCount: isZero,
+};
+
+const emptyTaskProgressFields = Object.fromEntries(
+  Object.keys(emptyWorkOrderTaskTotals().taskProgress).map((key) => [key, isZero]),
+);
+
+const legacyCreateResultFields = {
   id: isDatabaseId,
   workOrderNo: (value: unknown) => typeof value === 'string' && /^GD\d{8}-[1-9]\d*$/.test(value),
   orderType: (value: unknown) => workOrderTypes.some((type) => type === value),
@@ -50,25 +67,28 @@ const createResultFields = {
   updatedAt: isDateTime,
   batches: (value: unknown) => Array.isArray(value) && value.length === 0,
   finalOutput: (value: unknown) =>
-    matchesFields(value, {
-      availableQuantity: isZero,
-      inboundQuantity: isZero,
-      pendingInboundQuantity: isZero,
-      plannedShortfallQuantity: isPositiveQuantity,
-      finalizedBatchCount: isZero,
-      confirmedOutputCount: isZero,
-    }),
+    matchesFields(value, { ...emptyOutputFields, plannedShortfallQuantity: isPositiveQuantity }),
+} satisfies Record<Exclude<keyof WorkOrderDetail, 'taskProgress'>, (value: unknown) => boolean>;
+
+const createResultFields = {
+  ...legacyCreateResultFields,
+  taskProgress: (value: unknown) => matchesFields(value, emptyTaskProgressFields),
+  finalOutput: (value: unknown) =>
+    matchesFields(value, { ...emptyOutputFields, plannedShortfallQuantity: isNull }),
 } satisfies Record<keyof WorkOrderDetail, (value: unknown) => boolean>;
 
 // 工单或负责人后来有变化时，重试仍返回首次保存的详情。
 export function decodeWorkOrderCreateResult(value: unknown): WorkOrderDetail {
-  if (
-    !matchesFields(value, createResultFields) ||
-    (value.productId === null) !== (value.productCode === null)
-  ) {
+  let snapshot: Record<string, unknown> | undefined;
+  if (matchesFields(value, createResultFields)) {
+    snapshot = value;
+  } else if (matchesFields(value, legacyCreateResultFields)) {
+    snapshot = { ...value, taskProgress: emptyWorkOrderTaskTotals().taskProgress };
+  }
+  if (!snapshot || (snapshot.productId === null) !== (snapshot.productCode === null)) {
     throw new Error('工单创建结果格式无效');
   }
-  return value as unknown as WorkOrderDetail;
+  return snapshot as unknown as WorkOrderDetail;
 }
 
 function matchesFields(

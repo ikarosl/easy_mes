@@ -6,6 +6,7 @@
     :placeholder="includeInactive ? '全部' : '请选择成品'"
     empty-text="暂无符合条件的成品"
     :options="options"
+    :disabled="disabled"
     :loading="loading"
     :error="failed"
     :has-more="hasMore"
@@ -22,9 +23,11 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import type { WorkOrderProductOptionDto } from '../../../api/generated/api.schemas';
+import { listProductionTaskProductOptions } from '../../../api/generated/production-tasks';
 import { listWorkOrderProductOptions } from '../../../api/generated/work-orders';
 import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
+import { showTaskReadError } from '../tasks/task-requests';
 import { showWorkOrderReadError, type WorkOrderPageScope } from './work-order-requests';
 
 type WorkOrderProductLabel = Pick<WorkOrderProductOptionDto, 'id' | 'code' | 'name'>;
@@ -32,16 +35,22 @@ type WorkOrderProductLabel = Pick<WorkOrderProductOptionDto, 'id' | 'code' | 'na
 const props = defineProps<{
   originalProduct?: WorkOrderProductLabel;
   includeInactive?: boolean;
+  taskCandidates?: boolean;
+  disabled?: boolean;
   visible: boolean;
   scope: WorkOrderPageScope;
 }>();
+const emit = defineEmits<{ select: [product: WorkOrderProductOptionDto | undefined] }>();
 const productId = defineModel<string | null>({ required: true });
 const productSelect = useTemplateRef<{ blur: () => void }>('productSelect');
 const remembered = shallowRef<WorkOrderProductLabel>();
 const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
   usePagedSearchOptions<WorkOrderProductOptionDto>({
     async fetchPage(query, signal) {
-      const { data } = await listWorkOrderProductOptions(
+      const searchOptions = props.taskCandidates
+        ? listProductionTaskProductOptions
+        : listWorkOrderProductOptions;
+      const { data } = await searchOptions(
         { ...query, includeInactive: props.includeInactive },
         { signal },
       );
@@ -50,8 +59,10 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
     active: () => props.visible && props.scope.isCurrent(),
     keywordLimit: 100,
     pageSize: 50,
-    onError: (cause) =>
-      showWorkOrderReadError(cause, '成品选项未加载，请重试加载。', props.visible),
+    onError: (cause) => {
+      const showError = props.taskCandidates ? showTaskReadError : showWorkOrderReadError;
+      showError(cause, '成品选项未加载，请重试加载。', props.visible);
+    },
   });
 
 const options = computed(() =>
@@ -73,6 +84,7 @@ function selectProduct(id: string | null): void {
   const product = items.value.find((option) => option.id === id);
   remembered.value = product;
   productId.value = product?.id ?? null;
+  emit('select', product);
 }
 
 watch(

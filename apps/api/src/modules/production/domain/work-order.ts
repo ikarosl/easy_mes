@@ -1,5 +1,6 @@
 import { normalizeDateOnly } from '@mes/utils';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
+import type { TaskStatus } from '../tasks/domain/production-task.js';
 
 export const workOrderPermissions = {
   view: 'production:orders:view',
@@ -9,20 +10,15 @@ export const workOrderPermissions = {
 } as const;
 
 export const workOrderTypes = ['mass_production', 'research'] as const;
-export const workOrderStatuses = [
-  'draft',
-  'released',
-  'doing',
-  'completed',
-  'cancelled',
-  'closed',
-] as const;
+export const workOrderStatuses = ['draft', 'released', 'completed', 'cancelled', 'closed'] as const;
 export const workOrderCloseTypes = ['unproduced', 'underproduced', 'completed_archive'] as const;
 
 export const workOrderErrorCodes = {
   notFound: 'WORK_ORDER_NOT_FOUND',
   concurrentModification: 'CONCURRENT_MODIFICATION',
   invalidState: 'WORK_ORDER_INVALID_STATE',
+  completionNotAllowed: 'WORK_ORDER_COMPLETION_NOT_ALLOWED',
+  closeNotAllowed: 'WORK_ORDER_CLOSE_NOT_ALLOWED',
   productRequired: 'WORK_ORDER_PRODUCT_REQUIRED',
   productUnavailable: 'WORK_ORDER_PRODUCT_UNAVAILABLE',
   ownerRequired: 'WORK_ORDER_OWNER_REQUIRED',
@@ -76,6 +72,7 @@ export type CreateWorkOrderInput = Partial<WorkOrderPlan> &
 export type UpdateWorkOrderInput = Partial<WorkOrderDraftInput> & { version: number };
 
 export type WorkOrderStatus = (typeof workOrderStatuses)[number];
+export type WorkOrderCloseType = 'unproduced' | 'completed_archive';
 
 export interface WorkOrderRecord extends WorkOrderPlan {
   id: string;
@@ -85,7 +82,7 @@ export interface WorkOrderRecord extends WorkOrderPlan {
   productName: string;
   productSpec: string | null;
   unit: string;
-  status: WorkOrderStatus;
+  status: WorkOrderStatus | 'doing';
   releasedAt: string | null;
   cancelledAt: string | null;
   cancelledBy: string | null;
@@ -99,15 +96,79 @@ export interface WorkOrderRecord extends WorkOrderPlan {
   updatedAt: string;
 }
 
-export type WorkOrderAction = { type: 'release' } | { type: 'cancel' | 'close'; reason: string };
+export interface WorkOrderTaskSummary {
+  id: string;
+  taskNo: string;
+  status: TaskStatus;
+  plannedQuantity: number;
+  version: number;
+}
 
-const workOrderActions = {
-  release: { status: 'draft', error: '只有草稿工单可以下达' },
-  cancel: { status: 'draft', error: '只有草稿工单可以取消' },
-  close: { status: 'released', error: '只有已下达的工单可以按未生产关闭' },
+export interface WorkOrderTaskProgress {
+  draftCount: number;
+  pendingCount: number;
+  doingCount: number;
+  completedCount: number;
+  cancelledCount: number;
+}
+
+export interface WorkOrderTaskTotals {
+  assignedQuantity: number;
+  taskProgress: WorkOrderTaskProgress;
+}
+
+const taskCountFields = {
+  draft: 'draftCount',
+  pending: 'pendingCount',
+  doing: 'doingCount',
+  completed: 'completedCount',
+  cancelled: 'cancelledCount',
+} as const satisfies Record<TaskStatus, keyof WorkOrderTaskProgress>;
+
+export function emptyWorkOrderTaskTotals(): WorkOrderTaskTotals {
+  return {
+    assignedQuantity: 0,
+    taskProgress: {
+      draftCount: 0,
+      pendingCount: 0,
+      doingCount: 0,
+      completedCount: 0,
+      cancelledCount: 0,
+    },
+  };
+}
+
+export function addWorkOrderTaskTotals(
+  totals: WorkOrderTaskTotals,
+  status: TaskStatus,
+  count: number,
+  plannedQuantity: number,
+): void {
+  totals.taskProgress[taskCountFields[status]] += count;
+  if (status !== 'cancelled') totals.assignedQuantity += plannedQuantity;
+}
+
+export type WorkOrderAction =
+  | { type: 'release' }
+  | { type: 'cancel'; reason: string }
+  | { type: 'complete' }
+  | { type: 'close'; reason: string | null };
+
+const workOrderActions: Record<
+  WorkOrderAction['type'],
+  { statuses: readonly WorkOrderStatus[]; error: string }
+> = {
+  release: { statuses: ['draft'], error: '只有草稿工单可以下达' },
+  cancel: { statuses: ['draft'], error: '只有草稿工单可以取消' },
+  complete: { statuses: ['released'], error: '只有已下达的工单可以确认完工' },
+  close: { statuses: ['released', 'completed'], error: '只有已下达或已完工的工单可以关闭' },
 } as const;
 
-export function assertDraftCanBeEdited(status: WorkOrderStatus): void {
+export function displayWorkOrderStatus(status: WorkOrderRecord['status']): WorkOrderStatus {
+  return status === 'doing' ? 'released' : status;
+}
+
+export function assertDraftCanBeEdited(status: WorkOrderRecord['status']): void {
   if (status !== 'draft') {
     throw new BusinessRuleError(
       'conflict',
@@ -118,13 +179,43 @@ export function assertDraftCanBeEdited(status: WorkOrderStatus): void {
 }
 
 export function assertWorkOrderAction(
-  status: WorkOrderStatus,
+  status: WorkOrderRecord['status'],
   action: WorkOrderAction['type'],
 ): void {
   const rule = workOrderActions[action];
-  if (status !== rule.status) {
+  if (!rule.statuses.includes(displayWorkOrderStatus(status))) {
     throw new BusinessRuleError('conflict', workOrderErrorCodes.invalidState, rule.error);
   }
+}
+
+export function assertWorkOrderTasksCompleted(tasks: readonly WorkOrderTaskSummary[]): void {
+  const current = tasks.filter(({ status }) => status !== 'cancelled');
+  if (!current.length || current.some(({ status }) => status !== 'completed')) {
+    throw new BusinessRuleError(
+      'conflict',
+      workOrderErrorCodes.completionNotAllowed,
+      '工单须有已结束的任务，且所有未取消任务都已结束，才能确认完工',
+    );
+  }
+}
+
+export function resolveWorkOrderCloseType(
+  status: WorkOrderRecord['status'],
+  tasks: readonly WorkOrderTaskSummary[],
+  reason: string | null,
+): WorkOrderCloseType {
+  if (status === 'completed') return 'completed_archive';
+  if (tasks.some((task) => task.status !== 'cancelled')) {
+    throw new BusinessRuleError(
+      'conflict',
+      workOrderErrorCodes.closeNotAllowed,
+      '工单仍有关联的未取消任务，请核对任务后办理关闭',
+    );
+  }
+  if (!reason) {
+    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写未生产关闭原因');
+  }
+  return 'unproduced';
 }
 
 export function isWorkOrderDate(value: unknown): value is string {

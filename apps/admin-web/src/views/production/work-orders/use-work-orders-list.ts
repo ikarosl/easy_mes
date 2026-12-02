@@ -8,10 +8,12 @@ export function useWorkOrdersList(scope: WorkOrderPageScope) {
     keyword: string;
     productId: string | null;
     status: ListWorkOrdersParams['status'] | '';
+    runningTasks: 'yes' | 'no' | '';
   }>({
     keyword: '',
     productId: null,
     status: '',
+    runningTasks: '',
   });
   const currentPage = ref(1);
   const pageSize = ref(10);
@@ -66,12 +68,13 @@ export function useWorkOrdersList(scope: WorkOrderPageScope) {
       keyword: query.keyword.trim() || undefined,
       productId: query.productId || undefined,
       status: query.status || undefined,
+      hasRunningTasks: query.runningTasks ? query.runningTasks === 'yes' : undefined,
     };
     changePage(1);
   }
 
   function resetQuery(): void {
-    Object.assign(query, { keyword: '', productId: null, status: '' });
+    Object.assign(query, { keyword: '', productId: null, status: '', runningTasks: '' });
     searchOrders();
   }
 

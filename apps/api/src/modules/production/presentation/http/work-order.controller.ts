@@ -36,6 +36,7 @@ import { workOrderErrorCodes, workOrderPermissions } from '../../domain/work-ord
 import {
   CreateWorkOrderDto,
   UpdateWorkOrderDto,
+  WorkOrderCloseDto,
   WorkOrderDetailDto,
   WorkOrderIdParamDto,
   WorkOrderListQueryDto,
@@ -196,19 +197,49 @@ export class WorkOrderController {
     return this.service.transition(id, version, { type: 'cancel', reason }, actorId);
   }
 
+  @Post(':id/actions/complete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(workOrderPermissions.transition)
+  @ApiOperation({
+    operationId: 'completeWorkOrder',
+    summary: '确认工单完工',
+    description: '已下达的工单须至少有一张未取消任务，且所有未取消任务均已结束。',
+  })
+  @ApiOkResponse({ type: WorkOrderDetailDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description: `${changeConflict} 或 ${workOrderErrorCodes.completionNotAllowed}`,
+  })
+  @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
+  complete(
+    @Param() { id }: WorkOrderIdParamDto,
+    @Body() { version }: WorkOrderVersionDto,
+    @CurrentActorId() actorId: string,
+  ): Promise<WorkOrderDetailDto> {
+    return this.service.transition(id, version, { type: 'complete' }, actorId);
+  }
+
   @Post(':id/actions/close')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(workOrderPermissions.transition)
-  @ApiOperation({ operationId: 'closeWorkOrder', summary: '未生产关闭工单' })
+  @ApiOperation({
+    operationId: 'closeWorkOrder',
+    summary: '未生产关闭或完工归档',
+    description: '已下达的工单没有未取消任务时可以填写原因关闭。已完工的工单可以归档。',
+  })
   @ApiOkResponse({ type: WorkOrderDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
-  @ApiConflictResponse({ type: ApiErrorDto, description: changeConflict })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description: `${changeConflict} 或 ${workOrderErrorCodes.closeNotAllowed}`,
+  })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
   close(
     @Param() { id }: WorkOrderIdParamDto,
-    @Body() { version, reason }: WorkOrderReasonDto,
+    @Body() { version, reason }: WorkOrderCloseDto,
     @CurrentActorId() actorId: string,
   ): Promise<WorkOrderDetailDto> {
-    return this.service.transition(id, version, { type: 'close', reason }, actorId);
+    return this.service.transition(id, version, { type: 'close', reason: reason ?? null }, actorId);
   }
 }

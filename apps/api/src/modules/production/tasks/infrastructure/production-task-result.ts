@@ -1,0 +1,125 @@
+import { isDatabaseId } from '../../../../common/persistence/database-id.js';
+import {
+  isWorkOrderDate,
+  workOrderQuantityMax,
+  workOrderVersionMax,
+} from '../../domain/work-order.js';
+import type {
+  TaskDetail,
+  TaskWorkOrderAllocation,
+} from '../application/production-task.repository.js';
+import {
+  taskFinishModes,
+  taskStatuses,
+  taskTypes,
+  taskWorkOrderStatuses,
+  type TaskStep,
+} from '../domain/production-task.js';
+
+type Validator = (value: unknown) => boolean;
+const nullable =
+  (validate: Validator): Validator =>
+  (value) =>
+    value === null || validate(value);
+const oneOf =
+  (options: readonly unknown[]): Validator =>
+  (value) =>
+    options.includes(value);
+const isText: Validator = (value) => typeof value === 'string';
+const isBoolean: Validator = (value) => typeof value === 'boolean';
+const isIntegerUpTo =
+  (max: number): Validator =>
+  (value) =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max;
+const isDateTime: Validator = (value) =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+08:00$/.test(value);
+
+const stepFields = {
+  id: isDatabaseId,
+  routeStepId: isDatabaseId,
+  stepOrder: isIntegerUpTo(workOrderVersionMax),
+  stepCode: isText,
+  stepName: isText,
+  description: nullable(isText),
+  defaultSopFileId: nullable(isDatabaseId),
+  defaultSopName: nullable(isText),
+  overrideSopFileId: nullable(isDatabaseId),
+  overrideSopName: nullable(isText),
+  remark: nullable(isText),
+} satisfies Record<keyof TaskStep, Validator>;
+
+const allocationFields = {
+  plannedQuantity: isIntegerUpTo(workOrderQuantityMax),
+  assignedQuantity: (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0,
+  unit: isText,
+} satisfies Record<keyof TaskWorkOrderAllocation, Validator>;
+
+const taskFields = {
+  id: isDatabaseId,
+  taskNo: (value) => typeof value === 'string' && /^SC\d{8}-[1-9]\d*$/.test(value),
+  taskType: oneOf(taskTypes),
+  workOrderId: nullable(isDatabaseId),
+  workOrderNo: nullable(isText),
+  workOrderStatus: nullable(oneOf(taskWorkOrderStatuses)),
+  productId: isDatabaseId,
+  productCode: isText,
+  productName: isText,
+  unit: isText,
+  ownerId: isDatabaseId,
+  ownerName: nullable(isText),
+  ownerEnabled: nullable(isBoolean),
+  routeId: nullable(isDatabaseId),
+  routeCode: nullable(isText),
+  plannedQuantity: isIntegerUpTo(workOrderQuantityMax),
+  planStartDate: nullable(isWorkOrderDate),
+  planEndDate: nullable(isWorkOrderDate),
+  remark: nullable(isText),
+  status: oneOf(taskStatuses),
+  releasedAt: nullable(isDateTime),
+  releasedBy: nullable(isDatabaseId),
+  releasedByName: nullable(isText),
+  startedAt: nullable(isDateTime),
+  startedBy: nullable(isDatabaseId),
+  startedByName: nullable(isText),
+  completedAt: nullable(isDateTime),
+  completedBy: nullable(isDatabaseId),
+  completedByName: nullable(isText),
+  finishMode: nullable(oneOf(taskFinishModes)),
+  finishReason: nullable(isText),
+  cancelledAt: nullable(isDateTime),
+  cancelledBy: nullable(isDatabaseId),
+  cancelledByName: nullable(isText),
+  cancelReason: nullable(isText),
+  createdBy: isDatabaseId,
+  createdAt: isDateTime,
+  updatedAt: isDateTime,
+  version: isIntegerUpTo(workOrderVersionMax),
+  materialStatus: oneOf(['unconfigured']),
+  steps: (value) => Array.isArray(value) && value.every((step) => matchesFields(step, stepFields)),
+  workOrderAllocation: nullable((value) => matchesFields(value, allocationFields)),
+} satisfies Record<keyof TaskDetail, Validator>;
+
+export function decodeTaskResult(value: unknown): TaskDetail {
+  // 旧的幂等结果没有分配信息。沿用原结果，当前分配量由详情查询读取。
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    !Object.hasOwn(value, 'workOrderAllocation')
+  ) {
+    value = { ...value, workOrderAllocation: null };
+  }
+  if (!matchesFields(value, taskFields)) throw new Error('生产任务操作结果格式无效');
+  return value as unknown as TaskDetail;
+}
+
+function matchesFields(value: unknown, fields: Record<string, Validator>): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    Object.keys(record).length === Object.keys(fields).length &&
+    Object.entries(fields).every(
+      ([key, validate]) => Object.hasOwn(record, key) && validate(record[key]),
+    )
+  );
+}

@@ -94,6 +94,16 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'production/tasks',
+    name: 'production-tasks',
+    component: () => import('../views/production/tasks/ProductionTasksPage.vue'),
+    meta: {
+      title: '生产任务',
+      keepAliveName: 'ProductionTasksPage',
+      permission: 'production:tasks:view',
+    },
+  },
+  {
     path: 'system/users',
     name: 'system-users',
     component: () => import('../views/system/UsersPage.vue'),

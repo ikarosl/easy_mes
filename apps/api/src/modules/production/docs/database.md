@@ -1,6 +1,6 @@
 # 工单、任务和追踪卡怎样建表？
 
-生产模块写入工单表 `production_work_order`。下文的任务、任务工序、卡及其计数、到站和实物码绑定六张表为后续阶段的设计提案。工单办理和任务关联规则见[模块首页](../README.md)。
+生产模块写入工单、任务和任务工序。追踪卡、卡号计数、到站和实物码绑定四张表是后续阶段的设计提案。工单办理和任务关联规则见[模块首页](../README.md)。
 
 | 从哪里查 | 查到什么 | 这样存的原因 |
 | --- | --- | --- |
@@ -15,7 +15,7 @@
 
 ## 哪些字段在工单和任务上各存一份？
 
-下表字段分别属于工单表 `production_work_order` 和拟建的任务表 `production_task`。两张单据通过 `product_id` 核对是否选了同一条成品档案，各自保留办理时使用的编码、名称和单位。
+下表字段分别属于工单表 `production_work_order` 和任务表 `production_task`。两张单据通过 `product_id` 核对是否选了同一条成品档案，各自保留办理时使用的编码、名称和单位。
 
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
@@ -41,7 +41,7 @@
 | `owner_id` | ID，可空 | 工单负责人的管理账号。草稿可空。从全部用户中选择，停用账号仍显示。仅启用账号可新指派。下达时必须已有负责人且账号仍启用。历史单据按账号 ID 显示原负责人 |
 | `order_type` | VARCHAR(30) | 批量生产为 `mass_production`，研发为 `research` |
 | `customer_name` / `external_order_no` / `quality_level` | VARCHAR(255) / VARCHAR(100) / VARCHAR(50)，可空 | 原工单表单的客户、外部订单号和质量等级 |
-| `status` | VARCHAR(30)，默认 `draft` | 草稿、已下达、执行中、已完工、已取消、已关闭，对应 `draft/released/doing/completed/cancelled/closed` |
+| `status` | VARCHAR(30)，默认 `draft` | 草稿、已下达、已完工、已取消、已关闭，对应 `draft/released/completed/cancelled/closed`。历史值 `doing` 按已下达读取 |
 | `released_at` / `cancelled_at` / `closed_at` | 时间点，可空 | 详情中显示的下达、取消和关闭时间 |
 | `cancelled_by` / `closed_by` | ID，可空 | 取消或关闭工单的账号，供历史详情显示当次办理人 |
 | `cancel_reason` / `close_reason` | TEXT，可空 | 取消或关闭的原因 |
@@ -55,7 +55,7 @@
 
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
-| `task_no` | VARCHAR(100) | 唯一任务号，也是打印卡号的前缀 |
+| `task_no` | VARCHAR(100) | 唯一任务号，格式为 `SCYYYYMMDD-n`。批量与研发任务共用公共日序号 `production_batch`，工单单独取号 |
 | `owner_id` | ID | 任务负责人的管理账号，创建时必选，创建、编辑和下达时核对资格。扫码登记人员另见到站表 |
 | `work_order_id` | ID，可空 | 当前所属工单 |
 | `task_type` | VARCHAR(30) | 批量生产或研发；独立任务也能确定办理方式 |
@@ -63,13 +63,14 @@
 | `route_code` | VARCHAR(64)，可空 | 下达时使用的[工艺路线](../../product/routes/README.md)编码 |
 | `status` | VARCHAR(30)，默认 `draft` | `draft/pending/doing/completed/cancelled`，分别表示草稿、已下达、执行中、已结束、已取消 |
 | `started_at` / `started_by` | 时间点 / ID，可空 | 首次明确开工的时间和账号 |
+| `released_at` / `released_by` | 时间点 / ID，可空 | 任务下达时间和办理账号 |
 | `completed_at` / `completed_by` | 时间点 / ID，可空 | 本次结束时间和账号 |
 | `finish_mode` / `finish_reason` | VARCHAR(20) / TEXT，可空 | 正常或提前结束，以及办理原因 |
-| `cancelled_at` / `cancel_reason` | 时间点 / TEXT，可空 | 取消时间和原因 |
+| `cancelled_at` / `cancelled_by` / `cancel_reason` | 时间点 / ID / TEXT，可空 | 取消时间、办理账号和原因 |
 
-任务号唯一。`(work_order_id, status)` 用于查所属任务、汇总计划量和核对工单能否完工。关联只写这一行，无需给两个页面各建一张关系表。按约定改挂时，在同一事务中核对任务版本、按固定顺序锁定相关工单、复核是否仍开放、调用单据所属模块的检查，再更新归属和审计。会产生原工单归属单据的命令也须与改挂按同一任务串行，避免检查后又写入旧归属。
+任务号唯一。`(work_order_id, status)` 用于查所属任务、汇总计划量和核对工单能否完工。两个页面都只更新任务的 `work_order_id`。改挂时在同一事务核对任务版本、按工单 ID 顺序锁定相关工单、复核工单状态，再更新归属和操作日志。后续模块写入明确归属原工单的单据时，须与改挂或解绑按同一任务串行办理，并提供有效单据检查。
 
-用料进度从任务的需求、领退料记录取得。下达批量任务时建议核对所选路线并冻结工序；按 BOM 配置需求时再检查 BOM。研发任务原来采用手工需求，不使用追踪卡。物料办理和研发页面各自迁移时核对原操作。
+任务的 `status` 记录生产办理状态。用料当前显示尚未配置，后续按需求和领退料记录计算进度。
 
 ### 3. 改用新路线后怎样查看原任务的工序？
 
@@ -80,11 +81,13 @@
 | `id` / `task_id` / `route_step_id` | ID | 本行、所属任务和来源路线步骤 |
 | `step_order` | INT UNSIGNED | 在本任务中的工序顺序 |
 | `step_code` / `step_name` | VARCHAR(100) | 下达时的工序编码和名称 |
+| `description` | VARCHAR(255)，可空 | 下达时该步骤保存的标准工序说明 |
 | `default_sop_file_id` / `override_sop_file_id` | ID，可空 | 默认和本次指定的作业指导书文件版本 |
 | `default_sop_name` / `override_sop_name` | VARCHAR(255)，可空 | 下达时的文件名，下载时优先使用指定文件 |
-| `remark` | TEXT，可空 | 下达时的工序说明 |
+| `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 默认和指定文件在对象存储中的键，读取历史文件时与附件 ID 一起核对 |
+| `remark` | TEXT，可空 | 在路线中为该步骤填写的备注 |
 
-`(task_id, step_order)` 唯一，以顺序定位上一站和下一站。同一标准工序可以在路线不同位置出现。SOP 引用须指向可长期下载的文件版本；任务阶段接入路线与附件的读取、版本保留能力。
+`(task_id, step_order)` 唯一，以顺序定位同一任务的工序。同一标准工序可以出现多次。下达事务向[附件模块](../../attachment/docs/lifecycle.md#怎样保留业务引用)登记默认与实际使用的 SOP，历史引用随步骤保留。
 
 ### 4. 一盘实物现在走到哪一站？
 
@@ -155,7 +158,5 @@
 
 ## 写迁移前哪些地方还要确认？
 
-- 批量任务按所选路线下达、BOM 只在按清单配料时校验，是本稿对独立开工的设计建议。路线目录和现场人员目录由各自负责模块提供，接入时核对可选范围。
 - 空产出阶段，卡到末站后是停在待确认，还是保留一个只完成报工的动作？这影响单工序任务能否正常收尾，不应由空接口返回虚假的确认成功。（暂不考虑单工序场景）
 - 首次到站但尚未报工时实际换产，是否已经要另建任务？任务整单填错产品时仍按模块首页的纠错规则办理。
-- 原工单或目标工单是否开放按办理状态核对。执行中的任务补挂或改挂到已下达工单后，是否立即把目标工单标成执行中？建议在同一事务推进，原工单保留已有开工历史。

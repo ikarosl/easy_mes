@@ -62,8 +62,9 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 怎样维护标准工序和默认 SOP？ | [标准工序](apps/api/src/modules/product/processes/README.md) |
 | 怎样配置和发布工艺路线？ | [工艺路线](apps/api/src/modules/product/routes/README.md) |
 | 怎样查附件被谁使用、下载文件、回收和清理附件？ | [附件管理](apps/api/src/modules/attachment/README.md) |
-| 本地怎样加载演示物料、成品、工单和工艺路线？ | [演示数据初始化](packages/database/README.md#怎样加载演示数据) |
-| 怎样建工单、指派负责人、下达或关闭工单？ | [生产管理](apps/api/src/modules/production/README.md) |
+| 本地怎样加载演示成品、物料、工单、路线和任务？ | [演示数据初始化](packages/database/README.md#怎样加载演示数据) |
+| 怎样建工单、关联任务或确认工单完工？ | [生产管理](apps/api/src/modules/production/README.md) |
+| 怎样独立建任务、选路线、下达和开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |
 | 类型、命名、依赖和日志怎么写？ | [编码约定](docs/coding-standards.md) |

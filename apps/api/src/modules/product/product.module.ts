@@ -22,6 +22,6 @@ import { ProcessRouteModule } from './routes/process-route.module.js';
     { provide: ProductCategoryRepository, useClass: MysqlProductCategoryRepository },
     { provide: ProductRepository, useClass: MysqlProductRepository },
   ],
-  exports: [ProductService],
+  exports: [ProductService, ProcessRouteModule],
 })
 export class ProductModule {}
