@@ -63,9 +63,6 @@
         <span>{{
           [context.task.productCode, context.task.productName].filter(Boolean).join(' / ')
         }}</span>
-        <el-tag :type="typeOfTask(context.task.taskType).type">{{
-          typeOfTask(context.task.taskType).label
-        }}</el-tag>
         <el-tag :type="taskStatusMeta(context.task.status).type">{{
           taskStatusMeta(context.task.status).label
         }}</el-tag>
@@ -358,7 +355,7 @@ import { useLatestReadRequest } from '../../../composables/requests/use-latest-r
 import LabelPrinterSettingsDialog from '../../../devices/label-printer/LabelPrinterSettingsDialog.vue';
 import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
 import { useAuthStore } from '../../../stores/auth';
-import { taskStatusMeta, typeOfTask } from '../tasks/task-presentation';
+import { taskStatusMeta } from '../tasks/task-presentation';
 import TrackingBatchItemMarkDialog from './TrackingBatchItemMarkDialog.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
