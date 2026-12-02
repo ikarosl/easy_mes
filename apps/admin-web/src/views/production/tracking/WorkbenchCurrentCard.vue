@@ -32,14 +32,12 @@
         :closable="false"
         show-icon
       />
-      <div class="card-number">{{ card.cardNo }}</div>
-      <div class="task-identity">
-        {{ card.taskNo }} · {{ card.productCode }} / {{ card.productName }}
-      </div>
       <div class="card-details">
-        <div class="card-detail">
-          <span>本盘当前位置</span>
-          <strong>{{ location }}</strong>
+        <div>
+          <div class="card-number">{{ card.cardNo }}</div>
+          <div class="task-identity">
+            {{ card.taskNo }} · {{ card.productCode }} / {{ card.productName }}
+          </div>
         </div>
         <div class="card-detail">
           <span>当前工作工序 / 登记人</span>
@@ -147,14 +145,6 @@ const props = defineProps<{
 }>();
 defineEmits<{ clear: []; detail: []; abnormality: []; adjust: [] }>();
 const selectedStep = computed(() => props.steps.find((step) => step.id === props.stepId));
-const location = computed(() => {
-  const card = props.card;
-  if (!card) return '—';
-  if (card.status === 'completed') return '已完成';
-  if (card.status === 'scrapped') return '已整盘报废';
-  if (card.status === 'voided') return '已人工作废';
-  return card.currentStepName || '等待首站到站';
-});
 const attention = computed<{ type: 'error' | 'info'; message: string } | null>(() => {
   const card = props.card;
   if (!card) return null;
@@ -204,6 +194,7 @@ function stepLabel(step: TrackingStep): string {
   background: var(--el-fill-color-lighter);
 }
 .current-card {
+  container-type: inline-size;
   border: 1px solid var(--el-color-primary-light-5);
   background: var(--el-bg-color);
 }
@@ -231,7 +222,6 @@ function stepLabel(step: TrackingStep): string {
   line-height: 1.6;
 }
 .card-number {
-  margin-top: 14px;
   color: var(--el-text-color-primary);
   font-size: 24px;
   font-weight: 600;
@@ -249,7 +239,12 @@ function stepLabel(step: TrackingStep): string {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px 24px;
-  margin-top: 20px;
+  margin-top: 14px;
+}
+@container (max-width: 380px) {
+  .card-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .card-detail {
   display: flex;

@@ -327,7 +327,11 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; saved: [] }>();
 const current = shallowRef(props.card);
 const personnelId = ref<string | null>(null);
-const quantityText = ref(props.action === 'adjust' ? String(props.card.quantity) : '');
+const defaultQuantityText = computed(() => {
+  if (props.action === 'abnormality') return '1';
+  return props.action === 'adjust' ? String(props.card.quantity) : '';
+});
+const quantityText = ref(defaultQuantityText.value);
 const quantity = computed(() => parseProductionQuantity(quantityText.value));
 const reason = ref('');
 const stepId = ref('');
@@ -354,7 +358,7 @@ const dirty = computed(() =>
     labelInput.value ||
     stepId.value ||
     personnelId.value ||
-    quantityText.value !== (props.action === 'adjust' ? String(props.card.quantity) : ''),
+    quantityText.value !== defaultQuantityText.value,
   ),
 );
 
