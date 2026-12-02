@@ -12,7 +12,6 @@
       >
         <el-form-item label="关键字：">
           <el-input
-            ref="keywordInput"
             v-model="query.keyword"
             clearable
             placeholder="账号、姓名或角色"
@@ -96,27 +95,16 @@
         </div>
         <div class="toolbar-tools">
           <el-tooltip
-            content="刷新"
+            content="刷新列表"
             placement="top"
           >
             <el-button
               :icon="Refresh"
               text
               circle
-              aria-label="刷新"
+              aria-label="刷新列表"
+              :loading="loading"
               @click="loadUsers"
-            />
-          </el-tooltip>
-          <el-tooltip
-            content="筛选"
-            placement="top"
-          >
-            <el-button
-              :icon="Filter"
-              text
-              circle
-              aria-label="筛选"
-              @click="keywordInput?.focus()"
             />
           </el-tooltip>
         </div>
@@ -286,18 +274,8 @@
 </template>
 
 <script setup lang="ts">
-import { Filter, Key, Plus, Refresh } from '@element-plus/icons-vue';
-import type { InputInstance } from 'element-plus';
-import {
-  computed,
-  onActivated,
-  onDeactivated,
-  onMounted,
-  onScopeDispose,
-  ref,
-  useTemplateRef,
-  watch,
-} from 'vue';
+import { Key, Plus, Refresh } from '@element-plus/icons-vue';
+import { computed, onActivated, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue';
 import {
   listAssignableIdentityUserRoles,
   listIdentityUserRoles,
@@ -313,7 +291,6 @@ import { formatLastLogin, userStatusLabels, type UserRow } from './user-fields';
 defineOptions({ name: 'UsersPage' });
 
 const pageSizes = [10, 20, 50];
-const keywordInput = useTemplateRef<InputInstance>('keywordInput');
 const auth = useAuthStore();
 const sessionGeneration = auth.sessionGeneration;
 const pageActive = ref(true);

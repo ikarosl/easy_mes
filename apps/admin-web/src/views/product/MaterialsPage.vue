@@ -60,7 +60,7 @@
       aria-label="物料列表"
       :aria-busy="loading"
     >
-      <TableToolbar :total="total">
+      <TableToolbar>
         <template #actions>
           <el-button
             v-if="reviewingList"
@@ -76,8 +76,6 @@
             @click="openDraft({ kind: 'create' })"
             >新增物料</el-button
           >
-        </template>
-        <template #tools>
           <el-button
             text
             :disabled="loading || !expandedIds.length"
@@ -92,6 +90,8 @@
           >
             展开所有
           </el-button>
+        </template>
+        <template #tools>
           <el-tooltip
             content="刷新列表"
             placement="top"

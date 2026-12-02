@@ -7,26 +7,16 @@
       <slot name="actions" />
     </div>
     <div
-      v-if="$slots.tools || total !== undefined"
+      v-if="$slots.tools"
       class="toolbar-tools"
     >
       <slot name="tools" />
-      <span
-        v-if="total !== undefined"
-        class="toolbar-total"
-        >共 {{ total }} 条</span
-      >
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 defineOptions({ name: 'TableToolbar' });
-
-defineProps<{
-  /** 总记录数，传入后在右侧显示 "共 N 条" */
-  total?: number;
-}>();
 </script>
 
 <style scoped>
@@ -51,14 +41,9 @@ defineProps<{
 .toolbar-tools {
   display: flex;
   align-items: center;
+  margin-inline-start: auto;
   gap: 8px;
   flex-shrink: 0;
   white-space: nowrap;
-}
-
-.toolbar-total {
-  color: #6b7280;
-  font-size: 14px;
-  line-height: 1.5;
 }
 </style>

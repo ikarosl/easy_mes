@@ -452,13 +452,19 @@ onUnmounted(() => {
         >
           新增供应商
         </el-button>
-        <el-button
-          :icon="Refresh"
-          :loading="loading"
-          @click="loadSuppliers"
+        <el-tooltip
+          content="刷新列表"
+          placement="top"
         >
-          刷新列表
-        </el-button>
+          <el-button
+            :icon="Refresh"
+            text
+            circle
+            aria-label="刷新列表"
+            :loading="loading"
+            @click="loadSuppliers"
+          />
+        </el-tooltip>
       </div>
 
       <el-table

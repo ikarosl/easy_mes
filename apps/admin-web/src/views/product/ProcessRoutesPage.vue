@@ -49,7 +49,7 @@
       aria-label="工艺路线列表"
       :aria-busy="loading"
     >
-      <TableToolbar :total="total">
+      <TableToolbar>
         <template #actions>
           <el-button
             v-if="reviewingList"

@@ -51,7 +51,7 @@
       aria-label="工序列表"
       :aria-busy="loading"
     >
-      <TableToolbar :total="total">
+      <TableToolbar>
         <template #actions>
           <el-button
             v-if="reviewingList"

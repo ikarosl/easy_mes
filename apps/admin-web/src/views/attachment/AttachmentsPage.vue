@@ -62,7 +62,7 @@
       >
     </el-form>
     <div class="table-panel">
-      <TableToolbar :total="list.total.value">
+      <TableToolbar>
         <template
           v-if="canManage"
           #actions
@@ -87,15 +87,22 @@
             >已选 {{ selected.length }} 个，{{ formatSize(selectedSize) }}</span
           >
         </template>
-        <template #tools
-          ><el-button
-            :icon="Refresh"
-            :loading="list.loading.value"
-            :disabled="pending"
-            @click="list.load"
-            >刷新</el-button
-          ></template
-        >
+        <template #tools>
+          <el-tooltip
+            content="刷新列表"
+            placement="top"
+          >
+            <el-button
+              :icon="Refresh"
+              text
+              circle
+              aria-label="刷新列表"
+              :loading="list.loading.value"
+              :disabled="pending"
+              @click="list.load"
+            />
+          </el-tooltip>
+        </template>
       </TableToolbar>
       <p class="retention-hint">
         有当前或历史引用的附件不能回收。移入回收站后，可再次确认并物理清理文件内容。
