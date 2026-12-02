@@ -1,0 +1,63 @@
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { personnelPermissions } from '@mes/contracts/personnel';
+import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
+import { TrackingPersonnelDirectory } from '../../application/tracking-personnel-directory.js';
+import { IdentityUserIdParamDto } from './auth.dto.js';
+import {
+  PersonnelItemDto,
+  PersonnelListQueryDto,
+  PersonnelOptionPageDto,
+  PersonnelOptionQueryDto,
+  PersonnelPageDto,
+  SavePersonnelDto,
+  UpdatePersonnelDto,
+} from './personnel.dto.js';
+
+@Controller('identity/personnel')
+@ApiBearerAuth()
+@ApiTags('identity-personnel')
+export class PersonnelController {
+  constructor(private readonly personnel: TrackingPersonnelDirectory) {}
+  @Get()
+  @RequirePermission(personnelPermissions.view)
+  @ApiOperation({ operationId: 'listPersonnel', summary: '查询现场人员名册' })
+  @ApiOkResponse({ type: PersonnelPageDto })
+  list(@Query() query: PersonnelListQueryDto) {
+    return this.personnel.list(query);
+  }
+  @Get('options')
+  @RequirePermission(personnelPermissions.view)
+  @ApiOperation({
+    operationId: 'listTrackingPersonnelOptions',
+    summary: '按编号或姓名选择启用的现场人员',
+  })
+  @ApiOkResponse({ type: PersonnelOptionPageDto })
+  options(@Query() query: PersonnelOptionQueryDto) {
+    return this.personnel.options(query);
+  }
+  @Post()
+  @RequirePermission(personnelPermissions.manage)
+  @ApiOperation({ operationId: 'createPersonnel', summary: '新增现场人员' })
+  @ApiCreatedResponse({ type: PersonnelItemDto })
+  create(@Body() body: SavePersonnelDto, @CurrentActorId() actorId: string) {
+    return this.personnel.create(body, actorId);
+  }
+  @Patch(':id')
+  @RequirePermission(personnelPermissions.manage)
+  @ApiOperation({ operationId: 'updatePersonnel', summary: '编辑现场人员姓名和状态' })
+  @ApiOkResponse({ type: PersonnelItemDto })
+  update(
+    @Param() { id }: IdentityUserIdParamDto,
+    @Body() body: UpdatePersonnelDto,
+    @CurrentActorId() actorId: string,
+  ) {
+    return this.personnel.update(id, body, actorId);
+  }
+}

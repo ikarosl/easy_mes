@@ -41,6 +41,8 @@ corepack pnpm db:migrate
 
 `0015_production_tasks` 建立[生产任务和任务工序](../../apps/api/src/modules/production/docs/database.md)两张空表，保留已有工单。任一张新表已有数据时，迁移命令会拒绝撤回。
 
+现场人员名册通过 `0016_identity_personnel` 建立。名册为空时可以撤回。字段见[身份与权限](../../apps/api/src/modules/identity/docs/database.md#identity_personnel)。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { TrackingPersonnelDirectory } from './application/tracking-personnel-directory.js';
+import { MysqlTrackingPersonnelDirectory } from './infrastructure/mysql-tracking-personnel-directory.js';
+import { PersonnelController } from './presentation/http/personnel.controller.js';
 import { IdentityRoleService } from './application/identity-role.service.js';
 import { IDENTITY_ROLE_REPOSITORY } from './application/ports/identity-role.repository.js';
 import { MysqlIdentityRoleRepository } from './infrastructure/mysql-identity-role.repository.js';
@@ -12,14 +15,20 @@ import { AuthController } from './presentation/http/auth.controller.js';
 import { IdentityAccountController } from './presentation/http/identity-account.controller.js';
 
 @Module({
-  controllers: [AuthController, IdentityAccountController, IdentityRoleController],
+  controllers: [
+    AuthController,
+    IdentityAccountController,
+    IdentityRoleController,
+    PersonnelController,
+  ],
   providers: [
     IdentityService,
     IdentityRoleService,
+    { provide: TrackingPersonnelDirectory, useClass: MysqlTrackingPersonnelDirectory },
     { provide: IDENTITY_ROLE_REPOSITORY, useClass: MysqlIdentityRoleRepository },
     { provide: IdentityRepository, useClass: MysqlIdentityRepository },
     { provide: IdentityCredentials, useClass: NodeIdentityCredentials },
   ],
-  exports: [IdentityService],
+  exports: [IdentityService, TrackingPersonnelDirectory],
 })
 export class IdentityModule {}

@@ -333,6 +333,74 @@ export interface SetIdentityRolePermissionsDto {
   permissionCodes: string[];
 }
 
+export type PersonnelItemDtoStatus =
+  (typeof PersonnelItemDtoStatus)[keyof typeof PersonnelItemDtoStatus];
+
+export const PersonnelItemDtoStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface PersonnelItemDto {
+  id: string;
+  code: string;
+  name: string;
+  status: PersonnelItemDtoStatus;
+  version: number;
+}
+
+export interface PersonnelPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: PersonnelItemDto[];
+}
+
+export interface PersonnelOptionDto {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface PersonnelOptionPageDto {
+  items: PersonnelOptionDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export type SavePersonnelDtoStatus =
+  (typeof SavePersonnelDtoStatus)[keyof typeof SavePersonnelDtoStatus];
+
+export const SavePersonnelDtoStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface SavePersonnelDto {
+  /** @maxLength 64 */
+  code: string;
+  /** @maxLength 64 */
+  name: string;
+  status: SavePersonnelDtoStatus;
+}
+
+export type UpdatePersonnelDtoStatus =
+  (typeof UpdatePersonnelDtoStatus)[keyof typeof UpdatePersonnelDtoStatus];
+
+export const UpdatePersonnelDtoStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface UpdatePersonnelDto {
+  /** @maxLength 64 */
+  name: string;
+  status: UpdatePersonnelDtoStatus;
+  /** @minimum 1 */
+  version: number;
+}
+
 export type TechnicalFileType = (typeof TechnicalFileType)[keyof typeof TechnicalFileType];
 
 export const TechnicalFileType = {
@@ -2728,6 +2796,44 @@ export type DeleteIdentityRoleParams = {
    * @maximum 4294967295
    */
   version: number;
+};
+
+export type ListPersonnelParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  status?: ListPersonnelStatus;
+};
+
+export type ListPersonnelStatus = (typeof ListPersonnelStatus)[keyof typeof ListPersonnelStatus];
+
+export const ListPersonnelStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export type ListTrackingPersonnelOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
 };
 
 export type ListAttachmentsParams = {

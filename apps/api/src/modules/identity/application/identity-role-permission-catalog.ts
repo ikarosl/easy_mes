@@ -1,3 +1,4 @@
+import { personnelPermissions } from '@mes/contracts/personnel';
 import { attachmentPermissions } from '../../attachment/public-permissions.js';
 import { supplierPermissions } from '../../procurement/public.js';
 import {
@@ -17,6 +18,18 @@ import {
 import { identityPermissions } from '../domain/identity.js';
 
 export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatalogEntry[] = [
+  {
+    parentGroup: '系统管理',
+    group: '现场人员',
+    name: '查看现场人员',
+    code: personnelPermissions.view,
+  },
+  {
+    parentGroup: '系统管理',
+    group: '现场人员',
+    name: '维护现场人员',
+    code: personnelPermissions.manage,
+  },
   {
     parentGroup: '系统管理',
     group: '用户管理',

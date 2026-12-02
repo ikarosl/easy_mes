@@ -1,0 +1,74 @@
+import { ApiProperty, ApiPropertyOptional, OmitType, PickType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { personnelStatuses, type PersonnelStatus } from '@mes/contracts/personnel';
+import type {
+  PersonnelInput,
+  PersonnelItem,
+  PersonnelOption,
+} from '../../application/tracking-personnel-directory.js';
+import { ListIdentityUsersQueryDto } from './identity-user-list.dto.js';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+export class PersonnelOptionQueryDto extends PickType(ListIdentityUsersQueryDto, [
+  'page',
+  'pageSize',
+]) {
+  @ApiPropertyOptional({ type: String, maxLength: 100 })
+  @ValidateIf((_o, v) => v !== undefined)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  keyword?: string;
+}
+export class PersonnelListQueryDto extends PersonnelOptionQueryDto {
+  @ApiPropertyOptional({ enum: personnelStatuses })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(personnelStatuses)
+  status?: PersonnelStatus;
+}
+export class SavePersonnelDto implements PersonnelInput {
+  @ApiProperty({ type: String, maxLength: 64 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  code!: string;
+  @ApiProperty({ type: String, maxLength: 64 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  name!: string;
+  @ApiProperty({ enum: personnelStatuses }) @IsIn(personnelStatuses) status!: PersonnelStatus;
+}
+export class UpdatePersonnelDto extends OmitType(SavePersonnelDto, ['code']) {
+  @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) @Max(4294967294) version!: number;
+}
+export class PersonnelOptionDto implements PersonnelOption {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) code!: string;
+  @ApiProperty({ type: String }) name!: string;
+}
+export class PersonnelItemDto extends PersonnelOptionDto implements PersonnelItem {
+  @ApiProperty({ enum: personnelStatuses }) status!: PersonnelStatus;
+  @ApiProperty({ type: 'integer' }) version!: number;
+}
+export class PersonnelOptionPageDto {
+  @ApiProperty({ type: [PersonnelOptionDto] }) items!: PersonnelOptionDto[];
+  @ApiProperty({ type: 'integer' }) total!: number;
+  @ApiProperty({ type: 'integer' }) page!: number;
+  @ApiProperty({ type: 'integer' }) pageSize!: number;
+}
+export class PersonnelPageDto extends OmitType(PersonnelOptionPageDto, ['items']) {
+  @ApiProperty({ type: [PersonnelItemDto] }) items!: PersonnelItemDto[];
+}

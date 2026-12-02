@@ -105,6 +105,16 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'system/personnel',
+    name: 'system-personnel',
+    component: () => import('../views/system/PersonnelPage.vue'),
+    meta: {
+      title: '现场人员',
+      keepAliveName: 'PersonnelPage',
+      permission: 'identity:personnel:view',
+    },
+  },
+  {
     path: 'system/users',
     name: 'system-users',
     component: () => import('../views/system/UsersPage.vue'),

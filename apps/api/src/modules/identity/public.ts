@@ -5,6 +5,7 @@ export type {
   IdentityUserOptionPage,
 } from './application/ports/identity.repository.js';
 export { IdentityModule } from './identity.module.js';
+export { TrackingPersonnelDirectory } from './application/tracking-personnel-directory.js';
 export {
   identityErrorCodes,
   identityNameMaxLength,

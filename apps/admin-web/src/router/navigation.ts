@@ -44,7 +44,8 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
   const users = resolveItem('system-users');
   const roles = resolveItem('system-roles');
   const attachments = resolveItem('system-attachments');
-  const systemItems = [users, roles, attachments].filter((item) => item !== undefined);
+  const personnel = resolveItem('system-personnel');
+  const systemItems = [users, roles, personnel, attachments].filter((item) => item !== undefined);
   if (systemItems.length) groups.push({ key: 'system', title: '系统管理', items: systemItems });
   const products = resolveItem('product-products');
   const categories = resolveItem('product-categories');

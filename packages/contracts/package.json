@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./personnel": {
+      "types": "./src/personnel.ts",
+      "import": "./dist/personnel.js"
+    },
     "./production": {
       "types": "./src/production.ts",
       "import": "./dist/production.js"
