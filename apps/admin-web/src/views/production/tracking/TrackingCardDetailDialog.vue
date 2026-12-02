@@ -134,23 +134,25 @@
         :visible="visible"
         :steps="steps"
         :can-report="canOperate"
+        :can-correct-scrap="scrapAllowed"
         :actions-disabled="!ready"
         @report="openAction('abnormality')"
+        @scrap="openScrap"
       />
     </div>
     <template #footer>
       <el-button
-        :disabled="Boolean(action || labelsOpen)"
+        :disabled="childOpen"
         @click="requestClose"
         >关闭</el-button
       >
       <el-button
-        :disabled="!card || Boolean(action || labelsOpen)"
+        :disabled="!card || childOpen"
         @click="labelsOpen = true"
         >条码 / 打印</el-button
       >
       <el-button
-        :disabled="Boolean(action || labelsOpen)"
+        :disabled="childOpen"
         :loading="loading"
         @click="refresh"
         >刷新详情</el-button
@@ -176,6 +178,15 @@
     @update:visible="labelsOpen = $event"
     @settings="$emit('settings')"
   />
+  <TrackingScrapCorrectionDialog
+    v-if="scrapTarget"
+    :target="scrapTarget"
+    :can-operate="canCorrectScrap"
+    :scope="scope"
+    :visible="visible"
+    :route-name="routeName"
+    @close="scrapTarget = undefined"
+  />
 </template>
 
 <script setup lang="ts">
@@ -188,7 +199,9 @@ import { lastTaskChange } from '../tasks/task-changes';
 import TrackingCardActionDialog from './TrackingCardActionDialog.vue';
 import TrackingCardRecords from './TrackingCardRecords.vue';
 import TrackingLabelDialog from './TrackingLabelDialog.vue';
+import TrackingScrapCorrectionDialog from './TrackingScrapCorrectionDialog.vue';
 import {
+  canCorrectTrackingScrap,
   canUseTrackingCard,
   trackingCardStatus,
   trackingQuantity,
@@ -197,10 +210,12 @@ import {
 } from './tracking-presentation';
 import {
   lastTrackingChange,
+  type TrackingAbnormality,
   type TrackingCard,
   type TrackingWorkbench,
   type useTrackingPageScope,
 } from './tracking-requests';
+import type { TrackingScrapTarget } from './use-tracking-scrap-correction';
 import { useTrackingWorkbench } from './use-tracking-workbench';
 
 const props = defineProps<{
@@ -211,6 +226,7 @@ const props = defineProps<{
   workbench?: TrackingWorkbench | null;
   canManage?: boolean;
   canOperate?: boolean;
+  canCorrectScrap: boolean;
   initialAction?: TrackingCardAction;
 }>();
 const emit = defineEmits<{ close: []; settings: [] }>();
@@ -219,6 +235,8 @@ const loading = ref(false);
 const error = ref('');
 const action = ref<TrackingCardAction>();
 const labelsOpen = ref(false);
+const scrapTarget = shallowRef<TrackingScrapTarget>();
+const childOpen = computed(() => Boolean(action.value || labelsOpen.value || scrapTarget.value));
 const records = useTemplateRef<{ refresh: () => void }>('records');
 let needsRefresh = false;
 const reads = useLatestReadRequest(() => {
@@ -253,6 +271,13 @@ const ready = computed(() =>
 );
 const canVoid = computed(
   () => Boolean(props.canManage) && ready.value && card.value?.voidBlockedReason === null,
+);
+const scrapAllowed = computed(
+  () =>
+    Boolean(card.value && canCorrectTrackingScrap(card.value)) &&
+    props.canCorrectScrap &&
+    !loading.value &&
+    !error.value,
 );
 
 async function loadCard(): Promise<TrackingCard | undefined> {
@@ -291,13 +316,30 @@ function refresh(): void {
   void refreshContext();
 }
 function openAction(target: TrackingCardAction): void {
-  if (!ready.value) return;
+  if (!ready.value || childOpen.value) return;
   if (target === 'abnormality' ? !props.canOperate : !props.canManage) return;
   if (target === 'void' && !canVoid.value) return;
   action.value = target;
 }
+function openScrap(record: TrackingAbnormality, editable: boolean): void {
+  const current = card.value;
+  if (
+    !current ||
+    childOpen.value ||
+    record.cardId !== current.id ||
+    record.resolution !== 'scrap' ||
+    (editable && !scrapAllowed.value)
+  )
+    return;
+  scrapTarget.value = {
+    cardId: current.id,
+    cardNo: current.cardNo,
+    abnormalityId: record.id,
+    editable,
+  };
+}
 function requestClose(): void {
-  if (!action.value && !labelsOpen.value) emit('close');
+  if (!childOpen.value) emit('close');
 }
 function actionClosed(refreshNeeded: boolean): void {
   action.value = undefined;

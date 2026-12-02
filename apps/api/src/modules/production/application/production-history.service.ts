@@ -14,6 +14,14 @@ import { resolvePagination } from './work-order.service.js';
 const notFoundErrors = {
   'work-order': { code: workOrderErrorCodes.notFound, message: '生产工单不存在' },
   task: { code: taskErrorCodes.notFound, message: '生产任务不存在' },
+  'tracking-item-mark': {
+    code: 'PRODUCTION_TRACKING_MARK_NOT_FOUND',
+    message: '该实物码绑定不存在',
+  },
+  'tracking-scrap': {
+    code: 'PRODUCTION_TRACKING_ABNORMALITY_NOT_FOUND',
+    message: '本卡没有这笔报废记录',
+  },
 };
 
 @Injectable()
@@ -30,7 +38,7 @@ export class ProductionHistoryService {
   ): Promise<WorkOrderPage<ProductionHistoryItem>> {
     const history = await this.repository.list(target, id, resolvePagination(query));
     if (history === null) {
-      const { code, message } = notFoundErrors[target];
+      const { code, message } = notFoundErrors[typeof target === 'string' ? target : target.kind];
       throw new BusinessRuleError('not-found', code, message);
     }
     const actorIds = history.items.map(({ actorId }) => actorId).filter((id) => id !== '0');

@@ -1,20 +1,35 @@
+import { trackingScrapCorrectionAuditAction } from '@mes/contracts/production';
 import { DatabaseError } from '@mes/database';
 import { createHash } from 'node:crypto';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
-import type { LockedTrackingCard } from '../../core/infrastructure/mysql-tracking-locks.js';
+import { trackingStateConflict } from '../../core/domain/tracking.js';
+import {
+  lockTrackingCard,
+  lockTrackingTaskForCard,
+  type LockedTrackingCard,
+} from '../../core/infrastructure/mysql-tracking-locks.js';
 import type {
+  CorrectTrackingScrapInput,
   CreateTrackingAbnormalityInput,
   TrackingCardEventResult,
   TrackingScrappedItemMark,
 } from '../application/tracking-events.repository.js';
 import {
+  getTrackingScrapCorrectionBlockedReason,
   invalidInput,
   requireTrackingAbnormalityQuantity,
+  requireTrackingCardVersion,
   requireTrackingScrapMarks,
+  trackingAbnormalityNotFound,
+  type TrackingResolution,
 } from '../domain/tracking-events.js';
-import { insertedTrackingId, type TrackingPersonnelSnapshot } from './mysql-tracking-event-sql.js';
+import {
+  insertedTrackingId,
+  trackingIdPlaceholders,
+  type TrackingPersonnelSnapshot,
+} from './mysql-tracking-event-sql.js';
 import { readOccupiedTrackingMarks } from './mysql-tracking-item-marks.js';
 import {
   lockCardForTrackingEvent,
@@ -23,6 +38,11 @@ import {
 } from './mysql-tracking-quantity.js';
 
 type RouteStepRow = RowDataPacket & { routeStepId: string };
+type AbnormalityRow = RowDataPacket & {
+  taskStepId: string | null;
+  resolution: TrackingResolution;
+  quantity: number;
+};
 type ResolveProcessStep = (routeStepId: string) => Promise<string>;
 type ResolvePersonnel = () => Promise<TrackingPersonnelSnapshot>;
 
@@ -126,6 +146,102 @@ export async function createTrackingAbnormality(
   return { id: abnormalityId, cardId, cardVersion: card.version + 1, currentQuantity };
 }
 
+export async function correctTrackingScrap(
+  connection: PoolConnection,
+  cardId: string,
+  abnormalityId: string,
+  input: CorrectTrackingScrapInput,
+  actorId: string,
+): Promise<TrackingCardEventResult> {
+  const task = await lockTrackingTaskForCard(connection, cardId);
+  const card = await lockTrackingCard(connection, cardId, task.id);
+  requireTrackingCardVersion(card.version, input.version);
+  const blockedReason = getTrackingScrapCorrectionBlockedReason(
+    task.task_type,
+    task.status,
+    card.status,
+  );
+  if (blockedReason !== null) throw trackingStateConflict(blockedReason);
+
+  const [[scrap]] = await connection.execute<AbnormalityRow[]>(
+    `SELECT task_step_id AS taskStepId, resolution, quantity
+     FROM production_tracking_abnormality
+     WHERE id = CAST(? AS UNSIGNED) AND card_id = CAST(? AS UNSIGNED) FOR SHARE`,
+    [abnormalityId, cardId],
+  );
+  if (!scrap) throw trackingAbnormalityNotFound();
+  if (scrap.resolution !== 'scrap') throw trackingStateConflict('只有报废登记可以更正报废实物码');
+
+  const selectedIds = new Set(input.scrappedItemMarkIds);
+  if (selectedIds.size !== input.scrappedItemMarkIds.length) invalidInput('报废实物码不能重复');
+  const isLastStep = await isLastTrackingTaskStep(connection, task.id, scrap.taskStepId);
+  const occupied = await readOccupiedTrackingMarks(connection, cardId);
+  const candidates = new Map(
+    occupied
+      .filter(
+        (mark) => mark.scrapAbnormalityId === null || mark.scrapAbnormalityId === abnormalityId,
+      )
+      .map((mark) => [mark.id, mark.markCode]),
+  );
+  const [previous] = await connection.execute<(RowDataPacket & TrackingScrappedItemMark)[]>(
+    `SELECT item_mark_id AS itemMarkId, mark_code_snapshot AS markCode
+     FROM production_tracking_scrap_item_mark
+     WHERE abnormality_id = CAST(? AS UNSIGNED) ORDER BY item_mark_id FOR SHARE`,
+    [abnormalityId],
+  );
+  if (
+    previous.length > scrap.quantity ||
+    (isLastStep && previous.length !== scrap.quantity) ||
+    previous.some(({ itemMarkId }) => !candidates.has(itemMarkId))
+  ) {
+    throw trackingStateConflict('原报废数量与实物码记录不一致，请核对后重试');
+  }
+  requireTrackingScrapMarks(
+    selectedIds.size,
+    card.quantity,
+    scrap.quantity,
+    candidates.size,
+    isLastStep,
+  );
+  const previousCodes = new Map(previous.map(({ itemMarkId, markCode }) => [itemMarkId, markCode]));
+  const corrected = input.scrappedItemMarkIds.map((itemMarkId) => {
+    const currentCode = candidates.get(itemMarkId);
+    if (currentCode === undefined) {
+      invalidInput('只能选择本卡正常绑定或本次登记已报废的实物码');
+    }
+    return { itemMarkId, markCode: previousCodes.get(itemMarkId) ?? currentCode };
+  });
+  const removedIds = previous.flatMap(({ itemMarkId }) =>
+    selectedIds.has(itemMarkId) ? [] : [itemMarkId],
+  );
+  const added = corrected.filter(({ itemMarkId }) => !previousCodes.has(itemMarkId));
+  if (removedIds.length === 0 && added.length === 0) invalidInput('请更改所选的报废实物码');
+
+  for (let offset = 0; offset < removedIds.length; offset += 500) {
+    const ids = removedIds.slice(offset, offset + 500);
+    await connection.execute(
+      `DELETE FROM production_tracking_scrap_item_mark
+       WHERE abnormality_id = CAST(? AS UNSIGNED) AND item_mark_id IN (${trackingIdPlaceholders(ids)})`,
+      [abnormalityId, ...ids],
+    );
+  }
+  await recordScrappedTrackingMarks(connection, abnormalityId, added);
+  await updateTrackingCardForEvent(connection, card);
+  await writeTransactionalAudit(connection, {
+    actorId,
+    action: trackingScrapCorrectionAuditAction,
+    targetId: abnormalityId,
+    before: { cardId, quantity: scrap.quantity, scrappedItemMarks: previous },
+    after: { cardId, quantity: scrap.quantity, scrappedItemMarks: corrected, reason: input.reason },
+  });
+  return {
+    id: abnormalityId,
+    cardId,
+    cardVersion: card.version + 1,
+    currentQuantity: card.quantity,
+  };
+}
+
 async function requireVisitedRouteStep(
   connection: PoolConnection,
   card: LockedTrackingCard,
@@ -149,13 +265,11 @@ async function requireScrappedTrackingMarks(
   itemMarkIds: readonly string[],
 ): Promise<TrackingScrappedItemMark[]> {
   if (itemMarkIds.length !== new Set(itemMarkIds).size) invalidInput('报废实物码不能重复');
-  const [[lastStep]] = await connection.execute<(RowDataPacket & { id: string })[]>(
-    `SELECT id FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED)
-     ORDER BY step_order DESC LIMIT 1 FOR SHARE`,
-    [card.task_id],
+  const isLastStep = await isLastTrackingTaskStep(
+    connection,
+    card.task_id,
+    card.current_task_step_id,
   );
-  const isLastStep =
-    card.current_task_step_id !== null && card.current_task_step_id === lastStep?.id;
   const marks = (await readOccupiedTrackingMarks(connection, card.id)).filter(
     (mark) => mark.scrapAbnormalityId === null,
   );
@@ -172,6 +286,20 @@ async function requireScrappedTrackingMarks(
     if (markCode === undefined) invalidInput('只能选择本卡正常绑定的实物码办理报废');
     return { itemMarkId, markCode };
   });
+}
+
+async function isLastTrackingTaskStep(
+  connection: PoolConnection,
+  taskId: string,
+  taskStepId: string | null,
+): Promise<boolean> {
+  if (taskStepId === null) return false;
+  const [[lastStep]] = await connection.execute<(RowDataPacket & { id: string })[]>(
+    `SELECT id FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED)
+     ORDER BY step_order DESC LIMIT 1 FOR SHARE`,
+    [taskId],
+  );
+  return taskStepId === lastStep?.id;
 }
 
 async function resolveTrackingLabels(

@@ -67,7 +67,7 @@ export async function saveTrackingItemMarks(
       '只有批量生产任务可以办理实物码',
     );
   }
-  const cardsWithBindingChanges: string[] = [];
+  const cardsWithChanges: string[] = [];
   for (const cardId of [...byCard.keys()].sort()) {
     const card = await lockTrackingCard(connection, cardId, taskId);
     // The immutable card membership lookup starts a snapshot after taking the task lock.
@@ -77,6 +77,7 @@ export async function saveTrackingItemMarks(
     const editable = isEditableTrackingCard(task.status, card.status);
     let normalCount = marks.filter((mark) => mark.scrapAbnormalityId === null).length;
     let bindingChanged = false;
+    let normalMarkRenamed = false;
 
     for (const change of group) {
       requireTrackingCardVersion(card.version, change.cardVersion);
@@ -115,17 +116,17 @@ export async function saveTrackingItemMarks(
         bindingChanged = true;
       }
       if (change.markCode === null) normalCount -= 1;
+      else if (original.scrapAbnormalityId === null) normalMarkRenamed = true;
     }
-    if (bindingChanged) {
-      if (normalCount > card.quantity) {
-        throw new BusinessRuleError(
-          'conflict',
-          'PRODUCTION_TRACKING_MARK_LIMIT',
-          `追踪卡 ${card.card_no} 的正常绑定数不能超过当前盘量`,
-        );
-      }
-      cardsWithBindingChanges.push(cardId);
+    if (bindingChanged && normalCount > card.quantity) {
+      throw new BusinessRuleError(
+        'conflict',
+        'PRODUCTION_TRACKING_MARK_LIMIT',
+        `追踪卡 ${card.card_no} 的正常绑定数不能超过当前盘量`,
+      );
     }
+    // A normal mark rename changes the candidates shown for scrap correction.
+    if (bindingChanged || normalMarkRenamed) cardsWithChanges.push(cardId);
   }
   const personnel = await requirePersonnel();
 
@@ -186,8 +187,8 @@ export async function saveTrackingItemMarks(
     });
   }
 
-  for (let offset = 0; offset < cardsWithBindingChanges.length; offset += 500) {
-    const ids = cardsWithBindingChanges.slice(offset, offset + 500);
+  for (let offset = 0; offset < cardsWithChanges.length; offset += 500) {
+    const ids = cardsWithChanges.slice(offset, offset + 500);
     await connection.execute<ResultSetHeader>(
       `UPDATE production_tracking_card SET version = version + 1
        WHERE id IN (${trackingIdPlaceholders(ids)})`,

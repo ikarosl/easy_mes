@@ -163,7 +163,9 @@
 
 ### 一次报废包括哪些实物码？
 
-`production_tracking_scrap_item_mark` 每行是一件已绑定实物在某次报废中的记录。`abnormality_id` 和 `item_mark_id`（均为 ID）共同作主键，`mark_code_snapshot`（VARCHAR(32)）保留报废时的原码。绑定 ID 唯一，防止同一件扣两次。前道报废可以含未绑定件，总件数以异常登记为准。末道报废逐件选码。
+`production_tracking_scrap_item_mark` 每行是一件已绑定实物当前归属的报废记录。`abnormality_id` 和 `item_mark_id`（均为 ID）共同作主键，`mark_code_snapshot`（VARCHAR(32)）保留该件被选入时的刻码。绑定 ID 唯一，同一件实物同时只能归入一笔报废。前道报废可以含未绑定件，总件数以异常登记为准。末道报废逐件选码。
+
+同数量更正时，在原报废记录下移除误选的绑定、补入实际报废的绑定。同一事务按异常 ID 写入[操作日志](../../../common/audit/docs/database.md)，保存更正前后全部绑定 ID 和对应刻码。首次更正的变更前快照保留原登记选码。原报废扣量流水只保留一笔。
 
 ### 哪次操作改变了盘量？
 

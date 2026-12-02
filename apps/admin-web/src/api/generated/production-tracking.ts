@@ -6,6 +6,7 @@
  */
 import type {
   AdjustTrackingQuantityDto,
+  CorrectTrackingScrapDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   CreateTrackingAbnormalityDto,
@@ -13,14 +14,18 @@ import type {
   ListProductionTrackingAbnormalitiesParams,
   ListProductionTrackingAbnormalityLabelsParams,
   ListProductionTrackingCardsParams,
+  ListProductionTrackingItemMarkChangesParams,
   ListProductionTrackingItemMarkHistoryParams,
   ListProductionTrackingItemMarksParams,
   ListProductionTrackingQuantityChangesParams,
   ListProductionTrackingReportsParams,
+  ListProductionTrackingScrapHistoryParams,
   ListProductionTrackingTaskOptionsParams,
+  ProductionHistoryPageDto,
   SaveTrackingItemMarksDto,
   SaveTrackingItemMarksResultDto,
   ScanProductionTrackingCardDto,
+  TrackingAbnormalityDto,
   TrackingAbnormalityPageDto,
   TrackingCardDetailDto,
   TrackingCardEventResultDto,
@@ -227,6 +232,23 @@ export const listProductionTrackingItemMarkHistory = (
   );
 };
 /**
+ * @summary 查看单件刻码变更记录
+ */
+export const listProductionTrackingItemMarkChanges = (
+  id: string,
+  params?: ListProductionTrackingItemMarkChangesParams,
+  options?: SecondParameter<typeof apiRequest<ProductionHistoryPageDto>>,
+) => {
+  return apiRequest<ProductionHistoryPageDto>(
+    {
+      url: `/api/production/tracking/item-marks/${encodeURIComponent(String(id))}/changes`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
+/**
  * 一次保存同任务多张卡的修改。接口核对任务 ID、卡和绑定版本及提交内容。
  * @summary 保存同一任务的实物码绑定、改号和解绑
  */
@@ -289,6 +311,60 @@ export const createProductionTrackingAbnormality = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: createTrackingAbnormalityDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查看本卡的一笔随盘异常
+ */
+export const getProductionTrackingAbnormality = (
+  cardId: string,
+  abnormalityId: string,
+  options?: SecondParameter<typeof apiRequest<TrackingAbnormalityDto>>,
+) => {
+  return apiRequest<TrackingAbnormalityDto>(
+    {
+      url: `/api/production/tracking/cards/${encodeURIComponent(String(cardId))}/abnormalities/${encodeURIComponent(String(abnormalityId))}`,
+      method: 'GET',
+    },
+    options,
+  );
+};
+/**
+ * @summary 查看原报废记录的历次更正
+ */
+export const listProductionTrackingScrapHistory = (
+  cardId: string,
+  abnormalityId: string,
+  params?: ListProductionTrackingScrapHistoryParams,
+  options?: SecondParameter<typeof apiRequest<ProductionHistoryPageDto>>,
+) => {
+  return apiRequest<ProductionHistoryPageDto>(
+    {
+      url: `/api/production/tracking/cards/${encodeURIComponent(String(cardId))}/abnormalities/${encodeURIComponent(String(abnormalityId))}/history`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
+/**
+ * 接口核对卡 ID、异常登记 ID、卡版本、所选实物码和更正原因。
+ * @summary 更正异常登记中的报废实物码
+ */
+export const correctProductionTrackingScrap = (
+  cardId: string,
+  abnormalityId: string,
+  correctTrackingScrapDto: CorrectTrackingScrapDto,
+  options?: SecondParameter<typeof apiRequest<TrackingCardEventResultDto>>,
+) => {
+  return apiRequest<TrackingCardEventResultDto>(
+    {
+      url: `/api/production/tracking/cards/${encodeURIComponent(String(cardId))}/abnormalities/${encodeURIComponent(String(abnormalityId))}/actions/correct-scrap`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: correctTrackingScrapDto,
     },
     options,
   );
@@ -370,6 +446,9 @@ export type CheckProductionTrackingItemMarkAvailabilityResult = NonNullable<
 export type ListProductionTrackingItemMarkHistoryResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTrackingItemMarkHistory>>
 >;
+export type ListProductionTrackingItemMarkChangesResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionTrackingItemMarkChanges>>
+>;
 export type SaveProductionTrackingItemMarksResult = NonNullable<
   Awaited<ReturnType<typeof saveProductionTrackingItemMarks>>
 >;
@@ -381,6 +460,15 @@ export type ListProductionTrackingAbnormalitiesResult = NonNullable<
 >;
 export type CreateProductionTrackingAbnormalityResult = NonNullable<
   Awaited<ReturnType<typeof createProductionTrackingAbnormality>>
+>;
+export type GetProductionTrackingAbnormalityResult = NonNullable<
+  Awaited<ReturnType<typeof getProductionTrackingAbnormality>>
+>;
+export type ListProductionTrackingScrapHistoryResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionTrackingScrapHistory>>
+>;
+export type CorrectProductionTrackingScrapResult = NonNullable<
+  Awaited<ReturnType<typeof correctProductionTrackingScrap>>
 >;
 export type ListProductionTrackingQuantityChangesResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTrackingQuantityChanges>>

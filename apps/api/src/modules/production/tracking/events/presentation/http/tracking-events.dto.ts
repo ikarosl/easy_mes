@@ -28,6 +28,7 @@ import {
   ValidateBy,
   ValidateIf,
   ValidateNested,
+  type ValidationOptions,
 } from 'class-validator';
 import { isDatabaseId } from '../../../../../../common/persistence/database-id.js';
 import { workOrderVersionMax } from '../../../../domain/work-order.js';
@@ -43,6 +44,7 @@ import {
 } from '../../../../presentation/http/work-order.dto.js';
 import type {
   AdjustTrackingQuantityInput,
+  CorrectTrackingScrapInput,
   SaveTrackingItemMarksResult,
   TrackingAbnormality,
   TrackingCardEventResult,
@@ -53,7 +55,7 @@ import type {
   TrackingItemMarkQuery,
   TrackingLabelQuery,
   TrackingQuantityChange,
-  TrackingScrappedItemMark,
+  TrackingScrappedItemMarkDetail,
 } from '../../application/tracking-events.repository.js';
 import {
   markHistoryActions,
@@ -86,8 +88,15 @@ const storedMarkCode = {
 const markCodeError = '实物码须为不超过 32 位的正整数';
 const previousMarkCodePattern = new RegExp(storedMarkCode.pattern);
 
-const IsDatabaseId = () =>
-  ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } });
+const scrappedItemMarkIds = {
+  type: 'array',
+  maxItems: workOrderQuantityMax,
+  uniqueItems: true,
+  items: { ...databaseId, type: 'string' },
+} as const;
+
+const IsDatabaseId = (options?: ValidationOptions) =>
+  ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } }, options);
 
 const NormalizeMark = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? normalizeTrackingMarkCode(value.trim()) : value;
@@ -102,6 +111,12 @@ export class TrackingEventCardParamDto {
   @ApiProperty(databaseId)
   @IsDatabaseId()
   cardId!: string;
+}
+
+export class TrackingEventAbnormalityParamDto extends TrackingEventCardParamDto {
+  @ApiProperty(databaseId)
+  @IsDatabaseId()
+  abnormalityId!: string;
 }
 
 export class TrackingItemMarkIdParamDto {
@@ -276,18 +291,32 @@ export class CreateTrackingAbnormalityDto extends WorkOrderVersionDto {
   @MaxLength(trackingAbnormalityLabelMaxLength, { each: true })
   labels!: string[];
 
-  @ApiPropertyOptional({
-    type: 'array',
-    maxItems: workOrderQuantityMax,
-    uniqueItems: true,
-    items: { ...databaseId, type: 'string' },
-  })
+  @ApiPropertyOptional(scrappedItemMarkIds)
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ArrayMaxSize(workOrderQuantityMax)
   @ArrayUnique()
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } }, { each: true })
+  @IsDatabaseId({ each: true })
   scrappedItemMarkIds?: string[];
+}
+
+export class CorrectTrackingScrapDto
+  extends WorkOrderVersionDto
+  implements CorrectTrackingScrapInput
+{
+  @ApiProperty(scrappedItemMarkIds)
+  @IsArray()
+  @ArrayMaxSize(workOrderQuantityMax)
+  @ArrayUnique()
+  @IsDatabaseId({ each: true })
+  scrappedItemMarkIds!: string[];
+
+  @ApiProperty({ minLength: 1, maxLength: taskTextLimit })
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(taskTextLimit)
+  reason!: string;
 }
 
 export class AdjustTrackingQuantityDto
@@ -427,12 +456,15 @@ export class TrackingItemMarkHistoryPageDto extends PageDto {
   items!: TrackingItemMarkHistoryDto[];
 }
 
-export class TrackingScrappedItemMarkDto implements TrackingScrappedItemMark {
+export class TrackingScrappedItemMarkDto implements TrackingScrappedItemMarkDetail {
   @ApiProperty(databaseId)
   itemMarkId!: string;
 
-  @ApiProperty(storedMarkCode)
+  @ApiProperty({ ...storedMarkCode, description: '该件被选入这笔报废时的刻码。' })
   markCode!: string;
+
+  @ApiProperty({ ...nullableString, description: '该绑定当前占用的刻码。' })
+  currentMarkCode!: string | null;
 }
 
 export class TrackingAbnormalityDto

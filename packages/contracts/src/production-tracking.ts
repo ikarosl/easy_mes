@@ -22,6 +22,12 @@ export const trackingCardStatusLabels = {
   voided: '已作废',
 } as const satisfies Record<TrackingCardStatus, string>;
 export const trackingItemMarkStatuses = ['active', 'scrapped', 'cancelled'] as const;
+export const trackingMarkAuditActions = {
+  bind: 'production.tracking.item_mark.bind',
+  correct: 'production.tracking.item_mark.correct',
+  cancel: 'production.tracking.item_mark.cancel',
+} as const;
+export const trackingScrapCorrectionAuditAction = 'production.tracking.abnormality.correct_scrap';
 export const trackingCardBatchLimit = 100;
 export const trackingItemMarkCodeMaxLength = 32;
 export const trackingItemMarkAvailabilityBatchSize = 200;

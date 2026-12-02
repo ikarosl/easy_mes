@@ -12,9 +12,13 @@ import type {
   TrackingItemMarkQuery,
   TrackingLabelQuery,
   TrackingQuantityChange,
-  TrackingScrappedItemMark,
+  TrackingScrappedItemMarkDetail,
 } from '../../application/tracking-events.repository.js';
-import { markHistoryActions, trackingMarkAuditActions } from '../../domain/tracking-events.js';
+import {
+  markHistoryActions,
+  trackingMarkAuditActions,
+  trackingAbnormalityNotFound,
+} from '../../domain/tracking-events.js';
 import {
   escapeTrackingSearch,
   queryTrackingPage,
@@ -22,7 +26,8 @@ import {
   type TrackingQueryConnection,
 } from '../mysql-tracking-event-sql.js';
 
-type ItemMarkRow = RowDataPacket & Omit<TrackingItemMark, 'canClear'> & { canClear: number };
+type ItemMarkRow = RowDataPacket &
+  Omit<TrackingItemMark, 'canClear'> & { canClear: number | string };
 type AbnormalityRow = RowDataPacket & Omit<TrackingAbnormality, 'labels' | 'scrappedItemMarks'>;
 
 export async function readTrackingItemMarks(
@@ -84,7 +89,7 @@ export async function readTrackingItemMarks(
     ...page,
     items: page.items.map((mark) => ({
       ...mark,
-      canClear: Boolean(mark.canClear),
+      canClear: Number(mark.canClear) === 1,
       createdAt: toBeijingDateTime(mark.createdAt),
     })),
   };
@@ -185,6 +190,30 @@ export async function readTrackingLabelPage(
   return { ...page, items: page.items.map(({ label }) => label) };
 }
 
+const abnormalityFrom = `FROM production_tracking_abnormality a
+  LEFT JOIN production_task_step current_step ON current_step.id = a.task_step_id
+  LEFT JOIN production_task_step related_step ON related_step.id = a.related_task_step_id
+  WHERE a.card_id = CAST(? AS UNSIGNED)`;
+const abnormalityColumns = `a.id, a.card_id AS cardId, a.task_step_id AS taskStepId,
+  current_step.step_name AS taskStepName, a.related_task_step_id AS relatedTaskStepId,
+  related_step.step_name AS relatedTaskStepName, a.resolution, a.quantity,
+  a.personnel_id AS personnelId, a.personnel_code AS personnelCode,
+  a.personnel_name AS personnelName, a.created_by AS createdBy, a.created_at AS createdAt`;
+
+export async function readTrackingAbnormality(
+  connection: TrackingQueryConnection,
+  cardId: string,
+  abnormalityId: string,
+): Promise<TrackingAbnormality> {
+  const [rows] = await connection.execute<AbnormalityRow[]>(
+    `SELECT ${abnormalityColumns} ${abnormalityFrom} AND a.id = CAST(? AS UNSIGNED)`,
+    [cardId, abnormalityId],
+  );
+  if (!rows.length) throw trackingAbnormalityNotFound();
+  const [record] = await addTrackingAbnormalityDetails(connection, rows);
+  return record;
+}
+
 export async function readTrackingAbnormalities(
   connection: TrackingQueryConnection,
   cardId: string,
@@ -195,22 +224,21 @@ export async function readTrackingAbnormalities(
     connection,
     query,
     {
-      from: `FROM production_tracking_abnormality a
-             LEFT JOIN production_task_step current_step ON current_step.id = a.task_step_id
-             LEFT JOIN production_task_step related_step ON related_step.id = a.related_task_step_id
-             WHERE a.card_id = CAST(? AS UNSIGNED)`,
-      select: `a.id, a.card_id AS cardId, a.task_step_id AS taskStepId,
-               current_step.step_name AS taskStepName, a.related_task_step_id AS relatedTaskStepId,
-               related_step.step_name AS relatedTaskStepName, a.resolution, a.quantity,
-               a.personnel_id AS personnelId, a.personnel_code AS personnelCode,
-               a.personnel_name AS personnelName, a.created_by AS createdBy, a.created_at AS createdAt`,
+      from: abnormalityFrom,
+      select: abnormalityColumns,
       order: 'a.id DESC',
     },
     [cardId],
   );
-  if (page.items.length === 0) return { ...page, items: [] };
+  return { ...page, items: await addTrackingAbnormalityDetails(connection, page.items) };
+}
 
-  const ids = page.items.map(({ id }) => id);
+async function addTrackingAbnormalityDetails(
+  connection: TrackingQueryConnection,
+  rows: AbnormalityRow[],
+): Promise<TrackingAbnormality[]> {
+  if (!rows.length) return [];
+  const ids = rows.map(({ id }) => id);
   const [labels] = await connection.execute<
     (RowDataPacket & { abnormalityId: string; label: string })[]
   >(
@@ -222,12 +250,14 @@ export async function readTrackingAbnormalities(
     ids,
   );
   const [marks] = await connection.execute<
-    (RowDataPacket & TrackingScrappedItemMark & { abnormalityId: string })[]
+    (RowDataPacket & TrackingScrappedItemMarkDetail & { abnormalityId: string })[]
   >(
-    `SELECT abnormality_id AS abnormalityId, item_mark_id AS itemMarkId, mark_code_snapshot AS markCode
-     FROM production_tracking_scrap_item_mark
-     WHERE abnormality_id IN (${trackingIdPlaceholders(ids)})
-     ORDER BY abnormality_id, item_mark_id`,
+    `SELECT s.abnormality_id AS abnormalityId, s.item_mark_id AS itemMarkId,
+            s.mark_code_snapshot AS markCode, m.active_code AS currentMarkCode
+     FROM production_tracking_scrap_item_mark s
+     LEFT JOIN production_tracking_item_mark m ON m.id = s.item_mark_id
+     WHERE s.abnormality_id IN (${trackingIdPlaceholders(ids)})
+     ORDER BY s.abnormality_id, s.item_mark_id`,
     ids,
   );
   const labelsByAbnormality = new Map<string, string[]>();
@@ -236,21 +266,18 @@ export async function readTrackingAbnormalities(
     group.push(label);
     labelsByAbnormality.set(abnormalityId, group);
   }
-  const marksByAbnormality = new Map<string, TrackingScrappedItemMark[]>();
-  for (const { abnormalityId, itemMarkId, markCode } of marks) {
+  const marksByAbnormality = new Map<string, TrackingScrappedItemMarkDetail[]>();
+  for (const { abnormalityId, itemMarkId, markCode, currentMarkCode } of marks) {
     const group = marksByAbnormality.get(abnormalityId) ?? [];
-    group.push({ itemMarkId, markCode });
+    group.push({ itemMarkId, markCode, currentMarkCode });
     marksByAbnormality.set(abnormalityId, group);
   }
-  return {
-    ...page,
-    items: page.items.map((row) => ({
-      ...row,
-      labels: labelsByAbnormality.get(row.id) ?? [],
-      scrappedItemMarks: marksByAbnormality.get(row.id) ?? [],
-      createdAt: toBeijingDateTime(row.createdAt),
-    })),
-  };
+  return rows.map((row) => ({
+    ...row,
+    labels: labelsByAbnormality.get(row.id) ?? [],
+    scrappedItemMarks: marksByAbnormality.get(row.id) ?? [],
+    createdAt: toBeijingDateTime(row.createdAt),
+  }));
 }
 
 export async function readTrackingQuantityChanges(

@@ -35,15 +35,20 @@ import {
 } from '../../../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../../../presentation/http/api-error.dto.js';
 import { WorkOrderPageQueryDto } from '../../../../presentation/http/work-order.dto.js';
+import { ProductionHistoryPageDto } from '../../../../presentation/http/production-history.dto.js';
+import { ProductionHistoryService } from '../../../../application/production-history.service.js';
 import type { TrackingEventCommandContext } from '../../application/tracking-events.repository.js';
 import { TrackingEventsService } from '../../application/tracking-events.service.js';
 import {
   AdjustTrackingQuantityDto,
+  CorrectTrackingScrapDto,
   CreateTrackingAbnormalityDto,
   SaveTrackingItemMarksDto,
   SaveTrackingItemMarksResultDto,
   TrackingAbnormalityPageDto,
+  TrackingAbnormalityDto,
   TrackingCardEventResultDto,
+  TrackingEventAbnormalityParamDto,
   TrackingEventCardParamDto,
   TrackingEventTaskParamDto,
   TrackingItemMarkAvailabilityInputDto,
@@ -67,7 +72,10 @@ const trackingReaders = [trackingPermissions.view, workbenchPermissions.view];
 @ApiInternalServerErrorResponse({ type: ApiErrorDto })
 @Controller('production/tracking')
 export class TrackingEventsController {
-  constructor(private readonly events: TrackingEventsService) {}
+  constructor(
+    private readonly events: TrackingEventsService,
+    private readonly history: ProductionHistoryService,
+  ) {}
 
   @Get('item-marks')
   @RequirePermission(trackingReaders)
@@ -105,6 +113,21 @@ export class TrackingEventsController {
     @Query() query: WorkOrderPageQueryDto,
   ): Promise<TrackingItemMarkHistoryPageDto> {
     return this.events.listItemMarkHistory(id, query);
+  }
+
+  @Get('item-marks/:id/changes')
+  @RequirePermission(trackingReaders)
+  @ApiOperation({
+    operationId: 'listProductionTrackingItemMarkChanges',
+    summary: '查看单件刻码变更记录',
+  })
+  @ApiOkResponse({ type: ProductionHistoryPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  itemMarkChanges(
+    @Param() { id }: TrackingItemMarkIdParamDto,
+    @Query() query: WorkOrderPageQueryDto,
+  ): Promise<ProductionHistoryPageDto> {
+    return this.history.list('tracking-item-mark', id, query);
   }
 
   @Post('tasks/:taskId/item-marks')
@@ -153,6 +176,35 @@ export class TrackingEventsController {
     return this.events.listAbnormalities(cardId, query);
   }
 
+  @Get('cards/:cardId/abnormalities/:abnormalityId')
+  @RequirePermission(trackingReaders)
+  @ApiOperation({
+    operationId: 'getProductionTrackingAbnormality',
+    summary: '查看本卡的一笔随盘异常',
+  })
+  @ApiOkResponse({ type: TrackingAbnormalityDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  getAbnormality(
+    @Param() { cardId, abnormalityId }: TrackingEventAbnormalityParamDto,
+  ): Promise<TrackingAbnormalityDto> {
+    return this.events.getAbnormality(cardId, abnormalityId);
+  }
+
+  @Get('cards/:cardId/abnormalities/:abnormalityId/history')
+  @RequirePermission(trackingReaders)
+  @ApiOperation({
+    operationId: 'listProductionTrackingScrapHistory',
+    summary: '查看原报废记录的历次更正',
+  })
+  @ApiOkResponse({ type: ProductionHistoryPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  scrapHistory(
+    @Param() { cardId, abnormalityId }: TrackingEventAbnormalityParamDto,
+    @Query() query: WorkOrderPageQueryDto,
+  ): Promise<ProductionHistoryPageDto> {
+    return this.history.list({ kind: 'tracking-scrap', cardId }, abnormalityId, query);
+  }
+
   @Post('cards/:cardId/abnormalities')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(workbenchPermissions.operate)
@@ -170,6 +222,30 @@ export class TrackingEventsController {
     @Req() request: ApiRequest,
   ): Promise<TrackingCardEventResultDto> {
     return this.events.createAbnormality(cardId, body, eventCommandContext(actorId, request));
+  }
+
+  @Post('cards/:cardId/abnormalities/:abnormalityId/actions/correct-scrap')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({
+    operationId: 'correctProductionTrackingScrap',
+    summary: '更正异常登记中的报废实物码',
+    description: '接口核对卡 ID、异常登记 ID、卡版本、所选实物码和更正原因。',
+  })
+  @ApiOkResponse({ type: TrackingCardEventResultDto })
+  @ApiIdempotentTrackingEvent()
+  correctScrap(
+    @Param() { cardId, abnormalityId }: TrackingEventAbnormalityParamDto,
+    @Body() body: CorrectTrackingScrapDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ): Promise<TrackingCardEventResultDto> {
+    return this.events.correctScrap(
+      cardId,
+      abnormalityId,
+      body,
+      eventCommandContext(actorId, request),
+    );
   }
 
   @Get('cards/:cardId/quantity-changes')

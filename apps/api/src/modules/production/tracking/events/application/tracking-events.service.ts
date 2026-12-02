@@ -3,6 +3,7 @@ import { invalidInput, normalizeTrackingMarkCode } from '../domain/tracking-even
 import {
   TrackingEventsRepository,
   type AdjustTrackingQuantityInput,
+  type CorrectTrackingScrapInput,
   type CreateTrackingAbnormalityInput,
   type SaveTrackingItemMarksInput,
   type SaveTrackingItemMarksResult,
@@ -77,6 +78,10 @@ export class TrackingEventsService {
     return this.repository.listAbnormalities(cardId, query);
   }
 
+  getAbnormality(cardId: string, abnormalityId: string): Promise<TrackingAbnormality> {
+    return this.repository.getAbnormality(cardId, abnormalityId);
+  }
+
   createAbnormality(
     cardId: string,
     input: Omit<CreateTrackingAbnormalityInput, 'relatedTaskStepId' | 'scrappedItemMarkIds'> & {
@@ -96,6 +101,15 @@ export class TrackingEventsService {
       { ...input, labels, relatedTaskStepId: input.relatedTaskStepId ?? null, scrappedItemMarkIds },
       context,
     );
+  }
+
+  correctScrap(
+    cardId: string,
+    abnormalityId: string,
+    input: CorrectTrackingScrapInput,
+    context: TrackingEventCommandContext,
+  ): Promise<TrackingCardEventResult> {
+    return this.repository.correctScrap(cardId, abnormalityId, input, context);
   }
 
   listQuantityChanges(

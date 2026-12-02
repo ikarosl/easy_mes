@@ -42,14 +42,14 @@
       >
       <el-table-column
         label="操作"
-        width="110"
+        width="128"
       >
         <template #default="{ row }"
           ><el-button
             type="primary"
             link
             @click="selectedMark = row"
-            >查看历史</el-button
+            >查看变更记录</el-button
           ></template
         >
       </el-table-column>
@@ -159,6 +159,25 @@
               >登记影响 {{ trackingQuantity(item.quantity) }}</strong
             >
           </div>
+          <div
+            v-if="item.resolution === 'scrap'"
+            class="abnormality-actions"
+          >
+            <el-button
+              type="primary"
+              link
+              @click="$emit('scrap', item, false)"
+              >查看变更记录</el-button
+            >
+            <el-button
+              v-if="canCorrectScrap"
+              type="primary"
+              link
+              :disabled="abnormalities.loading.value || abnormalities.failed.value"
+              @click="$emit('scrap', item, true)"
+              >更正报废</el-button
+            >
+          </div>
         </div>
         <div class="record-meta">
           登记工序 {{ item.taskStepName || '尚未到站' }} · 关联工序
@@ -243,8 +262,8 @@
     />
   </section>
   <TrackingItemMarkHistoryDialog
-    v-if="selectedMark"
-    :mark="selectedMark"
+    v-if="historyMark"
+    :mark="historyMark"
     :scope="scope"
     :visible="visible"
     @close="selectedMark = undefined"
@@ -267,6 +286,7 @@ import {
   abnormalityResolutionLabels,
   itemMarkStatus,
   trackingQuantity,
+  trackingScrappedMarkCode,
   trackingTime,
 } from './tracking-presentation';
 import type {
@@ -284,9 +304,10 @@ const props = defineProps<{
   visible: boolean;
   steps: TrackingStep[];
   canReport?: boolean;
+  canCorrectScrap: boolean;
   actionsDisabled: boolean;
 }>();
-defineEmits<{ report: [] }>();
+defineEmits<{ report: []; scrap: [record: TrackingAbnormality, editable: boolean] }>();
 const selectedMark = shallowRef<TrackingItemMark>();
 const common = {
   scope: props.scope,
@@ -300,6 +321,10 @@ const marks = useTrackingRecords({
       { cardId: props.card.id, page, pageSize },
       { signal, skipErrorHandling: true },
     ),
+});
+const historyMark = computed(() => {
+  const mark = selectedMark.value;
+  return mark && (marks.rows.value.find(({ id }) => id === mark.id) ?? mark);
 });
 const abnormalities = useTrackingRecords({
   ...common,
@@ -328,7 +353,7 @@ function refresh(): void {
 defineExpose({ refresh });
 
 function scrappedCodes(row: TrackingAbnormality): string {
-  return row.scrappedItemMarks.map(({ markCode }) => markCode).join('、') || '—';
+  return row.scrappedItemMarks.map(trackingScrappedMarkCode).join('、') || '—';
 }
 
 function quantityChangeLabel(row: TrackingQuantityChange): string {
@@ -362,6 +387,7 @@ const flow = computed(() => {
 .section-heading,
 .abnormality-heading,
 .abnormality-status,
+.abnormality-actions,
 .handling-heading {
   display: flex;
   flex-wrap: wrap;

@@ -38,7 +38,7 @@ interface TrackingCardRow extends RowDataPacket {
   status: TrackingCardStatus;
   current_step_id: string | null;
   current_step_name: string | null;
-  at_last_step: 0 | 1;
+  at_last_step: 0 | 1 | '0' | '1';
   abnormality_count: string;
   active_item_mark_count: string;
   scrapped_item_mark_count: string;
@@ -422,7 +422,7 @@ function mapCard(
     status: row.status,
     currentStepId: row.current_step_id,
     currentStepName: row.current_step_name,
-    isAtLastStep: Boolean(row.at_last_step),
+    isAtLastStep: Number(row.at_last_step) === 1,
     abnormalityCount: Number(row.abnormality_count),
     abnormalityLabels: [...(labels.get(row.id) ?? [])],
     activeItemMarkCount: Number(row.active_item_mark_count),

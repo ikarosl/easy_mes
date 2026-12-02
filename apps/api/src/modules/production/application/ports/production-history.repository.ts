@@ -1,6 +1,10 @@
 import type { WorkOrderPage, WorkOrderPagination } from './work-order.repository.js';
 
-export type ProductionHistoryTarget = 'work-order' | 'task';
+export type ProductionHistoryTarget =
+  | 'work-order'
+  | 'task'
+  | 'tracking-item-mark'
+  | { kind: 'tracking-scrap'; cardId: string };
 
 export interface ProductionHistoryRecord {
   id: string;

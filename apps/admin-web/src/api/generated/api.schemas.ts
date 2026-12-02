@@ -3443,10 +3443,16 @@ export interface TrackingScrappedItemMarkDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   itemMarkId: string;
   /**
+   * 该件被选入这笔报废时的刻码。
    * @maxLength 32
    * @pattern ^[0-9]{1,32}$
    */
   markCode: string;
+  /**
+   * 该绑定当前占用的刻码。
+   * @nullable
+   */
+  currentMarkCode: string | null;
 }
 
 export interface TrackingAbnormalityDto {
@@ -3550,6 +3556,24 @@ export interface TrackingCardEventResultDto {
    * @maximum 99999999
    */
   currentQuantity: number;
+}
+
+export interface CorrectTrackingScrapDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @maxItems 99999999
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  scrappedItemMarkIds: string[];
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
 }
 
 export type TrackingQuantityChangeScenario =
@@ -4192,6 +4216,19 @@ export type ListProductionTrackingItemMarkHistoryParams = {
   pageSize?: number;
 };
 
+export type ListProductionTrackingItemMarkChangesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
 export type ListProductionTrackingAbnormalityLabelsParams = {
   /**
    * @minimum 1
@@ -4213,6 +4250,19 @@ export type ListProductionTrackingAbnormalityLabelsParams = {
 };
 
 export type ListProductionTrackingAbnormalitiesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListProductionTrackingScrapHistoryParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991

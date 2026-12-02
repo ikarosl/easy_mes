@@ -1,4 +1,9 @@
-import { taskHistoryActions, workOrderHistoryActions } from '@mes/contracts/production';
+import {
+  taskHistoryActions,
+  trackingMarkAuditActions,
+  trackingScrapCorrectionAuditAction,
+  workOrderHistoryActions,
+} from '@mes/contracts/production';
 import { withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
@@ -25,6 +30,14 @@ interface HistoryRow extends RowDataPacket {
 const historySources = {
   'work-order': { table: 'production_work_order', actions: Object.keys(workOrderHistoryActions) },
   task: { table: 'production_task', actions: Object.keys(taskHistoryActions) },
+  'tracking-item-mark': {
+    table: 'production_tracking_item_mark',
+    actions: Object.values(trackingMarkAuditActions),
+  },
+  'tracking-scrap': {
+    table: 'production_tracking_abnormality',
+    actions: [trackingScrapCorrectionAuditAction],
+  },
 };
 
 @Injectable()
@@ -34,7 +47,7 @@ export class MysqlProductionHistoryRepository extends ProductionHistoryRepositor
     id: string,
     { page, pageSize }: WorkOrderPagination,
   ): Promise<WorkOrderPage<ProductionHistoryRecord> | null> {
-    const { table, actions } = historySources[target];
+    const { table, actions } = historySources[typeof target === 'string' ? target : target.kind];
     const placeholders = actions.map(() => '?').join(', ');
     // 先用联合索引匹配，再按字节核对编码，避免排序规则忽略大小写或重音差异。
     const where = `WHERE target_id = CAST(? AS UNSIGNED) AND action IN (${placeholders})
@@ -43,8 +56,12 @@ export class MysqlProductionHistoryRepository extends ProductionHistoryRepositor
 
     return withTransaction(async (connection) => {
       const [[record]] = await connection.execute<RowDataPacket[]>(
-        `SELECT id FROM ${table} WHERE id = CAST(? AS UNSIGNED)`,
-        [id],
+        `SELECT id FROM ${table} WHERE id = CAST(? AS UNSIGNED)${
+          typeof target === 'string'
+            ? ''
+            : " AND card_id = CAST(? AS UNSIGNED) AND resolution = 'scrap'"
+        }`,
+        typeof target === 'string' ? [id] : [id, target.cardId],
       );
       if (!record) return null;
 

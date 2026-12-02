@@ -1,8 +1,11 @@
 import {
   trackingItemMarkCodeMaxLength,
   type quantityChangeScenarios,
+  type TaskStatus,
+  type TrackingCardStatus,
   type trackingItemMarkStatuses,
   type trackingResolutions,
+  type WorkOrderType,
 } from '@mes/contracts/production';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 
@@ -25,11 +28,7 @@ export const trackingMarkCodePattern = new RegExp(
 
 export const markHistoryActions = ['bind', 'correct', 'cancel'] as const;
 export type MarkHistoryAction = (typeof markHistoryActions)[number];
-export const trackingMarkAuditActions = {
-  bind: 'production.tracking.item_mark.bind',
-  correct: 'production.tracking.item_mark.correct',
-  cancel: 'production.tracking.item_mark.cancel',
-} as const satisfies Record<MarkHistoryAction, string>;
+export { trackingMarkAuditActions } from '@mes/contracts/production';
 
 export function normalizeTrackingMarkCode(value: string): string {
   return /^\d+$/.test(value) && value.length <= trackingItemMarkCodeMaxLength
@@ -94,6 +93,26 @@ export function requireTrackingCardVersion(actual: number, expected: number): vo
 
 export function isEditableTrackingCard(taskStatus: string, cardStatus: string): boolean {
   return taskStatus === 'doing' && (cardStatus === 'unused' || cardStatus === 'in_progress');
+}
+
+export function getTrackingScrapCorrectionBlockedReason(
+  taskType: WorkOrderType,
+  taskStatus: TaskStatus,
+  cardStatus: TrackingCardStatus,
+): string | null {
+  if (taskType !== 'mass_production') return '只有批量生产任务可以更正报废实物码';
+  if (taskStatus !== 'doing') return '请在任务执行期间更正报废实物码';
+  if (cardStatus === 'voided') return '已作废的追踪卡不能更正报废实物码';
+  if (cardStatus === 'completed') return '已确认产出的追踪卡不能更正报废实物码';
+  return null;
+}
+
+export function trackingAbnormalityNotFound(): BusinessRuleError {
+  return new BusinessRuleError(
+    'not-found',
+    'PRODUCTION_TRACKING_ABNORMALITY_NOT_FOUND',
+    '找不到本卡的异常登记',
+  );
 }
 
 export function requireTrackingAbnormalityQuantity(affected: number, current: number): void {

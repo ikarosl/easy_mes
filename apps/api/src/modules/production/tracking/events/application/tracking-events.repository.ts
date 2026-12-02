@@ -90,6 +90,10 @@ export interface TrackingScrappedItemMark {
   markCode: string;
 }
 
+export interface TrackingScrappedItemMarkDetail extends TrackingScrappedItemMark {
+  currentMarkCode: string | null;
+}
+
 export interface TrackingAbnormality extends TrackingEventPersonnel {
   id: string;
   cardId: string;
@@ -100,7 +104,7 @@ export interface TrackingAbnormality extends TrackingEventPersonnel {
   resolution: TrackingResolution;
   quantity: number;
   labels: string[];
-  scrappedItemMarks: TrackingScrappedItemMark[];
+  scrappedItemMarks: TrackingScrappedItemMarkDetail[];
 }
 
 export interface CreateTrackingAbnormalityInput {
@@ -111,6 +115,12 @@ export interface CreateTrackingAbnormalityInput {
   quantity: number;
   labels: string[];
   scrappedItemMarkIds: string[];
+}
+
+export interface CorrectTrackingScrapInput {
+  version: number;
+  scrappedItemMarkIds: string[];
+  reason: string;
 }
 
 export interface TrackingQuantityChange extends TrackingEventPersonnel {
@@ -159,6 +169,8 @@ export abstract class TrackingEventsRepository {
 
   abstract listAbnormalityLabels(query: TrackingLabelQuery): Promise<TrackingEventPage<string>>;
 
+  abstract getAbnormality(cardId: string, abnormalityId: string): Promise<TrackingAbnormality>;
+
   abstract listAbnormalities(
     cardId: string,
     query: TrackingEventPagination,
@@ -167,6 +179,13 @@ export abstract class TrackingEventsRepository {
   abstract createAbnormality(
     cardId: string,
     input: CreateTrackingAbnormalityInput,
+    context: TrackingEventCommandContext,
+  ): Promise<TrackingCardEventResult>;
+
+  abstract correctScrap(
+    cardId: string,
+    abnormalityId: string,
+    input: CorrectTrackingScrapInput,
     context: TrackingEventCommandContext,
   ): Promise<TrackingCardEventResult>;
 

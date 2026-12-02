@@ -1,4 +1,7 @@
-import { workOrderQuantityMax } from '@mes/contracts/production';
+import {
+  trackingScrapCorrectionAuditAction,
+  workOrderQuantityMax,
+} from '@mes/contracts/production';
 import { getPool, withTransaction } from '@mes/database';
 import { Injectable } from '@nestjs/common';
 import type { PoolConnection } from 'mysql2/promise';
@@ -10,6 +13,7 @@ import { workOrderVersionMax } from '../../../domain/work-order.js';
 import {
   TrackingEventsRepository,
   type AdjustTrackingQuantityInput,
+  type CorrectTrackingScrapInput,
   type CreateTrackingAbnormalityInput,
   type SaveTrackingItemMarksInput,
   type SaveTrackingItemMarksResult,
@@ -26,11 +30,13 @@ import {
   type TrackingQuantityChange,
 } from '../application/tracking-events.repository.js';
 import {
+  correctTrackingScrap,
   createTrackingAbnormality,
   readTrackingLabelRouteStep,
 } from './mysql-tracking-abnormalities.js';
 import {
   readTrackingAbnormalities,
+  readTrackingAbnormality,
   readTrackingItemMarkAvailability,
   readTrackingItemMarkHistory,
   readTrackingItemMarks,
@@ -100,6 +106,10 @@ export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
     return withTransaction((db) => readTrackingAbnormalities(db, cardId, query));
   }
 
+  getAbnormality(cardId: string, abnormalityId: string): Promise<TrackingAbnormality> {
+    return withTransaction((db) => readTrackingAbnormality(db, cardId, abnormalityId));
+  }
+
   createAbnormality(
     cardId: string,
     input: CreateTrackingAbnormalityInput,
@@ -119,6 +129,21 @@ export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
           () => this.personnel.requireActive(input.personnelId, db),
           (routeStepId) => this.routeSteps.lookupProcessStepId(routeStepId, db),
         ),
+    );
+  }
+
+  correctScrap(
+    cardId: string,
+    abnormalityId: string,
+    input: CorrectTrackingScrapInput,
+    context: TrackingEventCommandContext,
+  ): Promise<TrackingCardEventResult> {
+    return executeTrackingEvent(
+      trackingScrapCorrectionAuditAction,
+      { cardId, abnormalityId, ...input },
+      context,
+      decodeCardEventResult,
+      (db) => correctTrackingScrap(db, cardId, abnormalityId, input, context.actorId),
     );
   }
 

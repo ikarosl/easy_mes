@@ -46,35 +46,9 @@
       v-loading="loading"
       :data="rows"
       row-key="id"
-      :expand-row-keys="expandedKeys"
       border
       empty-text="暂无匹配记录"
-      @expand-change="expanded"
     >
-      <el-table-column
-        type="expand"
-        width="42"
-      >
-        <template #default="{ row }">
-          <div
-            v-if="expandedKeys.includes(row.id)"
-            class="details"
-          >
-            <TrackingItemMarkScrapRecord
-              v-if="row.scrapAbnormalityId"
-              :mark="row"
-              :scope="scope"
-              :visible="visible"
-            />
-            <TrackingItemMarkCorrectionHistory
-              :mark="row"
-              :scope="scope"
-              :visible="visible"
-              compact
-            />
-          </div>
-        </template>
-      </el-table-column>
       <el-table-column
         label="追踪卡号"
         min-width="165"
@@ -157,32 +131,52 @@
       >
       <el-table-column
         label="操作"
-        width="120"
-        ><template #default="{ row }">
-          <el-button
-            v-if="drafts.get(row.id)?.transfer"
-            link
-            :disabled="editLocked"
-            @click="discard(row)"
-            >撤回换绑</el-button
-          >
-          <el-button
-            v-else-if="row.scrapAbnormalityId"
-            link
-            type="primary"
-            @click="showScrapRecord(row)"
-            >查看报废登记</el-button
-          >
-          <el-button
-            v-else-if="canStageTransfer(row)"
-            link
-            type="primary"
-            :disabled="editLocked || !transferSlots"
-            @click="stageTransfer(row)"
-            >换绑到当前卡</el-button
-          >
-        </template></el-table-column
+        min-width="210"
       >
+        <template #default="{ row }">
+          <div class="row-actions">
+            <el-button
+              v-if="drafts.get(row.id)?.transfer"
+              link
+              :disabled="editLocked"
+              @click="discard(row)"
+              >撤回换绑</el-button
+            >
+            <template v-else-if="row.status === 'scrapped' && row.scrapAbnormalityId">
+              <el-button
+                link
+                type="primary"
+                :disabled="editLocked || reviewOpen"
+                @click="emit('scrap', row, false)"
+                >查看报废登记</el-button
+              >
+              <el-button
+                v-if="canOperate"
+                link
+                type="primary"
+                :disabled="editLocked || reviewOpen"
+                @click="emit('scrap', row, true)"
+                >更正报废</el-button
+              >
+            </template>
+            <el-button
+              v-else-if="canStageTransfer(row)"
+              link
+              type="primary"
+              :disabled="editLocked || !transferSlots"
+              @click="stageTransfer(row)"
+              >换绑到当前卡</el-button
+            >
+            <el-button
+              link
+              type="primary"
+              :disabled="locked || reviewOpen"
+              @click="selectedHistoryMark = row"
+              >查看变更记录</el-button
+            >
+          </div>
+        </template>
+      </el-table-column>
     </el-table>
     <PaginationFooter
       :total="total"
@@ -272,6 +266,13 @@
         @refresh="refreshAfterConflict"
       />
     </section>
+    <TrackingItemMarkHistoryDialog
+      v-if="historyMark"
+      :mark="historyMark"
+      :scope="scope"
+      :visible="visible"
+      @close="selectedHistoryMark = undefined"
+    />
     <RouteDialog
       v-if="reviewOpen"
       :model-value="visible"
@@ -339,8 +340,7 @@ import RouteDialog from '../../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
-import TrackingItemMarkCorrectionHistory from './TrackingItemMarkCorrectionHistory.vue';
-import TrackingItemMarkScrapRecord from './TrackingItemMarkScrapRecord.vue';
+import TrackingItemMarkHistoryDialog from './TrackingItemMarkHistoryDialog.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
 import WorkspaceMarkCodeInput from './WorkspaceMarkCodeInput.vue';
 import {
@@ -373,7 +373,12 @@ const props = defineProps<{
   scope: WorkOrderPageScope;
   locked: boolean;
 }>();
-const emit = defineEmits<{ card: [id: string]; choosePersonnel: []; refreshCard: [] }>();
+const emit = defineEmits<{
+  card: [id: string];
+  choosePersonnel: [];
+  refreshCard: [];
+  scrap: [mark: TrackingItemMark, editable: boolean];
+}>();
 const editableStatuses = ['active', 'scrapped'] as const;
 const workspaceStatusLabels = { active: '正常', scrapped: '已报废' } as const;
 const keyword = ref('');
@@ -403,7 +408,11 @@ const { rows, total, page, pageSize, loading, failed, refresh, changePage, chang
         { signal, skipErrorHandling: true },
       ),
   });
-const expandedKeys = ref<string[]>([]);
+const selectedHistoryMark = shallowRef<TrackingItemMark>();
+const historyMark = computed(() => {
+  const mark = selectedHistoryMark.value;
+  return mark && (rows.value.find(({ id }) => id === mark.id) ?? mark);
+});
 const drafts = shallowReactive(new Map<string, WorkspaceMarkDraft>());
 const latest = shallowReactive(new Map<string, TrackingItemMark>());
 const activeDrafts = computed(() => [...drafts.values()]);
@@ -422,12 +431,6 @@ useTrackingCloseGuard('production-workbench', () =>
   busy.value ? 'saving' : drafts.size || unconfirmed.value ? 'dirty' : 'clean',
 );
 
-function expanded(_row: TrackingItemMark, items: TrackingItemMark[]): void {
-  expandedKeys.value = items.map(({ id }) => id);
-}
-function showScrapRecord(row: TrackingItemMark): void {
-  if (!expandedKeys.value.includes(row.id)) expandedKeys.value = [...expandedKeys.value, row.id];
-}
 function search(): void {
   cardNo.value = normalizeTrackingCardNo(cardNo.value);
   filters.value = {
@@ -448,7 +451,7 @@ watch(rows, (items) => {
 watch(
   () => props.taskId,
   () => {
-    expandedKeys.value = [];
+    selectedHistoryMark.value = undefined;
     drafts.clear();
     latest.clear();
     reason.value = validationError.value = '';
@@ -730,10 +733,14 @@ defineExpose({
 .row-tools .el-button + .el-button {
   margin-left: 0;
 }
-.details {
-  display: grid;
-  gap: 8px;
-  padding: 8px 20px;
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.row-actions .el-button + .el-button {
+  margin-left: 0;
 }
 .save-bar {
   position: sticky;

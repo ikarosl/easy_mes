@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vue';
+import type { ProductionHistoryPageDto } from '../../../api/generated/api.schemas';
 import { listProductionTaskHistory } from '../../../api/generated/production-tasks';
 import { listWorkOrderHistory } from '../../../api/generated/work-orders';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
@@ -19,6 +20,12 @@ export interface ProductionHistory {
 
 const pageSize = 10;
 
+type ListHistory = (
+  id: string,
+  pagination: { page: number; pageSize: number },
+  options: { signal: AbortSignal },
+) => Promise<{ data: ProductionHistoryPageDto }>;
+
 export function useProductionHistory(
   entity: 'work-order' | 'task',
   detailId: Ref<string | undefined>,
@@ -26,6 +33,15 @@ export function useProductionHistory(
 ): ProductionHistory {
   const listHistory = entity === 'work-order' ? listWorkOrderHistory : listProductionTaskHistory;
   const describeChange = entity === 'work-order' ? describeWorkOrderChange : describeTaskChange;
+  return useProductionHistoryQuery(detailId, scope, listHistory, describeChange);
+}
+
+export function useProductionHistoryQuery(
+  detailId: Ref<string | undefined>,
+  scope: WorkOrderPageScope,
+  listHistory: ListHistory,
+  describeChange?: Parameters<typeof presentChangeHistoryEntry>[1],
+): ProductionHistory {
   const entries = shallowRef<ChangeHistoryEntry[]>([]);
   const hasMore = ref(false);
   const loading = ref<ChangeHistoryState['loading']>();
@@ -106,7 +122,11 @@ export function useProductionHistory(
         hasMore.value = false;
         reloadLatest = Boolean(id && current);
       }
-      if (active && reloadLatest && !loading.value) void load(1);
+      if (!active) {
+        reads.invalidate();
+        return;
+      }
+      if (reloadLatest && !loading.value) void load(1);
     },
     { immediate: true },
   );

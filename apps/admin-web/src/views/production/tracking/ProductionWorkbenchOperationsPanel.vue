@@ -356,6 +356,7 @@
       :visible="active"
       :scope="scope"
       :workbench="context"
+      :can-correct-scrap="canOperate"
       route-name="production-workbench"
       @close="detailId = undefined"
       @settings="printerSettings = true"

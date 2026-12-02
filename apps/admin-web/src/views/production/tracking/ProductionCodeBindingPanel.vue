@@ -284,7 +284,7 @@
           kind="task"
           :scope="scope"
           :known-label="recordTaskLabel"
-          :disabled="locationLoading || workspace?.isEditing"
+          :disabled="locationLoading || Boolean(scrapTarget) || workspace?.isEditing"
           @update:model-value="changeRecordTask"
         />
       </div>
@@ -297,10 +297,11 @@
         :can-bind="eligibleBindingCard"
         :visible="active"
         :scope="scope"
-        :locked="locationPending || bindingBusy || Boolean(batchTarget || detailId)"
+        :locked="locationPending || bindingBusy || Boolean(batchTarget || detailId || scrapTarget)"
         @card="openDetail"
         @choose-personnel="choosePersonnel"
         @refresh-card="refreshCard"
+        @scrap="openScrap"
       />
     </section>
     <TrackingBatchItemMarkDialog
@@ -323,9 +324,19 @@
       :scope="scope"
       :visible="active"
       :workbench="context"
+      :can-correct-scrap="canOperate"
       route-name="production-workbench"
       @close="detailId = undefined"
       @settings="printerSettings = true"
+    />
+    <TrackingScrapCorrectionDialog
+      v-if="scrapTarget"
+      :target="scrapTarget"
+      :can-operate="canOperate"
+      :scope="scope"
+      :visible="active"
+      route-name="production-workbench"
+      @close="scrapTarget = undefined"
     />
     <LabelPrinterSettingsDialog
       :visible="active && printerSettings"
@@ -360,6 +371,7 @@ import TrackingBatchItemMarkDialog from './TrackingBatchItemMarkDialog.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
 import TrackingItemMarkWorkspace from './TrackingItemMarkWorkspace.vue';
+import TrackingScrapCorrectionDialog from './TrackingScrapCorrectionDialog.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
 import {
   invalidTrackingItemMarkCode,
@@ -380,8 +392,10 @@ import {
   useTrackingCloseGuard,
   useTrackingPageScope,
   type TrackingCardItem,
+  type TrackingItemMark,
   type TrackingWorkbench,
 } from './tracking-requests';
+import type { TrackingScrapTarget } from './use-tracking-scrap-correction';
 import { useTrackingSubmission } from './use-tracking-submission';
 import { useTrackingWorkbench } from './use-tracking-workbench';
 
@@ -507,6 +521,7 @@ const cardBlockedReason = computed(() => {
 const batchTarget = shallowRef<{ card: TrackingCardItem; start: string; personnelId: string }>();
 const batchVisible = ref(false);
 const detailId = ref<string>();
+const scrapTarget = shallowRef<TrackingScrapTarget>();
 const printerSettings = ref(false);
 const workspace = useTemplateRef<InstanceType<typeof TrackingItemMarkWorkspace>>('workspace');
 const mutation = useTrackingSubmission<
@@ -517,7 +532,9 @@ const bindingBusy = computed(() => submitting.value || unconfirmed.value);
 const locked = computed(
   () =>
     bindingBusy.value ||
-    Boolean(batchTarget.value || detailId.value || workspace.value?.isEditing) ||
+    Boolean(
+      batchTarget.value || detailId.value || scrapTarget.value || workspace.value?.isEditing,
+    ) ||
     printerSettings.value,
 );
 useTrackingCloseGuard('production-workbench', () =>
@@ -573,7 +590,8 @@ async function changeTask(id: string | null): Promise<void> {
   recordTaskId.value = id;
 }
 async function changeRecordTask(id: string | null): Promise<void> {
-  if (id === recordTaskId.value || !(await confirmRecordTaskChange(id))) return;
+  if (scrapTarget.value || id === recordTaskId.value || !(await confirmRecordTaskChange(id)))
+    return;
   recordTaskId.value = id;
 }
 
@@ -803,8 +821,32 @@ function batchSaved(code: string, count: number): void {
   if (card) acceptBinding(code, count, card);
 }
 function openDetail(id: string): void {
-  if (!bindingBusy.value && !batchVisible.value && !detailId.value && !printerSettings.value)
+  if (
+    !bindingBusy.value &&
+    !batchVisible.value &&
+    !detailId.value &&
+    !scrapTarget.value &&
+    !printerSettings.value
+  )
     detailId.value = id;
+}
+function openScrap(mark: TrackingItemMark, editable: boolean): void {
+  if (
+    locked.value ||
+    !active.value ||
+    !scope.isCurrent() ||
+    mark.status !== 'scrapped' ||
+    !mark.scrapAbnormalityId ||
+    (editable && !canOperate.value)
+  )
+    return;
+  scrapTarget.value = {
+    cardId: mark.cardId,
+    cardNo: mark.cardNo,
+    abnormalityId: mark.scrapAbnormalityId,
+    itemMarkId: mark.id,
+    editable,
+  };
 }
 function openQuantityAdjustment(): void {
   if (!currentCard.value || !canAdjust.value) return;

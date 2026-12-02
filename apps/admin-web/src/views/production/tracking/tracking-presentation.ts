@@ -7,7 +7,12 @@ import {
 } from '@mes/contracts/production';
 import { formatBeijingDateTime } from '@mes/utils';
 import { formatQuantity } from '../work-orders/work-order-presentation';
-import type { TrackingCardItem, TrackingStep, TrackingWorkbench } from './tracking-requests';
+import type {
+  TrackingAbnormality,
+  TrackingCardItem,
+  TrackingStep,
+  TrackingWorkbench,
+} from './tracking-requests';
 
 export function trackingTaskLabel(
   task: Pick<TrackingWorkbench['task'], 'taskNo' | 'productName' | 'taskType'>,
@@ -44,6 +49,15 @@ export function canUseTrackingCard(
   );
 }
 
+export function canCorrectTrackingScrap(
+  card: Pick<TrackingCardItem, 'status' | 'taskStatus'>,
+): boolean {
+  return (
+    card.taskStatus === 'doing' &&
+    (card.status === 'unused' || card.status === 'in_progress' || card.status === 'scrapped')
+  );
+}
+
 export function trackingReportedTotal(step: TrackingStep, unit: string): string {
   return step.reportedQuantities.length
     ? step.reportedQuantities
@@ -54,6 +68,15 @@ export function trackingReportedTotal(step: TrackingStep, unit: string): string 
 
 export function trackingQuantity(quantity: number | null, unit?: string | null): string {
   return quantity === null ? '—' : formatQuantity(quantity, unit ?? undefined);
+}
+
+export function trackingScrappedMarkCode({
+  markCode,
+  currentMarkCode,
+}: TrackingAbnormality['scrappedItemMarks'][number]): string {
+  return currentMarkCode === markCode
+    ? markCode
+    : `${currentMarkCode ?? '—'}（选入时 ${markCode}）`;
 }
 
 export function trackingTime(value: string | null): string {

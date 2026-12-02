@@ -375,6 +375,7 @@
       :workbench="context"
       :can-manage="canManage"
       :can-operate="canOperate"
+      :can-correct-scrap="canOperate"
       :initial-action="detail.action"
       route-name="production-tracking"
       @close="closeDetail"
