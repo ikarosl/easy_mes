@@ -179,16 +179,14 @@
           />
           <span v-else-if="baseTask">{{ taskOwnerName(baseTask) }}</span>
         </el-form-item>
-        <el-form-item
-          label="工艺路线"
-          class="task-route"
-        >
-          <span v-if="fields.taskType === 'research'">无路线</span>
-          <span v-else-if="!isDraft">{{ baseTask?.routeCode || '无路线' }}</span>
+      </div>
+      <div class="task-fields task-schedule">
+        <el-form-item label="工艺路线">
           <TaskCandidatePicker
-            v-else
             v-model="fields.routeId"
             mode="route"
+            :disabled="!canEditRoute"
+            :placeholder="canEditRoute ? undefined : (originalRouteLabel ?? '无路线')"
             :original-label="originalRouteLabel"
             :visible="visible"
             :scope="scope"
@@ -344,6 +342,7 @@ const blockedReason = computed(() => {
   return '所属工单未开放，请在详情中查看任务资料。';
 });
 const isDraft = computed(() => !baseTask.value || baseTask.value.status === 'draft');
+const canEditRoute = computed(() => isDraft.value && fields.taskType === 'mass_production');
 const canEditTaskType = computed(() => isDraft.value && !fields.workOrderId);
 const canEditPlan = computed(() => !baseTask.value || canEditTaskPlan(baseTask.value));
 const locked = computed(
@@ -651,8 +650,8 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
   color: var(--el-text-color-regular);
   font-size: var(--el-font-size-extra-small);
 }
-.task-route {
-  grid-column: 1 / -1;
+.task-schedule {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
 }
 .task-fields :deep(.el-date-editor),
 .task-fields :deep(.el-select) {
@@ -715,6 +714,12 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
   margin-top: 12px;
 }
 @container (max-width: 570px) {
+  .task-schedule {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .task-schedule > :first-child {
+    grid-column: 1 / -1;
+  }
   .allocation-grid {
     grid-template-columns: minmax(0, 1fr);
   }
