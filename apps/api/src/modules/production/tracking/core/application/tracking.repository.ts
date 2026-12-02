@@ -1,0 +1,103 @@
+import type { TrackingCardStatus, TrackingResolution } from '@mes/contracts/production';
+import type {
+  CreateTrackingCardsResult,
+  TrackingCard,
+  TrackingCardDetail,
+  TrackingReport,
+  TrackingScanResult,
+  TrackingTask,
+  TrackingTaskScope,
+  TrackingWorkbench,
+} from '../domain/tracking.js';
+
+export interface TrackingPagination {
+  page: number;
+  pageSize: number;
+}
+
+export interface TrackingPage<T> extends TrackingPagination {
+  items: T[];
+  total: number;
+}
+
+export interface TrackingCardFilter extends TrackingPagination {
+  keyword?: string;
+  taskId?: string;
+  stepId?: string;
+  status?: TrackingCardStatus;
+  abnormalityResolution?: TrackingResolution;
+}
+
+export interface TrackingTaskFilter extends TrackingPagination {
+  scope: TrackingTaskScope;
+  keyword?: string;
+}
+
+export interface TrackingReportFilter extends TrackingPagination {
+  taskId?: string;
+  stepId?: string;
+  personnelId?: string;
+}
+
+export interface TrackingCommandContext {
+  actorId: string;
+  key: string;
+  requestId: string;
+}
+
+export interface TrackingCardCreationInput {
+  quantity: number;
+  personnelId: string;
+  remark?: string | null;
+}
+
+export interface TrackingCardBulkCreationInput {
+  totalQuantity: number;
+  quantityPerCard: number;
+  personnelId: string;
+  remark?: string | null;
+}
+
+export interface TrackingCardScanInput {
+  taskId: string;
+  cardNo: string;
+  stepId: string;
+  personnelId: string;
+}
+
+export interface TrackingCardVoidInput {
+  version: number;
+  reason: string;
+}
+
+export abstract class TrackingRepository {
+  abstract listCards(filter: TrackingCardFilter): Promise<TrackingPage<TrackingCard>>;
+  abstract getCard(cardId: string): Promise<TrackingCardDetail>;
+  abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
+  abstract getWorkbench(taskId: string): Promise<TrackingWorkbench>;
+  abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>>;
+
+  abstract createCard(
+    taskId: string,
+    input: TrackingCardCreationInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail>;
+
+  abstract createCards(
+    taskId: string,
+    input: TrackingCardBulkCreationInput,
+    quantities: readonly number[],
+    context: TrackingCommandContext,
+  ): Promise<CreateTrackingCardsResult>;
+
+  abstract scanCard(
+    input: TrackingCardScanInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingScanResult>;
+
+  abstract voidCard(
+    cardId: string,
+    input: TrackingCardVoidInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail>;
+}

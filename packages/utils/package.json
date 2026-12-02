@@ -6,6 +6,10 @@
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
+    "./tracking-card-barcode": {
+      "types": "./src/tracking-card-barcode.ts",
+      "import": "./dist/tracking-card-barcode.js"
+    },
     ".": {
       "types": "./src/index.ts",
       "import": "./dist/index.js"

@@ -1,0 +1,744 @@
+<template>
+  <div class="tracking-page">
+    <section class="panel query-panel">
+      <el-form
+        :inline="true"
+        class="query-form"
+        @submit.prevent="search"
+      >
+        <el-form-item label="生产任务"
+          ><TrackingCandidatePicker
+            v-model="taskId"
+            kind="task"
+            :scope="scope"
+            :known-label="taskLabel"
+            @selected="selectTask"
+        /></el-form-item>
+        <el-form-item label="站点"
+          ><el-select
+            v-model="stepId"
+            clearable
+            :disabled="!context || contextLoading"
+            placeholder="全部站点"
+            ><el-option
+              v-for="step in context?.steps || []"
+              :key="step.id"
+              :label="`${step.stepOrder}. ${step.stepName}`"
+              :value="step.id" /></el-select
+        ></el-form-item>
+        <el-form-item
+          v-if="view === 'cards'"
+          label="卡状态"
+          ><el-select
+            v-model="status"
+            clearable
+            placeholder="全部"
+            ><el-option
+              v-for="status in trackingCardStatuses"
+              :key="status"
+              :label="trackingCardStatusLabels[status]"
+              :value="status" /></el-select
+        ></el-form-item>
+        <el-form-item
+          v-if="view === 'cards'"
+          label="随盘异常"
+          ><el-select
+            v-model="resolution"
+            clearable
+            placeholder="全部"
+            ><el-option
+              v-for="(label, status) in abnormalityResolutionLabels"
+              :key="status"
+              :label="label"
+              :value="status" /></el-select
+        ></el-form-item>
+        <el-form-item
+          v-if="view === 'cards'"
+          label="追踪码"
+          ><el-input
+            v-model="keyword"
+            clearable
+            maxlength="150"
+            placeholder="扫码枪 / 手输追踪码"
+            @blur="normalizeKeyword"
+        /></el-form-item>
+        <el-form-item
+          ><el-button
+            type="primary"
+            native-type="submit"
+            :loading="loading"
+            >查询</el-button
+          ><el-button @click="resetQuery">重置</el-button></el-form-item
+        >
+      </el-form>
+      <InlineHint>此处扫码仅查询。到站与前站交接在生产工作台办理。</InlineHint>
+    </section>
+
+    <section
+      v-if="taskId"
+      v-loading="contextLoading"
+      class="panel overview-panel"
+    >
+      <el-alert
+        v-if="contextError"
+        :title="contextError"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <template v-if="context">
+        <div class="section-heading">
+          <div class="task-heading">
+            <strong>{{ context.task.taskNo }}</strong
+            ><span>{{ context.task.productName }}</span
+            ><el-tag :type="taskStatusMeta(context.task.status).type">{{
+              taskStatusMeta(context.task.status).label
+            }}</el-tag>
+          </div>
+          <el-button
+            v-if="context.task.status !== 'draft' && canOpenWorkbench"
+            type="primary"
+            plain
+            @click="openWorkbench"
+            >打开生产工作台</el-button
+          >
+        </div>
+        <el-descriptions :column="4"
+          ><el-descriptions-item label="计划数量">{{
+            trackingQuantity(context.task.plannedQuantity, context.task.unit)
+          }}</el-descriptions-item
+          ><el-descriptions-item label="有效追踪卡"
+            >{{
+              context.summary.totalCardCount - context.summary.voidedCardCount
+            }}
+            盘</el-descriptions-item
+          ><el-descriptions-item label="已确认产出">{{ '—' }}</el-descriptions-item
+          ><el-descriptions-item label="随盘异常"
+            >{{ context.summary.abnormalityCount }} 条</el-descriptions-item
+          ><el-descriptions-item label="整盘报废"
+            >{{ context.summary.scrappedCardCount }} 盘</el-descriptions-item
+          ></el-descriptions
+        >
+        <el-alert
+          v-if="context.task.status === 'draft'"
+          title="任务草稿尚未下达，暂未生成工序或追踪卡；请在生产任务中下达后办理。"
+          type="info"
+          :closable="false"
+        />
+        <div
+          v-else
+          class="step-grid"
+        >
+          <button
+            v-for="(step, index) in context.steps"
+            :key="step.id"
+            type="button"
+            class="step-card"
+            :class="{ 'is-selected': stepId === step.id }"
+            :aria-pressed="stepId === step.id"
+            @click="selectStep(step.id)"
+          >
+            <div class="step-card-heading">
+              <strong>{{ step.stepOrder }}. {{ step.stepName }}</strong
+              ><el-tag
+                v-if="index === context.steps.length - 1"
+                size="small"
+                effect="plain"
+                >末站</el-tag
+              >
+            </div>
+            <div class="step-metrics">
+              <span
+                >在站 <strong>{{ step.currentCardCount }}</strong> 盘</span
+              ><span
+                >已交接 <strong>{{ step.completedCardCount }}</strong> 盘</span
+              ><span
+                >报工 <strong>{{ trackingReportedTotal(step, context.task.unit) }}</strong></span
+              >
+            </div>
+          </button>
+        </div>
+      </template>
+    </section>
+
+    <section class="panel list-panel">
+      <TableToolbar
+        ><template #actions
+          ><el-radio-group
+            v-model="view"
+            @change="search"
+            ><el-radio-button value="cards">追踪卡管理</el-radio-button
+            ><el-radio-button value="history">报工历史</el-radio-button></el-radio-group
+          >
+        </template>
+        <template #tools>
+          <el-button
+            v-if="view === 'cards'"
+            :icon="Printer"
+            :disabled="printer.busy.value"
+            @click="printerSettings = true"
+            >打印设置</el-button
+          >
+          <el-button
+            v-if="view === 'cards'"
+            :disabled="!selectedCards.length || loading || failed || !!labelCards"
+            @click="showLabels(selectedCards)"
+            >打印所选（{{ selectedCards.length }}）</el-button
+          >
+          <el-button
+            :icon="Refresh"
+            text
+            aria-label="刷新追踪记录"
+            :loading="loading"
+            @click="refresh"
+            >刷新</el-button
+          ></template
+        ></TableToolbar
+      >
+      <el-alert
+        v-if="failed"
+        title="记录未加载，请刷新重试。"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <el-table
+        v-if="view === 'cards'"
+        ref="cardTable"
+        v-loading="loading"
+        :data="cards.rows.value"
+        row-key="id"
+        highlight-current-row
+        :current-row-key="detail?.id"
+        @row-click="openCard($event.id)"
+        @selection-change="selectedCards = $event"
+      >
+        <el-table-column
+          type="selection"
+          width="48"
+        />
+        <el-table-column
+          label="追踪卡 / 任务"
+          min-width="215"
+          ><template #default="{ row }"
+            ><el-button
+              link
+              type="primary"
+              @click.stop="openCard(row.id)"
+              >{{ row.cardNo }}</el-button
+            >
+            <div class="secondary">{{ row.taskNo }}</div></template
+          ></el-table-column
+        >
+        <el-table-column
+          label="产品"
+          min-width="170"
+          ><template #default="{ row }"
+            ><strong>{{ row.productName }}</strong>
+            <div class="secondary">{{ row.productCode }}</div></template
+          ></el-table-column
+        >
+        <el-table-column
+          label="剩余盘量"
+          width="100"
+          align="right"
+          ><template #default="{ row }">{{
+            trackingQuantity(row.quantity, row.unit)
+          }}</template></el-table-column
+        >
+        <el-table-column
+          label="当前站点"
+          min-width="150"
+          ><template #default="{ row }">{{
+            row.currentStepName || '尚未到站'
+          }}</template></el-table-column
+        >
+        <el-table-column
+          label="状态 / 异常"
+          min-width="170"
+          ><template #default="{ row }"
+            ><el-tag :type="trackingCardStatus(row).type">{{
+              trackingCardStatus(row).label
+            }}</el-tag>
+            <div
+              v-if="row.abnormalityCount"
+              class="secondary danger"
+            >
+              随盘异常 {{ row.abnormalityCount }} 条
+            </div></template
+          ></el-table-column
+        >
+        <el-table-column
+          label="异常标签"
+          min-width="240"
+          ><template #default="{ row }"
+            ><TrackingAbnormalityTags :labels="row.abnormalityLabels" /></template
+        ></el-table-column>
+        <el-table-column
+          label="实际可用产出"
+          min-width="130"
+          align="right"
+          ><template #default="{ row }">{{
+            row.status === 'scrapped' ? '整盘报废' : '—'
+          }}</template></el-table-column
+        >
+        <el-table-column
+          prop="personnelName"
+          label="建卡登记人"
+          min-width="110"
+        />
+        <el-table-column
+          label="操作"
+          width="270"
+          fixed="right"
+          ><template #default="{ row }"
+            ><el-button
+              link
+              type="primary"
+              @click.stop="openCard(row.id)"
+              >查看详情</el-button
+            ><el-button
+              link
+              type="primary"
+              :disabled="!!labelCards"
+              @click.stop="showLabels([row])"
+              >标签 / 打印</el-button
+            ><el-button
+              v-if="canManage && canUseTrackingCard(row)"
+              link
+              type="primary"
+              :disabled="!!detail"
+              @click.stop="openCard(row.id, 'adjust')"
+              >{{ trackingActionLabels.adjust }}</el-button
+            ></template
+          ></el-table-column
+        >
+      </el-table>
+      <el-table
+        v-else
+        v-loading="loading"
+        :data="reports.rows.value"
+        row-key="id"
+      >
+        <el-table-column
+          label="追踪卡 / 任务"
+          min-width="220"
+          ><template #default="{ row }"
+            ><el-button
+              link
+              type="primary"
+              @click="openCard(row.cardId)"
+              >{{ row.cardNo }}</el-button
+            >
+            <div class="secondary">{{ row.taskNo }}</div></template
+          ></el-table-column
+        ><el-table-column
+          prop="stepName"
+          label="工序"
+          min-width="150"
+        /><el-table-column
+          prop="personnelName"
+          label="到站登记人"
+          min-width="120"
+        /><el-table-column
+          label="交接量"
+          width="150"
+          align="right"
+          ><template #default="{ row }">{{
+            trackingQuantity(row.reportedQuantity, row.unit)
+          }}</template></el-table-column
+        ><el-table-column
+          label="到站时间"
+          min-width="180"
+          ><template #default="{ row }">{{
+            trackingTime(row.arrivedAt)
+          }}</template></el-table-column
+        ><el-table-column
+          label="交接时间"
+          min-width="180"
+          ><template #default="{ row }">{{
+            trackingTime(row.completedAt)
+          }}</template></el-table-column
+        >
+      </el-table>
+      <PaginationFooter
+        :total="current.total.value"
+        :current-page="current.page.value"
+        :page-size="current.pageSize.value"
+        :disabled="loading"
+        @page-change="changePage"
+        @update:page-size="changePageSize"
+      />
+    </section>
+
+    <TrackingCardDetailDialog
+      v-if="detail"
+      :key="detail.id"
+      :card-id="detail.id"
+      :scope="scope"
+      :visible="active"
+      :workbench="context"
+      :can-manage="canManage"
+      :can-operate="canOperate"
+      :initial-action="detail.action"
+      route-name="production-tracking"
+      @close="closeDetail"
+      @settings="printerSettings = true"
+    />
+    <TrackingLabelDialog
+      v-if="labelCards"
+      :cards="labelCards"
+      :visible="active"
+      route-name="production-tracking"
+      @update:visible="labelCards = undefined"
+      @settings="printerSettings = true"
+    />
+    <LabelPrinterSettingsDialog
+      :visible="active && printerSettings"
+      @update:visible="printerSettings = $event"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { Printer, Refresh } from '@element-plus/icons-vue';
+import {
+  trackingCardStatuses,
+  trackingCardStatusLabels,
+  trackingPermissions,
+  workbenchPermissions,
+} from '@mes/contracts/production';
+import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  listProductionTrackingCards,
+  listProductionTrackingReports,
+} from '../../../api/generated/production-tracking';
+import InlineHint from '../../../components/InlineHint.vue';
+import PaginationFooter from '../../../components/PaginationFooter.vue';
+import TableToolbar from '../../../components/TableToolbar.vue';
+import LabelPrinterSettingsDialog from '../../../devices/label-printer/LabelPrinterSettingsDialog.vue';
+import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
+import { useLabelPrinter } from '../../../devices/label-printer/use-label-printer';
+import { useAuthStore } from '../../../stores/auth';
+import { lastTaskChange } from '../tasks/task-changes';
+import { taskStatusMeta } from '../tasks/task-presentation';
+import TrackingAbnormalityTags from './TrackingAbnormalityTags.vue';
+import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
+import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
+import TrackingLabelDialog from './TrackingLabelDialog.vue';
+import {
+  abnormalityResolutionLabels,
+  canUseTrackingCard,
+  trackingActionLabels,
+  trackingCardStatus,
+  trackingQuantity,
+  trackingReportedTotal,
+  trackingTime,
+  type TrackingCardAction,
+} from './tracking-presentation';
+import {
+  lastTrackingChange,
+  trackingIdPattern,
+  useTrackingPageScope,
+  type TrackingCardItem,
+} from './tracking-requests';
+import { useTrackingRecords } from './use-tracking-records';
+import { useTrackingWorkbench } from './use-tracking-workbench';
+
+defineOptions({ name: 'ProductionTrackingPage' });
+const auth = useAuthStore();
+const printer = useLabelPrinter();
+const route = useRoute();
+const router = useRouter();
+const { scope, active } = useTrackingPageScope('production-tracking', trackingPermissions.view);
+const canManage = computed(() => auth.hasPermission(trackingPermissions.manage));
+const canOperate = computed(() => auth.hasPermission(workbenchPermissions.operate));
+const canOpenWorkbench = computed(() => auth.hasPermission(workbenchPermissions.view));
+const taskId = ref<string | null>(null);
+const stepId = ref('');
+const status = ref<(typeof trackingCardStatuses)[number] | ''>('');
+const resolution = ref<keyof typeof abnormalityResolutionLabels | ''>('');
+const keyword = ref('');
+const view = ref<'cards' | 'history'>('cards');
+const {
+  context,
+  loading: contextLoading,
+  error: contextError,
+  refresh: refreshContext,
+  taskLabel,
+} = useTrackingWorkbench(taskId, scope);
+const cardTable = useTemplateRef<{ clearSelection: () => void }>('cardTable');
+const selectedCards = shallowRef<TrackingCardItem[]>([]);
+const labelCards = shallowRef<Pick<TrackingCardItem, 'id' | 'cardNo'>[]>();
+const printerSettings = ref(false);
+const detail = shallowRef<{ id: string; action?: TrackingCardAction }>();
+
+type Query = Omit<
+  NonNullable<Parameters<typeof listProductionTrackingCards>[0]>,
+  'page' | 'pageSize'
+>;
+const applied = shallowRef<Query>({});
+const recordSource = {
+  scope,
+  visible: () => active.value,
+  onError: (cause: unknown) => scope.showReadError(cause, true),
+};
+const cards = useTrackingRecords({
+  ...recordSource,
+  sourceKey: () => (view.value === 'cards' ? 'cards' : undefined),
+  fetchPage: (page, pageSize, signal) =>
+    listProductionTrackingCards(
+      { ...applied.value, page, pageSize },
+      { signal, skipErrorHandling: true },
+    ),
+});
+const reports = useTrackingRecords({
+  ...recordSource,
+  sourceKey: () => (view.value === 'history' ? 'history' : undefined),
+  fetchPage: (page, pageSize, signal) =>
+    listProductionTrackingReports(
+      { taskId: applied.value.taskId, stepId: applied.value.stepId, page, pageSize },
+      { signal, skipErrorHandling: true },
+    ),
+});
+const current = computed(() => (view.value === 'cards' ? cards : reports));
+const loading = computed(() => current.value.loading.value);
+const failed = computed(() => current.value.failed.value);
+
+function normalizeKeyword(): void {
+  keyword.value = normalizeTrackingCardNo(keyword.value);
+}
+function clearSelection(): void {
+  selectedCards.value = [];
+  cardTable.value?.clearSelection();
+}
+function changePage(page: number): void {
+  clearSelection();
+  current.value.changePage(page);
+}
+function changePageSize(size: number): void {
+  clearSelection();
+  current.value.changePageSize(size);
+}
+function search(): void {
+  normalizeKeyword();
+  applied.value = {
+    taskId: taskId.value ?? undefined,
+    stepId: stepId.value || undefined,
+    keyword: keyword.value || undefined,
+    status: status.value || undefined,
+    abnormalityResolution: resolution.value || undefined,
+  };
+  changePage(1);
+}
+function selectTask(): void {
+  stepId.value = '';
+  search();
+}
+function selectStep(id: string): void {
+  stepId.value = stepId.value === id ? '' : id;
+  search();
+}
+function resetQuery(): void {
+  taskId.value = null;
+  stepId.value = status.value = resolution.value = keyword.value = '';
+  search();
+}
+function refresh(): void {
+  clearSelection();
+  void current.value.refresh();
+  void refreshContext();
+}
+function openCard(id: string, action?: TrackingCardAction): void {
+  if (!detail.value && !labelCards.value && !printerSettings.value) detail.value = { id, action };
+}
+function closeDetail(): void {
+  if (!detail.value) return;
+  detail.value = undefined;
+  if (route.name === 'production-tracking' && route.query.cardId) {
+    void router.replace({
+      name: 'production-tracking',
+      query: {
+        ...route.query,
+        cardId: undefined,
+        action: undefined,
+        quantityCorrection: undefined,
+      },
+    });
+  }
+}
+function showLabels(items: TrackingCardItem[]): void {
+  if (items.length && !detail.value && !labelCards.value && !printerSettings.value)
+    labelCards.value = items.map(({ id, cardNo }) => ({ id, cardNo }));
+}
+function openWorkbench(): void {
+  void router.push({
+    name: 'production-workbench',
+    params: { panel: '' },
+    query: { taskId: taskId.value ?? undefined, stepId: stepId.value || undefined },
+  });
+}
+
+let lastLocation = '';
+watch(
+  [active, () => route.name, () => route.query, detail, labelCards],
+  () => {
+    if (!active.value || route.name !== 'production-tracking' || detail.value || labelCards.value)
+      return;
+    const query = route.query;
+    const id = query.taskId ?? query.batchId;
+    const step = query.stepId ?? query.stepRecordId;
+    const card = query.cardId;
+    const location = JSON.stringify([
+      id,
+      step,
+      card,
+      query.view,
+      query.action,
+      query.quantityCorrection,
+    ]);
+    if (location === lastLocation) return;
+    lastLocation = location;
+    if (!id && !card && !query.view) return;
+    if (typeof id === 'string' && trackingIdPattern.test(id)) taskId.value = id;
+    stepId.value = typeof step === 'string' && trackingIdPattern.test(step) ? step : '';
+    view.value = query.view === 'history' ? 'history' : 'cards';
+    if (typeof card !== 'string' || !trackingIdPattern.test(card)) {
+      search();
+      return;
+    }
+    if (id) search();
+    openCard(card, query.action === 'adjust' || query.quantityCorrection ? 'adjust' : undefined);
+  },
+  { immediate: true },
+);
+
+watch(lastTrackingChange, (change) => {
+  if (change && (!applied.value.taskId || applied.value.taskId === change.taskId)) refresh();
+});
+watch(lastTaskChange, (change) => {
+  if (!change || (applied.value.taskId && applied.value.taskId !== change.taskId)) return;
+  clearSelection();
+  void current.value.refresh();
+});
+useActivePageSerialScan(
+  () =>
+    active.value &&
+    scope.isCurrent() &&
+    view.value === 'cards' &&
+    !detail.value &&
+    !labelCards.value &&
+    !printerSettings.value,
+  [taskId, stepId],
+  (code) => {
+    keyword.value = code;
+    search();
+  },
+);
+</script>
+
+<style scoped>
+.tracking-page {
+  display: grid;
+  gap: 16px;
+}
+.panel {
+  min-width: 0;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+}
+.query-panel,
+.overview-panel {
+  padding: 20px;
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.query-form :deep(.el-form-item) {
+  margin-right: 0;
+}
+.query-form :deep(.el-input),
+.query-form :deep(.el-select) {
+  width: 180px;
+}
+.query-form :deep(.remote-search-select) {
+  width: 290px;
+}
+.section-heading,
+.task-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.section-heading {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.task-heading strong {
+  font-size: 16px;
+}
+.step-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.step-card {
+  padding: 14px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  text-align: left;
+  color: var(--el-text-color-primary);
+  cursor: pointer;
+  font: inherit;
+}
+.step-card:hover,
+.step-card.is-selected {
+  border-color: var(--el-color-primary);
+}
+.step-card.is-selected {
+  background: var(--el-color-primary-light-9);
+}
+.step-card:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+.step-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.step-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+}
+.step-metrics strong {
+  color: var(--el-text-color-primary);
+}
+.list-panel {
+  overflow: hidden;
+}
+.list-panel :deep(.el-table__header th) {
+  background: var(--el-fill-color-light);
+}
+.secondary {
+  margin-top: 4px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+.danger {
+  color: var(--el-color-danger);
+}
+</style>

@@ -1,3 +1,5 @@
+export * from './production-tracking.js';
+
 export const workOrderTypes = ['mass_production', 'research'] as const;
 export type WorkOrderType = (typeof workOrderTypes)[number];
 export const defaultWorkOrderType = 'mass_production' satisfies WorkOrderType;

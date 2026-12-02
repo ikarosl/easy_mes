@@ -17,7 +17,7 @@
     @visible-change="handleVisibleChange"
   >
     <el-option
-      v-if="modelValue && !hasSelectedOption"
+      v-if="modelValue && !selectedOption"
       :key="modelValue"
       :value="modelValue"
       :label="missingSelectionLabel"
@@ -30,6 +30,9 @@
       :label="option.label"
       :disabled="option.disabled"
     />
+    <template #label>
+      <span>{{ selectedOption?.label ?? missingSelectionLabel }}</span>
+    </template>
     <template #loading>
       <div class="remote-search-select__message">加载中…</div>
     </template>
@@ -117,12 +120,12 @@ const emit = defineEmits<{
   loadMore: [];
 }>();
 
-const select = useTemplateRef<{ blur: () => void }>('select');
-defineExpose({ blur: () => select.value?.blur() });
+const select = useTemplateRef<{ blur: () => void; focus: () => void }>('select');
+defineExpose({ blur: () => select.value?.blur(), focus: () => select.value?.focus() });
 const form = inject(formContextKey, undefined);
 const isDisabled = computed(() => props.disabled || Boolean(form?.disabled));
-const hasSelectedOption = computed(() =>
-  props.options.some((option) => option.value === props.modelValue),
+const selectedOption = computed(() =>
+  props.options.find((option) => option.value === props.modelValue),
 );
 const clearValue = () => null;
 let dropdownVisible = false;

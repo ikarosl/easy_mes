@@ -1,0 +1,1110 @@
+<template>
+  <div class="workbench-page">
+    <WorkbenchTaskSummary
+      :context="context"
+      :loading="contextLoading"
+    />
+
+    <section
+      class="context-bar"
+      :aria-busy="contextLoading"
+    >
+      <div class="context-field">
+        <label
+          class="field-label"
+          for="workbench-task"
+          ><span class="field-number">01</span> 当前任务</label
+        >
+        <TrackingCandidatePicker
+          id="workbench-task"
+          :model-value="taskId"
+          kind="task"
+          :scope="scope"
+          :disabled="setupLocked"
+          :known-label="taskLabel"
+          active-tasks-only
+          @update:model-value="changeTask"
+        />
+      </div>
+      <div class="context-field">
+        <label
+          class="field-label"
+          for="workbench-step"
+          ><span class="field-number">02</span> 当前工作工序</label
+        >
+        <el-select
+          id="workbench-step"
+          v-model="stepId"
+          :disabled="!context || contextLoading || setupLocked"
+          :placeholder="context ? '选择任务工序' : '请先选择任务'"
+        >
+          <el-option
+            v-for="(step, index) in context?.steps || []"
+            :key="step.id"
+            :label="
+              step.stepOrder +
+              '. ' +
+              step.stepName +
+              (index === (context?.steps.length ?? 0) - 1 ? '（末站）' : '')
+            "
+            :value="step.id"
+          />
+        </el-select>
+      </div>
+      <div class="context-plan">
+        <div>
+          <span>任务计划数量</span>
+          <strong>{{
+            context ? trackingQuantity(context.task.plannedQuantity, context.task.unit) : '—'
+          }}</strong>
+          <el-tag
+            v-if="context"
+            size="small"
+            :type="taskStatusMeta(context.task.status).type"
+            >{{ taskStatusMeta(context.task.status).label }}</el-tag
+          >
+        </div>
+        <el-button
+          :icon="Refresh"
+          :loading="contextLoading"
+          :disabled="setupLocked || !taskId"
+          text
+          circle
+          aria-label="刷新任务和工序信息"
+          title="刷新任务和工序信息"
+          @click="refreshSetup"
+        />
+      </div>
+    </section>
+    <el-alert
+      v-if="contextError"
+      :title="contextError"
+      type="error"
+      show-icon
+      :closable="false"
+    />
+    <el-alert
+      v-if="context?.task.status === 'draft'"
+      title="任务草稿尚未下达，请在生产任务中下达并开工。"
+      type="info"
+      :closable="false"
+    />
+    <el-alert
+      v-else-if="context?.task.taskType === 'research'"
+      title="研发任务不使用工序追踪卡，请在生产任务中办理。"
+      type="info"
+      :closable="false"
+    />
+    <el-alert
+      v-else-if="context && context.task.status !== 'doing'"
+      title="当前任务尚未开工或已经结束，请先在生产任务中核对状态。"
+      type="warning"
+      show-icon
+      :closable="false"
+    />
+
+    <div class="work-grid">
+      <section class="scan-card">
+        <header class="card-heading">
+          <div>
+            <h2>
+              <el-icon><FullScreen /></el-icon> 扫码到站
+            </h2>
+          </div>
+          <el-tag
+            type="info"
+            effect="plain"
+            >按当前工作工序接收本盘，同时完成上一站交接</el-tag
+          >
+        </header>
+        <div class="scan-body">
+          <form
+            class="scan-form"
+            @submit.prevent="scan()"
+          >
+            <div class="personnel-field">
+              <div class="personnel-label">
+                <label
+                  class="field-label"
+                  for="workbench-personnel"
+                  >登记人员</label
+                >
+              </div>
+              <TrackingCandidatePicker
+                id="workbench-personnel"
+                v-model="personnelId"
+                kind="personnel"
+                :scope="scope"
+                size="large"
+                :disabled="setupLocked"
+                @selected="personnelLabel = $event?.label ?? ''"
+              />
+            </div>
+            <div class="scan-field">
+              <label
+                class="field-label"
+                for="workbench-code"
+                >工序追踪卡编号</label
+              >
+              <div class="input-group">
+                <el-input
+                  id="workbench-code"
+                  ref="scanInput"
+                  v-model="scanText"
+                  size="large"
+                  :disabled="!canScan || setupLocked"
+                  placeholder="扫描追踪卡或输入追踪码"
+                  maxlength="150"
+                  clearable
+                  @input="cardInputChanged"
+                  @compositionstart="composing = true"
+                  @compositionend="composing = false"
+                  @blur="normalizeScanText"
+                >
+                  <template #prefix
+                    ><el-icon><FullScreen /></el-icon
+                  ></template>
+                </el-input>
+                <el-button
+                  native-type="submit"
+                  size="large"
+                  type="primary"
+                  :loading="scanning"
+                  :disabled="!canScan || setupLocked || !scanText.trim()"
+                >
+                  扫码到站
+                </el-button>
+              </div>
+            </div>
+          </form>
+          <div class="batch-tools">
+            <div
+              v-if="canManage && canOperate"
+              class="create-card-bar"
+            >
+              <form
+                class="create-controls"
+                @submit.prevent="createOne(true)"
+              >
+                <label for="workbench-create-quantity">本盘数量</label>
+                <ProductionQuantityInput
+                  id="workbench-create-quantity"
+                  v-model="createQuantity"
+                  controls-position="right"
+                  :disabled="setupLocked || !canCreate"
+                />
+                <el-button
+                  native-type="submit"
+                  type="primary"
+                  plain
+                  :loading="creating"
+                  :disabled="setupLocked || printer.busy.value || !canCreate"
+                >
+                  生成并到站
+                </el-button>
+                <el-tooltip
+                  v-if="development"
+                  content="仅跳过打印，仍会登记首工序到站"
+                >
+                  <el-button
+                    :loading="creating"
+                    :disabled="setupLocked || !canCreate"
+                    @click="createOne(false)"
+                    >仅生成追踪卡（开发）</el-button
+                  >
+                </el-tooltip>
+              </form>
+              <el-alert
+                v-if="printFailed && printNotice && !lastCreated"
+                :title="printNotice"
+                type="error"
+                show-icon
+                :closable="false"
+              >
+                <el-button
+                  link
+                  type="primary"
+                  :disabled="creating || printer.busy.value"
+                  @click="printerSettings = true"
+                  >打印设置</el-button
+                >
+              </el-alert>
+              <el-alert
+                v-if="printFailed && printNotice && lastCreated"
+                :title="`${lastCreated.cardNo} 已生成并到站。${printNotice}`"
+                type="warning"
+                show-icon
+                :closable="false"
+              >
+                <div class="print-actions">
+                  <el-button
+                    link
+                    type="primary"
+                    :loading="creating"
+                    :disabled="creating || printer.busy.value || !active"
+                    @click="reprintOriginal"
+                    >补打原标签</el-button
+                  >
+                  <el-button
+                    link
+                    type="primary"
+                    :disabled="creating || printer.busy.value"
+                    @click="printerSettings = true"
+                    >打印设置</el-button
+                  >
+                  <el-button
+                    link
+                    type="primary"
+                    :disabled="creating || !active"
+                    @click="printNotice = ''"
+                    >已核对，继续下一盘</el-button
+                  >
+                </div>
+              </el-alert>
+              <el-text
+                v-if="createError"
+                type="danger"
+                size="small"
+                >{{ createError }}</el-text
+              >
+              <TrackingSubmissionNotice
+                :message="createFailure"
+                :unconfirmed="createUnknown"
+                :retryable="createRetryable"
+                :conflict="createConflict"
+                :busy="creating"
+                allow-discard
+                can-refresh
+                @retry="recoverCreate"
+                @discard="discardCreate"
+                @refresh="refreshCreate"
+              />
+            </div>
+            <el-button
+              v-if="canManage"
+              :disabled="!taskReady || !personnelId || setupLocked"
+              @click="bulkOpen = true"
+              >批量预生成</el-button
+            >
+            <el-button
+              :icon="Printer"
+              :disabled="printer.busy.value"
+              @click="printerSettings = true"
+              >打印设置</el-button
+            >
+            <el-button
+              v-if="context && canOpenTracking"
+              link
+              type="primary"
+              @click="openTracking()"
+              >查看全部追踪卡 <el-icon><ArrowRight /></el-icon
+            ></el-button>
+          </div>
+          <TrackingSubmissionNotice
+            :message="scanFailure"
+            :unconfirmed="scanUnknown"
+            :retryable="scanRetryable"
+            :conflict="scanConflict"
+            :busy="scanning"
+            allow-discard
+            can-refresh
+            @retry="scan(undefined, true)"
+            @discard="discardScan"
+            @refresh="refreshScan"
+          />
+          <WorkbenchCurrentCard
+            :card="currentCard ?? null"
+            :steps="context?.steps ?? []"
+            :step-id="stepId"
+            :personnel-name="personnelLabel"
+            :result-label="scanResult"
+            :read-only-reason="cardReadOnlyReason"
+            :disabled="setupLocked"
+            :can-report-abnormality="canOperate && cardCanWork"
+            :can-adjust="canAdjustFromWorkbench && cardCanWork"
+            @clear="clearCard"
+            @detail="currentCard && openCardDetail(currentCard.id)"
+            @abnormality="action = 'abnormality'"
+            @adjust="openQuantityAdjustment"
+          />
+          <div class="scan-bottom">
+            <el-icon><InfoFilled /></el-icon
+            ><span
+              >到站不计本站完成量；下一站接收时计入前站交接量，归前站原登记人。末站扫码后等待确认。</span
+            >
+          </div>
+          <p class="identity-hint">登记人记录现场身份，登录账号保留操作审计。</p>
+        </div>
+      </section>
+      <WorkbenchRouteProgress
+        :context="context"
+        :step-id="stepId"
+        :loading="contextLoading"
+        :can-open-tracking="canOpenTracking"
+        @history="openTracking('history')"
+        can-download-sop
+        @sop="downloadSop"
+      />
+    </div>
+
+    <WorkbenchRecentReports
+      :task-no="context?.task.taskNo || ''"
+      :task-selected="Boolean(taskId)"
+      :items="reports.rows.value"
+      :loading="reports.loading.value"
+      :error="reports.failed.value ? '最近报工未加载，请刷新重试。' : ''"
+      :total="reports.total.value ?? null"
+      :can-open-tracking="canOpenTracking"
+      @refresh="reports.refresh"
+      @history="openTracking('history')"
+      @card="openCardDetail($event.cardId)"
+    />
+
+    <TrackingCardDetailDialog
+      v-if="detailId"
+      :key="detailId"
+      :card-id="detailId"
+      :visible="active"
+      :scope="scope"
+      :workbench="context"
+      route-name="production-workbench"
+      @close="detailId = undefined"
+      @settings="printerSettings = true"
+    />
+    <WorkbenchBulkCreateDialog
+      v-if="bulkOpen && context && personnelId"
+      :task="context.task"
+      :personnel-id="personnelId"
+      :personnel-label="personnelLabel"
+      :visible="active"
+      :scope="scope"
+      @close="bulkOpen = false"
+      @settings="printerSettings = true"
+    />
+    <TrackingCardActionDialog
+      v-if="action && actionCard && personnelId"
+      :action="action"
+      :card="actionCard"
+      :visible="active"
+      :scope="scope"
+      route-name="production-workbench"
+      :fixed-personnel-id="personnelId"
+      :fixed-personnel-label="personnelLabel"
+      :expected-step-id="stepId"
+      @close="action = undefined"
+      @saved="action = undefined"
+    />
+    <LabelPrinterSettingsDialog
+      :visible="active && printerSettings"
+      @update:visible="printerSettings = $event"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ArrowRight, FullScreen, InfoFilled, Printer, Refresh } from '@element-plus/icons-vue';
+import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
+import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  createProductionTrackingCard,
+  getProductionTrackingCard,
+  listProductionTrackingReports,
+  scanProductionTrackingCard,
+} from '../../../api/generated/production-tracking';
+import { downloadProductionTaskStepSop } from '../../../api/generated/production-tasks';
+import { ElMessage } from 'element-plus';
+import { printBarcodeLabels } from '../../../devices/label-printer';
+import { useLabelPrinter } from '../../../devices/label-printer/use-label-printer';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import {
+  useTechnicalFileActions,
+  type TechnicalFile,
+} from '../../../composables/use-technical-file-actions';
+import LabelPrinterSettingsDialog from '../../../devices/label-printer/LabelPrinterSettingsDialog.vue';
+import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
+import { useAuthStore } from '../../../stores/auth';
+import { RouteMessageBox } from '../../../utils/route-message-box';
+import ProductionQuantityInput from '../ProductionQuantityInput.vue';
+import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
+import { taskStatusMeta } from '../tasks/task-presentation';
+import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
+import TrackingCardActionDialog from './TrackingCardActionDialog.vue';
+import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
+import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
+import WorkbenchBulkCreateDialog from './WorkbenchBulkCreateDialog.vue';
+import WorkbenchCurrentCard from './WorkbenchCurrentCard.vue';
+import {
+  confirmTrackingLabelReprint,
+  trackingBarcodeLabels,
+  trackingPrintFailure,
+} from './tracking-label-printing';
+import WorkbenchRecentReports from './WorkbenchRecentReports.vue';
+import WorkbenchRouteProgress from './WorkbenchRouteProgress.vue';
+import WorkbenchTaskSummary from './WorkbenchTaskSummary.vue';
+import {
+  canUseTrackingCard,
+  trackingQuantity,
+  type TrackingCardAction,
+} from './tracking-presentation';
+import {
+  lastTrackingChange,
+  trackingIdPattern,
+  useTrackingCloseGuard,
+  useTrackingPageScope,
+  type TrackingCard,
+  type TrackingStep,
+} from './tracking-requests';
+import { useCreateTrackingCards } from './use-create-tracking-cards';
+import { useTrackingRecords } from './use-tracking-records';
+import { useTrackingSubmission } from './use-tracking-submission';
+import { useTrackingWorkbench } from './use-tracking-workbench';
+
+defineOptions({ name: 'ProductionWorkbenchOperationsPanel' });
+const route = useRoute();
+const router = useRouter();
+const auth = useAuthStore();
+const printer = useLabelPrinter();
+const { scope, active } = useTrackingPageScope('production-workbench', workbenchPermissions.view);
+const canManage = computed(() => auth.hasPermission(trackingPermissions.manage));
+const canOperate = computed(() => auth.hasPermission(workbenchPermissions.operate));
+const canOpenTracking = computed(() => auth.hasPermission(trackingPermissions.view));
+const canAdjustFromWorkbench = computed(() => canOpenTracking.value && canManage.value);
+const development = import.meta.env.DEV;
+const taskId = ref<string | null>(null);
+const stepId = ref('');
+const personnelId = ref<string | null>(null);
+const personnelLabel = ref('');
+const {
+  context,
+  loading: contextLoading,
+  error: contextError,
+  refresh: refreshContext,
+  taskLabel,
+} = useTrackingWorkbench(taskId, scope);
+const reports = useTrackingRecords({
+  scope,
+  resetOnSourceChange: true,
+  visible: () => active.value,
+  sourceKey: () => taskId.value ?? undefined,
+  fetchPage: (_page, _pageSize, signal) =>
+    listProductionTrackingReports(
+      { taskId: taskId.value ?? undefined, page: 1, pageSize: 5 },
+      { signal, skipErrorHandling: true },
+    ),
+});
+const taskReady = computed(() =>
+  Boolean(
+    context.value &&
+    !contextLoading.value &&
+    !contextError.value &&
+    context.value.task.id === taskId.value &&
+    context.value.task.taskType === 'mass_production' &&
+    context.value.task.status === 'doing',
+  ),
+);
+const stepReady = computed(
+  () => context.value?.steps.some((step) => step.id === stepId.value) ?? false,
+);
+const canScan = computed(
+  () => canOperate.value && taskReady.value && stepReady.value && Boolean(personnelId.value),
+);
+const canCreate = computed(
+  () => canScan.value && canManage.value && context.value?.steps[0]?.id === stepId.value,
+);
+
+type ScanResult = Awaited<ReturnType<typeof scanProductionTrackingCard>>['data'];
+const {
+  submitting: scanning,
+  failure: scanFailure,
+  unconfirmed: scanUnknown,
+  retryable: scanRetryable,
+  conflict: scanConflict,
+  submit: submitScan,
+  retry: retryScan,
+  confirmDiscard: confirmDiscardScan,
+  reset: resetScan,
+} = useTrackingSubmission<ScanResult>(scope, (result) => !!result.card?.id);
+const scanText = ref('');
+const scanResult = ref('');
+const scanInput = useTemplateRef<{ focus: () => void }>('scanInput');
+const composing = ref(false);
+const currentCard = shallowRef<TrackingCard>();
+const currentRead = useLatestReadRequest(() => undefined);
+const lastCreated = shallowRef<TrackingCard>();
+const detailId = ref<string>();
+const action = ref<TrackingCardAction>();
+const actionCard = shallowRef<TrackingCard>();
+const bulkOpen = ref(false);
+const reprinting = ref(false);
+const printerSettings = ref(false);
+const createQuantity = ref('1');
+const createBaseline = ref('1');
+const createError = ref('');
+const {
+  printing,
+  submitting: savingCard,
+  failure: createFailure,
+  conflict: createConflict,
+  unconfirmed: createUnknown,
+  retryable: createRetryable,
+  perform: create,
+  retryCreate,
+  reset: resetCreate,
+  confirmDiscard: confirmDiscardCreate,
+  printFailed,
+  printNotice,
+  printUnknown,
+} = useCreateTrackingCards<TrackingCard>(scope, (card) => [card]);
+const creating = computed(() => printing.value || savingCard.value || reprinting.value);
+const printRecovery = computed(() =>
+  Boolean(lastCreated.value && printFailed.value && printNotice.value),
+);
+const setupLocked = computed(
+  () =>
+    scanning.value ||
+    scanUnknown.value ||
+    creating.value ||
+    createUnknown.value ||
+    printRecovery.value ||
+    bulkOpen.value ||
+    Boolean(action.value || detailId.value) ||
+    printerSettings.value,
+);
+const cardCanWork = computed(
+  () =>
+    taskReady.value &&
+    stepReady.value &&
+    Boolean(
+      personnelId.value &&
+      currentCard.value &&
+      currentCard.value.currentStepId === stepId.value &&
+      currentCard.value.taskId === taskId.value &&
+      canUseTrackingCard(currentCard.value),
+    ),
+);
+
+useTrackingCloseGuard('production-workbench', () =>
+  scanning.value || creating.value
+    ? 'saving'
+    : scanUnknown.value ||
+        createUnknown.value ||
+        scanText.value.trim() ||
+        createQuantity.value !== createBaseline.value
+      ? 'dirty'
+      : 'clean',
+);
+
+function refreshSetup(): void {
+  void refreshContext();
+  void reports.refresh();
+  void refreshCurrent();
+}
+const cardReadOnlyReason = computed(() => {
+  const card = currentCard.value;
+  if (!card || card.status !== 'in_progress') return '';
+  if (!taskReady.value) return '当前任务不可办理，请刷新任务状态。';
+  if (card.currentStepId !== stepId.value)
+    return `本盘当前在 ${card.currentStepName || '其他工序'}，可在对应工序办理。`;
+  return '';
+});
+function openCardDetail(cardId: string): void {
+  if (
+    !scanning.value &&
+    !creating.value &&
+    !bulkOpen.value &&
+    !action.value &&
+    !detailId.value &&
+    !printerSettings.value
+  )
+    detailId.value = cardId;
+}
+function openQuantityAdjustment(): void {
+  const card = currentCard.value;
+  if (card && !setupLocked.value && cardCanWork.value && canAdjustFromWorkbench.value) {
+    void router.push({
+      name: 'production-tracking',
+      query: { taskId: card.taskId, cardId: card.id, action: 'adjust' },
+    });
+  }
+}
+async function reprintOriginal(): Promise<void> {
+  const card = lastCreated.value;
+  if (!card || !active.value || creating.value || bulkOpen.value || printer.busy.value) return;
+  reprinting.value = true;
+  try {
+    if (
+      !(await confirmTrackingLabelReprint(printUnknown.value)) ||
+      !scope.isCurrent() ||
+      !active.value
+    )
+      return;
+    await printer.runOperation((settings) =>
+      printBarcodeLabels(trackingBarcodeLabels([card]), settings),
+    );
+    printNotice.value = '';
+    printUnknown.value = false;
+    printFailed.value = false;
+    if (active.value) ElMessage.success('标签已提交打印服务，请核对实际出纸。');
+  } catch (cause) {
+    if (!scope.isCurrent()) return;
+    const failure = trackingPrintFailure(cause);
+    printNotice.value = failure.message;
+    printUnknown.value = failure.unknown;
+  } finally {
+    reprinting.value = false;
+  }
+}
+function clearCard(): void {
+  currentRead.invalidate();
+  currentCard.value = undefined;
+  scanResult.value = '';
+}
+function cardInputChanged(): void {
+  clearCard();
+  if (!scanning.value && !scanUnknown.value) resetScan();
+}
+function normalizeScanText(): void {
+  if (!scanning.value && !scanUnknown.value)
+    scanText.value = normalizeTrackingCardNo(scanText.value);
+}
+const taskDraft = () =>
+  Boolean(scanText.value.trim() || createQuantity.value !== createBaseline.value);
+
+function setTask(id: string | null): void {
+  taskId.value = id;
+  stepId.value = '';
+  scanText.value = '';
+  clearCard();
+  resetScan();
+  resetCreate();
+  createQuantity.value = createBaseline.value = '1';
+  createError.value = '';
+  lastCreated.value = undefined;
+  printNotice.value = '';
+}
+async function changeTask(id: string | null): Promise<void> {
+  if (id === taskId.value || setupLocked.value || !active.value) return;
+  if (taskDraft()) {
+    const confirmed = await RouteMessageBox.confirm(
+      '切换任务会清除当前卡号和未保存的建卡数量。继续切换？',
+      '切换任务',
+      { type: 'warning', confirmButtonText: '切换任务', cancelButtonText: '保留' },
+    ).then(
+      () => true,
+      () => false,
+    );
+    if (!confirmed || !scope.isCurrent() || !active.value || setupLocked.value) return;
+  }
+  setTask(id);
+}
+
+async function scan(code?: string, retrying = false): Promise<void> {
+  if (
+    !active.value ||
+    !scope.isCurrent() ||
+    (!retrying && (!canScan.value || setupLocked.value || composing.value))
+  )
+    return;
+  const id = taskId.value;
+  const person = personnelId.value;
+  if (!id || !person) return;
+  const cardNo = normalizeTrackingCardNo(code ?? scanText.value);
+  if (!retrying && !cardNo) return;
+  if (!retrying) scanText.value = cardNo;
+  const payload = { taskId: id, stepId: stepId.value, personnelId: person, cardNo };
+  const result = retrying
+    ? await retryScan()
+    : await submitScan((options) => scanProductionTrackingCard(payload, options));
+  if (!result) return;
+  currentRead.invalidate();
+  currentCard.value = result.card;
+  scanText.value = '';
+  scanResult.value = result.duplicate
+    ? result.card.currentStepId === payload.stepId
+      ? '本卡在当前工序已有到站记录。'
+      : '本卡在当前工序已有交接记录。'
+    : result.card.isAtLastStep
+      ? '已到达末站。'
+      : '已登记到站。';
+  if (!result.duplicate) lastTrackingChange.value = { taskId: id, cardId: result.card.id };
+  if (active.value) void nextTick(() => scanInput.value?.focus());
+}
+async function discardScan(): Promise<void> {
+  if (await confirmDiscardScan(false)) {
+    resetScan();
+    scanText.value = '';
+  }
+}
+function refreshScan(): void {
+  resetScan();
+  refreshSetup();
+}
+
+function acceptCreated(card: TrackingCard | undefined): void {
+  if (!card) return;
+  currentRead.invalidate();
+  currentCard.value = lastCreated.value = card;
+  createBaseline.value = String(card.quantity);
+  createQuantity.value = createBaseline.value;
+  scanText.value = '';
+  scanResult.value = `${card.cardNo} 已生成并到站。`;
+  if (active.value && printNotice.value && !printFailed.value) ElMessage.success(printNotice.value);
+  lastTrackingChange.value = { taskId: card.taskId, cardId: card.id };
+}
+async function createOne(print: boolean): Promise<void> {
+  if (!canCreate.value || setupLocked.value || !taskId.value || !personnelId.value || !active.value)
+    return;
+  const quantity = parseProductionQuantity(createQuantity.value);
+  createError.value = quantity === null ? invalidProductionQuantityMessage : '';
+  if (quantity === null) return;
+  const id = taskId.value;
+  const payload = { quantity, personnelId: personnelId.value };
+  lastCreated.value = undefined;
+  acceptCreated(
+    await create((options) => createProductionTrackingCard(id, payload, options), print),
+  );
+}
+async function recoverCreate(): Promise<void> {
+  acceptCreated(await retryCreate());
+}
+async function discardCreate(): Promise<void> {
+  if (await confirmDiscardCreate(false)) resetCreate();
+}
+function refreshCreate(): void {
+  resetCreate();
+  refreshSetup();
+}
+
+async function refreshCurrent(): Promise<void> {
+  const id = currentCard.value?.id;
+  if (!id || !active.value || !scope.isCurrent() || !currentRead.isActive()) return;
+  const read = currentRead.begin(() => scope.isCurrent() && currentCard.value?.id === id);
+  try {
+    const { data } = await getProductionTrackingCard(id, {
+      signal: read.signal,
+      skipErrorHandling: true,
+    });
+    if (read.isCurrent()) currentCard.value = data;
+  } catch (cause) {
+    if (read.isCurrent()) scope.showReadError(cause);
+  }
+}
+
+function openTracking(view?: 'history'): void {
+  if (canOpenTracking.value && taskId.value)
+    void router.push({ name: 'production-tracking', query: { taskId: taskId.value, view } });
+}
+
+const sop = shallowRef<TechnicalFile & { taskId: string }>();
+const sopActions = useTechnicalFileActions(
+  () => sop.value ?? null,
+  () => active.value && scope.isCurrent(),
+  (id, options) => downloadProductionTaskStepSop(sop.value?.taskId ?? '', id, options),
+);
+async function downloadSop(step: TrackingStep): Promise<void> {
+  if (!taskId.value || sopActions.pendingAction.value) return;
+  sop.value = {
+    id: step.id,
+    taskId: taskId.value,
+    originalName: step.overrideSopName || step.defaultSopName || `${step.stepName}-SOP`,
+  };
+  await nextTick();
+  await sopActions.download();
+}
+
+let location = '';
+watch(
+  [active, () => route.name, () => route.params.panel, () => route.query, setupLocked],
+  () => {
+    if (
+      !active.value ||
+      setupLocked.value ||
+      route.name !== 'production-workbench' ||
+      route.params.panel === 'code-binding'
+    )
+      return;
+    const id = route.query.taskId ?? route.query.batchId;
+    const step = route.query.stepId ?? route.query.stepRecordId;
+    const target = JSON.stringify([id, step]);
+    if (target === location) return;
+    location = target;
+    if (typeof id !== 'string' || !trackingIdPattern.test(id)) return;
+    if (id !== taskId.value && !taskDraft()) setTask(id);
+    if (id === taskId.value && typeof step === 'string' && trackingIdPattern.test(step))
+      stepId.value = step;
+  },
+  { immediate: true },
+);
+watch(
+  action,
+  (value) => {
+    actionCard.value = value ? currentCard.value : undefined;
+  },
+  { flush: 'sync' },
+);
+watch(lastTrackingChange, (change) => {
+  if (change && change.taskId === taskId.value) {
+    void refreshContext();
+    void reports.refresh();
+    if (currentCard.value && (!change.cardId || change.cardId === currentCard.value.id)) {
+      if (active.value) void refreshCurrent();
+      else reloadCurrent = true;
+    }
+  }
+});
+let reloadCurrent = false;
+watch(active, (value) => {
+  if (value && reloadCurrent) {
+    reloadCurrent = false;
+    void refreshCurrent();
+  }
+});
+useActivePageSerialScan(
+  () =>
+    active.value &&
+    scope.isCurrent() &&
+    canScan.value &&
+    !setupLocked.value &&
+    !scanText.value.trim() &&
+    !composing.value,
+  [taskId, stepId, personnelId],
+  (code) => scan(code),
+);
+</script>
+
+<style scoped>
+.workbench-page {
+  display: grid;
+  gap: 16px;
+}
+.context-bar {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.45fr) minmax(210px, 1fr) minmax(180px, 0.75fr);
+  align-items: end;
+  gap: 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+}
+.context-field {
+  min-width: 0;
+}
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.field-number {
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.context-field .el-select {
+  width: 100%;
+}
+.context-plan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding-left: 24px;
+  border-left: 1px solid var(--el-border-color-lighter);
+}
+.context-plan > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.context-plan > div > span:first-child {
+  width: 100%;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
+.context-plan strong {
+  color: var(--el-text-color-primary);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.context-plan > .el-button {
+  flex-shrink: 0;
+}
+.work-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: stretch;
+  gap: 20px;
+}
+.scan-card {
+  min-width: 0;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+}
+.card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.card-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--el-text-color-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+.card-heading h2 .el-icon {
+  color: var(--el-color-primary);
+  font-size: 18px;
+}
+.card-heading p {
+  margin: 6px 0 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.card-heading > .el-tag {
+  flex-shrink: 0;
+}
+.scan-body {
+  padding: 20px;
+}
+.scan-form {
+  display: grid;
+  grid-template-columns: 185px minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+}
+.personnel-field,
+.scan-field {
+  min-width: 0;
+}
+.personnel-field > .el-select {
+  width: 100%;
+}
+.personnel-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.personnel-label .field-label {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+.input-group {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.input-group .el-input {
+  flex: 1;
+  min-width: 0;
+}
+.input-group .el-button {
+  flex-shrink: 0;
+}
+.batch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+}
+.batch-tools .el-button + .el-button {
+  margin-left: 0;
+}
+.scan-bottom,
+.identity-hint {
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.scan-notice {
+  margin-top: 16px;
+}
+.scan-bottom {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+}
+.scan-bottom .el-icon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--el-text-color-secondary);
+}
+.identity-hint {
+  margin: 6px 0 0 20px;
+  color: var(--el-text-color-secondary);
+}
+@media (max-width: 1100px) {
+  .context-bar {
+    gap: 16px;
+  }
+  .context-plan {
+    padding-left: 16px;
+  }
+  .work-grid {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 16px;
+  }
+  .scan-form {
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .card-heading > .el-tag {
+    display: none;
+  }
+}
+.create-card-bar {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.create-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.create-controls label {
+  color: var(--el-text-color-regular);
+  font-size: 14px;
+}
+.create-controls .el-input-number {
+  width: 140px;
+}
+.create-controls .el-button {
+  margin-left: 0;
+}
+.print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.print-actions .el-button {
+  margin-left: 0;
+}
+.personnel-field :deep(.remote-search-select),
+.context-field :deep(.remote-search-select) {
+  width: 100%;
+}
+</style>

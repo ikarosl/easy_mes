@@ -1,0 +1,75 @@
+import { computed, onActivated, ref, shallowRef, watch, type Ref } from 'vue';
+import { getProductionTrackingWorkbench } from '../../../api/generated/production-tracking';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { lastTaskChange } from '../tasks/task-changes';
+import { type TrackingWorkbench, type useTrackingPageScope } from './tracking-requests';
+
+export function useTrackingWorkbench(
+  taskId: Ref<string | null>,
+  scope: ReturnType<typeof useTrackingPageScope>['scope'],
+) {
+  const context = shallowRef<TrackingWorkbench | null>(null);
+  const loading = ref(false);
+  const error = ref('');
+  let needsRefresh = false;
+  const reads = useLatestReadRequest(() => {
+    if (loading.value) needsRefresh = true;
+    loading.value = false;
+  });
+
+  async function refresh(): Promise<void> {
+    const id = taskId.value;
+    if (!id || !scope.isCurrent()) return;
+    if (!scope.isActive() || !reads.isActive()) {
+      needsRefresh = true;
+      return;
+    }
+    const read = reads.begin(() => scope.isCurrent() && taskId.value === id);
+    loading.value = true;
+    error.value = '';
+    needsRefresh = false;
+    try {
+      const { data } = await getProductionTrackingWorkbench(id, {
+        signal: read.signal,
+        skipErrorHandling: true,
+      });
+      if (read.isCurrent()) context.value = data;
+    } catch (cause) {
+      if (!read.isCurrent()) return;
+      error.value = '任务和工序未加载，请刷新重试。';
+      scope.showReadError(cause);
+    } finally {
+      if (read.isCurrent()) loading.value = false;
+    }
+  }
+
+  watch(
+    taskId,
+    () => {
+      reads.invalidate();
+      needsRefresh = false;
+      context.value = null;
+      error.value = '';
+      void refresh();
+    },
+    { immediate: true },
+  );
+
+  function resume(): void {
+    if (needsRefresh || (!context.value && !loading.value && !error.value)) void refresh();
+  }
+  onActivated(resume);
+  watch(scope.isActive, (active) => {
+    if (active) resume();
+  });
+  watch(lastTaskChange, (change) => {
+    if (change?.taskId === taskId.value) void refresh();
+  });
+  const taskLabel = computed(() => {
+    const task = context.value?.task;
+    return task
+      ? [task.taskNo, task.productCode, task.productName].filter(Boolean).join(' / ')
+      : undefined;
+  });
+  return { context, loading, error, refresh, taskLabel };
+}

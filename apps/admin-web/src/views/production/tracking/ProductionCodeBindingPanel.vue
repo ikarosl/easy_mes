@@ -1,0 +1,912 @@
+<template>
+  <div class="code-binding-panel">
+    <section class="binding-section">
+      <div class="setup-fields">
+        <div class="field">
+          <label for="binding-task">当前任务</label>
+          <TrackingCandidatePicker
+            id="binding-task"
+            :model-value="taskId"
+            kind="task"
+            :scope="scope"
+            :known-label="taskLabel"
+            :disabled="locked"
+            search-placeholder="搜索任务号 / 产品"
+            @update:model-value="changeTask"
+          />
+        </div>
+        <div
+          ref="personnelField"
+          class="field"
+        >
+          <label for="binding-personnel">登记人员</label>
+          <TrackingCandidatePicker
+            id="binding-personnel"
+            ref="personnelSelect"
+            v-model="personnelId"
+            kind="personnel"
+            :scope="scope"
+            :disabled="locked || !canOperate"
+            search-placeholder="请选择现场人员"
+            @selected="personnelLabel = $event?.label ?? ''"
+          />
+        </div>
+        <el-button
+          :loading="contextLoading || personnelSelect?.loading"
+          :disabled="locked"
+          @click="refreshSetup"
+          >刷新任务与人员</el-button
+        >
+      </div>
+      <el-alert
+        v-if="contextError"
+        :title="contextError"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <el-alert
+        v-if="personnelSelect?.failed"
+        title="登记人员加载失败，请刷新重试"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <div
+        v-if="context"
+        class="task-summary"
+      >
+        <strong>{{ context.task.taskNo }}</strong>
+        <span>{{
+          [context.task.productCode, context.task.productName].filter(Boolean).join(' / ')
+        }}</span>
+        <el-tag :type="taskStatusMeta(context.task.status).type">{{
+          taskStatusMeta(context.task.status).label
+        }}</el-tag>
+      </div>
+      <InlineHint
+        v-if="context && !taskReady && !contextLoading"
+        tone="warning"
+      >
+        <template v-if="context.task.taskType === 'research'"
+          >研发任务不使用追踪卡及单件刻码。</template
+        >
+        <template v-else>单件刻码仅在批量任务已开工且任务信息有效时绑定，请核对任务状态。</template>
+      </InlineHint>
+      <form
+        class="binding-fields"
+        @submit.prevent="lookupCard()"
+      >
+        <div class="field card-input-field">
+          <label for="binding-card">追踪卡号</label>
+          <div class="input-actions">
+            <el-input
+              id="binding-card"
+              ref="cardInput"
+              v-model="cardNo"
+              :disabled="locked || !taskId"
+              placeholder="扫码或输入完整卡号，仅查询追踪卡"
+              maxlength="150"
+              clearable
+              @input="cardInputChanged"
+              @compositionstart="composing = true"
+              @compositionend="composing = false"
+              @blur="normalizeCardNo"
+            />
+            <el-button
+              native-type="submit"
+              :loading="cardLoading"
+              :disabled="locked || !taskId || !cardNo.trim()"
+              >查询卡</el-button
+            >
+          </div>
+        </div>
+        <div class="field mark-code-field">
+          <label for="binding-mark-code">单件刻码起始号</label>
+          <el-input
+            id="binding-mark-code"
+            ref="markInput"
+            v-model="markCode"
+            :disabled="locked || !canOperate"
+            :aria-invalid="Boolean(markCodeIssue) || codeAvailable === false"
+            aria-describedby="binding-mark-code-feedback"
+            aria-required="true"
+            placeholder="绑定后自动递增，可修改，整页刷新留空"
+            :maxlength="trackingItemMarkCodeMaxLength"
+            inputmode="numeric"
+            @blur="normalizeMarkCode"
+            @keydown.enter.prevent="bind()"
+          />
+          <div
+            id="binding-mark-code-feedback"
+            class="mark-code-feedback"
+          >
+            <el-text
+              role="status"
+              size="small"
+              :type="availabilityTone"
+              >{{ markCodeIssue || availabilityMessage }}</el-text
+            >
+            <el-button
+              v-if="availabilityFailed"
+              link
+              type="primary"
+              size="small"
+              :disabled="locked"
+              @click="retryCodeCheck"
+              >重新查重</el-button
+            >
+          </div>
+        </div>
+        <div
+          v-if="canOperate"
+          class="binding-actions"
+        >
+          <el-button
+            type="primary"
+            :loading="submitting"
+            :disabled="
+              !canBind || locked || cardLoading || !validCode || codeAvailable === false || conflict
+            "
+            @click="bind()"
+            >绑定单件刻码</el-button
+          >
+          <el-button
+            type="primary"
+            plain
+            :disabled="!canBind || locked || cardLoading || !validCode || conflict"
+            @click="openBatch"
+            >批量预览</el-button
+          >
+        </div>
+      </form>
+      <div class="code-preview">
+        <span>完整追溯码预览</span><strong>{{ fullCode }}</strong>
+      </div>
+      <TrackingSubmissionNotice
+        :message="failure"
+        :unconfirmed="unconfirmed"
+        :retryable="retryable"
+        :conflict="conflict"
+        :busy="submitting"
+        allow-discard
+        can-refresh
+        @retry="bind(true)"
+        @discard="discardBinding"
+        @refresh="refreshBinding"
+      />
+      <p
+        v-if="unconfirmed"
+        class="binding-note"
+      >
+        原提交刻码 <strong>{{ normalizedCode }}</strong
+        >。重试沿用原卡、刻码、登记人员和请求，确认成功后再递增。
+      </p>
+      <InlineHint
+        v-if="batchTarget && !batchVisible"
+        tone="warning"
+      >
+        批量绑定结果待核对，已保留本次提交。
+        <el-button
+          link
+          type="primary"
+          :disabled="Boolean(detailId) || printerSettings"
+          @click="batchVisible = true"
+          >返回批量绑定</el-button
+        >
+      </InlineHint>
+      <el-text
+        v-if="resultLabel"
+        type="success"
+        role="status"
+        >{{ resultLabel }}</el-text
+      >
+      <el-alert
+        v-if="cardError"
+        :title="cardError"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <template v-if="currentCard">
+        <el-descriptions
+          :column="4"
+          border
+        >
+          <el-descriptions-item
+            label="当前卡"
+            :span="2"
+          >
+            <el-space wrap>
+              <el-button
+                link
+                type="primary"
+                :disabled="bindingBusy || batchVisible || Boolean(detailId)"
+                @click="openDetail(currentCard.id)"
+                >{{ currentCard.cardNo }}</el-button
+              >
+              <el-button
+                v-if="canAdjust && taskReady && canUseTrackingCard(currentCard)"
+                link
+                type="primary"
+                :disabled="locked || cardLoading || Boolean(cardError)"
+                @click="openQuantityAdjustment"
+                >调整盘量</el-button
+              >
+            </el-space>
+          </el-descriptions-item>
+          <el-descriptions-item
+            label="卡状态"
+            :span="2"
+            ><el-tag :type="trackingCardStatus(currentCard).type">{{
+              trackingCardStatus(currentCard).label
+            }}</el-tag></el-descriptions-item
+          >
+          <el-descriptions-item label="卡剩余量"
+            ><strong>{{
+              trackingQuantity(currentCard.quantity, currentCard.unit)
+            }}</strong></el-descriptions-item
+          >
+          <el-descriptions-item label="有效绑定量"
+            ><strong>{{ currentCard.activeItemMarkCount }}</strong></el-descriptions-item
+          >
+          <el-descriptions-item label="待绑量">
+            <strong :class="{ 'pending-quantity': remaining > 0 }">
+              {{ remaining }}
+            </strong>
+          </el-descriptions-item>
+          <el-descriptions-item label="已报废编码">{{
+            currentCard.scrappedItemMarkCount
+          }}</el-descriptions-item>
+          <el-descriptions-item
+            label="当前站点"
+            :span="4"
+            >{{ currentCard.currentStepName || '尚未到站' }}</el-descriptions-item
+          >
+        </el-descriptions>
+        <InlineHint
+          v-if="cardBlockedReason"
+          tone="warning"
+          >{{ cardBlockedReason }}</InlineHint
+        >
+      </template>
+      <p class="binding-note">扫码或手填追踪卡号，核对后绑定。</p>
+    </section>
+    <section class="binding-section">
+      <h2>单件刻码记录</h2>
+      <p class="binding-note">
+        选择任务后查询本任务记录；未选择任务时，可直接用实际刻码查询全部任务。
+      </p>
+      <TrackingItemMarkWorkspace
+        ref="workspace"
+        :task-id="taskId"
+        :personnel-id="personnelId"
+        :card="currentCard ?? null"
+        :can-operate="canOperate"
+        :can-bind="eligibleBindingCard"
+        :visible="active"
+        :scope="scope"
+        :locked="bindingBusy || Boolean(batchTarget || detailId)"
+        @card="openDetail"
+        @choose-personnel="choosePersonnel"
+        @refresh-card="refreshCard"
+      />
+    </section>
+    <TrackingBatchItemMarkDialog
+      v-if="batchTarget"
+      :card="batchTarget.card"
+      :task-no="context?.task.taskNo ?? ''"
+      :start="batchTarget.start"
+      :scope="scope"
+      :visible="active && batchVisible"
+      :personnel-id="batchTarget.personnelId"
+      :personnel-label="personnelLabel"
+      @close="closeBatchPreview"
+      @saved="batchSaved"
+      @inspect-records="inspectBatchRecords"
+    />
+    <TrackingCardDetailDialog
+      v-if="detailId"
+      :key="detailId"
+      :card-id="detailId"
+      :scope="scope"
+      :visible="active"
+      :workbench="context"
+      route-name="production-workbench"
+      @close="detailId = undefined"
+      @settings="printerSettings = true"
+    />
+    <LabelPrinterSettingsDialog
+      :visible="active && printerSettings"
+      @update:visible="printerSettings = $event"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import {
+  trackingItemMarkCodeMaxLength,
+  trackingPermissions,
+  workbenchPermissions,
+} from '@mes/contracts/production';
+import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  checkProductionTrackingItemMarkAvailability,
+  getProductionTrackingCard,
+  listProductionTrackingCards,
+  saveProductionTrackingItemMarks,
+} from '../../../api/generated/production-tracking';
+import InlineHint from '../../../components/InlineHint.vue';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import LabelPrinterSettingsDialog from '../../../devices/label-printer/LabelPrinterSettingsDialog.vue';
+import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
+import { useAuthStore } from '../../../stores/auth';
+import { taskStatusMeta } from '../tasks/task-presentation';
+import TrackingBatchItemMarkDialog from './TrackingBatchItemMarkDialog.vue';
+import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
+import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
+import TrackingItemMarkWorkspace from './TrackingItemMarkWorkspace.vue';
+import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
+import {
+  invalidTrackingItemMarkCode,
+  isValidTrackingItemMarkCode,
+  newTrackingMarkChange,
+  nextTrackingItemMarkCode,
+  normalizeTrackingItemMarkCode,
+} from './tracking-item-mark-code';
+import { canUseTrackingCard, trackingCardStatus, trackingQuantity } from './tracking-presentation';
+import {
+  lastTrackingChange,
+  trackingIdPattern,
+  useTrackingCloseGuard,
+  useTrackingPageScope,
+  type TrackingCardItem,
+} from './tracking-requests';
+import { useTrackingSubmission } from './use-tracking-submission';
+import { useTrackingWorkbench } from './use-tracking-workbench';
+
+defineOptions({ name: 'ProductionCodeBindingPanel' });
+const route = useRoute();
+const router = useRouter();
+const auth = useAuthStore();
+const { scope, active } = useTrackingPageScope('production-workbench', workbenchPermissions.view);
+const canOperate = computed(() => auth.hasPermission(workbenchPermissions.operate));
+const canAdjust = computed(
+  () =>
+    auth.hasPermission(trackingPermissions.manage) && auth.hasPermission(trackingPermissions.view),
+);
+const taskId = ref<string | null>(null);
+const personnelId = ref<string | null>(null);
+const personnelLabel = ref('');
+const {
+  context,
+  loading: contextLoading,
+  error: contextError,
+  refresh: refreshContext,
+  taskLabel,
+} = useTrackingWorkbench(taskId, scope);
+const taskReady = computed(() =>
+  Boolean(
+    context.value &&
+    !contextLoading.value &&
+    !contextError.value &&
+    context.value.task.id === taskId.value &&
+    context.value.task.taskType === 'mass_production' &&
+    context.value.task.status === 'doing',
+  ),
+);
+const cardNo = ref('');
+const cardLoading = ref(false);
+const cardError = ref('');
+const composing = ref(false);
+const manualCardDraft = ref(false);
+const cardInput = useTemplateRef<{ focus: () => void }>('cardInput');
+const markInput = useTemplateRef<{ focus: () => void }>('markInput');
+const personnelField = useTemplateRef<HTMLElement>('personnelField');
+const personnelSelect =
+  useTemplateRef<InstanceType<typeof TrackingCandidatePicker>>('personnelSelect');
+const currentCard = shallowRef<TrackingCardItem>();
+const markCode = ref('');
+const markBaseline = ref('');
+const resultLabel = ref('');
+const normalizedCode = computed(() => normalizeTrackingItemMarkCode(markCode.value));
+const validCode = computed(() => isValidTrackingItemMarkCode(normalizedCode.value));
+const markCodeIssue = computed(() =>
+  normalizedCode.value && !validCode.value ? invalidTrackingItemMarkCode : '',
+);
+const fullCode = computed(() => {
+  const code = currentCard.value?.cardNo || normalizeTrackingCardNo(cardNo.value);
+  return code && validCode.value ? `${code}-${normalizedCode.value}` : '—';
+});
+const remaining = computed(() =>
+  currentCard.value
+    ? Math.max(0, currentCard.value.quantity - currentCard.value.activeItemMarkCount)
+    : 0,
+);
+const eligibleBindingCard = computed(() =>
+  Boolean(
+    canOperate.value &&
+    taskReady.value &&
+    !cardLoading.value &&
+    !cardError.value &&
+    currentCard.value &&
+    currentCard.value.taskId === taskId.value &&
+    currentCard.value.cardNo === normalizeTrackingCardNo(cardNo.value) &&
+    canUseTrackingCard(currentCard.value) &&
+    remaining.value,
+  ),
+);
+const canBind = computed(() => eligibleBindingCard.value && Boolean(personnelId.value));
+const cardBlockedReason = computed(() => {
+  if (!currentCard.value) return '';
+  if (!canUseTrackingCard(currentCard.value)) return '本卡已停止办理，不能绑定单件刻码。';
+  if (!remaining.value) return '本卡已绑满，请输入下一张追踪卡。';
+  return '';
+});
+const batchTarget = shallowRef<{ card: TrackingCardItem; start: string; personnelId: string }>();
+const batchVisible = ref(false);
+const detailId = ref<string>();
+const printerSettings = ref(false);
+const workspace = useTemplateRef<{
+  confirmDiscardDrafts: () => Promise<boolean>;
+  isEditing: boolean;
+  reload: () => void;
+}>('workspace');
+const mutation = useTrackingSubmission<
+  Awaited<ReturnType<typeof saveProductionTrackingItemMarks>>['data']
+>(scope, (result) => result.changedCount === 1);
+const { submitting, failure, unconfirmed, retryable, conflict } = mutation;
+const bindingBusy = computed(() => submitting.value || unconfirmed.value);
+const locked = computed(
+  () =>
+    bindingBusy.value ||
+    Boolean(batchTarget.value || detailId.value || workspace.value?.isEditing) ||
+    printerSettings.value,
+);
+useTrackingCloseGuard('production-workbench', () =>
+  submitting.value
+    ? 'saving'
+    : unconfirmed.value ||
+        markCode.value !== markBaseline.value ||
+        (!currentCard.value && cardNo.value.trim())
+      ? 'dirty'
+      : 'clean',
+);
+
+const reads = useLatestReadRequest(() => (cardLoading.value = false));
+function normalizeCardNo(): void {
+  if (!bindingBusy.value) cardNo.value = normalizeTrackingCardNo(cardNo.value);
+}
+function normalizeMarkCode(): void {
+  if (!bindingBusy.value) markCode.value = normalizedCode.value;
+}
+function cardInputChanged(): void {
+  manualCardDraft.value = Boolean(cardNo.value.trim());
+  reads.invalidate();
+  currentCard.value = undefined;
+  cardError.value = '';
+  resultLabel.value = '';
+  mutation.reset();
+}
+
+function setTask(id: string | null): void {
+  taskId.value = id;
+  cardNo.value = '';
+  cardInputChanged();
+}
+async function changeTask(id: string | null): Promise<void> {
+  if (id === taskId.value || locked.value || !active.value) return;
+  if (workspace.value && !(await workspace.value.confirmDiscardDrafts())) return;
+  if (scope.isCurrent() && active.value && !locked.value) setTask(id);
+}
+
+async function lookupCard(scanned?: string): Promise<void> {
+  const id = taskId.value;
+  if (
+    !id ||
+    !active.value ||
+    !scope.isCurrent() ||
+    locked.value ||
+    composing.value ||
+    !reads.isActive()
+  )
+    return;
+  const code = normalizeTrackingCardNo(scanned ?? cardNo.value);
+  if (!code) return;
+  manualCardDraft.value = false;
+  cardNo.value = code;
+  currentCard.value = undefined;
+  cardError.value = '';
+  resultLabel.value = '';
+  const read = reads.begin(() => scope.isCurrent() && taskId.value === id && cardNo.value === code);
+  cardLoading.value = true;
+  try {
+    const { data } = await listProductionTrackingCards(
+      { taskId: id, keyword: code, page: 1, pageSize: 10 },
+      { signal: read.signal, skipErrorHandling: true },
+    );
+    if (!read.isCurrent()) return;
+    const card = data.items.find((item) => item.cardNo === code);
+    if (!card) {
+      cardError.value = '当前任务没有这张追踪卡，请核对完整卡号。';
+      return;
+    }
+    currentCard.value = card;
+    if (canOperate.value && canUseTrackingCard(card)) void nextTick(() => markInput.value?.focus());
+  } catch (cause) {
+    if (!read.isCurrent()) return;
+    cardError.value = '追踪卡未加载，请重新查询。';
+    scope.showReadError(cause);
+  } finally {
+    if (read.isCurrent()) cardLoading.value = false;
+  }
+}
+
+async function refreshCard(): Promise<TrackingCardItem | undefined> {
+  const card = currentCard.value;
+  if (!card || !active.value || !scope.isCurrent() || !reads.isActive()) return;
+  const read = reads.begin(
+    () => scope.isCurrent() && currentCard.value?.id === card.id && taskId.value === card.taskId,
+  );
+  cardLoading.value = true;
+  cardError.value = '';
+  try {
+    const { data } = await getProductionTrackingCard(card.id, {
+      signal: read.signal,
+      skipErrorHandling: true,
+    });
+    if (read.isCurrent()) {
+      currentCard.value = data;
+      return data;
+    }
+  } catch (cause) {
+    if (read.isCurrent()) {
+      cardError.value = '追踪卡未刷新，请重新查询核对。';
+      scope.showReadError(cause);
+    }
+  } finally {
+    if (read.isCurrent()) cardLoading.value = false;
+  }
+}
+function refreshSetup(): void {
+  void personnelSelect.value?.refresh();
+  void refreshContext();
+  void refreshCard();
+}
+function choosePersonnel(): void {
+  personnelSelect.value?.focus();
+  personnelField.value?.scrollIntoView({ block: 'center' });
+}
+
+const codeAvailable = ref<boolean>();
+const availabilityLoading = ref(false);
+const availabilityFailed = ref(false);
+const availabilityReads = useLatestReadRequest(() => (availabilityLoading.value = false));
+const availabilityMessage = computed(() => {
+  if (availabilityLoading.value) return '正在核对占用情况…';
+  if (availabilityFailed.value) return '查重未完成，提交时会再次核对。';
+  if (codeAvailable.value === false) return '该刻码已占用。';
+  if (codeAvailable.value === true) return '当前未占用。';
+  return '';
+});
+const availabilityTone = computed(() => {
+  if (markCodeIssue.value || codeAvailable.value === false) return 'danger';
+  if (availabilityFailed.value) return 'warning';
+  if (codeAvailable.value) return 'success';
+  return 'info';
+});
+function retryCodeCheck(): void {
+  markInput.value?.focus();
+  void checkAvailability();
+}
+async function checkAvailability(): Promise<void> {
+  if (
+    !validCode.value ||
+    !active.value ||
+    !scope.isCurrent() ||
+    locked.value ||
+    !availabilityReads.isActive()
+  )
+    return;
+  const code = normalizedCode.value;
+  const read = availabilityReads.begin(
+    () => active.value && scope.isCurrent() && normalizedCode.value === code,
+  );
+  availabilityLoading.value = true;
+  availabilityFailed.value = false;
+  try {
+    const { data } = await checkProductionTrackingItemMarkAvailability(
+      { markCodes: [code] },
+      { signal: read.signal, skipErrorHandling: true },
+    );
+    if (!read.isCurrent()) return;
+    const result = data.items.find((item) => item.markCode === code);
+    if (result) codeAvailable.value = result.available;
+    else availabilityFailed.value = true;
+  } catch {
+    if (read.isCurrent()) availabilityFailed.value = true;
+  } finally {
+    if (read.isCurrent()) availabilityLoading.value = false;
+  }
+}
+watch([normalizedCode, active, locked], ([, isActive, isLocked], _previous, onCleanup) => {
+  availabilityReads.invalidate();
+  codeAvailable.value = undefined;
+  availabilityFailed.value = false;
+  if (!isActive || isLocked || !validCode.value) return;
+  const timer = window.setTimeout(() => void checkAvailability(), 250);
+  onCleanup(() => window.clearTimeout(timer));
+});
+
+let boundCode = '';
+async function bind(retrying = false): Promise<void> {
+  if (
+    !active.value ||
+    !scope.isCurrent() ||
+    cardLoading.value ||
+    (!retrying &&
+      (locked.value || !canBind.value || !validCode.value || codeAvailable.value === false))
+  )
+    return;
+  const id = taskId.value;
+  const person = personnelId.value;
+  const card = currentCard.value;
+  if (!id || !person || !card) return;
+  if (!retrying) boundCode = normalizedCode.value;
+  const payload = { personnelId: person, changes: [newTrackingMarkChange(card, boundCode)] };
+  const result = retrying
+    ? await mutation.retry()
+    : await mutation.submit((options) => saveProductionTrackingItemMarks(id, payload, options));
+  if (result) acceptBinding(boundCode, result.changedCount, card);
+}
+
+function acceptBinding(lastCode: string, count: number, card: TrackingCardItem): void {
+  markCode.value = nextTrackingItemMarkCode(lastCode);
+  markBaseline.value = markCode.value;
+  resultLabel.value = `${card.cardNo} 已绑定 ${count} 件。`;
+  const estimated =
+    currentCard.value?.id === card.id &&
+    currentCard.value.activeItemMarkCount + count >= currentCard.value.quantity;
+  if (estimated) {
+    reads.invalidate();
+    currentCard.value = undefined;
+    cardNo.value = '';
+    if (active.value) void nextTick(() => cardInput.value?.focus());
+  } else if (active.value) {
+    void nextTick(() => markInput.value?.focus());
+  }
+  lastTrackingChange.value = { taskId: card.taskId, cardId: card.id };
+}
+async function discardBinding(): Promise<void> {
+  if (await mutation.confirmDiscard(false)) {
+    mutation.reset();
+    void refreshCard();
+  }
+}
+async function refreshBinding(): Promise<void> {
+  if (await refreshCard()) mutation.reset();
+}
+
+function openBatch(): void {
+  if (
+    !canBind.value ||
+    locked.value ||
+    !currentCard.value ||
+    !personnelId.value ||
+    !validCode.value
+  )
+    return;
+  normalizeMarkCode();
+  batchTarget.value = {
+    card: currentCard.value,
+    start: normalizedCode.value,
+    personnelId: personnelId.value,
+  };
+  batchVisible.value = true;
+}
+function closeBatchPreview(): void {
+  batchVisible.value = false;
+  batchTarget.value = undefined;
+}
+function inspectBatchRecords(): void {
+  batchVisible.value = false;
+  workspace.value?.reload();
+}
+function batchSaved(code: string, count: number): void {
+  const card = batchTarget.value?.card;
+  closeBatchPreview();
+  if (card) acceptBinding(code, count, card);
+}
+function openDetail(id: string): void {
+  if (!bindingBusy.value && !batchVisible.value && !detailId.value && !printerSettings.value)
+    detailId.value = id;
+}
+function openQuantityAdjustment(): void {
+  if (!currentCard.value || !canAdjust.value) return;
+  void router.push({
+    name: 'production-tracking',
+    query: { taskId: currentCard.value.taskId, cardId: currentCard.value.id, action: 'adjust' },
+  });
+}
+
+let location = '';
+watch(
+  [active, () => route.name, () => route.params.panel, () => route.query, locked],
+  () => {
+    if (
+      !active.value ||
+      locked.value ||
+      route.name !== 'production-workbench' ||
+      route.params.panel !== 'code-binding'
+    )
+      return;
+    const id = route.query.taskId ?? route.query.batchId;
+    const code = route.query.cardNo;
+    const target = JSON.stringify([id, code]);
+    if (target === location) return;
+    location = target;
+    if (typeof id === 'string' && trackingIdPattern.test(id) && id !== taskId.value) {
+      void changeTask(id).then(() => {
+        if (taskId.value === id && typeof code === 'string') void lookupCard(code);
+      });
+    } else if (typeof code === 'string') {
+      void lookupCard(code);
+    }
+  },
+  { immediate: true },
+);
+let needsRefresh = false;
+watch(lastTrackingChange, (change) => {
+  if (
+    !change ||
+    change.taskId !== taskId.value ||
+    (change.cardId && change.cardId !== currentCard.value?.id)
+  )
+    return;
+  if (active.value) void refreshCard();
+  else needsRefresh = true;
+});
+watch(active, (value) => {
+  if (value && needsRefresh) {
+    needsRefresh = false;
+    void refreshCard();
+  } else if (!value && cardLoading.value && currentCard.value) needsRefresh = true;
+});
+useActivePageSerialScan(
+  () =>
+    active.value &&
+    scope.isCurrent() &&
+    Boolean(taskId.value) &&
+    !locked.value &&
+    !cardLoading.value &&
+    !composing.value &&
+    !manualCardDraft.value,
+  [taskId, personnelId],
+  (code) => lookupCard(code),
+);
+</script>
+
+<style scoped>
+.code-binding-panel {
+  display: grid;
+  gap: 16px;
+}
+.binding-section {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  container-type: inline-size;
+}
+.binding-section h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.setup-fields,
+.binding-fields {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.5fr) minmax(200px, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+}
+.binding-fields {
+  align-items: stretch;
+  row-gap: 0;
+}
+.binding-fields > .field {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 1 / span 2;
+}
+.binding-fields > .mark-code-field {
+  grid-row: 1 / span 3;
+}
+.binding-actions {
+  display: flex;
+  gap: 8px;
+  grid-row: 2;
+  align-self: start;
+}
+.binding-actions .el-button {
+  margin-left: 0;
+}
+.field {
+  min-width: 0;
+}
+.field > label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+}
+.field .el-select {
+  width: 100%;
+}
+.input-actions {
+  display: flex;
+  gap: 8px;
+}
+.input-actions .el-input {
+  min-width: 0;
+}
+.mark-code-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.mark-code-feedback .el-text:not(:empty) {
+  margin-top: 4px;
+}
+.task-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.pending-quantity {
+  color: var(--el-color-warning-dark-2);
+}
+.code-preview {
+  display: grid;
+  gap: 8px;
+}
+.code-preview > span,
+.binding-note {
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
+.code-preview > strong {
+  color: var(--el-text-color-primary);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.binding-note {
+  margin: 0;
+  line-height: 1.7;
+}
+.setup-fields > .el-button {
+  justify-self: start;
+}
+@container (max-width: 760px) {
+  .setup-fields,
+  .binding-fields {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .binding-fields > .field {
+    display: block;
+    grid-row: auto;
+  }
+  .binding-actions {
+    grid-row: auto;
+    flex-wrap: wrap;
+  }
+}
+</style>

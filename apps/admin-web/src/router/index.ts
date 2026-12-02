@@ -1,4 +1,9 @@
-import { taskPermissions, workOrderPermissions } from '@mes/contracts/production';
+import {
+  taskPermissions,
+  trackingPermissions,
+  workbenchPermissions,
+  workOrderPermissions,
+} from '@mes/contracts/production';
 import {
   createRouter,
   createWebHistory,
@@ -102,6 +107,26 @@ const pages: RouteRecordRaw[] = [
       title: '生产任务',
       keepAliveName: 'ProductionTasksPage',
       permission: taskPermissions.view,
+    },
+  },
+  {
+    path: 'production/workbench/:panel(operations|code-binding)?',
+    name: 'production-workbench',
+    component: () => import('../views/production/tracking/ProductionWorkbenchPage.vue'),
+    meta: {
+      title: '生产工作台',
+      keepAliveName: 'ProductionWorkbenchPage',
+      permission: workbenchPermissions.view,
+    },
+  },
+  {
+    path: 'production/tracking',
+    name: 'production-tracking',
+    component: () => import('../views/production/tracking/ProductionTrackingPage.vue'),
+    meta: {
+      title: '生产追踪卡管理',
+      keepAliveName: 'ProductionTrackingPage',
+      permission: trackingPermissions.view,
     },
   },
   {

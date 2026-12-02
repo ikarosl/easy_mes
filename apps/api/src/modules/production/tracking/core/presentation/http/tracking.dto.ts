@@ -1,0 +1,519 @@
+import {
+  taskStatuses,
+  trackingCardStatuses,
+  trackingResolutions,
+  workOrderMaxLength,
+  workOrderQuantityMax,
+  type TaskStatus,
+  type TrackingCardStatus,
+  type TrackingResolution,
+  type WorkOrderType,
+} from '@mes/contracts/production';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, OmitType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateBy,
+  ValidateIf,
+} from 'class-validator';
+import { isDatabaseId } from '../../../../../../common/persistence/database-id.js';
+import {
+  databaseId,
+  dateTime,
+  nullableDateTime,
+  nullableId,
+  nullableString,
+  PageDto,
+  trimString,
+  workOrderTypeEnum,
+  WorkOrderPageQueryDto,
+  WorkOrderReasonDto,
+  WorkOrderSearchQueryDto,
+  WorkOrderVersionDto,
+} from '../../../../presentation/http/work-order.dto.js';
+import type {
+  TrackingCardBulkCreationInput,
+  TrackingCardCreationInput,
+  TrackingCardScanInput,
+  TrackingCardVoidInput,
+} from '../../application/tracking.repository.js';
+import {
+  trackingCardNumberMaxLength,
+  trackingTaskScopes,
+  type CreateTrackingCardsResult,
+  type TrackingCard,
+  type TrackingCardDetail,
+  type TrackingPersonnelSnapshot,
+  type TrackingReport,
+  type TrackingReportedQuantity,
+  type TrackingScanResult,
+  type TrackingStep,
+  type TrackingTask,
+  type TrackingTaskScope,
+  type TrackingVisit,
+  type TrackingWorkbench,
+  type TrackingWorkbenchSummary,
+} from '../../domain/tracking.js';
+
+const quantityInput = { type: 'integer', minimum: 1, maximum: workOrderQuantityMax } as const;
+const nonnegativeInteger = { type: 'integer', minimum: 0 } as const;
+const trackingCardStatusEnum = { enum: [...trackingCardStatuses], enumName: 'TrackingCardStatus' };
+const trackingResolutionEnum = { enum: [...trackingResolutions], enumName: 'TrackingResolution' };
+
+export class TrackingCardParamDto {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  cardId!: string;
+}
+
+export class TrackingTaskParamDto {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  taskId!: string;
+}
+
+export class TrackingCardListQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({ maxLength: trackingCardNumberMaxLength })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(trackingCardNumberMaxLength)
+  keyword?: string;
+
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  taskId?: string;
+
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  stepId?: string;
+
+  @ApiPropertyOptional(trackingCardStatusEnum)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(trackingCardStatuses)
+  status?: TrackingCardStatus;
+
+  @ApiPropertyOptional(trackingResolutionEnum)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(trackingResolutions)
+  abnormalityResolution?: TrackingResolution;
+}
+
+export class TrackingTaskOptionsQueryDto extends WorkOrderSearchQueryDto {
+  @ApiPropertyOptional({
+    enum: [...trackingTaskScopes],
+    enumName: 'TrackingTaskScope',
+    default: 'all',
+    description: 'active 仅返回执行中的批量任务，包含没有所属工单的任务。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(trackingTaskScopes)
+  scope?: TrackingTaskScope;
+}
+
+export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  taskId?: string;
+
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  stepId?: string;
+
+  @ApiPropertyOptional({ ...databaseId, description: '该工序到站时登记的现场人员。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  personnelId?: string;
+}
+
+class TrackingPersonnelInputDto {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  personnelId!: string;
+}
+
+class TrackingCreationDto extends TrackingPersonnelInputDto {
+  @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.remark })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.remark)
+  remark?: string | null;
+}
+
+export class CreateProductionTrackingCardDto
+  extends TrackingCreationDto
+  implements TrackingCardCreationInput
+{
+  @ApiProperty(quantityInput)
+  @IsInt()
+  @Min(1)
+  @Max(workOrderQuantityMax)
+  quantity!: number;
+}
+
+export class CreateProductionTrackingCardsDto
+  extends TrackingCreationDto
+  implements TrackingCardBulkCreationInput
+{
+  @ApiProperty(quantityInput)
+  @IsInt()
+  @Min(1)
+  @Max(workOrderQuantityMax)
+  totalQuantity!: number;
+
+  @ApiProperty(quantityInput)
+  @IsInt()
+  @Min(1)
+  @Max(workOrderQuantityMax)
+  quantityPerCard!: number;
+}
+
+export class ScanProductionTrackingCardDto
+  extends TrackingPersonnelInputDto
+  implements TrackingCardScanInput
+{
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  taskId!: string;
+
+  @ApiProperty({ minLength: 1, maxLength: trackingCardNumberMaxLength, example: '2611198k1' })
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(trackingCardNumberMaxLength)
+  cardNo!: string;
+
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  stepId!: string;
+}
+
+export class VoidProductionTrackingCardDto
+  extends WorkOrderReasonDto
+  implements TrackingCardVoidInput {}
+
+class TrackingProductDto {
+  @ApiProperty(databaseId)
+  productId!: string;
+
+  @ApiProperty()
+  productCode!: string;
+
+  @ApiProperty()
+  productName!: string;
+}
+
+class TrackingPersonnelDto implements TrackingPersonnelSnapshot {
+  @ApiProperty(databaseId)
+  personnelId!: string;
+
+  @ApiProperty()
+  personnelCode!: string;
+
+  @ApiProperty()
+  personnelName!: string;
+}
+
+export class TrackingTaskDto extends TrackingProductDto implements TrackingTask {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty()
+  taskNo!: string;
+
+  @ApiProperty(workOrderTypeEnum)
+  taskType!: WorkOrderType;
+
+  @ApiProperty(nullableId)
+  workOrderId!: string | null;
+
+  @ApiProperty(nullableString)
+  workOrderNo!: string | null;
+
+  @ApiProperty()
+  unit!: string;
+
+  @ApiProperty({ enum: [...taskStatuses], enumName: 'TaskStatus' })
+  status!: TaskStatus;
+
+  @ApiProperty(quantityInput)
+  plannedQuantity!: number;
+}
+
+export class TrackingCardDto
+  extends IntersectionType(TrackingProductDto, TrackingPersonnelDto, WorkOrderVersionDto)
+  implements TrackingCard
+{
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty({ maxLength: trackingCardNumberMaxLength })
+  cardNo!: string;
+
+  @ApiProperty(databaseId)
+  taskId!: string;
+
+  @ApiProperty()
+  taskNo!: string;
+
+  @ApiProperty({ enum: [...taskStatuses], enumName: 'TaskStatus' })
+  taskStatus!: TaskStatus;
+
+  @ApiProperty(nullableId)
+  workOrderId!: string | null;
+
+  @ApiProperty(nullableString)
+  workOrderNo!: string | null;
+
+  @ApiProperty()
+  unit!: string;
+
+  @ApiProperty(nonnegativeInteger)
+  quantity!: number;
+
+  @ApiProperty(trackingCardStatusEnum)
+  status!: TrackingCardStatus;
+
+  @ApiProperty(nullableId)
+  currentStepId!: string | null;
+
+  @ApiProperty(nullableString)
+  currentStepName!: string | null;
+
+  @ApiProperty()
+  isAtLastStep!: boolean;
+
+  @ApiProperty(nonnegativeInteger)
+  abnormalityCount!: number;
+
+  @ApiProperty({ type: [String] })
+  abnormalityLabels!: string[];
+
+  @ApiProperty(nonnegativeInteger)
+  activeItemMarkCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  scrappedItemMarkCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  cancelledItemMarkCount!: number;
+
+  @ApiProperty(nullableString)
+  remark!: string | null;
+
+  @ApiProperty(databaseId)
+  createdBy!: string;
+
+  @ApiProperty(dateTime)
+  createdAt!: string;
+
+  @ApiProperty(nullableString)
+  voidReason!: string | null;
+
+  @ApiProperty(nullableDateTime)
+  voidedAt!: string | null;
+
+  @ApiProperty(nullableId)
+  voidedBy!: string | null;
+}
+
+export class TrackingVisitDto
+  extends IntersectionType(TrackingProductDto, TrackingPersonnelDto)
+  implements TrackingVisit
+{
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty(databaseId)
+  cardId!: string;
+
+  @ApiProperty()
+  cardNo!: string;
+
+  @ApiProperty(databaseId)
+  taskId!: string;
+
+  @ApiProperty()
+  taskNo!: string;
+
+  @ApiProperty(databaseId)
+  stepId!: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  stepOrder!: number;
+
+  @ApiProperty()
+  stepCode!: string;
+
+  @ApiProperty()
+  stepName!: string;
+
+  @ApiProperty(dateTime)
+  arrivedAt!: string;
+
+  @ApiProperty(databaseId)
+  arrivedBy!: string;
+
+  @ApiProperty(nullableDateTime)
+  completedAt!: string | null;
+
+  @ApiProperty(nullableId)
+  completedBy!: string | null;
+
+  @ApiProperty({ ...quantityInput, nullable: true })
+  reportedQuantity!: number | null;
+
+  @ApiProperty({
+    ...nullableString,
+    description: '交接完成时保存的数量单位。已到站但未报工时为空。',
+  })
+  unit!: string | null;
+}
+
+export class TrackingReportDto
+  extends OmitType(TrackingVisitDto, ['completedAt', 'completedBy', 'reportedQuantity', 'unit'])
+  implements TrackingReport
+{
+  @ApiProperty(dateTime)
+  completedAt!: string;
+
+  @ApiProperty(databaseId)
+  completedBy!: string;
+
+  @ApiProperty(quantityInput)
+  reportedQuantity!: number;
+
+  @ApiProperty({ description: '交接完成时保存的数量单位。' })
+  unit!: string;
+}
+
+export class TrackingCardDetailDto extends TrackingCardDto implements TrackingCardDetail {
+  @ApiProperty({ type: [TrackingVisitDto] })
+  visits!: TrackingVisitDto[];
+}
+
+export class TrackingCardPageDto extends PageDto {
+  @ApiProperty({ type: [TrackingCardDto] })
+  items!: TrackingCardDto[];
+}
+
+export class TrackingTaskPageDto extends PageDto {
+  @ApiProperty({ type: [TrackingTaskDto] })
+  items!: TrackingTaskDto[];
+}
+
+export class TrackingReportPageDto extends PageDto {
+  @ApiProperty({ type: [TrackingReportDto] })
+  items!: TrackingReportDto[];
+}
+
+export class TrackingReportedQuantityDto implements TrackingReportedQuantity {
+  @ApiProperty()
+  unit!: string;
+
+  @ApiProperty(nonnegativeInteger)
+  quantity!: number;
+}
+
+export class TrackingStepDto implements TrackingStep {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  stepOrder!: number;
+
+  @ApiProperty()
+  stepCode!: string;
+
+  @ApiProperty()
+  stepName!: string;
+
+  @ApiProperty(nullableId)
+  defaultSopFileId!: string | null;
+
+  @ApiProperty(nullableString)
+  defaultSopName!: string | null;
+
+  @ApiProperty(nullableId)
+  overrideSopFileId!: string | null;
+
+  @ApiProperty(nullableString)
+  overrideSopName!: string | null;
+
+  @ApiProperty(nonnegativeInteger)
+  currentCardCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  completedCardCount!: number;
+
+  @ApiProperty({ ...nonnegativeInteger, description: '单位与任务当前单位一致的报工量。' })
+  reportedQuantity!: number;
+
+  @ApiProperty({ type: [TrackingReportedQuantityDto], description: '按报工发生时的单位汇总。' })
+  reportedQuantities!: TrackingReportedQuantityDto[];
+}
+
+export class TrackingWorkbenchSummaryDto implements TrackingWorkbenchSummary {
+  @ApiProperty(nonnegativeInteger)
+  totalCardCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  unusedCardCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  inProgressCardCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  completedCardCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  scrappedCardCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  voidedCardCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  abnormalityCount!: number;
+
+  @ApiProperty({ ...nonnegativeInteger, description: '已确认产出量。当前阶段返回 0。' })
+  availableQuantity!: number;
+}
+
+export class TrackingWorkbenchDto implements TrackingWorkbench {
+  @ApiProperty({ type: TrackingTaskDto })
+  task!: TrackingTaskDto;
+
+  @ApiProperty({ type: [TrackingStepDto] })
+  steps!: TrackingStepDto[];
+
+  @ApiProperty({ type: TrackingWorkbenchSummaryDto })
+  summary!: TrackingWorkbenchSummaryDto;
+}
+
+export class TrackingScanResultDto implements TrackingScanResult {
+  @ApiProperty({ type: TrackingCardDetailDto })
+  card!: TrackingCardDetailDto;
+
+  @ApiProperty()
+  duplicate!: boolean;
+
+  @ApiProperty(nullableId)
+  completedVisitId!: string | null;
+}
+
+export class TrackingCardsCreatedDto implements CreateTrackingCardsResult {
+  @ApiProperty({ type: [TrackingCardDetailDto] })
+  cards!: TrackingCardDetailDto[];
+}

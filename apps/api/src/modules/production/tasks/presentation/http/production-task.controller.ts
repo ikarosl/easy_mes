@@ -1,4 +1,4 @@
-import { taskPermissions } from '@mes/contracts/production';
+import { taskPermissions, workbenchPermissions } from '@mes/contracts/production';
 import {
   applyDecorators,
   Body,
@@ -175,7 +175,7 @@ export class ProductionTaskController {
   }
 
   @Get(':id/steps/:stepId/sop')
-  @RequirePermission(taskPermissions.view)
+  @RequirePermission([taskPermissions.view, workbenchPermissions.view])
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiOperation({ operationId: 'downloadProductionTaskStepSop', summary: '下载任务工序的 SOP' })
   @ApiOkResponse({ content: attachmentBinaryContent })

@@ -2732,6 +2732,883 @@ export interface FinishProductionTaskDto {
   mode: ProductionTaskFinishMode;
 }
 
+export type TrackingCardStatus = (typeof TrackingCardStatus)[keyof typeof TrackingCardStatus];
+
+export const TrackingCardStatus = {
+  unused: 'unused',
+  in_progress: 'in_progress',
+  completed: 'completed',
+  scrapped: 'scrapped',
+  voided: 'voided',
+} as const;
+
+export type TrackingResolution = (typeof TrackingResolution)[keyof typeof TrackingResolution];
+
+export const TrackingResolution = {
+  repair: 'repair',
+  scrap: 'scrap',
+} as const;
+
+export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
+
+export const TaskStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface TrackingCardDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @maxLength 150 */
+  cardNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  taskStatus: TaskStatus;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  unit: string;
+  /** @minimum 0 */
+  quantity: number;
+  status: TrackingCardStatus;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  currentStepId: string | null;
+  /** @nullable */
+  currentStepName: string | null;
+  isAtLastStep: boolean;
+  /** @minimum 0 */
+  abnormalityCount: number;
+  abnormalityLabels: string[];
+  /** @minimum 0 */
+  activeItemMarkCount: number;
+  /** @minimum 0 */
+  scrappedItemMarkCount: number;
+  /** @minimum 0 */
+  cancelledItemMarkCount: number;
+  /** @nullable */
+  remark: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @nullable */
+  voidReason: string | null;
+  /** @nullable */
+  voidedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  voidedBy: string | null;
+}
+
+export interface TrackingCardPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingCardDto[];
+}
+
+export interface TrackingVisitDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  cardNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId: string;
+  /** @minimum 1 */
+  stepOrder: number;
+  stepCode: string;
+  stepName: string;
+  arrivedAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  arrivedBy: string;
+  /** @nullable */
+  completedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  completedBy: string | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   * @nullable
+   */
+  reportedQuantity: number | null;
+  /**
+   * 交接完成时保存的数量单位。已到站但未报工时为空。
+   * @nullable
+   */
+  unit: string | null;
+}
+
+export interface TrackingCardDetailDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @maxLength 150 */
+  cardNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  taskStatus: TaskStatus;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  unit: string;
+  /** @minimum 0 */
+  quantity: number;
+  status: TrackingCardStatus;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  currentStepId: string | null;
+  /** @nullable */
+  currentStepName: string | null;
+  isAtLastStep: boolean;
+  /** @minimum 0 */
+  abnormalityCount: number;
+  abnormalityLabels: string[];
+  /** @minimum 0 */
+  activeItemMarkCount: number;
+  /** @minimum 0 */
+  scrappedItemMarkCount: number;
+  /** @minimum 0 */
+  cancelledItemMarkCount: number;
+  /** @nullable */
+  remark: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @nullable */
+  voidReason: string | null;
+  /** @nullable */
+  voidedAt: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  voidedBy: string | null;
+  visits: TrackingVisitDto[];
+}
+
+export type TrackingTaskScope = (typeof TrackingTaskScope)[keyof typeof TrackingTaskScope];
+
+export const TrackingTaskScope = {
+  all: 'all',
+  active: 'active',
+} as const;
+
+export interface TrackingTaskDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  taskNo: string;
+  taskType: WorkOrderType;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  unit: string;
+  status: TaskStatus;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+}
+
+export interface TrackingTaskPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingTaskDto[];
+}
+
+export interface TrackingReportedQuantityDto {
+  unit: string;
+  /** @minimum 0 */
+  quantity: number;
+}
+
+export interface TrackingStepDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @minimum 1 */
+  stepOrder: number;
+  stepCode: string;
+  stepName: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  defaultSopFileId: string | null;
+  /** @nullable */
+  defaultSopName: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  overrideSopFileId: string | null;
+  /** @nullable */
+  overrideSopName: string | null;
+  /** @minimum 0 */
+  currentCardCount: number;
+  /** @minimum 0 */
+  completedCardCount: number;
+  /**
+   * 单位与任务当前单位一致的报工量。
+   * @minimum 0
+   */
+  reportedQuantity: number;
+  /** 按报工发生时的单位汇总。 */
+  reportedQuantities: TrackingReportedQuantityDto[];
+}
+
+export interface TrackingWorkbenchSummaryDto {
+  /** @minimum 0 */
+  totalCardCount: number;
+  /** @minimum 0 */
+  unusedCardCount: number;
+  /** @minimum 0 */
+  inProgressCardCount: number;
+  /** @minimum 0 */
+  completedCardCount: number;
+  /** @minimum 0 */
+  scrappedCardCount: number;
+  /** @minimum 0 */
+  voidedCardCount: number;
+  /** @minimum 0 */
+  abnormalityCount: number;
+  /**
+   * 已确认产出量。当前阶段返回 0。
+   * @minimum 0
+   */
+  availableQuantity: number;
+}
+
+export interface TrackingWorkbenchDto {
+  task: TrackingTaskDto;
+  steps: TrackingStepDto[];
+  summary: TrackingWorkbenchSummaryDto;
+}
+
+export interface TrackingReportDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  cardNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId: string;
+  /** @minimum 1 */
+  stepOrder: number;
+  stepCode: string;
+  stepName: string;
+  arrivedAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  arrivedBy: string;
+  completedAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  completedBy: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  reportedQuantity: number;
+  /** 交接完成时保存的数量单位。 */
+  unit: string;
+}
+
+export interface TrackingReportPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingReportDto[];
+}
+
+export interface CreateProductionTrackingCardDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+export interface CreateProductionTrackingCardsDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  totalQuantity: number;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerCard: number;
+}
+
+export interface TrackingCardsCreatedDto {
+  cards: TrackingCardDetailDto[];
+}
+
+export interface ScanProductionTrackingCardDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /**
+   * @minLength 1
+   * @maxLength 150
+   */
+  cardNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId: string;
+}
+
+export interface TrackingScanResultDto {
+  card: TrackingCardDetailDto;
+  duplicate: boolean;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  completedVisitId: string | null;
+}
+
+export interface VoidProductionTrackingCardDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+}
+
+export type TrackingItemMarkFilter =
+  (typeof TrackingItemMarkFilter)[keyof typeof TrackingItemMarkFilter];
+
+export const TrackingItemMarkFilter = {
+  active: 'active',
+  scrapped: 'scrapped',
+  cancelled: 'cancelled',
+  occupied: 'occupied',
+} as const;
+
+export type TrackingItemMarkStatus =
+  (typeof TrackingItemMarkStatus)[keyof typeof TrackingItemMarkStatus];
+
+export const TrackingItemMarkStatus = {
+  active: 'active',
+  scrapped: 'scrapped',
+  cancelled: 'cancelled',
+} as const;
+
+export interface TrackingItemMarkDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  cardNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  cardVersion: number;
+  /**
+   * @maxLength 32
+   * @pattern ^[0-9]{1,32}$
+   */
+  markCode: string;
+  status: TrackingItemMarkStatus;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  canClear: boolean;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  scrapAbnormalityId: string | null;
+  /** @nullable */
+  unbindReason: string | null;
+}
+
+export interface TrackingItemMarkPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingItemMarkDto[];
+}
+
+export interface TrackingItemMarkAvailabilityInputDto {
+  /**
+   * @minItems 1
+   * @maxItems 200
+   * @items.maxLength 32
+   * @items.pattern ^[1-9][0-9]{0,31}$
+   */
+  markCodes: string[];
+}
+
+export interface TrackingItemMarkAvailabilityDto {
+  /**
+   * @maxLength 32
+   * @pattern ^[1-9][0-9]{0,31}$
+   */
+  markCode: string;
+  available: boolean;
+}
+
+export interface TrackingItemMarkAvailabilityResultDto {
+  items: TrackingItemMarkAvailabilityDto[];
+}
+
+export type TrackingItemMarkHistoryAction =
+  (typeof TrackingItemMarkHistoryAction)[keyof typeof TrackingItemMarkHistoryAction];
+
+export const TrackingItemMarkHistoryAction = {
+  bind: 'bind',
+  correct: 'correct',
+  cancel: 'cancel',
+} as const;
+
+export interface TrackingItemMarkHistoryDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  action: TrackingItemMarkHistoryAction;
+  /**
+   * @maxLength 32
+   * @nullable
+   * @pattern ^[0-9]{1,32}$
+   */
+  previousMarkCode: string | null;
+  /**
+   * @maxLength 32
+   * @nullable
+   * @pattern ^[0-9]{1,32}$
+   */
+  markCode: string | null;
+  /** @nullable */
+  reason: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface TrackingItemMarkHistoryPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingItemMarkHistoryDto[];
+}
+
+export interface TrackingItemMarkChangeDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  cardVersion: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  markId: string | null;
+  /**
+   * @maxLength 32
+   * @nullable
+   * @pattern ^[0-9]{1,32}$
+   */
+  previousMarkCode: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @nullable
+   */
+  version: number | null;
+  /**
+   * @maxLength 32
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,31}$
+   */
+  markCode: string | null;
+}
+
+export interface SaveTrackingItemMarksDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  /**
+   * 改号或解绑时必填。
+   * @maxLength 5000
+   */
+  reason?: string;
+  /**
+   * @minItems 1
+   * @maxItems 99999999
+   */
+  changes: TrackingItemMarkChangeDto[];
+}
+
+export interface SaveTrackingItemMarksResultDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  changedCount: number;
+}
+
+export interface TrackingLabelPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: string[];
+}
+
+export interface TrackingScrappedItemMarkDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  itemMarkId: string;
+  /**
+   * @maxLength 32
+   * @pattern ^[0-9]{1,32}$
+   */
+  markCode: string;
+}
+
+export interface TrackingAbnormalityDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  taskStepId: string | null;
+  /** @nullable */
+  taskStepName: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  relatedTaskStepId: string | null;
+  /** @nullable */
+  relatedTaskStepName: string | null;
+  resolution: TrackingResolution;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  labels: string[];
+  scrappedItemMarks: TrackingScrappedItemMarkDto[];
+}
+
+export interface TrackingAbnormalityPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingAbnormalityDto[];
+}
+
+export interface CreateTrackingAbnormalityDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  /**
+   * 本卡已到站的工序，留空表示无关联。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  relatedTaskStepId?: string | null;
+  resolution: TrackingResolution;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @minItems 1
+   * @maxItems 20
+   * @items.minLength 1
+   * @items.maxLength 5000
+   */
+  labels: string[];
+  /**
+   * @maxItems 99999999
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  scrappedItemMarkIds?: string[];
+}
+
+export interface TrackingCardEventResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  cardVersion: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  currentQuantity: number;
+}
+
+export type TrackingQuantityChangeScenario =
+  (typeof TrackingQuantityChangeScenario)[keyof typeof TrackingQuantityChangeScenario];
+
+export const TrackingQuantityChangeScenario = {
+  quantity_adjustment: 'quantity_adjustment',
+  scrap: 'scrap',
+} as const;
+
+export interface TrackingQuantityChangeDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  abnormalityId: string | null;
+  scenario: TrackingQuantityChangeScenario;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  previousQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  quantity: number;
+  /** @nullable */
+  reason: string | null;
+}
+
+export interface TrackingQuantityChangePageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingQuantityChangeDto[];
+}
+
+export interface AdjustTrackingQuantityDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+}
+
 export type ListIdentityUsersParams = {
   /**
    * @minimum 1
@@ -3184,6 +4061,147 @@ export type ListProductionTaskHistoryParams = {
 };
 
 export type ListProductionTaskOutputsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListProductionTrackingCardsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 150 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId?: string;
+  status?: TrackingCardStatus;
+  abnormalityResolution?: TrackingResolution;
+};
+
+export type ListProductionTrackingTaskOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** active 仅返回执行中的批量任务，包含没有所属工单的任务。 */
+  scope?: TrackingTaskScope;
+};
+
+export type ListProductionTrackingReportsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId?: string;
+  /**
+   * 该工序到站时登记的现场人员。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  personnelId?: string;
+};
+
+export type ListProductionTrackingItemMarksParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId?: string;
+  /** @maxLength 150 */
+  cardNo?: string;
+  /** @maxLength 160 */
+  keyword?: string;
+  status?: TrackingItemMarkFilter;
+};
+
+export type ListProductionTrackingItemMarkHistoryParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListProductionTrackingAbnormalityLabelsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * 省略时查询一般异常标签。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  taskStepId?: string;
+  /** @maxLength 5000 */
+  keyword?: string;
+};
+
+export type ListProductionTrackingAbnormalitiesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListProductionTrackingQuantityChangesParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991

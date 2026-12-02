@@ -47,6 +47,20 @@ const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
   ['0014_process_routes', ['process_routes', 'process_route_steps']],
   ['0015_production_tasks', ['production_task', 'production_task_step']],
   ['0016_identity_personnel', ['identity_personnel']],
+  [
+    '0017_production_tracking',
+    [
+      'production_tracking_card',
+      'production_tracking_card_sequence',
+      'production_tracking_visit',
+      'production_tracking_item_mark',
+      'production_tracking_abnormality',
+      'production_tracking_abnormality_label',
+      'production_tracking_abnormality_label_assignment',
+      'production_tracking_scrap_item_mark',
+      'production_tracking_quantity_change',
+    ],
+  ],
 ]);
 
 const migrationsKeepingInitialTables = new Set([

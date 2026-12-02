@@ -51,6 +51,12 @@
             @click="$emit('outputs', task)"
             >产出与成品入库</el-button
           >
+          <el-button
+            v-if="canViewTracking && task.taskType === 'mass_production' && task.status !== 'draft'"
+            :disabled="loading || failed"
+            @click="$emit('open-tracking', task.id)"
+            >追踪卡与报工历史</el-button
+          >
         </div>
       </div>
 
@@ -285,6 +291,7 @@ const props = defineProps<{
   canUpdate: boolean;
   canTransition: boolean;
   canViewWorkOrder: boolean;
+  canViewTracking: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -293,6 +300,7 @@ const emit = defineEmits<{
   command: [task: ProductionTask, command: TaskCommand];
   outputs: [task: ProductionTask];
   'open-work-order': [id: string];
+  'open-tracking': [id: string];
 }>();
 
 function primaryLabel(task: ProductionTask): string {

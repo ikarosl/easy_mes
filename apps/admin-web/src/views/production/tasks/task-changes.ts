@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue';
 
 interface TaskChange {
+  taskId: string;
   workOrderId: string | null;
   previousWorkOrderId?: string | null;
 }
@@ -8,10 +9,9 @@ interface TaskChange {
 export const lastTaskChange = shallowRef<TaskChange>();
 
 export function publishTaskChange(
+  taskId: string,
   workOrderId: string | null,
   previousWorkOrderId?: string | null,
 ): void {
-  if (workOrderId || previousWorkOrderId) {
-    lastTaskChange.value = { workOrderId, previousWorkOrderId };
-  }
+  lastTaskChange.value = { taskId, workOrderId, previousWorkOrderId };
 }

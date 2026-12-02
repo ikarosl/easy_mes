@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TrackingModule } from './tracking/tracking.module.js';
 import { IdentityModule } from '../identity/public.js';
 import { ProductModule } from '../product/public.js';
 import { WorkOrderRepository } from './application/ports/work-order.repository.js';
@@ -9,7 +10,13 @@ import { ProductionHistoryModule } from './production-history.module.js';
 import { ProductionTaskModule } from './tasks/production-task.module.js';
 
 @Module({
-  imports: [IdentityModule, ProductModule, ProductionHistoryModule, ProductionTaskModule],
+  imports: [
+    IdentityModule,
+    ProductModule,
+    ProductionHistoryModule,
+    ProductionTaskModule,
+    TrackingModule,
+  ],
   controllers: [WorkOrderController],
   providers: [
     WorkOrderService,

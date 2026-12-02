@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ProductionTrackingRouteSteps } from './routes/infrastructure/production-tracking-route-steps.js';
 import { AttachmentModule } from '../attachment/public.js';
 import {
   ProductCategoryRepository,
@@ -19,9 +20,10 @@ import { ProcessRouteModule } from './routes/process-route.module.js';
   controllers: [ProductCategoryController, ProductController, TechnicalFileController],
   providers: [
     ProductService,
+    ProductionTrackingRouteSteps,
     { provide: ProductCategoryRepository, useClass: MysqlProductCategoryRepository },
     { provide: ProductRepository, useClass: MysqlProductRepository },
   ],
-  exports: [ProductService, ProcessRouteModule],
+  exports: [ProductService, ProcessRouteModule, ProductionTrackingRouteSteps],
 })
 export class ProductModule {}

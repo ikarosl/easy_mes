@@ -1,0 +1,362 @@
+<template>
+  <RouteDialog
+    :model-value="visible"
+    title="追踪卡详情"
+    width="min(1000px, 75vw)"
+    :before-close="requestClose"
+  >
+    <el-alert
+      v-if="error"
+      :title="error"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+    <el-skeleton
+      v-if="loading && !card"
+      :rows="6"
+      animated
+    />
+    <div
+      v-else-if="card"
+      v-loading="loading"
+      class="card-evidence"
+    >
+      <div class="evidence-heading">
+        <div class="identity">
+          <strong class="card-number">{{ card.cardNo }}</strong>
+          <p class="identity-subtitle">
+            {{ card.productCode }} · {{ card.productName }} · 任务 {{ card.taskNo }} · 当前剩余
+            <strong>{{ trackingQuantity(card.quantity, card.unit) }}</strong>
+          </p>
+        </div>
+        <div class="status-tags">
+          <el-tag :type="trackingCardStatus(card).type">{{
+            trackingCardStatus(card).label
+          }}</el-tag>
+          <el-tag
+            type="info"
+            effect="plain"
+            >{{ card.currentStepName || '尚未到站' }}</el-tag
+          >
+          <el-tag
+            v-if="card.abnormalityCount"
+            type="warning"
+            effect="plain"
+            >异常 {{ card.abnormalityCount }} 条</el-tag
+          >
+        </div>
+      </div>
+      <el-alert
+        v-if="card.status === 'voided'"
+        :title="`作废原因 ${card.voidReason || '—'}`"
+        type="info"
+        :closable="false"
+        show-icon
+      />
+      <el-alert
+        v-else-if="card.status === 'scrapped'"
+        title="本盘已整盘报废，可查看下方异常与报废实物码。"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <el-descriptions
+        :column="2"
+        border
+      >
+        <el-descriptions-item label="实际可用产出"
+          ><strong>{{
+            card.status === 'scrapped' ? '整盘报废' : '—'
+          }}</strong></el-descriptions-item
+        >
+        <el-descriptions-item label="工单">{{ card.workOrderNo || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="建卡登记人">{{
+          [card.personnelName, card.personnelCode].filter(Boolean).join(' / ') || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item label="建卡时间">{{
+          trackingTime(card.createdAt)
+        }}</el-descriptions-item>
+        <el-descriptions-item
+          v-if="card.voidedAt"
+          label="作废时间"
+          :span="2"
+          >{{ trackingTime(card.voidedAt) }}</el-descriptions-item
+        >
+        <el-descriptions-item
+          v-if="card.remark"
+          label="备注"
+          :span="2"
+          ><span class="description">{{ card.remark }}</span></el-descriptions-item
+        >
+      </el-descriptions>
+      <el-space
+        v-if="canManage || (canOperate && card.isAtLastStep && card.status === 'in_progress')"
+        wrap
+      >
+        <el-button
+          v-if="canOperate && card.isAtLastStep && card.status === 'in_progress'"
+          type="primary"
+          disabled
+          title="本盘停在末站，接入终检产出后可确认。"
+          >终检确认产出</el-button
+        >
+        <el-button
+          v-if="canManage"
+          :disabled="!ready"
+          @click="action = 'adjust'"
+          >调整盘量</el-button
+        >
+        <el-button
+          v-if="canManage"
+          :disabled="!ready"
+          type="danger"
+          plain
+          @click="action = 'void'"
+          >作废追踪卡</el-button
+        >
+      </el-space>
+      <TrackingCardRecords
+        ref="records"
+        :card="card"
+        :scope="scope"
+        :visible="visible"
+        :steps="steps"
+        :can-report="canOperate"
+        :actions-disabled="!ready"
+        @report="action = 'abnormality'"
+      />
+    </div>
+    <template #footer>
+      <el-button
+        :disabled="Boolean(action || labelsOpen)"
+        @click="requestClose"
+        >关闭</el-button
+      >
+      <el-button
+        :disabled="!card || Boolean(action || labelsOpen)"
+        @click="labelsOpen = true"
+        >条码 / 打印</el-button
+      >
+      <el-button
+        :disabled="Boolean(action || labelsOpen)"
+        :loading="loading"
+        @click="refresh"
+        >刷新详情</el-button
+      >
+    </template>
+  </RouteDialog>
+  <TrackingCardActionDialog
+    v-if="action && card"
+    :action="action"
+    :card="card"
+    :scope="scope"
+    :visible="visible"
+    :route-name="routeName"
+    @close="action = undefined"
+    @saved="actionSaved"
+  />
+  <TrackingLabelDialog
+    v-if="labelsOpen && card"
+    :visible="visible"
+    :card="card"
+    :route-name="routeName"
+    @update:visible="labelsOpen = $event"
+    @settings="$emit('settings')"
+  />
+</template>
+
+<script setup lang="ts">
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { getProductionTrackingCard } from '../../../api/generated/production-tracking';
+import RouteDialog from '../../../components/RouteDialog.vue';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import TrackingCardActionDialog from './TrackingCardActionDialog.vue';
+import TrackingCardRecords from './TrackingCardRecords.vue';
+import TrackingLabelDialog from './TrackingLabelDialog.vue';
+import {
+  canUseTrackingCard,
+  trackingCardStatus,
+  trackingQuantity,
+  trackingTime,
+  type TrackingCardAction,
+} from './tracking-presentation';
+import {
+  lastTrackingChange,
+  type TrackingCard,
+  type TrackingWorkbench,
+  type useTrackingPageScope,
+} from './tracking-requests';
+import { useTrackingWorkbench } from './use-tracking-workbench';
+
+const props = defineProps<{
+  cardId: string;
+  visible: boolean;
+  scope: ReturnType<typeof useTrackingPageScope>['scope'];
+  routeName: 'production-tracking' | 'production-workbench';
+  workbench?: TrackingWorkbench | null;
+  canManage?: boolean;
+  canOperate?: boolean;
+  initialAction?: TrackingCardAction;
+}>();
+const emit = defineEmits<{ close: []; settings: [] }>();
+const card = shallowRef<TrackingCard>();
+const loading = ref(false);
+const error = ref('');
+const action = ref<TrackingCardAction>();
+const labelsOpen = ref(false);
+const records = useTemplateRef<{ refresh: () => void }>('records');
+let needsRefresh = false;
+const reads = useLatestReadRequest(() => {
+  if (loading.value) needsRefresh = true;
+  loading.value = false;
+});
+let initialAction = props.initialAction;
+
+const selectedTaskId = computed(() =>
+  card.value && props.workbench?.task.id !== card.value.taskId ? card.value.taskId : null,
+);
+const {
+  context: ownContext,
+  loading: contextLoading,
+  error: contextError,
+  refresh: refreshContext,
+} = useTrackingWorkbench(selectedTaskId, props.scope);
+const context = computed(() =>
+  props.workbench?.task.id === card.value?.taskId ? props.workbench : ownContext.value,
+);
+const steps = computed(() => context.value?.steps ?? []);
+const ready = computed(() =>
+  Boolean(
+    card.value &&
+    !loading.value &&
+    !error.value &&
+    !contextLoading.value &&
+    !contextError.value &&
+    context.value?.task.status === 'doing' &&
+    canUseTrackingCard(card.value),
+  ),
+);
+
+async function loadCard(): Promise<void> {
+  if (!props.scope.isCurrent()) return;
+  if (!props.visible || !reads.isActive()) {
+    needsRefresh = true;
+    return;
+  }
+  const id = props.cardId;
+  const read = reads.begin(() => props.scope.isCurrent() && props.visible && props.cardId === id);
+  loading.value = true;
+  error.value = '';
+  needsRefresh = false;
+  try {
+    const { data } = await getProductionTrackingCard(id, {
+      signal: read.signal,
+      skipErrorHandling: true,
+    });
+    if (read.isCurrent()) {
+      const sameVersion = card.value?.version === data.version;
+      card.value = data;
+      if (sameVersion) records.value?.refresh();
+    }
+  } catch (cause) {
+    if (!read.isCurrent()) return;
+    error.value = '追踪卡详情未加载，请刷新重试。';
+    props.scope.showReadError(cause);
+  } finally {
+    if (read.isCurrent()) loading.value = false;
+  }
+}
+
+function refresh(): void {
+  void loadCard();
+  void refreshContext();
+}
+function requestClose(): void {
+  if (!action.value && !labelsOpen.value) emit('close');
+}
+function actionSaved(): void {
+  action.value = undefined;
+}
+
+watch(ready, (allowed) => {
+  if (!allowed || !initialAction) return;
+  if (initialAction === 'abnormality' ? props.canOperate : props.canManage)
+    action.value = initialAction;
+  initialAction = undefined;
+});
+watch(lastTrackingChange, (change) => {
+  if (change?.cardId === props.cardId || (!change?.cardId && change?.taskId === card.value?.taskId))
+    void loadCard();
+});
+watch(
+  () => props.visible,
+  (visible) => {
+    if (visible) {
+      if (needsRefresh || (!card.value && !loading.value && !error.value)) void loadCard();
+    } else {
+      if (loading.value) needsRefresh = true;
+      reads.invalidate();
+    }
+  },
+  { immediate: true },
+);
+</script>
+
+<style scoped>
+.card-evidence {
+  display: grid;
+  gap: 16px;
+  min-height: 120px;
+}
+.evidence-heading,
+.status-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.evidence-heading {
+  justify-content: space-between;
+}
+.evidence-heading {
+  align-items: flex-start;
+}
+.identity {
+  flex: 1 1 440px;
+  min-width: 0;
+}
+.card-number {
+  color: var(--el-text-color-primary);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.identity-subtitle {
+  margin: 8px 0 0;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.identity-subtitle strong {
+  color: var(--el-text-color-primary);
+}
+.status-tags {
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.status-tags :deep(.el-tag) {
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  line-height: 1.6;
+}
+.description {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+</style>

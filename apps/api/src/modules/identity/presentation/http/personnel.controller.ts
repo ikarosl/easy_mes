@@ -7,6 +7,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { personnelPermissions } from '@mes/contracts/personnel';
+import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
 import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
 import { TrackingPersonnelDirectory } from '../../application/tracking-personnel-directory.js';
 import { IdentityUserIdParamDto } from './auth.dto.js';
@@ -33,7 +34,13 @@ export class PersonnelController {
     return this.personnel.list(query);
   }
   @Get('options')
-  @RequirePermission(personnelPermissions.view)
+  @RequirePermission([
+    personnelPermissions.view,
+    trackingPermissions.view,
+    workbenchPermissions.view,
+    trackingPermissions.manage,
+    workbenchPermissions.operate,
+  ])
   @ApiOperation({
     operationId: 'listTrackingPersonnelOptions',
     summary: '按编号或姓名选择启用的现场人员',

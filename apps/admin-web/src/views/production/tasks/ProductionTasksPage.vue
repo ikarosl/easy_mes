@@ -273,12 +273,14 @@
       :can-update="canUpdate"
       :can-transition="canTransition"
       :can-view-work-order="canViewWorkOrder"
+      :can-view-tracking="canViewTracking"
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
       @edit="openEditor"
       @command="openCommand"
       @outputs="openOutput"
       @open-work-order="openWorkOrder"
+      @open-tracking="openTracking"
     />
     <TaskFormDialog
       v-if="mutation?.type === 'form'"
@@ -316,6 +318,7 @@ import {
   taskFinishModeLabels,
   taskPermissions,
   taskTypeLabels,
+  trackingPermissions,
   workOrderMaxLength,
   workOrderPermissions,
   workOrderTypes,
@@ -383,6 +386,7 @@ const canCreate = computed(() => auth.hasPermission(taskPermissions.create));
 const canUpdate = computed(() => auth.hasPermission(taskPermissions.update));
 const canTransition = computed(() => auth.hasPermission(taskPermissions.transition));
 const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));
+const canViewTracking = computed(() => auth.hasPermission(trackingPermissions.view));
 
 const {
   query,
@@ -484,6 +488,10 @@ function openWorkOrder(id: string): void {
     void router.push({ name: 'production-orders', query: { workOrderId: id } });
 }
 
+function openTracking(taskId: string): void {
+  if (canViewTracking.value) void router.push({ name: 'production-tracking', query: { taskId } });
+}
+
 function openOutput(task: ProductionTaskItem): void {
   if (mutation.value || outputTask.value) return;
   actionReads.invalidate();
@@ -545,7 +553,7 @@ function onTaskSaved(task: ProductionTask, previousWorkOrderId?: string | null):
   }
   mutation.value = undefined;
   refreshListAfterChange();
-  publishTaskChange(task.workOrderId, previousWorkOrderId);
+  publishTaskChange(task.id, task.workOrderId, previousWorkOrderId);
 }
 
 function refreshListAfterChange(): void {

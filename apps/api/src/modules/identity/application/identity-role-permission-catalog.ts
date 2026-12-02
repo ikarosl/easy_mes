@@ -1,4 +1,5 @@
 import { personnelPermissions } from '@mes/contracts/personnel';
+import { workbenchPermissions, trackingPermissions } from '@mes/contracts/production';
 import { attachmentPermissions } from '../../attachment/public-permissions.js';
 import { supplierPermissions } from '../../procurement/public.js';
 import {
@@ -29,6 +30,30 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     group: '现场人员',
     name: '维护现场人员',
     code: personnelPermissions.manage,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '追踪卡管理',
+    name: '查看追踪卡和报工',
+    code: trackingPermissions.view,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '追踪卡管理',
+    name: '办理追踪卡',
+    code: trackingPermissions.manage,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '生产工作台',
+    name: '查看工作台',
+    code: workbenchPermissions.view,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '生产工作台',
+    name: '办理工序作业和绑码',
+    code: workbenchPermissions.operate,
   },
   {
     parentGroup: '系统管理',

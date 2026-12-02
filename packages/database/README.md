@@ -41,7 +41,7 @@ corepack pnpm db:migrate
 
 `0015_production_tasks` 建立[生产任务和任务工序](../../apps/api/src/modules/production/docs/database.md)两张空表，保留已有工单。任一张新表已有数据时，迁移命令会拒绝撤回。
 
-现场人员名册通过 `0016_identity_personnel` 建立。名册为空时可以撤回。字段见[身份与权限](../../apps/api/src/modules/identity/docs/database.md#identity_personnel)。
+现场人员名册通过 `0016_identity_personnel` 建立。追踪卡、工序交接、刻码、异常及盘量记录通过 `0017_production_tracking` 一起建立。对应迁移新增的表均为空时才能撤回。字段见[身份与权限](../../apps/api/src/modules/identity/docs/database.md#identity_personnel)和[生产管理](../../apps/api/src/modules/production/docs/database.md)。
 
 ## 怎样加载演示数据？
 

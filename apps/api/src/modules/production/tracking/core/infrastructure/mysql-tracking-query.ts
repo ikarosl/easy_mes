@@ -1,0 +1,539 @@
+import type { TaskStatus, TrackingCardStatus, WorkOrderType } from '@mes/contracts/production';
+import { beijingWallDateTimeToISOString } from '@mes/utils';
+import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type {
+  TrackingCardFilter,
+  TrackingPage,
+  TrackingPagination,
+  TrackingReportFilter,
+  TrackingTaskFilter,
+} from '../application/tracking.repository.js';
+import {
+  trackingCardNotFound,
+  trackingTaskNotFound,
+  type TrackingCard,
+  type TrackingCardDetail,
+  type TrackingReport,
+  type TrackingReportedQuantity,
+  type TrackingTask,
+  type TrackingVisit,
+  type TrackingWorkbench,
+} from '../domain/tracking.js';
+
+interface TrackingCardRow extends RowDataPacket {
+  id: string;
+  card_no: string;
+  task_id: string;
+  task_no: string;
+  task_status: TaskStatus;
+  work_order_id: string | null;
+  work_order_no: string | null;
+  product_id: string;
+  product_code: string;
+  product_name: string;
+  unit: string;
+  quantity: number;
+  status: TrackingCardStatus;
+  current_step_id: string | null;
+  current_step_name: string | null;
+  at_last_step: 0 | 1;
+  abnormality_count: string;
+  active_item_mark_count: string;
+  scrapped_item_mark_count: string;
+  cancelled_item_mark_count: string;
+  personnel_id: string;
+  personnel_code: string;
+  personnel_name: string;
+  remark: string | null;
+  created_by: string;
+  created_at: string;
+  void_reason: string | null;
+  voided_at: string | null;
+  voided_by: string | null;
+  version: number;
+}
+
+interface TrackingTaskRow extends RowDataPacket {
+  id: string;
+  task_no: string;
+  task_type: WorkOrderType;
+  work_order_id: string | null;
+  work_order_no: string | null;
+  product_id: string;
+  product_code: string;
+  product_name: string;
+  unit: string;
+  status: TaskStatus;
+  planned_quantity: number;
+}
+
+interface TrackingStepRow extends RowDataPacket {
+  id: string;
+  step_order: number;
+  step_code: string;
+  step_name: string;
+  default_sop_file_id: string | null;
+  default_sop_name: string | null;
+  override_sop_file_id: string | null;
+  override_sop_name: string | null;
+}
+
+interface TrackingVisitRow extends RowDataPacket {
+  id: string;
+  card_id: string;
+  card_no: string;
+  task_id: string;
+  task_no: string;
+  step_id: string;
+  step_order: number;
+  step_code: string;
+  step_name: string;
+  product_id: string;
+  product_code: string;
+  product_name: string;
+  personnel_id: string;
+  personnel_code: string;
+  personnel_name: string;
+  arrived_at: string;
+  arrived_by: string;
+  completed_at: string | null;
+  completed_by: string | null;
+  reported_quantity: number | null;
+  reported_unit: string | null;
+}
+
+interface TrackingSummaryRow extends RowDataPacket {
+  total_count: string;
+  unused_count: string;
+  in_progress_count: string;
+  completed_count: string;
+  scrapped_count: string;
+  voided_count: string;
+  abnormality_count: string;
+}
+
+interface TrackingStepCountRow extends RowDataPacket {
+  step_id: string;
+  card_count: string;
+}
+
+interface TrackingReportedQuantityRow extends TrackingStepCountRow {
+  unit: string;
+  quantity: string;
+}
+
+const taskColumns = `t.id, t.task_no, t.task_type, t.work_order_id, w.work_order_no,
+  t.product_id, t.product_code, t.product_name, t.unit, t.status, t.planned_quantity`;
+const taskFrom = 'production_task t LEFT JOIN production_work_order w ON w.id = t.work_order_id';
+const taskKeywordFilter = `(t.task_no LIKE ? ESCAPE '!' OR w.work_order_no LIKE ? ESCAPE '!'
+  OR t.product_code LIKE ? ESCAPE '!' OR t.product_name LIKE ? ESCAPE '!')`;
+const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_status, t.work_order_id, w.work_order_no,
+  t.product_id, t.product_code, t.product_name, t.unit, c.quantity, c.status,
+  s.id AS current_step_id, s.step_name AS current_step_name,
+  (s.id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM production_task_step next_step
+    WHERE next_step.task_id = c.task_id AND next_step.step_order > s.step_order
+  )) AS at_last_step,
+  (SELECT COUNT(*) FROM production_tracking_abnormality a WHERE a.card_id = c.id) AS abnormality_count,
+  (SELECT COUNT(*) FROM production_tracking_item_mark m WHERE m.card_id = c.id
+    AND m.active_code IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM production_tracking_scrap_item_mark scrap WHERE scrap.item_mark_id = m.id
+    )) AS active_item_mark_count,
+  (SELECT COUNT(*) FROM production_tracking_item_mark m
+    JOIN production_tracking_scrap_item_mark scrap ON scrap.item_mark_id = m.id
+    WHERE m.card_id = c.id) AS scrapped_item_mark_count,
+  (SELECT COUNT(*) FROM production_tracking_item_mark m WHERE m.card_id = c.id
+    AND m.active_code IS NULL) AS cancelled_item_mark_count,
+  c.personnel_id, c.personnel_code, c.personnel_name, c.remark, c.created_by, c.created_at,
+  c.void_reason, c.voided_at, c.voided_by, c.version`;
+const cardFrom = `production_tracking_card c
+  JOIN production_task t ON t.id = c.task_id
+  LEFT JOIN production_work_order w ON w.id = t.work_order_id
+  LEFT JOIN production_task_step s ON s.id = c.current_task_step_id AND s.task_id = c.task_id`;
+const visitColumns = `v.id, v.card_id, c.card_no, c.task_id, t.task_no, v.task_step_id AS step_id,
+  s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
+  v.personnel_id, v.personnel_code, v.personnel_name, v.arrived_at, v.arrived_by,
+  v.completed_at, v.completed_by, v.reported_quantity, v.reported_unit`;
+const visitFrom = `production_tracking_visit v
+  JOIN production_tracking_card c ON c.id = v.card_id
+  JOIN production_task t ON t.id = c.task_id
+  JOIN production_task_step s ON s.id = v.task_step_id AND s.task_id = c.task_id`;
+
+export async function listTrackingCards(
+  db: PoolConnection,
+  filter: TrackingCardFilter,
+): Promise<TrackingPage<TrackingCard>> {
+  const conditions: string[] = [];
+  const values: string[] = [];
+  applyFilter(conditions, values, 'c.task_id = CAST(? AS UNSIGNED)', filter.taskId);
+  applyFilter(conditions, values, 'c.current_task_step_id = CAST(? AS UNSIGNED)', filter.stepId);
+  applyFilter(conditions, values, 'c.status = ?', filter.status);
+  applyFilter(
+    conditions,
+    values,
+    `EXISTS (SELECT 1 FROM production_tracking_abnormality a
+             WHERE a.card_id = c.id AND a.resolution = ?)`,
+    filter.abnormalityResolution,
+  );
+  if (filter.keyword) {
+    if (isCanonicalTrackingCardNo(filter.keyword)) {
+      conditions.push('c.card_no = ?');
+      values.push(filter.keyword);
+    } else {
+      const keyword = searchPattern(filter.keyword);
+      conditions.push(`(c.card_no LIKE ? ESCAPE '!' OR ${taskKeywordFilter})`);
+      values.push(keyword, keyword, keyword, keyword, keyword);
+    }
+  }
+  const page = await readPage<TrackingCardRow>(
+    db,
+    filter,
+    cardColumns,
+    cardFrom,
+    conditions,
+    values,
+    'c.created_at DESC, c.id DESC',
+  );
+  const labels = await readAbnormalityLabels(
+    db,
+    page.items.map((card) => card.id),
+  );
+  return { ...page, items: page.items.map((row) => mapCard(row, labels)) };
+}
+
+export async function listTrackingTaskOptions(
+  db: PoolConnection,
+  filter: TrackingTaskFilter,
+): Promise<TrackingPage<TrackingTask>> {
+  const conditions: string[] = [];
+  const values: string[] = [];
+  if (filter.scope === 'active')
+    conditions.push("t.status = 'doing' AND t.task_type = 'mass_production'");
+  if (filter.keyword) {
+    const keyword = searchPattern(filter.keyword);
+    conditions.push(taskKeywordFilter);
+    values.push(keyword, keyword, keyword, keyword);
+  }
+  const page = await readPage<TrackingTaskRow>(
+    db,
+    filter,
+    taskColumns,
+    taskFrom,
+    conditions,
+    values,
+    't.created_at DESC, t.id DESC',
+  );
+  return { ...page, items: page.items.map(mapTask) };
+}
+
+export async function listTrackingReports(
+  db: PoolConnection,
+  filter: TrackingReportFilter,
+): Promise<TrackingPage<TrackingReport>> {
+  const conditions = ['v.completed_at IS NOT NULL'];
+  const values: string[] = [];
+  applyFilter(conditions, values, 'c.task_id = CAST(? AS UNSIGNED)', filter.taskId);
+  applyFilter(conditions, values, 'v.task_step_id = CAST(? AS UNSIGNED)', filter.stepId);
+  applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
+  const page = await readPage<TrackingVisitRow>(
+    db,
+    filter,
+    visitColumns,
+    visitFrom,
+    conditions,
+    values,
+    'v.completed_at DESC, v.id DESC',
+  );
+  return { ...page, items: page.items.map(mapReport) };
+}
+
+export async function readTrackingCard(
+  db: PoolConnection,
+  cardId: string,
+): Promise<TrackingCardDetail> {
+  const [card] = await readTrackingCards(db, [cardId]);
+  if (!card) throw trackingCardNotFound();
+  return card;
+}
+
+export async function readTrackingCards(
+  db: PoolConnection,
+  cardIds: readonly string[],
+): Promise<TrackingCardDetail[]> {
+  if (cardIds.length === 0) return [];
+  const [cards] = await db.execute<TrackingCardRow[]>(
+    `SELECT ${cardColumns} FROM ${cardFrom} WHERE c.id IN (${idPlaceholders(cardIds)})`,
+    [...cardIds],
+  );
+  const [visits] = await db.execute<TrackingVisitRow[]>(
+    `SELECT ${visitColumns} FROM ${visitFrom} WHERE v.card_id IN (${idPlaceholders(cardIds)})
+     ORDER BY v.card_id, s.step_order, v.id`,
+    [...cardIds],
+  );
+  const labels = await readAbnormalityLabels(db, cardIds);
+  const history = groupBy(visits.map(mapVisit), (visit) => visit.cardId);
+  const cardsById = new Map(cards.map((row) => [row.id, mapCard(row, labels)]));
+
+  return cardIds.map((id) => {
+    const card = cardsById.get(id);
+    if (!card) throw trackingCardNotFound();
+    return { ...card, visits: history.get(id) ?? [] };
+  });
+}
+
+export async function readTrackingSteps(
+  db: PoolConnection,
+  taskId: string,
+): Promise<TrackingStepRow[]> {
+  const [steps] = await db.execute<TrackingStepRow[]>(
+    `SELECT id, step_order, step_code, step_name, default_sop_file_id, default_sop_name,
+       override_sop_file_id, override_sop_name
+     FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED) ORDER BY step_order, id`,
+    [taskId],
+  );
+  return steps;
+}
+
+export async function readTrackingWorkbench(
+  db: PoolConnection,
+  taskId: string,
+): Promise<TrackingWorkbench> {
+  const [[taskRow]] = await db.execute<TrackingTaskRow[]>(
+    `SELECT ${taskColumns} FROM ${taskFrom} WHERE t.id = CAST(? AS UNSIGNED)`,
+    [taskId],
+  );
+  if (!taskRow) throw trackingTaskNotFound();
+  const task = mapTask(taskRow);
+  const steps = await readTrackingSteps(db, taskId);
+  const [current] = await db.execute<TrackingStepCountRow[]>(
+    `SELECT current_task_step_id AS step_id, COUNT(*) AS card_count
+     FROM production_tracking_card WHERE task_id = CAST(? AS UNSIGNED) AND status = 'in_progress'
+     GROUP BY current_task_step_id`,
+    [taskId],
+  );
+  const [completed] = await db.execute<TrackingReportedQuantityRow[]>(
+    `SELECT v.task_step_id AS step_id, MIN(v.reported_unit) AS unit,
+       COUNT(*) AS card_count, SUM(v.reported_quantity) AS quantity
+     FROM production_tracking_visit v JOIN production_tracking_card c ON c.id = v.card_id
+     WHERE c.task_id = CAST(? AS UNSIGNED) AND v.completed_at IS NOT NULL
+     GROUP BY v.task_step_id, CAST(v.reported_unit AS BINARY)
+     ORDER BY v.task_step_id, unit`,
+    [taskId],
+  );
+  const [[summary]] = await db.execute<TrackingSummaryRow[]>(
+    `SELECT COUNT(*) AS total_count, COALESCE(SUM(status = 'unused'), 0) AS unused_count,
+       COALESCE(SUM(status = 'in_progress'), 0) AS in_progress_count,
+       COALESCE(SUM(status = 'completed'), 0) AS completed_count,
+       COALESCE(SUM(status = 'scrapped'), 0) AS scrapped_count,
+       COALESCE(SUM(status = 'voided'), 0) AS voided_count,
+       (SELECT COUNT(*) FROM production_tracking_abnormality a
+        JOIN production_tracking_card ac ON ac.id = a.card_id
+        WHERE ac.task_id = CAST(? AS UNSIGNED)) AS abnormality_count
+     FROM production_tracking_card WHERE task_id = CAST(? AS UNSIGNED)`,
+    [taskId, taskId],
+  );
+  const currentCounts = new Map(current.map((row) => [row.step_id, Number(row.card_count)]));
+  const completedByStep = groupBy(completed, (row) => row.step_id);
+  return {
+    task,
+    steps: steps.map((step) => {
+      const completedRows = completedByStep.get(step.id) ?? [];
+      const reportedQuantities = completedRows.map(
+        (row): TrackingReportedQuantity => ({ unit: row.unit, quantity: Number(row.quantity) }),
+      );
+      return {
+        id: step.id,
+        stepOrder: step.step_order,
+        stepCode: step.step_code,
+        stepName: step.step_name,
+        defaultSopFileId: step.default_sop_file_id,
+        defaultSopName: step.default_sop_name,
+        overrideSopFileId: step.override_sop_file_id,
+        overrideSopName: step.override_sop_name,
+        currentCardCount: currentCounts.get(step.id) ?? 0,
+        completedCardCount: completedRows.reduce((count, row) => count + Number(row.card_count), 0),
+        reportedQuantity:
+          reportedQuantities.find((report) => report.unit === task.unit)?.quantity ?? 0,
+        reportedQuantities,
+      };
+    }),
+    summary: {
+      totalCardCount: Number(summary.total_count),
+      unusedCardCount: Number(summary.unused_count),
+      inProgressCardCount: Number(summary.in_progress_count),
+      completedCardCount: Number(summary.completed_count),
+      scrappedCardCount: Number(summary.scrapped_count),
+      voidedCardCount: Number(summary.voided_count),
+      abnormalityCount: Number(summary.abnormality_count),
+      availableQuantity: 0,
+    },
+  };
+}
+
+async function readAbnormalityLabels(
+  db: PoolConnection,
+  cardIds: readonly string[],
+): Promise<Map<string, Set<string>>> {
+  if (cardIds.length === 0) return new Map();
+  interface LabelRow extends RowDataPacket {
+    card_id: string;
+    label: string;
+  }
+  const [rows] = await db.execute<LabelRow[]>(
+    `SELECT a.card_id, l.label FROM production_tracking_abnormality a
+     JOIN production_tracking_abnormality_label_assignment al ON al.abnormality_id = a.id
+     JOIN production_tracking_abnormality_label l ON l.id = al.label_id
+     WHERE a.card_id IN (${idPlaceholders(cardIds)}) ORDER BY a.id, al.label_order`,
+    [...cardIds],
+  );
+  const labels = groupBy(rows, (row) => row.card_id);
+  return new Map(
+    [...labels].map(([cardId, values]) => [cardId, new Set(values.map(({ label }) => label))]),
+  );
+}
+
+function mapCard(
+  row: TrackingCardRow,
+  labels: ReadonlyMap<string, ReadonlySet<string>>,
+): TrackingCard {
+  return {
+    id: row.id,
+    cardNo: row.card_no,
+    taskId: row.task_id,
+    taskNo: row.task_no,
+    taskStatus: row.task_status,
+    workOrderId: row.work_order_id,
+    workOrderNo: row.work_order_no,
+    productId: row.product_id,
+    productCode: row.product_code,
+    productName: row.product_name,
+    unit: row.unit,
+    quantity: row.quantity,
+    status: row.status,
+    currentStepId: row.current_step_id,
+    currentStepName: row.current_step_name,
+    isAtLastStep: Boolean(row.at_last_step),
+    abnormalityCount: Number(row.abnormality_count),
+    abnormalityLabels: [...(labels.get(row.id) ?? [])],
+    activeItemMarkCount: Number(row.active_item_mark_count),
+    scrappedItemMarkCount: Number(row.scrapped_item_mark_count),
+    cancelledItemMarkCount: Number(row.cancelled_item_mark_count),
+    personnelId: row.personnel_id,
+    personnelCode: row.personnel_code,
+    personnelName: row.personnel_name,
+    remark: row.remark,
+    createdBy: row.created_by,
+    createdAt: beijingWallDateTimeToISOString(row.created_at),
+    voidReason: row.void_reason,
+    voidedAt: row.voided_at === null ? null : beijingWallDateTimeToISOString(row.voided_at),
+    voidedBy: row.voided_by,
+    version: row.version,
+  };
+}
+
+function mapVisit(row: TrackingVisitRow): TrackingVisit {
+  return {
+    id: row.id,
+    cardId: row.card_id,
+    cardNo: row.card_no,
+    taskId: row.task_id,
+    taskNo: row.task_no,
+    stepId: row.step_id,
+    stepOrder: row.step_order,
+    stepCode: row.step_code,
+    stepName: row.step_name,
+    productId: row.product_id,
+    productCode: row.product_code,
+    productName: row.product_name,
+    personnelId: row.personnel_id,
+    personnelCode: row.personnel_code,
+    personnelName: row.personnel_name,
+    arrivedAt: beijingWallDateTimeToISOString(row.arrived_at),
+    arrivedBy: row.arrived_by,
+    completedAt:
+      row.completed_at === null ? null : beijingWallDateTimeToISOString(row.completed_at),
+    completedBy: row.completed_by,
+    reportedQuantity: row.reported_quantity,
+    unit: row.reported_unit,
+  };
+}
+
+function mapReport(row: TrackingVisitRow): TrackingReport {
+  const visit = mapVisit(row);
+  const { completedAt, completedBy, reportedQuantity, unit } = visit;
+  if (completedAt === null || completedBy === null || reportedQuantity === null || unit === null) {
+    throw new Error('已完成的工序报工记录缺少事实快照');
+  }
+  return { ...visit, completedAt, completedBy, reportedQuantity, unit };
+}
+
+function mapTask(row: TrackingTaskRow): TrackingTask {
+  return {
+    id: row.id,
+    taskNo: row.task_no,
+    taskType: row.task_type,
+    workOrderId: row.work_order_id,
+    workOrderNo: row.work_order_no,
+    productId: row.product_id,
+    productCode: row.product_code,
+    productName: row.product_name,
+    unit: row.unit,
+    status: row.status,
+    plannedQuantity: row.planned_quantity,
+  };
+}
+
+function applyFilter(
+  conditions: string[],
+  values: string[],
+  condition: string,
+  value?: string,
+): void {
+  if (value !== undefined) {
+    conditions.push(condition);
+    values.push(value);
+  }
+}
+
+function searchPattern(keyword: string): string {
+  return `%${keyword.replace(/[!%_]/g, '!$&')}%`;
+}
+
+function idPlaceholders(ids: readonly string[]): string {
+  return ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+}
+
+function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+}
+
+async function readPage<Row extends RowDataPacket>(
+  db: PoolConnection,
+  { page, pageSize }: TrackingPagination,
+  columns: string,
+  from: string,
+  conditions: readonly string[],
+  values: readonly string[],
+  orderBy: string,
+): Promise<TrackingPage<Row>> {
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const [[count]] = await db.execute<(RowDataPacket & { total: string })[]>(
+    `SELECT COUNT(*) AS total FROM ${from} ${where}`,
+    [...values],
+  );
+  const total = Number(count.total);
+  if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
+  const [items] = await db.execute<Row[]>(
+    `SELECT ${columns} FROM ${from} ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
+    [...values, pageSize, (page - 1) * pageSize],
+  );
+  return { items, total, page, pageSize };
+}
