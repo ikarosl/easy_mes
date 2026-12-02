@@ -44,24 +44,6 @@
       @submit.prevent="save"
     >
       <el-form-item
-        class="task-type-field"
-        label="任务类型"
-        required
-      >
-        <el-select
-          :model-value="fields.taskType"
-          :disabled="!canEditTaskType"
-          @update:model-value="selectTaskType"
-        >
-          <el-option
-            v-for="value in workOrderTypes"
-            :key="value"
-            :label="taskTypeLabels[value]"
-            :value="value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item
         label="所属工单"
         :error="workOrderTypeError"
       >
@@ -155,6 +137,23 @@
         </InlineHint>
       </section>
       <div class="task-fields">
+        <el-form-item
+          label="任务类型"
+          required
+        >
+          <el-select
+            :model-value="fields.taskType"
+            :disabled="!canEditTaskType"
+            @update:model-value="selectTaskType"
+          >
+            <el-option
+              v-for="value in workOrderTypes"
+              :key="value"
+              :label="taskTypeLabels[value]"
+              :value="value"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item
           label="负责人"
           :error="errors.ownerId"
@@ -642,7 +641,6 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
 .task-route {
   grid-column: 1 / -1;
 }
-.task-type-field :deep(.el-select),
 .task-fields :deep(.el-date-editor),
 .task-fields :deep(.el-select) {
   width: 100%;
