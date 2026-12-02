@@ -18,8 +18,8 @@ const createResultFields = {
   id: isDatabaseId,
   workOrderNo: (value: unknown) => typeof value === 'string' && /^GD\d{8}-[1-9]\d*$/.test(value),
   orderType: (value: unknown) => workOrderTypes.some((type) => type === value),
-  productId: isNull,
-  productCode: isNull,
+  productId: (value: unknown) => value === null || isDatabaseId(value),
+  productCode: isNullableText,
   productName: isText,
   productSpec: isNullableText,
   unit: isText,
@@ -62,7 +62,10 @@ const createResultFields = {
 
 // 工单或负责人后来有变化时，重试仍返回首次保存的详情。
 export function decodeWorkOrderCreateResult(value: unknown): WorkOrderDetail {
-  if (!matchesFields(value, createResultFields)) {
+  if (
+    !matchesFields(value, createResultFields) ||
+    (value.productId === null) !== (value.productCode === null)
+  ) {
     throw new Error('工单创建结果格式无效');
   }
   return value as unknown as WorkOrderDetail;

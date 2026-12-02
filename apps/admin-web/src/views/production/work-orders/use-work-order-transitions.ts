@@ -33,6 +33,7 @@ export interface WorkOrderTransition {
   reason: string;
   reasonError?: string;
   failure?: string;
+  productUnavailable?: boolean;
   needsRefresh: boolean;
   loading: boolean;
   submitting: boolean;
@@ -41,7 +42,9 @@ export interface WorkOrderTransition {
 export function canConfirmWorkOrderTransition(transition: WorkOrderTransition): boolean {
   const { order, mode, needsRefresh, loading, submitting } = transition;
   if (!order || needsRefresh || loading || submitting) return false;
-  if (mode === 'release') return order.status === 'draft' && order.ownerEnabled === true;
+  if (mode === 'release') {
+    return order.status === 'draft' && Boolean(order.productId) && order.ownerEnabled === true;
+  }
   if (mode === 'cancel') return order.status === 'draft' && !order.batches.length;
   return mode === 'early-close' && order.status === 'released' && !order.batches.length;
 }
@@ -80,6 +83,7 @@ export function useWorkOrderTransitions(
       if (isLatest()) {
         action.order = order;
         action.failure = undefined;
+        action.productUnavailable = false;
         action.needsRefresh = false;
       }
     } catch (cause) {
@@ -149,6 +153,13 @@ export function useWorkOrderTransitions(
       } else if (error.code === 'CONCURRENT_MODIFICATION') {
         action.needsRefresh = true;
         action.failure = '工单已有更新，请刷新工单并核对后再办理。';
+      } else if (
+        error.code === 'WORK_ORDER_PRODUCT_REQUIRED' ||
+        error.code === 'WORK_ORDER_PRODUCT_UNAVAILABLE'
+      ) {
+        action.needsRefresh = true;
+        action.productUnavailable = true;
+        action.failure = error.message;
       } else if (
         error.code === 'WORK_ORDER_OWNER_UNAVAILABLE' ||
         error.code === 'WORK_ORDER_OWNER_REQUIRED'

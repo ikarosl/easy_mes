@@ -17,6 +17,8 @@ import {
 import {
   workOrderErrorCodes,
   type WorkOrderDraft,
+  type WorkOrderDraftInput,
+  type WorkOrderProductSnapshot,
   type WorkOrderRecord,
 } from '../domain/work-order.js';
 import { decodeWorkOrderCreateResult } from './work-order-create-result.js';
@@ -62,8 +64,11 @@ const selectOrders = `SELECT id, work_order_no, order_type, product_id, product_
   cancel_reason, closed_at, closed_by, close_reason, close_type, version, created_at, updated_at
   FROM production_work_order`;
 
+const productAssignments =
+  'product_id = CAST(? AS UNSIGNED), product_code = ?, product_name = ?, unit = ?';
+
 const transitionUpdates = {
-  release: "status = 'released', released_at = CURRENT_TIMESTAMP(3)",
+  release: `${productAssignments}, status = 'released', released_at = CURRENT_TIMESTAMP(3)`,
   cancel: `status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP(3),
     cancelled_by = CAST(? AS UNSIGNED), cancel_reason = ?`,
   close: `status = 'closed', closed_at = CURRENT_TIMESTAMP(3),
@@ -115,7 +120,7 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
 
   createOnce(
     context: WorkOrderCreateContext,
-    order: WorkOrderDraft,
+    order: WorkOrderDraftInput,
     work: () => Promise<WorkOrderDetail>,
   ): Promise<WorkOrderDetail> {
     return executeIdempotently(
@@ -174,9 +179,9 @@ export async function createWorkOrder(
   const workOrderNo = await allocateBusinessNumber(connection, 'work_order');
   await connection.execute<ResultSetHeader>(
     `INSERT INTO production_work_order (
-       work_order_no, order_type, product_name, product_spec, unit, planned_quantity, owner_id,
+       work_order_no, order_type, product_id, product_code, product_name, unit, planned_quantity, owner_id,
        customer_name, external_order_no, quality_level, plan_start_date, plan_end_date, remark, created_by
-     ) VALUES (?, ?, ?, ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, CAST(? AS UNSIGNED))`,
+     ) VALUES (?, ?, CAST(? AS UNSIGNED), ?, ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, CAST(? AS UNSIGNED))`,
     [workOrderNo, ...draftValues(order), actorId],
   );
   const [[row]] = await connection.execute<WorkOrderRow[]>(
@@ -196,7 +201,7 @@ export async function createWorkOrder(
 function workOrderChangeSql(change: WorkOrderChange, actorId: string) {
   if (change.type === 'update') {
     return {
-      assignments: `order_type = ?, product_name = ?, product_spec = ?, unit = ?,
+      assignments: `order_type = ?, ${productAssignments},
         planned_quantity = ?, owner_id = CAST(? AS UNSIGNED), customer_name = ?,
         external_order_no = ?, quality_level = ?, plan_start_date = ?, plan_end_date = ?, remark = ?`,
       values: draftValues(change.draft),
@@ -204,16 +209,14 @@ function workOrderChangeSql(change: WorkOrderChange, actorId: string) {
   }
   return {
     assignments: transitionUpdates[change.type],
-    values: 'reason' in change ? [actorId, change.reason] : [],
+    values: change.type === 'release' ? productValues(change.product) : [actorId, change.reason],
   };
 }
 
 function draftValues(draft: WorkOrderDraft): (string | number | null)[] {
   return [
     draft.orderType,
-    draft.productName,
-    draft.productSpec,
-    draft.unit,
+    ...productValues(draft),
     draft.plannedQuantity,
     draft.workOrderOwnerId,
     draft.customerName,
@@ -223,6 +226,15 @@ function draftValues(draft: WorkOrderDraft): (string | number | null)[] {
     draft.planEndDate,
     draft.remark,
   ];
+}
+
+function productValues({
+  productId,
+  productCode,
+  productName,
+  unit,
+}: WorkOrderProductSnapshot): string[] {
+  return [productId, productCode, productName, unit];
 }
 
 async function readWorkOrder(

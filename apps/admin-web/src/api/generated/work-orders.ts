@@ -8,12 +8,14 @@ import type {
   CreateWorkOrderDto,
   ListWorkOrderOutputsParams,
   ListWorkOrderOwnerOptionsParams,
+  ListWorkOrderProductOptionsParams,
   ListWorkOrdersParams,
   UpdateWorkOrderDto,
   WorkOrderDetailDto,
   WorkOrderOutputPageDto,
   WorkOrderOwnerOptionPageDto,
   WorkOrderPageDto,
+  WorkOrderProductOptionPageDto,
   WorkOrderReasonDto,
   WorkOrderVersionDto,
 } from './api.schemas';
@@ -35,6 +37,7 @@ export const listWorkOrders = (
   );
 };
 /**
+ * 省略工单类型时按批量生产保存。
  * @summary 创建工单草稿
  */
 export const createWorkOrder = (
@@ -60,6 +63,18 @@ export const listWorkOrderOwnerOptions = (
 ) => {
   return apiRequest<WorkOrderOwnerOptionPageDto>(
     { url: `/api/production/work-orders/owner-options`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查询工单成品选项
+ */
+export const listWorkOrderProductOptions = (
+  params?: ListWorkOrderProductOptionsParams,
+  options?: SecondParameter<typeof apiRequest<WorkOrderProductOptionPageDto>>,
+) => {
+  return apiRequest<WorkOrderProductOptionPageDto>(
+    { url: `/api/production/work-orders/product-options`, method: 'GET', params },
     options,
   );
 };
@@ -173,6 +188,9 @@ export type ListWorkOrdersResult = NonNullable<Awaited<ReturnType<typeof listWor
 export type CreateWorkOrderResult = NonNullable<Awaited<ReturnType<typeof createWorkOrder>>>;
 export type ListWorkOrderOwnerOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listWorkOrderOwnerOptions>>
+>;
+export type ListWorkOrderProductOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listWorkOrderProductOptions>>
 >;
 export type GetWorkOrderResult = NonNullable<Awaited<ReturnType<typeof getWorkOrder>>>;
 export type UpdateWorkOrderResult = NonNullable<Awaited<ReturnType<typeof updateWorkOrder>>>;

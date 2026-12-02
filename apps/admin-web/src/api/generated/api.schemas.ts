@@ -361,6 +361,303 @@ export interface UpdateSupplierDto {
   version: number;
 }
 
+export type ProductStatus = (typeof ProductStatus)[keyof typeof ProductStatus];
+
+export const ProductStatus = {
+  NUMBER_0: 0,
+  NUMBER_1: 1,
+} as const;
+
+export type ProductItemKind = (typeof ProductItemKind)[keyof typeof ProductItemKind];
+
+export const ProductItemKind = {
+  finished_product: 'finished_product',
+} as const;
+
+export interface ProductCategoryDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  parentId: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  categoryCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  categoryName: string;
+  itemKind: ProductItemKind;
+  status: ProductStatus;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductCategoryPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductCategoryDto[];
+}
+
+export interface ProductCategoryOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  parentId: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  categoryCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  categoryName: string;
+  itemKind: ProductItemKind;
+  status: ProductStatus;
+}
+
+export interface ProductCategoryOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductCategoryOptionDto[];
+}
+
+export interface CreateProductCategoryDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  categoryCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  categoryName: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  parentId?: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  status?: ProductStatus;
+}
+
+export interface UpdateProductCategoryDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  categoryCode?: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  categoryName?: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  parentId?: string | null;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface ProductStatusUpdateDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  status: ProductStatus;
+}
+
+export type ProductAcquireMethod = (typeof ProductAcquireMethod)[keyof typeof ProductAcquireMethod];
+
+export const ProductAcquireMethod = {
+  self_made: 'self_made',
+  outsourced: 'outsourced',
+  purchased: 'purchased',
+} as const;
+
+export interface ProductSpecColumnDto {
+  /** @pattern ^[A-Za-z][A-Za-z0-9_]{0,63}$ */
+  key: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  label: string;
+}
+
+export type ProductSpecValuesDtoRowsItem = { [key: string]: string };
+
+export interface ProductSpecValuesDto {
+  /** @maxItems 20 */
+  columns: ProductSpecColumnDto[];
+  /** @maxItems 200 */
+  rows: ProductSpecValuesDtoRowsItem[];
+}
+
+export interface ProductDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  itemCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId: string;
+  /** @maxLength 64 */
+  categoryCode: string;
+  /** @maxLength 100 */
+  categoryName: string;
+  itemKind: ProductItemKind;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
+  acquireMethod: ProductAcquireMethod;
+  specValues: ProductSpecValuesDto;
+  status: ProductStatus;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductDto[];
+}
+
+export interface CreateProductDto {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId: string;
+  acquireMethod: ProductAcquireMethod;
+  specValues?: ProductSpecValuesDto;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  itemCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
+  status?: ProductStatus;
+}
+
+export interface UpdateProductDto {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId?: string;
+  acquireMethod?: ProductAcquireMethod;
+  specValues?: ProductSpecValuesDto;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
 export type WorkOrderStatus = (typeof WorkOrderStatus)[keyof typeof WorkOrderStatus];
 
 export const WorkOrderStatus = {
@@ -408,16 +705,6 @@ export const WorkOrderItemDtoCloseType = {
 
 export interface WorkOrderItemDto {
   /**
-   * @minLength 1
-   * @maxLength 200
-   */
-  productName: string;
-  /**
-   * @minLength 1
-   * @maxLength 20
-   */
-  unit: string;
-  /**
    * @minimum 1
    * @maximum 99999999
    */
@@ -436,10 +723,20 @@ export interface WorkOrderItemDto {
   /** @nullable */
   productCode: string | null;
   /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName: string;
+  /**
    * @maxLength 255
    * @nullable
    */
   productSpec: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
@@ -554,6 +851,30 @@ export interface WorkOrderOwnerOptionPageDto {
   items: WorkOrderOwnerOptionDto[];
 }
 
+export interface WorkOrderProductOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+}
+
+export interface WorkOrderProductOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: WorkOrderProductOptionDto[];
+}
+
 /**
  * @nullable
  */
@@ -570,16 +891,6 @@ export const WorkOrderDetailDtoCloseType = {
 export type WorkOrderDetailDtoBatchesItem = { [key: string]: unknown };
 
 export interface WorkOrderDetailDto {
-  /**
-   * @minLength 1
-   * @maxLength 200
-   */
-  productName: string;
-  /**
-   * @minLength 1
-   * @maxLength 20
-   */
-  unit: string;
   /**
    * @minimum 1
    * @maximum 99999999
@@ -599,10 +910,20 @@ export interface WorkOrderDetailDto {
   /** @nullable */
   productCode: string | null;
   /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  productName: string;
+  /**
    * @maxLength 255
    * @nullable
    */
   productSpec: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
@@ -706,21 +1027,8 @@ export interface WorkOrderOutputPageDto {
 
 export interface CreateWorkOrderDto {
   orderType?: WorkOrderType;
-  /**
-   * @minLength 1
-   * @maxLength 200
-   */
-  productName: string;
-  /**
-   * @maxLength 255
-   * @nullable
-   */
-  productSpec?: string | null;
-  /**
-   * @minLength 1
-   * @maxLength 20
-   */
-  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
   /**
    * @minimum 1
    * @maximum 99999999
@@ -757,21 +1065,8 @@ export interface CreateWorkOrderDto {
 
 export interface UpdateWorkOrderDto {
   orderType?: WorkOrderType;
-  /**
-   * @minLength 1
-   * @maxLength 200
-   */
-  productName?: string;
-  /**
-   * @maxLength 255
-   * @nullable
-   */
-  productSpec?: string | null;
-  /**
-   * @minLength 1
-   * @maxLength 20
-   */
-  unit?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
   /**
    * @minimum 1
    * @maximum 99999999
@@ -913,6 +1208,59 @@ export type ListSuppliersParams = {
   keyword?: string;
 };
 
+export type ListProductCategoriesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  status?: ProductStatus;
+  /** @maxLength 64 */
+  categoryCode?: string;
+  /** @maxLength 100 */
+  categoryName?: string;
+};
+
+export type ListProductCategoryOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  status?: ProductStatus;
+  /** @maxLength 255 */
+  keyword?: string;
+};
+
+export type ListProductsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  status?: ProductStatus;
+  /** @maxLength 255 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId?: string;
+  acquireMethod?: ProductAcquireMethod;
+};
+
 export type ListWorkOrdersParams = {
   /**
    * @minimum 1
@@ -944,6 +1292,23 @@ export type ListWorkOrderOwnerOptionsParams = {
   pageSize?: number;
   /** @maxLength 64 */
   keyword?: string;
+};
+
+export type ListWorkOrderProductOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** 默认仅返回启用分类下已启用的自制成品。按成品筛选历史工单时，设为 true 可查询全部成品。 */
+  includeInactive?: boolean;
 };
 
 export type ListWorkOrderOutputsParams = {

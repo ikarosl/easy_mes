@@ -30,6 +30,26 @@ const pages: RouteRecordRaw[] = [
     meta: { title: '首页', keepAliveName: 'HomeView', pinnedTab: true },
   },
   {
+    path: 'product/products',
+    name: 'product-products',
+    component: () => import('../views/product/ProductsPage.vue'),
+    meta: {
+      title: '产品与物料',
+      keepAliveName: 'ProductsPage',
+      permission: 'product:products:view',
+    },
+  },
+  {
+    path: 'product/categories',
+    name: 'product-categories',
+    component: () => import('../views/product/ProductCategoriesPage.vue'),
+    meta: {
+      title: '分类配置',
+      keepAliveName: 'ProductCategoriesPage',
+      permission: 'product:categories:view',
+    },
+  },
+  {
     path: 'procurement/suppliers',
     name: 'procurement-suppliers',
     component: () => import('../views/procurement/SuppliersPage.vue'),

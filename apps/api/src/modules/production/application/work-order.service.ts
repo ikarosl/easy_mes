@@ -6,14 +6,16 @@ import {
   type IdentityUserOptionFilter,
   type IdentityUserOptionPage,
 } from '../../identity/public.js';
+import { ProductService, type WorkOrderProductOptionPage } from '../../product/public.js';
 import {
   assertDraftCanBeEdited,
   assertWorkOrderAction,
-  prepareWorkOrderDraft,
+  prepareWorkOrderPlan,
   workOrderErrorCodes,
   type CreateWorkOrderInput,
   type UpdateWorkOrderInput,
   type WorkOrderAction,
+  type WorkOrderProductSnapshot,
   type WorkOrderRecord,
 } from '../domain/work-order.js';
 import {
@@ -34,6 +36,7 @@ export class WorkOrderService {
   constructor(
     private readonly repository: WorkOrderRepository,
     private readonly identity: IdentityService,
+    private readonly products: ProductService,
   ) {}
 
   async list(query: Partial<WorkOrderListFilter>): Promise<WorkOrderPage<WorkOrderItem>> {
@@ -51,6 +54,16 @@ export class WorkOrderService {
     return this.identity.listUserOptions(query);
   }
 
+  listProductOptions(
+    query: Partial<WorkOrderPagination> & { keyword?: string; includeInactive?: boolean },
+  ): Promise<WorkOrderProductOptionPage> {
+    return this.products.listWorkOrderProductOptions({
+      ...resolvePagination(query),
+      keyword: query.keyword?.trim() || undefined,
+      purpose: query.includeInactive ? 'history' : 'selection',
+    });
+  }
+
   async get(id: string): Promise<WorkOrderDetail> {
     return this.displayDetail(await this.repository.find(id));
   }
@@ -64,10 +77,13 @@ export class WorkOrderService {
   }
 
   create(input: CreateWorkOrderInput, context: WorkOrderCreateContext): Promise<WorkOrderDetail> {
-    const draft = prepareWorkOrderDraft(input);
+    const draft = { ...prepareWorkOrderPlan(input), productId: input.productId };
     return this.repository.createOnce(context, draft, async () => {
       if (draft.workOrderOwnerId !== null) await this.requireEnabledOwner(draft.workOrderOwnerId);
-      return this.displayDetail(await this.repository.create(draft, context.actorId));
+      const product = await this.requireProduct(draft.productId);
+      return this.displayDetail(
+        await this.repository.create({ ...draft, ...product }, context.actorId),
+      );
     });
   }
 
@@ -78,11 +94,21 @@ export class WorkOrderService {
       actorId,
       async (before) => {
         assertDraftCanBeEdited(before.status);
-        const draft = prepareWorkOrderDraft(input, before);
-        if (draft.workOrderOwnerId !== null && draft.workOrderOwnerId !== before.workOrderOwnerId) {
-          await this.requireEnabledOwner(draft.workOrderOwnerId);
+        const plan = prepareWorkOrderPlan(input, before);
+        if (plan.workOrderOwnerId !== null && plan.workOrderOwnerId !== before.workOrderOwnerId) {
+          await this.requireEnabledOwner(plan.workOrderOwnerId);
         }
-        return { type: 'update', draft };
+        const product = await this.requireProduct(input.productId ?? before.productId);
+        const snapshot =
+          input.productId === undefined && before.productCode !== null
+            ? {
+                ...product,
+                productCode: before.productCode,
+                productName: before.productName,
+                unit: before.unit,
+              }
+            : product;
+        return { type: 'update', draft: { ...plan, ...snapshot } };
       },
       (after) => this.displayDetail(after),
     );
@@ -115,13 +141,38 @@ export class WorkOrderService {
               '下达前请为草稿工单指派负责人',
             );
           }
-          prepareWorkOrderDraft(before);
+          prepareWorkOrderPlan(before);
           await this.requireEnabledOwner(before.workOrderOwnerId);
+          return { type: 'release', product: await this.requireProduct(before.productId) };
         }
         return action;
       },
       (after) => this.displayDetail(after),
     );
+  }
+
+  private async requireProduct(id: string | null): Promise<WorkOrderProductSnapshot> {
+    if (!id) {
+      throw new BusinessRuleError(
+        'invalid-input',
+        workOrderErrorCodes.productRequired,
+        '请先在草稿工单中选择成品',
+      );
+    }
+    const product = await this.products.lockWorkOrderProduct(id);
+    if (!product) {
+      throw new BusinessRuleError(
+        'invalid-input',
+        workOrderErrorCodes.productUnavailable,
+        '所选成品已停用或不可用于生产工单，请重新选择',
+      );
+    }
+    return {
+      productId: product.id,
+      productCode: product.code,
+      productName: product.name,
+      unit: product.unit,
+    };
   }
 
   private async requireEnabledOwner(id: string): Promise<void> {

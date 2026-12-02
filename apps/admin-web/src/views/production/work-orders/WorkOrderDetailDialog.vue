@@ -45,7 +45,6 @@
         :column="2"
         border
       >
-        <el-descriptions-item label="规格">{{ order.productSpec || '—' }}</el-descriptions-item>
         <el-descriptions-item label="单位">{{ order.unit }}</el-descriptions-item>
         <el-descriptions-item label="负责人">{{ formatOwner(order) }}</el-descriptions-item>
         <el-descriptions-item label="客户名称">{{

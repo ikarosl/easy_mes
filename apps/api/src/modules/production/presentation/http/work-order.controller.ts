@@ -44,6 +44,8 @@ import {
   WorkOrderOwnerOptionsQueryDto,
   WorkOrderPageDto,
   WorkOrderPageQueryDto,
+  WorkOrderProductOptionPageDto,
+  WorkOrderProductOptionsQueryDto,
   WorkOrderReasonDto,
   WorkOrderVersionDto,
 } from './work-order.dto.js';
@@ -76,6 +78,20 @@ export class WorkOrderController {
     @Query() query: WorkOrderOwnerOptionsQueryDto,
   ): Promise<WorkOrderOwnerOptionPageDto> {
     return this.service.listOwnerOptions(query);
+  }
+
+  @Get('product-options')
+  @RequirePermission([
+    workOrderPermissions.view,
+    workOrderPermissions.create,
+    workOrderPermissions.update,
+  ])
+  @ApiOperation({ operationId: 'listWorkOrderProductOptions', summary: '查询工单成品选项' })
+  @ApiOkResponse({ type: WorkOrderProductOptionPageDto })
+  listProductOptions(
+    @Query() query: WorkOrderProductOptionsQueryDto,
+  ): Promise<WorkOrderProductOptionPageDto> {
+    return this.service.listProductOptions(query);
   }
 
   @Get(':id')

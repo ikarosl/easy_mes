@@ -57,6 +57,7 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 管理端如何保存登录、刷新令牌和退出？ | [登录客户端](packages/auth-client/README.md) |
 | 怎样初始化管理员、登录、管理用户和角色？ | [身份与权限](apps/api/src/modules/identity/README.md) |
 | 供应商怎么查询、新增和改名？ | [采购模块](apps/api/src/modules/procurement/README.md) |
+| 怎样建成品档案、维护分类，哪些成品能开工单？ | [产品资料](apps/api/src/modules/product/README.md) |
 | 本地怎样加载演示工单？ | [演示数据初始化](packages/database/README.md#怎样加载演示工单) |
 | 怎样建工单、指派负责人、下达或关闭工单？ | [生产管理](apps/api/src/modules/production/README.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |

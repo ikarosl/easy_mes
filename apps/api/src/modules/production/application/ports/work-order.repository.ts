@@ -1,6 +1,8 @@
 import type {
   WorkOrderAction,
   WorkOrderDraft,
+  WorkOrderDraftInput,
+  WorkOrderProductSnapshot,
   WorkOrderRecord,
   WorkOrderStatus,
 } from '../../domain/work-order.js';
@@ -49,7 +51,10 @@ export interface WorkOrderCreateContext {
   key: string;
 }
 
-export type WorkOrderChange = WorkOrderAction | { type: 'update'; draft: WorkOrderDraft };
+export type WorkOrderChange =
+  | Exclude<WorkOrderAction, { type: 'release' }>
+  | { type: 'release'; product: WorkOrderProductSnapshot }
+  | { type: 'update'; draft: WorkOrderDraft };
 
 export abstract class WorkOrderRepository {
   abstract list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderRecord>>;
@@ -58,7 +63,7 @@ export abstract class WorkOrderRepository {
 
   abstract createOnce(
     context: WorkOrderCreateContext,
-    order: WorkOrderDraft,
+    order: WorkOrderDraftInput,
     work: () => Promise<WorkOrderDetail>,
   ): Promise<WorkOrderDetail>;
 

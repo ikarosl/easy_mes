@@ -13,7 +13,7 @@ export const REQUIRED_PERMISSION = 'requiredPermission';
 
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 export const RequireAuthentication = () => SetMetadata(REQUIRES_AUTHENTICATION, true);
-export const RequirePermission = (permission: string) =>
+export const RequirePermission = (permission: string | readonly string[]) =>
   SetMetadata(REQUIRED_PERMISSION, permission);
 
 export const CurrentActor = createParamDecorator(

@@ -5,6 +5,7 @@
 ## 新文件放在哪里？
 
 - 业务页面按模块放在 `src/views/`，例如供应商页面在 `src/views/procurement/`。只服务于这一功能的表单、状态和函数跟页面放在一起。
+- 需要从服务端搜索的单选字段使用 [RemoteSearchSelect](../src/components/RemoteSearchSelect.vue)。接口支持分页时，复用[候选分页查询](../src/composables/use-paged-search-options.ts)。功能页面提供查询接口、选项名称和停用条件。当前搜索结果不含原选项时，继续显示单据上已选的名称。
 - 工位设备按设备放在 `src/devices/`。例如扫码枪的设置界面、串口连接和扫码接收都在 [serial-scanner](../src/devices/serial-scanner/)；标签打印设置、打印机选择和 C-Lodop 调用都在 [label-printer](../src/devices/label-printer/)。顶栏从设备目录引入设置界面。
 - 新增文件时先问“它负责哪个功能？”。只有多个功能都用到同一段代码时，才考虑放到公共目录。例如侧栏、顶栏和标签栏共同组成的布局放在 `src/layouts/`。
 

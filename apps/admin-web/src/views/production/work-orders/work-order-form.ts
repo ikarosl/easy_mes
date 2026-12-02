@@ -7,9 +7,6 @@ import type {
 import { formatOwner, orderTypes } from './work-order-presentation';
 
 export const workOrderTextLengths = {
-  productName: 200,
-  productSpec: 255,
-  unit: 20,
   customerName: 255,
   qualityLevel: 50,
   externalOrderNo: 100,
@@ -22,9 +19,7 @@ export const maxWorkOrderReasonLength = 5000;
 export function workOrderFields(order?: WorkOrderDetailDto) {
   return {
     orderType: order?.orderType ?? 'mass_production',
-    productName: order?.productName ?? '',
-    productSpec: order?.productSpec ?? '',
-    unit: order?.unit ?? '',
+    productId: order?.productId ?? null,
     plannedQuantity: String(order?.plannedQuantity ?? 1),
     workOrderOwnerId: order?.workOrderOwnerId ?? null,
     customerName: order?.customerName ?? '',
@@ -42,9 +37,7 @@ export type WorkOrderFieldErrors = Partial<Record<WorkOrderField, string>>;
 
 const fieldLabels: Record<WorkOrderField, string> = {
   orderType: '工单类型',
-  productName: '产品名称',
-  productSpec: '规格',
-  unit: '单位',
+  productId: '成品',
   plannedQuantity: '计划数量',
   workOrderOwnerId: '负责人',
   customerName: '客户名称',
@@ -74,7 +67,9 @@ export function changedWorkOrderReview(previous: WorkOrderDetailDto, latest: Wor
           ? orderTypes[latest.orderType].label
           : field === 'workOrderOwnerId'
             ? formatOwner(latest)
-            : value || '—',
+            : field === 'productId'
+              ? latest.productName
+              : value || '—',
     }));
 }
 
@@ -95,13 +90,10 @@ export function validateWorkOrderFields(fields: WorkOrderFields): {
   payload?: CreateWorkOrderDto;
 } {
   const errors: WorkOrderFieldErrors = {};
-  const { planStartDate, planEndDate } = fields;
+  const { productId, planStartDate, planEndDate } = fields;
   const quantityText = fields.plannedQuantity.trim();
   const plannedQuantity = Number(quantityText);
-  const productName = fields.productName.trim();
-  const unit = fields.unit.trim();
-  if (!productName) errors.productName = '请填写产品名称。';
-  if (!unit) errors.unit = '请填写单位。';
+  if (!productId) errors.productId = '请选择成品。';
 
   for (const field of Object.keys(workOrderTextLengths) as Array<
     keyof typeof workOrderTextLengths
@@ -127,15 +119,13 @@ export function validateWorkOrderFields(fields: WorkOrderFields): {
     errors.planEndDate = '计划完成日期不能早于计划开始日期。';
   }
 
-  if (Object.keys(errors).length) return { errors };
+  if (!productId || Object.keys(errors).length) return { errors };
 
   return {
     errors,
     payload: {
       orderType: fields.orderType,
-      productName,
-      productSpec: optionalText(fields.productSpec),
-      unit,
+      productId,
       plannedQuantity,
       workOrderOwnerId: fields.workOrderOwnerId || null,
       customerName: optionalText(fields.customerName),

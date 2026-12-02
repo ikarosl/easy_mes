@@ -5,11 +5,12 @@ import { IdempotencyCleanupService } from './common/idempotency/idempotency-clea
 import { PermissionGuard } from './common/security/permission.guard.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { ProcurementModule } from './modules/procurement/procurement.module.js';
+import { ProductModule } from './modules/product/product.module.js';
 import { ProductionModule } from './modules/production/production.module.js';
 import { HealthController } from './presentation/http/health.controller.js';
 
 @Module({
-  imports: [IdentityModule, ProcurementModule, ProductionModule],
+  imports: [IdentityModule, ProcurementModule, ProductModule, ProductionModule],
   controllers: [HealthController],
   providers: [IdempotencyCleanupService, { provide: APP_GUARD, useClass: PermissionGuard }],
 })

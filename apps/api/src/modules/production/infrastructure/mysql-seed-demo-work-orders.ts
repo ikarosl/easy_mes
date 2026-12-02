@@ -2,14 +2,13 @@ import { getPool } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { readSystemInitializationTargets } from '../../../common/audit/system-initialization-audit.js';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
-import type { WorkOrderDraft } from '../domain/work-order.js';
+import { ensureDemoProduct } from '../../product/public.js';
+import type { WorkOrderRecord } from '../domain/work-order.js';
 import { createWorkOrder } from './mysql-work-order.repository.js';
 
-type DemoWorkOrder = Pick<
-  WorkOrderDraft,
-  'orderType' | 'productName' | 'productSpec' | 'unit' | 'plannedQuantity'
-> & {
+type DemoWorkOrder = Pick<WorkOrderRecord, 'orderType' | 'productName' | 'plannedQuantity'> & {
   action: string;
+  productCode: string;
 };
 
 type ReadDemoActorId = (connection: PoolConnection) => Promise<string | null>;
@@ -18,17 +17,15 @@ const demoOrders: readonly DemoWorkOrder[] = [
   {
     action: 'work-order.demo.mass-production.initialize',
     orderType: 'mass_production',
+    productCode: 'DEMO-BRACKET',
     productName: '演示用定位支架',
-    productSpec: null,
-    unit: '件',
     plannedQuantity: 20,
   },
   {
     action: 'work-order.demo.research.initialize',
     orderType: 'research',
+    productCode: 'DEMO-HOUSING',
     productName: '演示用散热外壳',
-    productSpec: '试制版 120 × 80 mm',
-    unit: '件',
     plannedQuantity: 3,
   },
 ];
@@ -37,7 +34,7 @@ export class DemoWorkOrderSeedError extends Error {}
 
 export async function seedDemoWorkOrders(
   readActorId: ReadDemoActorId,
-): Promise<{ created: number; existing: number }> {
+): Promise<{ created: number; existing: number; linked: number }> {
   const connection = await getPool().getConnection();
   try {
     const [[{ acquired }]] = await connection.query<
@@ -51,9 +48,9 @@ export async function seedDemoWorkOrders(
     }
     await connection.beginTransaction();
     try {
-      const created = await initializeDemoOrders(connection, readActorId);
+      const result = await initializeDemoOrders(connection, readActorId);
       await connection.commit();
-      return { created, existing: demoOrders.length - created };
+      return result;
     } catch (error) {
       await connection.rollback().catch(() => {});
       throw error;
@@ -67,12 +64,25 @@ export async function seedDemoWorkOrders(
 async function initializeDemoOrders(
   connection: PoolConnection,
   readActorId: ReadDemoActorId,
-): Promise<number> {
-  const ordersToCreate: DemoWorkOrder[] = [];
+): Promise<{ created: number; existing: number; linked: number }> {
+  const pending: { sample: DemoWorkOrder; orderId?: string }[] = [];
   for (const sample of demoOrders) {
-    if (!(await demoOrderExists(connection, sample.action))) ordersToCreate.push(sample);
+    const order = await readDemoOrder(connection, sample.action);
+    if (!order) {
+      pending.push({ sample });
+    } else if (
+      order.productId === null &&
+      order.status === 'draft' &&
+      order.version === 1 &&
+      order.productName === sample.productName &&
+      order.unit === '件' &&
+      order.orderType === sample.orderType
+    ) {
+      pending.push({ sample, orderId: order.id });
+    }
   }
-  if (ordersToCreate.length === 0) return 0;
+  const result = { created: 0, existing: demoOrders.length, linked: 0 };
+  if (pending.length === 0) return result;
 
   const actorId = await readActorId(connection);
   if (!actorId) {
@@ -89,11 +99,35 @@ async function initializeDemoOrders(
     `SELECT DATE_FORMAT(CURRENT_DATE(), '%Y-%m-%d') AS planStartDate,
             DATE_FORMAT(CURRENT_DATE() + INTERVAL 7 DAY, '%Y-%m-%d') AS planEndDate`,
   );
-  for (const { action, ...draft } of ordersToCreate) {
+  for (const { sample, orderId } of pending) {
+    const { action, orderType, plannedQuantity } = sample;
+    const product = await ensureDemoProduct(
+      connection,
+      actorId,
+      sample.productCode,
+      sample.productName,
+    );
+    if (orderId) {
+      await connection.execute(
+        'UPDATE production_work_order SET product_id=?, product_code=?, product_name=?, unit=?, version=version+1 WHERE id=?',
+        [product.productId, product.productCode, product.productName, product.unit, orderId],
+      );
+      await writeTransactionalAudit(connection, {
+        action: 'work-order.demo.product.assign',
+        actorId,
+        targetId: orderId,
+        before: { productId: null, productName: sample.productName, unit: '件' },
+        after: product,
+      });
+      result.linked++;
+      continue;
+    }
     const order = await createWorkOrder(
       connection,
       {
-        ...draft,
+        ...product,
+        orderType,
+        plannedQuantity,
         planStartDate: dates.planStartDate,
         planEndDate: dates.planEndDate,
         workOrderOwnerId: null,
@@ -111,19 +145,31 @@ async function initializeDemoOrders(
       before: null,
       after: { id: order.id, workOrderNo: order.workOrderNo },
     });
+    result.created++;
+    result.existing--;
   }
-  return ordersToCreate.length;
+  return result;
 }
 
-async function demoOrderExists(connection: PoolConnection, action: string): Promise<boolean> {
+type DemoOrderRow = RowDataPacket &
+  Pick<
+    WorkOrderRecord,
+    'id' | 'status' | 'version' | 'productId' | 'productName' | 'unit' | 'orderType'
+  >;
+
+async function readDemoOrder(
+  connection: PoolConnection,
+  action: string,
+): Promise<DemoOrderRow | undefined> {
   const targets = await readSystemInitializationTargets(connection, action);
   if (targets.length > 1) {
     throw new DemoWorkOrderSeedError(`发现重复的演示工单初始化记录（${action}），请核对操作日志。`);
   }
   const [targetId] = targets;
-  if (!targetId) return false;
-  const [orders] = await connection.execute<RowDataPacket[]>(
-    'SELECT 1 FROM production_work_order WHERE id = CAST(? AS UNSIGNED)',
+  if (!targetId) return undefined;
+  const [orders] = await connection.execute<DemoOrderRow[]>(
+    `SELECT id, status, version, product_id AS productId, product_name AS productName, unit, order_type AS orderType
+       FROM production_work_order WHERE id = CAST(? AS UNSIGNED) FOR UPDATE`,
     [targetId],
   );
   if (orders.length === 0) {
@@ -131,5 +177,5 @@ async function demoOrderExists(connection: PoolConnection, action: string): Prom
       `演示工单 ${targetId} 的初始化记录仍在，请核对原工单和操作日志。`,
     );
   }
-  return true;
+  return orders[0];
 }

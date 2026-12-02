@@ -28,7 +28,7 @@
         class="transition-alert"
         :title="instruction"
         :type="
-          transition.mode === 'release' && order.ownerEnabled && order.status === 'draft'
+          transition.mode === 'release' && !releaseMissingFields.length && order.status === 'draft'
             ? 'info'
             : 'warning'
         "
@@ -47,7 +47,11 @@
             orderStatusMeta(order.status).label
           }}</el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="产品">{{ order.productName }}</el-descriptions-item>
+        <el-descriptions-item label="产品">
+          {{
+            order.productCode ? `${order.productCode} / ${order.productName}` : order.productName
+          }}
+        </el-descriptions-item>
         <el-descriptions-item label="计划数量">{{
           formatQuantity(order.plannedQuantity, order.unit)
         }}</el-descriptions-item>
@@ -164,13 +168,15 @@ const canConfirm = computed(
     canConfirmWorkOrderTransition(props.transition) &&
     (!reasonLabel.value || Boolean(reason.value.trim())),
 );
-const canOpenEdit = computed(
-  () =>
-    props.canEdit &&
-    props.transition.mode === 'release' &&
-    order.value?.status === 'draft' &&
-    order.value.ownerEnabled !== true,
-);
+const releaseMissingFields = computed(() => {
+  const selected = order.value;
+  if (props.transition.mode !== 'release' || selected?.status !== 'draft') return [];
+  const missing = [];
+  if (!selected.productId || props.transition.productUnavailable) missing.push('可用成品');
+  if (selected.ownerEnabled !== true) missing.push('启用的负责人');
+  return missing;
+});
+const canOpenEdit = computed(() => props.canEdit && releaseMissingFields.value.length > 0);
 const instruction = computed(() => {
   const selected = order.value;
   const { mode } = props.transition;
@@ -181,10 +187,11 @@ const instruction = computed(() => {
     return `工单现为${orderStatusMeta(selected.status).label}，办理前请核对详情。`;
   }
   if (mode === 'release') {
-    if (selected.ownerEnabled === true) return '确认后工单变为“已下达”，计划资料将锁定。';
+    if (!releaseMissingFields.value.length) return '确认后工单变为“已下达”，计划资料将锁定。';
+    const fields = releaseMissingFields.value.join('和');
     return props.canEdit
-      ? '下达前，请编辑草稿并选择启用的负责人。'
-      : '请有工单编辑权限的人员先为草稿选择启用的负责人。';
+      ? `下达前，请编辑草稿并选择${fields}。`
+      : `请有工单编辑权限的人员先为草稿选择${fields}。`;
   }
   if (mode === 'cancel') return '确认后工单变为“已取消”，此操作无法撤回。';
   return '确认后工单将按未生产关闭，状态变为“已关闭”，此操作无法撤回。';

@@ -1,4 +1,5 @@
 import { supplierPermissions } from '../../procurement/public.js';
+import { productCategoryPermissions, productPermissions } from '../../product/public.js';
 import { workOrderPermissions } from '../../production/public.js';
 import {
   type IdentityRolePermissionCatalogEntry,
@@ -82,6 +83,49 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   { group: '供应商管理', name: '查看供应商', code: supplierPermissions.view },
   { group: '供应商管理', name: '新增供应商', code: supplierPermissions.create },
   { group: '供应商管理', name: '修改供应商名称', code: supplierPermissions.update },
+  { parentGroup: '产品资料', group: '产品与物料', name: '查看成品', code: productPermissions.view },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '新增成品',
+    code: productPermissions.create,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '编辑成品',
+    code: productPermissions.update,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '启用和停用成品',
+    code: productPermissions.changeStatus,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '分类配置',
+    name: '查看分类',
+    code: productCategoryPermissions.view,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '分类配置',
+    name: '新增分类',
+    code: productCategoryPermissions.create,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '分类配置',
+    name: '编辑分类',
+    code: productCategoryPermissions.update,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '分类配置',
+    name: '启用和停用分类',
+    code: productCategoryPermissions.changeStatus,
+  },
   { parentGroup: '生产管理', group: '工单管理', name: '查看工单', code: workOrderPermissions.view },
   {
     parentGroup: '生产管理',

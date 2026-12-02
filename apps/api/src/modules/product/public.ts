@@ -1,0 +1,12 @@
+export type {
+  WorkOrderProductOption,
+  WorkOrderProductOptionFilter,
+  WorkOrderProductOptionPage,
+} from './application/ports/product.repository.js';
+export { ProductService } from './application/product.service.js';
+export { productCategoryPermissions, productPermissions } from './domain/product.js';
+export {
+  DemoProductSeedError,
+  ensureDemoProduct,
+} from './infrastructure/mysql-seed-demo-products.js';
+export { ProductModule } from './product.module.js';

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -24,6 +25,10 @@ import {
   type IdentityUserOption,
   type IdentityUserOptionPage,
 } from '../../../identity/public.js';
+import type {
+  WorkOrderProductOption,
+  WorkOrderProductOptionPage,
+} from '../../../product/public.js';
 import type {
   WorkOrderDetail,
   WorkOrderFinalOutput,
@@ -51,6 +56,9 @@ const trimString = ({ value }: { value: unknown }): unknown =>
 
 const toQueryInteger = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' && /^[0-9]+$/.test(value) ? Number(value) : value;
+
+const toQueryBoolean = ({ value }: { value: unknown }): unknown =>
+  value === 'true' ? true : value === 'false' ? false : value;
 
 const databaseId = { pattern: databaseIdPattern.source, example: '1' };
 const nullableId = { ...databaseId, type: String, nullable: true };
@@ -88,14 +96,16 @@ export class WorkOrderPageQueryDto {
   pageSize?: number;
 }
 
-export class WorkOrderListQueryDto extends WorkOrderPageQueryDto {
+class WorkOrderSearchQueryDto extends WorkOrderPageQueryDto {
   @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
   @MaxLength(workOrderMaxLength.keyword)
   keyword?: string;
+}
 
+export class WorkOrderListQueryDto extends WorkOrderSearchQueryDto {
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
@@ -105,6 +115,18 @@ export class WorkOrderListQueryDto extends WorkOrderPageQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(workOrderStatuses)
   status?: WorkOrderItem['status'];
+}
+
+export class WorkOrderProductOptionsQueryDto extends WorkOrderSearchQueryDto {
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      '默认仅返回启用分类下已启用的自制成品。按成品筛选历史工单时，设为 true 可查询全部成品。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  includeInactive?: boolean;
 }
 
 export class WorkOrderOwnerOptionsQueryDto extends WorkOrderPageQueryDto {
@@ -128,26 +150,9 @@ export class CreateWorkOrderDto implements CreateWorkOrderInput {
   @IsIn(workOrderTypes)
   orderType?: WorkOrderItem['orderType'];
 
-  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.productName })
-  @Transform(trimString)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(workOrderMaxLength.productName)
-  productName!: string;
-
-  @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.productSpec })
-  @IsOptional()
-  @Transform(trimString)
-  @IsString()
-  @MaxLength(workOrderMaxLength.productSpec)
-  productSpec?: string | null;
-
-  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.unit })
-  @Transform(trimString)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(workOrderMaxLength.unit)
-  unit!: string;
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  productId!: string;
 
   @ApiProperty({ type: 'integer', minimum: 1, maximum: workOrderQuantityMax })
   @IsInt()
@@ -244,7 +249,7 @@ export class WorkOrderFinalOutputDto implements WorkOrderFinalOutput {
 export class WorkOrderItemDto
   extends OmitType(CreateWorkOrderDto, [
     'orderType',
-    'productSpec',
+    'productId',
     'workOrderOwnerId',
     'customerName',
     'externalOrderNo',
@@ -268,8 +273,14 @@ export class WorkOrderItemDto
   @ApiProperty(nullableString)
   productCode!: string | null;
 
+  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.productName })
+  productName!: string;
+
   @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.productSpec })
   productSpec!: string | null;
+
+  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.unit })
+  unit!: string;
 
   @ApiProperty(nullableId)
   workOrderOwnerId!: string | null;
@@ -381,6 +392,25 @@ export class WorkOrderOwnerOptionDto implements IdentityUserOption {
 export class WorkOrderOwnerOptionPageDto extends PageDto implements IdentityUserOptionPage {
   @ApiProperty({ type: [WorkOrderOwnerOptionDto], description: '当前页用户，含启用与停用账号。' })
   items!: WorkOrderOwnerOptionDto[];
+}
+
+export class WorkOrderProductOptionDto implements WorkOrderProductOption {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  unit!: string;
+}
+
+export class WorkOrderProductOptionPageDto extends PageDto implements WorkOrderProductOptionPage {
+  @ApiProperty({ type: [WorkOrderProductOptionDto] })
+  items!: WorkOrderProductOptionDto[];
 }
 
 export class WorkOrderOutputPageDto extends PageDto implements WorkOrderPage<never> {

@@ -18,12 +18,12 @@
             placeholder="工单号/产品编码/名称"
           />
         </el-form-item>
-        <el-form-item label="产品">
-          <el-select
+        <el-form-item label="成品">
+          <WorkOrderProductPicker
             v-model="query.productId"
-            clearable
-            placeholder="全部"
-            no-data-text="暂无正式产品"
+            include-inactive
+            :visible="pageActive"
+            :scope="scope"
           />
         </el-form-item>
         <el-form-item label="状态">
@@ -358,6 +358,7 @@ import { useTabsStore } from '../../../stores/tabs';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import WorkOrderDetailDialog from './WorkOrderDetailDialog.vue';
 import WorkOrderFormDialog from './WorkOrderFormDialog.vue';
+import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
 import WorkOrderTransitionDialog from './WorkOrderTransitionDialog.vue';
 import { useWorkOrderEditor } from './use-work-order-editor';
 import {

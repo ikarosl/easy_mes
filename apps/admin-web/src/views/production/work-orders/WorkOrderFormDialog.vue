@@ -76,38 +76,29 @@
           </el-select>
         </el-form-item>
         <el-form-item
-          label="产品名称"
-          :error="fieldErrors.productName"
+          label="成品"
+          :error="fieldErrors.productId"
           required
         >
-          <el-input
-            v-model="fields.productName"
-            :maxlength="workOrderTextLengths.productName"
-            placeholder="请输入产品名称"
-            @input="$emit('field-change', 'productName')"
+          <WorkOrderProductPicker
+            v-model="fields.productId"
+            :original-product="originalProduct"
+            :visible="visible"
+            :scope="scope"
+            @select="changeProduct"
           />
+          <div
+            v-if="order && !order.productId && !fields.productId"
+            class="historical-product"
+          >
+            原手填产品为 {{ order.productName }}，请选择对应成品。
+          </div>
         </el-form-item>
-        <el-form-item
-          label="规格"
-          :error="fieldErrors.productSpec"
-        >
+        <el-form-item label="单位">
           <el-input
-            v-model="fields.productSpec"
-            :maxlength="workOrderTextLengths.productSpec"
-            placeholder="可选填写"
-            @input="$emit('field-change', 'productSpec')"
-          />
-        </el-form-item>
-        <el-form-item
-          label="单位"
-          :error="fieldErrors.unit"
-          required
-        >
-          <el-input
-            v-model="fields.unit"
-            :maxlength="workOrderTextLengths.unit"
-            placeholder="请输入单位"
-            @input="$emit('field-change', 'unit')"
+            :model-value="unit"
+            placeholder="选择成品后带出"
+            readonly
           />
         </el-form-item>
         <el-form-item
@@ -267,9 +258,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
+import { computed, shallowRef } from 'vue';
+import type {
+  WorkOrderDetailDto,
+  WorkOrderProductOptionDto,
+} from '../../../api/generated/api.schemas';
 import WorkOrderOwnerPicker from './WorkOrderOwnerPicker.vue';
+import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
 import {
   changedWorkOrderReview,
   workOrderTextLengths,
@@ -319,9 +314,31 @@ const originalOwner = computed(() => {
     enabled: order.ownerEnabled,
   };
 });
+const originalProduct = computed(() => {
+  const { order } = props;
+  if (!order?.productId) return undefined;
+  return {
+    id: order.productId,
+    code: order.productCode ?? '',
+    name: order.productName,
+    unit: order.unit,
+  };
+});
+const selectedProduct = shallowRef<WorkOrderProductOptionDto>();
+const unit = computed(() => {
+  const product = selectedProduct.value;
+  const original = originalProduct.value;
+  if (product?.id === fields.value.productId) return product.unit;
+  return original?.id === fields.value.productId ? original.unit : '';
+});
 const latestChanges = computed(() =>
   props.order && props.latestOrder ? changedWorkOrderReview(props.order, props.latestOrder) : [],
 );
+
+function changeProduct(product: WorkOrderProductOptionDto | undefined): void {
+  selectedProduct.value = product;
+  emit('field-change', 'productId');
+}
 
 function requestSave(): void {
   if (!props.submitting && !createRecovery.value && !editRecovery.value) emit('save');
@@ -349,6 +366,10 @@ function requestClose(): void {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 20px;
+}
+.historical-product {
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
 }
 .dialog-form :deep(.el-input),
 .dialog-form :deep(.el-select),

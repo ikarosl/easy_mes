@@ -23,6 +23,8 @@ export const workOrderErrorCodes = {
   notFound: 'WORK_ORDER_NOT_FOUND',
   concurrentModification: 'CONCURRENT_MODIFICATION',
   invalidState: 'WORK_ORDER_INVALID_STATE',
+  productRequired: 'WORK_ORDER_PRODUCT_REQUIRED',
+  productUnavailable: 'WORK_ORDER_PRODUCT_UNAVAILABLE',
   ownerRequired: 'WORK_ORDER_OWNER_REQUIRED',
   ownerUnavailable: 'WORK_ORDER_OWNER_UNAVAILABLE',
 } as const;
@@ -43,11 +45,8 @@ export const workOrderQuantityMax = 99_999_999;
 export const workOrderVersionMax = 4_294_967_295;
 export const defaultWorkOrderType = 'mass_production';
 
-export interface WorkOrderDraft {
+interface WorkOrderPlan {
   orderType: (typeof workOrderTypes)[number];
-  productName: string;
-  productSpec: string | null;
-  unit: string;
   plannedQuantity: number;
   workOrderOwnerId: string | null;
   customerName: string | null;
@@ -58,21 +57,34 @@ export interface WorkOrderDraft {
   remark: string | null;
 }
 
-export type CreateWorkOrderInput = Partial<WorkOrderDraft> &
-  Pick<
-    WorkOrderDraft,
-    'productName' | 'unit' | 'plannedQuantity' | 'planStartDate' | 'planEndDate'
-  >;
+export interface WorkOrderProductSnapshot {
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+}
 
-export type UpdateWorkOrderInput = Partial<WorkOrderDraft> & { version: number };
+export interface WorkOrderDraftInput extends WorkOrderPlan {
+  productId: string;
+}
+
+export interface WorkOrderDraft extends WorkOrderPlan, WorkOrderProductSnapshot {}
+
+export type CreateWorkOrderInput = Partial<WorkOrderPlan> &
+  Pick<WorkOrderDraftInput, 'productId' | 'plannedQuantity' | 'planStartDate' | 'planEndDate'>;
+
+export type UpdateWorkOrderInput = Partial<WorkOrderDraftInput> & { version: number };
 
 export type WorkOrderStatus = (typeof workOrderStatuses)[number];
 
-export interface WorkOrderRecord extends WorkOrderDraft {
+export interface WorkOrderRecord extends WorkOrderPlan {
   id: string;
   workOrderNo: string;
   productId: string | null;
   productCode: string | null;
+  productName: string;
+  productSpec: string | null;
+  unit: string;
   status: WorkOrderStatus;
   releasedAt: string | null;
   cancelledAt: string | null;
@@ -138,15 +150,12 @@ export function assertWorkOrderPlanDates(start: string, end: string): void {
   }
 }
 
-export function prepareWorkOrderDraft(
-  input: Partial<WorkOrderDraft>,
-  current?: WorkOrderDraft,
-): WorkOrderDraft {
-  const draft: WorkOrderDraft = {
+export function prepareWorkOrderPlan(
+  input: Partial<WorkOrderPlan>,
+  current?: WorkOrderPlan,
+): WorkOrderPlan {
+  const draft: WorkOrderPlan = {
     orderType: input.orderType ?? current?.orderType ?? defaultWorkOrderType,
-    productName: (input.productName ?? current?.productName ?? '').trim(),
-    productSpec: optionalText(input.productSpec, current?.productSpec),
-    unit: (input.unit ?? current?.unit ?? '').trim(),
     plannedQuantity: input.plannedQuantity ?? current?.plannedQuantity ?? 0,
     workOrderOwnerId:
       input.workOrderOwnerId === undefined
@@ -159,9 +168,6 @@ export function prepareWorkOrderDraft(
     planEndDate: input.planEndDate ?? current?.planEndDate ?? '',
     remark: optionalText(input.remark, current?.remark),
   };
-  if (!draft.productName || !draft.unit) {
-    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写产品名称和计量单位');
-  }
   if (
     !Number.isInteger(draft.plannedQuantity) ||
     draft.plannedQuantity < 1 ||

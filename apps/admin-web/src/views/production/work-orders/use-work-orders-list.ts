@@ -6,11 +6,11 @@ import { showWorkOrderReadError, type WorkOrderPageScope } from './work-order-re
 export function useWorkOrdersList(scope: WorkOrderPageScope) {
   const query = reactive<{
     keyword: string;
-    productId: string;
+    productId: string | null;
     status: ListWorkOrdersParams['status'] | '';
   }>({
     keyword: '',
-    productId: '',
+    productId: null,
     status: '',
   });
   const currentPage = ref(1);
@@ -71,7 +71,7 @@ export function useWorkOrdersList(scope: WorkOrderPageScope) {
   }
 
   function resetQuery(): void {
-    Object.assign(query, { keyword: '', productId: '', status: '' });
+    Object.assign(query, { keyword: '', productId: null, status: '' });
     searchOrders();
   }
 

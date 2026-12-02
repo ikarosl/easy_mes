@@ -39,6 +39,7 @@ const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
     '0008_production_work_orders',
     ['production_work_order', 'business_number_daily_sequence', 'http_idempotency_records'],
   ],
+  ['0009_product_catalog', ['item_categories', 'products']],
 ]);
 
 const migrationsKeepingInitialTables = new Set([

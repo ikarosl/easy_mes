@@ -1,0 +1,47 @@
+# 产品资料数据库
+
+产品模块写入分类和成品。新增、编辑和启停与对应的[成功操作审计](../../../common/audit/docs/database.md#operation_log)同事务提交。编辑和启停按 ID 和提交的版本更新，成功时版本加一。时间按北京时间保存。
+
+## `item_categories` 怎样记录成品分类？
+
+每行是一条分类资料。成品通过分类 ID 归类，可按该 ID 查询分类当前的名称和编码。停用保留原行及其 ID。
+
+| 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | 否 | 自增 | 分类 ID，主键 |
+| `parent_id` | `BIGINT UNSIGNED` | 是 | `NULL` | 上一级分类的 `id`，顶级分类为空 |
+| `category_code` | `VARCHAR(64)` | 否 | 创建时提供 | 分类编码，允许编辑 |
+| `category_name` | `VARCHAR(100)` | 否 | 创建时提供 | 分类名称 |
+| `item_kind` | `VARCHAR(30)` | 否 | `finished_product` | 分类的对象类型，当前写入成品分类 |
+| `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，受检查约束保护 |
+| `remark` | `TEXT` | 是 | `NULL` | 分类备注 |
+| `created_by` | `BIGINT UNSIGNED` | 否 | 创建时提供 | 创建人 ID，引用 `identity_user.id` |
+| `updated_by` | `BIGINT UNSIGNED` | 否 | 写入时提供 | 最近办理人 ID，引用 `identity_user.id` |
+| `created_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)` | 创建时间 |
+| `updated_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)`，修改时由数据库刷新 | 最近修改时间 |
+| `version` | `INT UNSIGNED` | 否 | `1` | 编辑与启停的并发校验版本 |
+
+唯一索引 `uk_item_categories_code` 按 `utf8mb4_0900_ai_ci` 比较分类编码。建立父子关系时，应用在事务内检查直属父分类并读取、锁定修改涉及的上级链，保证并发编辑也不能形成循环。父分类与办理人使用 ID 关联，由应用核对。
+
+## `products` 怎样记录成品？
+
+每行是一条成品资料。同名成品各用自己的 ID、编码和分类。业务在创建引用时通过产品模块校验资格。工单如何保存引用及历史产品信息见[生产数据库](../../production/docs/database.md)。
+
+| 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | 否 | 自增 | 成品 ID，主键 |
+| `item_code` | `VARCHAR(100)` | 否 | 创建时提供 | 成品编码，创建后固定 |
+| `product_name` | `VARCHAR(200)` | 否 | 创建时提供 | 成品名称，可重名 |
+| `category_id` | `BIGINT UNSIGNED` | 否 | 创建时提供 | 直属分类的 `item_categories.id` |
+| `unit` | `VARCHAR(20)` | 否 | 创建时提供 | 基本单位，创建后固定 |
+| `acquire_method` | `VARCHAR(32)` | 否 | 创建时提供 | `self_made` 自制、`outsourced` 委外、`purchased` 外购 |
+| `spec_values` | `JSON` | 否 | 创建时由应用写入规格表或 `{"columns":[],"rows":[]}` | `columns` 保存有序的列标识和标题，`rows` 保存有序的行，行内按列标识保存文本 |
+| `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，受检查约束保护 |
+| `remark` | `TEXT` | 是 | `NULL` | 成品备注 |
+| `created_by` | `BIGINT UNSIGNED` | 否 | 创建时提供 | 创建人 ID，引用 `identity_user.id` |
+| `updated_by` | `BIGINT UNSIGNED` | 否 | 写入时提供 | 最近办理人 ID，引用 `identity_user.id` |
+| `created_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)` | 创建时间 |
+| `updated_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)`，修改时由数据库刷新 | 最近修改时间 |
+| `version` | `INT UNSIGNED` | 否 | `1` | 编辑与启停的并发校验版本 |
+
+唯一索引 `uk_products_item_code` 按 `utf8mb4_0900_ai_ci` 比较成品编码。`idx_products_category` 用于按分类筛选成品。成品新增和编辑时，应用锁定并校验直属分类。工单选择成品时，产品模块在工单事务内加共享锁，并核对成品及其直属分类的资格。分类与办理人使用 ID 关联，由应用核对。

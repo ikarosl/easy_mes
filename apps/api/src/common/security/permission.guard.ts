@@ -27,7 +27,10 @@ export class PermissionGuard implements CanActivate {
     const token = readBearerToken(request.headers.authorization);
     if (!token) throw new UnauthorizedException();
 
-    const permission = this.reflector.getAllAndOverride<string>(REQUIRED_PERMISSION, targets);
+    const permission = this.reflector.getAllAndOverride<string | readonly string[]>(
+      REQUIRED_PERMISSION,
+      targets,
+    );
     const requiresAuthentication = this.reflector.getAllAndOverride<boolean>(
       REQUIRES_AUTHENTICATION,
       targets,

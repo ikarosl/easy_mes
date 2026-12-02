@@ -172,6 +172,11 @@ export function useWorkOrderEditor(
         if (!canShowRequestError(error)) return;
         if (error.code === 'WORK_ORDER_OWNER_UNAVAILABLE') {
           fieldErrors.value.workOrderOwnerId = '所选负责人已停用或不可用，请重新选择或清空。';
+        } else if (
+          error.code === 'WORK_ORDER_PRODUCT_REQUIRED' ||
+          error.code === 'WORK_ORDER_PRODUCT_UNAVAILABLE'
+        ) {
+          fieldErrors.value.productId = error.message;
         } else if (!sent || error.status === 403) {
           const message = error.status === 403 ? '当前账号没有保存工单的权限。' : error.message;
           setFailure({ kind: 'rejected', message }, true);
