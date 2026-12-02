@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
-import type {
-  Product,
-  ProductCategory,
-  ProductCategoryOption,
-  ProductStatusChange,
+import {
+  finishedProductKind,
+  type Product,
+  type ProductCategory,
+  type ProductCategoryOption,
+  type ProductStatusChange,
 } from '../domain/product.js';
 import {
   normalizeProductSpecValues,
@@ -62,6 +63,7 @@ export class ProductService {
       ...query,
       ...pageFilter(query),
       keyword: query.keyword?.trim() || undefined,
+      itemKind: query.itemKind ?? finishedProductKind,
     });
   }
 
@@ -75,6 +77,7 @@ export class ProductService {
         categoryCode: input.categoryCode.trim(),
         categoryName: input.categoryName.trim(),
         parentId: input.parentId ?? null,
+        itemKind: input.itemKind ?? finishedProductKind,
         status: input.status ?? 1,
         remark: input.remark?.trim() || null,
       },

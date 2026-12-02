@@ -368,10 +368,11 @@ export const ProductStatus = {
   NUMBER_1: 1,
 } as const;
 
-export type ProductItemKind = (typeof ProductItemKind)[keyof typeof ProductItemKind];
+export type ProductCategoryKind = (typeof ProductCategoryKind)[keyof typeof ProductCategoryKind];
 
-export const ProductItemKind = {
+export const ProductCategoryKind = {
   finished_product: 'finished_product',
+  material: 'material',
 } as const;
 
 export interface ProductCategoryDto {
@@ -392,7 +393,7 @@ export interface ProductCategoryDto {
    * @maxLength 100
    */
   categoryName: string;
-  itemKind: ProductItemKind;
+  itemKind: ProductCategoryKind;
   status: ProductStatus;
   /**
    * @minimum 1
@@ -442,7 +443,7 @@ export interface ProductCategoryOptionDto {
    * @maxLength 100
    */
   categoryName: string;
-  itemKind: ProductItemKind;
+  itemKind: ProductCategoryKind;
   status: ProductStatus;
 }
 
@@ -483,6 +484,7 @@ export interface CreateProductCategoryDto {
    * @nullable
    */
   remark?: string | null;
+  itemKind?: ProductCategoryKind;
   status?: ProductStatus;
 }
 
@@ -529,6 +531,12 @@ export const ProductAcquireMethod = {
   self_made: 'self_made',
   outsourced: 'outsourced',
   purchased: 'purchased',
+} as const;
+
+export type ProductItemKind = (typeof ProductItemKind)[keyof typeof ProductItemKind];
+
+export const ProductItemKind = {
+  finished_product: 'finished_product',
 } as const;
 
 export interface ProductSpecColumnDto {
@@ -1220,6 +1228,7 @@ export type ListProductCategoriesParams = {
    */
   pageSize?: number;
   status?: ProductStatus;
+  itemKind?: ProductCategoryKind;
   /** @maxLength 64 */
   categoryCode?: string;
   /** @maxLength 100 */
@@ -1238,6 +1247,7 @@ export type ListProductCategoryOptionsParams = {
    */
   pageSize?: number;
   status?: ProductStatus;
+  itemKind?: ProductCategoryKind;
   /** @maxLength 255 */
   keyword?: string;
 };

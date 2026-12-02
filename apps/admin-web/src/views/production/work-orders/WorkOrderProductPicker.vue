@@ -27,16 +27,17 @@ import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
 import { showWorkOrderReadError, type WorkOrderPageScope } from './work-order-requests';
 
+type WorkOrderProductLabel = Pick<WorkOrderProductOptionDto, 'id' | 'code' | 'name'>;
+
 const props = defineProps<{
-  originalProduct?: WorkOrderProductOptionDto;
+  originalProduct?: WorkOrderProductLabel;
   includeInactive?: boolean;
   visible: boolean;
   scope: WorkOrderPageScope;
 }>();
 const productId = defineModel<string | null>({ required: true });
-const emit = defineEmits<{ select: [product: WorkOrderProductOptionDto | undefined] }>();
 const productSelect = useTemplateRef<{ blur: () => void }>('productSelect');
-const remembered = shallowRef<WorkOrderProductOptionDto>();
+const remembered = shallowRef<WorkOrderProductLabel>();
 const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
   usePagedSearchOptions<WorkOrderProductOptionDto>({
     async fetchPage(query, signal) {
@@ -64,7 +65,7 @@ const missingSelectionLabel = computed(() => {
   return id;
 });
 
-function productLabel(product: WorkOrderProductOptionDto): string {
+function productLabel(product: WorkOrderProductLabel): string {
   return product.code ? `${product.code} / ${product.name}` : product.name;
 }
 
@@ -72,7 +73,6 @@ function selectProduct(id: string | null): void {
   const product = items.value.find((option) => option.id === id);
   remembered.value = product;
   productId.value = product?.id ?? null;
-  emit('select', product);
 }
 
 watch(

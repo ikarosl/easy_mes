@@ -20,7 +20,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 查询成品分类列表
+ * @summary 查询分类列表
  */
 export const listProductCategories = (
   params?: ListProductCategoriesParams,
@@ -32,7 +32,7 @@ export const listProductCategories = (
   );
 };
 /**
- * @summary 新增成品分类
+ * @summary 新增分类
  */
 export const createProductCategory = (
   createProductCategoryDto: CreateProductCategoryDto,
@@ -49,8 +49,8 @@ export const createProductCategory = (
   );
 };
 /**
- * 需要成品查看或成品分类查看权限。未指定状态时，包含已启用和已停用的分类。
- * @summary 分页查询成品分类选项
+ * 需要成品查看或分类查看权限。未指定对象类型时返回成品分类。未指定状态时包含已启用和已停用的分类。
+ * @summary 分页查询分类选项
  */
 export const listProductCategoryOptions = (
   params?: ListProductCategoryOptionsParams,
@@ -62,7 +62,7 @@ export const listProductCategoryOptions = (
   );
 };
 /**
- * @summary 查询成品分类详情
+ * @summary 查询分类详情
  */
 export const getProductCategory = (
   id: string,
@@ -74,7 +74,7 @@ export const getProductCategory = (
   );
 };
 /**
- * @summary 编辑成品分类
+ * @summary 编辑分类
  */
 export const updateProductCategory = (
   id: string,
@@ -92,7 +92,7 @@ export const updateProductCategory = (
   );
 };
 /**
- * @summary 启用或停用成品分类
+ * @summary 启用或停用分类
  */
 export const setProductCategoryStatus = (
   id: string,

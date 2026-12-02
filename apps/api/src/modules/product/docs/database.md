@@ -2,7 +2,7 @@
 
 产品模块写入分类和成品。新增、编辑和启停与对应的[成功操作审计](../../../common/audit/docs/database.md#operation_log)同事务提交。编辑和启停按 ID 和提交的版本更新，成功时版本加一。时间按北京时间保存。
 
-## `item_categories` 怎样记录成品分类？
+## `item_categories` 怎样区分产品和物料分类？
 
 每行是一条分类资料。成品通过分类 ID 归类，可按该 ID 查询分类当前的名称和编码。停用保留原行及其 ID。
 
@@ -12,7 +12,7 @@
 | `parent_id` | `BIGINT UNSIGNED` | 是 | `NULL` | 上一级分类的 `id`，顶级分类为空 |
 | `category_code` | `VARCHAR(64)` | 否 | 创建时提供 | 分类编码，允许编辑 |
 | `category_name` | `VARCHAR(100)` | 否 | 创建时提供 | 分类名称 |
-| `item_kind` | `VARCHAR(30)` | 否 | `finished_product` | 分类的对象类型，当前写入成品分类 |
+| `item_kind` | `VARCHAR(30)` | 否 | `finished_product` | `finished_product` 表示产品分类，`material` 表示物料分类。建档后固定 |
 | `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，受检查约束保护 |
 | `remark` | `TEXT` | 是 | `NULL` | 分类备注 |
 | `created_by` | `BIGINT UNSIGNED` | 否 | 创建时提供 | 创建人 ID，引用 `identity_user.id` |
@@ -21,7 +21,7 @@
 | `updated_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)`，修改时由数据库刷新 | 最近修改时间 |
 | `version` | `INT UNSIGNED` | 否 | `1` | 编辑与启停的并发校验版本 |
 
-唯一索引 `uk_item_categories_code` 按 `utf8mb4_0900_ai_ci` 比较分类编码。建立父子关系时，应用在事务内检查直属父分类并读取、锁定修改涉及的上级链，保证并发编辑也不能形成循环。父分类与办理人使用 ID 关联，由应用核对。
+唯一索引 `uk_item_categories_code` 按 `utf8mb4_0900_ai_ci` 比较分类编码。建立父子关系时，直属父分类须已启用，且与子分类的对象类型相同。应用在事务内锁定涉及的上级链，保证并发编辑也不能形成循环。父分类与办理人使用 ID 关联，由应用核对。
 
 ## `products` 怎样记录成品？
 

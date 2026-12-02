@@ -44,7 +44,7 @@ export class ProductCategoryController {
 
   @Get()
   @RequirePermission(productCategoryPermissions.view)
-  @ApiOperation({ operationId: 'listProductCategories', summary: '查询成品分类列表' })
+  @ApiOperation({ operationId: 'listProductCategories', summary: '查询分类列表' })
   @ApiOkResponse({ type: ProductCategoryPageDto })
   list(@Query() query: ProductCategoryQueryDto): Promise<ProductCategoryPageDto> {
     return this.productService.listCategories(query);
@@ -54,8 +54,9 @@ export class ProductCategoryController {
   @RequirePermission([productCategoryPermissions.view, productPermissions.view])
   @ApiOperation({
     operationId: 'listProductCategoryOptions',
-    summary: '分页查询成品分类选项',
-    description: '需要成品查看或成品分类查看权限。未指定状态时，包含已启用和已停用的分类。',
+    summary: '分页查询分类选项',
+    description:
+      '需要成品查看或分类查看权限。未指定对象类型时返回成品分类。未指定状态时包含已启用和已停用的分类。',
   })
   @ApiOkResponse({ type: ProductCategoryOptionPageDto })
   listOptions(
@@ -66,7 +67,7 @@ export class ProductCategoryController {
 
   @Get(':id')
   @RequirePermission(productCategoryPermissions.view)
-  @ApiOperation({ operationId: 'getProductCategory', summary: '查询成品分类详情' })
+  @ApiOperation({ operationId: 'getProductCategory', summary: '查询分类详情' })
   @ApiOkResponse({ type: ProductCategoryDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   get(@Param() { id }: CatalogIdParamDto): Promise<ProductCategoryDto> {
@@ -75,7 +76,7 @@ export class ProductCategoryController {
 
   @Post()
   @RequirePermission(productCategoryPermissions.create)
-  @ApiOperation({ operationId: 'createProductCategory', summary: '新增成品分类' })
+  @ApiOperation({ operationId: 'createProductCategory', summary: '新增分类' })
   @ApiCreatedResponse({ type: ProductCategoryDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto })
@@ -89,7 +90,7 @@ export class ProductCategoryController {
 
   @Patch(':id')
   @RequirePermission(productCategoryPermissions.update)
-  @ApiOperation({ operationId: 'updateProductCategory', summary: '编辑成品分类' })
+  @ApiOperation({ operationId: 'updateProductCategory', summary: '编辑分类' })
   @ApiOkResponse({ type: ProductCategoryDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto })
@@ -104,7 +105,7 @@ export class ProductCategoryController {
 
   @Patch(':id/status')
   @RequirePermission(productCategoryPermissions.changeStatus)
-  @ApiOperation({ operationId: 'setProductCategoryStatus', summary: '启用或停用成品分类' })
+  @ApiOperation({ operationId: 'setProductCategoryStatus', summary: '启用或停用分类' })
   @ApiOkResponse({ type: ProductCategoryDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto, description: productErrorCodes.concurrentModification })

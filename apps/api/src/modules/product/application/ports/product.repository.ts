@@ -3,6 +3,7 @@ import type {
   ProductAcquireMethod,
   ProductCategory,
   ProductCategoryFields,
+  ProductCategoryKind,
   ProductCategoryOption,
   ProductFields,
   ProductStatus,
@@ -22,11 +23,13 @@ export interface CatalogPage<Item> extends CatalogPageFilter {
 export interface ProductCategoryFilter extends CatalogPageFilter {
   categoryCode?: string;
   categoryName?: string;
+  itemKind?: ProductCategoryKind;
   status?: ProductStatus;
 }
 
 export interface ProductCategoryOptionFilter extends CatalogPageFilter {
   keyword?: string;
+  itemKind: ProductCategoryKind;
   status?: ProductStatus;
 }
 
@@ -51,7 +54,10 @@ export interface WorkOrderProductOptionFilter extends CatalogPageFilter {
 
 export type WorkOrderProductOptionPage = CatalogPage<WorkOrderProductOption>;
 
-export type CreateProductCategory = ProductCategoryFields & { status: ProductStatus };
+export type CreateProductCategory = ProductCategoryFields & {
+  itemKind: ProductCategoryKind;
+  status: ProductStatus;
+};
 export type UpdateProductCategory = Partial<ProductCategoryFields> & { version: number };
 export type CreateProduct = ProductFields & {
   itemCode: string;

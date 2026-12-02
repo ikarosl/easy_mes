@@ -13,7 +13,7 @@ export const workOrderTextLengths = {
   remark: 5000,
 } as const;
 
-const maxWorkOrderQuantity = 99_999_999;
+export const maxWorkOrderQuantity = 99_999_999;
 export const maxWorkOrderReasonLength = 5000;
 
 export function workOrderFields(order?: WorkOrderDetailDto) {
@@ -85,14 +85,19 @@ function optionalText(value: string): string | null {
   return value.trim() || null;
 }
 
+export function parseWorkOrderQuantity(value: string): number | null {
+  const text = value.trim();
+  const quantity = Number(text);
+  return /^\d+$/u.test(text) && quantity >= 1 && quantity <= maxWorkOrderQuantity ? quantity : null;
+}
+
 export function validateWorkOrderFields(fields: WorkOrderFields): {
   errors: WorkOrderFieldErrors;
   payload?: CreateWorkOrderDto;
 } {
   const errors: WorkOrderFieldErrors = {};
   const { productId, planStartDate, planEndDate } = fields;
-  const quantityText = fields.plannedQuantity.trim();
-  const plannedQuantity = Number(quantityText);
+  const plannedQuantity = parseWorkOrderQuantity(fields.plannedQuantity);
   if (!productId) errors.productId = '请选择成品。';
 
   for (const field of Object.keys(workOrderTextLengths) as Array<
@@ -104,12 +109,7 @@ export function validateWorkOrderFields(fields: WorkOrderFields): {
     }
   }
 
-  if (
-    !/^\d+$/u.test(quantityText) ||
-    !Number.isInteger(plannedQuantity) ||
-    plannedQuantity < 1 ||
-    plannedQuantity > maxWorkOrderQuantity
-  ) {
+  if (plannedQuantity === null) {
     errors.plannedQuantity = '请输入 1 至 99,999,999 的整数。';
   }
 
@@ -119,7 +119,7 @@ export function validateWorkOrderFields(fields: WorkOrderFields): {
     errors.planEndDate = '计划完成日期不能早于计划开始日期。';
   }
 
-  if (!productId || Object.keys(errors).length) return { errors };
+  if (!productId || plannedQuantity === null || Object.keys(errors).length) return { errors };
 
   return {
     errors,

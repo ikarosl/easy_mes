@@ -24,7 +24,7 @@ import {
 } from '../domain/product.js';
 import { normalizeProductSpecValues } from '../domain/product-spec-values.js';
 import { catalogLikePattern, queryCatalogPage, writeCatalog } from './mysql-product-catalog.js';
-import { requireEnabledProductCategory } from './mysql-product-category.repository.js';
+import { requireEnabledFinishedProductCategory } from './mysql-product-category.repository.js';
 
 interface WorkOrderProductRow extends RowDataPacket {
   id: string;
@@ -99,7 +99,7 @@ export class MysqlProductRepository extends ProductRepository {
 
   create(input: CreateProduct, actorId: string): Promise<Product> {
     return writeCatalog(async (connection) => {
-      await requireEnabledProductCategory(connection, input.categoryId, '只能选择已启用的成品分类');
+      await requireEnabledFinishedProductCategory(connection, input.categoryId);
       await connection.execute(
         `INSERT INTO products
          (item_code, product_name, category_id, unit, acquire_method, spec_values, status, remark, created_by, updated_by)
@@ -134,7 +134,7 @@ export class MysqlProductRepository extends ProductRepository {
       const before = await readProduct(connection, id, true);
       if (before.version !== input.version) throw productVersionConflict();
       const categoryId = input.categoryId ?? before.categoryId;
-      await requireEnabledProductCategory(connection, categoryId, '只能选择已启用的成品分类');
+      await requireEnabledFinishedProductCategory(connection, categoryId);
 
       const [result] = await connection.execute<ResultSetHeader>(
         `UPDATE products SET product_name = ?, category_id = CAST(? AS UNSIGNED), acquire_method = ?,

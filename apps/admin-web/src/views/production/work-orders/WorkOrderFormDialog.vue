@@ -85,7 +85,7 @@
             :original-product="originalProduct"
             :visible="visible"
             :scope="scope"
-            @select="changeProduct"
+            @update:model-value="$emit('field-change', 'productId')"
           />
           <div
             v-if="order && !order.productId && !fields.productId"
@@ -94,22 +94,22 @@
             原手填产品为 {{ order.productName }}，请选择对应成品。
           </div>
         </el-form-item>
-        <el-form-item label="单位">
-          <el-input
-            :model-value="unit"
-            placeholder="选择成品后带出"
-            readonly
-          />
-        </el-form-item>
         <el-form-item
           label="计划数量"
           :error="fieldErrors.plannedQuantity"
           required
         >
-          <el-input
-            v-model="fields.plannedQuantity"
+          <el-input-number
+            :key="order?.version"
+            :model-value="plannedQuantity"
+            :min="1"
+            :max="maxWorkOrderQuantity"
+            :precision="0"
+            :step="1"
             inputmode="numeric"
-            @input="$emit('field-change', 'plannedQuantity')"
+            :formatter="formatPlannedQuantity"
+            :parser="parsePlannedQuantityInput"
+            @update:model-value="updatePlannedQuantity"
           />
         </el-form-item>
         <el-form-item
@@ -258,15 +258,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue';
-import type {
-  WorkOrderDetailDto,
-  WorkOrderProductOptionDto,
-} from '../../../api/generated/api.schemas';
+import { computed } from 'vue';
+import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
 import WorkOrderOwnerPicker from './WorkOrderOwnerPicker.vue';
 import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
 import {
   changedWorkOrderReview,
+  maxWorkOrderQuantity,
+  parseWorkOrderQuantity,
   workOrderTextLengths,
   type WorkOrderField,
   type WorkOrderFieldErrors,
@@ -321,23 +320,31 @@ const originalProduct = computed(() => {
     id: order.productId,
     code: order.productCode ?? '',
     name: order.productName,
-    unit: order.unit,
   };
 });
-const selectedProduct = shallowRef<WorkOrderProductOptionDto>();
-const unit = computed(() => {
-  const product = selectedProduct.value;
-  const original = originalProduct.value;
-  if (product?.id === fields.value.productId) return product.unit;
-  return original?.id === fields.value.productId ? original.unit : '';
-});
+const plannedQuantity = computed(() => parseWorkOrderQuantity(fields.value.plannedQuantity));
 const latestChanges = computed(() =>
   props.order && props.latestOrder ? changedWorkOrderReview(props.order, props.latestOrder) : [],
 );
 
-function changeProduct(product: WorkOrderProductOptionDto | undefined): void {
-  selectedProduct.value = product;
-  emit('field-change', 'productId');
+function formatPlannedQuantity(): string {
+  return fields.value.plannedQuantity;
+}
+
+function parsePlannedQuantityInput(text: string): string {
+  setPlannedQuantity(text);
+  // 保留原始输入，避免数字框将小数或越界值改成可保存的数量。
+  return plannedQuantity.value === null ? '' : text;
+}
+
+function updatePlannedQuantity(quantity: number | null | undefined): void {
+  if (quantity != null && quantity !== plannedQuantity.value) setPlannedQuantity(String(quantity));
+}
+
+function setPlannedQuantity(text: string): void {
+  if (text === fields.value.plannedQuantity) return;
+  fields.value.plannedQuantity = text;
+  emit('field-change', 'plannedQuantity');
 }
 
 function requestSave(): void {
@@ -372,6 +379,7 @@ function requestClose(): void {
   overflow-wrap: anywhere;
 }
 .dialog-form :deep(.el-input),
+.dialog-form :deep(.el-input-number),
 .dialog-form :deep(.el-select),
 .dialog-form :deep(.el-date-editor),
 .dialog-form :deep(.el-textarea) {

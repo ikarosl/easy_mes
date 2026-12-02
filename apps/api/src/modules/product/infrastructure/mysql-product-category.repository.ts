@@ -13,9 +13,11 @@ import {
 } from '../application/ports/product.repository.js';
 import {
   finishedProductKind,
+  productCategoryKinds,
   productErrorCodes,
   productVersionConflict,
   type ProductCategory,
+  type ProductCategoryKind,
   type ProductCategoryOption,
   type ProductStatus,
   type ProductStatusChange,
@@ -27,7 +29,7 @@ interface ProductCategoryOptionRow extends RowDataPacket {
   parent_id: string | null;
   category_code: string;
   category_name: string;
-  item_kind: typeof finishedProductKind;
+  item_kind: ProductCategoryKind;
   status: ProductStatus;
 }
 
@@ -40,12 +42,16 @@ interface ProductCategoryRow extends ProductCategoryOptionRow {
 
 const categoryOptionColumns = 'id, parent_id, category_code, category_name, item_kind, status';
 const categoryColumns = `${categoryOptionColumns}, remark, version, created_at, updated_at`;
+const supportedCategoryKindCondition = `item_kind IN (${productCategoryKinds.map(() => '?').join(', ')})`;
 
 @Injectable()
 export class MysqlProductCategoryRepository extends ProductCategoryRepository {
   list(filter: ProductCategoryFilter): Promise<CatalogPage<ProductCategory>> {
-    const conditions = ['item_kind = ?'];
-    const parameters: (string | number)[] = [finishedProductKind];
+    const conditions = [
+      filter.itemKind === undefined ? supportedCategoryKindCondition : 'item_kind = ?',
+    ];
+    const parameters: (string | number)[] =
+      filter.itemKind === undefined ? [...productCategoryKinds] : [filter.itemKind];
     if (filter.categoryCode) {
       conditions.push("category_code LIKE ? ESCAPE '!'");
       parameters.push(catalogLikePattern(filter.categoryCode));
@@ -74,7 +80,7 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
 
   listOptions(filter: ProductCategoryOptionFilter): Promise<CatalogPage<ProductCategoryOption>> {
     const conditions = ['item_kind = ?'];
-    const parameters: (string | number)[] = [finishedProductKind];
+    const parameters: (string | number)[] = [filter.itemKind];
     if (filter.keyword) {
       conditions.push("(category_code LIKE ? ESCAPE '!' OR category_name LIKE ? ESCAPE '!')");
       const keyword = catalogLikePattern(filter.keyword);
@@ -105,7 +111,7 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
   create(input: CreateProductCategory, actorId: string): Promise<ProductCategory> {
     return writeCatalog(async (connection) => {
       if (input.parentId !== null) {
-        await requireEnabledProductCategory(connection, input.parentId, '只能选择已启用的父分类');
+        await requireEnabledParentCategory(connection, input.parentId, input.itemKind);
       }
       await connection.execute(
         `INSERT INTO item_categories
@@ -115,7 +121,7 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
           input.parentId,
           input.categoryCode,
           input.categoryName,
-          finishedProductKind,
+          input.itemKind,
           input.status,
           input.remark,
           actorId,
@@ -139,7 +145,7 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
       const before = await readCategory(connection, id, 'FOR UPDATE');
       if (before.version !== input.version) throw productVersionConflict();
       const parentId = input.parentId === undefined ? before.parentId : input.parentId;
-      await assertAcyclicParent(connection, id, parentId);
+      await assertAcyclicParent(connection, id, parentId, before.itemKind);
 
       const [result] = await connection.execute<ResultSetHeader>(
         `UPDATE item_categories SET parent_id = CAST(? AS UNSIGNED), category_code = ?, category_name = ?,
@@ -198,22 +204,34 @@ async function readCategory(
 ): Promise<ProductCategory> {
   const lookupId = id === null ? 'LAST_INSERT_ID()' : 'CAST(? AS UNSIGNED)';
   const [[row]] = await connection.execute<ProductCategoryRow[]>(
-    `SELECT ${categoryColumns} FROM item_categories WHERE id = ${lookupId} AND item_kind = ? ${lock}`,
-    id === null ? [finishedProductKind] : [id, finishedProductKind],
+    `SELECT ${categoryColumns} FROM item_categories
+     WHERE id = ${lookupId} AND ${supportedCategoryKindCondition} ${lock}`,
+    id === null ? [...productCategoryKinds] : [id, ...productCategoryKinds],
   );
   if (!row) {
-    throw new BusinessRuleError('not-found', productErrorCodes.categoryNotFound, '成品分类不存在');
+    throw new BusinessRuleError('not-found', productErrorCodes.categoryNotFound, '分类不存在');
   }
   return mapCategory(row);
 }
 
-export async function requireEnabledProductCategory(
+export async function requireEnabledFinishedProductCategory(
   connection: PoolConnection,
   id: string,
-  message: string,
+): Promise<void> {
+  const category = await readCategory(connection, id, 'FOR SHARE');
+  if (category.itemKind !== finishedProductKind || category.status !== 1) {
+    throw invalidCategory('只能选择已启用的成品分类');
+  }
+}
+
+async function requireEnabledParentCategory(
+  connection: PoolConnection,
+  id: string,
+  itemKind: ProductCategoryKind,
 ): Promise<ProductCategory> {
   const category = await readCategory(connection, id, 'FOR SHARE');
-  if (category.status !== 1) throw invalidCategory(message);
+  if (category.itemKind !== itemKind) throw invalidCategory('父子分类必须属于相同对象类型');
+  if (category.status !== 1) throw invalidCategory('只能选择已启用的父分类');
   return category;
 }
 
@@ -221,15 +239,12 @@ async function assertAcyclicParent(
   connection: PoolConnection,
   id: string,
   parentId: string | null,
+  itemKind: ProductCategoryKind,
 ): Promise<void> {
   if (parentId === null) return;
   if (parentId === id) throw invalidCategory('不能将当前分类设为自己的父分类');
 
-  const parent = await requireEnabledProductCategory(
-    connection,
-    parentId,
-    '只能选择已启用的父分类',
-  );
+  const parent = await requireEnabledParentCategory(connection, parentId, itemKind);
   const visited = new Set([id, parentId]);
   let ancestorId = parent.parentId;
   // 锁定途经的分类，防止两次并发移动各自通过检查后形成循环。

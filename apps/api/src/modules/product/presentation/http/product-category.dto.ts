@@ -16,9 +16,11 @@ import type {
 } from '../../application/ports/product.repository.js';
 import {
   finishedProductKind,
+  productCategoryKinds,
   productMaxLength,
   productStatuses,
   type ProductCategory,
+  type ProductCategoryKind,
   type ProductCategoryOption,
   type ProductStatus,
 } from '../../domain/product.js';
@@ -28,17 +30,24 @@ import {
   ProductVersionDto,
   catalogDatabaseId,
   catalogDateTime,
-  catalogItemKind,
   catalogStatus,
   trimString,
 } from './catalog.dto.js';
 
 const categoryCode = { type: String, minLength: 1, maxLength: productMaxLength.categoryCode };
 const categoryName = { type: String, minLength: 1, maxLength: productMaxLength.categoryName };
+const categoryItemKind = { enum: [...productCategoryKinds], enumName: 'ProductCategoryKind' };
 const parentId = { ...catalogDatabaseId, nullable: true };
 const remark = { type: String, nullable: true, maxLength: productMaxLength.remark };
 
-export class ProductCategoryQueryDto extends CatalogStatusQueryDto {
+class ProductCategoryKindQueryDto extends CatalogStatusQueryDto {
+  @ApiPropertyOptional(categoryItemKind)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(productCategoryKinds)
+  itemKind?: ProductCategoryKind;
+}
+
+export class ProductCategoryQueryDto extends ProductCategoryKindQueryDto {
   @ApiPropertyOptional({ maxLength: productMaxLength.categoryCode })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
@@ -54,7 +63,7 @@ export class ProductCategoryQueryDto extends CatalogStatusQueryDto {
   categoryName?: string;
 }
 
-export class ProductCategoryOptionsQueryDto extends CatalogStatusQueryDto {
+export class ProductCategoryOptionsQueryDto extends ProductCategoryKindQueryDto {
   @ApiPropertyOptional({ maxLength: productMaxLength.keyword })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
@@ -92,6 +101,11 @@ class ProductCategoryFieldsDto {
 }
 
 export class CreateProductCategoryDto extends ProductCategoryFieldsDto {
+  @ApiPropertyOptional({ ...categoryItemKind, default: finishedProductKind })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(productCategoryKinds)
+  itemKind?: ProductCategoryKind;
+
   @ApiPropertyOptional({ ...catalogStatus, default: 1 })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(productStatuses)
@@ -118,8 +132,8 @@ export class ProductCategoryOptionDto implements ProductCategoryOption {
   @ApiProperty(categoryName)
   categoryName!: string;
 
-  @ApiProperty(catalogItemKind)
-  itemKind!: typeof finishedProductKind;
+  @ApiProperty(categoryItemKind)
+  itemKind!: ProductCategoryKind;
 
   @ApiProperty(catalogStatus)
   status!: ProductStatus;

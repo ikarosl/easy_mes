@@ -25,6 +25,7 @@ export const productErrorCodes = {
 } as const;
 
 export const finishedProductKind = 'finished_product';
+export const productCategoryKinds = [finishedProductKind, 'material'] as const;
 export const productAcquireMethods = ['self_made', 'outsourced', 'purchased'] as const;
 export const productStatuses = [0, 1] as const;
 export const productVersionMax = 4_294_967_295;
@@ -39,6 +40,7 @@ export const productMaxLength = {
 };
 
 export type ProductAcquireMethod = (typeof productAcquireMethods)[number];
+export type ProductCategoryKind = (typeof productCategoryKinds)[number];
 export type ProductStatus = (typeof productStatuses)[number];
 
 export interface ProductCategoryFields {
@@ -50,7 +52,7 @@ export interface ProductCategoryFields {
 
 export interface ProductCategory extends ProductCategoryFields {
   id: string;
-  itemKind: typeof finishedProductKind;
+  itemKind: ProductCategoryKind;
   status: ProductStatus;
   version: number;
   createdAt: string;

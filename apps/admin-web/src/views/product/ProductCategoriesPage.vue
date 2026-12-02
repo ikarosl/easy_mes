@@ -117,7 +117,7 @@
           label="对象类型"
           width="120"
         >
-          <template #default>产品</template>
+          <template #default="{ row }">{{ itemKindLabels[row.itemKind as CategoryKind] }}</template>
         </el-table-column>
         <el-table-column
           label="状态"
@@ -222,20 +222,21 @@
           @input="clearFieldError('categoryName')"
         />
       </el-form-item>
-      <el-form-item label="对象类型">产品</el-form-item>
       <el-form-item
-        label="父分类"
-        :error="fieldErrors.parentId"
+        label="对象类型"
+        required
       >
-        <CatalogCategorySelect
-          v-model="draft.fields.parentId"
-          placeholder="顶级分类"
-          :active="active && !reviewingList"
-          :exclude-id="draft.row?.id"
-          enabled-only
-          resolve-selection
-          @update:model-value="clearFieldError('parentId')"
-        />
+        <el-select
+          v-model="draft.fields.itemKind"
+          :disabled="Boolean(draft.row)"
+        >
+          <el-option
+            v-for="(label, value) in itemKindLabels"
+            :key="value"
+            :label="label"
+            :value="value"
+          />
+        </el-select>
       </el-form-item>
       <el-form-item label="状态">
         <span v-if="draft.row">{{ catalogStatusLabel(draft.row.status) }}</span>
@@ -277,7 +278,9 @@
       >
         <el-descriptions-item label="分类编码">{{ detail.categoryCode }}</el-descriptions-item>
         <el-descriptions-item label="分类名称">{{ detail.categoryName }}</el-descriptions-item>
-        <el-descriptions-item label="对象类型">产品</el-descriptions-item>
+        <el-descriptions-item label="对象类型">{{
+          itemKindLabels[detail.itemKind]
+        }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{
           catalogStatusLabel(detail.status)
         }}</el-descriptions-item>
@@ -311,7 +314,6 @@ import {
 } from '../../api/generated/product-categories';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
-import CatalogCategorySelect from './CatalogCategorySelect.vue';
 import CatalogFormDialog from './CatalogFormDialog.vue';
 import {
   catalogDateTime,
@@ -324,10 +326,13 @@ import { useCatalogList, useCatalogPageScope } from './use-catalog-list';
 
 defineOptions({ name: 'ProductCategoriesPage' });
 
+type CategoryKind = ProductCategoryDto['itemKind'];
+const itemKindLabels: Record<CategoryKind, string> = { finished_product: '产品', material: '物料' };
+
 interface CategoryFields {
   categoryCode: string;
   categoryName: string;
-  parentId: string;
+  itemKind: CategoryKind;
   enabled: boolean;
   remark: string;
 }
@@ -384,13 +389,13 @@ const {
 } = useCatalogActions<ProductCategoryDto, CategoryFields>(scope, {
   label: '分类',
   disableDescription:
-    '停用后，新增或编辑资料时无法选择此分类。直接归入此分类的产品会从工单选项中移除。可重新启用。',
+    '停用后，新增或编辑资料时无法选择此分类。若为产品分类，直接归入它的产品也会从工单选项中移除。可重新启用。',
   recordLabel: (row) => `分类「${row.categoryName}（${row.categoryCode}）」`,
   makeFields(row) {
     return {
       categoryCode: row?.categoryCode ?? '',
       categoryName: row?.categoryName ?? '',
-      parentId: row?.parentId ?? '',
+      itemKind: row?.itemKind ?? 'finished_product',
       enabled: row ? row.status === 1 : true,
       remark: row?.remark ?? '',
     };
@@ -414,18 +419,19 @@ const {
   fieldFailure(error) {
     if (error.code === 'PRODUCT_CATEGORY_CODE_TAKEN')
       return { categoryCode: '此分类编码已使用，请输入其他编码。' };
-    if (error.code === 'PRODUCT_CATEGORY_INVALID') return { parentId: `${error.message}。` };
   },
   save(fields, row, options) {
     const payload = {
       categoryCode: fields.categoryCode.trim(),
       categoryName: fields.categoryName.trim(),
-      parentId: fields.parentId || null,
       remark: fields.remark.trim() || null,
     };
     return row
       ? updateProductCategory(row.id, { ...payload, version: row.version }, options)
-      : createProductCategory({ ...payload, status: fields.enabled ? 1 : 0 }, options);
+      : createProductCategory(
+          { ...payload, itemKind: fields.itemKind, status: fields.enabled ? 1 : 0 },
+          options,
+        );
   },
   setStatus: setProductCategoryStatus,
   refreshList: loadPage,
