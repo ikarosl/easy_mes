@@ -1,6 +1,8 @@
 import { attachmentPermissions } from '../../attachment/public-permissions.js';
 import { supplierPermissions } from '../../procurement/public.js';
 import {
+  materialPermissions,
+  materialVariantPermissions,
   productCategoryPermissions,
   productPermissions,
   technicalFilePermissions,
@@ -107,6 +109,42 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   { group: '供应商管理', name: '新增供应商', code: supplierPermissions.create },
   { group: '供应商管理', name: '修改供应商名称', code: supplierPermissions.update },
   { parentGroup: '产品资料', group: '产品与物料', name: '查看成品', code: productPermissions.view },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '查看物料',
+    code: materialPermissions.view,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '新增物料',
+    code: materialPermissions.create,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '编辑物料',
+    code: materialPermissions.update,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '启用和停用物料',
+    code: materialPermissions.changeStatus,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '新增物料版本',
+    code: materialVariantPermissions.create,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '产品与物料',
+    name: '启用和停用物料版本',
+    code: materialVariantPermissions.changeStatus,
+  },
   {
     parentGroup: '产品资料',
     group: '技术文件',

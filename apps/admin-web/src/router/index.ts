@@ -17,7 +17,7 @@ declare module 'vue-router' {
     title?: string;
     keepAliveName?: string;
     pinnedTab?: boolean;
-    permission?: string;
+    permission?: string | readonly string[];
     public?: boolean;
   }
 }
@@ -32,12 +32,16 @@ const pages: RouteRecordRaw[] = [
   {
     path: 'product/products',
     name: 'product-products',
-    component: () => import('../views/product/ProductsPage.vue'),
+    component: () => import('../views/product/ProductCatalogPage.vue'),
     meta: {
       title: '产品与物料',
-      keepAliveName: 'ProductsPage',
-      permission: 'product:products:view',
+      keepAliveName: 'ProductCatalogPage',
+      permission: ['product:products:view', 'product:materials:view'],
     },
+  },
+  {
+    path: 'product/material-variants',
+    redirect: { name: 'product-products', query: { tab: 'materials' } },
   },
   {
     path: 'product/categories',
@@ -144,7 +148,7 @@ export function resolveLoginReturn(redirect: unknown): RouteLocationNamedRaw {
 export function rejectPagePermission(routeName: string): void {
   if (!router.hasRoute(routeName)) return;
   const { permission } = router.resolve({ name: routeName }).meta;
-  if (permission) useAuthStore().rejectPagePermission(permission);
+  if (typeof permission === 'string') useAuthStore().rejectPagePermission(permission);
 }
 
 function checkPageAccess(to: RouteLocationNormalized): RouteLocationNamedRaw | undefined {

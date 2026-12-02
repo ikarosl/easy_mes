@@ -7,12 +7,13 @@ import {
 import { ProductService } from './application/product.service.js';
 import { MysqlProductCategoryRepository } from './infrastructure/mysql-product-category.repository.js';
 import { MysqlProductRepository } from './infrastructure/mysql-product.repository.js';
+import { MaterialModule } from './materials/material.module.js';
 import { ProductCategoryController } from './presentation/http/product-category.controller.js';
 import { ProductController } from './presentation/http/product.controller.js';
 import { TechnicalFileController } from './presentation/http/technical-file.controller.js';
 
 @Module({
-  imports: [AttachmentModule],
+  imports: [AttachmentModule, MaterialModule],
   controllers: [ProductCategoryController, ProductController, TechnicalFileController],
   providers: [
     ProductService,

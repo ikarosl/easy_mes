@@ -15,7 +15,7 @@ type TabCloseGuard = () => 'clean' | 'dirty' | 'saving';
 export const useTabsStore = defineStore('tabs', () => {
   const tabs = ref<ViewTab[]>([]);
   const keepAliveNames = computed(() => tabs.value.map((tab) => tab.keepAliveName));
-  const closeGuards = shallowReactive(new Map<string, TabCloseGuard>());
+  const closeGuards = shallowReactive(new Map<string, TabCloseGuard[]>());
   const closing = shallowReactive(new Map<string, symbol>());
 
   function visit(route: Pick<RouteLocationResolved, 'name' | 'fullPath' | 'meta'>): void {
@@ -38,18 +38,26 @@ export const useTabsStore = defineStore('tabs', () => {
   }
 
   function registerCloseGuard(name: string, guard: TabCloseGuard): () => void {
-    closeGuards.set(name, guard);
+    closeGuards.set(name, [...(closeGuards.get(name) ?? []), guard]);
     return () => {
-      if (closeGuards.get(name) === guard) closeGuards.delete(name);
+      const guards = closeGuards.get(name)?.filter((item) => item !== guard);
+      if (guards?.length) closeGuards.set(name, guards);
+      else closeGuards.delete(name);
     };
   }
 
+  function closeStatus(name: string): ReturnType<TabCloseGuard> {
+    const statuses = closeGuards.get(name)?.map((guard) => guard()) ?? [];
+    if (statuses.includes('saving')) return 'saving';
+    return statuses.includes('dirty') ? 'dirty' : 'clean';
+  }
+
   function isCloseDisabled(name: string): boolean {
-    return closing.has(name) || closeGuards.get(name)?.() === 'saving';
+    return closing.has(name) || closeStatus(name) === 'saving';
   }
 
   function hasPendingWork(): boolean {
-    return Array.from(closeGuards.values()).some((guard) => guard() !== 'clean');
+    return Array.from(closeGuards.keys()).some((name) => closeStatus(name) !== 'clean');
   }
 
   function remove(name: string): void {
@@ -76,8 +84,8 @@ export const useTabsStore = defineStore('tabs', () => {
     closing.set(name, operation);
     const isCurrent = () => closing.get(name) === operation;
     try {
-      if (closeGuards.get(name)?.() === 'dirty' && !(await confirmDiscard(tab))) return;
-      if (!isCurrent() || closeGuards.get(name)?.() === 'saving') return;
+      if (closeStatus(name) === 'dirty' && !(await confirmDiscard(tab))) return;
+      if (!isCurrent() || closeStatus(name) === 'saving') return;
 
       if (router.currentRoute.value.name === name) {
         const index = tabs.value.findIndex((item) => item.name === name);

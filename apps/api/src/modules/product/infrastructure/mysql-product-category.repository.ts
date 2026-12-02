@@ -214,13 +214,15 @@ async function readCategory(
   return mapCategory(row);
 }
 
-export async function requireEnabledFinishedProductCategory(
+export async function requireEnabledCatalogCategory(
   connection: PoolConnection,
   id: string,
+  itemKind: ProductCategoryKind,
 ): Promise<void> {
   const category = await readCategory(connection, id, 'FOR SHARE');
-  if (category.itemKind !== finishedProductKind || category.status !== 1) {
-    throw invalidCategory('只能选择已启用的成品分类');
+  if (category.itemKind !== itemKind || category.status !== 1) {
+    const label = itemKind === finishedProductKind ? '成品' : '物料';
+    throw invalidCategory(`只能选择已启用的${label}分类`);
   }
 }
 

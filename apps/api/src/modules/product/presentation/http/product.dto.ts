@@ -11,7 +11,7 @@ import {
   ValidateBy,
   ValidateIf,
 } from 'class-validator';
-import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
+import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { AttachmentFileDto } from '../../../attachment/public.js';
 import type {
   CatalogPage,
@@ -36,9 +36,11 @@ import {
   CatalogPageDto,
   CatalogStatusQueryDto,
   ProductVersionDto,
+  catalogAcquireMethod,
   catalogDatabaseId,
   catalogDateTime,
   catalogItemKind,
+  catalogSpecificationFileIds,
   catalogStatus,
   trimString,
 } from './catalog.dto.js';
@@ -47,13 +49,6 @@ const itemCode = { type: String, minLength: 1, maxLength: productMaxLength.itemC
 const name = { type: String, minLength: 1, maxLength: productMaxLength.productName };
 const unit = { type: String, minLength: 1, maxLength: productMaxLength.unit };
 const remark = { type: String, nullable: true, maxLength: productMaxLength.remark };
-const acquireMethod = { enum: [...productAcquireMethods], enumName: 'ProductAcquireMethod' };
-const specificationFileIds = {
-  type: 'array' as const,
-  items: { type: 'string', pattern: databaseIdPattern.source },
-  maxItems: SPECIFICATION_FILE_MAX_COUNT,
-  uniqueItems: true,
-};
 
 export class ProductListQueryDto extends CatalogStatusQueryDto {
   @ApiPropertyOptional({ maxLength: productMaxLength.keyword })
@@ -68,7 +63,7 @@ export class ProductListQueryDto extends CatalogStatusQueryDto {
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   categoryId?: string;
 
-  @ApiPropertyOptional(acquireMethod)
+  @ApiPropertyOptional(catalogAcquireMethod)
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(productAcquireMethods)
   acquireMethod?: ProductAcquireMethod;
@@ -109,7 +104,7 @@ class ProductFieldsDto {
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   categoryId!: string;
 
-  @ApiProperty(acquireMethod)
+  @ApiProperty(catalogAcquireMethod)
   @IsIn(productAcquireMethods)
   acquireMethod!: ProductAcquireMethod;
 
@@ -120,7 +115,7 @@ class ProductFieldsDto {
   specValues?: ProductSpecValuesDto;
 
   @ApiPropertyOptional({
-    ...specificationFileIds,
+    ...catalogSpecificationFileIds,
     description: '规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。',
   })
   @ValidateIf((_object, value) => value !== undefined)
@@ -186,13 +181,13 @@ export class ProductDto extends ProductVersionDto implements ProductWithSpecific
   @ApiProperty(unit)
   unit!: string;
 
-  @ApiProperty(acquireMethod)
+  @ApiProperty(catalogAcquireMethod)
   acquireMethod!: ProductAcquireMethod;
 
   @ApiProperty({ type: ProductSpecValuesDto })
   specValues!: ProductSpecValuesDto;
 
-  @ApiProperty(specificationFileIds)
+  @ApiProperty(catalogSpecificationFileIds)
   specificationFileIds!: string[];
 
   @ApiProperty({ type: [AttachmentFileDto], maxItems: SPECIFICATION_FILE_MAX_COUNT })

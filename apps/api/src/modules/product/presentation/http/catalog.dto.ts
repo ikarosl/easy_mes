@@ -1,10 +1,12 @@
+import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsInt, Max, Min, ValidateBy, ValidateIf } from 'class-validator';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
-import { catalogPageDefaults, catalogPageSizeMax } from '../../application/product.service.js';
+import { catalogPageDefaults, catalogPageSizeMax } from '../../application/catalog-input.js';
 import {
   finishedProductKind,
+  productAcquireMethods,
   productStatuses,
   productVersionMax,
   type ProductStatus,
@@ -25,6 +27,16 @@ export const catalogDateTime = {
 };
 export const catalogStatus = { enum: [...productStatuses], enumName: 'ProductStatus' };
 export const catalogItemKind = { enum: [finishedProductKind], enumName: 'ProductItemKind' };
+export const catalogAcquireMethod = {
+  enum: [...productAcquireMethods],
+  enumName: 'ProductAcquireMethod',
+};
+export const catalogSpecificationFileIds = {
+  type: 'array' as const,
+  items: { type: 'string', pattern: databaseIdPattern.source },
+  maxItems: SPECIFICATION_FILE_MAX_COUNT,
+  uniqueItems: true,
+};
 
 const page = { type: 'integer' as const, minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
 const pageSize = { type: 'integer' as const, minimum: 1, maximum: catalogPageSizeMax };

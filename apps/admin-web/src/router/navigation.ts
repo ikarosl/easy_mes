@@ -21,9 +21,10 @@ interface Navigation {
 
 export function canOpenPage(meta: RouteMeta): boolean {
   const auth = useAuthStore();
-  return (
-    auth.status === 'authenticated' && (!meta.permission || auth.hasPermission(meta.permission))
-  );
+  if (auth.status !== 'authenticated') return false;
+  const { permission } = meta;
+  if (typeof permission === 'string') return auth.hasPermission(permission);
+  return !permission || permission.some((item) => auth.hasPermission(item));
 }
 
 export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): Navigation {

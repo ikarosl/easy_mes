@@ -21,6 +21,7 @@ import {
   productErrorCodes,
   productPermissions,
 } from '../../domain/product.js';
+import { materialPermissions } from '../../materials/domain/material.js';
 import { CatalogIdParamDto, ProductStatusUpdateDto } from './catalog.dto.js';
 import {
   CreateProductCategoryDto,
@@ -51,12 +52,16 @@ export class ProductCategoryController {
   }
 
   @Get('options')
-  @RequirePermission([productCategoryPermissions.view, productPermissions.view])
+  @RequirePermission([
+    productCategoryPermissions.view,
+    productPermissions.view,
+    materialPermissions.view,
+  ])
   @ApiOperation({
     operationId: 'listProductCategoryOptions',
     summary: '分页查询分类选项',
     description:
-      '需要成品查看或分类查看权限。未指定对象类型时返回成品分类。未指定状态时包含已启用和已停用的分类。',
+      '需要成品、物料或分类查看权限。未指定对象类型时返回成品分类。未指定状态时包含已启用和已停用的分类。',
   })
   @ApiOkResponse({ type: ProductCategoryOptionPageDto })
   listOptions(

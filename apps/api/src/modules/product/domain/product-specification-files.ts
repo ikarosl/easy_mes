@@ -16,8 +16,24 @@ export function sortSpecificationFileIds(ids: string[]): string[] {
   return [...ids].sort((left, right) => left.length - right.length || left.localeCompare(right));
 }
 
+export function normalizeSpecificationFileIds(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!isSpecificationFileIds(value)) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      `规格书最多可关联 ${SPECIFICATION_FILE_MAX_COUNT} 份，文件 ID 必须有效且不能重复`,
+    );
+  }
+  return sortSpecificationFileIds(value);
+}
+
+export function sameSpecificationFileIds(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((id) => right.includes(id));
+}
+
 export function requireSpecificationFilePermission(permissions: readonly string[]): void {
   if (!permissionMatches(permissions, technicalFilePermissions.attach)) {
-    throw new BusinessRuleError('forbidden', 'FORBIDDEN', '无权更改成品关联的规格书');
+    throw new BusinessRuleError('forbidden', 'FORBIDDEN', '无权更改关联的规格书');
   }
 }

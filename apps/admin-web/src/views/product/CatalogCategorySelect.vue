@@ -35,6 +35,7 @@ const props = defineProps<{
   placeholder: string;
   active: boolean;
   enabledOnly?: boolean;
+  itemKind?: ProductCategoryOptionDto['itemKind'];
   knownCategory?: CategoryDisplay;
 }>();
 const categoryId = defineModel<string>({ required: true });
@@ -49,7 +50,11 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
     onError: (cause) => reportError(cause, '分类选项未加载，请重试。'),
     async fetchPage(query, signal) {
       const { data } = await listProductCategoryOptions(
-        { ...query, itemKind: 'finished_product', status: props.enabledOnly ? 1 : undefined },
+        {
+          ...query,
+          itemKind: props.itemKind ?? 'finished_product',
+          status: props.enabledOnly ? 1 : undefined,
+        },
         { signal },
       );
       return data;

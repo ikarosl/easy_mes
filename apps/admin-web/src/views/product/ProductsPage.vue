@@ -437,6 +437,7 @@ import {
   checkCatalogText,
   formatSpecSummary,
 } from './catalog-presentation';
+import { changedSpecificationFileIds, specificationFilesFor } from './specification-files';
 import { useCatalogActions } from './use-catalog-actions';
 import { useCatalogList, useCatalogPageScope } from './use-catalog-list';
 
@@ -550,7 +551,10 @@ const {
     }
     if (fields.specificationFiles.length > SPECIFICATION_FILE_MAX_COUNT) {
       errors.specificationFiles = `最多关联 ${SPECIFICATION_FILE_MAX_COUNT} 份规格书。`;
-    } else if (!canAttachSpecifications.value && changedSpecificationIds(fields, row)) {
+    } else if (
+      !canAttachSpecifications.value &&
+      changedSpecificationFileIds(fields.specificationFiles, row?.specificationFileIds)
+    ) {
       errors.specificationFiles = '当前账号没有变更规格书关联的权限。';
     }
     return errors;
@@ -582,7 +586,10 @@ const {
         })),
         rows: fields.specValues.rows,
       },
-      specificationFileIds: changedSpecificationIds(fields, row),
+      specificationFileIds: changedSpecificationFileIds(
+        fields.specificationFiles,
+        row?.specificationFileIds,
+      ),
       remark: fields.remark.trim() || null,
     };
     return row
@@ -606,23 +613,6 @@ const draftCategory = computed(() => {
   if (row)
     return { id: row.categoryId, categoryCode: row.categoryCode, categoryName: row.categoryName };
 });
-
-function specificationFilesFor(row?: ProductDto): TechnicalFile[] {
-  if (!row) return [];
-  return row.specificationFileIds.map((id) => ({
-    id,
-    originalName:
-      row.specificationFiles.find((file) => file.id === id)?.originalName ??
-      `附件 ${id}（资料缺失）`,
-  }));
-}
-
-function changedSpecificationIds(fields: ProductFields, row?: ProductDto): string[] | undefined {
-  const before = row?.specificationFileIds ?? [];
-  const after = fields.specificationFiles.map(({ id }) => id);
-  if (after.length === before.length && after.every((id) => before.includes(id))) return;
-  return after;
-}
 
 function resetQuery(): void {
   query.keyword = '';

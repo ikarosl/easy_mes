@@ -943,6 +943,283 @@ export interface TechnicalFileUploadResultDto {
   id: string;
 }
 
+export interface MaterialListItemDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  materialCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  materialName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId: string;
+  /** @maxLength 64 */
+  categoryCode: string;
+  /** @maxLength 100 */
+  categoryName: string;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
+  acquireMethod: ProductAcquireMethod;
+  specValues: ProductSpecValuesDto;
+  status: ProductStatus;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** @minimum 0 */
+  variantCount: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  matchedVariantId: string | null;
+}
+
+export interface MaterialPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: MaterialListItemDto[];
+}
+
+export interface MaterialDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  materialCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  materialName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId: string;
+  /** @maxLength 64 */
+  categoryCode: string;
+  /** @maxLength 100 */
+  categoryName: string;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
+  acquireMethod: ProductAcquireMethod;
+  specValues: ProductSpecValuesDto;
+  status: ProductStatus;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MaterialVariantDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  materialCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  materialName: string;
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   */
+  majorVersion: number;
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   */
+  minorVersion: number;
+  /**
+   * @minLength 1
+   * @maxLength 122
+   */
+  variantCode: string;
+  /**
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds: string[];
+  /** @maxItems 5 */
+  specificationFiles: AttachmentFileDto[];
+  status: ProductStatus;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateFirstMaterialVariantDto {
+  /**
+   * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds?: string[];
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   */
+  majorVersion?: number;
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   */
+  minorVersion?: number;
+}
+
+export interface CreateMaterialDto {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  materialName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId: string;
+  acquireMethod: ProductAcquireMethod;
+  specValues?: ProductSpecValuesDto;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  materialCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
+  /** 大小版本须一并指定，两项均省略时创建 0-0 版本。 */
+  firstVariant?: CreateFirstMaterialVariantDto;
+}
+
+export interface CreateMaterialResultDto {
+  material: MaterialDto;
+  variant: MaterialVariantDto;
+}
+
+export interface UpdateMaterialDto {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  materialName?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId?: string;
+  acquireMethod?: ProductAcquireMethod;
+  specValues?: ProductSpecValuesDto;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface CreateMaterialVariantDto {
+  /**
+   * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds?: string[];
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   */
+  majorVersion: number;
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   */
+  minorVersion: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+}
+
+export interface UpdateMaterialVariantSpecificationDto {
+  /**
+   * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds?: string[];
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
 export type WorkOrderStatus = (typeof WorkOrderStatus)[keyof typeof WorkOrderStatus];
 
 export const WorkOrderStatus = {
@@ -1595,6 +1872,31 @@ export type ListTechnicalFilesParams = {
   keyword?: string;
   storageProvider?: TechnicalFileStorageProvider;
   fileType?: TechnicalFileType;
+};
+
+export type ListMaterialsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  status?: ProductStatus;
+  /** @maxLength 255 */
+  keyword?: string;
+  /**
+   * 精确查询基础编码。
+   * @minLength 1
+   * @maxLength 100
+   */
+  materialCode?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  categoryId?: string;
+  acquireMethod?: ProductAcquireMethod;
 };
 
 export type ListWorkOrdersParams = {

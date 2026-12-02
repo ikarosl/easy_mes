@@ -9,7 +9,7 @@
 | 类型和用途 | 业务对象 |
 | --- | --- |
 | `product/specification` | [成品规格书](../../product/docs/technical-files.md) |
-| `material_variant/specification` | 精确物料版本的规格书引用 |
+| `material_variant/specification` | [物料版本的规格书](../../product/materials/README.md#怎样管理版本的规格书) |
 | `product_process_step/default_sop` | 工序的默认 SOP 引用 |
 | `product_route_step/sop` | 路线步骤的 SOP 引用 |
 | `production_batch_step/default_sop` | 任务步骤冻结的默认 SOP 历史引用 |

@@ -9,15 +9,16 @@ import {
   shallowRef,
 } from 'vue';
 import { getRequestError, type ApiRequestError } from '../../api/http';
-import { rejectPagePermission } from '../../router';
 import { useAuthStore } from '../../stores/auth';
 
 type CatalogRouteName = 'product-products' | 'product-categories';
-type CatalogResource = 'product:products' | 'product:categories';
+type CatalogResource = 'product:products' | 'product:categories' | 'product:materials';
 
 export function useCatalogPageScope(routeName: CatalogRouteName, resource: CatalogResource) {
   const auth = useAuthStore();
   const generation = auth.sessionGeneration;
+  const viewPermissions = [`${resource}:view`];
+  if (resource === 'product:materials') viewPermissions.push('product:products:view');
   const active = ref(true);
   let disposed = false;
 
@@ -32,10 +33,13 @@ export function useCatalogPageScope(routeName: CatalogRouteName, resource: Catal
       !disposed &&
       auth.status === 'authenticated' &&
       auth.sessionGeneration === generation &&
-      auth.hasPermission(`${resource}:view`),
+      viewPermissions.some((permission) => auth.hasPermission(permission)),
     canCreate: computed(() => auth.hasPermission(`${resource}:create`)),
     canUpdate: computed(() => auth.hasPermission(`${resource}:update`)),
     canChangeStatus: computed(() => auth.hasPermission(`${resource}:change-status`)),
+    rejectViewPermission: () => {
+      for (const permission of viewPermissions) auth.rejectPagePermission(permission);
+    },
   };
 }
 
@@ -93,7 +97,7 @@ export function useCatalogList<Row, Filters>(
       if (!isLatest()) return;
       listFailed.value = true;
       const error = getRequestError(cause);
-      if (error.status === 403) rejectPagePermission(scope.routeName);
+      if (error.status === 403) scope.rejectViewPermission();
       else if (scope.active.value && canShowCatalogError(error)) {
         ElMessage.error({ message: `${label}列表未加载，请刷新列表重试。`, grouping: true });
       }

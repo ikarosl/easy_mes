@@ -14,3 +14,7 @@ export {
   ensureDemoProduct,
 } from './infrastructure/mysql-seed-demo-products.js';
 export { ProductModule } from './product.module.js';
+export {
+  DemoMaterialSeedError,
+  seedDemoMaterial,
+} from './infrastructure/mysql-seed-demo-materials.js';

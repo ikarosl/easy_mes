@@ -27,12 +27,15 @@ import {
 } from '../domain/product.js';
 import { normalizeProductSpecValues } from '../domain/product-spec-values.js';
 import {
-  isSpecificationFileIds,
   requireSpecificationFilePermission,
-  sortSpecificationFileIds,
+  sameSpecificationFileIds,
 } from '../domain/product-specification-files.js';
 import { catalogLikePattern, queryCatalogPage, writeCatalog } from './mysql-product-catalog.js';
-import { requireEnabledFinishedProductCategory } from './mysql-product-category.repository.js';
+import { requireEnabledCatalogCategory } from './mysql-product-category.repository.js';
+import {
+  includeSpecificationFiles,
+  readSpecificationFileIds,
+} from './mysql-specification-files.js';
 
 interface WorkOrderProductRow extends RowDataPacket {
   id: string;
@@ -108,12 +111,11 @@ export class MysqlProductRepository extends ProductRepository {
       filter,
       mapProduct,
     );
-    return { ...page, items: await this.withSpecificationFiles(page.items) };
+    return { ...page, items: await includeSpecificationFiles(this.attachments, page.items) };
   }
 
   async get(id: string): Promise<ProductWithSpecificationFiles> {
-    const [product] = await this.withSpecificationFiles([await readProduct(getPool(), id)]);
-    return product;
+    return this.withSpecificationFiles(await readProduct(getPool(), id));
   }
 
   create(input: CreateProduct, actor: ProductEditor): Promise<ProductWithSpecificationFiles> {
@@ -121,7 +123,7 @@ export class MysqlProductRepository extends ProductRepository {
       const specificationFileIds = input.specificationFileIds ?? [];
       const hasSpecificationFiles = specificationFileIds.length > 0;
       if (hasSpecificationFiles) requireSpecificationFilePermission(actor.permissions);
-      await requireEnabledFinishedProductCategory(connection, input.categoryId);
+      await requireEnabledCatalogCategory(connection, input.categoryId, finishedProductKind);
       await connection.execute(
         `INSERT INTO products
          (item_code, product_name, category_id, unit, acquire_method, spec_values,
@@ -158,8 +160,7 @@ export class MysqlProductRepository extends ProductRepository {
         before: null,
         after,
       });
-      const [product] = await this.withSpecificationFiles([after]);
-      return product;
+      return this.withSpecificationFiles(after);
     }, productCodeTaken);
   }
 
@@ -172,12 +173,13 @@ export class MysqlProductRepository extends ProductRepository {
       const before = await readProduct(connection, id, true);
       if (before.version !== input.version) throw productVersionConflict();
       const specificationFileIds = input.specificationFileIds ?? before.specificationFileIds;
-      const specificationChanged =
-        specificationFileIds.length !== before.specificationFileIds.length ||
-        specificationFileIds.some((fileId) => !before.specificationFileIds.includes(fileId));
+      const specificationChanged = !sameSpecificationFileIds(
+        specificationFileIds,
+        before.specificationFileIds,
+      );
       if (specificationChanged) requireSpecificationFilePermission(actor.permissions);
       const categoryId = input.categoryId ?? before.categoryId;
-      await requireEnabledFinishedProductCategory(connection, categoryId);
+      await requireEnabledCatalogCategory(connection, categoryId, finishedProductKind);
 
       const [result] = await connection.execute<ResultSetHeader>(
         `UPDATE products SET product_name = ?, category_id = CAST(? AS UNSIGNED), acquire_method = ?,
@@ -214,8 +216,7 @@ export class MysqlProductRepository extends ProductRepository {
         before,
         after,
       });
-      const [product] = await this.withSpecificationFiles([after]);
-      return product;
+      return this.withSpecificationFiles(after);
     });
   }
 
@@ -241,8 +242,7 @@ export class MysqlProductRepository extends ProductRepository {
         before,
         after,
       });
-      const [product] = await this.withSpecificationFiles([after]);
-      return product;
+      return this.withSpecificationFiles(after);
     });
   }
 
@@ -279,21 +279,9 @@ export class MysqlProductRepository extends ProductRepository {
     });
   }
 
-  private async withSpecificationFiles(
-    products: Product[],
-  ): Promise<ProductWithSpecificationFiles[]> {
-    const ids = [...new Set(products.flatMap((product) => product.specificationFileIds))];
-    const files = ids.length ? await this.attachments.getManyTechnicalFiles(ids) : [];
-    const byId = new Map(
-      files.filter((file) => file.fileType === 'specification').map((file) => [file.id, file]),
-    );
-    return products.map((product) => ({
-      ...product,
-      specificationFiles: product.specificationFileIds.flatMap((id) => {
-        const file = byId.get(id);
-        return file ? [file] : [];
-      }),
-    }));
+  private async withSpecificationFiles(product: Product): Promise<ProductWithSpecificationFiles> {
+    const [result] = await includeSpecificationFiles(this.attachments, [product]);
+    return result;
   }
 }
 
@@ -335,13 +323,6 @@ function productCodeTaken(): BusinessRuleError {
 
 function mapWorkOrderProduct(row: WorkOrderProductRow): WorkOrderProductOption {
   return { id: String(row.id), code: row.item_code, name: row.product_name, unit: row.unit };
-}
-
-function readSpecificationFileIds(value: unknown): string[] {
-  const ids: unknown = typeof value === 'string' ? JSON.parse(value) : value;
-  if (ids === null) return [];
-  if (!isSpecificationFileIds(ids)) throw new Error('成品规格书的存储数据不合法');
-  return sortSpecificationFileIds(ids);
 }
 
 function mapProduct(row: ProductRow): Product {

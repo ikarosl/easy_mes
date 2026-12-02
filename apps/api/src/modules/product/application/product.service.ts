@@ -1,6 +1,5 @@
-import { SPECIFICATION_FILE_MAX_COUNT, toBeijingCompactTimestamp } from '@mes/utils';
+import { toBeijingCompactTimestamp } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
-import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
   AttachmentService,
   type AttachmentContent,
@@ -15,19 +14,16 @@ import {
   type ProductCategoryOption,
   type ProductStatusChange,
 } from '../domain/product.js';
+import { normalizeSpecificationFileIds } from '../domain/product-specification-files.js';
 import {
-  normalizeProductSpecValues,
-  type ProductSpecValues,
-} from '../domain/product-spec-values.js';
-import {
-  isSpecificationFileIds,
-  sortSpecificationFileIds,
-} from '../domain/product-specification-files.js';
+  catalogPageFilter,
+  normalizeCatalogSpecValues,
+  normalizeOptionalRemark,
+} from './catalog-input.js';
 import {
   ProductCategoryRepository,
   ProductRepository,
   type CatalogPage,
-  type CatalogPageFilter,
   type CreateProduct,
   type CreateProductCategory,
   type ProductCategoryFilter,
@@ -41,9 +37,6 @@ import {
   type WorkOrderProductOptionFilter,
   type WorkOrderProductOptionPage,
 } from './ports/product.repository.js';
-
-export const catalogPageDefaults = { page: 1, pageSize: 10 };
-export const catalogPageSizeMax = 100;
 
 type CreateProductCategoryInput = Pick<CreateProductCategory, 'categoryCode' | 'categoryName'> &
   Partial<CreateProductCategory>;
@@ -71,7 +64,7 @@ export class ProductService {
   listCategories(query: Partial<ProductCategoryFilter>): Promise<CatalogPage<ProductCategory>> {
     return this.categories.list({
       ...query,
-      ...pageFilter(query),
+      ...catalogPageFilter(query),
       categoryCode: query.categoryCode?.trim() || undefined,
       categoryName: query.categoryName?.trim() || undefined,
     });
@@ -82,7 +75,7 @@ export class ProductService {
   ): Promise<CatalogPage<ProductCategoryOption>> {
     return this.categories.listOptions({
       ...query,
-      ...pageFilter(query),
+      ...catalogPageFilter(query),
       keyword: query.keyword?.trim() || undefined,
       itemKind: query.itemKind ?? finishedProductKind,
     });
@@ -134,7 +127,7 @@ export class ProductService {
   listProducts(query: Partial<ProductFilter>): Promise<CatalogPage<ProductWithSpecificationFiles>> {
     return this.products.list({
       ...query,
-      ...pageFilter(query),
+      ...catalogPageFilter(query),
       keyword: query.keyword?.trim() || undefined,
     });
   }
@@ -154,10 +147,8 @@ export class ProductService {
         categoryId: input.categoryId,
         unit: input.unit.trim(),
         acquireMethod: input.acquireMethod,
-        specValues: cleanSpecValues(
-          input.specValues === undefined ? { columns: [], rows: [] } : input.specValues,
-        ),
-        specificationFileIds: cleanSpecificationFileIds(input.specificationFileIds),
+        specValues: normalizeCatalogSpecValues(input.specValues),
+        specificationFileIds: normalizeSpecificationFileIds(input.specificationFileIds),
         status: input.status ?? 1,
         remark: input.remark?.trim() || null,
       },
@@ -175,8 +166,9 @@ export class ProductService {
       {
         ...input,
         productName: input.productName?.trim(),
-        specValues: input.specValues === undefined ? undefined : cleanSpecValues(input.specValues),
-        specificationFileIds: cleanSpecificationFileIds(input.specificationFileIds),
+        specValues:
+          input.specValues === undefined ? undefined : normalizeCatalogSpecValues(input.specValues),
+        specificationFileIds: normalizeSpecificationFileIds(input.specificationFileIds),
         remark: normalizeOptionalRemark(input.remark),
       },
       actor,
@@ -194,7 +186,7 @@ export class ProductService {
   listTechnicalFiles(
     query: Partial<TechnicalFileQuery>,
   ): Promise<CatalogPage<TechnicalFileListItem>> {
-    return this.attachments.listTechnicalFiles({ ...query, ...pageFilter(query) });
+    return this.attachments.listTechnicalFiles({ ...query, ...catalogPageFilter(query) });
   }
 
   uploadTechnicalFile(
@@ -222,39 +214,4 @@ export class ProductService {
   lockWorkOrderProduct(id: string): Promise<WorkOrderProductOption | null> {
     return this.products.lockWorkOrderProduct(id);
   }
-}
-
-function pageFilter(query: Partial<CatalogPageFilter>): CatalogPageFilter {
-  return {
-    page: query.page ?? catalogPageDefaults.page,
-    pageSize: query.pageSize ?? catalogPageDefaults.pageSize,
-  };
-}
-
-function normalizeOptionalRemark(value: string | null | undefined): string | null | undefined {
-  return value === undefined ? undefined : value?.trim() || null;
-}
-
-function cleanSpecValues(value: unknown): ProductSpecValues {
-  try {
-    return normalizeProductSpecValues(value);
-  } catch (error) {
-    throw new BusinessRuleError(
-      'invalid-input',
-      'VALIDATION_ERROR',
-      error instanceof Error ? error.message : '规格参数格式不符合要求',
-    );
-  }
-}
-
-function cleanSpecificationFileIds(value: unknown): string[] | undefined {
-  if (value === undefined) return undefined;
-  if (!isSpecificationFileIds(value)) {
-    throw new BusinessRuleError(
-      'invalid-input',
-      'VALIDATION_ERROR',
-      `规格书最多可关联 ${SPECIFICATION_FILE_MAX_COUNT} 份，文件 ID 必须有效且不能重复`,
-    );
-  }
-  return sortSpecificationFileIds(value);
 }

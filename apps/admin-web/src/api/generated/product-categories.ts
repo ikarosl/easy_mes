@@ -49,7 +49,7 @@ export const createProductCategory = (
   );
 };
 /**
- * 需要成品查看或分类查看权限。未指定对象类型时返回成品分类。未指定状态时包含已启用和已停用的分类。
+ * 需要成品、物料或分类查看权限。未指定对象类型时返回成品分类。未指定状态时包含已启用和已停用的分类。
  * @summary 分页查询分类选项
  */
 export const listProductCategoryOptions = (
