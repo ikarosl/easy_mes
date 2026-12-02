@@ -1,16 +1,18 @@
 import type {
   TaskAction,
+  TaskStatus,
+  WorkOrderStatus,
+  WorkOrderType,
+} from '@mes/contracts/production';
+import type {
   TaskDraft,
   TaskPlan,
   TaskProductSnapshot,
   TaskRecord,
   StoredTaskStep,
-  TaskStatus,
   TaskStep,
   TaskStepDraft,
-  TaskType,
   TaskWorkOrder,
-  TaskWorkOrderStatus,
 } from '../domain/production-task.js';
 
 export interface TaskPagination {
@@ -32,7 +34,7 @@ export interface TaskListFilter extends TaskSearchFilter {
   workOrderId?: string;
   ownerId?: string;
   status?: TaskStatus;
-  taskType?: TaskType;
+  taskType?: WorkOrderType;
   assignmentCandidateFor?: string;
 }
 
@@ -49,7 +51,7 @@ export type TaskWorkOrderOption = Omit<TaskWorkOrder, 'status' | 'productId'> &
 
 export interface TaskWithOrder extends TaskRecord {
   workOrderNo: string | null;
-  workOrderStatus: TaskWorkOrderStatus | null;
+  workOrderStatus: WorkOrderStatus | null;
 }
 
 export type TaskAssignmentCandidate = Pick<
@@ -93,8 +95,10 @@ export interface TaskCommandContext {
 export type TaskChange =
   | { type: 'update'; plan: TaskPlan; product: TaskProductSnapshot }
   | { type: 'release'; routeCode: string | null; steps: TaskStepDraft[] }
-  | { type: 'reopen'; status: 'pending' | 'doing'; reason: string }
-  | { type: 'correct-product'; product: TaskProductSnapshot; reason: string }
+  | (Extract<TaskAction, { type: 'reopen' }> & { status: 'pending' | 'doing' })
+  | (Omit<Extract<TaskAction, { type: 'correct-product' }>, 'productId'> & {
+      product: TaskProductSnapshot;
+    })
   | Exclude<TaskAction, { type: 'release' | 'reopen' | 'correct-product' }>;
 
 export abstract class ProductionTaskRepository {

@@ -1,3 +1,8 @@
+import {
+  workOrderMaxLength,
+  workOrderStatusLabels,
+  type WorkOrderAction,
+} from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { onScopeDispose, ref } from 'vue';
 import type { WorkOrderDetailDto, WorkOrderItemDto } from '../../../api/generated/api.schemas';
@@ -8,7 +13,6 @@ import {
   releaseWorkOrder,
 } from '../../../api/generated/work-orders';
 import { getRequestError } from '../../../api/http';
-import { maxWorkOrderReasonLength } from './work-order-form';
 import { canCloseUnproducedWorkOrder, canCompleteWorkOrder } from './work-order-presentation';
 import {
   canShowRequestError,
@@ -18,15 +22,29 @@ import {
   type WorkOrderPageScope,
 } from './work-order-requests';
 
-export type WorkOrderTransitionMode = 'release' | 'cancel' | 'complete' | 'early-close' | 'archive';
+export type WorkOrderTransitionMode =
+  | Exclude<WorkOrderAction['type'], 'close'>
+  | 'early-close'
+  | 'archive';
 
 export const workOrderActions = {
-  release: { title: '下达工单', confirm: '确认下达', success: '已下达' },
-  cancel: { title: '取消工单', confirm: '确认取消', success: '已取消' },
-  complete: { title: '确认工单完工', confirm: '确认工单完工', success: '已完工' },
-  'early-close': { title: '提前关闭工单', confirm: '确认提前关闭', success: '已关闭' },
+  release: { title: '下达工单', confirm: '确认下达', success: workOrderStatusLabels.released },
+  cancel: { title: '取消工单', confirm: '确认取消', success: workOrderStatusLabels.cancelled },
+  complete: {
+    title: '确认工单完工',
+    confirm: '确认工单完工',
+    success: workOrderStatusLabels.completed,
+  },
+  'early-close': {
+    title: '提前关闭工单',
+    confirm: '确认提前关闭',
+    success: workOrderStatusLabels.closed,
+  },
   archive: { title: '归档完工工单', confirm: '确认归档', success: '已归档' },
-} as const;
+} as const satisfies Record<
+  WorkOrderTransitionMode,
+  { title: string; confirm: string; success: string }
+>;
 
 export interface WorkOrderTransition {
   id: string;
@@ -118,8 +136,8 @@ export function useWorkOrderTransitions(
       action.reasonError = mode === 'cancel' ? '请填写取消原因。' : '请填写关闭原因。';
       return;
     }
-    if ([...reason].length > maxWorkOrderReasonLength) {
-      action.reasonError = `原因最多可填写 ${maxWorkOrderReasonLength} 个字符。`;
+    if ([...reason].length > workOrderMaxLength.reason) {
+      action.reasonError = `原因最多可填写 ${workOrderMaxLength.reason} 个字符。`;
       return;
     }
 

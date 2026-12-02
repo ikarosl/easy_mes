@@ -1,13 +1,15 @@
 import type {
   WorkOrderAction,
-  WorkOrderCloseType,
+  WorkOrderProductSnapshot,
+  WorkOrderStatus,
+} from '@mes/contracts/production';
+import type {
   WorkOrderDraft,
   WorkOrderDraftInput,
-  WorkOrderProductSnapshot,
   WorkOrderRecord,
-  WorkOrderStatus,
   WorkOrderTaskSummary,
   WorkOrderTaskTotals,
+  WritableWorkOrderCloseType,
 } from '../../domain/work-order.js';
 
 export interface WorkOrderPagination {
@@ -65,7 +67,7 @@ export interface WorkOrderCreateContext {
 export type WorkOrderChange =
   | Exclude<WorkOrderAction, { type: 'release' | 'close' }>
   | { type: 'release'; product: WorkOrderProductSnapshot }
-  | { type: 'close'; reason: string | null; closeType: WorkOrderCloseType }
+  | (Extract<WorkOrderAction, { type: 'close' }> & { closeType: WritableWorkOrderCloseType })
   | { type: 'update'; draft: WorkOrderDraft };
 
 export abstract class WorkOrderRepository {

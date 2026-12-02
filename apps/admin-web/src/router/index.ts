@@ -1,3 +1,4 @@
+import { taskPermissions, workOrderPermissions } from '@mes/contracts/production';
 import {
   createRouter,
   createWebHistory,
@@ -90,7 +91,7 @@ const pages: RouteRecordRaw[] = [
     meta: {
       title: '工单管理',
       keepAliveName: 'ProductionOrdersPage',
-      permission: 'production:orders:view',
+      permission: workOrderPermissions.view,
     },
   },
   {
@@ -100,7 +101,7 @@ const pages: RouteRecordRaw[] = [
     meta: {
       title: '生产任务',
       keepAliveName: 'ProductionTasksPage',
-      permission: 'production:tasks:view',
+      permission: taskPermissions.view,
     },
   },
   {

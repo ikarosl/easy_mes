@@ -1,1 +1,1 @@
-export { taskPermissions } from './domain/production-task.js';
+export { taskPermissions } from '@mes/contracts/production';

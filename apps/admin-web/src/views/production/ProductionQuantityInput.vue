@@ -2,7 +2,7 @@
   <el-input-number
     :model-value="quantity"
     :min="1"
-    :max="maxProductionQuantity"
+    :max="workOrderQuantityMax"
     :precision="0"
     :step="1"
     inputmode="numeric"
@@ -13,8 +13,9 @@
 </template>
 
 <script setup lang="ts">
+import { workOrderQuantityMax } from '@mes/contracts/production';
 import { computed } from 'vue';
-import { maxProductionQuantity, parseProductionQuantity } from './production-quantity';
+import { parseProductionQuantity } from './production-quantity';
 
 const input = defineModel<string>({ required: true });
 const quantity = computed(() => parseProductionQuantity(input.value));

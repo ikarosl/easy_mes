@@ -1,20 +1,17 @@
-import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
-  isWorkOrderDate,
+  taskFinishModes,
+  taskStatuses,
   workOrderQuantityMax,
-  workOrderVersionMax,
-} from '../../domain/work-order.js';
+  workOrderStatuses,
+  workOrderTypes,
+} from '@mes/contracts/production';
+import { isDatabaseId } from '../../../../common/persistence/database-id.js';
+import { isWorkOrderDate, workOrderVersionMax } from '../../domain/work-order.js';
 import type {
   TaskDetail,
   TaskWorkOrderAllocation,
 } from '../application/production-task.repository.js';
-import {
-  taskFinishModes,
-  taskStatuses,
-  taskTypes,
-  taskWorkOrderStatuses,
-  type TaskStep,
-} from '../domain/production-task.js';
+import type { TaskStep } from '../domain/production-task.js';
 
 type Validator = (value: unknown) => boolean;
 const nullable =
@@ -57,10 +54,10 @@ const allocationFields = {
 const taskFields = {
   id: isDatabaseId,
   taskNo: (value) => typeof value === 'string' && /^SC\d{8}-[1-9]\d*$/.test(value),
-  taskType: oneOf(taskTypes),
+  taskType: oneOf(workOrderTypes),
   workOrderId: nullable(isDatabaseId),
   workOrderNo: nullable(isText),
-  workOrderStatus: nullable(oneOf(taskWorkOrderStatuses)),
+  workOrderStatus: nullable(oneOf(workOrderStatuses)),
   productId: isDatabaseId,
   productCode: isText,
   productName: isText,

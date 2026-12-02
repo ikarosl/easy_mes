@@ -13,7 +13,7 @@
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
-            maxlength="100"
+            :maxlength="workOrderMaxLength.keyword"
             clearable
             placeholder="任务号 / 工单号 / 产品"
           />
@@ -35,9 +35,9 @@
             :value-on-clear="''"
           >
             <el-option
-              v-for="(meta, type) in taskTypeMeta"
+              v-for="type in workOrderTypes"
               :key="type"
-              :label="meta.label"
+              :label="taskTypeLabels[type]"
               :value="type"
             />
           </el-select>
@@ -244,7 +244,7 @@
                     <el-dropdown-item
                       v-if="canTransition && row.status === 'pending'"
                       @click="openCommand(row, 'finish')"
-                      >提前结束任务</el-dropdown-item
+                      >{{ taskFinishModeLabels.early }}任务</el-dropdown-item
                     >
                     <el-dropdown-item
                       v-if="canTransition && canReopen(row)"
@@ -331,6 +331,14 @@
 
 <script setup lang="ts">
 import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
+import {
+  taskFinishModeLabels,
+  taskPermissions,
+  taskTypeLabels,
+  workOrderMaxLength,
+  workOrderPermissions,
+  workOrderTypes,
+} from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import {
   computed,
@@ -367,7 +375,6 @@ import {
   taskOwnerName,
   taskStatusMeta,
   taskStatusOptions,
-  taskTypeMeta,
   typeOfTask,
   type TaskCommand,
 } from './task-presentation';
@@ -388,15 +395,13 @@ const pageActive = ref(true);
 let disposed = false;
 const scope: WorkOrderPageScope = {
   isCurrent: () =>
-    !disposed &&
-    auth.sessionGeneration === generation &&
-    auth.hasPermission('production:tasks:view'),
+    !disposed && auth.sessionGeneration === generation && auth.hasPermission(taskPermissions.view),
   isActive: () => pageActive.value,
 };
-const canCreate = computed(() => auth.hasPermission('production:tasks:create'));
-const canUpdate = computed(() => auth.hasPermission('production:tasks:update'));
-const canTransition = computed(() => auth.hasPermission('production:tasks:transition'));
-const canViewWorkOrder = computed(() => auth.hasPermission('production:orders:view'));
+const canCreate = computed(() => auth.hasPermission(taskPermissions.create));
+const canUpdate = computed(() => auth.hasPermission(taskPermissions.update));
+const canTransition = computed(() => auth.hasPermission(taskPermissions.transition));
+const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));
 
 const {
   query,

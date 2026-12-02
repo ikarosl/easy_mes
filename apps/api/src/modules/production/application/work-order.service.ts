@@ -1,3 +1,4 @@
+import type { WorkOrderAction, WorkOrderProductSnapshot } from '@mes/contracts/production';
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
@@ -19,8 +20,6 @@ import {
   workOrderErrorCodes,
   type CreateWorkOrderInput,
   type UpdateWorkOrderInput,
-  type WorkOrderAction,
-  type WorkOrderProductSnapshot,
   type WorkOrderRecord,
 } from '../domain/work-order.js';
 import {

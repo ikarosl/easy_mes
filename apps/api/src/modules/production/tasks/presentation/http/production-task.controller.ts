@@ -1,3 +1,4 @@
+import { taskPermissions, workOrderPermissions } from '@mes/contracts/production';
 import {
   applyDecorators,
   Body,
@@ -40,7 +41,6 @@ import {
 import { ApiErrorDto } from '../../../../../presentation/http/api-error.dto.js';
 import { attachmentBinaryContent, streamAttachment } from '../../../../attachment/public.js';
 import { ProcessRouteOptionDto } from '../../../../product/public.js';
-import { workOrderPermissions } from '../../../domain/work-order.js';
 import {
   WorkOrderIdParamDto,
   WorkOrderOutputPageDto,
@@ -54,7 +54,7 @@ import {
 } from '../../../presentation/http/work-order.dto.js';
 import type { TaskCommandContext } from '../../application/production-task.repository.js';
 import { ProductionTaskService } from '../../application/production-task.service.js';
-import { taskErrorCodes, taskPermissions } from '../../domain/production-task.js';
+import { taskErrorCodes } from '../../domain/production-task.js';
 import {
   AssignProductionTaskWorkOrderDto,
   CorrectProductionTaskProductDto,

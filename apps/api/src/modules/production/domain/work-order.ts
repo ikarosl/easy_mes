@@ -1,17 +1,16 @@
+import {
+  defaultWorkOrderType,
+  workOrderQuantityMax,
+  type TaskStatus,
+  type WorkOrderAction,
+  type WorkOrderCloseType,
+  type WorkOrderProductSnapshot,
+  type WorkOrderStatus,
+  type WorkOrderTaskProgress,
+  type WorkOrderType,
+} from '@mes/contracts/production';
 import { normalizeDateOnly } from '@mes/utils';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
-import type { TaskStatus } from '../tasks/domain/production-task.js';
-
-export const workOrderPermissions = {
-  view: 'production:orders:view',
-  create: 'production:orders:create',
-  update: 'production:orders:update',
-  transition: 'production:orders:transition',
-} as const;
-
-export const workOrderTypes = ['mass_production', 'research'] as const;
-export const workOrderStatuses = ['draft', 'released', 'completed', 'cancelled', 'closed'] as const;
-export const workOrderCloseTypes = ['unproduced', 'underproduced', 'completed_archive'] as const;
 
 export const workOrderErrorCodes = {
   notFound: 'WORK_ORDER_NOT_FOUND',
@@ -25,24 +24,10 @@ export const workOrderErrorCodes = {
   ownerUnavailable: 'WORK_ORDER_OWNER_UNAVAILABLE',
 } as const;
 
-export const workOrderMaxLength = {
-  productName: 200,
-  productSpec: 255,
-  unit: 20,
-  customerName: 255,
-  externalOrderNo: 100,
-  qualityLevel: 50,
-  remark: 5000,
-  reason: 5000,
-  keyword: 100,
-};
-
-export const workOrderQuantityMax = 99_999_999;
 export const workOrderVersionMax = 4_294_967_295;
-export const defaultWorkOrderType = 'mass_production';
 
 interface WorkOrderPlan {
-  orderType: (typeof workOrderTypes)[number];
+  orderType: WorkOrderType;
   plannedQuantity: number;
   workOrderOwnerId: string | null;
   customerName: string | null;
@@ -51,13 +36,6 @@ interface WorkOrderPlan {
   planStartDate: string;
   planEndDate: string;
   remark: string | null;
-}
-
-export interface WorkOrderProductSnapshot {
-  productId: string;
-  productCode: string;
-  productName: string;
-  unit: string;
 }
 
 export interface WorkOrderDraftInput extends WorkOrderPlan {
@@ -71,17 +49,15 @@ export type CreateWorkOrderInput = Partial<WorkOrderPlan> &
 
 export type UpdateWorkOrderInput = Partial<WorkOrderDraftInput> & { version: number };
 
-export type WorkOrderStatus = (typeof workOrderStatuses)[number];
-export type WorkOrderCloseType = 'unproduced' | 'completed_archive';
+export type WritableWorkOrderCloseType = Exclude<WorkOrderCloseType, 'underproduced'>;
 
-export interface WorkOrderRecord extends WorkOrderPlan {
+export interface WorkOrderRecord
+  extends WorkOrderPlan, Omit<WorkOrderProductSnapshot, 'productId' | 'productCode'> {
   id: string;
   workOrderNo: string;
   productId: string | null;
   productCode: string | null;
-  productName: string;
   productSpec: string | null;
-  unit: string;
   status: WorkOrderStatus | 'doing';
   releasedAt: string | null;
   cancelledAt: string | null;
@@ -90,7 +66,7 @@ export interface WorkOrderRecord extends WorkOrderPlan {
   closedAt: string | null;
   closedBy: string | null;
   closeReason: string | null;
-  closeType: (typeof workOrderCloseTypes)[number] | null;
+  closeType: WorkOrderCloseType | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -102,14 +78,6 @@ export interface WorkOrderTaskSummary {
   status: TaskStatus;
   plannedQuantity: number;
   version: number;
-}
-
-export interface WorkOrderTaskProgress {
-  draftCount: number;
-  pendingCount: number;
-  doingCount: number;
-  completedCount: number;
-  cancelledCount: number;
 }
 
 export interface WorkOrderTaskTotals {
@@ -147,12 +115,6 @@ export function addWorkOrderTaskTotals(
   totals.taskProgress[taskCountFields[status]] += count;
   if (status !== 'cancelled') totals.assignedQuantity += plannedQuantity;
 }
-
-export type WorkOrderAction =
-  | { type: 'release' }
-  | { type: 'cancel'; reason: string }
-  | { type: 'complete' }
-  | { type: 'close'; reason: string | null };
 
 const workOrderActions: Record<
   WorkOrderAction['type'],
@@ -203,7 +165,7 @@ export function resolveWorkOrderCloseType(
   status: WorkOrderRecord['status'],
   tasks: readonly WorkOrderTaskSummary[],
   reason: string | null,
-): WorkOrderCloseType {
+): WritableWorkOrderCloseType {
   if (status === 'completed') return 'completed_archive';
   if (tasks.some((task) => task.status !== 'cancelled')) {
     throw new BusinessRuleError(
@@ -267,7 +229,7 @@ export function prepareWorkOrderPlan(
     throw new BusinessRuleError(
       'invalid-input',
       'VALIDATION_ERROR',
-      '计划数量须为 1 至 99,999,999 的整数',
+      `计划数量须为 1 至 ${workOrderQuantityMax.toLocaleString('zh-CN')} 的整数`,
     );
   }
   assertWorkOrderPlanDates(draft.planStartDate, draft.planEndDate);

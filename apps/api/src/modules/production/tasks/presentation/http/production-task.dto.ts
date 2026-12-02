@@ -1,4 +1,15 @@
 import {
+  taskFinishModes,
+  taskStatuses,
+  taskTextLimit,
+  workOrderQuantityMax,
+  workOrderStatuses,
+  workOrderTypes,
+  type TaskFinishMode,
+  type TaskSopOverride,
+  type WorkOrderType,
+} from '@mes/contracts/production';
+import {
   ApiProperty,
   ApiPropertyOptional,
   IntersectionType,
@@ -21,7 +32,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
-import { isWorkOrderDate, workOrderQuantityMax } from '../../../domain/work-order.js';
+import { isWorkOrderDate } from '../../../domain/work-order.js';
 import {
   PageDto,
   WorkOrderIdParamDto,
@@ -47,21 +58,13 @@ import type {
   TaskWorkOrderOption,
 } from '../../application/production-task.repository.js';
 import {
-  taskFinishModes,
   taskSopOverrideLimit,
-  taskStatuses,
-  taskTextLimit,
-  taskTypes,
-  taskWorkOrderStatuses,
   type CreateTaskInput,
-  type TaskFinishMode,
-  type TaskSopOverride,
   type TaskStep,
-  type TaskType,
   type UpdateTaskInput,
 } from '../../domain/production-task.js';
 
-const taskTypeEnum = { enum: [...taskTypes], enumName: 'ProductionTaskType' };
+const taskTypeEnum = { enum: [...workOrderTypes], enumName: 'ProductionTaskType' };
 const taskStatusEnum = { enum: [...taskStatuses], enumName: 'ProductionTaskStatus' };
 const taskFinishModeEnum = { enum: [...taskFinishModes], enumName: 'ProductionTaskFinishMode' };
 const plannedQuantity = { type: 'integer' as const, minimum: 1, maximum: workOrderQuantityMax };
@@ -93,8 +96,8 @@ export class ProductionTaskListQueryDto extends ProductionTaskSearchQueryDto {
 
   @ApiPropertyOptional(taskTypeEnum)
   @ValidateIf((_object, value) => value !== undefined)
-  @IsIn(taskTypes)
-  taskType?: TaskType;
+  @IsIn(workOrderTypes)
+  taskType?: WorkOrderType;
 }
 
 export class ProductionTaskAssignmentCandidatesQueryDto extends WorkOrderSearchQueryDto {
@@ -116,8 +119,8 @@ export class CreateProductionTaskDto implements CreateTaskInput {
 
   @ApiPropertyOptional({ ...taskTypeEnum, description: '从工单建任务时可以沿用工单类型。' })
   @ValidateIf((_object, value) => value !== undefined)
-  @IsIn(taskTypes)
-  taskType?: TaskType;
+  @IsIn(workOrderTypes)
+  taskType?: WorkOrderType;
 
   @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
@@ -214,7 +217,7 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   taskNo!: string;
 
   @ApiProperty(taskTypeEnum)
-  taskType!: TaskType;
+  taskType!: WorkOrderType;
 
   @ApiProperty(nullableId)
   workOrderId!: string | null;
@@ -222,7 +225,7 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   @ApiProperty(nullableString)
   workOrderNo!: string | null;
 
-  @ApiProperty({ type: String, enum: [...taskWorkOrderStatuses], nullable: true })
+  @ApiProperty({ type: String, enum: [...workOrderStatuses], nullable: true })
   workOrderStatus!: TaskItem['workOrderStatus'];
 
   @ApiProperty(databaseId)

@@ -1,24 +1,22 @@
+import {
+  defaultWorkOrderType,
+  workOrderMaxLength,
+  workOrderTypeLabels,
+} from '@mes/contracts/production';
 import { normalizeDateOnly } from '@mes/utils';
 import type {
   CreateWorkOrderDto,
   UpdateWorkOrderDto,
   WorkOrderDetailDto,
 } from '../../../api/generated/api.schemas';
-import { parseProductionQuantity } from '../production-quantity';
-import { formatOwner, orderTypes } from './work-order-presentation';
+import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
+import { formatOwner } from './work-order-presentation';
 
-export const workOrderTextLengths = {
-  customerName: 255,
-  qualityLevel: 50,
-  externalOrderNo: 100,
-  remark: 5000,
-} as const;
-
-export const maxWorkOrderReasonLength = 5000;
+const textFields = ['customerName', 'qualityLevel', 'externalOrderNo', 'remark'] as const;
 
 export function workOrderFields(order?: WorkOrderDetailDto) {
   return {
-    orderType: order?.orderType ?? 'mass_production',
+    orderType: order?.orderType ?? defaultWorkOrderType,
     productId: order?.productId ?? null,
     plannedQuantity: String(order?.plannedQuantity ?? 1),
     workOrderOwnerId: order?.workOrderOwnerId ?? null,
@@ -64,7 +62,7 @@ export function changedWorkOrderReview(previous: WorkOrderDetailDto, latest: Wor
       label: fieldLabels[field],
       value:
         field === 'orderType'
-          ? orderTypes[latest.orderType].label
+          ? workOrderTypeLabels[latest.orderType]
           : field === 'workOrderOwnerId'
             ? formatOwner(latest)
             : field === 'productId'
@@ -94,17 +92,15 @@ export function validateWorkOrderFields(fields: WorkOrderFields): {
   const plannedQuantity = parseProductionQuantity(fields.plannedQuantity);
   if (!productId) errors.productId = '请选择成品。';
 
-  for (const field of Object.keys(workOrderTextLengths) as Array<
-    keyof typeof workOrderTextLengths
-  >) {
-    const max = workOrderTextLengths[field];
+  for (const field of textFields) {
+    const max = workOrderMaxLength[field];
     if ([...fields[field].trim()].length > max) {
       errors[field] = `${fieldLabels[field]}最多可填写 ${max} 个字符。`;
     }
   }
 
   if (plannedQuantity === null) {
-    errors.plannedQuantity = '请输入 1 至 99,999,999 的整数。';
+    errors.plannedQuantity = invalidProductionQuantityMessage;
   }
 
   if (!validDate(planStartDate)) errors.planStartDate = '请填写有效的计划开始日期。';

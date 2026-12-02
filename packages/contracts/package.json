@@ -1,0 +1,25 @@
+{
+  "name": "@mes/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./production": {
+      "types": "./src/production.ts",
+      "import": "./dist/production.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src/*.ts"
+  ],
+  "scripts": {
+    "build": "corepack pnpm --workspace-root exec turbo run build:run --filter=@mes/contracts",
+    "build:run": "tsc -p tsconfig.json",
+    "typecheck": "corepack pnpm --workspace-root exec turbo run typecheck:run --filter=@mes/contracts",
+    "typecheck:run": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

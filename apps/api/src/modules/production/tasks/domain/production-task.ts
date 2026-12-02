@@ -1,26 +1,16 @@
-import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import {
-  isWorkOrderDate,
   workOrderQuantityMax,
-  workOrderStatuses,
-  workOrderTypes,
-  type WorkOrderStatus,
-} from '../../domain/work-order.js';
+  type TaskAction,
+  type TaskFinishMode,
+  type TaskStatus,
+  type WorkOrderProductSnapshot,
+  type WorkOrderType,
+} from '@mes/contracts/production';
+import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { isWorkOrderDate, type WorkOrderRecord } from '../../domain/work-order.js';
 
-export const taskPermissions = {
-  view: 'production:tasks:view',
-  create: 'production:tasks:create',
-  update: 'production:tasks:update',
-  transition: 'production:tasks:transition',
-} as const;
-
-export const taskTypes = workOrderTypes;
-export const taskStatuses = ['draft', 'pending', 'doing', 'completed', 'cancelled'] as const;
-export const taskFinishModes = ['normal', 'early'] as const;
-export const taskWorkOrderStatuses = workOrderStatuses;
 export const openTaskWorkOrderStatuses = ['released', 'doing'] as const;
 export const taskSopOverrideLimit = 200;
-export const taskTextLimit = 5000;
 
 export const taskErrorCodes = {
   notFound: 'PRODUCTION_TASK_NOT_FOUND',
@@ -35,13 +25,8 @@ export const taskErrorCodes = {
   routeUnavailable: 'TASK_ROUTE_UNAVAILABLE',
 } as const;
 
-export type TaskType = (typeof taskTypes)[number];
-export type TaskStatus = (typeof taskStatuses)[number];
-export type TaskFinishMode = (typeof taskFinishModes)[number];
-export type TaskWorkOrderStatus = (typeof taskWorkOrderStatuses)[number];
-
 export interface TaskPlan {
-  taskType: TaskType;
+  taskType: WorkOrderType;
   ownerId: string;
   plannedQuantity: number;
   routeId: string | null;
@@ -50,12 +35,7 @@ export interface TaskPlan {
   remark: string | null;
 }
 
-export interface TaskProductSnapshot {
-  productId: string;
-  productCode: string;
-  productName: string;
-  unit: string;
-}
+export type TaskProductSnapshot = WorkOrderProductSnapshot;
 
 export interface TaskDraft extends TaskPlan, TaskProductSnapshot {
   workOrderId: string | null;
@@ -117,30 +97,17 @@ export interface StoredTaskStep extends TaskStepDraft {
   id: string;
 }
 
-export interface TaskWorkOrder {
-  id: string;
-  workOrderNo: string;
-  orderType: TaskType;
-  productId: string | null;
-  productCode: string | null;
-  productName: string;
-  unit: string;
-  status: WorkOrderStatus | 'doing';
-}
-
-export interface TaskSopOverride {
-  routeStepId: string;
-  sopFileId: string;
-}
-
-export type TaskAction =
-  | { type: 'release'; stepOverrides?: readonly TaskSopOverride[] }
-  | { type: 'start' }
-  | { type: 'finish'; mode: TaskFinishMode; reason: string }
-  | { type: 'cancel'; reason: string }
-  | { type: 'reopen'; reason: string }
-  | { type: 'assign-work-order'; workOrderId: string | null; reason: string }
-  | { type: 'correct-product'; productId: string; reason: string };
+export type TaskWorkOrder = Pick<
+  WorkOrderRecord,
+  | 'id'
+  | 'workOrderNo'
+  | 'orderType'
+  | 'productId'
+  | 'productCode'
+  | 'productName'
+  | 'unit'
+  | 'status'
+>;
 
 const activeStatuses: readonly TaskStatus[] = ['draft', 'pending', 'doing'];
 const associationStatuses: readonly TaskStatus[] = [...activeStatuses, 'completed'];
@@ -206,7 +173,7 @@ export function createTaskPlan(input: Partial<TaskPlan>, current?: TaskPlan): Ta
     throw new BusinessRuleError(
       'invalid-input',
       'VALIDATION_ERROR',
-      '计划数量须为 1 至 99,999,999 的整数',
+      `计划数量须为 1 至 ${workOrderQuantityMax.toLocaleString('zh-CN')} 的整数`,
     );
   }
   const planStartDate =

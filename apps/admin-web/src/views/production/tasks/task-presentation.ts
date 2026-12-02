@@ -1,24 +1,38 @@
+import {
+  taskStatuses,
+  taskStatusLabels,
+  taskTypeLabels,
+  type TaskAction,
+  type TaskStatus,
+  type WorkOrderType,
+} from '@mes/contracts/production';
 import type { ProductionTaskItem } from './task-requests';
 
-const taskStatuses = {
-  draft: { label: '草稿', type: 'info' },
-  pending: { label: '已下达待开工', type: 'primary' },
-  doing: { label: '执行中', type: 'primary' },
-  completed: { label: '已结束', type: 'success' },
-  cancelled: { label: '已取消', type: 'danger' },
-} as const satisfies Record<ProductionTaskItem['status'], { label: string; type: string }>;
+const taskStatusTags = {
+  draft: 'info',
+  pending: 'primary',
+  doing: 'primary',
+  completed: 'success',
+  cancelled: 'danger',
+} as const satisfies Record<TaskStatus, string>;
 
-export const taskTypeMeta = {
-  mass_production: { label: '批量生产', type: 'primary' },
-  research: { label: '研发任务', type: 'warning' },
-} as const satisfies Record<ProductionTaskItem['taskType'], { label: string; type: string }>;
+const taskTypeTags = {
+  mass_production: 'primary',
+  research: 'warning',
+} as const satisfies Record<WorkOrderType, string>;
 
-export const taskStatusOptions = Object.entries(taskStatuses).map(([value, { label }]) => ({
+export const taskStatusOptions = taskStatuses.map((value) => ({
   value,
-  label,
+  label: taskStatusLabels[value],
 }));
-export const taskStatusMeta = (status: ProductionTaskItem['status']) => taskStatuses[status];
-export const typeOfTask = (type: ProductionTaskItem['taskType']) => taskTypeMeta[type];
+export const taskStatusMeta = (status: TaskStatus) => ({
+  label: taskStatusLabels[status],
+  type: taskStatusTags[status],
+});
+export const typeOfTask = (type: WorkOrderType) => ({
+  label: taskTypeLabels[type],
+  type: taskTypeTags[type],
+});
 
 export function taskOwnerName(task: ProductionTaskItem): string {
   const name = task.ownerName || task.ownerId || '—';
@@ -29,13 +43,13 @@ export function canEditTask(task: ProductionTaskItem): boolean {
   return ['draft', 'pending', 'doing'].includes(task.status);
 }
 
-export type TaskCommand = 'release' | 'start' | 'finish' | 'cancel' | 'reopen' | 'correct-product';
+export type TaskCommand = Exclude<TaskAction['type'], 'assign-work-order'>;
 
 export const taskCommands = {
   release: { label: '下达任务', success: '已下达' },
   start: { label: '任务开工', success: '已开工' },
-  finish: { label: '结束任务', success: '已结束' },
-  cancel: { label: '取消任务', success: '已取消' },
+  finish: { label: '结束任务', success: taskStatusLabels.completed },
+  cancel: { label: '取消任务', success: taskStatusLabels.cancelled },
   reopen: { label: '重新打开任务', success: '已重新打开' },
   'correct-product': { label: '更正成品', success: '已更正成品' },
 } as const satisfies Record<TaskCommand, { label: string; success: string }>;
@@ -55,5 +69,3 @@ export function canChangeTaskWorkOrder(
 ): boolean {
   return !task.workOrderId || task.workOrderStatus === 'released';
 }
-
-export const maxTaskTextLength = 5000;

@@ -89,7 +89,7 @@
             v-model="reason"
             type="textarea"
             :rows="3"
-            :maxlength="maxWorkOrderReasonLength"
+            :maxlength="workOrderMaxLength.reason"
             :placeholder="`请填写${reasonLabel}`"
             :readonly="transition.submitting"
             show-word-limit
@@ -138,13 +138,17 @@
 </template>
 
 <script setup lang="ts">
+import {
+  workOrderCloseTypeLabels,
+  workOrderMaxLength,
+  workOrderStatusLabels,
+} from '@mes/contracts/production';
 import { computed } from 'vue';
 import {
   canConfirmWorkOrderTransition,
   workOrderActions,
   type WorkOrderTransition,
 } from './use-work-order-transitions';
-import { maxWorkOrderReasonLength } from './work-order-form';
 import {
   canCloseUnproducedWorkOrder,
   canCompleteWorkOrder,
@@ -177,7 +181,7 @@ const canConfirm = computed(
     (!reasonRequired.value || Boolean(reason.value.trim())),
 );
 const taskSummary = computed(() => {
-  const progress = order.value ? orderTaskProgress(order.value) : [];
+  const progress = order.value ? orderTaskProgress(order.value.taskProgress) : [];
   return progress.length
     ? progress.map(({ label, count }) => `${label} ${count} 张`).join('，')
     : '暂无生产任务';
@@ -205,23 +209,25 @@ const instruction = computed(() => {
     return `工单现为${orderStatusMeta(selected.status).label}，办理前请核对详情。`;
   }
   if (mode === 'release') {
-    if (!releaseMissingFields.value.length) return '确认后工单变为“已下达”，计划资料将锁定。';
+    if (!releaseMissingFields.value.length)
+      return `确认后工单变为“${workOrderStatusLabels.released}”，计划资料将锁定。`;
     const fields = releaseMissingFields.value.join('和');
     return props.canEdit
       ? `下达前，请编辑草稿并选择${fields}。`
       : `请有工单编辑权限的人员先为草稿选择${fields}。`;
   }
-  if (mode === 'cancel') return '确认后工单变为“已取消”，此操作无法撤回。';
+  if (mode === 'cancel')
+    return `确认后工单变为“${workOrderStatusLabels.cancelled}”，此操作无法撤回。`;
   if (mode === 'complete') {
     return canCompleteWorkOrder(selected)
-      ? '关联的非取消任务均已结束。确认后工单变为“已完工”。'
+      ? `关联的非取消任务均已结束。确认后工单变为“${workOrderStatusLabels.completed}”。`
       : '至少需要一张非取消任务，且所有非取消任务均已结束，才可确认工单完工。';
   }
-  if (mode === 'archive') return '确认后工单归档，状态变为“已关闭”。';
+  if (mode === 'archive') return `确认后工单归档，状态变为“${workOrderStatusLabels.closed}”。`;
   if (!canCloseUnproducedWorkOrder(selected)) {
-    return '当前工单仍有关联的非取消任务，无法按未生产关闭。';
+    return `当前工单仍有关联的非取消任务，无法按${workOrderCloseTypeLabels.unproduced}关闭。`;
   }
-  return '确认后工单将按未生产关闭，状态变为“已关闭”，此操作无法撤回。';
+  return `确认后工单将按${workOrderCloseTypeLabels.unproduced}关闭，状态变为“${workOrderStatusLabels.closed}”，此操作无法撤回。`;
 });
 </script>
 

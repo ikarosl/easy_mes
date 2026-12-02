@@ -25,10 +25,10 @@
         <div class="order-heading">
           <strong>{{ order.workOrderNo }}</strong>
           <el-tag
-            :type="orderTypes[order.orderType].type"
+            :type="orderTypeMeta(order.orderType).type"
             effect="light"
           >
-            {{ orderTypes[order.orderType].label }}
+            {{ orderTypeMeta(order.orderType).label }}
           </el-tag>
           <el-tag :type="orderStatusMeta(order.status).type">
             {{ orderStatusMeta(order.status).label }}
@@ -227,7 +227,7 @@
           class="task-progress"
         >
           <span
-            v-for="entry in orderTaskProgress(order)"
+            v-for="entry in orderTaskProgress(order.taskProgress)"
             :key="entry.label"
             >{{ entry.label }} {{ entry.count }} 张</span
           >
@@ -329,7 +329,7 @@ import {
   orderAllocationOverage,
   orderStatusMeta,
   orderTaskProgress,
-  orderTypes,
+  orderTypeMeta,
   plannedOutputGapText,
   workOrderAllowsTaskChanges,
 } from './work-order-presentation';

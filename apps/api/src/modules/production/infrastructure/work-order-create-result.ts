@@ -1,11 +1,7 @@
+import { workOrderQuantityMax, workOrderTypes } from '@mes/contracts/production';
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
 import type { WorkOrderDetail } from '../application/ports/work-order.repository.js';
-import {
-  emptyWorkOrderTaskTotals,
-  isWorkOrderDate,
-  workOrderQuantityMax,
-  workOrderTypes,
-} from '../domain/work-order.js';
+import { emptyWorkOrderTaskTotals, isWorkOrderDate } from '../domain/work-order.js';
 
 const isText = (value: unknown) => typeof value === 'string';
 const isNullableText = (value: unknown) => value === null || isText(value);

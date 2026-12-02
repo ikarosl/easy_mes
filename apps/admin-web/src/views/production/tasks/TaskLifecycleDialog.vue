@@ -82,11 +82,12 @@
       >
         <el-radio-group v-model="finishMode">
           <el-radio
-            value="normal"
-            :disabled="currentTask.status !== 'doing'"
-            >正常结束</el-radio
+            v-for="value in taskFinishModes"
+            :key="value"
+            :value="value"
+            :disabled="value === 'normal' && currentTask.status !== 'doing'"
+            >{{ taskFinishModeLabels[value] }}</el-radio
           >
-          <el-radio value="early">提前结束</el-radio>
         </el-radio-group>
       </el-form-item>
       <el-form-item
@@ -113,7 +114,7 @@
           v-model="reason"
           type="textarea"
           :rows="3"
-          :maxlength="maxTaskTextLength"
+          :maxlength="workOrderMaxLength.reason"
           show-word-limit
           @update:model-value="reasonError = undefined"
         />
@@ -133,6 +134,13 @@
 </template>
 
 <script setup lang="ts">
+import {
+  taskFinishModeLabels,
+  taskFinishModes,
+  taskStatusLabels,
+  workOrderMaxLength,
+  type TaskFinishMode,
+} from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef } from 'vue';
 import {
@@ -151,7 +159,6 @@ import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskMutationDialog from './TaskMutationDialog.vue';
 import {
   canChangeTaskWorkOrder,
-  maxTaskTextLength,
   taskCommands,
   taskMaterialLabel,
   taskOwnerName,
@@ -176,7 +183,7 @@ const reason = ref('');
 const reasonError = ref<string>();
 const productError = ref<string>();
 const productId = ref<string | null>(null);
-const finishMode = ref<'normal' | 'early'>(props.task.status === 'doing' ? 'normal' : 'early');
+const finishMode = ref<TaskFinishMode>(props.task.status === 'doing' ? 'normal' : 'early');
 const refreshing = ref(false);
 const refreshRead = useLatestReadRequest(() => (refreshing.value = false));
 const { submitting, failure, retryable, submit, retry, clearFailure } = useTaskSubmission(
@@ -214,31 +221,31 @@ const blockedReason = computed(() => {
   const { status } = task;
   switch (props.mode) {
     case 'release':
-      if (status !== 'draft') return '请核对任务状态。草稿任务可下达。';
+      if (status !== 'draft') return `请核对任务状态。${taskStatusLabels.draft}任务可下达。`;
       if (!task.ownerEnabled) return '下达前，请编辑草稿并选择启用的负责人。';
       if (task.taskType === 'mass_production' && !task.routeId)
         return '下达前，请编辑草稿并选择启用的工艺路线。';
       break;
     case 'start':
-      if (status !== 'pending') return '请核对任务状态。已下达待开工的任务可开工。';
+      if (status !== 'pending') return `请核对任务状态。${taskStatusLabels.pending}的任务可开工。`;
       if (!canChangeTaskWorkOrder(task)) return '请先核对所属工单状态。';
       break;
     case 'finish':
       if (status !== 'pending' && status !== 'doing')
-        return '已下达待开工或执行中的任务可办理结束。';
+        return `${taskStatusLabels.pending}或${taskStatusLabels.doing}的任务可办理结束。`;
       if (status === 'pending' && finishMode.value === 'normal')
-        return '待开工任务可选择提前结束。';
+        return `待开工任务可选择${taskFinishModeLabels.early}。`;
       break;
     case 'cancel':
       if (status !== 'draft' && status !== 'pending') return '尚未开工的任务可取消。';
       break;
     case 'reopen':
-      if (status !== 'completed') return '已结束的任务可重新打开。';
+      if (status !== 'completed') return `${taskStatusLabels.completed}的任务可重新打开。`;
       if (!canChangeTaskWorkOrder(task))
         return '请先核对所属工单状态。所属工单开放时可重新打开任务。';
       break;
     case 'correct-product':
-      if (status === 'cancelled') return '当前任务已取消。';
+      if (status === 'cancelled') return `当前任务${taskStatusLabels.cancelled}。`;
       if (task.workOrderId) return '换选成品前，请先解除所属工单关联。';
       break;
   }
@@ -254,9 +261,9 @@ const instruction = computed(() => {
     case 'start':
       return `${taskMaterialLabel(currentTask.value.materialStatus)}。确认后记录本次开工时间和办理人。`;
     case 'finish':
-      return '确认后任务变为已结束。';
+      return `确认后任务变为${taskStatusLabels.completed}。`;
     case 'cancel':
-      return '确认后任务变为已取消。已分配计划量按当前未取消任务重新统计。';
+      return `确认后任务变为${taskStatusLabels.cancelled}。已分配计划量按当前未取消任务重新统计。`;
     case 'reopen':
       return '确认后恢复执行该任务。';
     case 'correct-product':
@@ -271,8 +278,8 @@ async function save(): Promise<void> {
     reasonError.value = `请填写${reasonLabel.value}。`;
     return;
   }
-  if ([...text].length > maxTaskTextLength) {
-    reasonError.value = `原因最多可填写 ${maxTaskTextLength} 个字符。`;
+  if ([...text].length > workOrderMaxLength.reason) {
+    reasonError.value = `原因最多可填写 ${workOrderMaxLength.reason} 个字符。`;
     return;
   }
   const { id, version } = currentTask.value;

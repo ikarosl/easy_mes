@@ -1,29 +1,38 @@
+import {
+  taskStatusLabels,
+  workOrderCloseTypeLabels,
+  workOrderStatusLabels,
+  workOrderTypeLabels,
+  type WorkOrderCloseType,
+  type WorkOrderStatus,
+  type WorkOrderTaskProgress,
+  type WorkOrderType,
+} from '@mes/contracts/production';
 import { formatBeijingDateTime, toBeijingDateString } from '@mes/utils';
-import type { WorkOrderDetailDto, WorkOrderItemDto } from '../../../api/generated/api.schemas';
+import type { WorkOrderItemDto } from '../../../api/generated/api.schemas';
 
 const orderStatus = {
-  draft: { label: '草稿', type: 'info' },
-  released: { label: '已下达', type: 'primary' },
-  completed: { label: '已完工', type: 'success' },
-  closed: { label: '已关闭', type: 'info' },
-  cancelled: { label: '已取消', type: 'danger' },
-} as const satisfies Record<WorkOrderItemDto['status'], { label: string; type: string }>;
+  draft: { label: workOrderStatusLabels.draft, type: 'info' },
+  released: { label: workOrderStatusLabels.released, type: 'primary' },
+  completed: { label: workOrderStatusLabels.completed, type: 'success' },
+  closed: { label: workOrderStatusLabels.closed, type: 'info' },
+  cancelled: { label: workOrderStatusLabels.cancelled, type: 'danger' },
+} as const satisfies Record<WorkOrderStatus, { label: string; type: string }>;
 
-export const orderStatusMeta = (status: WorkOrderItemDto['status']) => orderStatus[status];
+export const orderStatusMeta = (status: WorkOrderStatus) => orderStatus[status];
 export const orderStatusOptions = Object.entries(orderStatus).map(([value, { label }]) => ({
   value,
   label,
 }));
 
-export function orderTaskProgress(order: WorkOrderItemDto) {
-  const { draftCount, pendingCount, doingCount, completedCount, cancelledCount } =
-    order.taskProgress;
+export function orderTaskProgress(progress: WorkOrderTaskProgress) {
+  const { draftCount, pendingCount, doingCount, completedCount, cancelledCount } = progress;
   return [
-    { label: '草稿', count: draftCount },
+    { label: taskStatusLabels.draft, count: draftCount },
     { label: '待开工', count: pendingCount },
-    { label: '执行中', count: doingCount },
-    { label: '已结束', count: completedCount },
-    { label: '已取消', count: cancelledCount },
+    { label: taskStatusLabels.doing, count: doingCount },
+    { label: taskStatusLabels.completed, count: completedCount },
+    { label: taskStatusLabels.cancelled, count: cancelledCount },
   ].filter(({ count }) => count > 0);
 }
 
@@ -47,21 +56,18 @@ export function canCloseUnproducedWorkOrder(order: WorkOrderItemDto): boolean {
   );
 }
 
-export const orderTypes = {
-  mass_production: { label: '批量生产', type: 'primary' },
-  research: { label: '研发工单', type: 'warning' },
-} as const satisfies Record<WorkOrderItemDto['orderType'], { label: string; type: string }>;
+const orderTypeTags = {
+  mass_production: 'primary',
+  research: 'warning',
+} as const satisfies Record<WorkOrderType, string>;
 
-export const orderTypeMeta = (type: WorkOrderItemDto['orderType']) => orderTypes[type];
+export const orderTypeMeta = (type: WorkOrderType) => ({
+  label: workOrderTypeLabels[type],
+  type: orderTypeTags[type],
+});
 
-const closeTypes = {
-  unproduced: '未生产',
-  underproduced: '短产',
-  completed_archive: '完工归档',
-} satisfies Record<NonNullable<WorkOrderDetailDto['closeType']>, string>;
-
-export function formatCloseType(type: WorkOrderDetailDto['closeType']): string {
-  return type ? closeTypes[type] : '—';
+export function formatCloseType(type: WorkOrderCloseType | null): string {
+  return type ? workOrderCloseTypeLabels[type] : '—';
 }
 
 const quantityFormatter = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });

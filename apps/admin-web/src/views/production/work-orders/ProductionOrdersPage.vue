@@ -13,7 +13,7 @@
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
-            maxlength="100"
+            :maxlength="workOrderMaxLength.keyword"
             clearable
             placeholder="工单号/产品编码/名称"
           />
@@ -250,11 +250,11 @@
         >
           <template #default="{ row }">
             <div
-              v-if="orderTaskProgress(row).length"
+              v-if="orderTaskProgress(row.taskProgress).length"
               class="order-task-summary"
             >
               <span
-                v-for="entry in orderTaskProgress(row)"
+                v-for="entry in orderTaskProgress(row.taskProgress)"
                 :key="entry.label"
                 >{{ entry.label }} {{ entry.count }}</span
               >
@@ -423,6 +423,11 @@
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
+import {
+  taskPermissions,
+  workOrderMaxLength,
+  workOrderPermissions,
+} from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import {
   computed,
@@ -491,15 +496,15 @@ const scope: WorkOrderPageScope = {
   isCurrent: () =>
     !disposed &&
     auth.sessionGeneration === sessionGeneration &&
-    auth.hasPermission('production:orders:view'),
+    auth.hasPermission(workOrderPermissions.view),
   isActive: () => pageActive.value,
 };
-const canCreate = computed(() => auth.hasPermission('production:orders:create'));
-const canUpdate = computed(() => auth.hasPermission('production:orders:update'));
-const canTransition = computed(() => auth.hasPermission('production:orders:transition'));
-const canCreateTask = computed(() => auth.hasPermission('production:tasks:create'));
-const canUpdateTask = computed(() => auth.hasPermission('production:tasks:update'));
-const canViewTask = computed(() => auth.hasPermission('production:tasks:view'));
+const canCreate = computed(() => auth.hasPermission(workOrderPermissions.create));
+const canUpdate = computed(() => auth.hasPermission(workOrderPermissions.update));
+const canTransition = computed(() => auth.hasPermission(workOrderPermissions.transition));
+const canCreateTask = computed(() => auth.hasPermission(taskPermissions.create));
+const canUpdateTask = computed(() => auth.hasPermission(taskPermissions.update));
+const canViewTask = computed(() => auth.hasPermission(taskPermissions.view));
 const actionColumnWidth = computed(
   () => 86 + (canUpdate.value ? 44 : 0) + (canTransition.value ? 94 : 0),
 );

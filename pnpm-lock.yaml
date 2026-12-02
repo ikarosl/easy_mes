@@ -113,6 +113,9 @@ importers:
       '@mes/auth-client':
         specifier: workspace:*
         version: link:../../packages/auth-client
+      '@mes/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@mes/request':
         specifier: workspace:*
         version: link:../../packages/request
@@ -162,6 +165,9 @@ importers:
       '@mes/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@mes/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@mes/database':
         specifier: workspace:*
         version: link:../../packages/database
@@ -231,6 +237,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.1
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/contracts:
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

@@ -19,4 +19,10 @@
 
 ## 共享代码
 
-`@mes/config` 供 Node 环境读取工作区配置。`@mes/database` 的职责见[数据库包](../packages/database/README.md)。业务表、业务判断和页面操作由相应模块负责。移植现有代码遵守[开发约定](../AGENTS.md#实现与交付)。新写的工具先放在使用它的应用内，多个应用或包需要时再共用。各处使用同一份业务状态码和中文名称对照表。
+`@mes/config` 供 Node 环境读取工作区配置。`@mes/database` 的职责见[数据库包](../packages/database/README.md)。业务表、业务判断和页面操作由相应模块负责。移植现有代码遵守[开发约定](../AGENTS.md#实现与交付)。新写的工具先放在使用它的应用内，多个应用或包需要时再共用。
+
+### 前后端共用的 TypeScript 类型放在哪里？
+
+两端都要使用的业务类型和取值放在 `@mes/contracts`，按模块导入。例如，[工单和任务](../packages/contracts/src/production.ts)从 `@mes/contracts/production` 提供状态码、中文名称、办理动作、权限码和表单限值。API 用这些取值校验输入，页面用它们显示状态和检查表单。能否办理仍由后端核对。
+
+页面发送和接收的 HTTP 字段类型由 [OpenAPI 生成](api-conventions.md#怎样查看接口和生成前端请求函数)。数据库行留在后端，表单草稿和按钮样式留在页面。读取数据库里的历史 JSON 时，先校验实际字段，再按对应的业务类型使用。

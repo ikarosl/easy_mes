@@ -19,6 +19,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "catalog:",
     "@mes/config": "workspace:*",
+    "@mes/contracts": "workspace:*",
     "@mes/database": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",

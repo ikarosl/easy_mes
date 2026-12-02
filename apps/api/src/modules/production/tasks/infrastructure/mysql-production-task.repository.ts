@@ -1,3 +1,4 @@
+import type { TaskAction } from '@mes/contracts/production';
 import { withTransaction } from '@mes/database';
 import { Injectable } from '@nestjs/common';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
@@ -19,7 +20,6 @@ import {
 } from '../application/production-task.repository.js';
 import {
   taskErrorCodes,
-  type TaskAction,
   type TaskDraft,
   type TaskPlan,
   type TaskProductSnapshot,

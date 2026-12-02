@@ -107,9 +107,9 @@
             :disabled="!isDraft"
           >
             <el-option
-              v-for="(type, value) in taskTypeMeta"
+              v-for="value in workOrderTypes"
               :key="value"
-              :label="type.label"
+              :label="taskTypeLabels[value]"
               :value="value"
             />
           </el-select>
@@ -190,7 +190,7 @@
           v-model="fields.remark"
           type="textarea"
           :disabled="!isDraft"
-          :maxlength="maxTaskTextLength"
+          :maxlength="taskTextLimit"
           :rows="2"
           @update:model-value="delete errors.remark"
         />
@@ -215,6 +215,12 @@
 </template>
 
 <script setup lang="ts">
+import {
+  defaultWorkOrderType,
+  taskTextLimit,
+  taskTypeLabels,
+  workOrderTypes,
+} from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
 import type {
@@ -227,20 +233,14 @@ import {
 } from '../../../api/generated/production-tasks';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
-import { parseProductionQuantity } from '../production-quantity';
+import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
 import WorkOrderOwnerPicker from '../work-orders/WorkOrderOwnerPicker.vue';
 import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskCandidatePicker from './TaskCandidatePicker.vue';
 import TaskMutationDialog from './TaskMutationDialog.vue';
-import {
-  canEditTask,
-  maxTaskTextLength,
-  taskOwnerName,
-  taskStatusMeta,
-  taskTypeMeta,
-} from './task-presentation';
+import { canEditTask, taskOwnerName, taskStatusMeta } from './task-presentation';
 import {
   readProductionTask,
   showTaskReadError,
@@ -276,7 +276,7 @@ function initialFields(task?: ProductionTask) {
     workOrderId: task?.workOrderId ?? order?.id ?? null,
     productId: task?.productId ?? order?.productId ?? null,
     ownerId: task?.ownerId ?? order?.workOrderOwnerId ?? null,
-    taskType: task?.taskType ?? order?.orderType ?? 'mass_production',
+    taskType: task?.taskType ?? order?.orderType ?? defaultWorkOrderType,
     routeId: task?.routeId ?? null,
     plannedQuantity: String(
       task?.plannedQuantity ??
@@ -392,12 +392,12 @@ async function save(): Promise<void> {
   const remark = fields.remark.trim() || null;
   if (!productId) errors.productId = '请选择成品。';
   if (!ownerId) errors.ownerId = '请选择任务负责人。';
-  if (plannedQuantity === null) errors.plannedQuantity = '请输入 1 至 99,999,999 的整数。';
+  if (plannedQuantity === null) errors.plannedQuantity = invalidProductionQuantityMessage;
   if (planStartDate && planEndDate && planEndDate < planStartDate) {
     errors.planEndDate = '计划结束日期不能早于计划开始日期。';
   }
-  if (remark && [...remark].length > maxTaskTextLength)
-    errors.remark = `备注最多可填写 ${maxTaskTextLength} 个字符。`;
+  if (remark && [...remark].length > taskTextLimit)
+    errors.remark = `备注最多可填写 ${taskTextLimit} 个字符。`;
   if (!productId || !ownerId || plannedQuantity === null || Object.keys(errors).length) return;
 
   const routeId = taskType === 'research' ? null : fields.routeId;

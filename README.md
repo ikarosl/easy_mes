@@ -67,6 +67,7 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 怎样独立建任务、选路线、下达和开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |
+| 哪些 TypeScript 类型需要前后端共用，放在哪里？ | [共享业务类型](docs/architecture.md#前后端共用的-typescript-类型放在哪里) |
 | 类型、命名、依赖和日志怎么写？ | [编码约定](docs/coding-standards.md) |
 | 接口、权限和分页有什么约定，前端请求函数怎么更新？ | [业务 HTTP 接口](docs/api-conventions.md) |
 | 业务表怎么设计，数据库怎么升级？ | [数据库设计与升级](docs/database-conventions.md) |

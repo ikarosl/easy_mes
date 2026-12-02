@@ -1,4 +1,13 @@
 import {
+  taskStatuses,
+  workOrderCloseTypes,
+  workOrderMaxLength,
+  workOrderQuantityMax,
+  workOrderStatuses,
+  workOrderTypes,
+  type WorkOrderTaskProgress,
+} from '@mes/contracts/production';
+import {
   ApiProperty,
   ApiPropertyOptional,
   IntersectionType,
@@ -41,18 +50,11 @@ import {
 } from '../../application/work-order.service.js';
 import {
   isWorkOrderDate,
-  workOrderCloseTypes,
-  workOrderMaxLength,
-  workOrderQuantityMax,
-  workOrderStatuses,
-  workOrderTypes,
   workOrderVersionMax,
   type CreateWorkOrderInput,
   type UpdateWorkOrderInput,
-  type WorkOrderTaskProgress,
   type WorkOrderTaskSummary,
 } from '../../domain/work-order.js';
-import { taskStatuses } from '../../tasks/domain/production-task.js';
 
 export const trimString = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;

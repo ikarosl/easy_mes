@@ -1,3 +1,4 @@
+import type { TaskAction, TaskSopOverride } from '@mes/contracts/production';
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import {
@@ -26,10 +27,8 @@ import {
   requireTaskWorkOrder,
   taskErrorCodes,
   type CreateTaskInput,
-  type TaskAction,
   type TaskProductSnapshot,
   type TaskRecord,
-  type TaskSopOverride,
   type TaskStepDraft,
   type TaskWorkOrder,
   type UpdateTaskInput,

@@ -24,8 +24,8 @@
       <div class="detail-toolbar">
         <div class="task-identity">
           <strong>{{ task.taskNo }}</strong>
-          <el-tag :type="taskTypeMeta[task.taskType].type">{{
-            taskTypeMeta[task.taskType].label
+          <el-tag :type="typeOfTask(task.taskType).type">{{
+            typeOfTask(task.taskType).label
           }}</el-tag>
           <el-tag :type="taskStatusMeta(task.status).type">{{
             taskStatusMeta(task.status).label
@@ -218,7 +218,7 @@
             <el-descriptions-item
               v-if="task.finishMode"
               label="结束方式"
-              >{{ task.finishMode === 'early' ? '提前结束' : '正常结束' }}</el-descriptions-item
+              >{{ taskFinishModeLabels[task.finishMode] }}</el-descriptions-item
             >
             <el-descriptions-item label="结束原因"
               ><span class="multiline">{{ task.finishReason || '—' }}</span></el-descriptions-item
@@ -252,6 +252,7 @@
 </template>
 
 <script setup lang="ts">
+import { taskFinishModeLabels } from '@mes/contracts/production';
 import { ref } from 'vue';
 import { downloadProductionTaskStepSop } from '../../../api/generated/production-tasks';
 import InlineHint from '../../../components/InlineHint.vue';
@@ -266,7 +267,7 @@ import {
   taskMaterialLabel,
   taskOwnerName,
   taskStatusMeta,
-  taskTypeMeta,
+  typeOfTask,
   type TaskCommand,
 } from './task-presentation';
 import type { ProductionTask } from './task-requests';

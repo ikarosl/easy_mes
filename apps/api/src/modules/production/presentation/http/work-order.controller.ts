@@ -1,3 +1,4 @@
+import { workOrderPermissions } from '@mes/contracts/production';
 import {
   Body,
   Controller,
@@ -32,7 +33,7 @@ import { readIdempotencyKey } from '../../../../common/idempotency/idempotency-k
 import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
 import { WorkOrderService } from '../../application/work-order.service.js';
-import { workOrderErrorCodes, workOrderPermissions } from '../../domain/work-order.js';
+import { workOrderErrorCodes } from '../../domain/work-order.js';
 import {
   CreateWorkOrderDto,
   UpdateWorkOrderDto,

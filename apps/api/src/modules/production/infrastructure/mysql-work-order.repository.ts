@@ -1,3 +1,4 @@
+import type { WorkOrderProductSnapshot } from '@mes/contracts/production';
 import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString as toBeijingDateTime } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
@@ -21,7 +22,6 @@ import {
   workOrderErrorCodes,
   type WorkOrderDraft,
   type WorkOrderDraftInput,
-  type WorkOrderProductSnapshot,
   type WorkOrderRecord,
   type WorkOrderTaskSummary,
 } from '../domain/work-order.js';

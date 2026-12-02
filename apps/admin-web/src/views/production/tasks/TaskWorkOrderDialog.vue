@@ -123,7 +123,7 @@
           v-model="reason"
           type="textarea"
           :rows="3"
-          :maxlength="maxTaskTextLength"
+          :maxlength="workOrderMaxLength.reason"
           show-word-limit
           @update:model-value="reasonError = undefined"
         />
@@ -142,6 +142,7 @@
 </template>
 
 <script setup lang="ts">
+import { workOrderMaxLength } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef } from 'vue';
 import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
@@ -152,7 +153,7 @@ import { formatQuantity } from '../work-orders/work-order-presentation';
 import { readWorkOrder, type WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskCandidatePicker from './TaskCandidatePicker.vue';
 import TaskMutationDialog from './TaskMutationDialog.vue';
-import { canChangeTaskWorkOrder, maxTaskTextLength, taskStatusMeta } from './task-presentation';
+import { canChangeTaskWorkOrder, taskStatusMeta } from './task-presentation';
 import {
   readProductionTask,
   showTaskReadError,
@@ -244,8 +245,8 @@ async function save(): Promise<void> {
     reasonError.value = '请填写原因。';
     return;
   }
-  if ([...text].length > maxTaskTextLength) {
-    reasonError.value = `原因最多可填写 ${maxTaskTextLength} 个字符。`;
+  if ([...text].length > workOrderMaxLength.reason) {
+    reasonError.value = `原因最多可填写 ${workOrderMaxLength.reason} 个字符。`;
     return;
   }
   if (
