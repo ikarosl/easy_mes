@@ -69,14 +69,7 @@ async function submit(): Promise<void> {
   try {
     await auth.signIn(username, form.password);
   } catch (error) {
-    const { status } = getRequestError(error);
-    if (status === 401) {
-      ElMessage.error('用户名或密码错误。');
-    } else if (status === 400) {
-      ElMessage.error('请检查用户名和密码后重试。');
-    } else {
-      ElMessage.error('暂时无法登录，请稍后重试。');
-    }
+    ElMessage.error(getRequestError(error).message);
     return;
   } finally {
     form.password = '';
