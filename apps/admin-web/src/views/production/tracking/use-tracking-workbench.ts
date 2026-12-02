@@ -46,9 +46,18 @@ export function useTrackingWorkbench(
     }
   }
 
+  function applyContext(loaded: TrackingWorkbench): void {
+    if (loaded.task.id !== taskId.value) return;
+    reads.invalidate();
+    needsRefresh = false;
+    context.value = loaded;
+    error.value = '';
+  }
+
   watch(
     taskId,
     () => {
+      if (context.value?.task.id === taskId.value) return;
       reads.invalidate();
       needsRefresh = false;
       context.value = null;
@@ -72,5 +81,5 @@ export function useTrackingWorkbench(
     const task = context.value?.task;
     return task ? trackingTaskLabel(task) : undefined;
   });
-  return { context, loading, error, refresh, taskLabel };
+  return { context, loading, error, refresh, taskLabel, applyContext };
 }

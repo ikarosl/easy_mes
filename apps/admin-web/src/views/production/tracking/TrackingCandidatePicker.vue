@@ -85,12 +85,16 @@ const currentLabel = computed(() =>
 );
 
 function choose(id: string | null): void {
-  if (id !== null && !items.value.some((item) => item.id === id)) return;
-  selected.value = items.value.find((item) => item.id === id);
+  const candidate = items.value.find((item) => item.id === id);
+  if (id !== null && !candidate) return;
   model.value = id;
-  emit('selected', selected.value);
+  emit('selected', candidate);
 }
 
+watch([model, items], ([id, candidates]) => {
+  const candidate = candidates.find((item) => item.id === id);
+  if (candidate || selected.value?.id !== id) selected.value = candidate;
+});
 watch(
   () => props.scope.isActive(),
   (active) => {

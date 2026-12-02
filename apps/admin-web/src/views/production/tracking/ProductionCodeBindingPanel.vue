@@ -6,11 +6,13 @@
           <label for="binding-task">当前任务</label>
           <TrackingCandidatePicker
             id="binding-task"
+            ref="taskSelect"
             :model-value="taskId"
             kind="task"
             :scope="scope"
             :known-label="taskLabel"
             :disabled="locked"
+            active-tasks-only
             @update:model-value="changeTask"
           />
         </div>
@@ -31,15 +33,17 @@
           />
         </div>
         <el-button
-          :loading="contextLoading || personnelSelect?.loading"
+          :loading="
+            locationLoading || contextLoading || taskSelect?.loading || personnelSelect?.loading
+          "
           :disabled="locked"
           @click="refreshSetup"
           >刷新任务与人员</el-button
         >
       </div>
       <el-alert
-        v-if="contextError"
-        :title="contextError"
+        v-if="locationError || contextError"
+        :title="locationError || contextError"
         type="error"
         :closable="false"
         show-icon
@@ -82,7 +86,7 @@
               id="binding-card"
               ref="cardInput"
               v-model="cardNo"
-              :disabled="locked || !taskId"
+              :disabled="locked || locationPending || !taskId"
               placeholder="扫码或输入完整卡号，仅查询追踪卡"
               maxlength="150"
               clearable
@@ -94,7 +98,7 @@
             <el-button
               native-type="submit"
               :loading="cardLoading"
-              :disabled="locked || !taskId || !cardNo.trim()"
+              :disabled="locked || locationPending || !taskId || !cardNo.trim()"
               >查询卡</el-button
             >
           </div>
@@ -105,7 +109,7 @@
             id="binding-mark-code"
             ref="markInput"
             v-model="markCode"
-            :disabled="locked || !canOperate"
+            :disabled="locked || locationPending || !canOperate"
             :aria-invalid="Boolean(markCodeIssue) || codeAvailable === false"
             aria-describedby="binding-mark-code-feedback"
             aria-required="true"
@@ -273,18 +277,30 @@
     <section class="binding-section">
       <h2>单件刻码记录</h2>
       <p class="binding-note">
-        选择任务后查询本任务记录；未选择任务时，可直接用实际刻码查询全部任务。
+        选择记录任务可查询该任务的刻码。清空记录任务后，可用实际刻码查询全部任务。
       </p>
+      <div class="field record-task-field">
+        <label for="binding-record-task">记录任务</label>
+        <TrackingCandidatePicker
+          id="binding-record-task"
+          :model-value="recordTaskId"
+          kind="task"
+          :scope="scope"
+          :known-label="recordTaskLabel"
+          :disabled="locationLoading || workspace?.isEditing"
+          @update:model-value="changeRecordTask"
+        />
+      </div>
       <TrackingItemMarkWorkspace
         ref="workspace"
-        :task-id="taskId"
+        :task-id="recordTaskId"
         :personnel-id="personnelId"
-        :card="currentCard ?? null"
+        :card="recordTaskId === taskId ? (currentCard ?? null) : null"
         :can-operate="canOperate"
         :can-bind="eligibleBindingCard"
         :visible="active"
         :scope="scope"
-        :locked="bindingBusy || Boolean(batchTarget || detailId)"
+        :locked="locationPending || bindingBusy || Boolean(batchTarget || detailId)"
         @card="openDetail"
         @choose-personnel="choosePersonnel"
         @refresh-card="refreshCard"
@@ -333,6 +349,7 @@ import { useRoute, useRouter } from 'vue-router';
 import {
   checkProductionTrackingItemMarkAvailability,
   getProductionTrackingCard,
+  getProductionTrackingWorkbench,
   listProductionTrackingCards,
   saveProductionTrackingItemMarks,
 } from '../../../api/generated/production-tracking';
@@ -354,13 +371,19 @@ import {
   nextTrackingItemMarkCode,
   normalizeTrackingItemMarkCode,
 } from './tracking-item-mark-code';
-import { canUseTrackingCard, trackingCardStatus, trackingQuantity } from './tracking-presentation';
+import {
+  canUseTrackingCard,
+  trackingCardStatus,
+  trackingQuantity,
+  trackingTaskLabel,
+} from './tracking-presentation';
 import {
   lastTrackingChange,
   trackingIdPattern,
   useTrackingCloseGuard,
   useTrackingPageScope,
   type TrackingCardItem,
+  type TrackingWorkbench,
 } from './tracking-requests';
 import { useTrackingSubmission } from './use-tracking-submission';
 import { useTrackingWorkbench } from './use-tracking-workbench';
@@ -370,12 +393,36 @@ const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const { scope, active } = useTrackingPageScope('production-workbench', workbenchPermissions.view);
+const onBindingRoute = computed(
+  () => route.name === 'production-workbench' && route.params.panel === 'code-binding',
+);
+const locationTaskId = computed(() => {
+  const id = route.query.taskId ?? route.query.batchId;
+  return typeof id === 'string' && trackingIdPattern.test(id) ? id : null;
+});
+const locationCardNo = computed(() =>
+  typeof route.query.cardNo === 'string' ? route.query.cardNo : '',
+);
+const locationKey = computed(() => JSON.stringify([locationTaskId.value, locationCardNo.value]));
+const handledLocation = ref('');
+const locationLoading = ref(false);
+const locationError = ref('');
+const locationAttempt = ref(0);
+const locationReads = useLatestReadRequest(() => (locationLoading.value = false));
+const locationPending = computed(
+  () =>
+    onBindingRoute.value &&
+    Boolean(locationTaskId.value) &&
+    locationKey.value !== handledLocation.value,
+);
 const canOperate = computed(() => auth.hasPermission(workbenchPermissions.operate));
 const canAdjust = computed(
   () =>
     auth.hasPermission(trackingPermissions.manage) && auth.hasPermission(trackingPermissions.view),
 );
 const taskId = ref<string | null>(null);
+const recordTaskId = ref<string | null>(null);
+const linkedTask = shallowRef<{ id: string; label: string }>();
 const personnelId = ref<string | null>(null);
 const personnelLabel = ref('');
 const {
@@ -384,24 +431,31 @@ const {
   error: contextError,
   refresh: refreshContext,
   taskLabel,
+  applyContext,
 } = useTrackingWorkbench(taskId, scope);
+const recordTaskLabel = computed(() => {
+  if (recordTaskId.value === taskId.value && taskLabel.value) return taskLabel.value;
+  if (linkedTask.value?.id === recordTaskId.value) return linkedTask.value.label;
+  return undefined;
+});
+function isActiveBatchTask(task: TrackingWorkbench['task']): boolean {
+  return task.taskType === 'mass_production' && task.status === 'doing';
+}
 const bindingHint = computed(() => {
   const task = context.value?.task;
   if (!task || task.id !== taskId.value || contextLoading.value || contextError.value) return '';
-  if (task.taskType === 'research') return '要绑定单件刻码，请选择执行中的批量生产任务。';
-  if (task.status === 'draft' || task.status === 'pending') return '任务开工后可以绑定单件刻码。';
-  if (task.status === 'completed' || task.status === 'cancelled')
-    return '可在下方查看这张任务已有的刻码记录。';
-  return '';
+  return isActiveBatchTask(task)
+    ? ''
+    : '请选择执行中的批量任务继续绑定。已有刻码可在下方按任务查询。';
 });
 const taskReady = computed(() =>
   Boolean(
     context.value &&
+    !locationPending.value &&
     !contextLoading.value &&
     !contextError.value &&
     context.value.task.id === taskId.value &&
-    context.value.task.taskType === 'mass_production' &&
-    context.value.task.status === 'doing',
+    isActiveBatchTask(context.value.task),
   ),
 );
 const cardNo = ref('');
@@ -412,6 +466,7 @@ const manualCardDraft = ref(false);
 const cardInput = useTemplateRef<{ focus: () => void }>('cardInput');
 const markInput = useTemplateRef<{ focus: () => void }>('markInput');
 const personnelField = useTemplateRef<HTMLElement>('personnelField');
+const taskSelect = useTemplateRef<InstanceType<typeof TrackingCandidatePicker>>('taskSelect');
 const personnelSelect =
   useTemplateRef<InstanceType<typeof TrackingCandidatePicker>>('personnelSelect');
 const currentCard = shallowRef<TrackingCardItem>();
@@ -456,11 +511,7 @@ const batchTarget = shallowRef<{ card: TrackingCardItem; start: string; personne
 const batchVisible = ref(false);
 const detailId = ref<string>();
 const printerSettings = ref(false);
-const workspace = useTemplateRef<{
-  confirmDiscardDrafts: () => Promise<boolean>;
-  isEditing: boolean;
-  reload: () => void;
-}>('workspace');
+const workspace = useTemplateRef<InstanceType<typeof TrackingItemMarkWorkspace>>('workspace');
 const mutation = useTrackingSubmission<
   Awaited<ReturnType<typeof saveProductionTrackingItemMarks>>['data']
 >(scope, (result) => result.changedCount === 1);
@@ -503,10 +554,30 @@ function setTask(id: string | null): void {
   cardNo.value = '';
   cardInputChanged();
 }
+async function confirmRecordTaskChange(id: string | null): Promise<boolean> {
+  const previous = recordTaskId.value;
+  if (!active.value || workspace.value?.isEditing) return false;
+  if (id !== previous && workspace.value && !(await workspace.value.confirmDiscardDrafts()))
+    return false;
+  return (
+    active.value &&
+    scope.isCurrent() &&
+    !workspace.value?.isEditing &&
+    recordTaskId.value === previous
+  );
+}
 async function changeTask(id: string | null): Promise<void> {
   if (id === taskId.value || locked.value || !active.value) return;
-  if (workspace.value && !(await workspace.value.confirmDiscardDrafts())) return;
-  if (scope.isCurrent() && active.value && !locked.value) setTask(id);
+  if (!(await confirmRecordTaskChange(id)) || locked.value) return;
+  handledLocation.value = locationKey.value;
+  locationError.value = '';
+  locationReads.invalidate();
+  setTask(id);
+  recordTaskId.value = id;
+}
+async function changeRecordTask(id: string | null): Promise<void> {
+  if (id === recordTaskId.value || !(await confirmRecordTaskChange(id))) return;
+  recordTaskId.value = id;
 }
 
 async function lookupCard(scanned?: string): Promise<void> {
@@ -515,6 +586,7 @@ async function lookupCard(scanned?: string): Promise<void> {
     !id ||
     !active.value ||
     !scope.isCurrent() ||
+    locationPending.value ||
     locked.value ||
     composing.value ||
     !reads.isActive()
@@ -578,7 +650,12 @@ async function refreshCard(): Promise<TrackingCardItem | undefined> {
   }
 }
 function refreshSetup(): void {
+  void taskSelect.value?.refresh();
   void personnelSelect.value?.refresh();
+  if (locationPending.value) {
+    locationAttempt.value += 1;
+    return;
+  }
   void refreshContext();
   void refreshCard();
 }
@@ -717,9 +794,11 @@ function closeBatchPreview(): void {
   batchVisible.value = false;
   batchTarget.value = undefined;
 }
-function inspectBatchRecords(): void {
+async function inspectBatchRecords(): Promise<void> {
   batchVisible.value = false;
-  workspace.value?.reload();
+  const id = batchTarget.value?.card.taskId;
+  if (id && id !== recordTaskId.value) await changeRecordTask(id);
+  else workspace.value?.reload();
 }
 function batchSaved(code: string, count: number): void {
   const card = batchTarget.value?.card;
@@ -738,28 +817,66 @@ function openQuantityAdjustment(): void {
   });
 }
 
-let location = '';
 watch(
-  [active, () => route.name, () => route.params.panel, () => route.query, locked],
-  () => {
-    if (
-      !active.value ||
-      locked.value ||
-      route.name !== 'production-workbench' ||
-      route.params.panel !== 'code-binding'
-    )
+  [active, onBindingRoute, locationKey, locked, locationAttempt],
+  async (_target, _previous, onCleanup) => {
+    locationError.value = '';
+    if (!active.value || !onBindingRoute.value || !scope.isCurrent() || locked.value) return;
+    const id = locationTaskId.value;
+    const code = locationCardNo.value;
+    const target = locationKey.value;
+    if (target === handledLocation.value) return;
+    if (!id) {
+      handledLocation.value = target;
+      if (code) void lookupCard(code);
       return;
-    const id = route.query.taskId ?? route.query.batchId;
-    const code = route.query.cardNo;
-    const target = JSON.stringify([id, code]);
-    if (target === location) return;
-    location = target;
-    if (typeof id === 'string' && trackingIdPattern.test(id) && id !== taskId.value) {
-      void changeTask(id).then(() => {
-        if (taskId.value === id && typeof code === 'string') void lookupCard(code);
-      });
-    } else if (typeof code === 'string') {
-      void lookupCard(code);
+    }
+
+    const read = locationReads.begin(
+      () =>
+        active.value &&
+        onBindingRoute.value &&
+        scope.isCurrent() &&
+        !locked.value &&
+        locationKey.value === target,
+    );
+    onCleanup(locationReads.invalidate);
+    locationLoading.value = true;
+    let loaded: TrackingWorkbench;
+    try {
+      const { data } = await getProductionTrackingWorkbench(
+        id,
+        { includeSummary: false },
+        { signal: read.signal, skipErrorHandling: true },
+      );
+      loaded = data;
+    } catch (cause) {
+      if (read.isCurrent()) {
+        locationError.value = '链接中的任务未加载，请刷新任务与人员重试，或重新选择当前任务。';
+        scope.showReadError(cause);
+      }
+      return;
+    } finally {
+      if (read.isCurrent()) locationLoading.value = false;
+    }
+    if (!read.isCurrent()) return;
+
+    const confirmed = await confirmRecordTaskChange(id);
+    if (!read.isCurrent()) return;
+    handledLocation.value = target;
+    if (!confirmed) return;
+    recordTaskId.value = id;
+    linkedTask.value = { id, label: trackingTaskLabel(loaded.task) };
+    if (isActiveBatchTask(loaded.task)) {
+      if (id !== taskId.value) setTask(id);
+      applyContext(loaded);
+      if (code) void lookupCard(code);
+    } else {
+      if (taskId.value !== null) setTask(null);
+      if (code) {
+        await nextTick();
+        if (read.isCurrent()) workspace.value?.filterCard(code);
+      }
     }
   },
   { immediate: true },
@@ -786,6 +903,7 @@ useActivePageSerialScan(
     active.value &&
     scope.isCurrent() &&
     Boolean(taskId.value) &&
+    !locationPending.value &&
     !locked.value &&
     !cardLoading.value &&
     !composing.value &&
@@ -854,6 +972,9 @@ useActivePageSerialScan(
 }
 .field .el-select {
   width: 100%;
+}
+.record-task-field {
+  max-width: 420px;
 }
 .input-actions {
   display: flex;

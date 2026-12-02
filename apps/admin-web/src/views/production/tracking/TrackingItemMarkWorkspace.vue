@@ -437,6 +437,11 @@ function search(): void {
   };
   changePage(1);
 }
+function filterCard(code: string): void {
+  cardNo.value = normalizeTrackingCardNo(code);
+  filters.value = { ...filters.value, cardNo: cardNo.value };
+  changePage(1);
+}
 watch(rows, (items) => {
   for (const item of items) if (drafts.has(item.id)) latest.set(item.id, item);
 });
@@ -609,7 +614,7 @@ async function discardSubmission(): Promise<void> {
 function refreshAfterConflict(): void {
   mutation.reset();
   refreshWorkspace();
-  emit('refreshCard');
+  if (props.card) emit('refreshCard');
 }
 
 function payloadChanges(): TrackingItemMarkChangeDto[] {
@@ -697,6 +702,7 @@ async function retrySave(): Promise<void> {
 }
 defineExpose({
   confirmDiscardDrafts,
+  filterCard,
   isEditing: computed(() => reviewOpen.value || busy.value || unconfirmed.value),
   reload: refreshWorkspace,
 });
