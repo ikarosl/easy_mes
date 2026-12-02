@@ -360,6 +360,9 @@ export class ProductionTaskWorkOrderAllocationDto implements TaskWorkOrderAlloca
 }
 
 export class ProductionTaskDetailDto extends ProductionTaskItemDto implements TaskDetail {
+  @ApiProperty({ type: String, enum: [...workOrderTypes], nullable: true })
+  workOrderType!: WorkOrderType | null;
+
   @ApiProperty({ type: [ProductionTaskStepDto] })
   steps!: ProductionTaskStepDto[];
 

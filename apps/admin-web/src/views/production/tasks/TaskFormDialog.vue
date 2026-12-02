@@ -7,7 +7,7 @@
     :failure="failure"
     :retryable="retryable"
     :dirty="dirty"
-    :disabled="locked"
+    :disabled="locked || Boolean(workOrderTypeError)"
     @close="$emit('close')"
     @confirm="save"
     @retry="retrySave"
@@ -43,14 +43,37 @@
       :disabled="locked"
       @submit.prevent="save"
     >
-      <el-form-item label="所属工单">
+      <el-form-item
+        class="task-type-field"
+        label="任务类型"
+        required
+      >
+        <el-select
+          :model-value="fields.taskType"
+          :disabled="!canEditTaskType"
+          @update:model-value="selectTaskType"
+        >
+          <el-option
+            v-for="value in workOrderTypes"
+            :key="value"
+            :label="taskTypeLabels[value]"
+            :value="value"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item
+        label="所属工单"
+        :error="workOrderTypeError"
+      >
         <TaskCandidatePicker
           :key="`${baseTask?.version ?? ''}:${fields.productId ?? ''}`"
           v-model="fields.workOrderId"
           mode="order"
           :disabled="Boolean(baseTask && !fields.productId)"
           :product-id="fields.productId"
+          :task-type="fields.taskType"
           :original-label="selectedWorkOrderLabel"
+          :original-order-type="selectedWorkOrderType"
           :visible="visible"
           :scope="scope"
           :placeholder="baseTask && !fields.productId ? '请先选择成品' : '可选择开放工单'"
@@ -132,23 +155,6 @@
         </InlineHint>
       </section>
       <div class="task-fields">
-        <el-form-item
-          label="任务类型"
-          required
-        >
-          <el-select
-            :model-value="fields.taskType"
-            :disabled="!isDraft"
-            @update:model-value="selectTaskType"
-          >
-            <el-option
-              v-for="value in workOrderTypes"
-              :key="value"
-              :label="taskTypeLabels[value]"
-              :value="value"
-            />
-          </el-select>
-        </el-form-item>
         <el-form-item
           label="负责人"
           :error="errors.ownerId"
@@ -331,6 +337,7 @@ const blockedReason = computed(() => {
   return '所属工单未开放，请在详情中查看任务资料。';
 });
 const isDraft = computed(() => !baseTask.value || baseTask.value.status === 'draft');
+const canEditTaskType = computed(() => isDraft.value && !fields.workOrderId);
 const canEditPlan = computed(() => !baseTask.value || canEditTaskPlan(baseTask.value));
 const locked = computed(
   () =>
@@ -386,6 +393,15 @@ const selectedWorkOrderLabel = computed(() => {
     return [order.workOrderNo, order.productCode, order.productName].filter(Boolean).join(' / ');
   if (task && fields.workOrderId === task.workOrderId) return task.workOrderNo ?? undefined;
 });
+const selectedWorkOrderType = computed(() => {
+  const task = baseTask.value;
+  if (selectedOrder.value) return selectedOrder.value.orderType;
+  if (task && fields.workOrderId === task.workOrderId) return task.workOrderType;
+});
+const workOrderTypeError = computed(() => {
+  const type = selectedWorkOrderType.value;
+  return type && type !== fields.taskType ? '请选择同类型工单，或清空所属工单。' : undefined;
+});
 const originalRouteLabel = computed(() => {
   const task = baseTask.value;
   return fields.routeId === task?.routeId ? (task.routeCode ?? undefined) : undefined;
@@ -415,10 +431,10 @@ function selectWorkOrder(order?: TaskWorkOrderOption): void {
     unit: order.unit,
   });
   fields.productId = order.productId;
-  selectTaskType(order.orderType);
 }
 
 function selectTaskType(type: typeof fields.taskType): void {
+  if (!canEditTaskType.value) return;
   fields.taskType = type;
   if (type === 'research') fields.routeId = null;
 }
@@ -429,7 +445,7 @@ function clearDateErrors(): void {
 }
 
 async function save(): Promise<void> {
-  if (locked.value || !props.visible) return;
+  if (locked.value || !props.visible || workOrderTypeError.value) return;
   clearErrors();
   const task = baseTask.value;
   const { productId, workOrderId, ownerId, taskType, routeId } = fields;
@@ -550,11 +566,22 @@ const refreshedFields = computed(() => {
     changedFields.value.includes('workOrderId') &&
     (workOrderId === null ||
       workOrderId === task.workOrderId ||
-      (order?.id === workOrderId && order.productId === productId))
+      (order?.id === workOrderId &&
+        order.productId === productId &&
+        order.orderType === next.taskType))
   ) {
     next.workOrderId = workOrderId;
   }
   if (!next.workOrderId || next.workOrderId !== task.workOrderId) next.productId = productId;
+  if (
+    next.workOrderId &&
+    next.workOrderId === task.workOrderId &&
+    next.taskType !== task.taskType &&
+    next.taskType !== task.workOrderType
+  ) {
+    next.taskType = task.taskType;
+    next.routeId = task.routeId;
+  }
   if (
     task.status === 'draft' &&
     next.taskType === 'research' &&
@@ -615,6 +642,7 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
 .task-route {
   grid-column: 1 / -1;
 }
+.task-type-field :deep(.el-select),
 .task-fields :deep(.el-date-editor),
 .task-fields :deep(.el-select) {
   width: 100%;

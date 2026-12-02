@@ -64,11 +64,13 @@ export interface TaskItem extends TaskWithOrder {
 }
 
 export interface TaskDetail extends TaskItem {
+  workOrderType: WorkOrderType | null;
   steps: TaskStep[];
   workOrderAllocation: TaskWorkOrderAllocation | null;
 }
 
 export interface TaskStoredDetail extends TaskWithOrder {
+  workOrderType: WorkOrderType | null;
   steps: StoredTaskStep[];
   workOrderAllocation: TaskWorkOrderAllocation | null;
 }

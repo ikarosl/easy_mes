@@ -246,6 +246,7 @@ function productValues(product: TaskProductSnapshot): SqlValue[] {
 function taskAudit({
   steps: _steps,
   workOrderAllocation: _allocation,
+  workOrderType: _orderType,
   ...task
 }: TaskStoredDetail): TaskWithOrder {
   return task;

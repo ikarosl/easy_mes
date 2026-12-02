@@ -21,7 +21,7 @@ import { workOrderPageDefaults } from '../../application/work-order.service.js';
 import {
   assertTaskAction,
   assertTaskCanBeEdited,
-  assertTaskWorkOrderProduct,
+  assertTaskMatchesWorkOrder,
   createTaskPlan,
   requireOpenTaskWorkOrder,
   taskErrorCodes,
@@ -144,7 +144,7 @@ export class ProductionTaskService {
             '请选择成品',
           );
         }
-        if (order) assertTaskWorkOrderProduct(productId, order);
+        if (order) assertTaskMatchesWorkOrder(plan.taskType, productId, order);
         await this.requireEnabledOwner(plan.ownerId);
         const selectedProduct = await this.requireProduct(productId);
         const product =
@@ -224,7 +224,7 @@ export class ProductionTaskService {
           '请先清除所属工单选择，再更正成品',
         );
       }
-      assertTaskWorkOrderProduct(productId, order);
+      assertTaskMatchesWorkOrder(plan.taskType, productId, order);
     }
     if (planChanges.length > 0 || !idempotent || (!workOrderChanged && !productChanged)) {
       await this.requireEnabledOwner(plan.ownerId);
@@ -410,11 +410,12 @@ export class ProductionTaskService {
   }
 
   private async displayDetail(task: TaskStoredDetail): Promise<TaskDetail> {
-    const { steps, workOrderAllocation, ...item } = task;
+    const { steps, workOrderAllocation, workOrderType, ...item } = task;
     const users = await this.resolveUsers([item]);
     const routes = await this.resolveDraftRouteCodes([item]);
     return {
       ...displayTask(item, users, routes),
+      workOrderType,
       workOrderAllocation,
       steps: steps.map(
         ({ defaultSopObjectKey: _default, overrideSopObjectKey: _override, ...step }) => step,

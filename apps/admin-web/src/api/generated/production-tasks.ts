@@ -44,6 +44,7 @@ export const listProductionTasks = (
   );
 };
 /**
+ * 关联工单时，任务类型和成品须与工单一致。
  * @summary 创建生产任务草稿
  */
 export const createProductionTask = (
@@ -120,7 +121,7 @@ export const getProductionTask = (
   );
 };
 /**
- * 一次保存任务资料、所属工单和成品。变更后任务须与所属工单选用同一成品。
+ * 一次保存任务资料、所属工单和成品。保存后任务和所属工单须使用同一类型和成品。
  * @summary 编辑生产任务
  */
 export const updateProductionTask = (

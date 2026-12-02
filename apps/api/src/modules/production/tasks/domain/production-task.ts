@@ -21,6 +21,7 @@ export const taskErrorCodes = {
   productUnavailable: 'PRODUCTION_TASK_PRODUCT_UNAVAILABLE',
   productMismatch: 'PRODUCTION_TASK_PRODUCT_MISMATCH',
   workOrderUnavailable: 'PRODUCTION_TASK_WORK_ORDER_UNAVAILABLE',
+  workOrderTypeMismatch: 'PRODUCTION_TASK_WORK_ORDER_TYPE_MISMATCH',
   routeRequired: 'PRODUCTION_TASK_ROUTE_REQUIRED',
   routeUnavailable: 'TASK_ROUTE_UNAVAILABLE',
 } as const;
@@ -234,12 +235,23 @@ export function requireOpenTaskWorkOrder(order: TaskWorkOrder | undefined): Task
   return order;
 }
 
-export function assertTaskWorkOrderProduct(productId: string, order: TaskWorkOrder): void {
+export function assertTaskMatchesWorkOrder(
+  taskType: WorkOrderType,
+  productId: string,
+  order: TaskWorkOrder,
+): void {
   if (productId !== order.productId) {
     throw new BusinessRuleError(
       'conflict',
       taskErrorCodes.productMismatch,
       '生产任务和工单须选择同一成品。如需在任务上换选成品，请先解除现有工单关联',
+    );
+  }
+  if (taskType !== order.orderType) {
+    throw new BusinessRuleError(
+      'conflict',
+      taskErrorCodes.workOrderTypeMismatch,
+      '任务与工单类型不一致，请选择同类型工单或清空所属工单',
     );
   }
 }

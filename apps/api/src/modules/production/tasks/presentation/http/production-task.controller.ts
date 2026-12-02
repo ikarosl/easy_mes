@@ -189,7 +189,11 @@ export class ProductionTaskController {
 
   @Post()
   @RequirePermission(taskPermissions.create)
-  @ApiOperation({ operationId: 'createProductionTask', summary: '创建生产任务草稿' })
+  @ApiOperation({
+    operationId: 'createProductionTask',
+    summary: '创建生产任务草稿',
+    description: '关联工单时，任务类型和成品须与工单一致。',
+  })
   @ApiCreatedResponse({ type: ProductionTaskDetailDto })
   @ApiIdempotentTaskRequest()
   create(
@@ -205,7 +209,7 @@ export class ProductionTaskController {
   @ApiOperation({
     operationId: 'updateProductionTask',
     summary: '编辑生产任务',
-    description: '一次保存任务资料、所属工单和成品。变更后任务须与所属工单选用同一成品。',
+    description: '一次保存任务资料、所属工单和成品。保存后任务和所属工单须使用同一类型和成品。',
   })
   @ApiOkResponse({ type: ProductionTaskDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })

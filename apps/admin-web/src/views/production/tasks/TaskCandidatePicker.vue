@@ -21,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import type { WorkOrderType } from '@mes/contracts/production';
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import {
   listProductionTaskRouteOptions,
@@ -44,7 +45,9 @@ const props = defineProps<{
   placeholder?: string;
   disabled?: boolean;
   originalLabel?: string;
+  originalOrderType?: WorkOrderType | null;
   productId?: string | null;
+  taskType?: WorkOrderType;
 }>();
 const emit = defineEmits<{
   'order-selected': [order: TaskWorkOrderOption | undefined];
@@ -92,7 +95,9 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
         ...data,
         items: data.items.map((order) => ({
           id: order.id,
-          label: `${order.workOrderNo} / ${order.productCode ?? ''} / ${order.productName}`,
+          label: [order.workOrderNo, order.productCode, order.productName]
+            .filter(Boolean)
+            .join(' / '),
           order,
         })),
       };
@@ -103,16 +108,38 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
   });
 
 const options = computed(() =>
-  items.value.map(({ id, label }) => ({ value: id, label, disabled: failed.value })),
+  items.value.map(({ id, label, order }) => {
+    const mismatch = hasTypeMismatch(order?.orderType);
+    return {
+      value: id,
+      label: labelWithMismatch(label, mismatch),
+      disabled: failed.value || mismatch,
+    };
+  }),
 );
-const missingLabel = computed(() =>
-  selected.value && selected.value.id === model.value ? selected.value.label : props.originalLabel,
-);
+const missingLabel = computed(() => {
+  const candidate = selected.value;
+  if (candidate && candidate.id === model.value)
+    return labelWithMismatch(candidate.label, hasTypeMismatch(candidate.order?.orderType));
+  if (props.originalLabel !== undefined)
+    return labelWithMismatch(props.originalLabel, hasTypeMismatch(props.originalOrderType));
+});
+
+function hasTypeMismatch(orderType?: WorkOrderType | null): boolean {
+  return Boolean(orderType && props.taskType && orderType !== props.taskType);
+}
+
+function labelWithMismatch(label: string, mismatch: boolean): string {
+  return mismatch ? `类型不匹配 / ${label}` : label;
+}
 
 function onSelect(id: string | null): void {
-  selected.value = items.value.find((item) => item.id === id);
-  model.value = selected.value?.id ?? null;
-  if (props.mode === 'order') emit('order-selected', selected.value?.order);
+  const candidate = items.value.find((item) => item.id === id);
+  if (id !== null && (!candidate || failed.value || hasTypeMismatch(candidate.order?.orderType)))
+    return;
+  selected.value = candidate;
+  model.value = candidate?.id ?? null;
+  if (props.mode === 'order') emit('order-selected', candidate?.order);
 }
 
 function refreshOptions(): void {

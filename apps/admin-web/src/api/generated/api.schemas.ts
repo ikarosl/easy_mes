@@ -2515,6 +2515,18 @@ export const ProductionTaskDetailDtoMaterialStatus = {
   unconfigured: 'unconfigured',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ProductionTaskDetailDtoWorkOrderType =
+  | (typeof ProductionTaskDetailDtoWorkOrderType)[keyof typeof ProductionTaskDetailDtoWorkOrderType]
+  | null;
+
+export const ProductionTaskDetailDtoWorkOrderType = {
+  mass_production: 'mass_production',
+  research: 'research',
+} as const;
+
 export interface ProductionTaskDetailDto {
   /**
    * @minimum 1
@@ -2619,6 +2631,8 @@ export interface ProductionTaskDetailDto {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** @nullable */
+  workOrderType: ProductionTaskDetailDtoWorkOrderType;
   steps: ProductionTaskStepDto[];
   workOrderAllocation: ProductionTaskWorkOrderAllocationDto | null;
 }

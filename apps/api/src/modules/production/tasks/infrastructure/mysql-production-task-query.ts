@@ -60,6 +60,7 @@ interface TaskWithOrderRow extends TaskRow {
 }
 
 interface TaskDetailRow extends TaskWithOrderRow {
+  work_order_type: TaskWorkOrder['orderType'] | null;
   work_order_planned_quantity: number | null;
   work_order_unit: string | null;
 }
@@ -226,8 +227,8 @@ export async function lockTaskWorkOrders(
 
 export async function readTaskDetail(db: PoolConnection, id: string): Promise<TaskStoredDetail> {
   const [[row]] = await db.execute<TaskDetailRow[]>(
-    `SELECT ${taskWithOrderColumns}, w.planned_quantity AS work_order_planned_quantity,
-       w.unit AS work_order_unit
+    `SELECT ${taskWithOrderColumns}, w.order_type AS work_order_type,
+       w.planned_quantity AS work_order_planned_quantity, w.unit AS work_order_unit
      FROM ${taskWithOrderFrom} WHERE t.id = CAST(? AS UNSIGNED)`,
     [id],
   );
@@ -239,7 +240,11 @@ export async function readTaskDetail(db: PoolConnection, id: string): Promise<Ta
      FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED) ORDER BY step_order`,
     [id],
   );
-  const task = { ...mapTaskWithOrder(row), steps: steps.map(mapTaskStep) };
+  const task = {
+    ...mapTaskWithOrder(row),
+    workOrderType: row.work_order_type,
+    steps: steps.map(mapTaskStep),
+  };
   if (
     row.work_order_id === null ||
     row.work_order_planned_quantity === null ||
