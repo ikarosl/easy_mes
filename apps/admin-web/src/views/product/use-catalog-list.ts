@@ -11,12 +11,17 @@ import {
 import { getRequestError, type ApiRequestError } from '../../api/http';
 import { useAuthStore } from '../../stores/auth';
 
-type CatalogRouteName = 'product-products' | 'product-categories' | 'product-processes';
+type CatalogRouteName =
+  | 'product-products'
+  | 'product-categories'
+  | 'product-processes'
+  | 'product-process-routes';
 type CatalogResource =
   | 'product:products'
   | 'product:categories'
   | 'product:materials'
-  | 'product:processes';
+  | 'product:processes'
+  | 'product:routes';
 
 export function useCatalogPageScope(routeName: CatalogRouteName, resource: CatalogResource) {
   const auth = useAuthStore();

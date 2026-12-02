@@ -12,9 +12,10 @@ import { ProductCategoryController } from './presentation/http/product-category.
 import { ProductController } from './presentation/http/product.controller.js';
 import { TechnicalFileController } from './presentation/http/technical-file.controller.js';
 import { ProcessStepModule } from './processes/process-step.module.js';
+import { ProcessRouteModule } from './routes/process-route.module.js';
 
 @Module({
-  imports: [AttachmentModule, MaterialModule, ProcessStepModule],
+  imports: [AttachmentModule, MaterialModule, ProcessStepModule, ProcessRouteModule],
   controllers: [ProductCategoryController, ProductController, TechnicalFileController],
   providers: [
     ProductService,

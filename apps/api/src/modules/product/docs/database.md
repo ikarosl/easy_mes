@@ -1,6 +1,6 @@
 # 产品资料数据库
 
-本页说明分类和成品。其他表见[物料和版本](../materials/docs/database.md)和[标准工序](../processes/docs/database.md)。新增、编辑和启停与对应的[成功操作审计](../../../common/audit/docs/database.md#operation_log)同事务提交。编辑和启停按 ID 和提交的版本更新，写入成功时版本加一。时间按北京时间保存。
+本页说明分类和成品。其他表见[物料和版本](../materials/docs/database.md)、[标准工序](../processes/docs/database.md)和[工艺路线](../routes/docs/database.md)。新增、编辑和启停与对应的[成功操作审计](../../../common/audit/docs/database.md#operation_log)同事务提交。编辑和启停按 ID 和提交的版本更新，写入成功时版本加一。时间按北京时间保存。
 
 ## `item_categories` 怎样区分产品和物料分类？
 

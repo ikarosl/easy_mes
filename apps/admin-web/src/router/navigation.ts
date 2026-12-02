@@ -49,7 +49,10 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
   const products = resolveItem('product-products');
   const categories = resolveItem('product-categories');
   const processes = resolveItem('product-processes');
-  const productItems = [products, categories, processes].filter((item) => item !== undefined);
+  const routes = resolveItem('product-process-routes');
+  const productItems = [products, categories, processes, routes].filter(
+    (item) => item !== undefined,
+  );
   if (productItems.length) groups.push({ key: 'product', title: '产品资料', items: productItems });
   const suppliers = resolveItem('procurement-suppliers');
   if (suppliers) groups.push({ key: 'procurement', title: '采购管理', items: [suppliers] });

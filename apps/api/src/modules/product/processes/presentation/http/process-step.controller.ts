@@ -45,6 +45,7 @@ import {
   toTechnicalFileUpload,
   type UploadedTechnicalFile,
 } from '../../../presentation/http/technical-file-upload.js';
+import { processRoutePermissions } from '../../../routes/public-permissions.js';
 import { ProcessStepService } from '../../application/process-step.service.js';
 import { processStepErrorCodes, processStepPermissions } from '../../domain/process-step.js';
 import {
@@ -78,7 +79,7 @@ export class ProcessStepController {
   }
 
   @Get('options')
-  @RequirePermission(processStepPermissions.view)
+  @RequirePermission([processStepPermissions.view, processRoutePermissions.view])
   @ApiOperation({ operationId: 'listProcessStepOptions', summary: '查询全部已启用的标准工序选项' })
   @ApiOkResponse({ type: [ProcessStepOptionDto] })
   listOptions(): Promise<ProcessStepOptionDto[]> {

@@ -1383,6 +1383,222 @@ export interface SetProcessStepDefaultSopDto {
   fileId: string | null;
 }
 
+export type ProcessRouteStatus = (typeof ProcessRouteStatus)[keyof typeof ProcessRouteStatus];
+
+export const ProcessRouteStatus = {
+  draft: 'draft',
+  enabled: 'enabled',
+  disabled: 'disabled',
+  archived: 'archived',
+} as const;
+
+export interface ProcessRouteListItemDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  routeCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 128
+   */
+  routeName: string;
+  status: ProcessRouteStatus;
+  /** @nullable */
+  processSummary: string | null;
+  /** @minimum 0 */
+  stepCount: number;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark: string | null;
+  updatedAt: string;
+}
+
+export interface ProcessRoutePageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProcessRouteListItemDto[];
+}
+
+export type ProcessRouteOptionDtoStatus =
+  (typeof ProcessRouteOptionDtoStatus)[keyof typeof ProcessRouteOptionDtoStatus];
+
+export const ProcessRouteOptionDtoStatus = {
+  enabled: 'enabled',
+} as const;
+
+export interface ProcessRouteOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  routeCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 128
+   */
+  routeName: string;
+  status: ProcessRouteOptionDtoStatus;
+}
+
+export interface CreateProcessRouteDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  routeCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 128
+   */
+  routeName: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark?: string | null;
+}
+
+export interface UpdateProcessRouteDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  routeCode?: string;
+  /**
+   * @minLength 1
+   * @maxLength 128
+   */
+  routeName?: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export type ProcessRouteStatusTarget =
+  (typeof ProcessRouteStatusTarget)[keyof typeof ProcessRouteStatusTarget];
+
+export const ProcessRouteStatusTarget = {
+  enabled: 'enabled',
+  disabled: 'disabled',
+  archived: 'archived',
+} as const;
+
+export interface SetProcessRouteStatusDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  status: ProcessRouteStatusTarget;
+}
+
+export interface ProcessRouteStepDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  processStepId: string;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  stepOrder: number;
+  stepCode: string;
+  stepName: string;
+  /** @nullable */
+  description: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  sopFileId: string | null;
+  /** @nullable */
+  sopFileName: string | null;
+  /**
+   * 保存路线时的 SOP 文件版本。
+   * @nullable
+   */
+  sopFileVersionNo: string | null;
+  status: ProductStatus;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark: string | null;
+}
+
+export interface ProcessRouteStepsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  items: ProcessRouteStepDto[];
+}
+
+export interface ProcessRouteStepInputDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  processStepId: string;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  stepOrder: number;
+  /**
+   * 省略或传空值时，沿用标准工序当前的默认 SOP。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  sopFileId?: string | null;
+  status?: ProductStatus;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark?: string | null;
+}
+
+export interface ReplaceProcessRouteStepsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  items: ProcessRouteStepInputDto[];
+}
+
 export type WorkOrderStatus = (typeof WorkOrderStatus)[keyof typeof WorkOrderStatus];
 
 export const WorkOrderStatus = {
@@ -2076,6 +2292,30 @@ export type ListProcessStepsParams = {
   status?: ProductStatus;
   /** @maxLength 255 */
   keyword?: string;
+};
+
+export type ListProcessRoutesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 255 */
+  keyword?: string;
+  status?: ProcessRouteStatus;
+};
+
+export type DeleteProcessRouteParams = {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
 };
 
 export type ListWorkOrdersParams = {

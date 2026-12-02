@@ -5,9 +5,10 @@ import {
   readEnabledInitialAdministratorId,
 } from '../modules/identity/public.js';
 import {
-  DemoMaterialSeedError,
+  CatalogDemoSeedError,
   DemoProductSeedError,
   seedDemoMaterial,
+  seedDemoRoute,
 } from '../modules/product/public.js';
 import { DemoWorkOrderSeedError, seedDemoWorkOrders } from '../modules/production/public.js';
 
@@ -30,10 +31,12 @@ try {
   );
   const { created, existing, linked } = await seedDemoWorkOrders(readEnabledInitialAdministratorId);
   console.info(`新建演示工单 ${created} 张，已有 ${existing} 张，其中本次补选成品 ${linked} 张。`);
+  const routeCreated = await seedDemoRoute(readEnabledInitialAdministratorId);
+  console.info(`${routeCreated ? '已新建' : '已有'}演示装配路线 DEMO-ASSEMBLY。`);
 } catch (error) {
   console.error(
     error instanceof DemoSeedSettingsError ||
-      error instanceof DemoMaterialSeedError ||
+      error instanceof CatalogDemoSeedError ||
       error instanceof DemoWorkOrderSeedError ||
       error instanceof DemoProductSeedError ||
       error instanceof AdministratorInitializationError ||
