@@ -1,17 +1,14 @@
-import { formatBeijingDateTime } from '@mes/utils';
 import { computed, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vue';
 import { listProductionTaskHistory } from '../../../api/generated/production-tasks';
 import { listWorkOrderHistory } from '../../../api/generated/work-orders';
-import type {
-  ChangeHistoryEntry,
-  ChangeHistoryState,
-} from '../../../components/DetailWithChangeHistory.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import {
+  presentChangeHistoryEntry,
+  type ChangeHistoryEntry,
+  type ChangeHistoryState,
+} from '../../../utils/change-history';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
-import { describeProductionChange } from './production-history';
-
-type Entity = Parameters<typeof describeProductionChange>[0];
-type HistoryRow = Awaited<ReturnType<typeof listWorkOrderHistory>>['data']['items'][number];
+import { describeWorkOrderChange, describeTaskChange } from './production-history';
 
 export interface ProductionHistory {
   state: ComputedRef<ChangeHistoryState>;
@@ -22,26 +19,13 @@ export interface ProductionHistory {
 
 const pageSize = 10;
 
-function presentHistoryEntry(entity: Entity, row: HistoryRow): ChangeHistoryEntry {
-  const description = describeProductionChange(entity, row);
-  return {
-    id: row.id,
-    actor: row.actorName || (row.actorId === '0' ? '系统' : `用户 ID ${row.actorId}`),
-    createdAt: row.createdAt,
-    time: formatBeijingDateTime(row.createdAt),
-    ...(description ?? {
-      title: row.action,
-      raw: { before: row.beforeData ?? 'null', after: row.afterData },
-    }),
-  };
-}
-
 export function useProductionHistory(
-  entity: Entity,
+  entity: 'work-order' | 'task',
   detailId: Ref<string | undefined>,
   scope: WorkOrderPageScope,
 ): ProductionHistory {
   const listHistory = entity === 'work-order' ? listWorkOrderHistory : listProductionTaskHistory;
+  const describeChange = entity === 'work-order' ? describeWorkOrderChange : describeTaskChange;
   const entries = shallowRef<ChangeHistoryEntry[]>([]);
   const hasMore = ref(false);
   const loading = ref<ChangeHistoryState['loading']>();
@@ -80,7 +64,7 @@ export function useProductionHistory(
         for (const entry of entries.value) byId.set(entry.id, entry);
       }
       for (const row of data.items) {
-        if (!byId.has(row.id)) byId.set(row.id, presentHistoryEntry(entity, row));
+        if (!byId.has(row.id)) byId.set(row.id, presentChangeHistoryEntry(row, describeChange));
       }
       entries.value = [...byId.values()];
       page = nextPage;

@@ -9,6 +9,12 @@
 - 工位设备按设备放在 `src/devices/`。例如扫码枪的设置界面、串口连接和扫码接收都在 [serial-scanner](../src/devices/serial-scanner/)；标签打印设置、打印机选择和 C-Lodop 调用都在 [label-printer](../src/devices/label-printer/)。顶栏从设备目录引入设置界面。
 - 新增文件时先问“它负责哪个功能？”。只有多个功能都用到同一段代码时，才考虑放到公共目录。例如侧栏、顶栏和标签栏共同组成的布局放在 `src/layouts/`。
 
+## 怎样在详情里接入变更记录？
+
+[详情布局](../src/components/DetailAsideLayout.vue)的默认插槽放主单内容，`aside` 插槽放侧栏。宽度够时两栏并排，变窄时侧栏排在主单下方。父容器须提供可用高度。路由中的 Element Plus 弹窗同时设置 `modal-class="route-dialog-overlay"` 和 `body-class="detail-aside-dialog-body"`，放在侧栏的[变更记录组件](../src/components/ChangeHistoryTimeline.vue)会在分配的高度内滚动。
+
+同一种单据的详情入口共用一份字段说明。业务模块定义字段中文名、枚举和办理原因等含义，日期格式和字段比较由[共用函数](../src/utils/change-history.ts)处理。调用 `presentChangeHistoryEntry` 时可以省略解析函数，直接显示变更前后的原文。解析函数遇到未知字段或格式时返回 `null`，这条记录也会显示原文。字段定义可参考[工单和任务](../src/views/production/history/production-history.ts)，快照可向哪些人展示见[操作审计](../../api/src/common/audit/docs/database.md)。
+
 ## 页面、草稿和权限
 
 - 给路由和页面组件设置固定名称，使同一标签能回到原来的页面。页面决定何时调用[生成的请求函数](../../../docs/api-conventions.md#怎样查看接口和生成前端请求函数)，以及成功或失败后怎样提示用户。

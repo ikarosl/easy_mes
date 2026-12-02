@@ -4,6 +4,7 @@
     title="工单详情"
     width="min(1160px, calc(100% - 32px))"
     modal-class="route-dialog-overlay"
+    body-class="detail-aside-dialog-body"
     :lock-scroll="false"
     :close-on-click-modal="false"
     :before-close="() => $emit('close')"
@@ -20,12 +21,7 @@
       :rows="8"
       animated
     />
-    <DetailWithChangeHistory
-      v-if="order"
-      :state="history.state.value"
-      @load-earlier="history.loadEarlier"
-      @retry="history.retry"
-    >
+    <DetailAsideLayout v-if="order">
       <div class="order-identity">
         <div class="order-heading">
           <strong>{{ order.workOrderNo }}</strong>
@@ -310,7 +306,14 @@
           </el-table-column>
         </el-table>
       </section>
-    </DetailWithChangeHistory>
+      <template #aside>
+        <ChangeHistoryTimeline
+          :state="history.state.value"
+          @load-earlier="history.loadEarlier"
+          @retry="history.retry"
+        />
+      </template>
+    </DetailAsideLayout>
 
     <template #footer>
       <el-button @click="$emit('close')">关闭</el-button>
@@ -325,7 +328,8 @@
 
 <script setup lang="ts">
 import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
-import DetailWithChangeHistory from '../../../components/DetailWithChangeHistory.vue';
+import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
+import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
 import InlineHint from '../../../components/InlineHint.vue';
 import type { ProductionHistory } from '../history/use-production-history';
 import { taskStatusMeta } from '../tasks/task-presentation';

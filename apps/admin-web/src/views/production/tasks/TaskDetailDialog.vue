@@ -4,6 +4,7 @@
     title="任务详情"
     width="min(1160px, calc(100% - 32px))"
     modal-class="route-dialog-overlay"
+    body-class="detail-aside-dialog-body"
     :lock-scroll="false"
     :close-on-click-modal="false"
     :before-close="() => $emit('close')"
@@ -20,12 +21,7 @@
       :rows="7"
       animated
     />
-    <DetailWithChangeHistory
-      v-if="task"
-      :state="history.state.value"
-      @load-earlier="history.loadEarlier"
-      @retry="history.retry"
-    >
+    <DetailAsideLayout v-if="task">
       <div class="detail-toolbar">
         <div class="task-identity">
           <strong>{{ task.taskNo }}</strong>
@@ -247,7 +243,14 @@
           </template>
         </el-descriptions>
       </section>
-    </DetailWithChangeHistory>
+      <template #aside>
+        <ChangeHistoryTimeline
+          :state="history.state.value"
+          @load-earlier="history.loadEarlier"
+          @retry="history.retry"
+        />
+      </template>
+    </DetailAsideLayout>
     <template #footer>
       <el-button @click="$emit('close')">关闭</el-button>
       <el-button
@@ -263,7 +266,8 @@
 import { taskFinishModeLabels } from '@mes/contracts/production';
 import { ref } from 'vue';
 import { downloadProductionTaskStepSop } from '../../../api/generated/production-tasks';
-import DetailWithChangeHistory from '../../../components/DetailWithChangeHistory.vue';
+import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
+import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
 import InlineHint from '../../../components/InlineHint.vue';
 import { useTechnicalFileActions } from '../../../composables/use-technical-file-actions';
 import { canPreviewFile } from '../../../utils/file-preview';

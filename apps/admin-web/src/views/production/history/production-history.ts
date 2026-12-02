@@ -8,41 +8,20 @@ import {
   workOrderStatusLabels,
   workOrderTypeLabels,
 } from '@mes/contracts/production';
-import { formatBeijingDateTime, normalizeDateOnly } from '@mes/utils';
-
-type Snapshot = Record<string, unknown>;
-type Formatter = (value: unknown) => string | undefined;
-interface Field {
-  format: Formatter;
-  label?: string;
-  nullable?: boolean;
-}
-type Schema = Record<string, Field>;
-interface ChangeDescription {
-  title: string;
-  fields: { label: string; before?: string; after?: string }[];
-  reason?: string;
-}
-
-const text: Formatter = (value) => (typeof value === 'string' ? value : undefined);
-const id: Formatter = (value) =>
-  typeof value === 'string' && /^[1-9]\d*$/.test(value) ? value : undefined;
-const positiveInteger: Formatter = (value) =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? String(value) : undefined;
-const date: Formatter = (value) =>
-  typeof value === 'string' ? normalizeDateOnly(value) : undefined;
-const time: Formatter = (value) =>
-  typeof value === 'string' ? formatBeijingDateTime(value) : undefined;
-
-function lookup(labels: Readonly<Record<string, string>>, key: unknown): string | undefined {
-  return typeof key === 'string' && Object.hasOwn(labels, key) ? labels[key] : undefined;
-}
-const named =
-  (labels: Readonly<Record<string, string>>): Formatter =>
-  (value) =>
-    lookup(labels, value);
-const field = (format: Formatter, label?: string): Field => ({ format, label });
-const nullable = (format: Formatter, label?: string): Field => ({ format, label, nullable: true });
+import {
+  changes,
+  date,
+  field,
+  id,
+  lookup,
+  matches,
+  named,
+  nullable,
+  positiveInteger,
+  text,
+  time,
+  type ChangeHistoryDescription,
+} from '../../../utils/change-history';
 
 const commonFields = {
   id: field(id),
@@ -84,7 +63,9 @@ const taskFields = {
   taskNo: field(text),
   taskType: field(named(taskTypeLabels), '任务类型'),
   status: field(named(taskStatusLabels), '任务状态'),
-  workOrderId: nullable(id, '所属工单'),
+  workOrderId: nullable(id, '所属工单', (value, snapshot) =>
+    typeof snapshot.workOrderNo === 'string' ? snapshot.workOrderNo : `ID ${value}`,
+  ),
   ownerId: field(id, '负责人 ID'),
   productId: field(id, '成品 ID'),
   productCode: field(text, '成品编码'),
@@ -108,48 +89,11 @@ const taskResultFields = {
   workOrderStatus: nullable(named(workOrderStatusLabels)),
 };
 
-function matches(value: unknown, schema: Schema): value is Snapshot {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const record = value as Snapshot;
-  if (Object.keys(record).length !== Object.keys(schema).length) return false;
-  return Object.entries(schema).every(
-    ([key, spec]) =>
-      Object.hasOwn(record, key) &&
-      ((record[key] === null && spec.nullable) || spec.format(record[key]) !== undefined),
-  );
-}
-
-function displayValue(record: Snapshot, key: string, spec: Field): string | undefined {
-  if (record[key] === null) return undefined;
-  if (key === 'workOrderId') {
-    return typeof record.workOrderNo === 'string' ? record.workOrderNo : `ID ${record[key]}`;
-  }
-  return spec.format(record[key]);
-}
-
-function changes(
-  title: string,
-  schema: Schema,
-  before: Snapshot | null,
-  after: Snapshot,
-): ChangeDescription {
-  const fields: ChangeDescription['fields'] = [];
-  for (const [key, spec] of Object.entries(schema)) {
-    if (!spec.label || before?.[key] === after[key]) continue;
-    if (before === null && after[key] === null) continue;
-    fields.push({
-      label: spec.label,
-      before:
-        before && Object.hasOwn(before, key)
-          ? (displayValue(before, key, spec) ?? '未填写')
-          : undefined,
-      after: displayValue(after, key, spec) ?? '未填写',
-    });
-  }
-  return { title, fields };
-}
-
-function describeOrder(action: string, before: unknown, after: unknown): ChangeDescription | null {
+export function describeWorkOrderChange(
+  action: string,
+  before: unknown,
+  after: unknown,
+): ChangeHistoryDescription | null {
   const title = lookup(workOrderHistoryActions, action);
   if (!title) return null;
   if (
@@ -190,7 +134,11 @@ function describeOrder(action: string, before: unknown, after: unknown): ChangeD
   return result;
 }
 
-function describeTask(action: string, before: unknown, after: unknown): ChangeDescription | null {
+export function describeTaskChange(
+  action: string,
+  before: unknown,
+  after: unknown,
+): ChangeHistoryDescription | null {
   const title = lookup(taskHistoryActions, action);
   if (!title) return null;
   if (action === 'production.task.demo.initialize') {
@@ -221,21 +169,4 @@ function describeTask(action: string, before: unknown, after: unknown): ChangeDe
   }
   if (typeof after.reason === 'string') result.reason = after.reason;
   return result;
-}
-
-export function describeProductionChange(
-  entity: 'work-order' | 'task',
-  entry: { action: string; beforeData: string | null; afterData: string },
-): ChangeDescription | null {
-  try {
-    const before: unknown = entry.beforeData === null ? null : JSON.parse(entry.beforeData);
-    const after: unknown = JSON.parse(entry.afterData);
-    return entity === 'work-order'
-      ? describeOrder(entry.action, before, after)
-      : describeTask(entry.action, before, after);
-  } catch (error) {
-    // JSON 或历史日期无法识别时，时间线仍能展示接口返回的原文。
-    if (error instanceof SyntaxError || error instanceof RangeError) return null;
-    throw error;
-  }
 }

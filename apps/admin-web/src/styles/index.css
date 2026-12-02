@@ -211,3 +211,12 @@ body {
   overflow: auto;
   overscroll-behavior: contain;
 }
+
+.route-dialog-overlay .el-dialog > .detail-aside-dialog-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-aside-dialog-body > .el-alert {
+  flex-shrink: 0;
+}
