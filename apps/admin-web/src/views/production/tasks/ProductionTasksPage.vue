@@ -277,13 +277,14 @@
       v-if="detailId"
       :visible="pageActive && !mutation && !outputTask"
       :task="selectedTask"
+      :history="detailHistory"
       :loading="detailLoading"
       :failed="detailFailed"
       :can-update="canUpdate"
       :can-transition="canTransition"
       :can-view-work-order="canViewWorkOrder"
       @close="closeDetail"
-      @refresh="refreshDetail"
+      @refresh="refreshDetailAndHistory"
       @edit="openEditor"
       @assign="openAssigner"
       @command="openCommand"
@@ -357,6 +358,7 @@ import TableToolbar from '../../../components/TableToolbar.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../../stores/auth';
 import { useTabsStore } from '../../../stores/tabs';
+import { useProductionHistory } from '../history/use-production-history';
 import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
@@ -417,6 +419,7 @@ const {
   resetQuery,
 } = useProductionTasksList(scope);
 const detailId = ref<string>();
+const detailHistory = useProductionHistory('task', detailId, scope);
 const detailLoading = ref(false);
 const detailFailed = ref(false);
 const selectedTask = shallowRef<ProductionTask>();
@@ -469,6 +472,11 @@ function openDetail(id: string): void {
   if (detailId.value !== id) selectedTask.value = undefined;
   detailId.value = id;
   void refreshDetail();
+}
+
+function refreshDetailAndHistory(): void {
+  void refreshDetail();
+  detailHistory.refresh();
 }
 
 async function refreshDetail(): Promise<void> {
@@ -557,6 +565,7 @@ function onTaskSaved(task: ProductionTask, previousWorkOrderId?: string | null):
     detailReads.invalidate();
     selectedTask.value = task;
     detailFailed.value = false;
+    detailHistory.refresh();
   }
   mutation.value = undefined;
   refreshListAfterChange();
@@ -573,6 +582,7 @@ watch(lastTaskChange, (change) => {
     detailReads.invalidate();
     selectedTask.value = change.task;
     detailFailed.value = false;
+    detailHistory.refresh();
   }
   refreshListAfterChange();
 });

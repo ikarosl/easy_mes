@@ -1986,6 +1986,40 @@ export interface WorkOrderDetailDto {
   batches: WorkOrderTaskSummaryDto[];
 }
 
+export interface ProductionHistoryItemDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  action: string;
+  /** 系统操作的账号 ID 为 0。 */
+  actorId: string;
+  /** @nullable */
+  actorName: string | null;
+  createdAt: string;
+  /**
+   * 操作前的业务快照，以 JSON 文本返回。没有快照时为 null。
+   * @nullable
+   */
+  beforeData: string | null;
+  /** 操作后的业务快照，以 JSON 文本返回。 */
+  afterData: string;
+}
+
+export interface ProductionHistoryPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductionHistoryItemDto[];
+}
+
 export type WorkOrderOutputPageDtoItemsItem = { [key: string]: unknown };
 
 export interface WorkOrderOutputPageDto {
@@ -2975,6 +3009,19 @@ export type ListWorkOrderProductOptionsParams = {
   includeInactive?: boolean;
 };
 
+export type ListWorkOrderHistoryParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
 export type ListWorkOrderOutputsParams = {
   /**
    * @minimum 1
@@ -3075,6 +3122,19 @@ export type ListProductionTaskAssignmentCandidatesParams = {
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId: string;
+};
+
+export type ListProductionTaskHistoryParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };
 
 export type ListProductionTaskOutputsParams = {

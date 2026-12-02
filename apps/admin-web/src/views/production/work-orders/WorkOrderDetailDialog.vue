@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="visible"
     title="工单详情"
-    width="min(1000px, calc(100% - 32px))"
+    width="min(1160px, calc(100% - 32px))"
     modal-class="route-dialog-overlay"
     :lock-scroll="false"
     :close-on-click-modal="false"
@@ -20,7 +20,12 @@
       :rows="8"
       animated
     />
-    <template v-if="order">
+    <DetailWithChangeHistory
+      v-if="order"
+      :state="history.state.value"
+      @load-earlier="history.loadEarlier"
+      @retry="history.retry"
+    >
       <div class="order-identity">
         <div class="order-heading">
           <strong>{{ order.workOrderNo }}</strong>
@@ -242,11 +247,12 @@
           v-else
           :data="order.batches"
           row-key="id"
+          :scrollbar-tabindex="0"
           border
         >
           <el-table-column
             label="任务号"
-            min-width="165"
+            min-width="135"
           >
             <template #default="{ row }">
               <el-button
@@ -261,7 +267,7 @@
           </el-table-column>
           <el-table-column
             label="状态"
-            min-width="140"
+            min-width="90"
           >
             <template #default="{ row }"
               ><el-tag :type="taskStatusMeta(row.status).type">{{
@@ -271,7 +277,7 @@
           </el-table-column>
           <el-table-column
             label="计划数量"
-            min-width="130"
+            min-width="105"
             align="right"
           >
             <template #default="{ row }">{{
@@ -281,7 +287,7 @@
           <el-table-column
             v-if="canUpdateTask && workOrderAllowsTaskChanges(order)"
             label="操作"
-            min-width="166"
+            min-width="145"
           >
             <template #default="{ row }">
               <template v-if="row.status !== 'cancelled'">
@@ -304,7 +310,7 @@
           </el-table-column>
         </el-table>
       </section>
-    </template>
+    </DetailWithChangeHistory>
 
     <template #footer>
       <el-button @click="$emit('close')">关闭</el-button>
@@ -319,7 +325,9 @@
 
 <script setup lang="ts">
 import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
+import DetailWithChangeHistory from '../../../components/DetailWithChangeHistory.vue';
 import InlineHint from '../../../components/InlineHint.vue';
+import type { ProductionHistory } from '../history/use-production-history';
 import { taskStatusMeta } from '../tasks/task-presentation';
 import {
   formatCloseType,
@@ -338,6 +346,7 @@ defineProps<{
   visible: boolean;
   loading: boolean;
   order?: WorkOrderDetailDto;
+  history: ProductionHistory;
   detailFailed: boolean;
   outputFailed: boolean;
   outputTotal?: number;
@@ -417,7 +426,7 @@ defineEmits<{
   overflow-wrap: anywhere;
 }
 .order-descriptions :deep(.el-descriptions__label) {
-  width: clamp(66px, 10vw, 120px);
+  width: clamp(54px, 12cqw, 110px);
 }
 .order-descriptions :deep(.el-descriptions__content) {
   font-variant-numeric: tabular-nums;

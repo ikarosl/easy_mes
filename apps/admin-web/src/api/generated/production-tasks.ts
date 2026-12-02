@@ -10,12 +10,14 @@ import type {
   CreateProductionTaskDto,
   FinishProductionTaskDto,
   ListProductionTaskAssignmentCandidatesParams,
+  ListProductionTaskHistoryParams,
   ListProductionTaskOutputsParams,
   ListProductionTaskOwnerOptionsParams,
   ListProductionTaskProductOptionsParams,
   ListProductionTaskWorkOrderOptionsParams,
   ListProductionTasksParams,
   ProcessRouteOptionDto,
+  ProductionHistoryPageDto,
   ProductionTaskAssignmentCandidatePageDto,
   ProductionTaskDetailDto,
   ProductionTaskPageDto,
@@ -147,6 +149,23 @@ export const updateProductionTask = (
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       data: updateProductionTaskDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询任务的操作历史
+ */
+export const listProductionTaskHistory = (
+  id: string,
+  params?: ListProductionTaskHistoryParams,
+  options?: SecondParameter<typeof apiRequest<ProductionHistoryPageDto>>,
+) => {
+  return apiRequest<ProductionHistoryPageDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/history`,
+      method: 'GET',
+      params,
     },
     options,
   );
@@ -340,6 +359,9 @@ export type ListProductionTaskAssignmentCandidatesResult = NonNullable<
 export type GetProductionTaskResult = NonNullable<Awaited<ReturnType<typeof getProductionTask>>>;
 export type UpdateProductionTaskResult = NonNullable<
   Awaited<ReturnType<typeof updateProductionTask>>
+>;
+export type ListProductionTaskHistoryResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionTaskHistory>>
 >;
 export type ListProductionTaskOutputsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskOutputs>>

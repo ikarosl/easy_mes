@@ -14,6 +14,10 @@
 | `after_data` | `JSON` | 否 | 由写入器提供 | 变更后的业务记录快照 |
 | `created_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)` | 审计记录写入时的北京时间 |
 
-`id` 是主键。`idx_operation_log_target_action` 支持按业务记录 ID 和操作编码查找。操作编码决定目标记录所属的业务。供应商操作的 `target_id` 对应[采购供应商 ID](../../../modules/procurement/docs/database.md#procurement_supplier)。初始化管理员、修改密码和停用账号时，目标是被操作的用户，见[身份模块表结构](../../../modules/identity/docs/database.md)。角色操作（`identity.role.*`）的目标是角色 ID。工单操作（`work-order.*`）和演示工单的初始化记录均指向[生产工单 ID](../../../modules/production/docs/database.md#1-一张工单计划做什么)。已有日志保留写入时的办理人编号。审计表通过保存当时的目标 ID 和快照独立保留历史，因此这些 ID 无外键。
+`id` 是主键。`idx_operation_log_target_action` 支持按 `target_id` 和 `action` 查找。不同表可能有相同的记录 ID，查询一张单的历史时，须同时限定该单的 ID 和属于该类单据的操作编码。
+
+[生产模块的历史查询](../../../modules/production/infrastructure/queries/mysql-production-history.repository.ts)只读本表的 `id`、`actor_id`、`action`、`target_id`、`before_data`、`after_data` 和 `created_at`。可查询的工单和任务操作见[共用操作编码](../../../../../../packages/contracts/src/production.ts)。加入这些编码的操作，须保证单据查看者可以看到变更前后快照中的所有字段。
+
+供应商操作的目标是[采购供应商 ID](../../../modules/procurement/docs/database.md#procurement_supplier)。初始化管理员、修改密码和停用账号时，目标是被操作的用户，见[身份模块表结构](../../../modules/identity/docs/database.md)。角色操作（`identity.role.*`）的目标是角色 ID。工单操作（`work-order.*`）的目标是工单 ID。任务操作（`production-task.*`）及任务演示初始化（`production.task.demo.initialize`）的目标是任务 ID。工单与任务的对应关系见[生产表结构](../../../modules/production/docs/database.md)。已有日志保留写入时的办理人编号。审计表通过保存当时的目标 ID 和快照独立保留历史，因此这些 ID 无外键。
 
 批量和研发工单的演示初始化分别使用 `work-order.demo.mass-production.initialize` 和 `work-order.demo.research.initialize`，`after_data` 保存初始化时的工单 ID 和单号。物料演示初始化使用 `product.demo.material-category.initialize`、`product.demo.material.initialize` 和 `product.demo.material-variant.initialize`，分别记录分类、基础物料和版本的 ID 和编码。相关命令见[演示数据初始化](../../../../../../packages/database/README.md#怎样加载演示数据)。

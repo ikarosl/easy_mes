@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="visible"
     title="任务详情"
-    width="min(1000px, calc(100% - 32px))"
+    width="min(1160px, calc(100% - 32px))"
     modal-class="route-dialog-overlay"
     :lock-scroll="false"
     :close-on-click-modal="false"
@@ -20,7 +20,12 @@
       :rows="7"
       animated
     />
-    <template v-if="task">
+    <DetailWithChangeHistory
+      v-if="task"
+      :state="history.state.value"
+      @load-earlier="history.loadEarlier"
+      @retry="history.retry"
+    >
       <div class="detail-toolbar">
         <div class="task-identity">
           <strong>{{ task.taskNo }}</strong>
@@ -70,6 +75,7 @@
         下达任务时保存所选路线的启用工序与 SOP。
       </InlineHint>
       <el-descriptions
+        class="task-descriptions"
         :column="2"
         border
       >
@@ -118,22 +124,23 @@
         <el-table
           :data="task.steps"
           row-key="id"
+          :scrollbar-tabindex="0"
           border
         >
           <el-table-column
             prop="stepOrder"
             label="顺序"
-            width="72"
+            width="56"
           />
           <el-table-column
             label="工序"
-            min-width="160"
+            min-width="104"
           >
             <template #default="{ row }">{{ row.stepCode }} / {{ row.stepName }}</template>
           </el-table-column>
           <el-table-column
             label="工序说明"
-            min-width="180"
+            min-width="100"
           >
             <template #default="{ row }"
               ><span class="multiline">{{ row.description || '—' }}</span></template
@@ -141,7 +148,7 @@
           </el-table-column>
           <el-table-column
             label="SOP"
-            min-width="235"
+            min-width="155"
           >
             <template #default="{ row }">
               <div v-if="row.defaultSopName">默认 {{ row.defaultSopName }}</div>
@@ -173,7 +180,7 @@
           </el-table-column>
           <el-table-column
             label="备注"
-            min-width="120"
+            min-width="85"
           >
             <template #default="{ row }"
               ><span class="multiline">{{ row.remark || '—' }}</span></template
@@ -189,6 +196,7 @@
       >
         <h3>办理记录</h3>
         <el-descriptions
+          class="task-descriptions"
           :column="2"
           border
         >
@@ -239,7 +247,7 @@
           </template>
         </el-descriptions>
       </section>
-    </template>
+    </DetailWithChangeHistory>
     <template #footer>
       <el-button @click="$emit('close')">关闭</el-button>
       <el-button
@@ -255,9 +263,11 @@
 import { taskFinishModeLabels } from '@mes/contracts/production';
 import { ref } from 'vue';
 import { downloadProductionTaskStepSop } from '../../../api/generated/production-tasks';
+import DetailWithChangeHistory from '../../../components/DetailWithChangeHistory.vue';
 import InlineHint from '../../../components/InlineHint.vue';
 import { useTechnicalFileActions } from '../../../composables/use-technical-file-actions';
 import { canPreviewFile } from '../../../utils/file-preview';
+import type { ProductionHistory } from '../history/use-production-history';
 import { formatOrderTime, formatQuantity } from '../work-orders/work-order-presentation';
 import {
   canChangeTaskWorkOrder,
@@ -275,6 +285,7 @@ import type { ProductionTask } from './task-requests';
 const props = defineProps<{
   visible: boolean;
   task?: ProductionTask;
+  history: ProductionHistory;
   loading: boolean;
   failed: boolean;
   canUpdate: boolean;
@@ -350,6 +361,21 @@ function openSop(step: Step, action: 'preview' | 'download'): void {
 .detail-section h3 {
   margin: 0 0 12px;
   font-size: 16px;
+}
+.task-descriptions :deep(.el-descriptions__table) {
+  table-layout: fixed;
+}
+.task-descriptions :deep(.el-descriptions__cell) {
+  overflow-wrap: anywhere;
+}
+.task-descriptions :deep(.el-descriptions__label) {
+  width: clamp(54px, 12cqw, 110px);
+}
+.task-descriptions :deep(.el-button.is-link) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
 }
 .multiline {
   white-space: pre-wrap;

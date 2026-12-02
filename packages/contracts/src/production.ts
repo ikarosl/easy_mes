@@ -113,3 +113,28 @@ export type TaskAction =
   | { type: 'reopen'; reason: string }
   | { type: 'assign-work-order'; workOrderId: string | null; reason: string }
   | { type: 'correct-product'; productId: string; reason: string };
+
+export const workOrderHistoryActions = {
+  'work-order.create': '创建工单',
+  'work-order.update': '编辑工单',
+  'work-order.release': '下达工单',
+  'work-order.cancel': '取消工单',
+  'work-order.complete': '确认工单完工',
+  'work-order.close': '关闭工单',
+  'work-order.demo.mass-production.initialize': '初始化演示批量工单',
+  'work-order.demo.research.initialize': '初始化演示研发工单',
+  'work-order.demo.product.assign': '为演示工单补选成品',
+} as const;
+
+export const taskHistoryActions = {
+  'production-task.create': '创建任务',
+  'production-task.update': '编辑任务',
+  'production-task.release': '下达任务',
+  'production-task.start': '任务开工',
+  'production-task.finish': '结束任务',
+  'production-task.cancel': '取消任务',
+  'production-task.reopen': '重新打开任务',
+  'production-task.assign-work-order': '变更所属工单',
+  'production-task.correct-product': '更正成品',
+  'production.task.demo.initialize': '初始化演示任务',
+} as const;

@@ -222,7 +222,7 @@ export class WorkOrderService {
   }
 }
 
-function resolvePagination(query: Partial<WorkOrderPagination>): WorkOrderPagination {
+export function resolvePagination(query: Partial<WorkOrderPagination>): WorkOrderPagination {
   return {
     page: query.page ?? workOrderPageDefaults.page,
     pageSize: query.pageSize ?? workOrderPageDefaults.pageSize,

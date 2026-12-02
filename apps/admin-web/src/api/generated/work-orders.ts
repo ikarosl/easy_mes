@@ -6,10 +6,12 @@
  */
 import type {
   CreateWorkOrderDto,
+  ListWorkOrderHistoryParams,
   ListWorkOrderOutputsParams,
   ListWorkOrderOwnerOptionsParams,
   ListWorkOrderProductOptionsParams,
   ListWorkOrdersParams,
+  ProductionHistoryPageDto,
   UpdateWorkOrderDto,
   WorkOrderCloseDto,
   WorkOrderDetailDto,
@@ -105,6 +107,23 @@ export const updateWorkOrder = (
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       data: updateWorkOrderDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询工单的操作历史
+ */
+export const listWorkOrderHistory = (
+  id: string,
+  params?: ListWorkOrderHistoryParams,
+  options?: SecondParameter<typeof apiRequest<ProductionHistoryPageDto>>,
+) => {
+  return apiRequest<ProductionHistoryPageDto>(
+    {
+      url: `/api/production/work-orders/${encodeURIComponent(String(id))}/history`,
+      method: 'GET',
+      params,
     },
     options,
   );
@@ -215,6 +234,9 @@ export type ListWorkOrderProductOptionsResult = NonNullable<
 >;
 export type GetWorkOrderResult = NonNullable<Awaited<ReturnType<typeof getWorkOrder>>>;
 export type UpdateWorkOrderResult = NonNullable<Awaited<ReturnType<typeof updateWorkOrder>>>;
+export type ListWorkOrderHistoryResult = NonNullable<
+  Awaited<ReturnType<typeof listWorkOrderHistory>>
+>;
 export type ListWorkOrderOutputsResult = NonNullable<
   Awaited<ReturnType<typeof listWorkOrderOutputs>>
 >;

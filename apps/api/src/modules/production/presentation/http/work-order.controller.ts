@@ -32,8 +32,10 @@ import type { ApiRequest } from '../../../../common/http/request-context.middlew
 import { readIdempotencyKey } from '../../../../common/idempotency/idempotency-key.js';
 import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
+import { ProductionHistoryService } from '../../application/production-history.service.js';
 import { WorkOrderService } from '../../application/work-order.service.js';
 import { workOrderErrorCodes } from '../../domain/work-order.js';
+import { ProductionHistoryPageDto } from './production-history.dto.js';
 import {
   CreateWorkOrderDto,
   UpdateWorkOrderDto,
@@ -62,7 +64,10 @@ const changeConflict = `${workOrderErrorCodes.concurrentModification} 或 ${work
 @ApiInternalServerErrorResponse({ type: ApiErrorDto })
 @Controller('production/work-orders')
 export class WorkOrderController {
-  constructor(private readonly service: WorkOrderService) {}
+  constructor(
+    private readonly service: WorkOrderService,
+    private readonly history: ProductionHistoryService,
+  ) {}
 
   @Get()
   @RequirePermission(workOrderPermissions.view)
@@ -103,6 +108,18 @@ export class WorkOrderController {
   @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
   get(@Param() { id }: WorkOrderIdParamDto): Promise<WorkOrderDetailDto> {
     return this.service.get(id);
+  }
+
+  @Get(':id/history')
+  @RequirePermission(workOrderPermissions.view)
+  @ApiOperation({ operationId: 'listWorkOrderHistory', summary: '查询工单的操作历史' })
+  @ApiOkResponse({ type: ProductionHistoryPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
+  listHistory(
+    @Param() { id }: WorkOrderIdParamDto,
+    @Query() query: WorkOrderPageQueryDto,
+  ): Promise<ProductionHistoryPageDto> {
+    return this.history.list('work-order', id, query);
   }
 
   @Get(':id/outputs')

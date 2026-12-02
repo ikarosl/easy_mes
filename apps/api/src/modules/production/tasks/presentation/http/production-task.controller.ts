@@ -41,6 +41,8 @@ import {
 import { ApiErrorDto } from '../../../../../presentation/http/api-error.dto.js';
 import { attachmentBinaryContent, streamAttachment } from '../../../../attachment/public.js';
 import { ProcessRouteOptionDto } from '../../../../product/public.js';
+import { ProductionHistoryService } from '../../../application/production-history.service.js';
+import { ProductionHistoryPageDto } from '../../../presentation/http/production-history.dto.js';
 import {
   WorkOrderIdParamDto,
   WorkOrderOutputPageDto,
@@ -86,7 +88,10 @@ const taskOptionsPermissions = [
 @ApiInternalServerErrorResponse({ type: ApiErrorDto })
 @Controller('production/tasks')
 export class ProductionTaskController {
-  constructor(private readonly tasks: ProductionTaskService) {}
+  constructor(
+    private readonly tasks: ProductionTaskService,
+    private readonly history: ProductionHistoryService,
+  ) {}
 
   @Get()
   @RequirePermission(taskPermissions.view)
@@ -160,6 +165,18 @@ export class ProductionTaskController {
   @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })
   get(@Param() { id }: WorkOrderIdParamDto): Promise<ProductionTaskDetailDto> {
     return this.tasks.get(id);
+  }
+
+  @Get(':id/history')
+  @RequirePermission(taskPermissions.view)
+  @ApiOperation({ operationId: 'listProductionTaskHistory', summary: '查询任务的操作历史' })
+  @ApiOkResponse({ type: ProductionHistoryPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })
+  listHistory(
+    @Param() { id }: WorkOrderIdParamDto,
+    @Query() query: WorkOrderPageQueryDto,
+  ): Promise<ProductionHistoryPageDto> {
+    return this.history.list('task', id, query);
   }
 
   @Get(':id/outputs')

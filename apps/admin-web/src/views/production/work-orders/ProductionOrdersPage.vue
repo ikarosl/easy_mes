@@ -372,6 +372,7 @@
       v-if="detailId"
       :visible="pageActive && !taskFormOrder && !taskAssignment"
       :order="activeOrder"
+      :history="detailHistory"
       :loading="detailLoading"
       :detail-failed="detailFailed"
       :output-failed="outputFailed"
@@ -380,7 +381,7 @@
       :can-update-task="canUpdateTask"
       :can-view-task="canViewTask"
       @close="closeDetail"
-      @refresh="refreshDetail"
+      @refresh="refreshDetailAndHistory"
       @create-task="createTaskFromOrder"
       @choose-task="attachExistingTask"
       @move-task="moveTaskFromOrder"
@@ -448,6 +449,7 @@ import TableToolbar from '../../../components/TableToolbar.vue';
 import { useAuthStore } from '../../../stores/auth';
 import { useTabsStore } from '../../../stores/tabs';
 import { RouteMessageBox } from '../../../utils/route-message-box';
+import { useProductionHistory } from '../history/use-production-history';
 import TaskFormDialog from '../tasks/TaskFormDialog.vue';
 import TaskWorkOrderDialog from '../tasks/TaskWorkOrderDialog.vue';
 import { lastTaskChange, publishTaskChange } from '../tasks/task-changes';
@@ -524,6 +526,7 @@ const {
 } = useWorkOrdersList(scope);
 
 const detailId = ref<string>();
+const detailHistory = useProductionHistory('work-order', detailId, scope);
 const activeOrder = shallowRef<WorkOrderDetailDto>();
 const detailLoading = ref(false);
 const detailFailed = ref(false);
@@ -593,7 +596,10 @@ function hasMoreActions(row: WorkOrderItemDto): boolean {
 }
 
 function applySavedOrder(order: WorkOrderDetailDto): void {
-  if (detailId.value === order.id) activeOrder.value = order;
+  if (detailId.value === order.id) {
+    activeOrder.value = order;
+    detailHistory.refresh();
+  }
   void loadOrders();
 }
 
@@ -626,6 +632,11 @@ function showOrderDetail(id: string): void {
   }
   detailId.value = id;
   void refreshDetail();
+}
+
+function refreshDetailAndHistory(): void {
+  void refreshDetail();
+  detailHistory.refresh();
 }
 
 async function refreshDetail(): Promise<void> {
@@ -728,6 +739,7 @@ function refreshOrdersAfterTaskChange(
     detailId.value &&
     (detailId.value === task.workOrderId || detailId.value === previousWorkOrderId),
   );
+  if (affectsDetail) detailHistory.refresh();
   if (!pageActive.value) {
     refreshAffectedOrderList = true;
     refreshAffectedOrderDetail ||= affectsDetail;
