@@ -1,0 +1,151 @@
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  OmitType,
+  PartialType,
+  PickType,
+} from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsNotEmpty, IsString, MaxLength, ValidateBy, ValidateIf } from 'class-validator';
+import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
+import type { CatalogPage } from '../../../application/ports/product.repository.js';
+import { productMaxLength } from '../../../domain/product.js';
+import {
+  CatalogPageDto,
+  CatalogStatusQueryDto,
+  ProductStatusUpdateDto,
+  ProductVersionDto,
+  catalogDatabaseId,
+  catalogDateTime,
+  trimString,
+} from '../../../presentation/http/catalog.dto.js';
+import type {
+  ProcessStepSopChange,
+  UpdateProcessStep,
+} from '../../application/process-step.repository.js';
+import {
+  processStepMaxLength,
+  type ProcessStepFields,
+  type ProcessStepOption,
+  type ProcessStepWithSop,
+} from '../../domain/process-step.js';
+
+export class ProcessStepQueryDto extends CatalogStatusQueryDto {
+  @ApiPropertyOptional({ type: String, maxLength: productMaxLength.keyword })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(productMaxLength.keyword)
+  keyword?: string;
+}
+
+class ProcessStepFieldsDto
+  extends PickType(ProductStatusUpdateDto, ['status'])
+  implements ProcessStepFields
+{
+  @ApiProperty({ type: String, minLength: 1, maxLength: processStepMaxLength.code })
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(processStepMaxLength.code)
+  stepCode!: string;
+
+  @ApiProperty({ type: String, minLength: 1, maxLength: processStepMaxLength.name })
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(processStepMaxLength.name)
+  stepName!: string;
+
+  @ApiProperty({ type: String, nullable: true, maxLength: processStepMaxLength.description })
+  @Transform(trimString)
+  @ValidateIf((_object, value) => value !== null)
+  @IsString()
+  @MaxLength(processStepMaxLength.description)
+  description!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: `按 UTF-8 编码计算，最多 ${processStepMaxLength.remarkBytes} 字节。`,
+  })
+  @Transform(trimString)
+  @ValidateIf((_object, value) => value !== null)
+  @ValidateBy({
+    name: 'processStepRemark',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'string' &&
+        Buffer.byteLength(value, 'utf8') <= processStepMaxLength.remarkBytes,
+    },
+  })
+  remark!: string | null;
+}
+
+export class CreateProcessStepDto extends IntersectionType(
+  OmitType(ProcessStepFieldsDto, ['description', 'remark']),
+  PartialType(PickType(ProcessStepFieldsDto, ['description', 'remark'])),
+) {}
+
+export class UpdateProcessStepDto
+  extends IntersectionType(
+    PartialType(ProcessStepFieldsDto, { skipNullProperties: false }),
+    ProductVersionDto,
+  )
+  implements UpdateProcessStep {}
+
+export class SetProcessStepDefaultSopDto extends ProductVersionDto implements ProcessStepSopChange {
+  @ApiProperty({ ...catalogDatabaseId, nullable: true, description: '传 null 解除默认 SOP。' })
+  @ValidateIf((_object, value) => value !== null)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  fileId!: string | null;
+}
+
+export class UploadProcessStepSopDto extends ProductVersionDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && /^[0-9]+$/.test(value) ? Number(value) : value,
+  )
+  declare version: number;
+}
+
+export class UploadProcessStepSopFormDto extends UploadProcessStepSopDto {
+  @ApiProperty({ type: 'string', format: 'binary' })
+  file!: string;
+}
+
+export class ProcessStepOptionDto
+  extends PickType(ProcessStepFieldsDto, ['stepCode', 'stepName', 'description'])
+  implements ProcessStepOption
+{
+  @ApiProperty(catalogDatabaseId)
+  id!: string;
+
+  @ApiProperty({ ...catalogDatabaseId, nullable: true })
+  defaultSopFileId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  sopFileName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  sopFileVersionNo!: string | null;
+}
+
+export class ProcessStepDto
+  extends IntersectionType(
+    ProcessStepOptionDto,
+    IntersectionType(PickType(ProcessStepFieldsDto, ['remark']), ProductStatusUpdateDto),
+  )
+  implements ProcessStepWithSop
+{
+  @ApiProperty(catalogDateTime)
+  createdAt!: string;
+
+  @ApiProperty(catalogDateTime)
+  updatedAt!: string;
+}
+
+export class ProcessStepPageDto extends CatalogPageDto implements CatalogPage<ProcessStepDto> {
+  @ApiProperty({ type: [ProcessStepDto] })
+  items!: ProcessStepDto[];
+}

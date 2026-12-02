@@ -3,6 +3,7 @@ import { supplierPermissions } from '../../procurement/public.js';
 import {
   materialPermissions,
   materialVariantPermissions,
+  processStepPermissions,
   productCategoryPermissions,
   productPermissions,
   technicalFilePermissions,
@@ -109,6 +110,36 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   { group: '供应商管理', name: '新增供应商', code: supplierPermissions.create },
   { group: '供应商管理', name: '修改供应商名称', code: supplierPermissions.update },
   { parentGroup: '产品资料', group: '产品与物料', name: '查看成品', code: productPermissions.view },
+  {
+    parentGroup: '产品资料',
+    group: '工序管理',
+    name: '查看工序',
+    code: processStepPermissions.view,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '工序管理',
+    name: '新增工序',
+    code: processStepPermissions.create,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '工序管理',
+    name: '编辑工序',
+    code: processStepPermissions.update,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '工序管理',
+    name: '启用和停用工序',
+    code: processStepPermissions.changeStatus,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '工序管理',
+    name: '上传工序 SOP',
+    code: processStepPermissions.uploadSop,
+  },
   {
     parentGroup: '产品资料',
     group: '产品与物料',

@@ -1220,6 +1220,169 @@ export interface UpdateMaterialVariantSpecificationDto {
   version: number;
 }
 
+export interface ProcessStepDto {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  stepCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  stepName: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  description: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  defaultSopFileId: string | null;
+  /** @nullable */
+  sopFileName: string | null;
+  /** @nullable */
+  sopFileVersionNo: string | null;
+  /**
+   * 按 UTF-8 编码计算，最多 65535 字节。
+   * @nullable
+   */
+  remark: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  status: ProductStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProcessStepPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProcessStepDto[];
+}
+
+export interface ProcessStepOptionDto {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  stepCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  stepName: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  description: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  defaultSopFileId: string | null;
+  /** @nullable */
+  sopFileName: string | null;
+  /** @nullable */
+  sopFileVersionNo: string | null;
+}
+
+export interface CreateProcessStepDto {
+  status: ProductStatus;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  stepCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  stepName: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  description?: string | null;
+  /**
+   * 按 UTF-8 编码计算，最多 65535 字节。
+   * @nullable
+   */
+  remark?: string | null;
+}
+
+export interface UpdateProcessStepDto {
+  status?: ProductStatus;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  stepCode?: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  stepName?: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  description?: string | null;
+  /**
+   * 按 UTF-8 编码计算，最多 65535 字节。
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface UploadProcessStepSopFormDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  file: Blob | File;
+}
+
+export interface SetProcessStepDefaultSopDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * 传 null 解除默认 SOP。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  fileId: string | null;
+}
+
 export type WorkOrderStatus = (typeof WorkOrderStatus)[keyof typeof WorkOrderStatus];
 
 export const WorkOrderStatus = {
@@ -1897,6 +2060,22 @@ export type ListMaterialsParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId?: string;
   acquireMethod?: ProductAcquireMethod;
+};
+
+export type ListProcessStepsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  status?: ProductStatus;
+  /** @maxLength 255 */
+  keyword?: string;
 };
 
 export type ListWorkOrdersParams = {

@@ -54,6 +54,16 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'product/processes',
+    name: 'product-processes',
+    component: () => import('../views/product/ProcessesPage.vue'),
+    meta: {
+      title: '工序管理',
+      keepAliveName: 'ProcessesPage',
+      permission: 'product:processes:view',
+    },
+  },
+  {
     path: 'procurement/suppliers',
     name: 'procurement-suppliers',
     component: () => import('../views/procurement/SuppliersPage.vue'),

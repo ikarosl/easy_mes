@@ -8,8 +8,14 @@
       <span
         class="file-name"
         :title="file.originalName"
-        >{{ file.originalName }}</span
       >
+        {{ file.originalName }}
+        <small
+          v-if="file.versionNo"
+          class="file-version"
+          >{{ file.versionNo }}</small
+        >
+      </span>
       <div class="file-actions">
         <el-button
           v-if="canDownload && canPreviewFile(file.originalName)"
@@ -97,6 +103,10 @@ const run = (id: string, action: 'preview' | 'download'): void => {
   min-width: 0;
   overflow-wrap: anywhere;
   line-height: 20px;
+}
+.file-version {
+  display: block;
+  color: var(--el-text-color-secondary);
 }
 .file-actions {
   display: flex;

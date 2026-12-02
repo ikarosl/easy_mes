@@ -1,6 +1,4 @@
-import { TECHNICAL_FILE_MAX_SIZE_BYTES } from '@mes/utils';
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -12,7 +10,6 @@ import {
   UseInterceptors,
   type StreamableFile,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBadGatewayResponse,
   ApiBadRequestResponse,
@@ -32,14 +29,15 @@ import {
 } from '@nestjs/swagger';
 import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
-import {
-  attachmentBinaryContent,
-  requireValidAttachmentMediaType,
-  streamAttachment,
-} from '../../../attachment/public.js';
+import { attachmentBinaryContent, streamAttachment } from '../../../attachment/public.js';
 import { ProductService } from '../../application/product.service.js';
 import { technicalFilePermissions } from '../../domain/product.js';
 import { CatalogIdParamDto } from './catalog.dto.js';
+import {
+  TechnicalFileUploadInterceptor,
+  toTechnicalFileUpload,
+  type UploadedTechnicalFile,
+} from './technical-file-upload.js';
 import {
   TechnicalFilePageDto,
   TechnicalFileQueryDto,
@@ -47,12 +45,6 @@ import {
   TechnicalFileUploadFormDto,
   TechnicalFileUploadResultDto,
 } from './technical-file.dto.js';
-
-interface UploadedTechnicalFile {
-  originalname: string;
-  mimetype: string;
-  buffer: Buffer;
-}
 
 @ApiTags('attachments')
 @ApiBearerAuth()
@@ -74,20 +66,7 @@ export class TechnicalFileController {
 
   @Post()
   @RequirePermission(technicalFilePermissions.upload)
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: TECHNICAL_FILE_MAX_SIZE_BYTES, files: 1, fields: 1, fieldSize: 64 },
-      fileFilter: (_request, file, callback) => {
-        try {
-          requireValidAttachmentMediaType(file.originalname, file.mimetype);
-        } catch (error) {
-          callback(error instanceof Error ? error : new BadRequestException(), false);
-          return;
-        }
-        callback(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(TechnicalFileUploadInterceptor)
   @ApiOperation({ operationId: 'uploadTechnicalFile', summary: '上传技术文件' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: TechnicalFileUploadFormDto })
@@ -100,16 +79,7 @@ export class TechnicalFileController {
     @Body() { fileType = 'sop' }: TechnicalFileUploadDto,
     @CurrentActorId() actorId: string,
   ): Promise<TechnicalFileUploadResultDto> {
-    if (!file) throw new BadRequestException('请选择要上传的技术文件');
-    return this.productService.uploadTechnicalFile(
-      {
-        originalName: decodeMultipartFileName(file.originalname),
-        mimeType: file.mimetype,
-        buffer: file.buffer,
-      },
-      fileType,
-      actorId,
-    );
+    return this.productService.uploadTechnicalFile(toTechnicalFileUpload(file), fileType, actorId);
   }
 
   @Get(':id/content')
@@ -121,19 +91,5 @@ export class TechnicalFileController {
   @ApiBadGatewayResponse({ type: ApiErrorDto })
   async download(@Param() { id }: CatalogIdParamDto): Promise<StreamableFile> {
     return streamAttachment(await this.productService.downloadTechnicalFile(id));
-  }
-}
-
-function decodeMultipartFileName(fileName: string): string {
-  // Multer 按 Latin-1 读取普通文件名参数，尝试恢复浏览器写入的 UTF-8 字节。
-  const characters = Array.from(fileName);
-  if (characters.some((character) => character.codePointAt(0)! > 0xff)) {
-    return fileName.normalize('NFC');
-  }
-  const bytes = Uint8Array.from(characters, (character) => character.codePointAt(0)!);
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).normalize('NFC');
-  } catch {
-    return fileName.normalize('NFC');
   }
 }

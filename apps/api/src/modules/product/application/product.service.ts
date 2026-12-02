@@ -1,4 +1,3 @@
-import { toBeijingCompactTimestamp } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
 import {
   AttachmentService,
@@ -37,6 +36,7 @@ import {
   type WorkOrderProductOptionFilter,
   type WorkOrderProductOptionPage,
 } from './ports/product.repository.js';
+import { uploadProductTechnicalFile } from './upload-product-technical-file.js';
 
 type CreateProductCategoryInput = Pick<CreateProductCategory, 'categoryCode' | 'categoryName'> &
   Partial<CreateProductCategory>;
@@ -194,8 +194,7 @@ export class ProductService {
     fileType: TechnicalFileType,
     actorId: string,
   ): Promise<{ id: string }> {
-    const versionNo = fileType === 'sop' ? toBeijingCompactTimestamp(new Date()) : null;
-    return this.attachments.upload(file, fileType, versionNo, actorId);
+    return uploadProductTechnicalFile(this.attachments, file, fileType, actorId);
   }
 
   downloadTechnicalFile(id: string): Promise<AttachmentContent> {

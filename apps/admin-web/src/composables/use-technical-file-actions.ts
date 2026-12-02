@@ -7,6 +7,7 @@ import { useLatestReadRequest } from './requests/use-latest-read-request';
 export interface TechnicalFile {
   id: string;
   originalName: string;
+  versionNo?: string | null;
 }
 
 type ReadContent = (

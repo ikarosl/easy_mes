@@ -11,9 +11,10 @@ import { MaterialModule } from './materials/material.module.js';
 import { ProductCategoryController } from './presentation/http/product-category.controller.js';
 import { ProductController } from './presentation/http/product.controller.js';
 import { TechnicalFileController } from './presentation/http/technical-file.controller.js';
+import { ProcessStepModule } from './processes/process-step.module.js';
 
 @Module({
-  imports: [AttachmentModule, MaterialModule],
+  imports: [AttachmentModule, MaterialModule, ProcessStepModule],
   controllers: [ProductCategoryController, ProductController, TechnicalFileController],
   providers: [
     ProductService,
