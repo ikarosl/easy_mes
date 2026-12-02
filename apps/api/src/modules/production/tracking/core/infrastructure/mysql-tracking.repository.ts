@@ -83,8 +83,8 @@ export class MysqlTrackingRepository extends TrackingRepository {
     return withTransaction((db) => listTrackingTaskOptions(db, filter));
   }
 
-  getWorkbench(taskId: string): Promise<TrackingWorkbench> {
-    return withTransaction((db) => readTrackingWorkbench(db, taskId));
+  getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench> {
+    return withTransaction((db) => readTrackingWorkbench(db, taskId, includeSummary));
   }
 
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>> {

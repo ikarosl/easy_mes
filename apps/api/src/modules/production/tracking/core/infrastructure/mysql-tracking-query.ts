@@ -298,6 +298,7 @@ export async function readTrackingSteps(
 export async function readTrackingWorkbench(
   db: PoolConnection,
   taskId: string,
+  includeSummary = true,
 ): Promise<TrackingWorkbench> {
   const [[taskRow]] = await db.execute<TrackingTaskRow[]>(
     `SELECT ${taskColumns} FROM ${taskFrom} WHERE t.id = CAST(? AS UNSIGNED)`,
@@ -321,21 +322,9 @@ export async function readTrackingWorkbench(
      ORDER BY v.task_step_id, unit`,
     [taskId],
   );
-  const [[summary]] = await db.execute<TrackingSummaryRow[]>(
-    `SELECT COUNT(*) AS total_count, COALESCE(SUM(status = 'unused'), 0) AS unused_count,
-       COALESCE(SUM(status = 'in_progress'), 0) AS in_progress_count,
-       COALESCE(SUM(status = 'completed'), 0) AS completed_count,
-       COALESCE(SUM(status = 'scrapped'), 0) AS scrapped_count,
-       COALESCE(SUM(status = 'voided'), 0) AS voided_count,
-       (SELECT COUNT(*) FROM production_tracking_abnormality a
-        JOIN production_tracking_card ac ON ac.id = a.card_id
-        WHERE ac.task_id = CAST(? AS UNSIGNED)) AS abnormality_count
-     FROM production_tracking_card WHERE task_id = CAST(? AS UNSIGNED)`,
-    [taskId, taskId],
-  );
   const currentCounts = new Map(current.map((row) => [row.step_id, Number(row.card_count)]));
   const completedByStep = groupBy(completed, (row) => row.step_id);
-  return {
+  const workbench: TrackingWorkbench = {
     task,
     steps: steps.map((step) => {
       const completedRows = completedByStep.get(step.id) ?? [];
@@ -358,6 +347,23 @@ export async function readTrackingWorkbench(
         reportedQuantities,
       };
     }),
+  };
+  if (!includeSummary) return workbench;
+
+  const [[summary]] = await db.execute<TrackingSummaryRow[]>(
+    `SELECT COUNT(*) AS total_count, COALESCE(SUM(status = 'unused'), 0) AS unused_count,
+       COALESCE(SUM(status = 'in_progress'), 0) AS in_progress_count,
+       COALESCE(SUM(status = 'completed'), 0) AS completed_count,
+       COALESCE(SUM(status = 'scrapped'), 0) AS scrapped_count,
+       COALESCE(SUM(status = 'voided'), 0) AS voided_count,
+       (SELECT COUNT(*) FROM production_tracking_abnormality a
+        JOIN production_tracking_card ac ON ac.id = a.card_id
+        WHERE ac.task_id = CAST(? AS UNSIGNED)) AS abnormality_count
+     FROM production_tracking_card WHERE task_id = CAST(? AS UNSIGNED)`,
+    [taskId, taskId],
+  );
+  return {
+    ...workbench,
     summary: {
       totalCardCount: Number(summary.total_count),
       unusedCardCount: Number(summary.unused_count),

@@ -43,8 +43,8 @@ export class TrackingService {
     return this.repository.listTaskOptions(filter);
   }
 
-  getWorkbench(taskId: string): Promise<TrackingWorkbench> {
-    return this.repository.getWorkbench(taskId);
+  getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench> {
+    return this.repository.getWorkbench(taskId, includeSummary);
   }
 
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>> {

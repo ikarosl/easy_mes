@@ -7,6 +7,7 @@ import { type TrackingWorkbench, type useTrackingPageScope } from './tracking-re
 export function useTrackingWorkbench(
   taskId: Ref<string | null>,
   scope: ReturnType<typeof useTrackingPageScope>['scope'],
+  { includeSummary = false } = {},
 ) {
   const context = shallowRef<TrackingWorkbench | null>(null);
   const loading = ref(false);
@@ -29,10 +30,11 @@ export function useTrackingWorkbench(
     error.value = '';
     needsRefresh = false;
     try {
-      const { data } = await getProductionTrackingWorkbench(id, {
-        signal: read.signal,
-        skipErrorHandling: true,
-      });
+      const { data } = await getProductionTrackingWorkbench(
+        id,
+        { includeSummary },
+        { signal: read.signal, skipErrorHandling: true },
+      );
       if (read.isCurrent()) context.value = data;
     } catch (cause) {
       if (!read.isCurrent()) return;

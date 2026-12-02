@@ -103,7 +103,9 @@
             >打开生产工作台</el-button
           >
         </div>
-        <el-descriptions :column="4"
+        <el-descriptions
+          v-if="context.summary"
+          :column="4"
           ><el-descriptions-item label="计划数量">{{
             trackingQuantity(context.task.plannedQuantity, context.task.unit)
           }}</el-descriptions-item
@@ -459,7 +461,7 @@ const {
   error: contextError,
   refresh: refreshContext,
   taskLabel,
-} = useTrackingWorkbench(taskId, scope);
+} = useTrackingWorkbench(taskId, scope, { includeSummary: true });
 const cardTable = useTemplateRef<{ clearSelection: () => void }>('cardTable');
 const selectedCards = shallowRef<TrackingCardItem[]>([]);
 const labelCards = shallowRef<Pick<TrackingCardItem, 'id' | 'cardNo'>[]>();

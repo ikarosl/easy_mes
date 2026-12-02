@@ -1,10 +1,5 @@
 <template>
   <div class="workbench-page">
-    <WorkbenchTaskSummary
-      :context="context"
-      :loading="contextLoading"
-    />
-
     <section
       class="context-bar"
       :aria-busy="contextLoading"
@@ -436,7 +431,6 @@ import {
 } from './tracking-label-printing';
 import WorkbenchRecentReports from './WorkbenchRecentReports.vue';
 import WorkbenchRouteProgress from './WorkbenchRouteProgress.vue';
-import WorkbenchTaskSummary from './WorkbenchTaskSummary.vue';
 import {
   canUseTrackingCard,
   trackingQuantity,

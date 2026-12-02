@@ -57,6 +57,7 @@ import {
   TrackingTaskPageDto,
   TrackingTaskParamDto,
   TrackingWorkbenchDto,
+  TrackingWorkbenchQueryDto,
   VoidProductionTrackingCardDto,
 } from './tracking.dto.js';
 
@@ -106,8 +107,11 @@ export class TrackingController {
   @ApiOperation({ operationId: 'getProductionTrackingWorkbench', summary: '查看任务及工序进度' })
   @ApiOkResponse({ type: TrackingWorkbenchDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
-  getWorkbench(@Param() { taskId }: TrackingTaskParamDto): Promise<TrackingWorkbenchDto> {
-    return this.tracking.getWorkbench(taskId);
+  getWorkbench(
+    @Param() { taskId }: TrackingTaskParamDto,
+    @Query() { includeSummary }: TrackingWorkbenchQueryDto,
+  ): Promise<TrackingWorkbenchDto> {
+    return this.tracking.getWorkbench(taskId, includeSummary);
   }
 
   @Get('tracking-reports')

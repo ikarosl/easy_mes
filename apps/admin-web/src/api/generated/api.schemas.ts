@@ -3067,7 +3067,7 @@ export interface TrackingWorkbenchSummaryDto {
 export interface TrackingWorkbenchDto {
   task: TrackingTaskDto;
   steps: TrackingStepDto[];
-  summary: TrackingWorkbenchSummaryDto;
+  summary?: TrackingWorkbenchSummaryDto;
 }
 
 export interface TrackingReportDto {
@@ -4109,6 +4109,11 @@ export type ListProductionTrackingTaskOptionsParams = {
   keyword?: string;
   /** active 仅返回执行中的批量任务，包含没有所属工单的任务。 */
   scope?: TrackingTaskScope;
+};
+
+export type GetProductionTrackingWorkbenchParams = {
+  /** 默认返回任务汇总。设为 false 时返回任务资料和工序进度。 */
+  includeSummary?: boolean;
 };
 
 export type ListProductionTrackingReportsParams = {

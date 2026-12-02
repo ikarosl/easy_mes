@@ -74,7 +74,7 @@ export abstract class TrackingRepository {
   abstract listCards(filter: TrackingCardFilter): Promise<TrackingPage<TrackingCard>>;
   abstract getCard(cardId: string): Promise<TrackingCardDetail>;
   abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
-  abstract getWorkbench(taskId: string): Promise<TrackingWorkbench>;
+  abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
   abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>>;
 
   abstract createCard(

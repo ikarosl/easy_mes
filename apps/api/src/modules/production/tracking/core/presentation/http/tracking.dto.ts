@@ -12,6 +12,7 @@ import {
 import { ApiProperty, ApiPropertyOptional, IntersectionType, OmitType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -24,6 +25,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { isDatabaseId } from '../../../../../../common/persistence/database-id.js';
+import { toQueryBoolean } from '../../../../../../presentation/http/query-transform.js';
 import {
   databaseId,
   dateTime,
@@ -118,6 +120,17 @@ export class TrackingTaskOptionsQueryDto extends WorkOrderSearchQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(trackingTaskScopes)
   scope?: TrackingTaskScope;
+}
+
+export class TrackingWorkbenchQueryDto {
+  @ApiPropertyOptional({
+    default: true,
+    description: '默认返回任务汇总。设为 false 时返回任务资料和工序进度。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  includeSummary?: boolean;
 }
 
 export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
@@ -498,8 +511,8 @@ export class TrackingWorkbenchDto implements TrackingWorkbench {
   @ApiProperty({ type: [TrackingStepDto] })
   steps!: TrackingStepDto[];
 
-  @ApiProperty({ type: TrackingWorkbenchSummaryDto })
-  summary!: TrackingWorkbenchSummaryDto;
+  @ApiPropertyOptional({ type: TrackingWorkbenchSummaryDto })
+  summary?: TrackingWorkbenchSummaryDto;
 }
 
 export class TrackingScanResultDto implements TrackingScanResult {

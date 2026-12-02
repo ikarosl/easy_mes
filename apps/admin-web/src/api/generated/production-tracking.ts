@@ -9,6 +9,7 @@ import type {
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   CreateTrackingAbnormalityDto,
+  GetProductionTrackingWorkbenchParams,
   ListProductionTrackingAbnormalitiesParams,
   ListProductionTrackingAbnormalityLabelsParams,
   ListProductionTrackingCardsParams,
@@ -83,12 +84,14 @@ export const listProductionTrackingTaskOptions = (
  */
 export const getProductionTrackingWorkbench = (
   taskId: string,
+  params?: GetProductionTrackingWorkbenchParams,
   options?: SecondParameter<typeof apiRequest<TrackingWorkbenchDto>>,
 ) => {
   return apiRequest<TrackingWorkbenchDto>(
     {
       url: `/api/production/tasks/${encodeURIComponent(String(taskId))}/tracking-workbench`,
       method: 'GET',
+      params,
     },
     options,
   );

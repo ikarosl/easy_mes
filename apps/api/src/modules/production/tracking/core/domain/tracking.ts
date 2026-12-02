@@ -121,7 +121,7 @@ export interface TrackingWorkbenchSummary {
 export interface TrackingWorkbench {
   task: TrackingTask;
   steps: TrackingStep[];
-  summary: TrackingWorkbenchSummary;
+  summary?: TrackingWorkbenchSummary;
 }
 
 export interface TrackingScanResult {

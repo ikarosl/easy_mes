@@ -29,6 +29,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
+import { toQueryBoolean } from '../../../../presentation/http/query-transform.js';
 import {
   identityNameMaxLength,
   type IdentityUserOption,
@@ -61,9 +62,6 @@ export const trimString = ({ value }: { value: unknown }): unknown =>
 
 const toQueryInteger = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' && /^[0-9]+$/.test(value) ? Number(value) : value;
-
-const toQueryBoolean = ({ value }: { value: unknown }): unknown =>
-  value === 'true' ? true : value === 'false' ? false : value;
 
 export const databaseId = { pattern: databaseIdPattern.source, example: '1' };
 export const nullableId = { ...databaseId, type: String, nullable: true };
