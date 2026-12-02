@@ -1,4 +1,5 @@
 import {
+  taskTypeLabels,
   trackingCardStatusLabels,
   trackingResolutionLabels,
   type trackingCardStatuses,
@@ -6,7 +7,13 @@ import {
 } from '@mes/contracts/production';
 import { formatBeijingDateTime } from '@mes/utils';
 import { formatQuantity } from '../work-orders/work-order-presentation';
-import type { TrackingCardItem, TrackingStep } from './tracking-requests';
+import type { TrackingCardItem, TrackingStep, TrackingWorkbench } from './tracking-requests';
+
+export function trackingTaskLabel(
+  task: Pick<TrackingWorkbench['task'], 'taskNo' | 'productName' | 'taskType'>,
+): string {
+  return [task.taskNo, task.productName, taskTypeLabels[task.taskType]].join(' / ');
+}
 
 type CardStatus = (typeof trackingCardStatuses)[number];
 const trackingStatusType = {

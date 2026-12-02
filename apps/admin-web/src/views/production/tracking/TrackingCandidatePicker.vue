@@ -25,6 +25,7 @@ import { listProductionTrackingTaskOptions } from '../../../api/generated/produc
 import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
+import { trackingTaskLabel } from './tracking-presentation';
 import { showTrackingReadError } from './tracking-requests';
 
 interface Candidate {
@@ -66,9 +67,9 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
       );
       return {
         ...data,
-        items: data.items.map(({ id, taskNo, productCode, productName }) => ({
-          id,
-          label: [taskNo, productCode, productName].filter(Boolean).join(' / '),
+        items: data.items.map((task) => ({
+          id: task.id,
+          label: trackingTaskLabel(task),
         })),
       };
     },

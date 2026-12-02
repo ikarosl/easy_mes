@@ -11,7 +11,6 @@
             :scope="scope"
             :known-label="taskLabel"
             :disabled="locked"
-            search-placeholder="搜索任务号 / 产品"
             @update:model-value="changeTask"
           />
         </div>
@@ -60,19 +59,18 @@
         <span>{{
           [context.task.productCode, context.task.productName].filter(Boolean).join(' / ')
         }}</span>
+        <el-tag :type="typeOfTask(context.task.taskType).type">{{
+          typeOfTask(context.task.taskType).label
+        }}</el-tag>
         <el-tag :type="taskStatusMeta(context.task.status).type">{{
           taskStatusMeta(context.task.status).label
         }}</el-tag>
       </div>
       <InlineHint
-        v-if="context && !taskReady && !contextLoading"
+        v-if="bindingHint"
         tone="warning"
+        >{{ bindingHint }}</InlineHint
       >
-        <template v-if="context.task.taskType === 'research'"
-          >研发任务不使用追踪卡及单件刻码。</template
-        >
-        <template v-else>单件刻码仅在批量任务已开工且任务信息有效时绑定，请核对任务状态。</template>
-      </InlineHint>
       <form
         class="binding-fields"
         @submit.prevent="lookupCard()"
@@ -343,7 +341,7 @@ import { useLatestReadRequest } from '../../../composables/requests/use-latest-r
 import LabelPrinterSettingsDialog from '../../../devices/label-printer/LabelPrinterSettingsDialog.vue';
 import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
 import { useAuthStore } from '../../../stores/auth';
-import { taskStatusMeta } from '../tasks/task-presentation';
+import { taskStatusMeta, typeOfTask } from '../tasks/task-presentation';
 import TrackingBatchItemMarkDialog from './TrackingBatchItemMarkDialog.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
@@ -387,6 +385,15 @@ const {
   refresh: refreshContext,
   taskLabel,
 } = useTrackingWorkbench(taskId, scope);
+const bindingHint = computed(() => {
+  const task = context.value?.task;
+  if (!task || task.id !== taskId.value || contextLoading.value || contextError.value) return '';
+  if (task.taskType === 'research') return '要绑定单件刻码，请选择执行中的批量生产任务。';
+  if (task.status === 'draft' || task.status === 'pending') return '任务开工后可以绑定单件刻码。';
+  if (task.status === 'completed' || task.status === 'cancelled')
+    return '可在下方查看这张任务已有的刻码记录。';
+  return '';
+});
 const taskReady = computed(() =>
   Boolean(
     context.value &&

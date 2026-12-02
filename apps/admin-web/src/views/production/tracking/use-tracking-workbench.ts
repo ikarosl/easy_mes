@@ -2,6 +2,7 @@ import { computed, onActivated, ref, shallowRef, watch, type Ref } from 'vue';
 import { getProductionTrackingWorkbench } from '../../../api/generated/production-tracking';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { lastTaskChange } from '../tasks/task-changes';
+import { trackingTaskLabel } from './tracking-presentation';
 import { type TrackingWorkbench, type useTrackingPageScope } from './tracking-requests';
 
 export function useTrackingWorkbench(
@@ -69,9 +70,7 @@ export function useTrackingWorkbench(
   });
   const taskLabel = computed(() => {
     const task = context.value?.task;
-    return task
-      ? [task.taskNo, task.productCode, task.productName].filter(Boolean).join(' / ')
-      : undefined;
+    return task ? trackingTaskLabel(task) : undefined;
   });
   return { context, loading, error, refresh, taskLabel };
 }
