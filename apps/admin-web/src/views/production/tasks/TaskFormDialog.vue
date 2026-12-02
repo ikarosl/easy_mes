@@ -86,14 +86,11 @@
         />
       </el-form-item>
       <section
-        class="allocation-summary"
-        aria-label="任务分配"
+        :class="{ 'allocation-summary': allocation }"
+        :aria-label="allocation ? '任务分配' : undefined"
       >
-        <h3>任务分配</h3>
-        <div
-          class="allocation-grid"
-          :class="{ 'allocation-grid--single': !allocation }"
-        >
+        <h3 v-if="allocation">任务分配</h3>
+        <div :class="{ 'allocation-grid': allocation }">
           <dl
             v-if="allocation"
             class="allocation-quantities"
@@ -114,6 +111,7 @@
           <el-form-item
             class="allocation-quantity"
             label="计划数量"
+            :label-position="allocation ? 'top' : 'left'"
             :error="errors.plannedQuantity"
             :required="canEditPlan"
           >
@@ -682,9 +680,6 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
   align-items: start;
   gap: 12px 28px;
 }
-.allocation-grid--single {
-  grid-template-columns: minmax(0, 280px);
-}
 .allocation-quantities {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -703,7 +698,7 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.allocation-quantity {
+.allocation-grid .allocation-quantity {
   margin-bottom: 0;
 }
 .allocation-quantity :deep(.el-form-item__error) {
