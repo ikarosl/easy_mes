@@ -56,13 +56,6 @@
         >本次分盘总量由现场填写，不计完成量或库存。选择“生成并打印追踪卡”将自动打印全部标签。</InlineHint
       >
     </el-form>
-    <el-alert
-      v-if="printFailed && !result && printNotice"
-      :title="printNotice"
-      type="error"
-      show-icon
-      :closable="false"
-    />
     <TrackingSubmissionNotice
       :message="failure"
       :unconfirmed="unconfirmed"

@@ -1,6 +1,7 @@
 import { IDEMPOTENCY_KEY_HEADER } from '@mes/request';
 import { ElMessage } from 'element-plus';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { showFinalRequestError } from '../../../api/error-handler';
 import { ApiRequestError, getRequestError } from '../../../api/http';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import { canShowRequestError, type WorkOrderPageScope } from '../work-orders/work-order-requests';
@@ -28,15 +29,54 @@ function newKey(): string {
   );
 }
 
+export function useTrackingErrorNotice<T>(scope: WorkOrderPageScope, display: (error: T) => void) {
+  let pending: T | undefined;
+
+  function clear(): void {
+    pending = undefined;
+  }
+
+  watch(
+    [scope.isActive, scope.isCurrent],
+    ([active, isCurrent]) => {
+      if (!isCurrent) clear();
+      if (!active || pending === undefined) return;
+      const error = pending;
+      clear();
+      display(error);
+    },
+    { flush: 'post' },
+  );
+
+  function show(error: T): void {
+    if (!scope.isCurrent()) return;
+    if (scope.isActive()) {
+      clear();
+      display(error);
+    } else {
+      pending = error;
+    }
+  }
+
+  return { show, clear };
+}
+
 export function useTrackingSubmission<T>(
   scope: WorkOrderPageScope,
   confirmData?: (data: T) => boolean,
+  errorPresentation?: 'global',
 ) {
   const submitting = ref(false);
   const failure = ref('');
   const conflict = ref(false);
   const unconfirmed = ref(false);
   const retryable = ref(false);
+  const errorNotice =
+    errorPresentation === 'global'
+      ? useTrackingErrorNotice<ApiRequestError>(scope, (error) =>
+          showFinalRequestError(error, 'POST'),
+        )
+      : undefined;
   let current: Submission<T> | undefined;
 
   function reset(): void {
@@ -46,6 +86,7 @@ export function useTrackingSubmission<T>(
     unconfirmed.value = false;
     retryable.value = false;
     current = undefined;
+    errorNotice?.clear();
   }
 
   async function run(submission: Submission<T>, retrying: boolean): Promise<T | undefined> {
@@ -77,13 +118,14 @@ export function useTrackingSubmission<T>(
         failure.value = '办理结果待确认。可重试原请求，也可先核对原记录。';
         unconfirmed.value = true;
         retryable.value = true;
-        if (!retrying && scope.isActive())
+        if (!errorPresentation && !retrying && scope.isActive())
           ElMessage.warning({ message: failure.value, grouping: true });
       } else {
         conflict.value = error.code === 'CONCURRENT_MODIFICATION';
         failure.value = conflict.value ? '记录已有更新，请刷新并核对后再提交。' : error.message;
       }
       if (error.requestId) failure.value += `（请求编号 ${error.requestId}）`;
+      errorNotice?.show(error);
     } finally {
       submitting.value = false;
     }

@@ -67,22 +67,16 @@
         <el-button
           :icon="Refresh"
           :loading="contextLoading"
-          :disabled="setupLocked || !taskId"
+          :disabled="creating || scanning || !taskId"
+          :type="contextError ? 'danger' : undefined"
           text
           circle
           aria-label="刷新任务和工序信息"
-          title="刷新任务和工序信息"
+          :title="contextError || '刷新任务和工序信息'"
           @click="refreshSetup"
         />
       </div>
     </section>
-    <el-alert
-      v-if="contextError"
-      :title="contextError"
-      type="error"
-      show-icon
-      :closable="false"
-    />
     <el-alert
       v-if="context?.task.status === 'draft'"
       title="任务草稿尚未下达，请在生产任务中下达并开工。"
@@ -165,7 +159,34 @@
                     ><el-icon><FullScreen /></el-icon
                   ></template>
                 </el-input>
+                <el-popover
+                  v-if="active && (scanUnknown || scanConflict)"
+                  trigger="click"
+                  placement="top"
+                  :width="300"
+                >
+                  <template #reference>
+                    <el-button
+                      size="large"
+                      type="primary"
+                      >核对扫码</el-button
+                    >
+                  </template>
+                  <TrackingSubmissionNotice
+                    :message="scanFailure"
+                    :unconfirmed="scanUnknown"
+                    :retryable="scanRetryable"
+                    :conflict="scanConflict"
+                    :busy="scanning"
+                    allow-discard
+                    can-refresh
+                    @retry="scan(undefined, true)"
+                    @discard="discardScan"
+                    @refresh="refreshScan"
+                  />
+                </el-popover>
                 <el-button
+                  v-else
                   native-type="submit"
                   size="large"
                   type="primary"
@@ -193,7 +214,57 @@
                   controls-position="right"
                   :disabled="setupLocked || !canCreate"
                 />
+                <el-popover
+                  v-if="active && (createUnknown || createConflict || printRecovery)"
+                  trigger="click"
+                  placement="top"
+                  :width="320"
+                >
+                  <template #reference>
+                    <el-button
+                      class="create-card-action"
+                      type="primary"
+                      plain
+                      >{{ printRecovery ? '核对打印' : '核对建卡' }}</el-button
+                    >
+                  </template>
+                  <template v-if="printRecovery && lastCreated">
+                    <p class="print-recovery-message">
+                      {{ lastCreated.cardNo }} 已生成并到站。{{ printNotice }}
+                    </p>
+                    <div class="print-actions">
+                      <el-button
+                        link
+                        type="primary"
+                        :disabled="creating || printer.busy.value"
+                        @click="reprintOriginal"
+                        >补打原标签</el-button
+                      >
+                      <el-button
+                        link
+                        :disabled="creating"
+                        @click="printNotice = ''"
+                        >已核对，继续下一盘</el-button
+                      >
+                    </div>
+                  </template>
+                  <TrackingSubmissionNotice
+                    v-else
+                    :message="createFailure"
+                    :unconfirmed="createUnknown"
+                    :retryable="createRetryable"
+                    :conflict="createConflict"
+                    :busy="creating"
+                    allow-discard
+                    can-refresh
+                    @retry="recoverCreate"
+                    @discard="discardCreate"
+                    @refresh="refreshCreate"
+                  />
+                </el-popover>
                 <el-button
+                  v-else
+                  class="create-card-action"
                   native-type="submit"
                   type="primary"
                   plain
@@ -214,71 +285,12 @@
                   >
                 </el-tooltip>
               </form>
-              <el-alert
-                v-if="printFailed && printNotice && !lastCreated"
-                :title="printNotice"
-                type="error"
-                show-icon
-                :closable="false"
-              >
-                <el-button
-                  link
-                  type="primary"
-                  :disabled="creating || printer.busy.value"
-                  @click="printerSettings = true"
-                  >打印设置</el-button
-                >
-              </el-alert>
-              <el-alert
-                v-if="printFailed && printNotice && lastCreated"
-                :title="`${lastCreated.cardNo} 已生成并到站。${printNotice}`"
-                type="warning"
-                show-icon
-                :closable="false"
-              >
-                <div class="print-actions">
-                  <el-button
-                    link
-                    type="primary"
-                    :loading="creating"
-                    :disabled="creating || printer.busy.value || !active"
-                    @click="reprintOriginal"
-                    >补打原标签</el-button
-                  >
-                  <el-button
-                    link
-                    type="primary"
-                    :disabled="creating || printer.busy.value"
-                    @click="printerSettings = true"
-                    >打印设置</el-button
-                  >
-                  <el-button
-                    link
-                    type="primary"
-                    :disabled="creating || !active"
-                    @click="printNotice = ''"
-                    >已核对，继续下一盘</el-button
-                  >
-                </div>
-              </el-alert>
               <el-text
                 v-if="createError"
                 type="danger"
                 size="small"
                 >{{ createError }}</el-text
               >
-              <TrackingSubmissionNotice
-                :message="createFailure"
-                :unconfirmed="createUnknown"
-                :retryable="createRetryable"
-                :conflict="createConflict"
-                :busy="creating"
-                allow-discard
-                can-refresh
-                @retry="recoverCreate"
-                @discard="discardCreate"
-                @refresh="refreshCreate"
-              />
             </div>
             <el-button
               v-if="canManage"
@@ -294,18 +306,6 @@
               >查看全部追踪卡 <el-icon><ArrowRight /></el-icon
             ></el-button>
           </div>
-          <TrackingSubmissionNotice
-            :message="scanFailure"
-            :unconfirmed="scanUnknown"
-            :retryable="scanRetryable"
-            :conflict="scanConflict"
-            :busy="scanning"
-            allow-discard
-            can-refresh
-            @retry="scan(undefined, true)"
-            @discard="discardScan"
-            @refresh="refreshScan"
-          />
           <WorkbenchCurrentCard
             :card="currentCard ?? null"
             :steps="context?.steps ?? []"
@@ -519,7 +519,11 @@ const {
   retry: retryScan,
   confirmDiscard: confirmDiscardScan,
   reset: resetScan,
-} = useTrackingSubmission<ScanResult>(scope, (result) => !!result.card?.id);
+} = useTrackingSubmission<ScanResult>(
+  scope,
+  (result) => !!result.card?.id && Array.isArray(result.card.visits),
+  'global',
+);
 const scanText = ref('');
 const scanResult = ref('');
 const scanInput = useTemplateRef<{ focus: () => void }>('scanInput');
@@ -550,7 +554,11 @@ const {
   printFailed,
   printNotice,
   printUnknown,
-} = useCreateTrackingCards<TrackingCard>(scope, (card) => [card]);
+} = useCreateTrackingCards<TrackingCard>(
+  scope,
+  (card) => (Array.isArray(card.visits) ? [card] : []),
+  'global',
+);
 const creating = computed(() => printing.value || savingCard.value || reprinting.value);
 const printRecovery = computed(() =>
   Boolean(lastCreated.value && printFailed.value && printNotice.value),
@@ -582,7 +590,8 @@ const cardCanWork = computed(
 useTrackingCloseGuard('production-workbench', () =>
   scanning.value || creating.value
     ? 'saving'
-    : scanUnknown.value ||
+    : printRecovery.value ||
+        scanUnknown.value ||
         createUnknown.value ||
         scanText.value.trim() ||
         createQuantity.value !== createBaseline.value
@@ -646,6 +655,7 @@ async function reprintOriginal(): Promise<void> {
     const failure = trackingPrintFailure(cause);
     printNotice.value = failure.message;
     printUnknown.value = failure.unknown;
+    if (active.value) ElMessage.error({ message: failure.message, grouping: true });
   } finally {
     reprinting.value = false;
   }
@@ -744,7 +754,14 @@ function acceptCreated(card: TrackingCard | undefined): void {
   createQuantity.value = createBaseline.value;
   scanText.value = '';
   scanResult.value = `${card.cardNo} 已生成并到站。`;
-  if (active.value && printNotice.value && !printFailed.value) ElMessage.success(printNotice.value);
+  if (active.value && printNotice.value) {
+    if (printFailed.value)
+      ElMessage.warning({
+        message: `${card.cardNo} 已生成并到站。${printNotice.value}`,
+        grouping: true,
+      });
+    else ElMessage.success(printNotice.value);
+  }
   lastTrackingChange.value = { taskId: card.taskId, cardId: card.id };
 }
 async function createOne(print: boolean): Promise<void> {
@@ -1089,10 +1106,16 @@ useActivePageSerialScan(
 .create-controls .el-button {
   margin-left: 0;
 }
+.create-card-action {
+  min-width: calc(5em + 32px);
+}
 .print-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.print-recovery-message {
+  margin: 0 0 8px;
 }
 .print-actions .el-button {
   margin-left: 0;

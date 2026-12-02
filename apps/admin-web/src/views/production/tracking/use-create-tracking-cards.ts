@@ -1,9 +1,10 @@
+import { ElMessage } from 'element-plus';
 import { ref } from 'vue';
 import { checkLabelPrinter, printBarcodeLabels } from '../../../devices/label-printer';
 import { useLabelPrinter } from '../../../devices/label-printer/use-label-printer';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { trackingBarcodeLabels, trackingPrintFailure } from './tracking-label-printing';
-import { useTrackingSubmission } from './use-tracking-submission';
+import { useTrackingErrorNotice, useTrackingSubmission } from './use-tracking-submission';
 
 interface LabelCard {
   id: string;
@@ -13,17 +14,30 @@ interface LabelCard {
 export function useCreateTrackingCards<T>(
   scope: WorkOrderPageScope,
   resultCards: (result: T) => readonly LabelCard[],
+  errorPresentation?: 'global',
 ) {
-  const mutation = useTrackingSubmission<T>(scope, (result) => {
-    const cards = resultCards(result);
-    return cards.length > 0 && cards.every((card) => Boolean(card.id && card.cardNo));
-  });
+  const mutation = useTrackingSubmission<T>(
+    scope,
+    (result) => {
+      const cards = resultCards(result);
+      return cards.length > 0 && cards.every((card) => Boolean(card.id && card.cardNo));
+    },
+    errorPresentation,
+  );
   const printer = useLabelPrinter();
+  const precheckNotice = useTrackingErrorNotice<string>(scope, (message) =>
+    ElMessage.error({ message, grouping: true }),
+  );
   const printing = ref(false);
   const printNotice = ref('');
   const printUnknown = ref(false);
   const printFailed = ref(false);
   let printOnSuccess = true;
+
+  function reset(): void {
+    precheckNotice.clear();
+    mutation.reset();
+  }
 
   async function perform(
     send: Parameters<typeof mutation.submit>[0],
@@ -31,6 +45,7 @@ export function useCreateTrackingCards<T>(
   ): Promise<T | undefined> {
     if (printing.value || mutation.submitting.value || !scope.isActive() || !scope.isCurrent())
       return;
+    precheckNotice.clear();
     printNotice.value = '';
     printUnknown.value = false;
     printFailed.value = false;
@@ -38,10 +53,12 @@ export function useCreateTrackingCards<T>(
     if (!print) return mutation.submit(send);
 
     printing.value = true;
+    let precheckPassed = false;
     let result: T | undefined;
     try {
       await printer.runOperation(async (settings) => {
         await checkLabelPrinter(settings);
+        precheckPassed = true;
         if (!scope.isActive() || !scope.isCurrent()) return;
         result = await mutation.submit(send);
         if (result && scope.isCurrent()) {
@@ -50,11 +67,12 @@ export function useCreateTrackingCards<T>(
         }
       });
     } catch (cause) {
-      if (scope.isCurrent()) {
-        printFailed.value = true;
-        if (result) showPrintFailure(cause);
-        else
-          printNotice.value = `${cause instanceof Error ? cause.message : '打印机未就绪。'} 请打开打印设置，选好打印机后重试。`;
+      if (precheckPassed && !result) throw cause;
+      if (result) {
+        if (scope.isCurrent()) showPrintFailure(cause);
+      } else {
+        const reason = cause instanceof Error ? cause.message : '打印机未就绪';
+        precheckNotice.show(`${reason}。本次建卡未提交，请到顶部“打印设置”检查后重试。`);
       }
     } finally {
       printing.value = false;
@@ -86,5 +104,14 @@ export function useCreateTrackingCards<T>(
     printNotice.value = failure.message;
   }
 
-  return { ...mutation, printing, printNotice, printFailed, printUnknown, perform, retryCreate };
+  return {
+    ...mutation,
+    printing,
+    printNotice,
+    printFailed,
+    printUnknown,
+    perform,
+    retryCreate,
+    reset,
+  };
 }

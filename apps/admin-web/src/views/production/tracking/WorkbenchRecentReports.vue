@@ -3,7 +3,7 @@
     <header class="reports-heading">
       <div class="reports-title">
         <h2>最近报工</h2>
-        <span>{{ taskDescription }}</span>
+        <span>{{ error || taskDescription }}</span>
       </div>
       <div class="reports-tools">
         <el-button
@@ -24,14 +24,6 @@
         </el-button>
       </div>
     </header>
-    <el-alert
-      v-if="error"
-      :title="error"
-      type="error"
-      show-icon
-      :closable="false"
-      class="reports-error"
-    />
     <el-table
       v-loading="loading"
       :data="items"
@@ -162,10 +154,6 @@ const taskDescription = computed(() => {
 }
 .reports-tools .el-button + .el-button {
   margin-left: 0;
-}
-.reports-error {
-  width: auto;
-  margin: 16px 20px;
 }
 .recent-reports :deep(.el-table__header th) {
   background: var(--el-fill-color-light);
