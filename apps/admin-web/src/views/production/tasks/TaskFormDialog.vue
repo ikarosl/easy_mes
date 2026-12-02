@@ -47,6 +47,14 @@
         label="所属工单"
         :error="workOrderTypeError"
       >
+        <template #label="{ label }">
+          {{ label }}
+          <span class="order-type-hint">
+            只可关联{{
+              fields.taskType === 'research' ? '研发' : '批量'
+            }}工单。只有未关联工单的草稿可以修改任务类型。
+          </span>
+        </template>
         <TaskCandidatePicker
           :key="`${baseTask?.version ?? ''}:${fields.productId ?? ''}`"
           v-model="fields.workOrderId"
@@ -637,6 +645,11 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
 }
 .task-form {
   container-type: inline-size;
+}
+.order-type-hint {
+  margin-inline-start: 8px;
+  color: var(--el-text-color-regular);
+  font-size: var(--el-font-size-extra-small);
 }
 .task-route {
   grid-column: 1 / -1;
