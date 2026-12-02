@@ -413,6 +413,9 @@ export class TrackingReportDto
 }
 
 export class TrackingCardDetailDto extends TrackingCardDto implements TrackingCardDetail {
+  @ApiProperty({ ...nullableString, description: '当前不能作废的原因。允许作废时为空。' })
+  voidBlockedReason!: string | null;
+
   @ApiProperty({ type: [TrackingVisitDto] })
   visits!: TrackingVisitDto[];
 }

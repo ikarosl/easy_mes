@@ -104,16 +104,27 @@
         <el-button
           v-if="canManage"
           :disabled="!ready"
-          @click="action = 'adjust'"
+          @click="openAction('adjust')"
           >调整盘量</el-button
         >
         <el-button
           v-if="canManage"
-          :disabled="!ready"
+          :disabled="!canVoid"
           type="danger"
           plain
-          @click="action = 'void'"
+          @click="openAction('void')"
           >作废追踪卡</el-button
+        >
+        <InlineHint
+          v-if="
+            canManage &&
+            card.voidBlockedReason &&
+            card.status !== 'voided' &&
+            card.status !== 'scrapped'
+          "
+          tone="warning"
+          role="status"
+          >{{ card.voidBlockedReason }}</InlineHint
         >
       </el-space>
       <TrackingCardRecords
@@ -124,7 +135,7 @@
         :steps="steps"
         :can-report="canOperate"
         :actions-disabled="!ready"
-        @report="action = 'abnormality'"
+        @report="openAction('abnormality')"
       />
     </div>
     <template #footer>
@@ -153,7 +164,8 @@
     :scope="scope"
     :visible="visible"
     :route-name="routeName"
-    @close="action = undefined"
+    :load-card="action === 'void' ? loadCard : undefined"
+    @close="actionClosed"
     @saved="actionSaved"
   />
   <TrackingLabelDialog
@@ -169,8 +181,10 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { getProductionTrackingCard } from '../../../api/generated/production-tracking';
+import InlineHint from '../../../components/InlineHint.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { lastTaskChange } from '../tasks/task-changes';
 import TrackingCardActionDialog from './TrackingCardActionDialog.vue';
 import TrackingCardRecords from './TrackingCardRecords.vue';
 import TrackingLabelDialog from './TrackingLabelDialog.vue';
@@ -237,8 +251,11 @@ const ready = computed(() =>
     canUseTrackingCard(card.value),
   ),
 );
+const canVoid = computed(
+  () => Boolean(props.canManage) && ready.value && card.value?.voidBlockedReason === null,
+);
 
-async function loadCard(): Promise<void> {
+async function loadCard(): Promise<TrackingCard | undefined> {
   if (!props.scope.isCurrent()) return;
   if (!props.visible || !reads.isActive()) {
     needsRefresh = true;
@@ -258,6 +275,7 @@ async function loadCard(): Promise<void> {
       const sameVersion = card.value?.version === data.version;
       card.value = data;
       if (sameVersion) records.value?.refresh();
+      return data;
     }
   } catch (cause) {
     if (!read.isCurrent()) return;
@@ -272,8 +290,18 @@ function refresh(): void {
   void loadCard();
   void refreshContext();
 }
+function openAction(target: TrackingCardAction): void {
+  if (!ready.value) return;
+  if (target === 'abnormality' ? !props.canOperate : !props.canManage) return;
+  if (target === 'void' && !canVoid.value) return;
+  action.value = target;
+}
 function requestClose(): void {
   if (!action.value && !labelsOpen.value) emit('close');
+}
+function actionClosed(refreshNeeded: boolean): void {
+  action.value = undefined;
+  if (refreshNeeded) void loadCard();
 }
 function actionSaved(): void {
   action.value = undefined;
@@ -281,13 +309,15 @@ function actionSaved(): void {
 
 watch(ready, (allowed) => {
   if (!allowed || !initialAction) return;
-  if (initialAction === 'abnormality' ? props.canOperate : props.canManage)
-    action.value = initialAction;
+  openAction(initialAction);
   initialAction = undefined;
 });
 watch(lastTrackingChange, (change) => {
   if (change?.cardId === props.cardId || (!change?.cardId && change?.taskId === card.value?.taskId))
     void loadCard();
+});
+watch(lastTaskChange, (change) => {
+  if (card.value && change?.taskId === card.value.taskId) void loadCard();
 });
 watch(
   () => props.visible,

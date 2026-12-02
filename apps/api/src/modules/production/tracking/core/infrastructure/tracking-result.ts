@@ -14,6 +14,9 @@ import type {
 } from '../domain/tracking.js';
 
 type Validator = (value: unknown) => boolean;
+type TrackingCardSnapshot = Omit<TrackingCardDetail, 'voidBlockedReason'> & {
+  voidBlockedReason?: string | null;
+};
 const isText: Validator = (value) => typeof value === 'string';
 const isBoolean: Validator = (value) => typeof value === 'boolean';
 const isDateTime: Validator = (value) =>
@@ -92,14 +95,16 @@ const cardFields = {
   voidedBy: nullable(isDatabaseId),
   version: isInteger(1, workOrderVersionMax),
   visits: arrayOf((visit) => matchesFields(visit, visitFields)),
-} satisfies Record<keyof TrackingCardDetail, Validator>;
+} satisfies Record<keyof Omit<TrackingCardSnapshot, 'voidBlockedReason'>, Validator>;
 
-const isTrackingCard = (value: unknown): value is TrackingCardDetail =>
-  matchesFields(value, cardFields);
+const isTrackingCardSnapshot = (value: unknown): value is TrackingCardSnapshot =>
+  isRecord(value) &&
+  matchesFields(value, cardFields) &&
+  (!Object.hasOwn(value, 'voidBlockedReason') || nullable(isText)(value.voidBlockedReason));
 
 export function decodeTrackingCard(value: unknown): TrackingCardDetail {
-  if (!isTrackingCard(value)) throw new Error('追踪卡操作结果格式无效');
-  return value;
+  if (!isTrackingCardSnapshot(value)) throw new Error('追踪卡操作结果格式无效');
+  return withVoidBlockedReason(value);
 }
 
 export function decodeTrackingCards(value: unknown): CreateTrackingCardsResult {
@@ -108,24 +113,34 @@ export function decodeTrackingCards(value: unknown): CreateTrackingCardsResult {
     !Array.isArray(cards) ||
     cards.length < 1 ||
     cards.length > trackingCardBatchLimit ||
-    !cards.every(isTrackingCard)
+    !cards.every(isTrackingCardSnapshot)
   ) {
     throw new Error('批量建卡结果格式无效');
   }
-  return { cards };
+  return { cards: cards.map(withVoidBlockedReason) };
 }
 
 export function decodeTrackingScan(value: unknown): TrackingScanResult {
   if (!isRecord(value)) throw new Error('扫码结果格式无效');
   const { card, duplicate, completedVisitId } = value;
   if (
-    !isTrackingCard(card) ||
+    !isTrackingCardSnapshot(card) ||
     typeof duplicate !== 'boolean' ||
     (completedVisitId !== null && !isDatabaseId(completedVisitId))
   ) {
     throw new Error('扫码结果格式无效');
   }
-  return { card, duplicate, completedVisitId };
+  return { card: withVoidBlockedReason(card), duplicate, completedVisitId };
+}
+
+function withVoidBlockedReason(card: TrackingCardSnapshot): TrackingCardDetail {
+  return {
+    ...card,
+    voidBlockedReason:
+      card.voidBlockedReason === undefined
+        ? '请刷新追踪卡详情，核对能否作废'
+        : card.voidBlockedReason,
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

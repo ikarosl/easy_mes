@@ -20,6 +20,7 @@ import {
   type TrackingVisit,
   type TrackingWorkbench,
 } from '../domain/tracking.js';
+import { readTrackingCardVoidReasons } from './queries/mysql-tracking-card-void-query.js';
 
 interface TrackingCardRow extends RowDataPacket {
   id: string;
@@ -272,13 +273,15 @@ export async function readTrackingCards(
     [...cardIds],
   );
   const labels = await readAbnormalityLabels(db, cardIds);
+  const voidBlockedReasons = await readTrackingCardVoidReasons(db, cardIds);
   const history = groupBy(visits.map(mapVisit), (visit) => visit.cardId);
   const cardsById = new Map(cards.map((row) => [row.id, mapCard(row, labels)]));
 
   return cardIds.map((id) => {
     const card = cardsById.get(id);
-    if (!card) throw trackingCardNotFound();
-    return { ...card, visits: history.get(id) ?? [] };
+    const voidBlockedReason = voidBlockedReasons.get(id);
+    if (!card || voidBlockedReason === undefined) throw trackingCardNotFound();
+    return { ...card, voidBlockedReason, visits: history.get(id) ?? [] };
   });
 }
 

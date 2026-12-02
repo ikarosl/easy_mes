@@ -26,7 +26,7 @@
       :message="failure"
       :unconfirmed="unconfirmed"
       :retryable="retryable"
-      :conflict="conflict"
+      :conflict="refreshNeeded"
       :busy="submitting || refreshing"
       can-refresh
       @retry="retryCommand"
@@ -34,17 +34,17 @@
     />
     <el-alert
       v-if="!eligible"
-      title="本卡的当前状态或工序已变化，请核对详情。"
+      :title="voidBlockedReason || '本卡的当前状态或工序已变化，请核对详情。'"
       type="warning"
       :closable="false"
       show-icon
     />
     <InlineHint
-      v-if="action === 'void'"
+      v-if="action === 'void' && eligible"
       tone="warning"
       class="action-hint"
     >
-      作废后本卡停止流转，正常实物码解除绑定，建卡与报工记录仍可查询。作废后无法恢复。
+      作废后本卡停止流转，正常实物码解除绑定，号码可重新使用。建卡与到站记录仍可查询，作废后无法恢复。
     </InlineHint>
     <InlineHint
       v-else-if="action === 'adjust'"
@@ -263,7 +263,7 @@
       <el-button
         :type="action === 'void' || resolution === 'scrap' ? 'danger' : 'primary'"
         :loading="submitting"
-        :disabled="locked || conflict || !eligible"
+        :disabled="locked || refreshNeeded || !eligible"
         native-type="submit"
         form="tracking-card-action"
         >{{
@@ -323,8 +323,9 @@ const props = defineProps<{
   fixedPersonnelId?: string | null;
   fixedPersonnelLabel?: string;
   expectedStepId?: string;
+  loadCard?: () => Promise<TrackingCard | undefined>;
 }>();
-const emit = defineEmits<{ close: []; saved: [] }>();
+const emit = defineEmits<{ close: [refreshNeeded: boolean]; saved: [] }>();
 const current = shallowRef(props.card);
 const personnelId = ref<string | null>(null);
 const defaultQuantityText = computed(() => {
@@ -345,11 +346,18 @@ const resolutionError = ref('');
 const marksError = ref('');
 const personnelError = ref('');
 const personnel = computed(() => props.fixedPersonnelId ?? personnelId.value);
-const eligible = computed(
-  () =>
-    canUseTrackingCard(current.value) &&
-    (!props.expectedStepId || current.value.currentStepId === props.expectedStepId),
+// 作废资格随详情刷新，提交版本仍由办理人在本弹窗核对。
+const voidBlockedReason = computed(() =>
+  props.action === 'void' ? props.card.voidBlockedReason : null,
 );
+const eligible = computed(() => {
+  const card = props.action === 'void' ? props.card : current.value;
+  return (
+    canUseTrackingCard(card) &&
+    (!props.expectedStepId || card.currentStepId === props.expectedStepId) &&
+    voidBlockedReason.value === null
+  );
+});
 const dirty = computed(() =>
   Boolean(
     reason.value ||
@@ -366,6 +374,7 @@ const {
   submitting,
   failure,
   conflict,
+  rejectionCode,
   unconfirmed,
   retryable,
   submit,
@@ -373,6 +382,11 @@ const {
   reset,
   confirmDiscard,
 } = useTrackingSubmission<{ id: string }>(props.scope, (result) => Boolean(result.id));
+const refreshNeeded = computed(
+  () =>
+    conflict.value ||
+    (props.action === 'void' && rejectionCode.value === 'PRODUCTION_TRACKING_INVALID_STATE'),
+);
 const refreshing = ref(false);
 const locked = computed(() => submitting.value || unconfirmed.value || refreshing.value);
 useTrackingCloseGuard(props.routeName, () =>
@@ -478,7 +492,7 @@ watch([marksVisible, () => props.visible], ([marks, visible]) => {
 
 function requestClose(): void {
   void confirmDiscard(dirty.value).then((confirmed) => {
-    if (confirmed) emit('close');
+    if (confirmed) emit('close', props.action === 'void' && refreshNeeded.value);
   });
 }
 
@@ -488,11 +502,15 @@ async function refreshCard(): Promise<void> {
   const read = cardReads.begin(() => props.visible && props.scope.isCurrent());
   refreshing.value = true;
   try {
-    const { data } = await getProductionTrackingCard(current.value.id, {
-      signal: read.signal,
-      skipErrorHandling: true,
-    });
-    if (!read.isCurrent()) return;
+    const data = props.loadCard
+      ? await props.loadCard()
+      : (
+          await getProductionTrackingCard(current.value.id, {
+            signal: read.signal,
+            skipErrorHandling: true,
+          })
+        ).data;
+    if (!data || !read.isCurrent()) return;
     current.value = data;
     if (stepId.value && !data.visits.some((visit) => visit.stepId === stepId.value))
       stepId.value = '';
@@ -524,7 +542,7 @@ function saveResult(result: { id: string } | undefined): void {
 }
 
 async function save(): Promise<void> {
-  if (locked.value || conflict.value || !eligible.value || !props.visible) return;
+  if (locked.value || refreshNeeded.value || !eligible.value || !props.visible) return;
   quantityError.value =
     reasonError.value =
     labelsError.value =

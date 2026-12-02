@@ -69,6 +69,7 @@ export function useTrackingSubmission<T>(
   const submitting = ref(false);
   const failure = ref('');
   const conflict = ref(false);
+  const rejectionCode = ref<string>();
   const unconfirmed = ref(false);
   const retryable = ref(false);
   const errorNotice =
@@ -83,6 +84,7 @@ export function useTrackingSubmission<T>(
     if (submitting.value) return;
     failure.value = '';
     conflict.value = false;
+    rejectionCode.value = undefined;
     unconfirmed.value = false;
     retryable.value = false;
     current = undefined;
@@ -110,18 +112,30 @@ export function useTrackingSubmission<T>(
       if (!scope.isCurrent()) return;
       const error = getRequestError(cause);
       if (!canShowRequestError(error)) return;
+      const versionConflict = error.code === 'CONCURRENT_MODIFICATION';
+      // 已成功的原请求会返回首次办理结果。版本或状态冲突表明本次提交未生效。
+      const confirmedRejection =
+        error.status === 409 &&
+        (versionConflict || error.code === 'PRODUCTION_TRACKING_INVALID_STATE');
       if (error.code === 'IDEMPOTENCY_CONFLICT' || error.code === 'IDEMPOTENCY_RESULT_CORRUPT') {
         failure.value = '无法用原请求确认结果，请先核对原记录。';
         unconfirmed.value = true;
         retryable.value = false;
-      } else if (retrying || (sent && (error.isIndeterminate || error.status === 408))) {
+      } else if (
+        !confirmedRejection &&
+        (retrying || (sent && (error.isIndeterminate || error.status === 408)))
+      ) {
         failure.value = '办理结果待确认。可重试原请求，也可先核对原记录。';
         unconfirmed.value = true;
         retryable.value = true;
         if (!errorPresentation && !retrying && scope.isActive())
           ElMessage.warning({ message: failure.value, grouping: true });
       } else {
-        conflict.value = error.code === 'CONCURRENT_MODIFICATION';
+        current = undefined;
+        unconfirmed.value = false;
+        retryable.value = false;
+        rejectionCode.value = error.code;
+        conflict.value = versionConflict;
         failure.value = conflict.value ? '记录已有更新，请刷新并核对后再提交。' : error.message;
       }
       if (error.requestId) failure.value += `（请求编号 ${error.requestId}）`;
@@ -168,6 +182,7 @@ export function useTrackingSubmission<T>(
     submitting,
     failure,
     conflict,
+    rejectionCode,
     unconfirmed,
     retryable,
     submit,

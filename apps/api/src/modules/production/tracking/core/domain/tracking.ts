@@ -9,6 +9,12 @@ import {
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 
 export const trackingCardNumberMaxLength = 150;
+export const trackingCardAuditActions = {
+  create: 'production.tracking.card.create',
+  createBulk: 'production.tracking.card.create_bulk',
+  scan: 'production.tracking.card.scan',
+  void: 'production.tracking.card.void',
+} as const;
 export const trackingTaskScopes = ['all', 'active'] as const;
 export type TrackingTaskScope = (typeof trackingTaskScopes)[number];
 
@@ -77,7 +83,42 @@ export interface TrackingVisit extends TrackingPersonnelSnapshot {
 }
 
 export interface TrackingCardDetail extends TrackingCard {
+  voidBlockedReason: string | null;
   visits: TrackingVisit[];
+}
+
+interface TrackingCardVoidState {
+  taskType: WorkOrderType;
+  taskStatus: TaskStatus;
+  status: TrackingCardStatus;
+  quantity: number;
+  currentStepId: string | null;
+  visitCount: number;
+  hasAutomaticFirstArrival: boolean;
+  hasReport: boolean;
+  hasAbnormality: boolean;
+  hasQuantityAdjustment: boolean;
+}
+
+export function getTrackingCardVoidBlockedReason(state: TrackingCardVoidState): string | null {
+  if (state.taskType !== 'mass_production') return '批量任务才可办理追踪卡';
+  if (state.taskStatus !== 'doing') return '请在任务执行中办理追踪卡';
+  if (state.status === 'voided') return '这张追踪卡已作废';
+  if (state.status === 'scrapped') return '这张追踪卡已整盘报废，不能作废';
+  if (state.status === 'completed') return '这张追踪卡已完成，不能作废';
+  if (state.quantity < 1) return '只有盘量为正的追踪卡可以作废';
+  if (state.hasReport) return '这张追踪卡已有工序报工记录，不能作废';
+  if (state.hasAbnormality) return '这张追踪卡已有异常记录，不能作废';
+  if (state.hasQuantityAdjustment) return '这张追踪卡已有盘量调整记录，不能作废';
+
+  if (state.status === 'unused' && state.currentStepId === null && state.visitCount === 0) {
+    return null;
+  }
+  if (state.status === 'in_progress' && state.visitCount === 1 && state.hasAutomaticFirstArrival) {
+    return null;
+  }
+  if (state.visitCount > 0) return '这张追踪卡已到站，只有建卡时自动登记的首站允许作废';
+  return '这张追踪卡的状态与到站记录不符，请刷新后核对';
 }
 
 export interface TrackingReport extends TrackingVisit {

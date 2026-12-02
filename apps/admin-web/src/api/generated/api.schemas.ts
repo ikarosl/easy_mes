@@ -2965,6 +2965,11 @@ export interface TrackingCardDetailDto {
    * @pattern ^[1-9][0-9]{0,19}$
    */
   voidedBy: string | null;
+  /**
+   * 当前不能作废的原因。允许作废时为空。
+   * @nullable
+   */
+  voidBlockedReason: string | null;
   visits: TrackingVisitDto[];
 }
 

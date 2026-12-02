@@ -19,6 +19,7 @@ import {
   type TrackingTaskFilter,
 } from '../application/tracking.repository.js';
 import {
+  trackingCardAuditActions,
   trackingCardNotFound,
   trackingStateConflict,
   type CreateTrackingCardsResult,
@@ -47,14 +48,8 @@ import {
   readTrackingSteps,
   readTrackingWorkbench,
 } from './mysql-tracking-query.js';
+import { readTrackingCardVoidReasons } from './queries/mysql-tracking-card-void-query.js';
 import { decodeTrackingCard, decodeTrackingCards, decodeTrackingScan } from './tracking-result.js';
-
-const trackingActions = {
-  create: 'production.tracking.card.create',
-  createBulk: 'production.tracking.card.create_bulk',
-  scan: 'production.tracking.card.scan',
-  void: 'production.tracking.card.void',
-} as const;
 
 interface CardIdentityRow extends RowDataPacket {
   id: string;
@@ -97,7 +92,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
     context: TrackingCommandContext,
   ): Promise<TrackingCardDetail> {
     return this.executeOnce(
-      trackingActions.create,
+      trackingCardAuditActions.create,
       { taskId, ...input },
       context,
       decodeTrackingCard,
@@ -119,7 +114,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
         await insertVisit(db, cardId, firstStepId, person, context.actorId);
         await writeTransactionalAudit(db, {
           actorId: context.actorId,
-          action: trackingActions.create,
+          action: trackingCardAuditActions.create,
           targetId: cardId,
           before: null,
           after: {
@@ -143,7 +138,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
     context: TrackingCommandContext,
   ): Promise<CreateTrackingCardsResult> {
     return this.executeOnce(
-      trackingActions.createBulk,
+      trackingCardAuditActions.createBulk,
       { taskId, ...input },
       context,
       decodeTrackingCards,
@@ -173,7 +168,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
         }
         await writeTransactionalAudit(db, {
           actorId: context.actorId,
-          action: trackingActions.createBulk,
+          action: trackingCardAuditActions.createBulk,
           targetId: taskId,
           before: null,
           after: { ...input, ...person, cardIds, cardNos, quantities },
@@ -188,7 +183,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
     context: TrackingCommandContext,
   ): Promise<TrackingScanResult> {
     return this.executeOnce(
-      trackingActions.scan,
+      trackingCardAuditActions.scan,
       input,
       context,
       decodeTrackingScan,
@@ -265,7 +260,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
         if (updated.affectedRows !== 1) throw cardVersionConflict();
         await writeTransactionalAudit(db, {
           actorId: context.actorId,
-          action: trackingActions.scan,
+          action: trackingCardAuditActions.scan,
           targetId: card.id,
           before: { stepId: card.current_task_step_id },
           after: {
@@ -287,7 +282,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
     context: TrackingCommandContext,
   ): Promise<TrackingCardDetail> {
     return this.executeOnce(
-      trackingActions.void,
+      trackingCardAuditActions.void,
       { cardId, ...input },
       context,
       decodeTrackingCard,
@@ -295,8 +290,9 @@ export class MysqlTrackingRepository extends TrackingRepository {
         const task = await lockTrackingTaskForCard(db, cardId);
         const card = await lockTrackingCard(db, cardId, task.id);
         if (card.version !== input.version) throw cardVersionConflict();
-        requireExecutingTrackingTask(task);
-        requireMutableTrackingCard(card);
+        const blockedReason = (await readTrackingCardVoidReasons(db, [cardId])).get(cardId);
+        if (blockedReason === undefined) throw trackingCardNotFound();
+        if (blockedReason !== null) throw trackingStateConflict(blockedReason);
         await releaseNormalMarksForVoid(db, cardId, input.reason, context.actorId);
         const [updated] = await db.execute<ResultSetHeader>(
           `UPDATE production_tracking_card
@@ -308,7 +304,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
         if (updated.affectedRows !== 1) throw cardVersionConflict();
         await writeTransactionalAudit(db, {
           actorId: context.actorId,
-          action: trackingActions.void,
+          action: trackingCardAuditActions.void,
           targetId: card.id,
           before: { status: card.status, version: card.version },
           after: { status: 'voided', version: card.version + 1, reason: input.reason },
@@ -327,7 +323,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
   }
 
   private executeOnce<TResult>(
-    action: (typeof trackingActions)[keyof typeof trackingActions],
+    action: (typeof trackingCardAuditActions)[keyof typeof trackingCardAuditActions],
     input: object,
     context: TrackingCommandContext,
     decodeResult: (value: unknown) => TResult,
