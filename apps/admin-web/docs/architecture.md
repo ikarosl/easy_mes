@@ -1,6 +1,6 @@
 # 管理端页面与交互
 
-管理端使用 Element Plus 组件、Vue Router 路由、Pinia 共享状态和 KeepAlive 页面缓存。页面调用按模块生成的 API 函数，Axios 统一发送请求。
+管理端使用 Element Plus 组件、Vue Router 路由、Pinia 共享状态和 KeepAlive 页面缓存。页面调用按模块生成的 API 函数，由 `@mes/request` 创建的 Axios 客户端统一发送请求。查询共用并发限制，页面无需自行排队。查询遇到网络中断或服务暂不可用时，最多自动重试一次。取消请求或收到 HTTP 500 时直接报错。
 
 ## 新文件放在哪里？
 

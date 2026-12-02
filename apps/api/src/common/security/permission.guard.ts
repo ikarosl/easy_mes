@@ -1,3 +1,4 @@
+import { permissionMatches } from '@mes/utils';
 import {
   type CanActivate,
   type ExecutionContext,
@@ -34,7 +35,7 @@ export class PermissionGuard implements CanActivate {
     if (!permission && !requiresAuthentication) throw new ForbiddenException();
 
     const principal = await this.identityService.authenticate(token);
-    if (permission && !principal.permissions.includes(permission)) throw new ForbiddenException();
+    if (!permissionMatches(principal.permissions, permission)) throw new ForbiddenException();
 
     request.principal = principal;
     return true;

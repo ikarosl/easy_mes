@@ -50,6 +50,16 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'system/roles',
+    name: 'system-roles',
+    component: () => import('../views/system/RolesPage.vue'),
+    meta: {
+      title: '角色管理',
+      keepAliveName: 'RolesPage',
+      permission: 'identity:roles:view',
+    },
+  },
+  {
     path: 'no-permission',
     name: 'no-permission',
     component: () => import('../views/NoPermissionPage.vue'),

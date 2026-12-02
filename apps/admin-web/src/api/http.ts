@@ -1,4 +1,5 @@
 import { AuthClientError, type AuthRequestConfig } from '@mes/auth-client';
+import { createRequestClient, toRequestError, RequestError } from '@mes/request';
 import axios, {
   AxiosHeaders,
   type AxiosRequestConfig,
@@ -54,22 +55,23 @@ export class ApiRequestError extends Error {
 export function getRequestError(cause: unknown): ApiRequestError {
   if (cause instanceof ApiRequestError) return cause;
   if (cause instanceof AuthClientError) return new ApiRequestError(cause.message, cause);
-  if (!axios.isAxiosError<unknown>(cause)) {
+  if (!axios.isAxiosError<{ message?: string; code?: string }>(cause)) {
     return new ApiRequestError('请求失败，请稍后重试。', { isIndeterminate: true });
   }
 
+  const failure = toRequestError(cause);
   const status = cause.response?.status ?? 0;
-  const body = cause.response?.data;
-  if (typeof body === 'object' && body !== null && 'message' in body && 'code' in body) {
-    if (typeof body.message === 'string' && typeof body.code === 'string') {
-      return new ApiRequestError(body.message, {
-        status,
-        code: body.code,
-        requestId:
-          'requestId' in body && typeof body.requestId === 'string' ? body.requestId : undefined,
-        isIndeterminate: status >= 500,
-      });
-    }
+  if (
+    failure instanceof RequestError &&
+    typeof cause.response?.data?.message === 'string' &&
+    typeof cause.response.data.code === 'string'
+  ) {
+    return new ApiRequestError(failure.message, {
+      status,
+      code: failure.code,
+      requestId: failure.requestId,
+      isIndeterminate: status >= 500,
+    });
   }
 
   const message = status ? '请求失败，请稍后重试。' : '连接中断或超时，请检查网络。';
@@ -80,7 +82,8 @@ export function getRequestError(cause: unknown): ApiRequestError {
   });
 }
 
-export const http = axios.create({ timeout: 10_000, withCredentials: true });
+export const http = createRequestClient({ timeoutMs: 10_000, maxConcurrentReads: 4 });
+http.defaults.withCredentials = true;
 
 export async function apiRequest<Data>(
   config: ApiRequestConfig,

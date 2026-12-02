@@ -10,7 +10,7 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
-import { computed, watch } from 'vue';
+import { computed, watch, watchEffect } from 'vue';
 import { RouterView, useRouter } from 'vue-router';
 import { loginLocation } from './router';
 import { canOpenPage } from './router/navigation';
@@ -32,8 +32,7 @@ watch(
   { flush: 'sync' },
 );
 
-watch(
-  () => auth.user?.permissions,
+watchEffect(
   () => {
     if (auth.status !== 'authenticated') return;
     for (const tab of tabs.tabs) {

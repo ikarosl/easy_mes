@@ -1,4 +1,5 @@
 import { AuthClient, type AuthSession, type SessionLossReason } from '@mes/auth-client';
+import { permissionMatches } from '@mes/utils';
 import { defineStore } from 'pinia';
 import { onScopeDispose, ref, shallowRef } from 'vue';
 import { getRequestError, http } from '../api/http';
@@ -19,6 +20,7 @@ const sessionIdPattern = /^[1-9][0-9]{0,19}$/;
 
 export const useAuthStore = defineStore('auth', () => {
   const user = shallowRef<IdentityUserDto | null>(null);
+  const rejectedPagePermissions = shallowRef<ReadonlySet<string>>(new Set());
   const status = ref<AuthStatus>('uninitialized');
   const sessionGeneration = ref(0);
   const sessionLossReason = ref<SessionLossReason | null>(null);
@@ -41,10 +43,16 @@ export const useAuthStore = defineStore('auth', () => {
     isUser: isIdentityUser,
     getSession: () => session,
     setSession(next, reason) {
+      // 令牌续期可能沿用当前资料，只有新资料或不同会话才能恢复页面权限。
+      const profileChanged =
+        next?.generation !== session?.generation || next?.user !== session?.user;
       if (next) sessionGeneration.value = next.generation;
       else if (session) sessionGeneration.value++;
       session = next;
       user.value = next?.user ?? null;
+      if (profileChanged && rejectedPagePermissions.value.size) {
+        rejectedPagePermissions.value = new Set();
+      }
       sessionLossReason.value = reason ?? null;
       status.value = next ? 'authenticated' : 'anonymous';
     },
@@ -84,18 +92,17 @@ export const useAuthStore = defineStore('auth', () => {
     await client.login({ username, password });
   }
   function hasPermission(permission: string) {
-    return user.value?.permissions.includes(permission) ?? false;
+    return (
+      !rejectedPagePermissions.value.has(permission) &&
+      permissionMatches(user.value?.permissions ?? [], permission)
+    );
   }
   async function refreshCurrentUser(generation: number) {
     if (session?.generation === generation) await client.me();
   }
   function rejectPagePermission(permission: string) {
-    if (!session || !user.value?.permissions.includes(permission)) return;
-    user.value = {
-      ...user.value,
-      permissions: user.value.permissions.filter((code) => code !== permission),
-    };
-    session = { ...session, user: user.value };
+    if (!session || !hasPermission(permission)) return;
+    rejectedPagePermissions.value = new Set([...rejectedPagePermissions.value, permission]);
     void refreshCurrentUser(session.generation).catch(() => undefined);
   }
 

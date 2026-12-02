@@ -29,7 +29,8 @@
     "jsonwebtoken": "catalog:",
     "mysql2": "catalog:",
     "reflect-metadata": "catalog:",
-    "rxjs": "catalog:"
+    "rxjs": "catalog:",
+    "@mes/utils": "workspace:*"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "catalog:",

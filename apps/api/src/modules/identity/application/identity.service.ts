@@ -1,3 +1,4 @@
+import { permissionMatches } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
@@ -15,6 +16,7 @@ import {
   normalizeIdentityDisplayName,
   normalizeIdentityUsername,
 } from '../domain/identity.js';
+import { identityRoleErrorCodes } from '../domain/identity-role.js';
 import { IdentityCredentials, type RefreshSecret } from './ports/identity-credentials.js';
 import {
   type IdentityRoleAssignment,
@@ -156,7 +158,9 @@ export class IdentityService {
   }
 
   listAssignableRoles(actor: IdentityPrincipal): Promise<IdentityRoleOption[]> {
-    if (!actor.permissions.includes(identityPermissions.assignRoles)) throw forbidden();
+    if (!permissionMatches(actor.permissions, identityPermissions.assignRoles)) {
+      throw forbidden();
+    }
     return this.repository.listRoles(actor.permissions);
   }
 
@@ -164,9 +168,12 @@ export class IdentityService {
     actor: IdentityPrincipal,
     input: Omit<IdentityUserRegistration, 'passwordHash'> & { password: string },
   ): Promise<{ id: string }> {
-    if (!actor.permissions.includes(identityPermissions.createUser)) throw forbidden();
+    if (!permissionMatches(actor.permissions, identityPermissions.createUser)) throw forbidden();
     assertIdSet(input.roleIds, '角色 ID 无效或重复', identityUserRoleLimit);
-    if (input.roleIds.length && !actor.permissions.includes(identityPermissions.assignRoles)) {
+    if (
+      input.roleIds.length &&
+      !permissionMatches(actor.permissions, identityPermissions.assignRoles)
+    ) {
       throw forbidden();
     }
     const names = normalizeUserNames(input);
@@ -220,7 +227,7 @@ export class IdentityService {
     userIds: string[],
     newPassword: string,
   ): Promise<void> {
-    if (!actor.permissions.includes(identityPermissions.resetPassword)) throw forbidden();
+    if (!permissionMatches(actor.permissions, identityPermissions.resetPassword)) throw forbidden();
     assertIdSet(userIds, '账号 ID 无效或重复', identityUserBatchLimit, 1);
     assertPassword(newPassword);
 
@@ -286,7 +293,7 @@ function assertUserManagementInput(
   userId: string,
   permission: string,
 ): void {
-  if (!actor.permissions.includes(permission)) throw forbidden();
+  if (!permissionMatches(actor.permissions, permission)) throw forbidden();
   if (!isDatabaseId(userId)) {
     throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '账号 ID 无效');
   }
@@ -334,13 +341,19 @@ function throwUserManagementError(result: UserManagementFailure): never {
       throw new BusinessRuleError(
         'invalid-input',
         identityErrorCodes.roleNotFound,
-        '所选角色不存在',
+        '所选角色不存在或已停用',
       );
     case 'concurrent-modification':
       throw new BusinessRuleError(
         'conflict',
         identityErrorCodes.concurrentModification,
         '用户信息或角色已变更，请刷新后核对',
+      );
+    case 'self-lockout':
+      throw new BusinessRuleError(
+        'conflict',
+        identityRoleErrorCodes.selfLockout,
+        '不能移除当前登录账号最后一个已启用的全权限角色',
       );
     case 'self-disable-not-allowed':
       throw new BusinessRuleError(

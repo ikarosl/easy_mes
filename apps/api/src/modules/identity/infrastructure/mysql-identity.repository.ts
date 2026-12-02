@@ -7,6 +7,7 @@ import {
   type UserCredential,
 } from '../application/ports/identity.repository.js';
 import type { IdentityPrincipal, IdentitySession, IdentitySessionKey } from '../domain/identity.js';
+import { identityRoleStatuses } from '../domain/identity-role.js';
 import {
   type IdentitySessionRow,
   type IdentityUserRow,
@@ -108,11 +109,12 @@ export class MysqlIdentityRepository extends IdentityRepository {
       `SELECT u.username, u.display_name, rp.permission_code
        ${currentUserSession}
        LEFT JOIN identity_user_role AS ur ON ur.user_id = u.id
-       LEFT JOIN identity_role AS r ON r.id = ur.role_id
+       LEFT JOIN identity_role AS r
+         ON r.id = ur.role_id AND r.status = ? AND r.deleted_at IS NULL
        LEFT JOIN identity_role_permission AS rp ON rp.role_id = r.id
        ${currentSessionConditions}
        ORDER BY rp.permission_code`,
-      [session.sessionId, session.userId],
+      [identityRoleStatuses.enabled, session.sessionId, session.userId],
     );
     const [user] = rows;
     if (!user) return undefined;

@@ -55,7 +55,7 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 要找的问题 | 文档 |
 | --- | --- |
 | 管理端如何保存登录、刷新令牌和退出？ | [登录客户端](packages/auth-client/README.md) |
-| 怎样初始化管理员、登录和管理用户？ | [身份与权限](apps/api/src/modules/identity/README.md) |
+| 怎样初始化管理员、登录、管理用户和角色？ | [身份与权限](apps/api/src/modules/identity/README.md) |
 | 供应商怎么查询、新增和改名？ | [采购模块](apps/api/src/modules/procurement/README.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |

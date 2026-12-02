@@ -50,7 +50,7 @@ export const createIdentityUser = (
   );
 };
 /**
- * 返回全部角色，供用户列表筛选。
+ * 返回全部未删除的角色，供用户列表筛选。
  * @summary 查询角色筛选项
  */
 export const listIdentityUserRoles = (
@@ -62,7 +62,7 @@ export const listIdentityUserRoles = (
   );
 };
 /**
- * 返回权限全部由当前登录账号持有的角色。
+ * 返回已启用且权限全部由当前登录账号持有的角色。
  * @summary 查询可分配角色
  */
 export const listAssignableIdentityUserRoles = (

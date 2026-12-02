@@ -18,7 +18,9 @@
     "element-plus": "catalog:",
     "pinia": "catalog:",
     "vue": "catalog:",
-    "vue-router": "catalog:"
+    "vue-router": "catalog:",
+    "@mes/request": "workspace:*",
+    "@mes/utils": "workspace:*"
   },
   "devDependencies": {
     "@mes/config": "workspace:*",

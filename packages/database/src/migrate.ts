@@ -37,7 +37,12 @@ const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
   [identityMigration, identityTables],
 ]);
 
-const migrationsKeepingInitialTables = new Set(['0004_identity_users_view', '0005_identity_user_management']);
+const migrationsKeepingInitialTables = new Set([
+  '0004_identity_users_view',
+  '0005_identity_user_management',
+  '0006_identity_role_management',
+  '0007_identity_administrator_full_access',
+]);
 
 class MigrationError extends Error {}
 
@@ -225,6 +230,22 @@ async function applyMigration(
 ): Promise<void> {
   if (state !== 'applying' && existingTables.length > 0) {
     throw new MigrationError(`${migration.name} 有未登记的预存表，请核对目标库。`);
+  }
+  if (migration.name === '0007_identity_administrator_full_access') {
+    const [unexpected] = await connection.query<RowDataPacket[]>(
+      `SELECT rp.role_id FROM identity_role_permission AS rp
+       WHERE rp.permission_code = '*' AND NOT EXISTS (
+         SELECT 1 FROM operation_log AS audit
+         WHERE audit.actor_id = 0 AND audit.action = 'identity.admin.initialize'
+           AND audit.after_data->>'$.roleId' = CAST(rp.role_id AS CHAR)
+       ) LIMIT 1`,
+    );
+    if (unexpected.length) throw new MigrationError('普通角色已有 * 授权，请先核对该授权来源。');
+    const [[initial]] = await connection.query<RowDataPacket[]>(
+      `SELECT COUNT(DISTINCT after_data->>'$.roleId') AS role_count FROM operation_log
+       WHERE actor_id = 0 AND action = 'identity.admin.initialize'`,
+    );
+    if (Number(initial.role_count) > 1) throw new MigrationError('初始化记录对应多个管理员角色，请先核对。');
   }
   const firstUserId =
     migration.name === identityMigration ? await readFirstIdentityUserId(connection) : undefined;

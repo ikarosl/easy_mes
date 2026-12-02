@@ -41,7 +41,9 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
 
   const groups: NavigationGroup[] = [];
   const users = resolveItem('system-users');
-  if (users) groups.push({ key: 'system', title: '系统管理', items: [users] });
+  const roles = resolveItem('system-roles');
+  const systemItems = [users, roles].filter((item) => item !== undefined);
+  if (systemItems.length) groups.push({ key: 'system', title: '系统管理', items: systemItems });
   const suppliers = resolveItem('procurement-suppliers');
   if (suppliers) groups.push({ key: 'procurement', title: '采购管理', items: [suppliers] });
 

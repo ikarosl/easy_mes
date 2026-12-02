@@ -1,10 +1,9 @@
+import { ALL_PERMISSIONS } from '@mes/utils';
 import { getPool } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
-import { supplierPermissions } from '../../procurement/public.js';
 import {
   identityPasswordLength,
-  identityPermissions,
   isValidIdentityPassword,
   normalizeIdentityDisplayName,
   normalizeIdentityUsername,
@@ -84,23 +83,21 @@ async function insertAdministrator(
     [username, displayName, passwordHash],
   );
   const userId = await readInsertedId(connection);
-  await connection.execute('INSERT INTO identity_role (name) VALUES (?)', ['管理员']);
+  await connection.execute(
+    'INSERT INTO identity_role (name, code, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP(3))',
+    ['管理员', 'admin'],
+  );
   const roleId = await readInsertedId(connection);
   await connection.execute('INSERT INTO identity_user_role (user_id, role_id) VALUES (?, ?)', [
     userId,
     roleId,
   ]);
 
-  const permissions = [
-    ...Object.values(identityPermissions),
-    ...Object.values(supplierPermissions),
-  ];
-  for (const permission of permissions) {
-    await connection.execute(
-      'INSERT INTO identity_role_permission (role_id, permission_code) VALUES (?, ?)',
-      [roleId, permission],
-    );
-  }
+  const permissions = [ALL_PERMISSIONS];
+  await connection.execute(
+    'INSERT INTO identity_role_permission (role_id, permission_code) VALUES (?, ?)',
+    [roleId, ALL_PERMISSIONS],
+  );
 
   await writeTransactionalAudit(connection, {
     actorId: '0',

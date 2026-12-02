@@ -1,3 +1,4 @@
+import { formatBeijingDateTime } from '@mes/utils';
 import type { IdentityUserListItemDto } from '../../api/generated/api.schemas';
 
 export type UserRow = IdentityUserListItemDto;
@@ -29,6 +30,5 @@ export function hasValidText(value: string, min: number, max: number): boolean {
 export function formatLastLogin(value: UserRow['lastLoginAt']): string {
   const timestamp = value ? Date.parse(value) : NaN;
   if (!Number.isFinite(timestamp)) return '-';
-  const beijingTime = new Date(timestamp + 8 * 60 * 60 * 1000);
-  return beijingTime.toISOString().slice(0, 19).replace('T', ' ');
+  return formatBeijingDateTime(timestamp);
 }

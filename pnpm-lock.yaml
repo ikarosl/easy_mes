@@ -113,6 +113,12 @@ importers:
       '@mes/auth-client':
         specifier: workspace:*
         version: link:../../packages/auth-client
+      '@mes/request':
+        specifier: workspace:*
+        version: link:../../packages/request
+      '@mes/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       axios:
         specifier: 'catalog:'
         version: 1.20.0
@@ -159,6 +165,9 @@ importers:
       '@mes/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@mes/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       '@nestjs/common':
         specifier: 'catalog:'
         version: 10.4.22(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -241,6 +250,22 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.1
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/request:
+    dependencies:
+      axios:
+        specifier: 'catalog:'
+        version: 1.20.0
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/utils:
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

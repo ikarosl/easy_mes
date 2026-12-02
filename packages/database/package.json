@@ -14,7 +14,7 @@
   "files": [
     "dist",
     "migrations",
-    "src/index.ts"
+    "src/*.ts"
   ],
   "scripts": {
     "build:run": "tsc -p tsconfig.json",

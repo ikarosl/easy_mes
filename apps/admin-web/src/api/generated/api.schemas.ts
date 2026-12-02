@@ -180,6 +180,133 @@ export interface NewPasswordDto {
   newPassword: string;
 }
 
+export type IdentityRoleListItemDtoStatus =
+  (typeof IdentityRoleListItemDtoStatus)[keyof typeof IdentityRoleListItemDtoStatus];
+
+export const IdentityRoleListItemDtoStatus = {
+  enabled: 'enabled',
+  disabled: 'disabled',
+} as const;
+
+export interface IdentityRoleListItemDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  id: string;
+  name: string;
+  /** @nullable */
+  code: string | null;
+  /** @nullable */
+  description: string | null;
+  status: IdentityRoleListItemDtoStatus;
+  /** @minimum 0 */
+  userCount: number;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface IdentityRolePageDto {
+  items: IdentityRoleListItemDto[];
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /** @minimum 1 */
+  pageSize: number;
+}
+
+export type CreateIdentityRoleDtoStatus =
+  (typeof CreateIdentityRoleDtoStatus)[keyof typeof CreateIdentityRoleDtoStatus];
+
+export const CreateIdentityRoleDtoStatus = {
+  enabled: 'enabled',
+  disabled: 'disabled',
+} as const;
+
+export interface CreateIdentityRoleDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  name: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  code: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  description?: string | null;
+  status: CreateIdentityRoleDtoStatus;
+}
+
+export interface IdentityRoleCreatedDto {
+  id: string;
+}
+
+export type UpdateIdentityRoleDtoStatus =
+  (typeof UpdateIdentityRoleDtoStatus)[keyof typeof UpdateIdentityRoleDtoStatus];
+
+export const UpdateIdentityRoleDtoStatus = {
+  enabled: 'enabled',
+  disabled: 'disabled',
+} as const;
+
+export interface UpdateIdentityRoleDto {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  name: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  code: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  description?: string | null;
+  status: UpdateIdentityRoleDtoStatus;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface IdentityRoleCatalogEntryDto {
+  /** 上级目录，如系统管理 */
+  parentGroup?: string;
+  group: string;
+  name: string;
+  code: string;
+}
+
+export interface IdentityRolePermissionSetDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  permissionCodes: string[];
+  catalog: IdentityRoleCatalogEntryDto[];
+}
+
+export interface SetIdentityRolePermissionsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  permissionCodes: string[];
+}
+
 export interface SupplierItemDto {
   /**
    * @minLength 1
@@ -263,6 +390,42 @@ export const ListIdentityUsersStatus = {
   enabled: 'enabled',
   disabled: 'disabled',
 } as const;
+
+export type ListIdentityRolesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 64 */
+  keyword?: string;
+  status?: ListIdentityRolesStatus;
+  /** @maxLength 64 */
+  name?: string;
+  /** @maxLength 64 */
+  code?: string;
+};
+
+export type ListIdentityRolesStatus =
+  (typeof ListIdentityRolesStatus)[keyof typeof ListIdentityRolesStatus];
+
+export const ListIdentityRolesStatus = {
+  enabled: 'enabled',
+  disabled: 'disabled',
+} as const;
+
+export type DeleteIdentityRoleParams = {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+};
 
 export type ListSuppliersParams = {
   /**

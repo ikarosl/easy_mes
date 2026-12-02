@@ -77,7 +77,8 @@ export type UserManagementFailure =
   | 'username-exists'
   | 'role-not-found'
   | 'concurrent-modification'
-  | 'self-disable-not-allowed';
+  | 'self-disable-not-allowed'
+  | 'self-lockout';
 
 export type UserManagementResult = 'updated' | UserManagementFailure;
 

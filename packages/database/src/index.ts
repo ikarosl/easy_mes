@@ -1,9 +1,10 @@
-import { createPublicKey, type KeyObject } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { loadWorkspaceEnv, readPort, workspaceRoot } from '@mes/config';
+import { loadWorkspaceEnv, readPort } from '@mes/config';
 import { createPool } from 'mysql2';
 import type { Pool, PoolConnection } from 'mysql2/promise';
+
+import { withTransaction as runTransaction } from './transaction.js';
+export { DatabaseError, registerAfterCommit, withActiveConnection } from './transaction.js';
+export type { Pool as DatabasePool, PoolConnection as DatabaseConnection } from 'mysql2/promise';
 
 const timeZone = '+08:00';
 let pool: Pool | undefined;
@@ -16,32 +17,6 @@ function readRequiredEnv(name: string, allowEmpty = false): string {
     throw new DatabaseConfigurationError(`缺少数据库配置 ${name}。`);
   }
   return value;
-}
-
-function readOptionalConfigFile(name: string): Buffer | undefined {
-  const path = process.env[name];
-  if (!path) return undefined;
-
-  try {
-    const contents = readFileSync(resolve(workspaceRoot, path));
-    if (contents.length > 0) return contents;
-  } catch {
-    // Report the setting without exposing a path or file contents.
-  }
-  throw new DatabaseConfigurationError(`无法读取 ${name} 指定的文件或文件为空。`);
-}
-
-function readServerPublicKey(): KeyObject | undefined {
-  const contents = readOptionalConfigFile('DB_SERVER_PUBLIC_KEY_FILE');
-  if (!contents) return undefined;
-
-  try {
-    const key = createPublicKey(contents);
-    if (key.asymmetricKeyType === 'rsa') return key;
-  } catch {
-    // The failed parse may contain details from the configured file.
-  }
-  throw new DatabaseConfigurationError('DB_SERVER_PUBLIC_KEY_FILE 必须指向 MySQL 的 RSA 公钥文件。');
 }
 
 export function getPool(): Pool {
@@ -60,17 +35,17 @@ export function getPool(): Pool {
     throw new DatabaseConfigurationError('DB_CONNECTION_LIMIT 必须是正整数。');
   }
 
-  const ca = readOptionalConfigFile('DB_TLS_CA_FILE')?.toString('utf8');
+  const host = readRequiredEnv('DB_HOST');
+  const localOrCompose = ['127.0.0.1', '::1', 'localhost', 'mysql'].includes(host);
   const connections = createPool({
-    host: readRequiredEnv('DB_HOST'),
+    host,
     port,
     database: readRequiredEnv('DB_NAME'),
     user: readRequiredEnv('DB_USER'),
     password: readRequiredEnv('DB_PASSWORD', true),
     connectionLimit,
-    allowPublicKeyRetrieval: false,
-    serverPublicKey: readServerPublicKey(),
-    ssl: ca ? { ca, rejectUnauthorized: true, verifyIdentity: true } : undefined,
+    allowPublicKeyRetrieval: localOrCompose,
+    ssl: localOrCompose ? undefined : { rejectUnauthorized: true, verifyIdentity: true },
     charset: 'utf8mb4',
     timezone: timeZone,
     dateStrings: true,
@@ -94,30 +69,13 @@ export async function closePool(): Promise<void> {
   await currentPool?.end();
 }
 
-export async function withTransaction<T>(
-  work: (connection: PoolConnection) => Promise<T>,
-): Promise<T> {
-  const connection = await getPool().getConnection();
-  let reusable = false;
+type TransactionWork<T> = (connection: PoolConnection) => Promise<T>;
 
-  try {
-    await connection.beginTransaction();
-    try {
-      const result = await work(connection);
-      await connection.commit();
-      reusable = true;
-      return result;
-    } catch (error) {
-      try {
-        await connection.rollback();
-        reusable = true;
-      } catch {
-        // Destroy the connection if its transaction state is unknown.
-      }
-      throw error;
-    }
-  } finally {
-    if (reusable) connection.release();
-    else connection.destroy();
-  }
+export function withTransaction<T>(work: TransactionWork<T>): Promise<T>;
+export function withTransaction<T>(pool: Pool, work: TransactionWork<T>): Promise<T>;
+export function withTransaction<T>(
+  ...args: [TransactionWork<T>] | [Pool, TransactionWork<T>]
+): Promise<T> {
+  if (args.length === 2) return runTransaction(args[0], args[1]);
+  return runTransaction(getPool(), args[0]);
 }

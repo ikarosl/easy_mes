@@ -1,4 +1,5 @@
 import { withTransaction } from '@mes/database';
+import { ALL_PERMISSIONS, permissionMatches } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import type {
@@ -11,6 +12,7 @@ import type {
   UserManagementResult,
 } from '../application/ports/identity.repository.js';
 import { identityPermissions, type IdentitySessionKey } from '../domain/identity.js';
+import { identityRoleStatuses } from '../domain/identity-role.js';
 import {
   type IdentityUserSnapshotRow,
   lockSession,
@@ -50,7 +52,10 @@ export function createIdentityUser(
       roleIds,
     );
     if (typeof context === 'string') return context;
-    if (roleIds.length && !context.actorPermissions.has(identityPermissions.assignRoles)) {
+    if (
+      roleIds.length &&
+      !permissionMatches(context.actorPermissions, identityPermissions.assignRoles)
+    ) {
       return 'forbidden';
     }
     const roleFailure = checkRoleAssignment(context, roleIds);
@@ -157,16 +162,25 @@ async function authorizeUserWrite(
   const roleIdsByUser = await readUserRoleIds(connection, userIds);
   const roleIds = [...new Set([...selectedRoleIds, ...[...roleIdsByUser.values()].flat()])];
   const roleGrants = await readIdentityRoleGrants(connection, roleIds);
-  const permissionsFor = (userId: string): string[] =>
-    (roleIdsByUser.get(userId) ?? []).flatMap((id) => roleGrants.get(id)?.permissions ?? []);
-  const actorPermissions = new Set(permissionsFor(session.userId));
-  if (!actorPermissions.has(permission)) return 'forbidden';
+  const actorPermissions = new Set(
+    (roleIdsByUser.get(session.userId) ?? []).flatMap((id) => {
+      const grant = roleGrants.get(id);
+      return grant?.status === identityRoleStatuses.enabled ? grant.permissions : [];
+    }),
+  );
+  if (!permissionMatches(actorPermissions, permission)) return 'forbidden';
 
   const targets: IdentityUserSnapshotRow[] = [];
   for (const targetId of targetIds) {
     const target = users.get(targetId);
     if (!target) return 'not-found';
-    if (!permissionsFor(targetId).every((grant) => actorPermissions.has(grant))) return 'forbidden';
+    // A disabled role can regain its grants when enabled again.
+    const targetPermissions = (roleIdsByUser.get(targetId) ?? []).flatMap(
+      (id) => roleGrants.get(id)?.permissions ?? [],
+    );
+    if (!targetPermissions.every((grant) => permissionMatches(actorPermissions, grant))) {
+      return 'forbidden';
+    }
     targets.push(target);
   }
   return { targets, actorPermissions, roleIdsByUser, roleGrants };
@@ -198,8 +212,8 @@ function checkRoleAssignment(
 ): UserManagementFailure | undefined {
   for (const roleId of roleIds) {
     const role = roleGrants.get(roleId);
-    if (!role) return 'role-not-found';
-    if (!role.permissions.every((permission) => actorPermissions.has(permission))) {
+    if (role?.status !== identityRoleStatuses.enabled) return 'role-not-found';
+    if (!role.permissions.every((permission) => permissionMatches(actorPermissions, permission))) {
       return 'forbidden';
     }
   }
@@ -221,12 +235,25 @@ async function assignUserRoles(
   ) {
     return 'concurrent-modification';
   }
-  const roleFailure = checkRoleAssignment(context, roleIds);
-  if (roleFailure) return roleFailure;
   const requestedRoles = new Set(roleIds);
   const removedRoleIds = previousRoleIds.filter((id) => !requestedRoles.has(id));
   const addedRoleIds = roleIds.filter((id) => !currentRoles.has(id));
+  const roleFailure = checkRoleAssignment(context, addedRoleIds);
+  if (roleFailure) return roleFailure;
   if (!addedRoleIds.length && !removedRoleIds.length) return 'updated';
+
+  if (
+    targetId === actorId &&
+    context.actorPermissions.has(ALL_PERMISSIONS) &&
+    !roleIds.some((id) => {
+      const role = context.roleGrants.get(id);
+      return (
+        role?.status === identityRoleStatuses.enabled && role.permissions.includes(ALL_PERMISSIONS)
+      );
+    })
+  ) {
+    return 'self-lockout';
+  }
 
   if (removedRoleIds.length) {
     await connection.execute(

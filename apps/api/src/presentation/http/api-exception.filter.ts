@@ -1,9 +1,12 @@
+import { DatabaseError } from '@mes/database';
+import { toBeijingISOString } from '@mes/utils';
 import {
   type ArgumentsHost,
   Catch,
   type ExceptionFilter,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
@@ -34,6 +37,8 @@ const httpErrors: Record<number, { code: string; message: string }> = {
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ApiExceptionFilter.name);
+
   constructor(private readonly adapterHost: HttpAdapterHost) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -42,12 +47,25 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const response = context.getResponse<ServerResponse>();
     const { status, code, message } = describeError(exception);
     const requestId = request.requestId ?? randomUUID();
+    if (status === 500 && exception instanceof Error) {
+      const source = exception instanceof DatabaseError ? exception.cause : exception;
+      const code = safeErrorCode(readField(source, 'code'));
+      const errno = safeErrno(readField(source, 'errno'));
+      const sqlState = safeSqlState(readField(source, 'sqlState'));
+      if (exception instanceof DatabaseError || sqlState) {
+        try {
+          this.logger.error({ requestId, stage: databaseStage(exception.message), code, errno, sqlState });
+        } catch {
+          // 即使日志不可用，客户端也应收到原错误响应。
+        }
+      }
+    }
     const body: ApiErrorDto = {
       status,
       code,
       message,
       requestId,
-      timestamp: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().replace(/Z$/, '+08:00'),
+      timestamp: toBeijingISOString(Date.now()),
       path: (request.originalUrl ?? request.url ?? '/').split('?', 1)[0],
     };
 
@@ -77,3 +95,23 @@ function describeError(exception: unknown): Pick<ApiErrorDto, 'status' | 'code' 
     ...(httpErrors[status] ?? { code: HttpStatus[status] ?? 'HTTP_ERROR', message: '请求失败' }),
   };
 }
+
+const readField = (error: unknown, field: string): unknown =>
+  error && typeof error === 'object' ? Reflect.get(error, field) : undefined;
+
+const safeErrorCode = (value: unknown): string | undefined =>
+  typeof value === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(value) ? value : undefined;
+
+const safeErrno = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isInteger(value) ? value : undefined;
+
+const safeSqlState = (value: unknown): string | undefined =>
+  typeof value === 'string' && /^[0-9A-Z]{5}$/.test(value) ? value : undefined;
+
+const databaseStage = (message: string): string | undefined =>
+  ({
+    获取数据库连接失败: 'acquire-connection',
+    开启数据库事务失败: 'begin-transaction',
+    数据库查询失败: 'query',
+    提交数据库事务失败: 'commit',
+  })[message];

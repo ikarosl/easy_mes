@@ -43,9 +43,7 @@
         "REFRESH_TOKEN_COOKIE_SECURE",
         "APP_HOST",
         "NODE_ENV",
-        "API_SWAGGER_ENABLED",
-        "DB_TLS_CA_FILE",
-        "DB_SERVER_PUBLIC_KEY_FILE"
+        "API_SWAGGER_ENABLED"
       ]
     }
   }

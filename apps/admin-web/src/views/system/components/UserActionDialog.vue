@@ -15,7 +15,7 @@
     <el-form
       :id="formId"
       class="dialog-form"
-      label-width="92px"
+      :label-width="labelWidth ?? '92px'"
       @submit.prevent="$emit('confirm')"
     >
       <slot />
@@ -49,6 +49,7 @@ const props = defineProps<{
   title: string;
   width: string;
   formId: string;
+  labelWidth?: string;
   confirmText: string;
   submitting: boolean;
 }>();

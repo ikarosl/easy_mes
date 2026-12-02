@@ -1,4 +1,5 @@
 import { getPool, withTransaction } from '@mes/database';
+import { permissionMatches } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type {
   IdentityRoleOption,
@@ -6,6 +7,7 @@ import type {
   IdentityUserPage,
 } from '../application/ports/identity.repository.js';
 import { identityUserStatuses } from '../domain/identity.js';
+import { identityRoleStatuses, type IdentityRoleStatus } from '../domain/identity-role.js';
 import {
   type IdentityUserSnapshotRow,
   mapIdentityUser,
@@ -30,17 +32,19 @@ interface UserRoleOptionRow extends RoleOptionRow {
 }
 
 interface RoleGrantRow extends RoleOptionRow {
+  status: IdentityRoleStatus;
   permission_code: string | null;
 }
 
 export interface IdentityRoleGrant {
   role: IdentityRoleOption;
+  status: IdentityRoleStatus;
   permissions: string[];
 }
 
 const roleMatch = `SELECT 1 FROM identity_user_role AS ur
   JOIN identity_role AS r ON r.id = ur.role_id
-  WHERE ur.user_id = u.id`;
+  WHERE ur.user_id = u.id AND r.deleted_at IS NULL`;
 
 export function listIdentityUsers(filter: IdentityUserListFilter): Promise<IdentityUserPage> {
   const { keyword, username, displayName, roleId, status, page, pageSize } = filter;
@@ -106,7 +110,7 @@ export async function listIdentityRoles(
 ): Promise<IdentityRoleOption[]> {
   if (assignmentPermissions === undefined) {
     const [rows] = await getPool().execute<RoleOptionRow[]>(
-      'SELECT id, name FROM identity_role ORDER BY name, id',
+      'SELECT id, name FROM identity_role WHERE deleted_at IS NULL ORDER BY name, id',
     );
     return rows.map(mapRoleOption);
   }
@@ -114,8 +118,10 @@ export async function listIdentityRoles(
   const actorPermissions = new Set(assignmentPermissions);
   const grants = await readIdentityRoleGrants(getPool());
   return [...grants.values()]
-    .filter(({ permissions }) =>
-      permissions.every((permission) => actorPermissions.has(permission)),
+    .filter(
+      ({ status, permissions }) =>
+        status === identityRoleStatuses.enabled &&
+        permissions.every((permission) => permissionMatches(actorPermissions, permission)),
     )
     .map(({ role }) => role);
 }
@@ -123,15 +129,18 @@ export async function listIdentityRoles(
 export async function readIdentityRoleGrants(
   executor: Pick<PoolConnection, 'execute'>,
   roleIdsToLock?: readonly string[],
+  lock: 'share' | 'update' = 'share',
 ): Promise<Map<string, IdentityRoleGrant>> {
   if (roleIdsToLock?.length === 0) return new Map();
-  const where = roleIdsToLock ? `WHERE r.id IN (${unsignedIdPlaceholders(roleIdsToLock)})` : '';
-  const order = roleIdsToLock ? 'ORDER BY r.id FOR SHARE' : 'ORDER BY r.name, r.id';
+  const matchingIds = roleIdsToLock ? `AND r.id IN (${unsignedIdPlaceholders(roleIdsToLock)})` : '';
+  const lockClause = lock === 'update' ? 'FOR UPDATE' : 'FOR SHARE';
+  const order = roleIdsToLock ? `ORDER BY r.id ${lockClause}` : 'ORDER BY r.name, r.id';
   const [rows] = await executor.execute<RoleGrantRow[]>(
-    `SELECT r.id, r.name, rp.permission_code
+    `SELECT r.id, r.name, r.status, rp.permission_code
      FROM identity_role AS r
      LEFT JOIN identity_role_permission AS rp ON rp.role_id = r.id
-     ${where} ${order}`,
+     WHERE r.deleted_at IS NULL ${matchingIds}
+     ${order}`,
     roleIdsToLock && [...roleIdsToLock],
   );
   const grants = new Map<string, IdentityRoleGrant>();
@@ -139,7 +148,7 @@ export async function readIdentityRoleGrants(
     const id = String(row.id);
     let grant = grants.get(id);
     if (!grant) {
-      grant = { role: mapRoleOption(row), permissions: [] };
+      grant = { role: mapRoleOption(row), status: row.status, permissions: [] };
       grants.set(id, grant);
     }
     if (row.permission_code !== null) grant.permissions.push(row.permission_code);
@@ -157,7 +166,7 @@ async function readUserRoleOptions(
     `SELECT ur.user_id, r.id, r.name
      FROM identity_user_role AS ur
      JOIN identity_role AS r ON r.id = ur.role_id
-     WHERE ur.user_id IN (${unsignedIdPlaceholders(userIds)})
+     WHERE ur.user_id IN (${unsignedIdPlaceholders(userIds)}) AND r.deleted_at IS NULL
      ORDER BY ur.user_id, r.id`,
     userIds,
   );

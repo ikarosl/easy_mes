@@ -1,6 +1,7 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import type { IdentitySessionKey } from '../domain/identity.js';
+import { identityRoleStatuses } from '../domain/identity-role.js';
 
 export interface IdentityUserSnapshotRow extends RowDataPacket {
   id: string;
@@ -61,9 +62,9 @@ export async function readPermissions(
      FROM identity_user_role AS ur
      JOIN identity_role AS r ON r.id = ur.role_id
      JOIN identity_role_permission AS rp ON rp.role_id = r.id
-     WHERE ur.user_id = CAST(? AS UNSIGNED)
+     WHERE ur.user_id = CAST(? AS UNSIGNED) AND r.status = ? AND r.deleted_at IS NULL
      ORDER BY rp.permission_code`,
-    [userId],
+    [userId, identityRoleStatuses.enabled],
   );
   return rows.map((row) => row.permission_code);
 }

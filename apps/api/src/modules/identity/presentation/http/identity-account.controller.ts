@@ -33,6 +33,7 @@ import {
   identityPermissions,
   type IdentityPrincipal,
 } from '../../domain/identity.js';
+import { identityRoleErrorCodes } from '../../domain/identity-role.js';
 import { IdentityUserIdParamDto, NewPasswordDto } from './auth.dto.js';
 import {
   IdentityRoleOptionDto,
@@ -70,7 +71,7 @@ export class IdentityAccountController {
   @ApiOperation({
     operationId: 'listIdentityUserRoles',
     summary: '查询角色筛选项',
-    description: '返回全部角色，供用户列表筛选。',
+    description: '返回全部未删除的角色，供用户列表筛选。',
   })
   @ApiOkResponse({ type: [IdentityRoleOptionDto] })
   roleOptions(): Promise<IdentityRoleOptionDto[]> {
@@ -82,7 +83,7 @@ export class IdentityAccountController {
   @ApiOperation({
     operationId: 'listAssignableIdentityUserRoles',
     summary: '查询可分配角色',
-    description: '返回权限全部由当前登录账号持有的角色。',
+    description: '返回已启用且权限全部由当前登录账号持有的角色。',
   })
   @ApiOkResponse({ type: [IdentityRoleOptionDto] })
   assignableRoles(@CurrentActor() actor: IdentityPrincipal): Promise<IdentityRoleOptionDto[]> {
@@ -132,7 +133,10 @@ export class IdentityAccountController {
   @ApiNotFoundResponse({ type: ApiErrorDto, description: identityErrorCodes.userNotFound })
   @ApiConflictResponse({
     type: ApiErrorDto,
-    description: identityErrorCodes.concurrentModification,
+    description: [
+      identityErrorCodes.concurrentModification,
+      identityRoleErrorCodes.selfLockout,
+    ].join(', '),
   })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
   assignRoles(
