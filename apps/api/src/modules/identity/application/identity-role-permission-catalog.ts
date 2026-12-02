@@ -1,6 +1,11 @@
+import { attachmentPermissions } from '../../attachment/public-permissions.js';
 import { supplierPermissions } from '../../procurement/public.js';
-import { productCategoryPermissions, productPermissions } from '../../product/public.js';
-import { workOrderPermissions } from '../../production/public.js';
+import {
+  productCategoryPermissions,
+  productPermissions,
+  technicalFilePermissions,
+} from '../../product/public-permissions.js';
+import { workOrderPermissions } from '../../production/public-permissions.js';
 import {
   type IdentityRolePermissionCatalogEntry,
   identityRolePermissions,
@@ -80,10 +85,52 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     name: '分配权限',
     code: identityRolePermissions.assignPermissions,
   },
+  {
+    parentGroup: '系统管理',
+    group: '附件管理',
+    name: '查看附件和引用',
+    code: attachmentPermissions.view,
+  },
+  {
+    parentGroup: '系统管理',
+    group: '附件管理',
+    name: '下载附件',
+    code: attachmentPermissions.download,
+  },
+  {
+    parentGroup: '系统管理',
+    group: '附件管理',
+    name: '回收和清理附件',
+    code: attachmentPermissions.manage,
+  },
   { group: '供应商管理', name: '查看供应商', code: supplierPermissions.view },
   { group: '供应商管理', name: '新增供应商', code: supplierPermissions.create },
   { group: '供应商管理', name: '修改供应商名称', code: supplierPermissions.update },
   { parentGroup: '产品资料', group: '产品与物料', name: '查看成品', code: productPermissions.view },
+  {
+    parentGroup: '产品资料',
+    group: '技术文件',
+    name: '查看文件目录',
+    code: technicalFilePermissions.view,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '技术文件',
+    name: '上传文件',
+    code: technicalFilePermissions.upload,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '技术文件',
+    name: '下载文件',
+    code: technicalFilePermissions.download,
+  },
+  {
+    parentGroup: '产品资料',
+    group: '技术文件',
+    name: '关联和移除文件',
+    code: technicalFilePermissions.attach,
+  },
   {
     parentGroup: '产品资料',
     group: '产品与物料',

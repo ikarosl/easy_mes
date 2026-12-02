@@ -1,6 +1,6 @@
 # @mes/database
 
-这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)、[产品资料](../../apps/api/src/modules/product/docs/database.md)和[生产工单](../../apps/api/src/modules/production/docs/database.md#1-一张工单计划做什么)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
+这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)、[产品资料](../../apps/api/src/modules/product/docs/database.md)、[附件管理](../../apps/api/src/modules/attachment/docs/database.md)和[生产工单](../../apps/api/src/modules/production/docs/database.md#1-一张工单计划做什么)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
 
 ## 怎样连接数据库？
 
@@ -32,6 +32,8 @@ API 容器内用 `node node_modules/@mes/database/dist/migrate.js up` 升级数�
 `0007_identity_administrator_full_access` 按初始化日志的角色 ID 给未删除的内置管理员角色补充全权限。已停用的角色保持停用，其授权只在重新启用后生效。没有初始化记录时跳过，不按角色名称或编码补发。其他角色出现 `*` 或日志指向多个初始角色时，先核对授权来源。降级使用升级前备份。
 
 `0008_production_work_orders` 建立生产工单、业务日编号和请求去重三张空表。已发布的业务表和授权继续使用现有数据。降级前逐表检查存量，任一张表已有记录即终止。
+
+撤回 `0011_product_specification_files` 前，迁移命令会锁定成品和附件引用表，核对成品规格书及其引用均为空。任一条资料仍有关联时，使用升级前匹配的数据库和文件备份恢复。`0010_attachments` 只可在附件和引用表均为空时撤回。
 
 ## 怎样加载演示工单？
 

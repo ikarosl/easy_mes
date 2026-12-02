@@ -22,8 +22,9 @@ interface CatalogActions<Row, Fields> {
   disableDescription: string;
   recordLabel: (row: Row) => string;
   makeFields: (row?: Row) => Fields;
-  validate: (fields: Fields) => CatalogFieldErrors<Fields>;
+  validate: (fields: Fields, row?: Row) => CatalogFieldErrors<Fields>;
   fieldFailure: (error: ApiRequestError) => CatalogFieldErrors<Fields> | undefined;
+  draftPending?: () => boolean;
   save: (fields: Fields, row: Row | undefined, options: WriteOptions) => Promise<{ data: Row }>;
   setStatus: (
     id: string,
@@ -57,7 +58,10 @@ export function useCatalogActions<Row extends CatalogRow, Fields extends object>
   const canSave = computed(
     () => !saveNotice.value || (saveNotice.value.kind === 'unconfirmed' && reviewed.value),
   );
-  const busy = computed(() => submitting.value || changingStatusId.value !== undefined);
+  const busy = computed(
+    () =>
+      submitting.value || changingStatusId.value !== undefined || actions.draftPending?.() === true,
+  );
   const currentPage = () => scope.isCurrent() && scope.active.value;
 
   const unregisterCloseGuard = useTabsStore().registerCloseGuard(scope.routeName, () => {
@@ -98,7 +102,7 @@ export function useCatalogActions<Row extends CatalogRow, Fields extends object>
   }
 
   async function closeDraft(): Promise<void> {
-    if (!draft.value || !currentPage() || submitting.value || confirmingDiscard) return;
+    if (!draft.value || !currentPage() || busy.value || confirmingDiscard) return;
     if (dirty.value) {
       confirmingDiscard = true;
       try {
@@ -121,6 +125,7 @@ export function useCatalogActions<Row extends CatalogRow, Fields extends object>
   }
 
   function reviewList(): void {
+    if (busy.value) return;
     reviewingList.value = true;
     void actions.refreshList();
   }
@@ -134,7 +139,7 @@ export function useCatalogActions<Row extends CatalogRow, Fields extends object>
     const editing = draft.value;
     if (!editing || !currentPage() || busy.value || confirmingDiscard || !canSave.value) return;
     if (!(editing.row ? scope.canUpdate.value : scope.canCreate.value)) return;
-    const errors = actions.validate(editing.fields);
+    const errors = actions.validate(editing.fields, editing.row);
     fieldErrors.value = errors;
     if (Object.keys(errors).length) return;
 

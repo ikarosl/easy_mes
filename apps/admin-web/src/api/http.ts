@@ -16,6 +16,7 @@ interface ApiRequestOptions {
   headers?: RawAxiosHeaders;
   signal?: AbortSignal;
   timeout?: number;
+  onUploadProgress?: AxiosRequestConfig['onUploadProgress'];
   skipAuth?: boolean;
   onAuthenticatedSend?: () => void;
 }
@@ -84,6 +85,21 @@ export function getRequestError(cause: unknown): ApiRequestError {
 
 export const http = createRequestClient({ timeoutMs: 10_000, maxConcurrentReads: 4 });
 http.defaults.withCredentials = true;
+// 下载请求收到的 JSON 错误也是 Blob，先解码才能按原错误码处理鉴权和提示。
+http.interceptors.response.use(undefined, async (cause: unknown) => {
+  if (axios.isAxiosError(cause)) {
+    const response = cause.response;
+    const body: unknown = response?.data;
+    if (response && body instanceof Blob && /^application\/(?:[\w.-]+\+)?json\b/i.test(body.type)) {
+      try {
+        response.data = JSON.parse(await body.text());
+      } catch {
+        // 接入代理有时会返回非 JSON 的错误正文，继续按 HTTP 状态处理。
+      }
+    }
+  }
+  throw cause;
+});
 
 export async function apiRequest<Data>(
   config: ApiRequestConfig,
@@ -94,6 +110,7 @@ export async function apiRequest<Data>(
     headers: new AxiosHeaders(config.headers).set(options?.headers),
     timeout: options?.timeout,
     signal: options?.signal,
+    onUploadProgress: options?.onUploadProgress,
     skipAuth: options?.skipAuth,
     onAuthenticatedSend: options?.onAuthenticatedSend,
   };

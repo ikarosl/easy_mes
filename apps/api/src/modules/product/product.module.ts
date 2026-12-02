@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AttachmentModule } from '../attachment/public.js';
 import {
   ProductCategoryRepository,
   ProductRepository,
@@ -8,9 +9,11 @@ import { MysqlProductCategoryRepository } from './infrastructure/mysql-product-c
 import { MysqlProductRepository } from './infrastructure/mysql-product.repository.js';
 import { ProductCategoryController } from './presentation/http/product-category.controller.js';
 import { ProductController } from './presentation/http/product.controller.js';
+import { TechnicalFileController } from './presentation/http/technical-file.controller.js';
 
 @Module({
-  controllers: [ProductCategoryController, ProductController],
+  imports: [AttachmentModule],
+  controllers: [ProductCategoryController, ProductController, TechnicalFileController],
   providers: [
     ProductService,
     { provide: ProductCategoryRepository, useClass: MysqlProductCategoryRepository },

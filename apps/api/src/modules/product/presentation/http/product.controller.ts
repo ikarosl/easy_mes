@@ -13,8 +13,13 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
+import {
+  CurrentActor,
+  CurrentActorId,
+  RequirePermission,
+} from '../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
+import type { ProductEditor } from '../../application/ports/product.repository.js';
 import { ProductService } from '../../application/product.service.js';
 import { productErrorCodes, productPermissions } from '../../domain/product.js';
 import { CatalogIdParamDto, ProductStatusUpdateDto } from './catalog.dto.js';
@@ -60,8 +65,11 @@ export class ProductController {
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
-  create(@Body() body: CreateProductDto, @CurrentActorId() actorId: string): Promise<ProductDto> {
-    return this.productService.createProduct(body, actorId);
+  create(
+    @Body() body: CreateProductDto,
+    @CurrentActor() actor: ProductEditor,
+  ): Promise<ProductDto> {
+    return this.productService.createProduct(body, actor);
   }
 
   @Patch(':id')
@@ -77,9 +85,9 @@ export class ProductController {
   update(
     @Param() { id }: CatalogIdParamDto,
     @Body() body: UpdateProductDto,
-    @CurrentActorId() actorId: string,
+    @CurrentActor() actor: ProductEditor,
   ): Promise<ProductDto> {
-    return this.productService.updateProduct(id, body, actorId);
+    return this.productService.updateProduct(id, body, actor);
   }
 
   @Patch(':id/status')

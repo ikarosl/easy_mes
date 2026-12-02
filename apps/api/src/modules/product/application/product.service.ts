@@ -1,8 +1,16 @@
+import { SPECIFICATION_FILE_MAX_COUNT, toBeijingCompactTimestamp } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
+  AttachmentService,
+  type AttachmentContent,
+  type AttachmentUpload,
+  type TechnicalFileListItem,
+  type TechnicalFileQuery,
+  type TechnicalFileType,
+} from '../../attachment/public.js';
+import {
   finishedProductKind,
-  type Product,
   type ProductCategory,
   type ProductCategoryOption,
   type ProductStatusChange,
@@ -12,6 +20,10 @@ import {
   type ProductSpecValues,
 } from '../domain/product-spec-values.js';
 import {
+  isSpecificationFileIds,
+  sortSpecificationFileIds,
+} from '../domain/product-specification-files.js';
+import {
   ProductCategoryRepository,
   ProductRepository,
   type CatalogPage,
@@ -20,7 +32,9 @@ import {
   type CreateProductCategory,
   type ProductCategoryFilter,
   type ProductCategoryOptionFilter,
+  type ProductEditor,
   type ProductFilter,
+  type ProductWithSpecificationFiles,
   type UpdateProduct,
   type UpdateProductCategory,
   type WorkOrderProductOption,
@@ -37,14 +51,21 @@ type CreateProductInput = Pick<
   CreateProduct,
   'itemCode' | 'productName' | 'categoryId' | 'unit' | 'acquireMethod'
 > &
-  Partial<Omit<CreateProduct, 'specValues'>> & { specValues?: unknown };
-type UpdateProductInput = Omit<UpdateProduct, 'specValues'> & { specValues?: unknown };
+  Partial<Omit<CreateProduct, 'specValues' | 'specificationFileIds'>> & {
+    specValues?: unknown;
+    specificationFileIds?: unknown;
+  };
+type UpdateProductInput = Omit<UpdateProduct, 'specValues' | 'specificationFileIds'> & {
+  specValues?: unknown;
+  specificationFileIds?: unknown;
+};
 
 @Injectable()
 export class ProductService {
   constructor(
     private readonly categories: ProductCategoryRepository,
     private readonly products: ProductRepository,
+    private readonly attachments: AttachmentService,
   ) {}
 
   listCategories(query: Partial<ProductCategoryFilter>): Promise<CatalogPage<ProductCategory>> {
@@ -110,7 +131,7 @@ export class ProductService {
     return this.categories.setStatus(id, input, actorId);
   }
 
-  listProducts(query: Partial<ProductFilter>): Promise<CatalogPage<Product>> {
+  listProducts(query: Partial<ProductFilter>): Promise<CatalogPage<ProductWithSpecificationFiles>> {
     return this.products.list({
       ...query,
       ...pageFilter(query),
@@ -118,11 +139,14 @@ export class ProductService {
     });
   }
 
-  getProduct(id: string): Promise<Product> {
+  getProduct(id: string): Promise<ProductWithSpecificationFiles> {
     return this.products.get(id);
   }
 
-  createProduct(input: CreateProductInput, actorId: string): Promise<Product> {
+  createProduct(
+    input: CreateProductInput,
+    actor: ProductEditor,
+  ): Promise<ProductWithSpecificationFiles> {
     return this.products.create(
       {
         itemCode: input.itemCode.trim(),
@@ -133,28 +157,57 @@ export class ProductService {
         specValues: cleanSpecValues(
           input.specValues === undefined ? { columns: [], rows: [] } : input.specValues,
         ),
+        specificationFileIds: cleanSpecificationFileIds(input.specificationFileIds),
         status: input.status ?? 1,
         remark: input.remark?.trim() || null,
       },
-      actorId,
+      actor,
     );
   }
 
-  updateProduct(id: string, input: UpdateProductInput, actorId: string): Promise<Product> {
+  updateProduct(
+    id: string,
+    input: UpdateProductInput,
+    actor: ProductEditor,
+  ): Promise<ProductWithSpecificationFiles> {
     return this.products.update(
       id,
       {
         ...input,
         productName: input.productName?.trim(),
         specValues: input.specValues === undefined ? undefined : cleanSpecValues(input.specValues),
+        specificationFileIds: cleanSpecificationFileIds(input.specificationFileIds),
         remark: normalizeOptionalRemark(input.remark),
       },
-      actorId,
+      actor,
     );
   }
 
-  setProductStatus(id: string, input: ProductStatusChange, actorId: string): Promise<Product> {
+  setProductStatus(
+    id: string,
+    input: ProductStatusChange,
+    actorId: string,
+  ): Promise<ProductWithSpecificationFiles> {
     return this.products.setStatus(id, input, actorId);
+  }
+
+  listTechnicalFiles(
+    query: Partial<TechnicalFileQuery>,
+  ): Promise<CatalogPage<TechnicalFileListItem>> {
+    return this.attachments.listTechnicalFiles({ ...query, ...pageFilter(query) });
+  }
+
+  uploadTechnicalFile(
+    file: AttachmentUpload,
+    fileType: TechnicalFileType,
+    actorId: string,
+  ): Promise<{ id: string }> {
+    const versionNo = fileType === 'sop' ? toBeijingCompactTimestamp(new Date()) : null;
+    return this.attachments.upload(file, fileType, versionNo, actorId);
+  }
+
+  downloadTechnicalFile(id: string): Promise<AttachmentContent> {
+    return this.attachments.readCurrent(id);
   }
 
   listWorkOrderProductOptions(
@@ -192,4 +245,16 @@ function cleanSpecValues(value: unknown): ProductSpecValues {
       error instanceof Error ? error.message : '规格参数格式不符合要求',
     );
   }
+}
+
+function cleanSpecificationFileIds(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!isSpecificationFileIds(value)) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      `规格书最多可关联 ${SPECIFICATION_FILE_MAX_COUNT} 份，文件 ID 必须有效且不能重复`,
+    );
+  }
+  return sortSpecificationFileIds(value);
 }

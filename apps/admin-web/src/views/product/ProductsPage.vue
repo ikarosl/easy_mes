@@ -207,6 +207,7 @@
       width="min(860px, calc(100% - 32px))"
       label-width="104px"
       :submitting="submitting"
+      :pending="uploadingSpecifications"
       :notice="saveNotice?.message"
       :can-save="canSave"
       @close="closeDraft"
@@ -296,6 +297,22 @@
         </div>
       </section>
 
+      <el-form-item
+        label="规格书"
+        :error="fieldErrors.specificationFiles"
+      >
+        <SpecificationUpload
+          v-model="draft.fields.specificationFiles"
+          :active="active && !reviewingList && scope.isCurrent()"
+          :disabled="submitting"
+          :can-attach="canAttachSpecifications"
+          :can-upload="canUploadSpecifications"
+          :can-download="canDownloadSpecifications"
+          @update:model-value="clearFieldError('specificationFiles')"
+          @uploading="uploadingSpecifications = $event"
+        />
+      </el-form-item>
+
       <section
         class="form-section"
         aria-label="规格参数"
@@ -360,6 +377,16 @@
           >{{ catalogStatusLabel(detail.status) }}</el-descriptions-item
         >
         <el-descriptions-item
+          label="规格书"
+          :span="2"
+        >
+          <SpecificationFileList
+            :files="detailSpecificationFiles"
+            :active="active && scope.isCurrent()"
+            :can-download="canDownloadSpecifications"
+          />
+        </el-descriptions-item>
+        <el-descriptions-item
           label="备注"
           :span="2"
           >{{ detail.remark || '—' }}</el-descriptions-item
@@ -381,7 +408,8 @@
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
-import { computed, reactive, shallowRef } from 'vue';
+import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
+import { computed, reactive, ref, shallowRef } from 'vue';
 import type {
   ListProductsParams,
   ProductDto,
@@ -395,9 +423,13 @@ import {
 } from '../../api/generated/products';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
+import type { TechnicalFile } from '../../composables/use-technical-file-actions';
+import { useAuthStore } from '../../stores/auth';
 import CatalogCategorySelect from './CatalogCategorySelect.vue';
 import CatalogFormDialog from './CatalogFormDialog.vue';
 import ProductSpecifications from './ProductSpecifications.vue';
+import SpecificationFileList from './components/SpecificationFileList.vue';
+import SpecificationUpload from './components/SpecificationUpload.vue';
 import {
   acquireMethodLabels,
   catalogStatusLabel,
@@ -417,12 +449,20 @@ interface ProductFields {
   unit: string;
   acquireMethod: ProductDto['acquireMethod'];
   specValues: ProductSpecValuesDto;
+  specificationFiles: TechnicalFile[];
   enabled: boolean;
   remark: string;
 }
 
 const scope = useCatalogPageScope('product-products', 'product:products');
 const { active, canCreate, canUpdate, canChangeStatus } = scope;
+const auth = useAuthStore();
+const canAttachSpecifications = computed(() => auth.hasPermission('product:files:attach'));
+const canUploadSpecifications = computed(
+  () => canAttachSpecifications.value && auth.hasPermission('product:files:upload'),
+);
+const canDownloadSpecifications = computed(() => auth.hasPermission('product:files:download'));
+const uploadingSpecifications = ref(false);
 const actionColumnWidth = computed(
   () => 72 + (canUpdate.value ? 48 : 0) + (canChangeStatus.value ? 48 : 0),
 );
@@ -432,6 +472,7 @@ const query = reactive<{ keyword: string; categoryId: string; status: '' | 0 | 1
   status: '',
 });
 const detail = shallowRef<ProductDto>();
+const detailSpecificationFiles = computed(() => specificationFilesFor(detail.value));
 const {
   items,
   total,
@@ -475,6 +516,7 @@ const {
   toggleStatus,
 } = useCatalogActions<ProductDto, ProductFields>(scope, {
   label: '产品',
+  draftPending: () => uploadingSpecifications.value,
   disableDescription: '停用后，新建工单时无法选择此产品，使用它的草稿也无法下达。可重新启用。',
   recordLabel: (row) => `产品「${row.productName}（${row.itemCode}）」`,
   makeFields(row) {
@@ -485,11 +527,12 @@ const {
       unit: row?.unit ?? 'pcs',
       acquireMethod: row?.acquireMethod ?? 'self_made',
       specValues: row?.specValues ?? { columns: [], rows: [] },
+      specificationFiles: specificationFilesFor(row),
       enabled: row ? row.status === 1 : true,
       remark: row?.remark ?? '',
     };
   },
-  validate(fields) {
+  validate(fields, row) {
     const errors: Partial<Record<keyof ProductFields, string>> = {};
     const codeError = checkCatalogText(fields.itemCode, '产品编码', catalogTextLengths.itemCode);
     const nameError = checkCatalogText(
@@ -505,12 +548,24 @@ const {
     if (fields.specValues.columns.some((column) => !column.label.trim())) {
       errors.specValues = '请填写规格参数表的每一列名称。';
     }
+    if (fields.specificationFiles.length > SPECIFICATION_FILE_MAX_COUNT) {
+      errors.specificationFiles = `最多关联 ${SPECIFICATION_FILE_MAX_COUNT} 份规格书。`;
+    } else if (!canAttachSpecifications.value && changedSpecificationIds(fields, row)) {
+      errors.specificationFiles = '当前账号没有变更规格书关联的权限。';
+    }
     return errors;
   },
   fieldFailure(error) {
     if (error.code === 'PRODUCT_CODE_TAKEN')
       return { itemCode: '此产品编码已使用，请输入其他编码。' };
     if (error.code === 'PRODUCT_CATEGORY_INVALID') return { categoryId: error.message };
+    if (
+      error.code?.startsWith('ATTACHMENT_') ||
+      ((error.code === 'VALIDATION_ERROR' || error.code === 'FORBIDDEN') &&
+        /规格书|specificationFileIds/.test(error.message))
+    ) {
+      return { specificationFiles: error.message };
+    }
     if (error.code === 'VALIDATION_ERROR' && error.message.includes('规格')) {
       return { specValues: error.message };
     }
@@ -527,6 +582,7 @@ const {
         })),
         rows: fields.specValues.rows,
       },
+      specificationFileIds: changedSpecificationIds(fields, row),
       remark: fields.remark.trim() || null,
     };
     return row
@@ -550,6 +606,23 @@ const draftCategory = computed(() => {
   if (row)
     return { id: row.categoryId, categoryCode: row.categoryCode, categoryName: row.categoryName };
 });
+
+function specificationFilesFor(row?: ProductDto): TechnicalFile[] {
+  if (!row) return [];
+  return row.specificationFileIds.map((id) => ({
+    id,
+    originalName:
+      row.specificationFiles.find((file) => file.id === id)?.originalName ??
+      `附件 ${id}（资料缺失）`,
+  }));
+}
+
+function changedSpecificationIds(fields: ProductFields, row?: ProductDto): string[] | undefined {
+  const before = row?.specificationFileIds ?? [];
+  const after = fields.specificationFiles.map(({ id }) => id);
+  if (after.length === before.length && after.every((id) => before.includes(id))) return;
+  return after;
+}
 
 function resetQuery(): void {
   query.keyword = '';

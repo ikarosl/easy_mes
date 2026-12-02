@@ -4,7 +4,11 @@ export type {
   WorkOrderProductOptionPage,
 } from './application/ports/product.repository.js';
 export { ProductService } from './application/product.service.js';
-export { productCategoryPermissions, productPermissions } from './domain/product.js';
+export {
+  productCategoryPermissions,
+  productPermissions,
+  technicalFilePermissions,
+} from './domain/product.js';
 export {
   DemoProductSeedError,
   ensureDemoProduct,

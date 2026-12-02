@@ -307,6 +307,211 @@ export interface SetIdentityRolePermissionsDto {
   permissionCodes: string[];
 }
 
+export type TechnicalFileType = (typeof TechnicalFileType)[keyof typeof TechnicalFileType];
+
+export const TechnicalFileType = {
+  sop: 'sop',
+  specification: 'specification',
+} as const;
+
+export type AttachmentReferenceState =
+  (typeof AttachmentReferenceState)[keyof typeof AttachmentReferenceState];
+
+export const AttachmentReferenceState = {
+  referenced: 'referenced',
+  unreferenced: 'unreferenced',
+} as const;
+
+export type AttachmentLifecycle = (typeof AttachmentLifecycle)[keyof typeof AttachmentLifecycle];
+
+export const AttachmentLifecycle = {
+  active: 'active',
+  trashed: 'trashed',
+  processing: 'processing',
+  failed: 'failed',
+  completed: 'completed',
+} as const;
+
+export type TechnicalFileStorageProvider =
+  (typeof TechnicalFileStorageProvider)[keyof typeof TechnicalFileStorageProvider];
+
+export const TechnicalFileStorageProvider = {
+  s3: 's3',
+} as const;
+
+export type AttachmentCleanupStatus =
+  (typeof AttachmentCleanupStatus)[keyof typeof AttachmentCleanupStatus];
+
+export const AttachmentCleanupStatus = {
+  retained: 'retained',
+  processing: 'processing',
+  failed: 'failed',
+  completed: 'completed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type AttachmentListItemDtoCleanupErrorCode =
+  | (typeof AttachmentListItemDtoCleanupErrorCode)[keyof typeof AttachmentListItemDtoCleanupErrorCode]
+  | null;
+
+export const AttachmentListItemDtoCleanupErrorCode = {
+  STORAGE_UNAVAILABLE: 'STORAGE_UNAVAILABLE',
+  VERSIONED_BUCKET_UNSUPPORTED: 'VERSIONED_BUCKET_UNSUPPORTED',
+} as const;
+
+export interface AttachmentListItemDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  fileName: string;
+  originalName: string;
+  storageProvider: TechnicalFileStorageProvider;
+  /** @nullable */
+  bucket: string | null;
+  objectKey: string;
+  mimeType: string;
+  /** @minimum 0 */
+  sizeBytes: number;
+  checksumSha256: string;
+  fileType: TechnicalFileType;
+  /** @nullable */
+  versionNo: string | null;
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  status: number;
+  /** @nullable */
+  createdAt: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+  /** @minimum 0 */
+  version: number;
+  lifecycle: AttachmentLifecycle;
+  cleanupStatus: AttachmentCleanupStatus;
+  /** @nullable */
+  cleanupStartedAt: string | null;
+  /** @nullable */
+  cleanupCompletedAt: string | null;
+  /** @nullable */
+  cleanupErrorCode: AttachmentListItemDtoCleanupErrorCode;
+  /** @minimum 0 */
+  referenceCount: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  createdBy: string | null;
+  /** @nullable */
+  createdByName: string | null;
+  /** @nullable */
+  deletedAt: string | null;
+  canTrash: boolean;
+  canPurge: boolean;
+  canDownload: boolean;
+}
+
+export interface AttachmentPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: AttachmentListItemDto[];
+}
+
+export type AttachmentOwnerType = (typeof AttachmentOwnerType)[keyof typeof AttachmentOwnerType];
+
+export const AttachmentOwnerType = {
+  product_process_step: 'product_process_step',
+  product_route_step: 'product_route_step',
+  product: 'product',
+  material_variant: 'material_variant',
+  production_batch_step: 'production_batch_step',
+} as const;
+
+export type AttachmentReferenceSlot =
+  (typeof AttachmentReferenceSlot)[keyof typeof AttachmentReferenceSlot];
+
+export const AttachmentReferenceSlot = {
+  default_sop: 'default_sop',
+  sop: 'sop',
+  specification: 'specification',
+  actual_sop: 'actual_sop',
+} as const;
+
+export interface AttachmentReferenceItemDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  attachmentId: string;
+  ownerType: AttachmentOwnerType;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  ownerId: string;
+  slot: AttachmentReferenceSlot;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  createdBy: string | null;
+  /** @nullable */
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface AttachmentReferencePageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: AttachmentReferenceItemDto[];
+}
+
+export interface AttachmentLifecycleDto {
+  /**
+   * @minimum 0
+   * @maximum 2147483646
+   */
+  version: number;
+}
+
+/**
+ * @nullable
+ */
+export type AttachmentLifecycleResultDtoCleanupErrorCode =
+  | (typeof AttachmentLifecycleResultDtoCleanupErrorCode)[keyof typeof AttachmentLifecycleResultDtoCleanupErrorCode]
+  | null;
+
+export const AttachmentLifecycleResultDtoCleanupErrorCode = {
+  STORAGE_UNAVAILABLE: 'STORAGE_UNAVAILABLE',
+  VERSIONED_BUCKET_UNSUPPORTED: 'VERSIONED_BUCKET_UNSUPPORTED',
+} as const;
+
+export interface AttachmentLifecycleResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @minimum 0 */
+  version: number;
+  lifecycle: AttachmentLifecycle;
+  cleanupStatus: AttachmentCleanupStatus;
+  /** @nullable */
+  cleanupErrorCode: AttachmentLifecycleResultDtoCleanupErrorCode;
+}
+
 export interface SupplierItemDto {
   /**
    * @minLength 1
@@ -558,6 +763,33 @@ export interface ProductSpecValuesDto {
   rows: ProductSpecValuesDtoRowsItem[];
 }
 
+export interface AttachmentFileDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  fileName: string;
+  originalName: string;
+  storageProvider: TechnicalFileStorageProvider;
+  /** @nullable */
+  bucket: string | null;
+  objectKey: string;
+  mimeType: string;
+  /** @minimum 0 */
+  sizeBytes: number;
+  checksumSha256: string;
+  fileType: TechnicalFileType;
+  /** @nullable */
+  versionNo: string | null;
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  status: number;
+  /** @nullable */
+  createdAt: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
 export interface ProductDto {
   /**
    * @minimum 1
@@ -590,6 +822,13 @@ export interface ProductDto {
   unit: string;
   acquireMethod: ProductAcquireMethod;
   specValues: ProductSpecValuesDto;
+  /**
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds: string[];
+  /** @maxItems 5 */
+  specificationFiles: AttachmentFileDto[];
   status: ProductStatus;
   /**
    * @maxLength 5000
@@ -627,6 +866,12 @@ export interface CreateProductDto {
   acquireMethod: ProductAcquireMethod;
   specValues?: ProductSpecValuesDto;
   /**
+   * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds?: string[];
+  /**
    * @maxLength 5000
    * @nullable
    */
@@ -655,6 +900,12 @@ export interface UpdateProductDto {
   acquireMethod?: ProductAcquireMethod;
   specValues?: ProductSpecValuesDto;
   /**
+   * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds?: string[];
+  /**
    * @maxLength 5000
    * @nullable
    */
@@ -664,6 +915,32 @@ export interface UpdateProductDto {
    * @maximum 4294967295
    */
   version: number;
+}
+
+export interface TechnicalFilePageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: AttachmentFileDto[];
+}
+
+export interface TechnicalFileUploadFormDto {
+  fileType?: TechnicalFileType;
+  file: Blob | File;
+}
+
+export interface TechnicalFileUploadResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
 }
 
 export type WorkOrderStatus = (typeof WorkOrderStatus)[keyof typeof WorkOrderStatus];
@@ -1201,6 +1478,37 @@ export type DeleteIdentityRoleParams = {
   version: number;
 };
 
+export type ListAttachmentsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  fileType?: TechnicalFileType;
+  referenceState?: AttachmentReferenceState;
+  lifecycle?: AttachmentLifecycle;
+};
+
+export type ListAttachmentReferencesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
 export type ListSuppliersParams = {
   /**
    * @minimum 1
@@ -1269,6 +1577,24 @@ export type ListProductsParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId?: string;
   acquireMethod?: ProductAcquireMethod;
+};
+
+export type ListTechnicalFilesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  status?: ProductStatus;
+  /** @maxLength 255 */
+  keyword?: string;
+  storageProvider?: TechnicalFileStorageProvider;
+  fileType?: TechnicalFileType;
 };
 
 export type ListWorkOrdersParams = {

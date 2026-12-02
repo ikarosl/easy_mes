@@ -36,6 +36,7 @@
 | `unit` | `VARCHAR(20)` | 否 | 创建时提供 | 基本单位，创建后固定 |
 | `acquire_method` | `VARCHAR(32)` | 否 | 创建时提供 | `self_made` 自制、`outsourced` 委外、`purchased` 外购 |
 | `spec_values` | `JSON` | 否 | 创建时由应用写入规格表或 `{"columns":[],"rows":[]}` | `columns` 保存有序的列标识和标题，`rows` 保存有序的行，行内按列标识保存文本 |
+| `specification_file_ids` | `JSON` | 是 | `NULL` | 当前规格书附件的 ID 数组，ID 保存为十进制字符串，`NULL` 和空数组均表示无关联 |
 | `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，受检查约束保护 |
 | `remark` | `TEXT` | 是 | `NULL` | 成品备注 |
 | `created_by` | `BIGINT UNSIGNED` | 否 | 创建时提供 | 创建人 ID，引用 `identity_user.id` |
@@ -45,3 +46,5 @@
 | `version` | `INT UNSIGNED` | 否 | `1` | 编辑与启停的并发校验版本 |
 
 唯一索引 `uk_products_item_code` 按 `utf8mb4_0900_ai_ci` 比较成品编码。`idx_products_category` 用于按分类筛选成品。成品新增和编辑时，应用锁定并校验直属分类。工单选择成品时，产品模块在工单事务内加共享锁，并核对成品及其直属分类的资格。分类与办理人使用 ID 关联，由应用核对。
+
+规格书 ID 保存在成品行上，每个 ID 由[附件模块](../../attachment/README.md)检查绑定资格。成品记录、对应的 `product/specification` 保留引用和新增或编辑审计在同一事务内保存。启停成品时保留当前规格书关联。关联规则见[怎样关联规格书](../README.md#成品怎样关联规格书)。

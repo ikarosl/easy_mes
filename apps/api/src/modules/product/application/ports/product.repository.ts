@@ -1,3 +1,5 @@
+import type { TechnicalFileListItem } from '../../../attachment/public.js';
+import type { IdentityPrincipal } from '../../../identity/public.js';
 import type {
   Product,
   ProductAcquireMethod,
@@ -59,12 +61,17 @@ export type CreateProductCategory = ProductCategoryFields & {
   status: ProductStatus;
 };
 export type UpdateProductCategory = Partial<ProductCategoryFields> & { version: number };
-export type CreateProduct = ProductFields & {
+export type CreateProduct = Omit<ProductFields, 'specificationFileIds'> & {
   itemCode: string;
   unit: string;
   status: ProductStatus;
+  specificationFileIds?: string[];
 };
 export type UpdateProduct = Partial<ProductFields> & { version: number };
+export type ProductEditor = Pick<IdentityPrincipal, 'userId' | 'permissions'>;
+export interface ProductWithSpecificationFiles extends Product {
+  specificationFiles: TechnicalFileListItem[];
+}
 
 export abstract class ProductCategoryRepository {
   abstract list(filter: ProductCategoryFilter): Promise<CatalogPage<ProductCategory>>;
@@ -86,11 +93,22 @@ export abstract class ProductCategoryRepository {
 }
 
 export abstract class ProductRepository {
-  abstract list(filter: ProductFilter): Promise<CatalogPage<Product>>;
-  abstract get(id: string): Promise<Product>;
-  abstract create(input: CreateProduct, actorId: string): Promise<Product>;
-  abstract update(id: string, input: UpdateProduct, actorId: string): Promise<Product>;
-  abstract setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<Product>;
+  abstract list(filter: ProductFilter): Promise<CatalogPage<ProductWithSpecificationFiles>>;
+  abstract get(id: string): Promise<ProductWithSpecificationFiles>;
+  abstract create(
+    input: CreateProduct,
+    actor: ProductEditor,
+  ): Promise<ProductWithSpecificationFiles>;
+  abstract update(
+    id: string,
+    input: UpdateProduct,
+    actor: ProductEditor,
+  ): Promise<ProductWithSpecificationFiles>;
+  abstract setStatus(
+    id: string,
+    input: ProductStatusChange,
+    actorId: string,
+  ): Promise<ProductWithSpecificationFiles>;
   abstract listWorkOrderProductOptions(
     filter: WorkOrderProductOptionFilter,
   ): Promise<WorkOrderProductOptionPage>;

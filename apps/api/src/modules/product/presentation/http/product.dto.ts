@@ -1,3 +1,4 @@
+import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -10,14 +11,17 @@ import {
   ValidateBy,
   ValidateIf,
 } from 'class-validator';
-import { isDatabaseId } from '../../../../common/persistence/database-id.js';
-import type { CatalogPage } from '../../application/ports/product.repository.js';
+import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
+import { AttachmentFileDto } from '../../../attachment/public.js';
+import type {
+  CatalogPage,
+  ProductWithSpecificationFiles,
+} from '../../application/ports/product.repository.js';
 import {
   finishedProductKind,
   productAcquireMethods,
   productMaxLength,
   productStatuses,
-  type Product,
   type ProductAcquireMethod,
   type ProductStatus,
 } from '../../domain/product.js';
@@ -27,6 +31,7 @@ import {
   type ProductSpecColumn,
   type ProductSpecValues,
 } from '../../domain/product-spec-values.js';
+import { isSpecificationFileIds } from '../../domain/product-specification-files.js';
 import {
   CatalogPageDto,
   CatalogStatusQueryDto,
@@ -43,6 +48,12 @@ const name = { type: String, minLength: 1, maxLength: productMaxLength.productNa
 const unit = { type: String, minLength: 1, maxLength: productMaxLength.unit };
 const remark = { type: String, nullable: true, maxLength: productMaxLength.remark };
 const acquireMethod = { enum: [...productAcquireMethods], enumName: 'ProductAcquireMethod' };
+const specificationFileIds = {
+  type: 'array' as const,
+  items: { type: 'string', pattern: databaseIdPattern.source },
+  maxItems: SPECIFICATION_FILE_MAX_COUNT,
+  uniqueItems: true,
+};
 
 export class ProductListQueryDto extends CatalogStatusQueryDto {
   @ApiPropertyOptional({ maxLength: productMaxLength.keyword })
@@ -108,6 +119,14 @@ class ProductFieldsDto {
   @IsObject()
   specValues?: ProductSpecValuesDto;
 
+  @ApiPropertyOptional({
+    ...specificationFileIds,
+    description: '规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'specificationFileIds', validator: { validate: isSpecificationFileIds } })
+  specificationFileIds?: string[];
+
   @ApiPropertyOptional(remark)
   @IsOptional()
   @Transform(trimString)
@@ -142,7 +161,7 @@ export class UpdateProductDto extends IntersectionType(
   ProductVersionDto,
 ) {}
 
-export class ProductDto extends ProductVersionDto implements Product {
+export class ProductDto extends ProductVersionDto implements ProductWithSpecificationFiles {
   @ApiProperty(catalogDatabaseId)
   id!: string;
 
@@ -173,6 +192,12 @@ export class ProductDto extends ProductVersionDto implements Product {
   @ApiProperty({ type: ProductSpecValuesDto })
   specValues!: ProductSpecValuesDto;
 
+  @ApiProperty(specificationFileIds)
+  specificationFileIds!: string[];
+
+  @ApiProperty({ type: [AttachmentFileDto], maxItems: SPECIFICATION_FILE_MAX_COUNT })
+  specificationFiles!: AttachmentFileDto[];
+
   @ApiProperty(catalogStatus)
   status!: ProductStatus;
 
@@ -186,7 +211,10 @@ export class ProductDto extends ProductVersionDto implements Product {
   updatedAt!: string;
 }
 
-export class ProductPageDto extends CatalogPageDto implements CatalogPage<Product> {
+export class ProductPageDto
+  extends CatalogPageDto
+  implements CatalogPage<ProductWithSpecificationFiles>
+{
   @ApiProperty({ type: [ProductDto] })
   items!: ProductDto[];
 }

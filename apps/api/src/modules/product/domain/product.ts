@@ -15,6 +15,13 @@ export const productPermissions = {
   changeStatus: 'product:products:change-status',
 } as const;
 
+export const technicalFilePermissions = {
+  view: 'product:files:view',
+  upload: 'product:files:upload',
+  download: 'product:files:download',
+  attach: 'product:files:attach',
+} as const;
+
 export const productErrorCodes = {
   categoryNotFound: 'PRODUCT_CATEGORY_NOT_FOUND',
   categoryCodeTaken: 'PRODUCT_CATEGORY_CODE_TAKEN',
@@ -69,6 +76,7 @@ export interface ProductFields {
   categoryId: string;
   acquireMethod: ProductAcquireMethod;
   specValues: ProductSpecValues;
+  specificationFileIds: string[];
   remark: string | null;
 }
 

@@ -6,8 +6,8 @@
     modal-class="route-dialog-overlay"
     :lock-scroll="false"
     :close-on-click-modal="false"
-    :close-on-press-escape="!submitting"
-    :show-close="!submitting"
+    :close-on-press-escape="!locked"
+    :show-close="!locked"
     :before-close="requestClose"
   >
     <el-alert
@@ -30,14 +30,14 @@
       <div class="dialog-actions">
         <el-button
           v-if="notice"
-          :disabled="submitting"
+          :disabled="locked"
           class="review-button"
           @click="$emit('review')"
         >
           返回列表核对
         </el-button>
         <el-button
-          :disabled="submitting"
+          :disabled="locked"
           @click="requestClose"
           >取消</el-button
         >
@@ -45,7 +45,7 @@
           :form="formId"
           native-type="submit"
           type="primary"
-          :disabled="!canSave"
+          :disabled="locked || !canSave"
           :loading="submitting"
         >
           保存
@@ -56,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue';
+import { computed, useId } from 'vue';
 
 const props = defineProps<{
   visible: boolean;
@@ -64,18 +64,20 @@ const props = defineProps<{
   width: string;
   labelWidth: string;
   submitting: boolean;
+  pending?: boolean;
   notice?: string;
   canSave: boolean;
 }>();
 const emit = defineEmits<{ close: []; save: []; review: [] }>();
 const formId = useId();
+const locked = computed(() => props.submitting || props.pending);
 
 function requestClose(): void {
-  if (!props.submitting) emit('close');
+  if (!locked.value) emit('close');
 }
 
 function requestSave(): void {
-  if (!props.submitting && props.canSave) emit('save');
+  if (!locked.value && props.canSave) emit('save');
 }
 </script>
 

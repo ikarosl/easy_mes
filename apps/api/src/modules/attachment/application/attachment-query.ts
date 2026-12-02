@@ -1,0 +1,34 @@
+import type {
+  AttachmentLifecycle,
+  AttachmentReferenceState,
+  TechnicalFileStorageProvider,
+  TechnicalFileType,
+} from '../domain/attachment.js';
+
+export const attachmentPageDefaults = { page: 1, pageSize: 10 };
+export const attachmentPageSizeMax = 100;
+export const attachmentKeywordMaxLength = 100;
+
+export interface PageQuery {
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PageResult<T> extends Required<PageQuery> {
+  items: T[];
+  total: number;
+}
+
+export interface AttachmentQuery extends PageQuery {
+  keyword?: string;
+  fileType?: TechnicalFileType;
+  referenceState?: AttachmentReferenceState;
+  lifecycle?: AttachmentLifecycle;
+}
+
+export interface TechnicalFileQuery extends PageQuery {
+  keyword?: string;
+  status?: number;
+  storageProvider?: TechnicalFileStorageProvider;
+  fileType?: TechnicalFileType;
+}

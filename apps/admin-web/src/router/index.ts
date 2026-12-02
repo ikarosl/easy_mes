@@ -90,6 +90,16 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'system/attachments',
+    name: 'system-attachments',
+    component: () => import('../views/attachment/AttachmentsPage.vue'),
+    meta: {
+      title: '附件管理',
+      keepAliveName: 'AttachmentsPage',
+      permission: 'system:attachments:view',
+    },
+  },
+  {
     path: 'no-permission',
     name: 'no-permission',
     component: () => import('../views/NoPermissionPage.vue'),

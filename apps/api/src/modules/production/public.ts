@@ -1,4 +1,4 @@
-export { workOrderPermissions } from './domain/work-order.js';
+export { workOrderPermissions } from './public-permissions.js';
 export {
   DemoWorkOrderSeedError,
   seedDemoWorkOrders,

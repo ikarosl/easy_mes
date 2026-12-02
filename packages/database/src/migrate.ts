@@ -40,6 +40,7 @@ const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
     ['production_work_order', 'business_number_daily_sequence', 'http_idempotency_records'],
   ],
   ['0009_product_catalog', ['item_categories', 'products']],
+  ['0010_attachments', ['attachments', 'attachment_references']],
 ]);
 
 const migrationsKeepingInitialTables = new Set([
@@ -47,6 +48,7 @@ const migrationsKeepingInitialTables = new Set([
   '0005_identity_user_management',
   '0006_identity_role_management',
   '0007_identity_administrator_full_access',
+  '0011_product_specification_files',
 ]);
 
 class MigrationError extends Error {}
@@ -283,6 +285,20 @@ async function revertMigration(
 ): Promise<void> {
   if (/^-- irreversible(?:\r?\n|$)/.test(migration.down)) {
     throw new MigrationError(`${migration.name} 无法无损降级。请使用已确认的恢复方案。`);
+  }
+
+  if (migration.name === '0011_product_specification_files') {
+    await connection.query('LOCK TABLES products WRITE, attachment_references WRITE, _schema_migrations WRITE');
+    const [files] = await connection.query<RowDataPacket[]>(
+      `SELECT 1 FROM products WHERE specification_file_ids IS NOT NULL
+       AND JSON_LENGTH(specification_file_ids) > 0 LIMIT 1`,
+    );
+    const [references] = await connection.query<RowDataPacket[]>(
+      "SELECT 1 FROM attachment_references WHERE owner_type = 'product' AND slot = 'specification' LIMIT 1",
+    );
+    if (files.length || references.length) {
+      throw new MigrationError('成品仍有关联的规格书，本次降级停止。');
+    }
   }
 
   if (existingTables.length > 0) {

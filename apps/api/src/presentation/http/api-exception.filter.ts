@@ -22,6 +22,9 @@ const businessStatus: Record<BusinessErrorKind, HttpStatus> = {
   forbidden: HttpStatus.FORBIDDEN,
   'not-found': HttpStatus.NOT_FOUND,
   conflict: HttpStatus.CONFLICT,
+  'payload-too-large': HttpStatus.PAYLOAD_TOO_LARGE,
+  'unsupported-media-type': HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+  'bad-gateway': HttpStatus.BAD_GATEWAY,
 };
 
 const httpErrors: Record<number, { code: string; message: string }> = {
