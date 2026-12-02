@@ -126,6 +126,7 @@ export function useWorkOrderEditor(
     if (!recovering) saveFailure.value = undefined;
     try {
       const options = {
+        skipErrorHandling: true,
         onAuthenticatedSend: () => {
           sent = true;
         },

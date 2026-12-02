@@ -31,7 +31,10 @@ export function useProductionTasksList(scope: WorkOrderPageScope) {
     if (signature !== lastSignature) result.value = undefined;
     lastSignature = signature;
     try {
-      const { data } = await listProductionTasks(params, { signal: read.signal });
+      const { data } = await listProductionTasks(params, {
+        signal: read.signal,
+        skipErrorHandling: true,
+      });
       if (!read.isCurrent()) return;
       if (!Array.isArray(data?.items) || !Number.isSafeInteger(data.total)) {
         throw new Error('生产任务列表响应格式有误');

@@ -348,13 +348,11 @@
       </el-form-item>
     </CatalogFormDialog>
 
-    <el-dialog
+    <RouteDialog
       v-if="detail"
       :model-value="active"
       title="产品详情"
       width="min(860px, calc(100% - 32px))"
-      modal-class="route-dialog-overlay"
-      :lock-scroll="false"
       :before-close="closeDetail"
     >
       <el-descriptions
@@ -402,7 +400,7 @@
           readonly
         />
       </section>
-    </el-dialog>
+    </RouteDialog>
   </div>
 </template>
 
@@ -422,6 +420,7 @@ import {
   updateProduct,
 } from '../../api/generated/products';
 import PaginationFooter from '../../components/PaginationFooter.vue';
+import RouteDialog from '../../components/RouteDialog.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import type { TechnicalFile } from '../../composables/use-technical-file-actions';
 import { useAuthStore } from '../../stores/auth';

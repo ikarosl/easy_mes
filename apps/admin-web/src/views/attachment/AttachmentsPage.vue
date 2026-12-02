@@ -418,7 +418,11 @@ const runAction = async (action: 'trash' | 'purge', rows: AttachmentListItem[]):
     for (const row of snapshot) {
       if (!hasCurrentSession()) return;
       try {
-        const { data: result } = await applyAction(row.id, { version: row.version });
+        const { data: result } = await applyAction(
+          row.id,
+          { version: row.version },
+          { skipErrorHandling: true },
+        );
         if (!hasCurrentSession()) return;
         const succeeded =
           action === 'trash'

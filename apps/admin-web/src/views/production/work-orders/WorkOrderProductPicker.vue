@@ -52,7 +52,7 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
         : listWorkOrderProductOptions;
       const { data } = await searchOptions(
         { ...query, includeInactive: props.includeInactive },
-        { signal },
+        { signal, skipErrorHandling: true },
       );
       return data;
     },

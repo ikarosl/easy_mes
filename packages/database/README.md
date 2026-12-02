@@ -19,7 +19,9 @@ corepack pnpm build
 corepack pnpm db:migrate
 ```
 
-API 容器内用 `node node_modules/@mes/database/dist/migrate.js up` 升级数据库。首次启用账号登录时，还需[创建第一个管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)。
+在 API 容器内首次连接自备 MySQL 时，可用 `node node_modules/@mes/database/dist/ensure-database.js` 准备目标库。用 `node node_modules/@mes/database/dist/migrate.js up` 升级数据库。首次启用账号登录时，还需[创建第一个管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)。
+
+部署前可运行 `corepack pnpm db:migrate:status`，在 API 容器内用 `node node_modules/@mes/database/dist/migrate.js status`。命令只读迁移登记和表信息。全部迁移都已应用且校验通过时退出码为 0。有待执行、已撤回、未完成的迁移，或登记与实际库不符时，退出码为非零。空库会列出全部待执行的迁移。
 
 `up` 按文件编号应用待执行的迁移。已应用的迁移会跳过。经授权可对目标库执行 `corepack pnpm --filter @mes/database db:migrate down`，每次撤回最新的一条迁移。撤回初始建表时会锁定同一编号下的所有表，其中任一张表有记录就终止。已开始写入业务数据的环境需要选择保留数据的升级或恢复方案。
 

@@ -7,7 +7,10 @@ import {
   AttachmentReferenceRepository,
   AttachmentRepository,
 } from './application/ports/attachment.repository.js';
-import { AttachmentStorage } from './application/ports/attachment.storage.js';
+import {
+  AttachmentBucketProbe,
+  AttachmentStorage,
+} from './application/ports/attachment.storage.js';
 import { MysqlAttachmentLifecycleRepository } from './infrastructure/mysql-attachment-lifecycle.repository.js';
 import { MysqlAttachmentReferenceRepository } from './infrastructure/mysql-attachment-reference.repository.js';
 import { MysqlAttachmentRepository } from './infrastructure/mysql-attachment.repository.js';
@@ -23,8 +26,10 @@ import { AttachmentController } from './presentation/http/attachment.controller.
     { provide: AttachmentRepository, useClass: MysqlAttachmentRepository },
     { provide: AttachmentLifecycleRepository, useClass: MysqlAttachmentLifecycleRepository },
     { provide: AttachmentReferenceRepository, useClass: MysqlAttachmentReferenceRepository },
-    { provide: AttachmentStorage, useClass: S3AttachmentStorage },
+    S3AttachmentStorage,
+    { provide: AttachmentStorage, useExisting: S3AttachmentStorage },
+    { provide: AttachmentBucketProbe, useExisting: S3AttachmentStorage },
   ],
-  exports: [AttachmentService, AttachmentReferenceService],
+  exports: [AttachmentService, AttachmentReferenceService, AttachmentBucketProbe],
 })
 export class AttachmentModule {}

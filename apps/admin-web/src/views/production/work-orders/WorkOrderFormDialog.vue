@@ -1,11 +1,8 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="visible"
     :title="order ? '编辑工单' : '新增工单'"
     width="min(860px, calc(100% - 32px))"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
-    :close-on-click-modal="false"
     :close-on-press-escape="!submitting"
     :show-close="!submitting"
     :before-close="requestClose"
@@ -247,13 +244,14 @@
         </el-button>
       </div>
     </template>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
 import { workOrderMaxLength, workOrderTypeLabels, workOrderTypes } from '@mes/contracts/production';
 import { computed } from 'vue';
 import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import WorkOrderOwnerPicker from './WorkOrderOwnerPicker.vue';
 import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
 import {

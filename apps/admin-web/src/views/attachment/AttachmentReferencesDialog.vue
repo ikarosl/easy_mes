@@ -1,10 +1,8 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="visible && active"
     :title="`附件引用 · ${fileName}`"
     width="min(900px, calc(100% - 32px))"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
     :before-close="closeDialog"
   >
     <el-alert
@@ -66,7 +64,7 @@
       @update:page-size="changePageSize"
     />
     <template #footer><el-button @click="visible = false">关闭</el-button></template>
-  </el-dialog>
+  </RouteDialog>
 </template>
 <script setup lang="ts">
 import { formatBeijingDateTime } from '@mes/utils';
@@ -74,6 +72,7 @@ import { ref, shallowRef, watch } from 'vue';
 import { listAttachmentReferences } from '../../api/generated/attachments';
 import { getRequestError } from '../../api/http';
 import PaginationFooter from '../../components/PaginationFooter.vue';
+import RouteDialog from '../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import {
   ownerTypeLabels,

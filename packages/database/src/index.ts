@@ -1,5 +1,5 @@
 import { loadWorkspaceEnv, readPort } from '@mes/config';
-import { createPool } from 'mysql2';
+import { createPool, type ConnectionOptions } from 'mysql2';
 import type { Pool, PoolConnection } from 'mysql2/promise';
 
 import { withTransaction as runTransaction } from './transaction.js';
@@ -11,6 +11,12 @@ let pool: Pool | undefined;
 
 export class DatabaseConfigurationError extends Error {}
 
+interface DatabaseConfig {
+  database: string;
+  connectionLimit: number;
+  connectionOptions: ConnectionOptions & { host: string; port: number };
+}
+
 function readRequiredEnv(name: string, allowEmpty = false): string {
   const value = process.env[name];
   if (value === undefined || (!allowEmpty && value.trim() === '')) {
@@ -19,9 +25,7 @@ function readRequiredEnv(name: string, allowEmpty = false): string {
   return value;
 }
 
-export function getPool(): Pool {
-  if (pool) return pool;
-
+export function readDatabaseConfig(): DatabaseConfig {
   loadWorkspaceEnv();
   let port: number;
   try {
@@ -37,22 +41,31 @@ export function getPool(): Pool {
 
   const host = readRequiredEnv('DB_HOST');
   const localOrCompose = ['127.0.0.1', '::1', 'localhost', 'mysql'].includes(host);
-  const connections = createPool({
-    host,
-    port,
+  return {
     database: readRequiredEnv('DB_NAME'),
-    user: readRequiredEnv('DB_USER'),
-    password: readRequiredEnv('DB_PASSWORD', true),
     connectionLimit,
-    allowPublicKeyRetrieval: localOrCompose,
-    ssl: localOrCompose ? undefined : { rejectUnauthorized: true, verifyIdentity: true },
-    charset: 'utf8mb4',
-    timezone: timeZone,
-    dateStrings: true,
-    supportBigNumbers: true,
-    bigNumberStrings: true,
-    multipleStatements: false,
-  });
+    connectionOptions: {
+      host,
+      port,
+      user: readRequiredEnv('DB_USER'),
+      password: readRequiredEnv('DB_PASSWORD', true),
+      allowPublicKeyRetrieval: localOrCompose,
+      ssl: localOrCompose ? undefined : { rejectUnauthorized: true, verifyIdentity: true },
+      charset: 'utf8mb4',
+      timezone: timeZone,
+      dateStrings: true,
+      supportBigNumbers: true,
+      bigNumberStrings: true,
+      multipleStatements: false,
+    },
+  };
+}
+
+export function getPool(): Pool {
+  if (pool) return pool;
+
+  const { database, connectionLimit, connectionOptions } = readDatabaseConfig();
+  const connections = createPool({ ...connectionOptions, database, connectionLimit });
   connections.on('connection', (connection) => {
     // Queue session setup before mysql2 hands the new connection to callers.
     connection.query(`SET SESSION time_zone = '${timeZone}'`, (error) => {

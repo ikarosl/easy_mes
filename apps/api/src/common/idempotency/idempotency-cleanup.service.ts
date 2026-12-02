@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { ResultSetHeader } from 'mysql2/promise';
 
-const cleanupIntervalMs = 60 * 60 * 1000;
+const defaultCleanupIntervalMs = 60 * 60 * 1000;
 const cleanupBatchSize = 500;
 
 @Injectable()
@@ -17,11 +17,18 @@ export class IdempotencyCleanupService implements OnApplicationBootstrap, OnModu
   private pendingCleanup?: Promise<void>;
 
   onApplicationBootstrap(): void {
+    const intervalMs = Number(process.env.IDEMPOTENCY_SWEEP_INTERVAL_MS ?? defaultCleanupIntervalMs);
+    if (intervalMs === 0) return;
+    // Node 会把超过定时器上限的延迟改为 1 毫秒。
+    if (!Number.isSafeInteger(intervalMs) || intervalMs < 0 || intervalMs > 2_147_483_647) {
+      this.logger.warn('IDEMPOTENCY_SWEEP_INTERVAL_MS 无效，已暂停过期请求记录清理。');
+      return;
+    }
     this.timer = setInterval(() => {
       this.pendingCleanup ??= this.removeExpiredResults().finally(() => {
         this.pendingCleanup = undefined;
       });
-    }, cleanupIntervalMs);
+    }, intervalMs);
     this.timer.unref();
   }
 

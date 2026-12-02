@@ -51,7 +51,7 @@ export function useUserList(hasCurrentSession: () => boolean, pageActive: Ref<bo
     try {
       const { data, status } = await listIdentityUsers(
         { ...appliedFilters.value, page: currentPage.value, pageSize: pageSize.value },
-        { signal: request.signal },
+        { signal: request.signal, skipErrorHandling: true },
       );
       if (listRequest !== request || !hasCurrentSession()) return false;
       if (status !== 200 || !Array.isArray(data?.items)) throw new Error('用户列表响应无效。');
@@ -147,6 +147,7 @@ export function useUserList(hasCurrentSession: () => boolean, pageActive: Ref<bo
 
 type RoleRequest = (options: {
   signal: AbortSignal;
+  skipErrorHandling: true;
 }) => Promise<{ status: number; data: UserRole[] }>;
 
 export function useUserRoleOptions(
@@ -163,7 +164,7 @@ export function useUserRoleOptions(
     request = new AbortController();
     loading.value = true;
     try {
-      const result = await listRoles({ signal: request.signal });
+      const result = await listRoles({ signal: request.signal, skipErrorHandling: true });
       if (!hasCurrentSession()) return;
       if (result.status !== 200 || !Array.isArray(result.data)) {
         throw new Error('角色选项响应无效。');

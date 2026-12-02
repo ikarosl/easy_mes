@@ -5,6 +5,7 @@ import { deleteProcessRoute, setProcessRouteStatus } from '../../api/generated/p
 import { ApiRequestError, getRequestError } from '../../api/http';
 import { RouteMessageBox } from '../../utils/route-message-box';
 import { routeLabel, routeStatusLabels } from './process-route-fields';
+import type { CatalogWriteOptions } from './use-catalog-draft';
 import { canShowCatalogError, type CatalogPageScope } from './use-catalog-list';
 
 interface RouteCommands {
@@ -17,7 +18,7 @@ type ConfirmedCommand = {
   verb: string;
   impact: string;
   canRun(): boolean;
-  send(options: { onAuthenticatedSend(): void }): Promise<void>;
+  send(options: CatalogWriteOptions): Promise<void>;
 };
 
 export function useProcessRouteCommands(scope: CatalogPageScope, actions: RouteCommands) {
@@ -40,7 +41,7 @@ export function useProcessRouteCommands(scope: CatalogPageScope, actions: RouteC
         return;
       }
       if (!currentPage() || !command.canRun()) return;
-      await command.send({ onAuthenticatedSend: () => (sent = true) });
+      await command.send({ onAuthenticatedSend: () => (sent = true), skipErrorHandling: true });
       if (!scope.isCurrent()) return;
       if (currentPage()) ElMessage.success(`${label}已${command.verb}。`);
       void actions.refresh();

@@ -40,6 +40,6 @@ export function requireWorkOrderDetail(order: WorkOrderDetailDto, id?: string): 
 }
 
 export async function readWorkOrder(id: string, signal: AbortSignal): Promise<WorkOrderDetailDto> {
-  const { data } = await getWorkOrder(id, { signal });
+  const { data } = await getWorkOrder(id, { signal, skipErrorHandling: true });
   return requireWorkOrderDetail(data, id);
 }

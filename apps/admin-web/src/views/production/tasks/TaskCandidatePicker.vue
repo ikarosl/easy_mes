@@ -75,7 +75,7 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
     async fetchPage(query, signal) {
       if (props.mode === 'route') {
         if (!routeOptions) {
-          const { data } = await listProductionTaskRouteOptions({ signal });
+          const { data } = await listProductionTaskRouteOptions({ signal, skipErrorHandling: true });
           if (signal.aborted) return { items: [], total: 0 };
           routeOptions = data.map((route) => ({
             id: route.id,
@@ -92,7 +92,7 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
       if (props.mode === 'order') {
         const { data } = await listProductionTaskWorkOrderOptions(
           { ...query, productId: props.productId ?? undefined },
-          { signal },
+          { signal, skipErrorHandling: true },
         );
         return {
           ...data,
@@ -106,7 +106,7 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
       if (!props.workOrderId) return { items: [], total: 0 };
       const { data } = await listProductionTaskAssignmentCandidates(
         { ...query, workOrderId: props.workOrderId },
-        { signal },
+        { signal, skipErrorHandling: true },
       );
       return {
         ...data,

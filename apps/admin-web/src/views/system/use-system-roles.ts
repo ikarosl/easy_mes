@@ -47,7 +47,7 @@ export function useSystemRoles(hasCurrentSession: () => boolean, pageActive: Ref
     try {
       const { data, status } = await listIdentityRoles(
         { ...appliedFilters.value, page: currentPage.value, pageSize: pageSize.value },
-        { signal: request.signal },
+        { signal: request.signal, skipErrorHandling: true },
       );
       if (listRequest !== request || !hasCurrentSession()) return false;
       if (status !== 200 || !Array.isArray(data?.items)) throw new Error('角色列表响应无效。');

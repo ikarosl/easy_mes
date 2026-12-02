@@ -1,11 +1,8 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="active"
     title="上传工序技术文件"
     width="min(520px, calc(100% - 32px))"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
-    :close-on-click-modal="false"
     :close-on-press-escape="!uploading"
     :show-close="!uploading"
     :before-close="requestClose"
@@ -79,7 +76,7 @@
         >上传文件</el-button
       >
     </template>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
@@ -95,6 +92,7 @@ import { onScopeDispose, ref, watch } from 'vue';
 import type { ProcessStepDto } from '../../../api/generated/api.schemas';
 import { uploadProcessStepSop } from '../../../api/generated/process-steps';
 import { ApiRequestError, getRequestError } from '../../../api/http';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import { useTabsStore } from '../../../stores/tabs';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import { canShowCatalogError, type CatalogPageScope } from '../use-catalog-list';
@@ -179,6 +177,7 @@ async function submitUpload(): Promise<void> {
       {
         signal: request.signal,
         timeout: 0,
+        skipErrorHandling: true,
         onAuthenticatedSend: () => (sent = true),
         onUploadProgress: ({ loaded, total }) => {
           if (controller === request && total)

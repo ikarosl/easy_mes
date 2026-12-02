@@ -6,6 +6,7 @@ import axios, {
   type AxiosResponse,
   type RawAxiosHeaders,
 } from 'axios';
+import { showFinalRequestError } from './error-handler';
 
 type ApiRequestConfig = Pick<
   AxiosRequestConfig<unknown>,
@@ -18,6 +19,7 @@ interface ApiRequestOptions {
   timeout?: number;
   onUploadProgress?: AxiosRequestConfig['onUploadProgress'];
   skipAuth?: boolean;
+  skipErrorHandling?: boolean;
   onAuthenticatedSend?: () => void;
 }
 
@@ -53,6 +55,10 @@ export class ApiRequestError extends Error {
   }
 }
 
+function readRequestId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(value) ? value : undefined;
+}
+
 export function getRequestError(cause: unknown): ApiRequestError {
   if (cause instanceof ApiRequestError) return cause;
   if (cause instanceof AuthClientError) return new ApiRequestError(cause.message, cause);
@@ -62,15 +68,25 @@ export function getRequestError(cause: unknown): ApiRequestError {
 
   const failure = toRequestError(cause);
   const status = cause.response?.status ?? 0;
+  const headers = cause.response?.headers;
+  const requestId =
+    readRequestId(failure instanceof RequestError ? failure.requestId : undefined) ??
+    readRequestId(
+      headers instanceof AxiosHeaders ? headers.get('x-request-id') : headers?.['x-request-id'],
+    );
   if (
     failure instanceof RequestError &&
     typeof cause.response?.data?.message === 'string' &&
     typeof cause.response.data.code === 'string'
   ) {
-    return new ApiRequestError(failure.message, {
+    const message =
+      status === 500 && failure.code !== 'IDEMPOTENCY_RESULT_CORRUPT'
+        ? '服务器内部错误，请稍后重试。'
+        : failure.message;
+    return new ApiRequestError(message, {
       status,
       code: failure.code,
-      requestId: failure.requestId,
+      requestId,
       isIndeterminate: status >= 500,
     });
   }
@@ -79,6 +95,7 @@ export function getRequestError(cause: unknown): ApiRequestError {
   return new ApiRequestError(message, {
     status,
     code: cause.code,
+    requestId,
     isIndeterminate: status === 0 || status >= 500,
   });
 }
@@ -118,6 +135,10 @@ export async function apiRequest<Data>(
     const { data, status, headers } = await http.request<Data>(request);
     return { data, status, headers };
   } catch (cause) {
-    throw getRequestError(cause);
+    const error = getRequestError(cause);
+    if (!options?.skipErrorHandling && !options?.signal?.aborted && !axios.isCancel(cause)) {
+      showFinalRequestError(error, config.method);
+    }
+    throw error;
   }
 }

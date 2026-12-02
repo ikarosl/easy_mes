@@ -15,6 +15,7 @@ import {
 import type { SupplierItemDto, SupplierPageDto } from '../../api/generated/api.schemas';
 import { createSupplier, listSuppliers, updateSupplier } from '../../api/generated/suppliers';
 import { getRequestError } from '../../api/http';
+import RouteDialog from '../../components/RouteDialog.vue';
 import { rejectPagePermission } from '../../router';
 import { useTabsStore } from '../../stores/tabs';
 import { RouteMessageBox } from '../../utils/route-message-box';
@@ -129,7 +130,7 @@ async function loadSuppliers(): Promise<void> {
         pageSize: pageSize.value,
         keyword: keyword.value || undefined,
       },
-      { signal: request.signal },
+      { signal: request.signal, skipErrorHandling: true },
     );
     if (listRequest !== request) {
       return;
@@ -315,6 +316,7 @@ async function saveSupplier(): Promise<void> {
   try {
     const options = {
       signal: AbortSignal.timeout(supplierRequestTimeout),
+      skipErrorHandling: true,
     };
     const result =
       editing.kind === 'create'
@@ -535,14 +537,11 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <el-dialog
+    <RouteDialog
       v-if="pageActive"
       :model-value="Boolean(draft) && !reviewingList"
       :title="draft?.kind === 'rename' ? '编辑供应商' : '新增供应商'"
       width="min(640px, calc(100% - 32px))"
-      modal-class="route-dialog-overlay"
-      :lock-scroll="false"
-      :close-on-click-modal="false"
       :close-on-press-escape="!saving"
       :show-close="!saving"
       :before-close="cancelDraft"
@@ -613,7 +612,7 @@ onUnmounted(() => {
           </el-button>
         </div>
       </template>
-    </el-dialog>
+    </RouteDialog>
   </div>
 </template>
 

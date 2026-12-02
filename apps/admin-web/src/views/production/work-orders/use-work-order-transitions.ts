@@ -148,6 +148,7 @@ export function useWorkOrderTransitions(
     try {
       const { id, version } = order;
       const options = {
+        skipErrorHandling: true,
         onAuthenticatedSend: () => {
           sent = true;
         },
@@ -202,7 +203,7 @@ function submitTransition(
   id: string,
   version: number,
   reason: string,
-  options: { onAuthenticatedSend: () => void },
+  options: { onAuthenticatedSend: () => void; skipErrorHandling: boolean },
 ) {
   switch (mode) {
     case 'release':

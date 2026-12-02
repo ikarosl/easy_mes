@@ -33,11 +33,15 @@ export const useAuthStore = defineStore('auth', () => {
   const client = new AuthClient<IdentityUserDto>({
     request: http,
     api: {
-      login: async (input) => (await login(input)).data,
-      refresh: async () => (await refreshSession()).data,
-      me: async (onAuthenticatedSend) => (await getCurrentUser({ onAuthenticatedSend })).data,
+      login: async (input) => (await login(input, { skipErrorHandling: true })).data,
+      refresh: async () => (await refreshSession({ skipErrorHandling: true })).data,
+      me: async (onAuthenticatedSend) =>
+        (await getCurrentUser({ onAuthenticatedSend, skipErrorHandling: true })).data,
       logout: async (token) => {
-        await logoutSession({ headers: { Authorization: 'Bearer ' + token } });
+        await logoutSession({
+          headers: { Authorization: 'Bearer ' + token },
+          skipErrorHandling: true,
+        });
       },
     },
     isUser: isIdentityUser,

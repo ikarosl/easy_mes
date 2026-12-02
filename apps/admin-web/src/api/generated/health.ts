@@ -4,7 +4,7 @@
  * Easy MES API
  * OpenAPI spec version: 0.1.0
  */
-import type { HealthResponseDto } from './api.schemas';
+import type { HealthResponseDto, ReadinessResponseDto } from './api.schemas';
 
 import { apiRequest } from '../http';
 
@@ -20,10 +20,10 @@ export const healthLive = (options?: SecondParameter<typeof apiRequest<HealthRes
   );
 };
 /**
- * @summary 检查 API 可以接收请求
+ * @summary 检查 MySQL 和附件存储桶
  */
-export const healthReady = (options?: SecondParameter<typeof apiRequest<HealthResponseDto>>) => {
-  return apiRequest<HealthResponseDto>(
+export const healthReady = (options?: SecondParameter<typeof apiRequest<ReadinessResponseDto>>) => {
+  return apiRequest<ReadinessResponseDto>(
     { url: `/api/health/ready`, method: 'GET' },
     { skipAuth: true, ...options },
   );

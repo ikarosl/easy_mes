@@ -46,7 +46,7 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
       const searchOptions = props.taskCandidates
         ? listProductionTaskOwnerOptions
         : listWorkOrderOwnerOptions;
-      const { data } = await searchOptions(query, { signal });
+      const { data } = await searchOptions(query, { signal, skipErrorHandling: true });
       return data;
     },
     active: () => props.visible && props.scope.isCurrent(),

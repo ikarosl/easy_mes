@@ -29,10 +29,10 @@ import {
   type MaterialTarget,
 } from './material-fields';
 import { changedSpecificationFileIds } from './specification-files';
+import type { CatalogWriteOptions } from './use-catalog-draft';
 import { canShowCatalogError, type CatalogPageScope } from './use-catalog-list';
 
 type SaveNotice = { kind: 'conflict' | 'unconfirmed'; message: string };
-type WriteOptions = { onAuthenticatedSend: () => void };
 
 export function useMaterialEditor(
   scope: CatalogPageScope,
@@ -175,7 +175,10 @@ export function useMaterialEditor(
     if (!code || !currentPage() || !reads.isActive()) return;
     const { isCurrent, signal } = reads.begin(() => currentPage() && currentCode() === code);
     try {
-      const { data } = await listMaterials({ materialCode: code, pageSize: 1 }, { signal });
+      const { data } = await listMaterials(
+        { materialCode: code, pageSize: 1 },
+        { signal, skipErrorHandling: true },
+      );
       if (isCurrent()) existingMaterial.value = data.items[0];
     } catch {
       // 提交仍由服务端检查编码。编码冲突后可继续核对输入并重试查询。
@@ -249,7 +252,7 @@ export function useMaterialEditor(
 
   async function writeDraft(
     editing: MaterialDraft,
-    options: WriteOptions,
+    options: CatalogWriteOptions,
   ): Promise<{
     message: string;
     expandedMaterialId?: string;
@@ -349,6 +352,7 @@ export function useMaterialEditor(
     try {
       const { message, expandedMaterialId } = await writeDraft(editing, {
         onAuthenticatedSend: () => (sent = true),
+        skipErrorHandling: true,
       });
       if (!scope.isCurrent()) return;
       discardDraft();
@@ -413,6 +417,7 @@ export function useMaterialEditor(
         { status, version: row.version },
         {
           onAuthenticatedSend: () => (sent = true),
+          skipErrorHandling: true,
         },
       );
       if (!scope.isCurrent()) return;

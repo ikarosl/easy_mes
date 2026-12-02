@@ -15,6 +15,32 @@ export interface HealthResponseDto {
   status: HealthResponseDtoStatus;
 }
 
+export type HealthDependencyDtoStatus =
+  (typeof HealthDependencyDtoStatus)[keyof typeof HealthDependencyDtoStatus];
+
+export const HealthDependencyDtoStatus = {
+  up: 'up',
+  down: 'down',
+} as const;
+
+export interface HealthDependencyDto {
+  status: HealthDependencyDtoStatus;
+}
+
+export type ReadinessResponseDtoStatus =
+  (typeof ReadinessResponseDtoStatus)[keyof typeof ReadinessResponseDtoStatus];
+
+export const ReadinessResponseDtoStatus = {
+  ok: 'ok',
+  degraded: 'degraded',
+} as const;
+
+export interface ReadinessResponseDto {
+  status: ReadinessResponseDtoStatus;
+  database: HealthDependencyDto;
+  objectStorage: HealthDependencyDto;
+}
+
 export interface ApiErrorDto {
   status: number;
   code: string;

@@ -254,13 +254,11 @@
       </template>
     </CatalogFormDialog>
 
-    <el-dialog
+    <RouteDialog
       v-if="stepsTarget"
       :model-value="pageActive"
       title="配置工序顺序"
       width="min(1060px, calc(100% - 32px))"
-      modal-class="route-dialog-overlay"
-      :lock-scroll="false"
       :before-close="closeStepsRead"
     >
       <el-skeleton
@@ -285,7 +283,7 @@
         </template>
       </el-alert>
       <template #footer><el-button @click="closeStepsRead">取消</el-button></template>
-    </el-dialog>
+    </RouteDialog>
 
     <ProcessRouteDetailDialog
       v-if="detail"
@@ -305,6 +303,7 @@ import type {
 } from '../../api/generated/api.schemas';
 import { listProcessRoutes } from '../../api/generated/process-routes';
 import PaginationFooter from '../../components/PaginationFooter.vue';
+import RouteDialog from '../../components/RouteDialog.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import { useAuthStore } from '../../stores/auth';
 import CatalogFormDialog from './CatalogFormDialog.vue';

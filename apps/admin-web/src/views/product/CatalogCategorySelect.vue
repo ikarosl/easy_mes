@@ -55,7 +55,7 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
           itemKind: props.itemKind ?? 'finished_product',
           status: props.enabledOnly ? 1 : undefined,
         },
-        { signal },
+        { signal, skipErrorHandling: true },
       );
       return data;
     },

@@ -1,16 +1,13 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="pageActive && Boolean(role)"
     :title="readOnly ? '查看权限' : '分配权限'"
     width="min(1000px, 75vw, calc(100% - 32px))"
     :transition="{ css: false }"
     class="permission-dialog"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
     :close-on-press-escape="!saving"
     :show-close="!saving"
     :before-close="requestClose"
-    :close-on-click-modal="false"
   >
     <div class="perm-role-header">
       <div class="perm-role-info-row">
@@ -201,7 +198,7 @@
         </div>
       </div>
     </div>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
@@ -219,6 +216,7 @@ import {
 } from '../../../api/generated/identity-roles';
 import { ApiRequestError, getRequestError } from '../../../api/http';
 import InlineHint from '../../../components/InlineHint.vue';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import { useAuthStore } from '../../../stores/auth';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import type { RoleRow } from '../role-fields';
@@ -361,7 +359,10 @@ async function setDetailExpanded(expanded: boolean): Promise<void> {
 }
 
 async function readPermissions(role: RoleRow, signal?: AbortSignal) {
-  const { status, data } = await getIdentityRolePermissions(role.id, { signal });
+  const { status, data } = await getIdentityRolePermissions(role.id, {
+    signal,
+    skipErrorHandling: true,
+  });
   if (
     status !== 200 ||
     !Number.isSafeInteger(data?.version) ||
@@ -567,7 +568,7 @@ async function submitPermissions(): Promise<void> {
       : { permissionCodes: [...checked.value], version: version.value };
     if (!payload || !isCurrent(role) || !props.pageActive || saveOperation.value !== operation)
       return;
-    const result = await setIdentityRolePermissions(role.id, payload);
+    const result = await setIdentityRolePermissions(role.id, payload, { skipErrorHandling: true });
     if (!isCurrent(role) || saveOperation.value !== operation) return;
     if (result.status !== 204) {
       throw new ApiRequestError('角色权限保存响应无效。', { isIndeterminate: true });

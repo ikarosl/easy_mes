@@ -41,6 +41,8 @@
 
 按[本机开发容器](../../../../../../README.md#怎样启动本机开发容器)设置存储并初始化存储桶。工作区可以用 `corepack pnpm storage:ensure-bucket` 单独准备桶。部署到 Coolify 后，在 API 容器执行 `node dist/scripts/ensure-technical-file-bucket.js` 准备存储桶。API 通过现有 S3 配置访问对象，历史对象使用登记的 bucket 和对象键。对象键由用途、北京时间年和月及随机 UUID 生成。
 
+就绪检查使用 API 的 S3 账号对 `S3_BUCKET` 执行只读 `HeadBucket`。给受限账号授权时，资源应为该桶本身，例如 `arn:aws:s3:::mes-technical-files`，权限为 `s3:ListBucket`。桶不存在或权限不足时，就绪检查报告附件存储不可用。[HeadBucket 权限说明](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadBucket.html)
+
 技术文件每次请求上传一个文件，大小上限为 20 MiB。格式采用[上传白名单](../../../../../../packages/utils/src/technical-files.ts)。反向代理应给 multipart 请求保留额外开销。
 
 修改桶的版本控制或保留策略前，先暂停相关上传和清理。物理清理要求 bucket 从未启用版本控制。清理前后均读取桶的版本设置，设置为 `Enabled` 或 `Suspended` 时记录 `VERSIONED_BUCKET_UNSUPPORTED`。权限至少应支持读取对象、写入对象、查询桶版本设置、删除对象和确认对象不存在。存储不可达、权限不足或者对象仍存在时，清理记录 `STORAGE_UNAVAILABLE`。恢复存储后，可在附件管理重新办理。数据库和对象备份要保留登记的 bucket 与对象键之间的对应关系。

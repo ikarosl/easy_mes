@@ -6,7 +6,10 @@ export {
   type PageResult,
   type TechnicalFileQuery,
 } from './application/attachment-query.js';
-export type { AttachmentUpload } from './application/ports/attachment.storage.js';
+export {
+  AttachmentBucketProbe,
+  type AttachmentUpload,
+} from './application/ports/attachment.storage.js';
 export { AttachmentError } from './domain/attachment.errors.js';
 export { requireValidAttachmentMediaType } from './domain/attachment-upload.rules.js';
 export {

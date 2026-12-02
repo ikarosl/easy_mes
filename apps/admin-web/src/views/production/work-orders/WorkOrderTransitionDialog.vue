@@ -1,11 +1,8 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="visible"
     :title="action.title"
     width="min(760px, calc(100% - 32px))"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
-    :close-on-click-modal="false"
     :close-on-press-escape="!transition.submitting"
     :show-close="!transition.submitting"
     :before-close="() => $emit('close')"
@@ -134,7 +131,7 @@
         </el-button>
       </div>
     </template>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
@@ -144,6 +141,7 @@ import {
   workOrderStatusLabels,
 } from '@mes/contracts/production';
 import { computed } from 'vue';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import {
   canConfirmWorkOrderTransition,
   workOrderActions,

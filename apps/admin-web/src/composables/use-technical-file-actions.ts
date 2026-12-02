@@ -12,7 +12,7 @@ export interface TechnicalFile {
 
 type ReadContent = (
   id: string,
-  options: { signal: AbortSignal; timeout: number },
+  options: { signal: AbortSignal; timeout: number; skipErrorHandling: true },
 ) => Promise<{ data: Blob }>;
 
 export function useTechnicalFileActions(
@@ -41,7 +41,11 @@ export function useTechnicalFileActions(
     pendingAction.value = action;
     let openedPreview = false;
     try {
-      const { data: blob } = await readContent(file.id, { signal, timeout: 0 });
+      const { data: blob } = await readContent(file.id, {
+        signal,
+        timeout: 0,
+        skipErrorHandling: true,
+      });
       if (!isCurrent() || preview?.closed) return;
       if (!(blob instanceof Blob) || !blob.size) throw new Error('文件内容为空');
       const mime = previewMimeOf(file.originalName, blob.type);

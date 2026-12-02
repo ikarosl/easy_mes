@@ -12,7 +12,10 @@ export interface CatalogDraftRow {
 
 export type CatalogFieldErrors<Fields> = Partial<Record<keyof Fields, string>>;
 type SaveNotice = { kind: 'conflict' | 'unconfirmed'; message: string };
-export type CatalogWriteOptions = { onAuthenticatedSend: () => void };
+export type CatalogWriteOptions = {
+  onAuthenticatedSend: () => void;
+  skipErrorHandling: true;
+};
 
 interface CatalogDraftActions<Row, Fields> {
   label: string;
@@ -141,6 +144,7 @@ export function useCatalogDraft<Row extends CatalogDraftRow, Fields extends obje
     try {
       const { data } = await actions.save(editing.fields, editing.row, {
         onAuthenticatedSend: () => (sent = true),
+        skipErrorHandling: true,
       });
       if (!scope.isCurrent()) return;
       if (

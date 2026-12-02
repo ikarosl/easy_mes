@@ -16,7 +16,9 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
-管理端地址为 [http://127.0.0.1:5173](http://127.0.0.1:5173)。API 默认监听 3000，提供 `GET /api/health/live` 和 `GET /api/health/ready`。管理端开发服务器将 `/api` 转发到 API。前者检查 API 进程是否在运行，后者检查 HTTP 服务是否可以接收请求。
+管理端地址为 [http://127.0.0.1:5173](http://127.0.0.1:5173)。管理端开发服务器将 `/api` 转发到 API，API 默认监听 3000。
+
+Coolify 通过 `GET /api/health/live` 判断 API 能否响应 HTTP 请求。要检查依赖，访问 `GET /api/health/ready`。MySQL 查询和附件存储桶检查均成功时返回 200，任一项失败时返回 503，并分别列出两项状态。依赖短暂中断期间，API 继续监听并处理仍可办理的请求。依赖恢复后，再次检查即可看到就绪状态。
 
 API 和管理端的端口可在 `.env` 中通过 `APP_PORT` 和 `WEB_PORT` 调整。也可在启动进程中设置环境变量覆盖文件配置。可分别运行 `corepack pnpm dev:api` 和 `corepack pnpm dev:admin` 启动 API 与管理端。
 
@@ -30,7 +32,7 @@ API 和管理端的端口可在 `.env` 中通过 `APP_PORT` 和 `WEB_PORT` 调�
 
 ## 怎样初始化数据库？
 
-准备好 MySQL 数据库和连接配置，设置至少 32 字节的随机 `JWT_SECRET`。从仓库根目录运行 `corepack pnpm build`。首次启用账号登录时，设置 `ADMIN_PASSWORD` 并运行 `corepack pnpm db:init`，空库和已有业务表的库都用这个入口。命令执行迁移，并在用户表为空时创建第一个管理员。已有登录账号的环境升级用 `corepack pnpm db:migrate`。操作前的备份和停写要求见[数据库包](packages/database/README.md#怎样执行迁移和降级)。
+准备好 MySQL 实例和连接配置，设置至少 32 字节的随机 `JWT_SECRET`。从仓库根目录运行 `corepack pnpm build`。首次启用账号登录时，设置 `ADMIN_PASSWORD` 并运行 `corepack pnpm db:init`。它连接 `DB_NAME` 指定的库，缺库时创建该库，再执行迁移，并在用户表为空时创建第一个管理员。缺库时账号需要相应的建库权限。已有登录账号的环境用 `corepack pnpm db:migrate:status` 查看待执行迁移，用 `corepack pnpm db:migrate` 升级。操作前的备份和停写要求见[数据库包](packages/database/README.md#怎样执行迁移和降级)。
 
 ## 类型检查与构建
 

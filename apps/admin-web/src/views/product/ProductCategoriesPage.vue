@@ -262,13 +262,11 @@
       </el-form-item>
     </CatalogFormDialog>
 
-    <el-dialog
+    <RouteDialog
       v-if="detail"
       :model-value="active"
       title="分类详情"
       width="min(560px, calc(100% - 32px))"
-      modal-class="route-dialog-overlay"
-      :lock-scroll="false"
       :before-close="closeDetail"
     >
       <el-descriptions
@@ -295,7 +293,7 @@
           >{{ detail.remark || '—' }}</el-descriptions-item
         >
       </el-descriptions>
-    </el-dialog>
+    </RouteDialog>
   </div>
 </template>
 
@@ -313,6 +311,7 @@ import {
   updateProductCategory,
 } from '../../api/generated/product-categories';
 import PaginationFooter from '../../components/PaginationFooter.vue';
+import RouteDialog from '../../components/RouteDialog.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import CatalogFormDialog from './CatalogFormDialog.vue';
 import {

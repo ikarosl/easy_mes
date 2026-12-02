@@ -7,6 +7,7 @@ import { requireProductionTask, type ProductionTask } from './task-requests';
 
 interface Options {
   headers?: Record<string, string>;
+  skipErrorHandling: true;
   onAuthenticatedSend: () => void;
 }
 
@@ -73,6 +74,7 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
     try {
       const { data } = await submission.send({
         headers: submission.key ? { [IDEMPOTENCY_KEY_HEADER]: submission.key } : undefined,
+        skipErrorHandling: true,
         onAuthenticatedSend: () => {
           sent = true;
         },

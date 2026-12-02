@@ -156,6 +156,7 @@ const uploadQueue = async (): Promise<void> => {
           {
             signal: current.signal,
             timeout: 0,
+            skipErrorHandling: true,
             onUploadProgress: ({ loaded, total }) => {
               if (controller === current && total) {
                 progress.value = Math.min(100, Math.round((loaded / total) * 100));

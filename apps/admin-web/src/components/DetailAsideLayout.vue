@@ -1,8 +1,11 @@
 <template>
-  <div class="detail-aside-container">
+  <div
+    ref="container"
+    class="detail-aside-container"
+  >
     <div
       class="detail-aside-layout"
-      :class="{ 'with-aside': $slots.aside }"
+      :class="{ 'with-aside': $slots.aside, 'side-by-side': $slots.aside && fitsColumns }"
     >
       <section
         class="detail-aside-main"
@@ -21,6 +24,31 @@
   </div>
 </template>
 
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+
+const { mainMinWidth = 640, asideMinWidth = 320 } = defineProps<{
+  mainMinWidth?: number;
+  asideMinWidth?: number;
+}>();
+
+const columnGap = 16;
+const container = useTemplateRef('container');
+const availableWidth = ref(0);
+// 扣除间距后的每一份宽度须同时满足主单（两份）和记录栏（一份）。
+const fitsColumns = computed(
+  () => (availableWidth.value - columnGap) / 3 >= Math.max(mainMinWidth / 2, asideMinWidth),
+);
+let observer: ResizeObserver;
+onMounted(() => {
+  observer = new ResizeObserver(([entry]) => {
+    availableWidth.value = entry.contentRect.width;
+  });
+  observer.observe(container.value!);
+});
+onBeforeUnmount(() => observer.disconnect());
+</script>
+
 <style scoped>
 .detail-aside-container {
   display: flex;
@@ -35,9 +63,10 @@
   --detail-aside-stacked-size: min(22rem, 45dvh);
   display: grid;
   flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: max-content;
   align-content: start;
-  gap: 16px;
+  gap: v-bind("columnGap + 'px'");
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -61,19 +90,17 @@
   contain-intrinsic-block-size: var(--detail-aside-stacked-size);
   overflow: auto;
 }
-@container detail-aside (min-width: 700px) {
-  .detail-aside-layout.with-aside {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-rows: minmax(0, 1fr);
-    align-content: stretch;
-    overflow: visible;
-  }
-  .with-aside .detail-aside-main {
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  .detail-aside-panel {
-    contain-intrinsic-block-size: 12rem;
-  }
+.detail-aside-layout.side-by-side {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+  overflow: visible;
+}
+.side-by-side .detail-aside-main {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.side-by-side .detail-aside-panel {
+  contain-intrinsic-block-size: 12rem;
 }
 </style>

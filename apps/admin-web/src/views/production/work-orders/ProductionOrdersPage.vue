@@ -650,7 +650,11 @@ async function refreshDetail(): Promise<void> {
   outputFailed.value = false;
   const [detail, outputs] = await Promise.allSettled([
     readWorkOrder(id, request.signal),
-    listWorkOrderOutputs(id, { page: 1, pageSize: 10 }, { signal: request.signal }),
+    listWorkOrderOutputs(
+      id,
+      { page: 1, pageSize: 10 },
+      { signal: request.signal, skipErrorHandling: true },
+    ),
   ]);
   if (detailRequest !== request || detailId.value !== id || !scope.isCurrent()) return;
   detailLoading.value = false;

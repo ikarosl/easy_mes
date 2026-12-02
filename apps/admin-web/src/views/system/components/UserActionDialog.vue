@@ -1,11 +1,8 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="open"
     :title="title"
     :width="width"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
-    :close-on-click-modal="false"
     :close-on-press-escape="!submitting"
     :show-close="!submitting"
     :before-close="requestClose"
@@ -36,10 +33,11 @@
         >
       </div>
     </template>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
+import RouteDialog from '../../../components/RouteDialog.vue';
 import type { UserDialogEvents } from '../user-fields';
 
 defineOptions({ name: 'UserActionDialog' });

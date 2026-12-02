@@ -1,11 +1,8 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="visible"
     :title="title"
     :width="width ?? 'min(760px, calc(100% - 32px))'"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
-    :close-on-click-modal="false"
     :close-on-press-escape="!submitting"
     :show-close="!submitting"
     :before-close="requestClose"
@@ -44,10 +41,11 @@
         >
       </div>
     </template>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
+import RouteDialog from '../../../components/RouteDialog.vue';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 
 const props = defineProps<{

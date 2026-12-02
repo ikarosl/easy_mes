@@ -161,7 +161,7 @@ async function loadOptions(): Promise<void> {
   loading.value = true;
   failed.value = false;
   try {
-    const { data } = await listProcessStepOptions({ signal });
+    const { data } = await listProcessStepOptions({ signal, skipErrorHandling: true });
     if (!isCurrent()) return;
     if (!Array.isArray(data)) throw new Error('Invalid process step options');
     options.value = data;

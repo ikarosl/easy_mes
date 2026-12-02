@@ -437,11 +437,10 @@ async function reviewPreviousSave(
   if (failure.kind !== 'unconfirmed') return false;
   try {
     const { submitted } = failure;
-    const { data, status } = await listIdentityRoles({
-      page: 1,
-      pageSize: 100,
-      code: submitted.code,
-    });
+    const { data, status } = await listIdentityRoles(
+      { page: 1, pageSize: 100, code: submitted.code },
+      { skipErrorHandling: true },
+    );
     if (!hasCurrentSession() || !pageActive.value) return false;
     if (status !== 200 || !Array.isArray(data?.items)) throw new Error('角色列表响应无效。');
     const existing = data.items.find(({ code }) => code === submitted.code);
@@ -497,9 +496,10 @@ async function saveRole(): Promise<void> {
     if (!hasCurrentSession() || !pageActive.value || formDraft.value !== draft) return;
 
     const original = draft.original;
+    const options = { skipErrorHandling: true };
     const result = original
-      ? await updateIdentityRole(original.id, { ...payload, version: original.version })
-      : await createIdentityRole(payload);
+      ? await updateIdentityRole(original.id, { ...payload, version: original.version }, options)
+      : await createIdentityRole(payload, options);
     if (!hasCurrentSession() || formDraft.value !== draft) return;
     if (result.status !== (original ? 204 : 201)) {
       throw new ApiRequestError('角色保存响应无效。', { isIndeterminate: true });
@@ -544,7 +544,11 @@ async function deleteRole(role: RoleRow): Promise<void> {
   try {
     const message = `确定删除${label}吗？当前关联 ${role.userCount} 个用户。删除会停用该角色，操作无法撤回。`;
     if (!(await confirmAction(message, '删除角色', '删除'))) return;
-    const { status } = await deleteIdentityRole(role.id, { version: role.version });
+    const { status } = await deleteIdentityRole(
+      role.id,
+      { version: role.version },
+      { skipErrorHandling: true },
+    );
     if (!hasCurrentSession()) return;
     if (status !== 204) throw new ApiRequestError('角色删除响应无效。', { isIndeterminate: true });
     ElMessage.success('角色已删除');

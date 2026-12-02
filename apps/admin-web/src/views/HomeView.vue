@@ -10,8 +10,8 @@ const { status } = storeToRefs(health);
 const statusDisplay = {
   idle: { label: '正在检查…', tone: 'info' },
   checking: { label: '正在检查…', tone: 'info' },
-  ready: { label: '可用', tone: 'success' },
-  unavailable: { label: '暂不可用', tone: 'danger' },
+  ready: { label: '数据库和附件存储可用', tone: 'success' },
+  unavailable: { label: '就绪检查未通过', tone: 'danger' },
 } as const;
 
 onMounted(() => {
@@ -22,10 +22,10 @@ onMounted(() => {
 <template>
   <section
     class="service"
-    aria-labelledby="api-service-title"
+    aria-labelledby="api-dependencies-title"
   >
     <el-card shadow="never">
-      <h2 id="api-service-title">API 服务</h2>
+      <h2 id="api-dependencies-title">API 依赖状态</h2>
       <p role="status">
         <el-tag :type="statusDisplay[status].tone">{{ statusDisplay[status].label }}</el-tag>
       </p>

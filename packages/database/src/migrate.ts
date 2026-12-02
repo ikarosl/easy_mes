@@ -4,6 +4,7 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { closePool, DatabaseConfigurationError, getPool } from './index.js';
 
 type Direction = 'up' | 'down';
+type MigrationCommand = Direction | 'status';
 type MigrationState = 'applying' | 'applied' | 'reverting' | 'reverted';
 
 interface Migration {
@@ -106,7 +107,7 @@ async function readMigrations(): Promise<Migration[]> {
 async function readHistory(
   connection: PoolConnection,
   migrations: Migration[],
-  direction: Direction,
+  command: MigrationCommand,
 ): Promise<{ records: MigrationRecord[]; tables: Map<string, string | null> }> {
   const [schema] = await connection.query<(RowDataPacket & { name: string; engine: string | null })[]>(
     `SELECT TABLE_NAME AS name, ENGINE AS engine
@@ -116,7 +117,7 @@ async function readHistory(
 
   if (!tables.has(historyTable)) {
     if (tables.size > 0) throw new MigrationError('目标库已有表但缺少迁移登记，请核对目标库。');
-    if (direction === 'down') return { records: [], tables };
+    if (command !== 'up') return { records: [], tables };
     await connection.query(`CREATE TABLE _schema_migrations (
       name VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
       checksum CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -337,10 +338,19 @@ function mysqlErrorCode(error: unknown): string {
   return 'MIGRATION_ERROR';
 }
 
-async function runMigrations(direction: Direction): Promise<void> {
+async function runMigrations(direction: MigrationCommand): Promise<void> {
   const migrations = await readMigrations();
   const connection = await getPool().getConnection();
   try {
+    if (direction === 'status') {
+      const { records } = await readHistory(connection, migrations, direction);
+      for (const [index, migration] of migrations.entries()) {
+        const state = records[index]?.state ?? 'pending';
+        console.info(`${state} ${migration.name}`);
+        if (state !== 'applied') process.exitCode = 1;
+      }
+      return;
+    }
     await connection.query(
       'SET SESSION autocommit = 1, lock_wait_timeout = 30, sql_quote_show_create = 1',
     );
@@ -397,8 +407,8 @@ async function runMigrations(direction: Direction): Promise<void> {
 }
 
 const direction = process.argv[2];
-if ((direction !== 'up' && direction !== 'down') || process.argv.length !== 3) {
-  console.error('用法：corepack pnpm --filter @mes/database db:migrate <up|down>');
+if ((direction !== 'up' && direction !== 'down' && direction !== 'status') || process.argv.length !== 3) {
+  console.error('用法：corepack pnpm --filter @mes/database db:migrate <up|down|status>');
   process.exitCode = 1;
 } else {
   try {

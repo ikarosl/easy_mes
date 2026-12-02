@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   GetBucketVersioningCommand,
   GetObjectCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   PutObjectCommand,
   type S3Client,
@@ -17,6 +18,7 @@ import {
 } from '../../../config/env.js';
 import {
   AttachmentStorage,
+  type AttachmentBucketProbe,
   type AttachmentLocator,
   type AttachmentUpload,
   type StoredAttachment,
@@ -25,8 +27,15 @@ import { AttachmentError } from '../domain/attachment.errors.js';
 import type { TechnicalFileType } from '../domain/attachment.js';
 import { createS3Client } from './s3-bucket.js';
 
-export class S3AttachmentStorage implements AttachmentStorage, OnModuleDestroy {
+export class S3AttachmentStorage
+  implements AttachmentStorage, AttachmentBucketProbe, OnModuleDestroy
+{
   private storage?: { config: TechnicalFileStorageConfig; client: S3Client };
+
+  async checkBucket(signal: AbortSignal): Promise<void> {
+    const { config, client } = this.connect();
+    await client.send(new HeadBucketCommand({ Bucket: config.bucket }), { abortSignal: signal });
+  }
 
   async store(
     file: AttachmentUpload,

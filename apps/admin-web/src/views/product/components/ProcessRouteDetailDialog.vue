@@ -1,10 +1,8 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="active"
     title="工艺路线详情"
     width="min(1060px, calc(100% - 32px))"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
     :before-close="() => $emit('close')"
   >
     <el-descriptions
@@ -104,7 +102,7 @@
         </div>
       </div>
     </section>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
@@ -114,6 +112,7 @@ import type {
   ProcessRouteStepDto,
 } from '../../../api/generated/api.schemas';
 import { listProcessRouteSteps } from '../../../api/generated/process-routes';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { routeStatusLabels } from '../process-route-fields';
 

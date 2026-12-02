@@ -67,7 +67,7 @@ export function useCatalogList<Row, Filters>(
   readFilters: () => Filters,
   fetchPage: (
     query: Filters & { page: number; pageSize: number },
-    options: { signal: AbortSignal },
+    options: { signal: AbortSignal; skipErrorHandling: true },
   ) => Promise<{ data: { items: Row[]; total: number } }>,
 ) {
   const items = shallowRef<Row[]>([]);
@@ -95,7 +95,7 @@ export function useCatalogList<Row, Filters>(
     const isLatest = () => pending === request && scope.isCurrent();
 
     try {
-      const { data } = await fetchPage(query, { signal: request.signal });
+      const { data } = await fetchPage(query, { signal: request.signal, skipErrorHandling: true });
       if (!isLatest()) return;
       if (!Array.isArray(data?.items) || !Number.isInteger(data.total)) {
         throw new Error('Invalid catalog page');

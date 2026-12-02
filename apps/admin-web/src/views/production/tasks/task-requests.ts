@@ -65,7 +65,7 @@ export function requireProductionTask(task: ProductionTask, id?: string): Produc
 }
 
 export async function readProductionTask(id: string, signal: AbortSignal): Promise<ProductionTask> {
-  const { data } = await getProductionTask(id, { signal });
+  const { data } = await getProductionTask(id, { signal, skipErrorHandling: true });
   return requireProductionTask(data, id);
 }
 

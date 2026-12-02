@@ -1,11 +1,8 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="visible"
     title="产出与成品入库"
     width="min(1160px, calc(100% - 32px))"
-    modal-class="route-dialog-overlay"
-    :lock-scroll="false"
-    :close-on-click-modal="false"
     :before-close="() => $emit('close')"
   >
     <el-descriptions
@@ -80,13 +77,14 @@
         >刷新记录</el-button
       >
     </template>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import { listProductionTaskOutputs } from '../../../api/generated/production-tasks';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { formatQuantity } from '../work-orders/work-order-presentation';
@@ -119,7 +117,7 @@ async function loadOutputs(): Promise<void> {
     const { data } = await listProductionTaskOutputs(
       id,
       { page: page.value, pageSize: pageSize.value },
-      { signal: read.signal },
+      { signal: read.signal, skipErrorHandling: true },
     );
     if (!read.isCurrent()) return;
     if (!Array.isArray(data?.items) || !Number.isSafeInteger(data.total))

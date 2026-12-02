@@ -38,7 +38,10 @@ export function useWorkOrdersList(scope: WorkOrderPageScope) {
     const isLatest = () => request === current && scope.isCurrent();
 
     try {
-      const { data } = await listWorkOrders(params, { signal: current.signal });
+      const { data } = await listWorkOrders(params, {
+        signal: current.signal,
+        skipErrorHandling: true,
+      });
       if (!isLatest()) return;
       if (!Array.isArray(data?.items) || !Number.isInteger(data.total)) {
         throw new Error('Invalid work order list');

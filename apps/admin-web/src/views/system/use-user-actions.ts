@@ -260,37 +260,40 @@ export function useUserActions({
   }
 
   async function sendDraft(current: UserDraft): Promise<void> {
+    const options = { skipErrorHandling: true };
     switch (current.kind) {
       case 'create': {
         const { username, displayName, password, enabled, roleIds } = current.fields;
-        const { status, data } = await createIdentityUser({
-          username: username.trim(),
-          displayName: displayName.trim(),
-          password,
-          enabled,
-          roleIds,
-        });
+        const { status, data } = await createIdentityUser(
+          { username: username.trim(), displayName: displayName.trim(), password, enabled, roleIds },
+          options,
+        );
         assertWriteStatus(status, 201);
         if (!data?.id) throw new ApiRequestError('响应无效。', { isIndeterminate: true });
         break;
       }
       case 'edit': {
         const { user, fields } = current;
-        const { status } = await updateIdentityUser(user.id, {
-          username: fields.username.trim(),
-          displayName: fields.displayName.trim(),
-          expectedUsername: user.username,
-          expectedDisplayName: user.displayName,
-        });
+        const { status } = await updateIdentityUser(
+          user.id,
+          {
+            username: fields.username.trim(),
+            displayName: fields.displayName.trim(),
+            expectedUsername: user.username,
+            expectedDisplayName: user.displayName,
+          },
+          options,
+        );
         assertWriteStatus(status, 204);
         break;
       }
       case 'roles': {
         const { user, roleIds } = current;
-        const { status } = await assignIdentityUserRoles(user.id, {
-          roleIds,
-          expectedRoleIds: roleIdsOf(user),
-        });
+        const { status } = await assignIdentityUserRoles(
+          user.id,
+          { roleIds, expectedRoleIds: roleIdsOf(user) },
+          options,
+        );
         assertWriteStatus(status, 204);
         break;
       }
@@ -299,9 +302,9 @@ export function useUserActions({
         const { status } = current.batch
           ? await batchResetIdentityUserPasswords(
               { userIds: current.users.map(({ id }) => id), newPassword },
-              { timeout: 60_000 },
+              { ...options, timeout: 60_000 },
             )
-          : await resetIdentityUserPassword(current.users[0].id, { newPassword });
+          : await resetIdentityUserPassword(current.users[0].id, { newPassword }, options);
         assertWriteStatus(status, 204);
         break;
       }
@@ -414,7 +417,9 @@ export function useUserActions({
       if (!(await confirmUserAction(`确定${action}${userLabel}吗？${effect}`, `${action}用户`)))
         return;
 
-      const { status } = await (user.enabled ? disableIdentityUser : enableIdentityUser)(user.id);
+      const { status } = await (user.enabled ? disableIdentityUser : enableIdentityUser)(user.id, {
+        skipErrorHandling: true,
+      });
       if (!hasCurrentSession()) return;
       assertWriteStatus(status, 204);
       ElMessage.success(`用户已${action}`);

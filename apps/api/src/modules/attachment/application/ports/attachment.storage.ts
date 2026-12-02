@@ -22,6 +22,10 @@ export interface StoredAttachment {
 
 export type AttachmentLocator = Pick<StoredAttachment, 'storageProvider' | 'bucket' | 'objectKey'>;
 
+export abstract class AttachmentBucketProbe {
+  abstract checkBucket(signal: AbortSignal): Promise<void>;
+}
+
 export abstract class AttachmentStorage {
   abstract store(
     file: AttachmentUpload,

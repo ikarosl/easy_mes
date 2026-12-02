@@ -1,12 +1,9 @@
 <template>
-  <el-dialog
+  <RouteDialog
     :model-value="visible"
     title="任务详情"
     width="min(1160px, calc(100% - 32px))"
-    modal-class="route-dialog-overlay"
     body-class="detail-aside-dialog-body"
-    :lock-scroll="false"
-    :close-on-click-modal="false"
     :before-close="() => $emit('close')"
   >
     <el-alert
@@ -259,7 +256,7 @@
         >刷新详情</el-button
       >
     </template>
-  </el-dialog>
+  </RouteDialog>
 </template>
 
 <script setup lang="ts">
@@ -269,6 +266,7 @@ import { downloadProductionTaskStepSop } from '../../../api/generated/production
 import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
 import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
 import InlineHint from '../../../components/InlineHint.vue';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import { useTechnicalFileActions } from '../../../composables/use-technical-file-actions';
 import { canPreviewFile } from '../../../utils/file-preview';
 import type { ProductionHistory } from '../history/use-production-history';

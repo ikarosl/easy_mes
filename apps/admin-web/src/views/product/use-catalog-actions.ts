@@ -75,6 +75,7 @@ export function useCatalogActions<Row extends CatalogRow, Fields extends object>
         { version: row.version, status },
         {
           onAuthenticatedSend: () => (sent = true),
+          skipErrorHandling: true,
         },
       );
       if (!scope.isCurrent()) return;
