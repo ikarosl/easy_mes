@@ -5,11 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
-  AssignProductionTaskWorkOrderDto,
-  CorrectProductionTaskProductDto,
   CreateProductionTaskDto,
   FinishProductionTaskDto,
-  ListProductionTaskAssignmentCandidatesParams,
   ListProductionTaskHistoryParams,
   ListProductionTaskOutputsParams,
   ListProductionTaskOwnerOptionsParams,
@@ -18,7 +15,6 @@ import type {
   ListProductionTasksParams,
   ProcessRouteOptionDto,
   ProductionHistoryPageDto,
-  ProductionTaskAssignmentCandidatePageDto,
   ProductionTaskDetailDto,
   ProductionTaskPageDto,
   ProductionTaskWorkOrderOptionPageDto,
@@ -112,18 +108,6 @@ export const listProductionTaskWorkOrderOptions = (
   );
 };
 /**
- * @summary 查询可关联至指定工单的任务
- */
-export const listProductionTaskAssignmentCandidates = (
-  params: ListProductionTaskAssignmentCandidatesParams,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskAssignmentCandidatePageDto>>,
-) => {
-  return apiRequest<ProductionTaskAssignmentCandidatePageDto>(
-    { url: `/api/production/tasks/assignment-candidates`, method: 'GET', params },
-    options,
-  );
-};
-/**
  * @summary 查看生产任务详情
  */
 export const getProductionTask = (
@@ -136,6 +120,7 @@ export const getProductionTask = (
   );
 };
 /**
+ * 一次保存任务资料、所属工单和成品。变更后任务须与所属工单选用同一成品。
  * @summary 编辑生产任务
  */
 export const updateProductionTask = (
@@ -294,42 +279,6 @@ export const reopenProductionTask = (
     options,
   );
 };
-/**
- * @summary 更改或解除所属工单
- */
-export const assignProductionTaskWorkOrder = (
-  id: string,
-  assignProductionTaskWorkOrderDto: AssignProductionTaskWorkOrderDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
-) => {
-  return apiRequest<ProductionTaskDetailDto>(
-    {
-      url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/assign-work-order`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: assignProductionTaskWorkOrderDto,
-    },
-    options,
-  );
-};
-/**
- * @summary 更正任务成品
- */
-export const correctProductionTaskProduct = (
-  id: string,
-  correctProductionTaskProductDto: CorrectProductionTaskProductDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
-) => {
-  return apiRequest<ProductionTaskDetailDto>(
-    {
-      url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/correct-product`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: correctProductionTaskProductDto,
-    },
-    options,
-  );
-};
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -352,9 +301,6 @@ export type ListProductionTaskRouteOptionsResult = NonNullable<
 >;
 export type ListProductionTaskWorkOrderOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskWorkOrderOptions>>
->;
-export type ListProductionTaskAssignmentCandidatesResult = NonNullable<
-  Awaited<ReturnType<typeof listProductionTaskAssignmentCandidates>>
 >;
 export type GetProductionTaskResult = NonNullable<Awaited<ReturnType<typeof getProductionTask>>>;
 export type UpdateProductionTaskResult = NonNullable<
@@ -383,10 +329,4 @@ export type CancelProductionTaskResult = NonNullable<
 >;
 export type ReopenProductionTaskResult = NonNullable<
   Awaited<ReturnType<typeof reopenProductionTask>>
->;
-export type AssignProductionTaskWorkOrderResult = NonNullable<
-  Awaited<ReturnType<typeof assignProductionTaskWorkOrder>>
->;
-export type CorrectProductionTaskProductResult = NonNullable<
-  Awaited<ReturnType<typeof correctProductionTaskProduct>>
 >;

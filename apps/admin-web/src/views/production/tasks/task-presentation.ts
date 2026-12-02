@@ -39,11 +39,15 @@ export function taskOwnerName(task: ProductionTaskItem): string {
   return task.ownerEnabled === false ? `${name}（已停用）` : name;
 }
 
-export function canEditTask(task: ProductionTaskItem): boolean {
-  return ['draft', 'pending', 'doing'].includes(task.status);
+export function canEditTaskPlan(task: ProductionTaskItem): boolean {
+  return ['draft', 'pending', 'doing'].includes(task.status) && canChangeTaskWorkOrder(task);
 }
 
-export type TaskCommand = Exclude<TaskAction['type'], 'assign-work-order'>;
+export function canOpenTaskEditor(task: ProductionTaskItem): boolean {
+  return task.status !== 'cancelled' && canChangeTaskWorkOrder(task);
+}
+
+export type TaskCommand = TaskAction['type'];
 
 export const taskCommands = {
   release: { label: '下达任务', success: '已下达' },
@@ -51,7 +55,6 @@ export const taskCommands = {
   finish: { label: '结束任务', success: taskStatusLabels.completed },
   cancel: { label: '取消任务', success: taskStatusLabels.cancelled },
   reopen: { label: '重新打开任务', success: '已重新打开' },
-  'correct-product': { label: '更正成品', success: '已更正成品' },
 } as const satisfies Record<TaskCommand, { label: string; success: string }>;
 
 export function taskMaterialLabel(status: ProductionTaskItem['materialStatus']): string {

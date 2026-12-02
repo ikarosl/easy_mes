@@ -36,10 +36,6 @@ export function orderTaskProgress(progress: WorkOrderTaskProgress) {
   ].filter(({ count }) => count > 0);
 }
 
-export function workOrderAllowsTaskChanges(order: WorkOrderItemDto): boolean {
-  return order.status === 'released' && Boolean(order.productId);
-}
-
 export function canCompleteWorkOrder(order: WorkOrderItemDto): boolean {
   const { draftCount, pendingCount, doingCount, completedCount } = order.taskProgress;
   return (

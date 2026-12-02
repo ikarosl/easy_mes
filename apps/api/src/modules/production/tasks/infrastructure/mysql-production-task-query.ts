@@ -139,21 +139,6 @@ export async function listTasks(
     conditions.push('t.task_type = ?');
     values.push(filter.taskType);
   }
-  if (filter.assignmentCandidateFor) {
-    conditions.push(
-      "t.status <> 'cancelled'",
-      `(t.work_order_id IS NULL OR (t.work_order_id <> CAST(? AS UNSIGNED) AND w.status IN (?, ?)))`,
-      `EXISTS (SELECT 1 FROM production_work_order target_order
-        WHERE target_order.id = CAST(? AS UNSIGNED) AND target_order.status IN (?, ?)
-          AND target_order.product_id = t.product_id)`,
-    );
-    values.push(
-      filter.assignmentCandidateFor,
-      ...openTaskWorkOrderStatuses,
-      filter.assignmentCandidateFor,
-      ...openTaskWorkOrderStatuses,
-    );
-  }
   const rows = await readPage<TaskWithOrderRow>(
     db,
     filter,

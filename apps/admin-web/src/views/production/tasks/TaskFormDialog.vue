@@ -22,32 +22,38 @@
       }}</el-tag>
     </div>
     <el-alert
-      v-if="latestTask"
+      v-if="blockedReason"
       class="task-identity"
-      :title="`最新任务为${taskStatusMeta(latestTask.status).label}，计划数量 ${formatQuantity(latestTask.plannedQuantity, latestTask.unit)}，负责人 ${taskOwnerName(latestTask)}。`"
+      :title="blockedReason"
+      type="info"
+      :closable="false"
+      show-icon
+    />
+    <el-alert
+      v-if="latestTaskSummary"
+      class="task-identity"
+      :title="latestTaskSummary"
       type="info"
       :closable="false"
     />
     <el-form
+      class="task-form"
       label-position="top"
       :model="fields"
       :disabled="locked"
       @submit.prevent="save"
     >
       <el-form-item label="所属工单">
-        <span v-if="baseTask || workOrder">{{
-          baseTask?.workOrderNo || workOrder?.workOrderNo || '未关联工单'
-        }}</span>
         <TaskCandidatePicker
-          v-else
-          :key="fields.productId || ''"
+          :key="`${baseTask?.version ?? ''}:${fields.productId ?? ''}`"
           v-model="fields.workOrderId"
           mode="order"
+          :disabled="Boolean(baseTask && !fields.productId)"
           :product-id="fields.productId"
           :original-label="selectedWorkOrderLabel"
           :visible="visible"
           :scope="scope"
-          placeholder="可选择开放工单"
+          :placeholder="baseTask && !fields.productId ? '请先选择成品' : '可选择开放工单'"
           @order-selected="selectWorkOrder"
         />
       </el-form-item>
@@ -56,46 +62,74 @@
         :error="errors.productId"
         required
       >
-        <span v-if="productLocked">{{ originalProduct?.code }} / {{ originalProduct?.name }}</span>
         <WorkOrderProductPicker
-          v-else
           v-model="fields.productId"
           task-candidates
-          :original-product="originalProduct"
+          :disabled="Boolean(fields.workOrderId)"
+          :original-product="selectedProduct"
           :visible="visible"
           :scope="scope"
           @select="selectProduct"
         />
       </el-form-item>
       <section
-        v-if="allocation"
         class="allocation-summary"
         aria-label="任务分配"
       >
         <h3>任务分配</h3>
-        <el-descriptions
-          :column="3"
-          border
+        <div
+          class="allocation-grid"
+          :class="{ 'allocation-grid--single': !allocation }"
         >
-          <el-descriptions-item label="工单计划">{{
-            formatQuantity(allocation.plannedQuantity, allocation.unit)
-          }}</el-descriptions-item>
-          <el-descriptions-item label="累计已分配">{{
-            formatQuantity(allocation.assignedQuantity, allocation.unit)
-          }}</el-descriptions-item>
-          <el-descriptions-item :label="allocation.remaining >= 0 ? '计划内剩余' : '当前超计划'">{{
-            formatQuantity(Math.abs(allocation.remaining), allocation.unit)
-          }}</el-descriptions-item>
-        </el-descriptions>
-        <p
-          v-if="allocation.after"
+          <dl
+            v-if="allocation"
+            class="allocation-quantities"
+          >
+            <div>
+              <dt>工单计划</dt>
+              <dd>{{ formatQuantity(allocation.plannedQuantity, allocation.unit) }}</dd>
+            </div>
+            <div>
+              <dt>累计已分配</dt>
+              <dd>{{ formatQuantity(allocation.assignedQuantity, allocation.unit) }}</dd>
+            </div>
+            <div>
+              <dt>{{ allocation.remaining >= 0 ? '计划内剩余' : '当前超计划' }}</dt>
+              <dd>{{ formatQuantity(Math.abs(allocation.remaining), allocation.unit) }}</dd>
+            </div>
+          </dl>
+          <el-form-item
+            class="allocation-quantity"
+            label="计划数量"
+            :error="errors.plannedQuantity"
+            :required="canEditPlan"
+          >
+            <div class="quantity-field">
+              <ProductionQuantityInput
+                :key="baseTask?.version"
+                v-model="fields.plannedQuantity"
+                :disabled="!canEditPlan"
+                @update:model-value="delete errors.plannedQuantity"
+              />
+              <span v-if="productUnit">{{ productUnit }}</span>
+            </div>
+          </el-form-item>
+        </div>
+        <InlineHint
+          v-if="allocation?.after"
           class="allocation-preview"
+          :tone="allocation.after.remaining < 0 ? 'warning' : 'info'"
           role="status"
         >
-          保存后累计已分配 {{ formatQuantity(allocation.after.assigned, allocation.unit) }}，
+          保存后累计已分配
+          <strong>{{ formatQuantity(allocation.after.assigned, allocation.unit) }}</strong
+          >，
           {{ allocation.after.remaining >= 0 ? '计划内剩余' : '超计划' }}
-          {{ formatQuantity(Math.abs(allocation.after.remaining), allocation.unit) }}。
-        </p>
+          <strong>{{
+            formatQuantity(Math.abs(allocation.after.remaining), allocation.unit)
+          }}</strong
+          >{{ allocation.after.remaining < 0 ? '，可继续保存。' : '。' }}
+        </InlineHint>
       </section>
       <div class="task-fields">
         <el-form-item
@@ -103,8 +137,9 @@
           required
         >
           <el-select
-            v-model="fields.taskType"
+            :model-value="fields.taskType"
             :disabled="!isDraft"
+            @update:model-value="selectTaskType"
           >
             <el-option
               v-for="value in workOrderTypes"
@@ -115,25 +150,12 @@
           </el-select>
         </el-form-item>
         <el-form-item
-          label="计划数量"
-          :error="errors.plannedQuantity"
-          required
-        >
-          <div class="quantity-field">
-            <ProductionQuantityInput
-              :key="baseTask?.version"
-              v-model="fields.plannedQuantity"
-              @update:model-value="delete errors.plannedQuantity"
-            />
-            <span v-if="productUnit">{{ productUnit }}</span>
-          </div>
-        </el-form-item>
-        <el-form-item
           label="负责人"
           :error="errors.ownerId"
           required
         >
           <WorkOrderOwnerPicker
+            v-if="canEditPlan"
             v-model="fields.ownerId"
             task-candidates
             placeholder="请选择任务负责人"
@@ -142,15 +164,19 @@
             :scope="scope"
             @update:model-value="delete errors.ownerId"
           />
+          <span v-else-if="baseTask">{{ taskOwnerName(baseTask) }}</span>
         </el-form-item>
-        <el-form-item label="工艺路线">
+        <el-form-item
+          label="工艺路线"
+          class="task-route"
+        >
           <span v-if="fields.taskType === 'research'">无路线</span>
           <span v-else-if="!isDraft">{{ baseTask?.routeCode || '无路线' }}</span>
           <TaskCandidatePicker
             v-else
             v-model="fields.routeId"
             mode="route"
-            :original-label="baseTask?.routeCode ?? undefined"
+            :original-label="originalRouteLabel"
             :visible="visible"
             :scope="scope"
           />
@@ -201,12 +227,12 @@
         v-if="baseTask && failure && failure.kind !== 'rejected'"
         :loading="latestLoading"
         :disabled="submitting"
-        @click="refreshLatest"
+        @click="refreshTask"
         >刷新任务</el-button
       >
       <el-button
-        v-if="latestTask && canEditTask(latestTask)"
-        :disabled="latestLoading"
+        v-if="refreshedFields"
+        :disabled="latestLoading || submitting"
         @click="acceptLatest"
         >使用最新数据继续编辑</el-button
       >
@@ -222,9 +248,9 @@ import {
   workOrderTypes,
 } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
-import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, reactive, ref, shallowRef } from 'vue';
 import type {
-  WorkOrderDetailDto,
+  UpdateProductionTaskDto,
   WorkOrderProductOptionDto,
 } from '../../../api/generated/api.schemas';
 import {
@@ -232,6 +258,7 @@ import {
   updateProductionTask,
 } from '../../../api/generated/production-tasks';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import InlineHint from '../../../components/InlineHint.vue';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
 import WorkOrderOwnerPicker from '../work-orders/WorkOrderOwnerPicker.vue';
@@ -240,7 +267,12 @@ import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskCandidatePicker from './TaskCandidatePicker.vue';
 import TaskMutationDialog from './TaskMutationDialog.vue';
-import { canEditTask, taskOwnerName, taskStatusMeta } from './task-presentation';
+import {
+  canEditTaskPlan,
+  canOpenTaskEditor,
+  taskOwnerName,
+  taskStatusMeta,
+} from './task-presentation';
 import {
   readProductionTask,
   showTaskReadError,
@@ -253,7 +285,6 @@ const props = defineProps<{
   visible: boolean;
   scope: WorkOrderPageScope;
   task?: ProductionTask;
-  workOrder?: WorkOrderDetailDto;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -271,61 +302,72 @@ const { submitting, failure, retryable, submit, retry, clearFailure } = useTaskS
 );
 
 function initialFields(task?: ProductionTask) {
-  const order = props.workOrder;
   return {
-    workOrderId: task?.workOrderId ?? order?.id ?? null,
-    productId: task?.productId ?? order?.productId ?? null,
-    ownerId: task?.ownerId ?? order?.workOrderOwnerId ?? null,
-    taskType: task?.taskType ?? order?.orderType ?? defaultWorkOrderType,
+    workOrderId: task?.workOrderId ?? null,
+    productId: task?.productId ?? null,
+    ownerId: task?.ownerId ?? null,
+    taskType: task?.taskType ?? defaultWorkOrderType,
     routeId: task?.routeId ?? null,
-    plannedQuantity: String(
-      task?.plannedQuantity ??
-        Math.max(1, (order?.plannedQuantity ?? 1) - (order?.assignedQuantity ?? 0)),
-    ),
-    planStartDate: task?.planStartDate ?? order?.planStartDate ?? null,
-    planEndDate: task?.planEndDate ?? order?.planEndDate ?? null,
+    plannedQuantity: String(task?.plannedQuantity ?? 1),
+    planStartDate: task?.planStartDate ?? null,
+    planEndDate: task?.planEndDate ?? null,
     remark: task?.remark ?? '',
   };
 }
 
 const fields = reactive(initialFields(props.task));
-const errors = reactive<Partial<Record<keyof typeof fields, string>>>({});
+type TaskField = keyof typeof fields;
+const errors = reactive<Partial<Record<TaskField, string>>>({});
+const changedFields = computed(() => {
+  const original = initialFields(baseTask.value);
+  return (Object.keys(original) as TaskField[]).filter(
+    (field) => fields[field] !== original[field],
+  );
+});
+const blockedReason = computed(() => {
+  const task = baseTask.value;
+  if (!task || canOpenTaskEditor(task)) return '';
+  if (task.status === 'cancelled') return '任务已取消，请在详情中查看任务资料。';
+  return '所属工单未开放，请在详情中查看任务资料。';
+});
 const isDraft = computed(() => !baseTask.value || baseTask.value.status === 'draft');
-const productLocked = computed(() => !isDraft.value || Boolean(fields.workOrderId));
+const canEditPlan = computed(() => !baseTask.value || canEditTaskPlan(baseTask.value));
 const locked = computed(
-  () => submitting.value || Boolean(failure.value && failure.value.kind !== 'rejected'),
-);
-const unconfirmed = computed(
-  () => failure.value?.kind === 'unconfirmed' || failure.value?.kind === 'blocked',
+  () =>
+    submitting.value ||
+    latestLoading.value ||
+    Boolean(blockedReason.value || (failure.value && failure.value.kind !== 'rejected')),
 );
 const dirty = computed(
   () =>
-    unconfirmed.value || JSON.stringify(fields) !== JSON.stringify(initialFields(baseTask.value)),
+    failure.value?.kind === 'unconfirmed' ||
+    failure.value?.kind === 'blocked' ||
+    changedFields.value.length > 0,
 );
 defineExpose({ submitting, dirty });
 
-const originalProduct = computed(() => {
-  const order = pickedOrder.value;
-  const entry = order ?? baseTask.value ?? props.workOrder;
+const selectedProduct = computed(() => {
+  const task = baseTask.value;
+  if (task && task.productId === fields.productId) {
+    return { id: task.productId, code: task.productCode, name: task.productName, unit: task.unit };
+  }
   if (pickedProduct.value?.id === fields.productId) return pickedProduct.value;
-  if (!entry?.productId || entry.productId !== fields.productId) return;
-  return {
-    id: entry.productId,
-    code: entry.productCode ?? '',
-    name: entry.productName,
-    unit: entry.unit,
-  };
 });
-const productUnit = computed(() => originalProduct.value?.unit);
+const productUnit = computed(() => selectedProduct.value?.unit);
+const selectedOrder = computed(() =>
+  pickedOrder.value?.id === fields.workOrderId ? pickedOrder.value : undefined,
+);
 const allocation = computed(() => {
   const task = baseTask.value;
   if (!fields.workOrderId) return;
-  const order = pickedOrder.value ?? task?.workOrderAllocation ?? props.workOrder;
-  if (!order || typeof order.assignedQuantity !== 'number') return;
+  const sameOrder = task?.workOrderId === fields.workOrderId;
+  const order = selectedOrder.value ?? (sameOrder ? task.workOrderAllocation : undefined);
+  if (!order) return;
   const { plannedQuantity, assignedQuantity, unit } = order;
   const quantity = parseProductionQuantity(fields.plannedQuantity);
+  const previousQuantity = sameOrder && task.status !== 'cancelled' ? task.plannedQuantity : 0;
   const afterAssigned =
-    quantity === null ? undefined : assignedQuantity - (task?.plannedQuantity ?? 0) + quantity;
+    quantity === null ? undefined : assignedQuantity - previousQuantity + quantity;
   return {
     plannedQuantity,
     assignedQuantity,
@@ -338,17 +380,23 @@ const allocation = computed(() => {
   };
 });
 const selectedWorkOrderLabel = computed(() => {
-  const order = pickedOrder.value;
-  return order ? `${order.workOrderNo} / ${order.productCode} / ${order.productName}` : undefined;
+  const task = baseTask.value;
+  const order = selectedOrder.value;
+  if (order)
+    return [order.workOrderNo, order.productCode, order.productName].filter(Boolean).join(' / ');
+  if (task && fields.workOrderId === task.workOrderId) return task.workOrderNo ?? undefined;
+});
+const originalRouteLabel = computed(() => {
+  const task = baseTask.value;
+  return fields.routeId === task?.routeId ? (task.routeCode ?? undefined) : undefined;
 });
 const originalOwner = computed(() => {
   const task = baseTask.value;
-  const id = task?.ownerId ?? props.workOrder?.workOrderOwnerId;
-  if (!id) return;
+  if (!task?.ownerId) return;
   return {
-    id,
-    displayName: task?.ownerName ?? props.workOrder?.ownerName ?? id,
-    enabled: task?.ownerEnabled ?? props.workOrder?.ownerEnabled ?? null,
+    id: task.ownerId,
+    displayName: task.ownerName ?? task.ownerId,
+    enabled: task.ownerEnabled,
   };
 });
 
@@ -359,7 +407,7 @@ function selectProduct(product?: WorkOrderProductOptionDto): void {
 
 function selectWorkOrder(order?: TaskWorkOrderOption): void {
   pickedOrder.value = order;
-  if (!order) return;
+  if (!order || baseTask.value) return;
   selectProduct({
     id: order.productId,
     code: order.productCode ?? '',
@@ -367,7 +415,12 @@ function selectWorkOrder(order?: TaskWorkOrderOption): void {
     unit: order.unit,
   });
   fields.productId = order.productId;
-  fields.taskType = order.orderType;
+  selectTaskType(order.orderType);
+}
+
+function selectTaskType(type: typeof fields.taskType): void {
+  fields.taskType = type;
+  if (type === 'research') fields.routeId = null;
 }
 
 function clearDateErrors(): void {
@@ -375,56 +428,77 @@ function clearDateErrors(): void {
   delete errors.planEndDate;
 }
 
-watch(
-  () => fields.taskType,
-  (type) => {
-    if (type === 'research') fields.routeId = null;
-  },
-);
-
 async function save(): Promise<void> {
-  if (locked.value) return;
+  if (locked.value || !props.visible) return;
+  clearErrors();
   const task = baseTask.value;
-  const { productId, workOrderId, ownerId, taskType } = fields;
+  const { productId, workOrderId, ownerId, taskType, routeId } = fields;
   const plannedQuantity = parseProductionQuantity(fields.plannedQuantity);
   const planStartDate = fields.planStartDate || null;
   const planEndDate = fields.planEndDate || null;
   const remark = fields.remark.trim() || null;
+  const edited = changedFields.value;
   if (!productId) errors.productId = '请选择成品。';
-  if (!ownerId) errors.ownerId = '请选择任务负责人。';
-  if (plannedQuantity === null) errors.plannedQuantity = invalidProductionQuantityMessage;
-  if (planStartDate && planEndDate && planEndDate < planStartDate) {
+  if ((!task || edited.includes('ownerId')) && !ownerId) errors.ownerId = '请选择任务负责人。';
+  if ((!task || edited.includes('plannedQuantity')) && plannedQuantity === null)
+    errors.plannedQuantity = invalidProductionQuantityMessage;
+  if (
+    (!task || edited.includes('planStartDate') || edited.includes('planEndDate')) &&
+    planStartDate &&
+    planEndDate &&
+    planEndDate < planStartDate
+  ) {
     errors.planEndDate = '计划结束日期不能早于计划开始日期。';
   }
-  if (remark && [...remark].length > taskTextLimit)
+  if ((!task || edited.includes('remark')) && remark && [...remark].length > taskTextLimit)
     errors.remark = `备注最多可填写 ${taskTextLimit} 个字符。`;
-  if (!productId || !ownerId || plannedQuantity === null || Object.keys(errors).length) return;
+  if (!productId || Object.keys(errors).length) return;
 
-  const routeId = taskType === 'research' ? null : fields.routeId;
-  const draftFields = { productId, taskType, routeId, planStartDate, planEndDate, remark };
-  const planFields = { ownerId, plannedQuantity };
   if (!task) {
-    const body = { ...draftFields, ...planFields, workOrderId };
-    const saved = await submit((options) => createProductionTask(body, options), true);
+    if (!ownerId || plannedQuantity === null) return;
+    const body = {
+      workOrderId,
+      productId,
+      ownerId,
+      taskType,
+      routeId,
+      plannedQuantity,
+      planStartDate,
+      planEndDate,
+      remark,
+    };
+    const saved = await submit((options) => createProductionTask(body, options));
     applySaved(saved);
     return;
   }
-  const changes = Object.fromEntries(
-    Object.entries(isDraft.value ? { ...draftFields, ...planFields } : planFields).filter(
-      ([field, value]) => value !== task[field as keyof ProductionTask],
-    ),
-  );
-  if (!Object.keys(changes).length) {
+
+  const changes: Omit<UpdateProductionTaskDto, 'version'> = {
+    workOrderId: changedValue(task.workOrderId, workOrderId),
+    productId: changedValue(task.productId, productId),
+    ...(canEditPlan.value && {
+      ownerId: ownerId === null ? undefined : changedValue(task.ownerId, ownerId),
+      plannedQuantity:
+        plannedQuantity === null ? undefined : changedValue(task.plannedQuantity, plannedQuantity),
+    }),
+    ...(isDraft.value && {
+      taskType: changedValue(task.taskType, taskType),
+      routeId: changedValue(task.routeId, routeId),
+      planStartDate: changedValue(task.planStartDate, planStartDate),
+      planEndDate: changedValue(task.planEndDate, planEndDate),
+      remark: edited.includes('remark') ? changedValue(task.remark, remark) : undefined,
+    }),
+  };
+  if (Object.values(changes).every((value) => value === undefined)) {
     emit('close');
     return;
   }
   const body = { ...changes, version: task.version };
-  const saved = await submit(
-    (options) => updateProductionTask(task.id, body, options),
-    false,
-    task.id,
-  );
+  const saved = await submit((options) => updateProductionTask(task.id, body, options), task.id);
   applySaved(saved);
+}
+
+function changedValue<T>(previous: T, next: T): T | undefined {
+  return previous === next ? undefined : next;
 }
 
 function applySaved(task?: ProductionTask): void {
@@ -435,12 +509,17 @@ function applySaved(task?: ProductionTask): void {
 }
 
 async function retrySave(): Promise<void> {
-  applySaved(await retry());
+  if (!latestLoading.value) applySaved(await retry());
 }
 
-async function refreshLatest(): Promise<void> {
+function clearErrors(): void {
+  for (const field of Object.keys(errors) as TaskField[]) delete errors[field];
+}
+
+async function refreshTask(): Promise<void> {
+  if (latestLoading.value || submitting.value || !props.visible || !props.scope.isCurrent()) return;
   const current = baseTask.value;
-  if (!current || !props.visible || !props.scope.isCurrent()) return;
+  if (!current) return;
   const read = latestRead.begin(
     () => props.visible && props.scope.isCurrent() && baseTask.value === current,
   );
@@ -455,27 +534,65 @@ async function refreshLatest(): Promise<void> {
   }
 }
 
-function acceptLatest(): void {
+const refreshedFields = computed(() => {
   const task = latestTask.value;
-  if (!task || !canEditTask(task)) return;
-  const original = initialFields(baseTask.value);
-  const editable =
-    task.status === 'draft'
-      ? Object.keys(fields).filter(
-          (field) => field !== 'workOrderId' && (field !== 'productId' || !task.workOrderId),
-        )
-      : ['ownerId', 'plannedQuantity'];
+  if (!task || !canOpenTaskEditor(task)) return;
   const changes = Object.fromEntries(
-    editable
-      .map((field) => field as keyof typeof fields)
-      .filter((field) => fields[field] !== original[field])
+    changedFields.value
+      .filter((field) => canKeepPlanField(task, field))
       .map((field) => [field, fields[field]]),
   );
-  Object.assign(fields, initialFields(task), changes);
+  const next = Object.assign(initialFields(task), changes);
+  const productId = changedFields.value.includes('productId') ? fields.productId : task.productId;
+  const workOrderId = fields.workOrderId;
+  const order = selectedOrder.value;
+  if (
+    changedFields.value.includes('workOrderId') &&
+    (workOrderId === null ||
+      workOrderId === task.workOrderId ||
+      (order?.id === workOrderId && order.productId === productId))
+  ) {
+    next.workOrderId = workOrderId;
+  }
+  if (!next.workOrderId || next.workOrderId !== task.workOrderId) next.productId = productId;
+  if (
+    task.status === 'draft' &&
+    next.taskType === 'research' &&
+    (next.taskType !== task.taskType || next.routeId !== task.routeId)
+  ) {
+    next.routeId = null;
+  }
+  return next;
+});
+
+const latestTaskSummary = computed(() => {
+  const task = latestTask.value;
+  if (!task) return '';
+  const summary = `最新记录为${taskStatusMeta(task.status).label}，所属工单 ${task.workOrderNo || '未关联'}，成品 ${task.productCode} / ${task.productName}，计划数量 ${formatQuantity(task.plannedQuantity, task.unit)}，负责人 ${taskOwnerName(task)}。`;
+  const next = refreshedFields.value;
+  if (next && changedFields.value.some((field) => fields[field] !== next[field]))
+    return `${summary} 继续编辑时，已锁定或与最新资料冲突的字段会使用最新记录。`;
+  return summary;
+});
+
+function acceptLatest(): void {
+  const task = latestTask.value;
+  const next = refreshedFields.value;
+  if (!task || !next || latestLoading.value || submitting.value) return;
+  Object.assign(fields, next);
   baseTask.value = task;
+  if (next.workOrderId === task.workOrderId || next.workOrderId !== pickedOrder.value?.id)
+    pickedOrder.value = undefined;
+  if (next.productId === task.productId || next.productId !== pickedProduct.value?.id)
+    pickedProduct.value = undefined;
   latestTask.value = undefined;
-  for (const field of Object.keys(errors) as Array<keyof typeof fields>) delete errors[field];
+  clearErrors();
   clearFailure();
+}
+
+function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
+  if (field === 'ownerId' || field === 'plannedQuantity') return canEditTaskPlan(task);
+  return task.status === 'draft' && field !== 'workOrderId' && field !== 'productId';
 }
 </script>
 
@@ -492,6 +609,12 @@ function acceptLatest(): void {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 20px;
 }
+.task-form {
+  container-type: inline-size;
+}
+.task-route {
+  grid-column: 1 / -1;
+}
 .task-fields :deep(.el-date-editor),
 .task-fields :deep(.el-select) {
   width: 100%;
@@ -504,14 +627,58 @@ function acceptLatest(): void {
 }
 .allocation-summary {
   margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-fill-color-light);
 }
 .allocation-summary h3 {
   margin: 0 0 8px;
   font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.allocation-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 0.7fr);
+  align-items: start;
+  gap: 12px 28px;
+}
+.allocation-grid--single {
+  grid-template-columns: minmax(0, 280px);
+}
+.allocation-quantities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.allocation-quantities dt {
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 22px;
+}
+.allocation-quantities dd {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.allocation-quantity {
+  margin-bottom: 0;
+}
+.allocation-quantity :deep(.el-form-item__error) {
+  position: static;
+  width: 100%;
 }
 .allocation-preview {
-  margin: 8px 0 0;
-  color: var(--el-text-color-regular);
+  margin-top: 12px;
+}
+@container (max-width: 570px) {
+  .allocation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 640px) {
   .task-fields {

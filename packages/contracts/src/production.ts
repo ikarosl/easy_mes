@@ -110,9 +110,7 @@ export type TaskAction =
   | { type: 'start' }
   | { type: 'finish'; mode: TaskFinishMode; reason: string }
   | { type: 'cancel'; reason: string }
-  | { type: 'reopen'; reason: string }
-  | { type: 'assign-work-order'; workOrderId: string | null; reason: string }
-  | { type: 'correct-product'; productId: string; reason: string };
+  | { type: 'reopen'; reason: string };
 
 export const workOrderHistoryActions = {
   'work-order.create': '创建工单',

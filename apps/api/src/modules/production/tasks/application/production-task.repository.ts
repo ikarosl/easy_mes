@@ -35,7 +35,6 @@ export interface TaskListFilter extends TaskSearchFilter {
   ownerId?: string;
   status?: TaskStatus;
   taskType?: WorkOrderType;
-  assignmentCandidateFor?: string;
 }
 
 export interface TaskWorkOrderAllocation {
@@ -53,18 +52,6 @@ export interface TaskWithOrder extends TaskRecord {
   workOrderNo: string | null;
   workOrderStatus: WorkOrderStatus | null;
 }
-
-export type TaskAssignmentCandidate = Pick<
-  TaskWithOrder,
-  | 'id'
-  | 'taskNo'
-  | 'plannedQuantity'
-  | 'unit'
-  | 'status'
-  | 'version'
-  | 'workOrderId'
-  | 'workOrderNo'
->;
 
 export interface TaskItem extends TaskWithOrder {
   ownerName: string | null;
@@ -93,13 +80,12 @@ export interface TaskCommandContext {
 }
 
 export type TaskChange =
-  | { type: 'update'; plan: TaskPlan; product: TaskProductSnapshot }
+  | { type: 'update'; plan: TaskPlan; product: TaskProductSnapshot; workOrderId: string | null }
+  | { type: 'assign-work-order'; workOrderId: string | null }
+  | { type: 'correct-product'; product: TaskProductSnapshot }
   | { type: 'release'; routeCode: string | null; steps: TaskStepDraft[] }
   | (Extract<TaskAction, { type: 'reopen' }> & { status: 'pending' | 'doing' })
-  | (Omit<Extract<TaskAction, { type: 'correct-product' }>, 'productId'> & {
-      product: TaskProductSnapshot;
-    })
-  | Exclude<TaskAction, { type: 'release' | 'reopen' | 'correct-product' }>;
+  | Exclude<TaskAction, { type: 'release' | 'reopen' }>;
 
 export abstract class ProductionTaskRepository {
   abstract list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>>;
@@ -108,7 +94,7 @@ export abstract class ProductionTaskRepository {
 
   abstract executeOnce(
     context: TaskCommandContext,
-    action: 'create' | TaskAction['type'],
+    action: 'create' | 'update' | TaskAction['type'],
     input: object,
     work: () => Promise<TaskDetail>,
   ): Promise<TaskDetail>;

@@ -91,21 +91,6 @@
         </el-radio-group>
       </el-form-item>
       <el-form-item
-        v-if="mode === 'correct-product'"
-        label="正确成品"
-        :error="productError"
-        required
-      >
-        <WorkOrderProductPicker
-          v-model="productId"
-          task-candidates
-          :visible="visible"
-          :scope="scope"
-          :disabled="Boolean(blockedReason)"
-          @select="productError = undefined"
-        />
-      </el-form-item>
-      <el-form-item
         :label="reasonLabel"
         :error="reasonError"
         required
@@ -145,7 +130,6 @@ import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef } from 'vue';
 import {
   cancelProductionTask,
-  correctProductionTaskProduct,
   finishProductionTask,
   releaseProductionTask,
   reopenProductionTask,
@@ -153,7 +137,6 @@ import {
 } from '../../../api/generated/production-tasks';
 import InlineHint from '../../../components/InlineHint.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
-import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskMutationDialog from './TaskMutationDialog.vue';
@@ -181,8 +164,6 @@ const emit = defineEmits<{
 const currentTask = shallowRef(props.task);
 const reason = ref('');
 const reasonError = ref<string>();
-const productError = ref<string>();
-const productId = ref<string | null>(null);
 const finishMode = ref<TaskFinishMode>(props.task.status === 'doing' ? 'normal' : 'early');
 const refreshing = ref(false);
 const refreshRead = useLatestReadRequest(() => (refreshing.value = false));
@@ -199,7 +180,6 @@ const locked = computed(
 const dirty = computed(() =>
   Boolean(
     reason.value.trim() ||
-    productId.value ||
     failure.value?.kind === 'unconfirmed' ||
     failure.value?.kind === 'blocked',
   ),
@@ -210,7 +190,6 @@ const reasonLabels = {
   finish: '结束原因',
   reopen: '重新打开原因',
   cancel: '取消原因',
-  'correct-product': '更正原因',
 } as const;
 const reasonLabel = computed(() =>
   props.mode === 'release' || props.mode === 'start' ? '' : reasonLabels[props.mode],
@@ -244,10 +223,6 @@ const blockedReason = computed(() => {
       if (!canChangeTaskWorkOrder(task))
         return '请先核对所属工单状态。所属工单开放时可重新打开任务。';
       break;
-    case 'correct-product':
-      if (status === 'cancelled') return `当前任务${taskStatusLabels.cancelled}。`;
-      if (task.workOrderId) return '换选成品前，请先解除所属工单关联。';
-      break;
   }
   return '';
 });
@@ -266,8 +241,6 @@ const instruction = computed(() => {
       return `确认后任务变为${taskStatusLabels.cancelled}。已分配计划量按当前未取消任务重新统计。`;
     case 'reopen':
       return '确认后恢复执行该任务。';
-    case 'correct-product':
-      return '更正后按所选成品更新任务上的编码、名称和单位。';
   }
 });
 
@@ -285,36 +258,21 @@ async function save(): Promise<void> {
   const { id, version } = currentTask.value;
   const payload = { version, reason: text };
   const mode = finishMode.value;
-  const product = productId.value;
-  if (props.mode === 'correct-product' && (!product || product === currentTask.value.productId)) {
-    productError.value = '请选择需换用的成品。';
-    return;
-  }
   const command = props.mode;
-  const saved = await submit(
-    (options) => {
-      switch (command) {
-        case 'release':
-          return releaseProductionTask(id, { version }, options);
-        case 'start':
-          return startProductionTask(id, { version }, options);
-        case 'finish':
-          return finishProductionTask(id, { ...payload, mode }, options);
-        case 'cancel':
-          return cancelProductionTask(id, payload, options);
-        case 'reopen':
-          return reopenProductionTask(id, payload, options);
-        case 'correct-product':
-          return correctProductionTaskProduct(
-            id,
-            { ...payload, productId: product ?? '' },
-            options,
-          );
-      }
-    },
-    true,
-    id,
-  );
+  const saved = await submit((options) => {
+    switch (command) {
+      case 'release':
+        return releaseProductionTask(id, { version }, options);
+      case 'start':
+        return startProductionTask(id, { version }, options);
+      case 'finish':
+        return finishProductionTask(id, { ...payload, mode }, options);
+      case 'cancel':
+        return cancelProductionTask(id, payload, options);
+      case 'reopen':
+        return reopenProductionTask(id, payload, options);
+    }
+  }, id);
   applySaved(saved);
 }
 

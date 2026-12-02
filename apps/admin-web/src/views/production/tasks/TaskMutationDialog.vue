@@ -63,12 +63,9 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; confirm: []; retry: [] }>();
 let confirmingDiscard = false;
 
-async function requestClose(): Promise<void> {
-  if (props.submitting || confirmingDiscard) return;
-  if (!props.dirty) {
-    emit('close');
-    return;
-  }
+async function confirmDiscard(): Promise<boolean> {
+  if (props.submitting || confirmingDiscard || !props.visible) return false;
+  if (!props.dirty) return true;
   confirmingDiscard = true;
   try {
     const message =
@@ -80,12 +77,16 @@ async function requestClose(): Promise<void> {
       confirmButtonText: '放弃',
       cancelButtonText: '继续保留',
     });
-    if (props.visible) emit('close');
+    return props.visible;
   } catch {
-    // 继续保留当前输入。
+    return false;
   } finally {
     confirmingDiscard = false;
   }
+}
+
+async function requestClose(): Promise<void> {
+  if ((await confirmDiscard()) && props.visible) emit('close');
 }
 </script>
 

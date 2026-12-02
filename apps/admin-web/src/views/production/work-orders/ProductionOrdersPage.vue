@@ -370,43 +370,17 @@
     />
     <WorkOrderDetailDialog
       v-if="detailId"
-      :visible="pageActive && !taskFormOrder && !taskAssignment"
+      :visible="pageActive"
       :order="activeOrder"
       :history="detailHistory"
       :loading="detailLoading"
       :detail-failed="detailFailed"
       :output-failed="outputFailed"
       :output-total="outputTotal"
-      :can-create-task="canCreateTask"
-      :can-update-task="canUpdateTask"
       :can-view-task="canViewTask"
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
-      @create-task="createTaskFromOrder"
-      @choose-task="attachExistingTask"
-      @move-task="moveTaskFromOrder"
-      @unlink-task="unlinkTaskFromOrder"
       @open-task="openTask"
-    />
-    <TaskFormDialog
-      v-if="taskFormOrder"
-      ref="taskFormDialog"
-      :visible="pageActive"
-      :scope="scope"
-      :work-order="taskFormOrder"
-      @close="taskFormOrder = undefined"
-      @saved="onTaskSaved"
-    />
-    <TaskWorkOrderDialog
-      v-if="taskAssignment"
-      ref="taskAssignmentDialog"
-      :visible="pageActive"
-      :scope="scope"
-      :work-order="taskAssignment.order"
-      :task="taskAssignment.task"
-      :unlink="taskAssignment.unlink"
-      @close="taskAssignment = undefined"
-      @saved="onTaskSaved"
     />
     <WorkOrderTransitionDialog
       v-if="transition"
@@ -438,7 +412,6 @@ import {
   onScopeDispose,
   ref,
   shallowRef,
-  useTemplateRef,
   watch,
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -450,14 +423,7 @@ import { useAuthStore } from '../../../stores/auth';
 import { useTabsStore } from '../../../stores/tabs';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import { useProductionHistory } from '../history/use-production-history';
-import TaskFormDialog from '../tasks/TaskFormDialog.vue';
-import TaskWorkOrderDialog from '../tasks/TaskWorkOrderDialog.vue';
-import { lastTaskChange, publishTaskChange } from '../tasks/task-changes';
-import {
-  workOrderTaskSubject,
-  type ProductionTask,
-  type TaskAssignmentSubject,
-} from '../tasks/task-requests';
+import { lastTaskChange } from '../tasks/task-changes';
 import WorkOrderDetailDialog from './WorkOrderDetailDialog.vue';
 import WorkOrderFormDialog from './WorkOrderFormDialog.vue';
 import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
@@ -478,7 +444,6 @@ import {
   orderTaskProgress,
   orderTypeMeta,
   plannedOutputGapText,
-  workOrderAllowsTaskChanges,
 } from './work-order-presentation';
 import {
   readWorkOrder,
@@ -504,8 +469,6 @@ const scope: WorkOrderPageScope = {
 const canCreate = computed(() => auth.hasPermission(workOrderPermissions.create));
 const canUpdate = computed(() => auth.hasPermission(workOrderPermissions.update));
 const canTransition = computed(() => auth.hasPermission(workOrderPermissions.transition));
-const canCreateTask = computed(() => auth.hasPermission(taskPermissions.create));
-const canUpdateTask = computed(() => auth.hasPermission(taskPermissions.update));
 const canViewTask = computed(() => auth.hasPermission(taskPermissions.view));
 const actionColumnWidth = computed(
   () => 86 + (canUpdate.value ? 44 : 0) + (canTransition.value ? 94 : 0),
@@ -533,21 +496,11 @@ const detailFailed = ref(false);
 const outputFailed = ref(false);
 const outputTotal = ref<number>();
 const loadingEditId = ref<string>();
-const taskFormOrder = shallowRef<WorkOrderDetailDto>();
-const taskAssignment = shallowRef<{
-  order: WorkOrderDetailDto;
-  task?: TaskAssignmentSubject;
-  unlink?: boolean;
-}>();
-type TaskDialog = { submitting: boolean; dirty: boolean };
-const taskFormDialog = useTemplateRef<TaskDialog>('taskFormDialog');
-const taskAssignmentDialog = useTemplateRef<TaskDialog>('taskAssignmentDialog');
-const taskDialog = computed(() => taskFormDialog.value ?? taskAssignmentDialog.value);
 let detailRequest: AbortController | undefined;
 let editRequest: AbortController | undefined;
 let confirmingDiscard = false;
 let refreshAffectedOrderList = false;
-let refreshAffectedOrderDetail = false;
+let affectedOrderDetailId: string | undefined;
 
 const {
   draft,
@@ -573,13 +526,10 @@ const {
   confirmTransition,
 } = useWorkOrderTransitions(scope, applySavedOrder);
 
-const pendingWrite = computed(
-  () => submitting.value || Boolean(transition.value?.submitting || taskDialog.value?.submitting),
-);
+const pendingWrite = computed(() => submitting.value || Boolean(transition.value?.submitting));
 const pendingChange = computed(
   () =>
     hasUnsavedDraft.value ||
-    Boolean(taskDialog.value?.dirty) ||
     Boolean(transition.value?.reason.trim() || transition.value?.needsRefresh),
 );
 const unregisterCloseGuard = useTabsStore().registerCloseGuard('production-orders', () => {
@@ -690,67 +640,8 @@ function closeDetail(): void {
   }
 }
 
-function createTaskFromOrder(order: WorkOrderDetailDto): void {
-  if (canCreateTask.value && workOrderAllowsTaskChanges(order)) taskFormOrder.value = order;
-}
-
-function attachExistingTask(order: WorkOrderDetailDto): void {
-  if (canUpdateTask.value && workOrderAllowsTaskChanges(order)) taskAssignment.value = { order };
-}
-
-function setTaskAssignment(
-  order: WorkOrderDetailDto,
-  row: WorkOrderDetailDto['batches'][number],
-  unlink: boolean,
-): void {
-  if (!canUpdateTask.value || !workOrderAllowsTaskChanges(order) || row.status === 'cancelled')
-    return;
-  const task = workOrderTaskSubject(order, row);
-  if (task) taskAssignment.value = { order, task, unlink };
-}
-
-function moveTaskFromOrder(
-  order: WorkOrderDetailDto,
-  row: WorkOrderDetailDto['batches'][number],
-): void {
-  setTaskAssignment(order, row, false);
-}
-
-function unlinkTaskFromOrder(
-  order: WorkOrderDetailDto,
-  row: WorkOrderDetailDto['batches'][number],
-): void {
-  setTaskAssignment(order, row, true);
-}
-
 function openTask(id: string): void {
   if (canViewTask.value) void router.push({ name: 'production-tasks', query: { taskId: id } });
-}
-
-function onTaskSaved(task: ProductionTask, previousWorkOrderId?: string | null): void {
-  taskFormOrder.value = undefined;
-  taskAssignment.value = undefined;
-  refreshOrdersAfterTaskChange(task, previousWorkOrderId);
-  publishTaskChange({ task, previousWorkOrderId, origin: 'work-orders' });
-}
-
-function refreshOrdersAfterTaskChange(
-  task: ProductionTask,
-  previousWorkOrderId?: string | null,
-): void {
-  if (!task.workOrderId && !previousWorkOrderId) return;
-  const affectsDetail = Boolean(
-    detailId.value &&
-    (detailId.value === task.workOrderId || detailId.value === previousWorkOrderId),
-  );
-  if (affectsDetail) detailHistory.refresh();
-  if (!pageActive.value) {
-    refreshAffectedOrderList = true;
-    refreshAffectedOrderDetail ||= affectsDetail;
-    return;
-  }
-  void loadOrders();
-  if (affectsDetail) void refreshDetail();
 }
 
 async function openEdit(row: WorkOrderItemDto): Promise<void> {
@@ -841,31 +732,34 @@ function locateWorkOrder(): void {
     typeof id !== 'string' ||
     detailId.value === id ||
     draft.value ||
-    transition.value ||
-    taskFormOrder.value ||
-    taskAssignment.value
+    transition.value
   )
     return;
   if (/^[1-9][0-9]{0,19}$/u.test(id)) showOrderDetail(id);
 }
 
 watch(
-  [
-    () => route.name,
-    () => route.query.workOrderId,
-    pageActive,
-    draft,
-    transition,
-    taskFormOrder,
-    taskAssignment,
-  ],
+  [() => route.name, () => route.query.workOrderId, pageActive, draft, transition],
   locateWorkOrder,
   { immediate: true },
 );
-watch(lastTaskChange, (change) => {
-  if (change?.origin === 'tasks' && scope.isCurrent())
-    refreshOrdersAfterTaskChange(change.task, change.previousWorkOrderId);
-});
+watch(
+  lastTaskChange,
+  (change) => {
+    if (!change || !scope.isCurrent()) return;
+    const id = detailId.value;
+    const affectsDetail = id && (id === change.workOrderId || id === change.previousWorkOrderId);
+    if (!pageActive.value) {
+      refreshAffectedOrderList = true;
+      if (affectsDetail) affectedOrderDetailId = id;
+      return;
+    }
+    void loadOrders();
+    if (affectsDetail) refreshDetailAndHistory();
+  },
+  // 逐次记录受影响的工单，避免同一轮改挂只保留最后一次变更。
+  { flush: 'sync' },
+);
 
 watch(
   () => pendingWrite.value || pendingChange.value,
@@ -882,10 +776,8 @@ onActivated(() => {
     refreshAffectedOrderList = false;
     void loadOrders();
   }
-  if (refreshAffectedOrderDetail) {
-    refreshAffectedOrderDetail = false;
-    void refreshDetail();
-  }
+  if (affectedOrderDetailId && affectedOrderDetailId === detailId.value) refreshDetailAndHistory();
+  affectedOrderDetailId = undefined;
 });
 onDeactivated(() => {
   pageActive.value = false;

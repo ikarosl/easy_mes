@@ -2382,47 +2382,6 @@ export interface ProductionTaskWorkOrderOptionPageDto {
   items: ProductionTaskWorkOrderOptionDto[];
 }
 
-export interface ProductionTaskAssignmentCandidateDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-  taskNo: string;
-  status: ProductionTaskStatus;
-  /**
-   * @minimum 1
-   * @maximum 99999999
-   */
-  plannedQuantity: number;
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  unit: string;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  workOrderId: string | null;
-  /** @nullable */
-  workOrderNo: string | null;
-}
-
-export interface ProductionTaskAssignmentCandidatePageDto {
-  /** @minimum 0 */
-  total: number;
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize: number;
-  items: ProductionTaskAssignmentCandidateDto[];
-}
-
 export interface ProductionTaskStepDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
@@ -2634,11 +2593,17 @@ export interface CreateProductionTaskDto {
 
 export interface UpdateProductionTaskDto {
   /**
-   * 从工单建任务时可以沿用工单成品。
+   * 省略时保留原工单。传空值解除关联。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId?: string | null;
+  /**
+   * 省略时保留原成品。
    * @pattern ^[1-9][0-9]{0,19}$
    */
   productId?: string;
-  /** 从工单建任务时可以沿用工单类型。 */
+  /** 省略时保留原任务类型。 */
   taskType?: ProductionTaskType;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   ownerId?: string;
@@ -2697,40 +2662,6 @@ export interface FinishProductionTaskDto {
    */
   reason: string;
   mode: ProductionTaskFinishMode;
-}
-
-export interface AssignProductionTaskWorkOrderDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  /**
-   * @minLength 1
-   * @maxLength 5000
-   */
-  reason: string;
-  /**
-   * 传空值解除关联。
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  workOrderId: string | null;
-}
-
-export interface CorrectProductionTaskProductDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  /**
-   * @minLength 1
-   * @maxLength 5000
-   */
-  reason: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId: string;
 }
 
 export type ListIdentityUsersParams = {
@@ -3131,23 +3062,6 @@ export type ListProductionTaskWorkOrderOptionsParams = {
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
-};
-
-export type ListProductionTaskAssignmentCandidatesParams = {
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  workOrderId: string;
 };
 
 export type ListProductionTaskHistoryParams = {

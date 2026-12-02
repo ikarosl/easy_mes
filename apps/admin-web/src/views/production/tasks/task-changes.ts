@@ -1,14 +1,17 @@
 import { shallowRef } from 'vue';
-import type { ProductionTask } from './task-requests';
 
 interface TaskChange {
-  task: ProductionTask;
+  workOrderId: string | null;
   previousWorkOrderId?: string | null;
-  origin: 'tasks' | 'work-orders';
 }
 
 export const lastTaskChange = shallowRef<TaskChange>();
 
-export function publishTaskChange(change: TaskChange): void {
-  lastTaskChange.value = change;
+export function publishTaskChange(
+  workOrderId: string | null,
+  previousWorkOrderId?: string | null,
+): void {
+  if (workOrderId || previousWorkOrderId) {
+    lastTaskChange.value = { workOrderId, previousWorkOrderId };
+  }
 }

@@ -1,9 +1,6 @@
-import type { WorkOrderProductSnapshot } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
-import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
 import {
   getProductionTask,
-  listProductionTaskAssignmentCandidates,
   listProductionTaskWorkOrderOptions,
   listProductionTasks,
 } from '../../../api/generated/production-tasks';
@@ -18,38 +15,6 @@ export type ProductionTaskItem = Awaited<
 export type TaskWorkOrderOption = Awaited<
   ReturnType<typeof listProductionTaskWorkOrderOptions>
 >['data']['items'][number];
-export type TaskAssignmentCandidate = Awaited<
-  ReturnType<typeof listProductionTaskAssignmentCandidates>
->['data']['items'][number];
-export type TaskAssignmentSubject = WorkOrderProductSnapshot &
-  Pick<
-    ProductionTaskItem,
-    | 'id'
-    | 'taskNo'
-    | 'status'
-    | 'workOrderId'
-    | 'workOrderNo'
-    | 'workOrderStatus'
-    | 'plannedQuantity'
-    | 'version'
-  >;
-
-export function workOrderTaskSubject(
-  order: WorkOrderDetailDto,
-  task: WorkOrderDetailDto['batches'][number],
-): TaskAssignmentSubject | undefined {
-  if (!order.productId) return;
-  return {
-    ...task,
-    workOrderId: order.id,
-    workOrderNo: order.workOrderNo,
-    workOrderStatus: order.status,
-    productId: order.productId,
-    productCode: order.productCode ?? '',
-    productName: order.productName,
-    unit: order.unit,
-  };
-}
 
 export function requireProductionTask(task: ProductionTask, id?: string): ProductionTask {
   if (

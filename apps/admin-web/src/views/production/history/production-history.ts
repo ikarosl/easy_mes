@@ -79,7 +79,7 @@ const taskFields = {
   startedBy: nullable(id),
   completedAt: nullable(time),
   completedBy: nullable(id),
-  finishMode: nullable(named(taskFinishModeLabels), '结束方式'),
+  finishMode: nullable(named(taskFinishModeLabels)),
   finishReason: nullable(text),
 };
 
@@ -145,20 +145,35 @@ export function describeTaskChange(
     const schema = { taskNo: field(text, '任务号'), productId: field(id, '成品 ID') };
     return before === null && matches(after, schema) ? changes(title, schema, null, after) : null;
   }
-  const needsReason = [
+  const requiresReason = [
     'production-task.finish',
     'production-task.cancel',
     'production-task.reopen',
+  ].includes(action);
+  const allowsReason = [
     'production-task.assign-work-order',
     'production-task.correct-product',
   ].includes(action);
-  const schema = needsReason ? { ...taskResultFields, reason: field(text) } : taskResultFields;
+  const schema =
+    requiresReason ||
+    (allowsReason && after !== null && typeof after === 'object' && Object.hasOwn(after, 'reason'))
+      ? { ...taskResultFields, reason: field(text) }
+      : taskResultFields;
   if (!matches(after, schema)) return null;
   if (action === 'production-task.create') {
     return before === null ? changes(title, taskFields, null, after) : null;
   }
-  if (!matches(before, taskFields) || before.id !== after.id) return null;
+  if (
+    (!matches(before, taskResultFields) && !matches(before, taskFields)) ||
+    before.id !== after.id
+  )
+    return null;
   const result = changes(title, taskFields, before, after);
+  if (action === 'production-task.finish') {
+    const mode = lookup(taskFinishModeLabels, after.finishMode);
+    if (!mode) return null;
+    result.fields?.push({ label: '结束方式', after: mode });
+  }
   if (action === 'production-task.assign-work-order') {
     result.title =
       after.workOrderId === null

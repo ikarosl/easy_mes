@@ -1,4 +1,4 @@
-import { taskPermissions, workOrderPermissions } from '@mes/contracts/production';
+import { taskPermissions } from '@mes/contracts/production';
 import {
   applyDecorators,
   Body,
@@ -58,12 +58,8 @@ import type { TaskCommandContext } from '../../application/production-task.repos
 import { ProductionTaskService } from '../../application/production-task.service.js';
 import { taskErrorCodes } from '../../domain/production-task.js';
 import {
-  AssignProductionTaskWorkOrderDto,
-  CorrectProductionTaskProductDto,
   CreateProductionTaskDto,
   FinishProductionTaskDto,
-  ProductionTaskAssignmentCandidatePageDto,
-  ProductionTaskAssignmentCandidatesQueryDto,
   ProductionTaskDetailDto,
   ProductionTaskListQueryDto,
   ProductionTaskPageDto,
@@ -145,19 +141,6 @@ export class ProductionTaskController {
     return this.tasks.listWorkOrderOptions(query);
   }
 
-  @Get('assignment-candidates')
-  @RequirePermission([taskPermissions.view, workOrderPermissions.view])
-  @ApiOperation({
-    operationId: 'listProductionTaskAssignmentCandidates',
-    summary: '查询可关联至指定工单的任务',
-  })
-  @ApiOkResponse({ type: ProductionTaskAssignmentCandidatePageDto })
-  listAssignmentCandidates(
-    @Query() query: ProductionTaskAssignmentCandidatesQueryDto,
-  ): Promise<ProductionTaskAssignmentCandidatePageDto> {
-    return this.tasks.listAssignmentCandidates(query);
-  }
-
   @Get(':id')
   @RequirePermission(taskPermissions.view)
   @ApiOperation({ operationId: 'getProductionTask', summary: '查看生产任务详情' })
@@ -219,17 +202,25 @@ export class ProductionTaskController {
 
   @Patch(':id')
   @RequirePermission(taskPermissions.update)
-  @ApiOperation({ operationId: 'updateProductionTask', summary: '编辑生产任务' })
+  @ApiOperation({
+    operationId: 'updateProductionTask',
+    summary: '编辑生产任务',
+    description: '一次保存任务资料、所属工单和成品。变更后任务须与所属工单选用同一成品。',
+  })
   @ApiOkResponse({ type: ProductionTaskDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })
-  @ApiConflictResponse({ type: ApiErrorDto })
-  @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
+  @ApiIdempotentTaskRequest(false)
   update(
     @Param() { id }: WorkOrderIdParamDto,
     @Body() body: UpdateProductionTaskDto,
     @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
   ): Promise<ProductionTaskDetailDto> {
-    return this.tasks.update(id, body, actorId);
+    const context =
+      body.workOrderId !== undefined || request.headersDistinct['idempotency-key'] !== undefined
+        ? taskCommandContext(actorId, request)
+        : { actorId };
+    return this.tasks.update(id, body, context);
   }
 
   @Post(':id/actions/release')
@@ -321,50 +312,17 @@ export class ProductionTaskController {
       taskCommandContext(actorId, request),
     );
   }
-
-  @Post(':id/actions/assign-work-order')
-  @RequirePermission(taskPermissions.update)
-  @ApiOperation({ operationId: 'assignProductionTaskWorkOrder', summary: '更改或解除所属工单' })
-  @ApiProductionTaskAction()
-  assignWorkOrder(
-    @Param() { id }: WorkOrderIdParamDto,
-    @Body() { version, workOrderId, reason }: AssignProductionTaskWorkOrderDto,
-    @CurrentActorId() actorId: string,
-    @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
-    return this.tasks.runAction(
-      id,
-      version,
-      { type: 'assign-work-order', workOrderId, reason },
-      taskCommandContext(actorId, request),
-    );
-  }
-
-  @Post(':id/actions/correct-product')
-  @RequirePermission(taskPermissions.update)
-  @ApiOperation({ operationId: 'correctProductionTaskProduct', summary: '更正任务成品' })
-  @ApiProductionTaskAction()
-  correctProduct(
-    @Param() { id }: WorkOrderIdParamDto,
-    @Body() { version, productId, reason }: CorrectProductionTaskProductDto,
-    @CurrentActorId() actorId: string,
-    @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
-    return this.tasks.runAction(
-      id,
-      version,
-      { type: 'correct-product', productId, reason },
-      taskCommandContext(actorId, request),
-    );
-  }
 }
 
-function ApiIdempotentTaskRequest(): MethodDecorator {
+function ApiIdempotentTaskRequest(required = true): MethodDecorator {
+  const description = '同一账号使用相同标识和请求内容重试时，返回首次成功结果。至少保留 12 小时。';
   return applyDecorators(
     ApiHeader({
       name: 'Idempotency-Key',
-      required: true,
-      description: '同一账号使用相同标识和请求内容重试时，返回首次成功结果。至少保留 12 小时。',
+      required,
+      description: required
+        ? description
+        : `提交所属工单字段或更正已下达、已结束任务的成品时必填。${description}`,
       schema: { type: 'string', minLength: 1, maxLength: 150 },
     }),
     ApiConflictResponse({ type: ApiErrorDto }),

@@ -6,9 +6,9 @@ import { canShowRequestError, type WorkOrderPageScope } from '../work-orders/wor
 import { requireProductionTask, type ProductionTask } from './task-requests';
 
 interface Options {
-  headers?: Record<string, string>;
-  skipErrorHandling: true;
+  headers: Record<string, string>;
   onAuthenticatedSend: () => void;
+  skipErrorHandling: true;
 }
 
 type TaskMutation = (options: Options) => Promise<{ data: ProductionTask }>;
@@ -17,7 +17,7 @@ type FailureKind = 'conflict' | 'unconfirmed' | 'rejected' | 'blocked';
 interface Submission {
   send: TaskMutation;
   taskId?: string;
-  key?: string;
+  key: string;
   createdAt: number;
 }
 
@@ -44,12 +44,12 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
     current = undefined;
   }
 
-  async function submit(send: TaskMutation, idempotent: boolean, taskId?: string) {
+  async function submit(send: TaskMutation, taskId?: string) {
     if (submitting.value || !scope.isCurrent()) return;
     if (failure.value && failure.value.kind !== 'rejected') return;
     const submission = {
       send,
-      key: idempotent ? newKey() : undefined,
+      key: newKey(),
       taskId,
       createdAt: Date.now(),
     };
@@ -73,7 +73,7 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
     let sent = false;
     try {
       const { data } = await submission.send({
-        headers: submission.key ? { [IDEMPOTENCY_KEY_HEADER]: submission.key } : undefined,
+        headers: { [IDEMPOTENCY_KEY_HEADER]: submission.key },
         skipErrorHandling: true,
         onAuthenticatedSend: () => {
           sent = true;
@@ -98,12 +98,10 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
         failure.value = { kind: 'blocked', message: '暂时无法确认办理结果，请核对任务当前记录。' };
         retryable.value = false;
       } else if (retrying || (sent && (error.isIndeterminate || error.status === 408))) {
-        retryable.value = Boolean(submission.key);
+        retryable.value = true;
         failure.value = {
           kind: 'unconfirmed',
-          message: retryable.value
-            ? '办理结果待确认。可重试原请求，也可核对任务记录。'
-            : '保存结果待确认。请刷新任务并核对当前内容。',
+          message: '办理结果待确认。可重试原请求，也可核对任务记录。',
         };
         if (!retrying && scope.isActive())
           ElMessage.warning({ message: failure.value.message, grouping: true });

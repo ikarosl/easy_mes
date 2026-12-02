@@ -9,13 +9,7 @@ import {
   type TaskSopOverride,
   type WorkOrderType,
 } from '@mes/contracts/production';
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-  IntersectionType,
-  OmitType,
-  PartialType,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -38,7 +32,6 @@ import {
   WorkOrderIdParamDto,
   WorkOrderReasonDto,
   WorkOrderSearchQueryDto,
-  WorkOrderTaskSummaryDto,
   WorkOrderVersionDto,
   databaseId,
   dateTime,
@@ -49,7 +42,6 @@ import {
   workOrderTypeEnum,
 } from '../../../presentation/http/work-order.dto.js';
 import type {
-  TaskAssignmentCandidate,
   TaskDetail,
   TaskItem,
   TaskListFilter,
@@ -98,12 +90,6 @@ export class ProductionTaskListQueryDto extends ProductionTaskSearchQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(workOrderTypes)
   taskType?: WorkOrderType;
-}
-
-export class ProductionTaskAssignmentCandidatesQueryDto extends WorkOrderSearchQueryDto {
-  @ApiProperty(databaseId)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  workOrderId!: string;
 }
 
 export class CreateProductionTaskDto implements CreateTaskInput {
@@ -157,12 +143,20 @@ export class CreateProductionTaskDto implements CreateTaskInput {
 
 export class UpdateProductionTaskDto
   extends IntersectionType(
-    PartialType(OmitType(CreateProductionTaskDto, ['workOrderId'] as const), {
-      skipNullProperties: false,
-    }),
+    PartialType(CreateProductionTaskDto, { skipNullProperties: false }),
     WorkOrderVersionDto,
   )
-  implements UpdateTaskInput {}
+  implements UpdateTaskInput
+{
+  @ApiPropertyOptional({ ...nullableId, description: '省略时保留原工单。传空值解除关联。' })
+  declare workOrderId?: string | null;
+
+  @ApiPropertyOptional({ ...databaseId, description: '省略时保留原成品。' })
+  declare productId?: string;
+
+  @ApiPropertyOptional({ ...taskTypeEnum, description: '省略时保留原任务类型。' })
+  declare taskType?: WorkOrderType;
+}
 
 export class ProductionTaskSopOverrideDto implements TaskSopOverride {
   @ApiProperty(databaseId)
@@ -188,19 +182,6 @@ export class FinishProductionTaskDto extends WorkOrderReasonDto {
   @ApiProperty(taskFinishModeEnum)
   @IsIn(taskFinishModes)
   mode!: TaskFinishMode;
-}
-
-export class AssignProductionTaskWorkOrderDto extends WorkOrderReasonDto {
-  @ApiProperty({ ...nullableId, description: '传空值解除关联。' })
-  @ValidateIf((_object, value) => value !== null)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  workOrderId!: string | null;
-}
-
-export class CorrectProductionTaskProductDto extends WorkOrderReasonDto {
-  @ApiProperty(databaseId)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  productId!: string;
 }
 
 export class ProductionTaskStepParamDto extends WorkOrderIdParamDto {
@@ -389,28 +370,6 @@ export class ProductionTaskDetailDto extends ProductionTaskItemDto implements Ta
 export class ProductionTaskPageDto extends PageDto implements TaskPage<TaskItem> {
   @ApiProperty({ type: [ProductionTaskItemDto] })
   items!: ProductionTaskItemDto[];
-}
-
-export class ProductionTaskAssignmentCandidateDto
-  extends WorkOrderTaskSummaryDto
-  implements TaskAssignmentCandidate
-{
-  @ApiProperty()
-  unit!: string;
-
-  @ApiProperty(nullableId)
-  workOrderId!: string | null;
-
-  @ApiProperty(nullableString)
-  workOrderNo!: string | null;
-}
-
-export class ProductionTaskAssignmentCandidatePageDto
-  extends PageDto
-  implements TaskPage<TaskAssignmentCandidate>
-{
-  @ApiProperty({ type: [ProductionTaskAssignmentCandidateDto] })
-  items!: ProductionTaskAssignmentCandidateDto[];
 }
 
 export class ProductionTaskWorkOrderOptionDto

@@ -24,8 +24,8 @@ import {
   assertTaskWorkOrderProduct,
   createTaskPlan,
   requireOpenTaskWorkOrder,
-  requireTaskWorkOrder,
   taskErrorCodes,
+  taskPlanChanges,
   type CreateTaskInput,
   type TaskProductSnapshot,
   type TaskRecord,
@@ -35,7 +35,6 @@ import {
 } from '../domain/production-task.js';
 import {
   ProductionTaskRepository,
-  type TaskAssignmentCandidate,
   type TaskChange,
   type TaskCommandContext,
   type TaskDetail,
@@ -60,9 +59,7 @@ export class ProductionTaskService {
     private readonly attachmentReferences: AttachmentReferenceService,
   ) {}
 
-  async list(
-    query: Partial<Omit<TaskListFilter, 'assignmentCandidateFor'>>,
-  ): Promise<TaskPage<TaskItem>> {
+  async list(query: Partial<TaskListFilter>): Promise<TaskPage<TaskItem>> {
     const page = await this.repository.list({
       ...query,
       ...pagination(query),
@@ -71,31 +68,6 @@ export class ProductionTaskService {
     const users = await this.resolveUsers(page.items);
     const routes = await this.resolveDraftRouteCodes(page.items);
     return { ...page, items: page.items.map((task) => displayTask(task, users, routes)) };
-  }
-
-  async listAssignmentCandidates(
-    query: Partial<TaskPagination> & { workOrderId: string; keyword?: string },
-  ): Promise<TaskPage<TaskAssignmentCandidate>> {
-    const page = await this.repository.list({
-      ...pagination(query),
-      assignmentCandidateFor: query.workOrderId,
-      keyword: query.keyword?.trim() || undefined,
-    });
-    return {
-      ...page,
-      items: page.items.map(
-        ({ id, taskNo, plannedQuantity, unit, status, version, workOrderId, workOrderNo }) => ({
-          id,
-          taskNo,
-          plannedQuantity,
-          unit,
-          status,
-          version,
-          workOrderId,
-          workOrderNo,
-        }),
-      ),
-    };
   }
 
   listOwnerOptions(query: Partial<IdentityUserOptionFilter>): Promise<IdentityUserOptionPage> {
@@ -191,30 +163,86 @@ export class ProductionTaskService {
     });
   }
 
-  update(id: string, input: UpdateTaskInput, actorId: string): Promise<TaskDetail> {
-    return this.repository.change(
-      id,
-      input.version,
-      actorId,
-      null,
-      async (before, orders) => {
-        const order = currentOpenOrder(before, orders);
-        const productId = input.productId ?? before.productId;
-        const plan = createTaskPlan(input, before);
-        assertTaskCanBeEdited(before, plan, productId);
-        if (order) assertTaskWorkOrderProduct(productId, order);
-        await this.requireEnabledOwner(plan.ownerId);
-        const product =
-          productId === before.productId
-            ? taskProductSnapshot(before)
-            : await this.requireProduct(productId);
-        if (plan.routeId !== null && plan.routeId !== before.routeId) {
-          await this.routes.readEnabledForTask(plan.routeId);
-        }
-        return { type: 'update', plan, product };
-      },
-      (task) => this.displayDetail(task),
-    );
+  update(
+    id: string,
+    input: UpdateTaskInput,
+    context: TaskCommandContext | Pick<TaskCommandContext, 'actorId'>,
+  ): Promise<TaskDetail> {
+    const idempotent = 'key' in context;
+    const update = () =>
+      this.repository.change(
+        id,
+        input.version,
+        context.actorId,
+        input.workOrderId ?? null,
+        (before, orders) => this.prepareUpdate(before, orders, input, idempotent),
+        (task) => this.displayDetail(task),
+      );
+
+    return idempotent
+      ? this.repository.executeOnce(context, 'update', { ...input, id }, update)
+      : update();
+  }
+
+  private async prepareUpdate(
+    before: TaskRecord,
+    orders: ReadonlyMap<string, TaskWorkOrder>,
+    input: UpdateTaskInput,
+    idempotent: boolean,
+  ): Promise<TaskChange> {
+    const {
+      version: _version,
+      productId = before.productId,
+      workOrderId = before.workOrderId,
+      ...planInput
+    } = input;
+    const currentOrder = currentOpenOrder(before, orders);
+    const workOrderChanged = workOrderId !== before.workOrderId;
+    const productChanged = productId !== before.productId;
+    const plan = Object.values(planInput).some((value) => value !== undefined)
+      ? createTaskPlan(planInput, before)
+      : before;
+    const planChanges = taskPlanChanges(before, plan);
+    assertTaskCanBeEdited(before, planChanges, workOrderChanged || productChanged);
+
+    if (!idempotent && productChanged && before.status !== 'draft') {
+      throw new BusinessRuleError(
+        'invalid-input',
+        'VALIDATION_ERROR',
+        '更正已下达或已结束任务的成品时，请提供 Idempotency-Key。',
+      );
+    }
+    if (workOrderId !== null) {
+      const order =
+        currentOrder?.id === workOrderId
+          ? currentOrder
+          : requireOpenTaskWorkOrder(orders.get(workOrderId));
+      if (!workOrderChanged && productChanged) {
+        throw new BusinessRuleError(
+          'conflict',
+          taskErrorCodes.productMismatch,
+          '请先清除所属工单选择，再更正成品',
+        );
+      }
+      assertTaskWorkOrderProduct(productId, order);
+    }
+    if (planChanges.length > 0 || !idempotent || (!workOrderChanged && !productChanged)) {
+      await this.requireEnabledOwner(plan.ownerId);
+    }
+    const product = productChanged
+      ? await this.requireProduct(productId)
+      : taskProductSnapshot(before);
+    if (plan.routeId !== null && plan.routeId !== before.routeId) {
+      await this.routes.readEnabledForTask(plan.routeId);
+    }
+
+    if (planChanges.length === 0 && workOrderChanged && !productChanged) {
+      return { type: 'assign-work-order', workOrderId };
+    }
+    if (planChanges.length === 0 && productChanged && !workOrderChanged) {
+      return { type: 'correct-product', product };
+    }
+    return { type: 'update', plan, product, workOrderId };
   }
 
   runAction(
@@ -224,13 +252,12 @@ export class ProductionTaskService {
     context: TaskCommandContext,
   ): Promise<TaskDetail> {
     const action = normalizeAction(input);
-    const targetOrderId = action.type === 'assign-work-order' ? action.workOrderId : null;
     return this.repository.executeOnce(context, action.type, { id, version, ...action }, () =>
       this.repository.change(
         id,
         version,
         context.actorId,
-        targetOrderId,
+        null,
         (task, orders) => this.prepareAction(task, action, orders),
         async (task) => {
           if (action.type === 'release') await this.bindSops(task, context.actorId);
@@ -246,33 +273,8 @@ export class ProductionTaskService {
     orders: ReadonlyMap<string, TaskWorkOrder>,
   ): Promise<TaskChange> {
     assertTaskAction(task, action);
-    if (action.type !== 'correct-product') currentOpenOrder(task, orders);
+    currentOpenOrder(task, orders);
     switch (action.type) {
-      case 'assign-work-order': {
-        if (task.workOrderId === action.workOrderId) {
-          throw new BusinessRuleError(
-            'conflict',
-            taskErrorCodes.invalidState,
-            '所属工单未变化，请选择其他工单或解除关联',
-          );
-        }
-        if (action.workOrderId !== null) {
-          const target = requireOpenTaskWorkOrder(orders.get(action.workOrderId));
-          assertTaskWorkOrderProduct(task.productId, target);
-        }
-        return action;
-      }
-      case 'correct-product': {
-        if (task.workOrderId !== null) {
-          const order = requireTaskWorkOrder(orders.get(task.workOrderId));
-          assertTaskWorkOrderProduct(action.productId, order);
-        }
-        return {
-          type: action.type,
-          product: await this.requireProduct(action.productId),
-          reason: action.reason,
-        };
-      }
       case 'release':
         await this.requireEnabledOwner(task.ownerId);
         await this.requireProduct(task.productId);

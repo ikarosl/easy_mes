@@ -38,18 +38,11 @@
             >{{ primaryLabel(task) }}</el-button
           >
           <el-button
-            v-if="canUpdate && canEditTask(task)"
+            v-if="canUpdate && canOpenTaskEditor(task)"
             :disabled="loading || failed"
             @click="$emit('edit', task)"
             >编辑</el-button
           >
-          <el-button
-            v-if="canUpdate && task.status !== 'cancelled' && canChangeTaskWorkOrder(task)"
-            :disabled="loading || failed"
-            @click="$emit('assign', task)"
-          >
-            {{ task.workOrderId ? '变更所属工单' : '关联工单' }}
-          </el-button>
           <el-button
             v-if="task.status !== 'draft'"
             type="primary"
@@ -272,8 +265,7 @@ import { canPreviewFile } from '../../../utils/file-preview';
 import type { ProductionHistory } from '../history/use-production-history';
 import { formatOrderTime, formatQuantity } from '../work-orders/work-order-presentation';
 import {
-  canChangeTaskWorkOrder,
-  canEditTask,
+  canOpenTaskEditor,
   primaryTaskCommand,
   taskCommands,
   taskMaterialLabel,
@@ -298,7 +290,6 @@ const emit = defineEmits<{
   close: [];
   refresh: [];
   edit: [task: ProductionTask];
-  assign: [task: ProductionTask];
   command: [task: ProductionTask, command: TaskCommand];
   outputs: [task: ProductionTask];
   'open-work-order': [id: string];

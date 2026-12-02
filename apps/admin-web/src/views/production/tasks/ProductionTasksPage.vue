@@ -201,7 +201,7 @@
                 v-if="row.status !== 'draft'"
                 link
                 type="primary"
-                @click="outputTask = row"
+                @click="openOutput(row)"
                 >产出与入库</el-button
               >
               <el-button
@@ -227,19 +227,9 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item
-                      v-if="canUpdate && canEditTask(row)"
+                      v-if="canUpdate && canOpenTaskEditor(row)"
                       @click="openEditor(row)"
                       >编辑</el-dropdown-item
-                    >
-                    <el-dropdown-item
-                      v-if="canUpdate && canAssociate(row)"
-                      @click="openAssigner(row)"
-                      >{{ row.workOrderId ? '变更所属工单' : '关联工单' }}</el-dropdown-item
-                    >
-                    <el-dropdown-item
-                      v-if="canUpdate && ['pending', 'doing', 'completed'].includes(row.status)"
-                      @click="openCommand(row, 'correct-product')"
-                      >更正成品</el-dropdown-item
                     >
                     <el-dropdown-item
                       v-if="canTransition && row.status === 'pending'"
@@ -286,23 +276,13 @@
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
       @edit="openEditor"
-      @assign="openAssigner"
       @command="openCommand"
-      @outputs="outputTask = $event"
+      @outputs="openOutput"
       @open-work-order="openWorkOrder"
     />
     <TaskFormDialog
       v-if="mutation?.type === 'form'"
       ref="formDialog"
-      :visible="pageActive"
-      :task="mutation.task"
-      :scope="scope"
-      @close="closeMutation"
-      @saved="onTaskSaved"
-    />
-    <TaskWorkOrderDialog
-      v-if="mutation?.type === 'assign'"
-      ref="assignmentDialog"
       :visible="pageActive"
       :task="mutation.task"
       :scope="scope"
@@ -366,11 +346,10 @@ import TaskDetailDialog from './TaskDetailDialog.vue';
 import TaskFormDialog from './TaskFormDialog.vue';
 import TaskLifecycleDialog from './TaskLifecycleDialog.vue';
 import TaskOutputDialog from './TaskOutputDialog.vue';
-import TaskWorkOrderDialog from './TaskWorkOrderDialog.vue';
-import { lastTaskChange, publishTaskChange } from './task-changes';
+import { publishTaskChange } from './task-changes';
 import {
   canChangeTaskWorkOrder,
-  canEditTask,
+  canOpenTaskEditor,
   primaryTaskCommand,
   taskCommands,
   taskMaterialLabel,
@@ -431,16 +410,12 @@ let needsListRefresh = false;
 
 type Mutation =
   | { type: 'form'; task?: ProductionTask }
-  | { type: 'assign'; task: ProductionTask }
   | { type: 'command'; task: ProductionTask; command: TaskCommand };
 const mutation = shallowRef<Mutation>();
 type MutationDialog = { submitting: boolean; dirty: boolean };
 const formDialog = useTemplateRef<MutationDialog>('formDialog');
-const assignmentDialog = useTemplateRef<MutationDialog>('assignmentDialog');
 const commandDialog = useTemplateRef<MutationDialog>('commandDialog');
-const activeMutation = computed(
-  () => formDialog.value ?? assignmentDialog.value ?? commandDialog.value,
-);
+const activeMutation = computed(() => formDialog.value ?? commandDialog.value);
 const unregisterCloseGuard = useTabsStore().registerCloseGuard('production-tasks', () => {
   if (activeMutation.value?.submitting) return 'saving';
   return activeMutation.value?.dirty ? 'dirty' : 'clean';
@@ -450,9 +425,6 @@ function mainAction(task: ProductionTaskItem) {
   const command = primaryTaskCommand(task);
   return command ? taskCommands[command] : undefined;
 }
-function canAssociate(task: ProductionTaskItem): boolean {
-  return task.status !== 'cancelled' && canChangeTaskWorkOrder(task);
-}
 function canReopen(task: ProductionTaskItem): boolean {
   return task.status === 'completed' && canChangeTaskWorkOrder(task);
 }
@@ -461,7 +433,7 @@ function canCancel(task: ProductionTaskItem): boolean {
 }
 function hasMoreActions(task: ProductionTaskItem): boolean {
   return (
-    (canUpdate.value && task.status !== 'cancelled') ||
+    (canUpdate.value && canOpenTaskEditor(task)) ||
     (canTransition.value && (canCancel(task) || canReopen(task)))
   );
 }
@@ -512,12 +484,20 @@ function openWorkOrder(id: string): void {
     void router.push({ name: 'production-orders', query: { workOrderId: id } });
 }
 
+function openOutput(task: ProductionTaskItem): void {
+  if (mutation.value || outputTask.value) return;
+  actionReads.invalidate();
+  outputTask.value = task;
+}
+
 async function prepareMutation(
   row: ProductionTaskItem,
   create: (task: ProductionTask) => Mutation | undefined,
 ): Promise<void> {
-  if (mutation.value || !scope.isCurrent() || !pageActive.value) return;
-  const read = actionReads.begin(() => scope.isCurrent() && pageActive.value && !mutation.value);
+  if (mutation.value || outputTask.value || !scope.isCurrent() || !pageActive.value) return;
+  const read = actionReads.begin(
+    () => scope.isCurrent() && pageActive.value && !mutation.value && !outputTask.value,
+  );
   actionLoadingId.value = row.id;
   try {
     const task = await readProductionTask(row.id, read.signal);
@@ -525,7 +505,7 @@ async function prepareMutation(
     if (detailId.value === task.id) selectedTask.value = task;
     const next = create(task);
     if (!next) {
-      ElMessage.warning('任务状态已变化，请核对当前任务。');
+      ElMessage.warning('任务或所属工单的状态已变化，请核对详情。');
       void loadTasks();
       return;
     }
@@ -534,22 +514,18 @@ async function prepareMutation(
     if (read.isCurrent())
       showTaskReadError(cause, '任务未加载，请重新打开办理。', scope.isActive(), true);
   } finally {
-    if (actionLoadingId.value === row.id) actionLoadingId.value = undefined;
+    if (!read.signal.aborted) actionLoadingId.value = undefined;
   }
 }
 
 function openEditor(row: ProductionTaskItem): void {
-  if (canUpdate.value)
-    void prepareMutation(row, (task) => (canEditTask(task) ? { type: 'form', task } : undefined));
-}
-function openAssigner(row: ProductionTaskItem): void {
-  if (canUpdate.value)
-    void prepareMutation(row, (task) =>
-      canAssociate(task) ? { type: 'assign', task } : undefined,
-    );
+  if (!canUpdate.value) return;
+  void prepareMutation(row, (task) =>
+    canOpenTaskEditor(task) ? { type: 'form', task } : undefined,
+  );
 }
 function openCommand(row: ProductionTaskItem, command: TaskCommand): void {
-  if (command === 'correct-product' ? canUpdate.value : canTransition.value) {
+  if (canTransition.value) {
     void prepareMutation(row, (task) => ({ type: 'command', task, command }));
   }
 }
@@ -569,23 +545,13 @@ function onTaskSaved(task: ProductionTask, previousWorkOrderId?: string | null):
   }
   mutation.value = undefined;
   refreshListAfterChange();
-  publishTaskChange({ task, previousWorkOrderId, origin: 'tasks' });
+  publishTaskChange(task.workOrderId, previousWorkOrderId);
 }
 
 function refreshListAfterChange(): void {
   if (pageActive.value) void loadTasks();
   else needsListRefresh = true;
 }
-watch(lastTaskChange, (change) => {
-  if (change?.origin !== 'work-orders' || !scope.isCurrent()) return;
-  if (detailId.value === change.task.id) {
-    detailReads.invalidate();
-    selectedTask.value = change.task;
-    detailFailed.value = false;
-    detailHistory.refresh();
-  }
-  refreshListAfterChange();
-});
 
 function locateTask(): void {
   const id = route.query.taskId;

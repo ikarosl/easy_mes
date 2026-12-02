@@ -4,6 +4,7 @@
     :model-value="model"
     :aria-label="labels[mode].field"
     :placeholder="placeholder ?? labels[mode].placeholder"
+    :disabled="disabled"
     :empty-text="labels[mode].empty"
     :options="options"
     :loading="loading"
@@ -23,38 +24,30 @@
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import {
   listProductionTaskRouteOptions,
-  listProductionTaskAssignmentCandidates,
   listProductionTaskWorkOrderOptions,
 } from '../../../api/generated/production-tasks';
 import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
-import { taskStatusMeta } from './task-presentation';
-import {
-  showTaskReadError,
-  type TaskAssignmentCandidate,
-  type TaskWorkOrderOption,
-} from './task-requests';
+import { showTaskReadError, type TaskWorkOrderOption } from './task-requests';
 
 interface Candidate {
   id: string;
   label: string;
   order?: TaskWorkOrderOption;
-  task?: TaskAssignmentCandidate;
 }
 
 const props = defineProps<{
-  mode: 'route' | 'order' | 'task';
+  mode: 'route' | 'order';
   visible: boolean;
   scope: WorkOrderPageScope;
   placeholder?: string;
+  disabled?: boolean;
   originalLabel?: string;
   productId?: string | null;
-  workOrderId?: string;
 }>();
 const emit = defineEmits<{
   'order-selected': [order: TaskWorkOrderOption | undefined];
-  'task-selected': [task: TaskAssignmentCandidate | undefined];
 }>();
 const model = defineModel<string | null>({ required: true });
 const select = useTemplateRef<{ blur: () => void }>('select');
@@ -67,7 +60,6 @@ const labels = {
     empty: '暂无符合条件的启用路线',
   },
   order: { field: '所属工单', placeholder: '请选择开放工单', empty: '暂无符合条件的开放工单' },
-  task: { field: '生产任务', placeholder: '请选择同成品的任务', empty: '暂无可关联的任务' },
 };
 
 const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
@@ -75,7 +67,10 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
     async fetchPage(query, signal) {
       if (props.mode === 'route') {
         if (!routeOptions) {
-          const { data } = await listProductionTaskRouteOptions({ signal, skipErrorHandling: true });
+          const { data } = await listProductionTaskRouteOptions({
+            signal,
+            skipErrorHandling: true,
+          });
           if (signal.aborted) return { items: [], total: 0 };
           routeOptions = data.map((route) => ({
             id: route.id,
@@ -89,31 +84,16 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
         const offset = (query.page - 1) * query.pageSize;
         return { items: matches.slice(offset, offset + query.pageSize), total: matches.length };
       }
-      if (props.mode === 'order') {
-        const { data } = await listProductionTaskWorkOrderOptions(
-          { ...query, productId: props.productId ?? undefined },
-          { signal, skipErrorHandling: true },
-        );
-        return {
-          ...data,
-          items: data.items.map((order) => ({
-            id: order.id,
-            label: `${order.workOrderNo} / ${order.productCode} / ${order.productName}`,
-            order,
-          })),
-        };
-      }
-      if (!props.workOrderId) return { items: [], total: 0 };
-      const { data } = await listProductionTaskAssignmentCandidates(
-        { ...query, workOrderId: props.workOrderId },
+      const { data } = await listProductionTaskWorkOrderOptions(
+        { ...query, productId: props.productId ?? undefined },
         { signal, skipErrorHandling: true },
       );
       return {
         ...data,
-        items: data.items.map((task) => ({
-          id: task.id,
-          label: `${task.taskNo} / ${taskStatusMeta(task.status).label} / ${task.workOrderNo || '未关联工单'}`,
-          task,
+        items: data.items.map((order) => ({
+          id: order.id,
+          label: `${order.workOrderNo} / ${order.productCode ?? ''} / ${order.productName}`,
+          order,
         })),
       };
     },
@@ -133,7 +113,6 @@ function onSelect(id: string | null): void {
   selected.value = items.value.find((item) => item.id === id);
   model.value = selected.value?.id ?? null;
   if (props.mode === 'order') emit('order-selected', selected.value?.order);
-  if (props.mode === 'task') emit('task-selected', selected.value?.task);
 }
 
 function refreshOptions(): void {

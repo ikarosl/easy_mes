@@ -197,29 +197,9 @@
         class="detail-section"
         aria-label="关联任务"
       >
-        <div class="task-section-header">
-          <h3 class="dialog-section-title">
-            关联任务 <span class="section-count">{{ order.batches.length }} 张</span>
-          </h3>
-          <div
-            v-if="workOrderAllowsTaskChanges(order)"
-            class="task-section-actions"
-          >
-            <el-button
-              v-if="canCreateTask"
-              type="primary"
-              :disabled="loading || detailFailed"
-              @click="$emit('create-task', order)"
-              >新增任务草稿</el-button
-            >
-            <el-button
-              v-if="canUpdateTask"
-              :disabled="loading || detailFailed"
-              @click="$emit('choose-task', order)"
-              >关联已有任务</el-button
-            >
-          </div>
-        </div>
+        <h3 class="dialog-section-title">
+          关联任务 <span class="section-count">{{ order.batches.length }} 张</span>
+        </h3>
         <div
           v-if="order.batches.length"
           class="task-progress"
@@ -277,30 +257,6 @@
               formatQuantity(row.plannedQuantity, order.unit)
             }}</template>
           </el-table-column>
-          <el-table-column
-            v-if="canUpdateTask && workOrderAllowsTaskChanges(order)"
-            label="操作"
-            min-width="145"
-          >
-            <template #default="{ row }">
-              <template v-if="row.status !== 'cancelled'">
-                <el-button
-                  link
-                  type="primary"
-                  :disabled="loading || detailFailed"
-                  @click="$emit('move-task', order, row)"
-                  >改挂</el-button
-                >
-                <el-button
-                  link
-                  type="danger"
-                  :disabled="loading || detailFailed"
-                  @click="$emit('unlink-task', order, row)"
-                  >解除关联</el-button
-                >
-              </template>
-            </template>
-          </el-table-column>
         </el-table>
       </section>
       <template #aside>
@@ -341,7 +297,6 @@ import {
   orderTaskProgress,
   orderTypeMeta,
   plannedOutputGapText,
-  workOrderAllowsTaskChanges,
 } from './work-order-presentation';
 
 defineProps<{
@@ -352,18 +307,11 @@ defineProps<{
   detailFailed: boolean;
   outputFailed: boolean;
   outputTotal?: number;
-  canCreateTask: boolean;
-  canUpdateTask: boolean;
   canViewTask: boolean;
 }>();
-type OrderTask = WorkOrderDetailDto['batches'][number];
 defineEmits<{
   close: [];
   refresh: [];
-  'create-task': [order: WorkOrderDetailDto];
-  'choose-task': [order: WorkOrderDetailDto];
-  'move-task': [order: WorkOrderDetailDto, task: OrderTask];
-  'unlink-task': [order: WorkOrderDetailDto, task: OrderTask];
   'open-task': [id: string];
 }>();
 </script>
@@ -395,25 +343,11 @@ defineEmits<{
 .section-count {
   color: var(--el-text-color-regular);
 }
-.task-section-header,
-.task-section-actions,
 .task-progress {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-}
-.task-section-header {
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-.task-section-header .dialog-section-title {
-  margin: 0;
-}
-.task-section-actions :deep(.el-button + .el-button) {
-  margin-left: 0;
-}
-.task-progress {
   margin-bottom: 12px;
   color: var(--el-text-color-regular);
 }

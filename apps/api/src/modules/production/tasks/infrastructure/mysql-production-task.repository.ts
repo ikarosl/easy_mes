@@ -6,6 +6,7 @@ import { writeTransactionalAudit } from '../../../../common/audit/transactional-
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../../common/idempotency/mysql-idempotency.js';
 import { allocateBusinessNumber } from '../../../../common/numbering/mysql-business-number.js';
+import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import {
   ProductionTaskRepository,
   type TaskChange,
@@ -58,7 +59,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
 
   executeOnce(
     context: TaskCommandContext,
-    action: 'create' | TaskAction['type'],
+    action: 'create' | 'update' | TaskAction['type'],
     input: object,
     work: () => Promise<TaskDetail>,
   ): Promise<TaskDetail> {
@@ -127,11 +128,17 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       if (change.type === 'release') await writeTaskSteps(db, id, change.steps);
       const after = await readTaskDetail(db, id);
       const audit = taskAudit(after);
+      const originalOrder =
+        before.workOrderId === null ? undefined : orders.get(before.workOrderId);
       await writeTransactionalAudit(db, {
         actorId,
         action: `production-task.${change.type}`,
         targetId: id,
-        before,
+        before: {
+          ...before,
+          workOrderNo: originalOrder?.workOrderNo ?? null,
+          workOrderStatus: originalOrder ? displayWorkOrderStatus(originalOrder.status) : null,
+        },
         after: 'reason' in change ? { ...audit, reason: change.reason } : audit,
       });
       return render(after);
@@ -143,10 +150,11 @@ function changeSql(change: TaskChange, actorId: string): ChangeSql {
   switch (change.type) {
     case 'update':
       return {
-        assignments: `task_type = ?, owner_id = CAST(? AS UNSIGNED), planned_quantity = ?,
+        assignments: `work_order_id = CAST(? AS UNSIGNED),
+          task_type = ?, owner_id = CAST(? AS UNSIGNED), planned_quantity = ?,
           route_id = CAST(? AS UNSIGNED), plan_start_date = ?, plan_end_date = ?, remark = ?,
           ${productAssignments}`,
-        values: [...planValues(change.plan), ...productValues(change.product)],
+        values: [change.workOrderId, ...planValues(change.plan), ...productValues(change.product)],
       };
     case 'release':
       return {

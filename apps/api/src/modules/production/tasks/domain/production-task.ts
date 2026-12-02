@@ -47,7 +47,7 @@ export type CreateTaskInput = Partial<TaskPlan> &
     productId?: string;
   };
 
-export type UpdateTaskInput = Partial<TaskPlan> & { productId?: string; version: number };
+export type UpdateTaskInput = Partial<CreateTaskInput> & { version: number };
 
 export interface TaskRecord extends TaskDraft {
   id: string;
@@ -109,8 +109,6 @@ export type TaskWorkOrder = Pick<
   | 'status'
 >;
 
-const activeStatuses: readonly TaskStatus[] = ['draft', 'pending', 'doing'];
-const associationStatuses: readonly TaskStatus[] = [...activeStatuses, 'completed'];
 const taskActionStates: Record<
   TaskAction['type'],
   { allowed: readonly TaskStatus[]; message: string }
@@ -120,8 +118,6 @@ const taskActionStates: Record<
   finish: { allowed: ['pending', 'doing'], message: '只有已下达或执行中的任务可以结束' },
   cancel: { allowed: ['draft', 'pending'], message: '只有尚未开工的任务可以取消' },
   reopen: { allowed: ['completed'], message: '只有已结束的任务可以恢复执行' },
-  'assign-work-order': { allowed: associationStatuses, message: '已取消的任务不能更改所属工单' },
-  'correct-product': { allowed: associationStatuses, message: '已取消的任务不能更正成品' },
 };
 
 export function assertTaskAction(task: TaskRecord, action: TaskAction): void {
@@ -135,24 +131,36 @@ export function assertTaskAction(task: TaskRecord, action: TaskAction): void {
   }
 }
 
+const taskPlanFields = [
+  'taskType',
+  'ownerId',
+  'plannedQuantity',
+  'routeId',
+  'planStartDate',
+  'planEndDate',
+  'remark',
+] as const satisfies readonly (keyof TaskPlan)[];
+
+export function taskPlanChanges(before: TaskPlan, after: TaskPlan): (keyof TaskPlan)[] {
+  return taskPlanFields.filter((field) => before[field] !== after[field]);
+}
+
 export function assertTaskCanBeEdited(
-  before: TaskRecord,
-  after: TaskPlan,
-  productId: string,
+  task: TaskRecord,
+  planChanges: readonly (keyof TaskPlan)[],
+  changingOrderOrProduct: boolean,
 ): void {
-  if (!activeStatuses.includes(before.status)) {
-    throw taskStateConflict('已结束或已取消的生产任务不能编辑');
+  if (task.status === 'cancelled') {
+    throw taskStateConflict('已取消的生产任务不能编辑');
+  }
+  if (task.status === 'completed' && (planChanges.length > 0 || !changingOrderOrProduct)) {
+    throw taskStateConflict('已结束的任务只能更改所属工单或更正成品');
   }
   if (
-    before.status !== 'draft' &&
-    (after.taskType !== before.taskType ||
-      after.routeId !== before.routeId ||
-      after.planStartDate !== before.planStartDate ||
-      after.planEndDate !== before.planEndDate ||
-      after.remark !== before.remark ||
-      productId !== before.productId)
+    task.status !== 'draft' &&
+    planChanges.some((field) => field !== 'plannedQuantity' && field !== 'ownerId')
   ) {
-    throw taskStateConflict('任务下达后只能编辑计划数量和负责人，更正成品请使用更正成品操作');
+    throw taskStateConflict('任务下达后只能修改计划数量、负责人、所属工单和成品');
   }
 }
 
@@ -208,7 +216,7 @@ export function createTaskPlan(input: Partial<TaskPlan>, current?: TaskPlan): Ta
   };
 }
 
-export function requireTaskWorkOrder(order: TaskWorkOrder | undefined): TaskWorkOrder {
+export function requireOpenTaskWorkOrder(order: TaskWorkOrder | undefined): TaskWorkOrder {
   if (order === undefined) {
     throw new BusinessRuleError(
       'conflict',
@@ -216,11 +224,6 @@ export function requireTaskWorkOrder(order: TaskWorkOrder | undefined): TaskWork
       '找不到所属或所选工单，请刷新后核对工单状态',
     );
   }
-  return order;
-}
-
-export function requireOpenTaskWorkOrder(candidate: TaskWorkOrder | undefined): TaskWorkOrder {
-  const order = requireTaskWorkOrder(candidate);
   if (!openTaskWorkOrderStatuses.some((status) => order.status === status)) {
     throw new BusinessRuleError(
       'conflict',
