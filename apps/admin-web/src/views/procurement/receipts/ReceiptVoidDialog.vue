@@ -137,6 +137,7 @@ const request = useLatestReadRequest(() => (loading.value = false));
 const submission = useIdempotentSubmission<ReceiptCommandResultDto>(
   props.scope,
   (data) => data.id === targetId.value,
+  'transport',
 );
 const locked = computed(
   () => submission.submitting.value || submission.unconfirmed.value || !props.canVoid,

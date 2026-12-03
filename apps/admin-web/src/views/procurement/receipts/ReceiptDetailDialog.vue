@@ -110,6 +110,7 @@
               >
               <strong>本次到货 {{ selectedLine.receivedQuantity }} {{ selectedLine.unit }}</strong>
             </header>
+            <ReceiptInspectionSummary :line="selectedLine" />
             <SubmissionNotice
               class="notice"
               :message="submission.failure.value"
@@ -253,6 +254,7 @@ import RouteDialog from '../../../components/RouteDialog.vue';
 import SubmissionNotice from '../../../components/requests/SubmissionNotice.vue';
 import { useIdempotentSubmission } from '../../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import ReceiptInspectionSummary from '../../quality/components/ReceiptInspectionSummary.vue';
 import ReceiptVoidDialog from './ReceiptVoidDialog.vue';
 import type { ReceiptPageScope } from './receipt-page-scope';
 
@@ -290,6 +292,7 @@ const handlingRead = useLatestReadRequest(() => (handlingLoading.value = false))
 const submission = useIdempotentSubmission<ReceiptCommandResultDto>(
   props.scope,
   (data) => typeof data.id === 'string',
+  'transport',
 );
 const handlingLocked = computed(
   () =>

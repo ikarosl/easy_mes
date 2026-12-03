@@ -1,0 +1,1 @@
+DROP TABLE quality_incoming_inspection_report;

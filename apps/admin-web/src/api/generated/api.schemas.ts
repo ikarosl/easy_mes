@@ -1384,6 +1384,184 @@ export interface RecordReceiptHandlingDto {
   note: string;
 }
 
+export interface InspectionReceiptDto {
+  receiptId: string;
+  receiptNo: string;
+  purchaseNo: string;
+  supplierName: string;
+  receivedAt: string;
+  isVoided: boolean;
+  lineCount: number;
+}
+
+export interface InspectionReceiptsPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: InspectionReceiptDto[];
+}
+
+export type IncomingInspectionMethod =
+  (typeof IncomingInspectionMethod)[keyof typeof IncomingInspectionMethod];
+
+export const IncomingInspectionMethod = {
+  full: 'full',
+  sampling: 'sampling',
+} as const;
+
+export interface InspectionReportSummaryDto {
+  id: string;
+  reportNo: string;
+  receiptLineId: string;
+  /** @nullable */
+  previousRecordId: string | null;
+  inspectionMethod: IncomingInspectionMethod;
+  qualifiedQuantity: number;
+  unqualifiedQuantity: number;
+  inspectedQuantity: number;
+  inspectedAt: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface InspectionReceiptLineDto {
+  supplierName: string;
+  purchaseNo: string;
+  receiptNo: string;
+  materialName: string;
+  materialCode: string;
+  variantCode: string;
+  unit: string;
+  receiptId: string;
+  receiptLineId: string;
+  receivedAt: string;
+  receivedQuantity: number;
+  isVoided: boolean;
+  /** @nullable */
+  voidReason: string | null;
+  currentReport: InspectionReportSummaryDto | null;
+  reportCount: number;
+}
+
+export interface InspectionReportPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: InspectionReportSummaryDto[];
+  /** @nullable */
+  currentReportId: string | null;
+}
+
+export interface InspectionReportHeaderDto {
+  supplierName: string;
+  purchaseNo: string;
+  receiptNo: string;
+  materialName: string;
+  materialCode: string;
+  variantCode: string;
+  unit: string;
+}
+
+export interface InspectionTableColumnDto {
+  /** @pattern ^[A-Za-z][A-Za-z0-9_]{0,63}$ */
+  key: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  label: string;
+}
+
+export type InspectionTableDtoRowsItem = { [key: string]: string };
+
+export interface InspectionTableDto {
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  columns: InspectionTableColumnDto[];
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  rows: InspectionTableDtoRowsItem[];
+}
+
+export interface InspectionReportDto {
+  id: string;
+  reportNo: string;
+  receiptLineId: string;
+  /** @nullable */
+  previousRecordId: string | null;
+  inspectionMethod: IncomingInspectionMethod;
+  qualifiedQuantity: number;
+  unqualifiedQuantity: number;
+  inspectedQuantity: number;
+  inspectedAt: string;
+  createdBy: string;
+  createdAt: string;
+  header: InspectionReportHeaderDto;
+  /** @nullable */
+  expiresOn: string | null;
+  /** @nullable */
+  resultNote: string | null;
+  /** @nullable */
+  evidenceReference: string | null;
+  /** @nullable */
+  correctionReason: string | null;
+  inspectionDetails: InspectionTableDto;
+}
+
+export interface CreateIncomingInspectionReportDto {
+  inspectionMethod: IncomingInspectionMethod;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  qualifiedQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  unqualifiedQuantity: number;
+  inspectedAt: string;
+  /** @nullable */
+  expiresOn?: string | null;
+  /**
+   * @maxLength 4000
+   * @nullable
+   */
+  resultNote?: string | null;
+  /**
+   * @maxLength 4000
+   * @nullable
+   */
+  evidenceReference?: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  previousRecordId?: string | null;
+  /**
+   * @maxLength 4000
+   * @nullable
+   */
+  correctionReason?: string | null;
+  inspectionDetails: InspectionTableDto;
+}
+
 export type ProductStatus = (typeof ProductStatus)[keyof typeof ProductStatus];
 
 export const ProductStatus = {
@@ -4620,6 +4798,36 @@ export type ListReceiptPurchaseOrderOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+};
+
+export type ListInspectionReceiptsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** 筛选已作废或有效到货。省略时查询全部。 */
+  voided?: boolean;
+};
+
+export type ListIncomingInspectionReportsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };
 
 export type ListProductCategoriesParams = {

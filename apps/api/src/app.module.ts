@@ -8,12 +8,21 @@ import { AttachmentModule } from './modules/attachment/public.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { ProcurementModule } from './modules/procurement/procurement.module.js';
 import { ReceiptModule } from './modules/procurement/receipts/receipt.module.js';
+import { PurchaseInspectionModule } from './modules/procurement/inspection/purchase-inspection.module.js';
 import { ProductModule } from './modules/product/product.module.js';
 import { ProductionModule } from './modules/production/production.module.js';
 import { HealthController } from './presentation/http/health.controller.js';
 
 @Module({
-  imports: [IdentityModule, AttachmentModule, ProcurementModule, ReceiptModule, ProductModule, ProductionModule],
+  imports: [
+    IdentityModule,
+    AttachmentModule,
+    ProcurementModule,
+    ReceiptModule,
+    PurchaseInspectionModule,
+    ProductModule,
+    ProductionModule,
+  ],
   controllers: [HealthController],
   providers: [
     HealthCheckService,
