@@ -131,11 +131,8 @@
                   :order="details.get(row.id)!.order!"
                   :can-close="canClose && !editor?.reviewing"
                   :can-price="canPrice && !editor?.reviewing"
-                  :can-create="canCreate && !editor?.reviewing"
                   :anchor-prefix="`list-${row.id}`"
                   @action="(type, line) => openLineAction(row.id, type, line.id)"
-                  @origin="goToOrigin"
-                  @renew="(line) => openRenewal(row.id, line.id)"
                 />
               </template>
             </section>
@@ -298,11 +295,8 @@
           :focus-line-id="focusedLineId"
           :can-close="canClose && !editor?.reviewing"
           :can-price="canPrice && !editor?.reviewing"
-          :can-create="canCreate && !editor?.reviewing"
           anchor-prefix="detail"
           @action="(type, line) => invoke(detail!, { type, lineId: line.id })"
-          @origin="goToOrigin"
-          @renew="(line) => invoke(detail!, { type: 'renew', lineId: line.id })"
         />
       </template>
       <template #footer>
@@ -411,7 +405,7 @@ import type { PurchaseAction } from './purchase-order-form';
 
 defineOptions({ name: 'PurchaseOrdersPage' });
 
-type OpenIntent = { type: PurchaseAction | 'edit' | 'renew'; lineId?: string };
+type OpenIntent = { type: PurchaseAction | 'edit'; lineId?: string };
 interface ExpandedDetail {
   order?: PurchaseDetailDto;
   loading?: boolean;
@@ -599,9 +593,6 @@ async function loadExpanded(id: string): Promise<void> {
 function openLineAction(id: string, type: PurchaseAction, lineId: string): void {
   void openDetail(id, { type, lineId });
 }
-function openRenewal(id: string, lineId: string): void {
-  void openDetail(id, { type: 'renew', lineId });
-}
 function reloadDetail(): void {
   if (detailId.value) void openDetail(detailId.value, undefined, focusedLineId.value);
 }
@@ -642,9 +633,7 @@ function invoke(order: PurchaseDetailDto, { type, lineId }: OpenIntent): void {
   const line = lineId ? order.lines.find((entry) => entry.id === lineId) : undefined;
   if (type === 'edit' && order.status === 'draft') {
     editor.value?.open(order);
-  } else if (type === 'renew' && line?.status === 'closed') {
-    editor.value?.open(order, line);
-  } else if (type === 'edit' || type === 'renew' || !actions.value?.open(type, order, line)) {
+  } else if (type === 'edit' || !actions.value?.open(type, order, line)) {
     detailError.value =
       type === 'cancel' && !order.canCancel
         ? '当前采购单无法取消。请核对单据状态和到货记录。'
@@ -672,16 +661,6 @@ function scrollToLine(): void {
   const id = focusedLineId.value;
   if (id && active.value)
     document.getElementById(`detail-purchase-line-${id}`)?.scrollIntoView({ block: 'nearest' });
-}
-function goToOrigin(id: string, lineId: string): void {
-  if (route.query.purchaseOrderId === id && route.query.purchaseOrderLineId === lineId) {
-    void openDetail(id, undefined, lineId);
-    return;
-  }
-  void router.push({
-    name: routeName,
-    query: { purchaseOrderId: id, purchaseOrderLineId: lineId },
-  });
 }
 
 function locatedId(id: unknown): string | undefined {

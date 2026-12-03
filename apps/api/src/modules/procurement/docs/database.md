@@ -31,7 +31,7 @@
 
 ## 每种物料订多少，按什么价格计算？
 
-`procurement_order_line` 每行保存一个精确物料版本的采购约定。同单行号、同单物料版本各自唯一。按 `origin_order_line_id` 可反查按新条件另行订购的记录。采购依据及引用由写入事务核验，行状态和主单同步更新。
+`procurement_order_line` 每行保存一个精确物料版本的采购约定。同单行号、同单物料版本各自唯一。采购依据及引用由写入事务核验，行状态和主单同步更新。
 
 | 字段 | 类型 | 空值及默认 | 含义 |
 | --- | --- | --- | --- |
@@ -42,11 +42,12 @@
 | planned_quantity | INT UNSIGNED | 必填 | 计划量，下单后固定 |
 | gift_quantity | BIGINT UNSIGNED | 默认 0 | 已确认的累计免收费件数，含赠送和免费补发 |
 | pricing_status / pricing_note | VARCHAR(24) / TEXT | 默认 standard / 可空 | standard 按正常报价、pending 待核对、confirmed 已确认；文字记录计价依据 |
-| tax_exclusive_amount / tax_inclusive_amount | VARCHAR(100) | 各自可空 | 无税和含税单价的十进制报价原文 |
+| tax_exclusive_amount | VARCHAR(100) | 可空 | 无税单价，空值表示尚未报价 |
+| tax_inclusive_amount | VARCHAR(100) | 可空 | 当前业务未使用 |
 | tax_rate_percent | DECIMAL(7,4) | 默认 13 | 行税率百分数 |
-| total_amount / total_amount_source | VARCHAR(128) / VARCHAR(16) | 成对可空 | 计划含税总额精确到分；manual 手填，calculated 推算 |
+| total_amount / total_amount_source | VARCHAR(128) / VARCHAR(16) | 各自可空 | 当前业务未使用。计划含税总额按计划量、无税单价和税率推算 |
 | status | VARCHAR(24) | 默认 draft | draft 草稿、open 进行中、closed 已结束、cancelled 已取消 |
-| origin_order_line_id | BIGINT UNSIGNED | 可空 | 余量换单时选取的原采购行 |
+| origin_order_line_id | BIGINT UNSIGNED | 可空 | 当前业务未使用 |
 | version | INT UNSIGNED | 默认 1 | 本行计价和状态变更的并发校验版本 |
 
 采购行的免收费数由采购员确认，按整行累计计价。计划价款和按有效到货推算的货款分别展示。金额或计价更正的原因及变更前后值保存在[操作日志](../../../common/audit/docs/database.md)。

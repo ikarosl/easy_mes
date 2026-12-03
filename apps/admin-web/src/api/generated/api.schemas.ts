@@ -754,41 +754,6 @@ export interface PurchaseMaterialPageDto {
   items: PurchaseMaterialOptionDto[];
 }
 
-export interface PurchaseOriginOptionDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-  lineNo: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  orderId: string;
-  purchaseNo: string;
-  supplierName: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
-  materialCode: string;
-  /** @nullable */
-  materialName: string | null;
-  variantCode: string;
-  unit: string;
-  /**
-   * @minimum 1
-   * @maximum 99999999
-   */
-  plannedQuantity: number;
-}
-
-export interface PurchaseOriginPageDto {
-  /** @minimum 0 */
-  total: number;
-  /** @minimum 1 */
-  page: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize: number;
-  items: PurchaseOriginOptionDto[];
-}
-
 export type PurchaseLineDtoPricingStatus =
   (typeof PurchaseLineDtoPricingStatus)[keyof typeof PurchaseLineDtoPricingStatus];
 
@@ -796,18 +761,6 @@ export const PurchaseLineDtoPricingStatus = {
   standard: 'standard',
   pending: 'pending',
   confirmed: 'confirmed',
-} as const;
-
-/**
- * @nullable
- */
-export type PurchaseLineDtoTotalAmountSource =
-  | (typeof PurchaseLineDtoTotalAmountSource)[keyof typeof PurchaseLineDtoTotalAmountSource]
-  | null;
-
-export const PurchaseLineDtoTotalAmountSource = {
-  manual: 'manual',
-  calculated: 'calculated',
 } as const;
 
 export type PurchaseLineDtoStatus =
@@ -853,32 +806,16 @@ export interface PurchaseLineDto {
   /** @nullable */
   pricingNote: string | null;
   /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  originOrderLineId: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  originOrderId: string | null;
-  /** @nullable */
-  originPurchaseNo: string | null;
-  /**
    * @maxLength 100
    * @nullable
    */
   taxExclusiveAmount: string | null;
+  taxRatePercent: string;
   /**
-   * @maxLength 100
+   * 按计划量、无税单价和税率计算的含税总额。
    * @nullable
    */
-  taxInclusiveAmount: string | null;
-  taxRatePercent: string;
-  /** @nullable */
   totalAmount: string | null;
-  /** @nullable */
-  totalAmountSource: PurchaseLineDtoTotalAmountSource;
   status: PurchaseLineDtoStatus;
   /**
    * @minimum 1
@@ -928,25 +865,17 @@ export interface PurchaseDetailDto {
 
 export interface PurchaseDraftLineDto {
   /**
+   * 无税单价。金额更正时省略保留原值，留空清除。
    * @maxLength 100
    * @nullable
    */
   taxExclusiveAmount?: string | null;
   /**
-   * @maxLength 100
-   * @nullable
-   */
-  taxInclusiveAmount?: string | null;
-  /**
+   * 百分比。保存草稿时默认 13，金额更正时省略保留原值，留空恢复默认值。
    * @maxLength 100
    * @nullable
    */
   taxRatePercent?: string | null;
-  /**
-   * @maxLength 128
-   * @nullable
-   */
-  manualTotalAmount?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialVariantId: string;
   /**
@@ -954,11 +883,6 @@ export interface PurchaseDraftLineDto {
    * @maximum 99999999
    */
   plannedQuantity: number;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  originOrderLineId?: string | null;
 }
 
 export interface PurchaseDraftDto {
@@ -1024,25 +948,17 @@ export interface DocumentReasonDto {
 
 export interface CorrectPurchaseLineDto {
   /**
+   * 无税单价。金额更正时省略保留原值，留空清除。
    * @maxLength 100
    * @nullable
    */
   taxExclusiveAmount?: string | null;
   /**
-   * @maxLength 100
-   * @nullable
-   */
-  taxInclusiveAmount?: string | null;
-  /**
+   * 百分比。保存草稿时默认 13，金额更正时省略保留原值，留空恢复默认值。
    * @maxLength 100
    * @nullable
    */
   taxRatePercent?: string | null;
-  /**
-   * @maxLength 128
-   * @nullable
-   */
-  manualTotalAmount?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /**
@@ -4731,23 +4647,6 @@ export type ListPurchaseMaterialOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
-};
-
-export type ListPurchaseOrderOriginsParams = {
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId?: string;
 };
 
 export type ListPurchaseReceiptsParams = {

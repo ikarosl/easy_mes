@@ -35,7 +35,6 @@ import { hasPurchaseReceiptHistory } from './mysql-purchase-receipt-facts.js';
 import {
   getPurchaseOrder,
   listPurchaseOrders,
-  listPurchaseOrigins,
   listPurchaseSuppliers,
 } from './queries/mysql-purchase-order-queries.js';
 
@@ -51,7 +50,6 @@ export class MysqlPurchaseOrderRepository extends PurchaseOrderRepository {
   list = listPurchaseOrders;
   get = getPurchaseOrder;
   listSuppliers = listPurchaseSuppliers;
-  listOrigins = listPurchaseOrigins;
 
   listMaterials({ keyword, page, pageSize }: PurchasePageQuery) {
     return purchaseMaterialOptions(keyword ?? '', page, pageSize);
@@ -117,7 +115,7 @@ async function snapshot(db: PoolConnection, orderId: string) {
   return { order, lines };
 }
 
-async function prepareDraft(db: PoolConnection, draft: PurchaseDraftInput, orderId?: string) {
+async function prepareDraft(db: PoolConnection, draft: PurchaseDraftInput) {
   await requirePurchaseSupplier(db, draft.supplierId);
   const versions = new Set<string>();
   const lines = [];
@@ -125,28 +123,6 @@ async function prepareDraft(db: PoolConnection, draft: PurchaseDraftInput, order
     if (versions.has(line.materialVariantId)) invalidDocument('同一物料版本只能列一条采购行');
     versions.add(line.materialVariantId);
     const material = await requirePurchaseMaterial(line.materialVariantId);
-    if (line.originOrderLineId) {
-      const [[origin]] = await db.execute<
-        (RowDataPacket & Pick<PurchaseOrderLine, 'materialVariantId' | 'status' | 'orderId'>)[]
-      >(
-        `SELECT CAST(material_variant_id AS CHAR) AS materialVariantId, status,
-                CAST(purchase_order_id AS CHAR) AS orderId
-         FROM procurement_order_line WHERE id = CAST(? AS UNSIGNED) FOR SHARE`,
-        [line.originOrderLineId],
-      );
-      if (
-        !origin ||
-        origin.materialVariantId !== line.materialVariantId ||
-        origin.status !== 'closed' ||
-        origin.orderId === orderId
-      ) {
-        throw new BusinessRuleError(
-          'invalid-input',
-          'INVALID_PURCHASE_ORIGIN',
-          '余量换单需要选择其他采购单上同一物料版本的已结束行',
-        );
-      }
-    }
     lines.push({ ...line, material, amounts: normalizePurchaseAmounts(line) });
   }
   return lines;
@@ -164,9 +140,8 @@ async function insertDraftLines(
     await db.execute(
       `INSERT INTO procurement_order_line
        (purchase_order_id, line_no, material_variant_id, material_code_snapshot, variant_code_snapshot,
-        unit_snapshot, planned_quantity, origin_order_line_id, tax_exclusive_amount, tax_inclusive_amount,
-        tax_rate_percent, total_amount, total_amount_source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        unit_snapshot, planned_quantity, tax_exclusive_amount, tax_rate_percent)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         lineNo,
@@ -175,12 +150,8 @@ async function insertDraftLines(
         material.variantCode,
         material.unit,
         line.plannedQuantity,
-        line.originOrderLineId ?? null,
         amounts.taxExclusiveAmount,
-        amounts.taxInclusiveAmount,
         amounts.taxRatePercent,
-        amounts.totalAmount,
-        amounts.totalAmountSource,
       ],
     );
   }
@@ -215,7 +186,7 @@ async function executeOrderCommand(
   switch (command.type) {
     case 'update': {
       requirePurchaseState(order.status, ['draft']);
-      const draftLines = await prepareDraft(db, command.body, order.id);
+      const draftLines = await prepareDraft(db, command.body);
       const [saved] = await db.execute<ResultSetHeader>(
         `UPDATE procurement_order SET supplier_id = ?, remark = ?, version = version + 1
          WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
@@ -231,19 +202,9 @@ async function executeOrderCommand(
     }
     case 'place': {
       requirePurchaseState(order.status, ['draft']);
-      const placedLines = await prepareDraft(
-        db,
-        {
-          supplierId: order.supplierId,
-          lines: lines.map((line) => ({
-            ...line,
-            manualTotalAmount: line.totalAmountSource === 'manual' ? line.totalAmount : null,
-          })),
-        },
-        order.id,
-      );
-      for (const [index, { material }] of placedLines.entries()) {
-        const line = lines[index];
+      await requirePurchaseSupplier(db, order.supplierId);
+      for (const line of lines) {
+        const material = await requirePurchaseMaterial(line.materialVariantId);
         const [saved] = await db.execute<ResultSetHeader>(
           `UPDATE procurement_order_line SET material_code_snapshot = ?, variant_code_snapshot = ?,
              unit_snapshot = ?, status = 'open', version = version + 1
@@ -362,42 +323,21 @@ async function correctAmounts(
         correction.taxExclusiveAmount === undefined
           ? line.taxExclusiveAmount
           : correction.taxExclusiveAmount,
-      taxInclusiveAmount:
-        correction.taxInclusiveAmount === undefined
-          ? line.taxInclusiveAmount
-          : correction.taxInclusiveAmount,
       taxRatePercent:
         correction.taxRatePercent === undefined ? line.taxRatePercent : correction.taxRatePercent,
-      manualTotalAmount:
-        correction.manualTotalAmount === undefined
-          ? line.totalAmountSource === 'manual'
-            ? line.totalAmount
-            : null
-          : correction.manualTotalAmount,
     });
     if (
       amounts.taxExclusiveAmount === line.taxExclusiveAmount &&
-      amounts.taxInclusiveAmount === line.taxInclusiveAmount &&
-      Number(amounts.taxRatePercent) === Number(line.taxRatePercent) &&
-      amounts.totalAmount === line.totalAmount &&
-      amounts.totalAmountSource === line.totalAmountSource
+      Number(amounts.taxRatePercent) === Number(line.taxRatePercent)
     )
       continue;
     const [saved] = await db.execute<ResultSetHeader>(
-      `UPDATE procurement_order_line SET tax_exclusive_amount = ?, tax_inclusive_amount = ?, tax_rate_percent = ?,
-        total_amount = ?, total_amount_source = ?, version = version + 1 WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
-      [
-        amounts.taxExclusiveAmount,
-        amounts.taxInclusiveAmount,
-        amounts.taxRatePercent,
-        amounts.totalAmount,
-        amounts.totalAmountSource,
-        line.id,
-        line.version,
-      ],
+      `UPDATE procurement_order_line SET tax_exclusive_amount = ?, tax_rate_percent = ?, version = version + 1
+       WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
+      [amounts.taxExclusiveAmount, amounts.taxRatePercent, line.id, line.version],
     );
     requireVersion(saved.affectedRows, 1);
     changed += 1;
   }
-  if (changed === 0) invalidDocument('请至少更正一条采购行的报价、税率或手填总额');
+  if (changed === 0) invalidDocument('请至少更正一条采购行的无税单价或税率');
 }

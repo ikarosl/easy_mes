@@ -4,6 +4,7 @@ import {
   purchaseOrderStatuses,
   type PricingStatus,
 } from '@mes/contracts/procurement';
+import { PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT } from '@mes/utils/procurement-amount';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -33,7 +34,6 @@ import {
   type PurchaseOrderDetails,
   type PurchaseOrderStatus,
   type PurchaseOrderSummary,
-  type PurchaseOriginOption,
 } from '../../domain/purchase-order.js';
 import { SupplierQueryDto } from './supplier.dto.js';
 
@@ -66,37 +66,24 @@ export class PurchaseQueryDto extends SupplierQueryDto {
   supplierId?: string;
 }
 
-export class PurchaseOriginsQueryDto extends SupplierQueryDto {
-  @ApiPropertyOptional(databaseId)
-  @IsOptional()
-  @validateDatabaseId()
-  materialVariantId?: string;
-}
-
 export class PurchaseAmountsDto {
-  @ApiPropertyOptional(amountText)
+  @ApiPropertyOptional({
+    ...amountText,
+    description: '无税单价。金额更正时省略保留原值，留空清除。',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   taxExclusiveAmount?: string | null;
 
-  @ApiPropertyOptional(amountText)
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  taxInclusiveAmount?: string | null;
-
-  @ApiPropertyOptional({ ...amountText, default: '13' })
+  @ApiPropertyOptional({
+    ...amountText,
+    description: `百分比。保存草稿时默认 ${PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT}，金额更正时省略保留原值，留空恢复默认值。`,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   taxRatePercent?: string | null;
-
-  @ApiPropertyOptional({ ...nullableText, maxLength: 128 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(128)
-  manualTotalAmount?: string | null;
 }
 
 export class PurchaseDraftLineDto extends PurchaseAmountsDto {
@@ -109,11 +96,6 @@ export class PurchaseDraftLineDto extends PurchaseAmountsDto {
   @Min(1)
   @Max(purchaseQuantityMax)
   plannedQuantity!: number;
-
-  @ApiPropertyOptional({ ...databaseId, nullable: true })
-  @IsOptional()
-  @validateDatabaseId()
-  originOrderLineId?: string | null;
 }
 
 export class PurchaseDraftDto {
@@ -261,29 +243,14 @@ export class PurchaseLineDto extends DocumentResultDto implements PurchaseLineDe
   @ApiProperty(nullableText)
   pricingNote!: string | null;
 
-  @ApiProperty({ ...databaseId, nullable: true })
-  originOrderLineId!: string | null;
-
-  @ApiProperty({ ...databaseId, nullable: true })
-  originOrderId!: string | null;
-
-  @ApiProperty(nullableText)
-  originPurchaseNo!: string | null;
-
   @ApiProperty(amountText)
   taxExclusiveAmount!: string | null;
-
-  @ApiProperty(amountText)
-  taxInclusiveAmount!: string | null;
 
   @ApiProperty()
   taxRatePercent!: string;
 
-  @ApiProperty(nullableText)
+  @ApiProperty({ ...nullableText, description: '按计划量、无税单价和税率计算的含税总额。' })
   totalAmount!: string | null;
-
-  @ApiProperty({ type: String, enum: ['manual', 'calculated'], nullable: true })
-  totalAmountSource!: PurchaseLineDetails['totalAmountSource'];
 
   @ApiProperty({ enum: Object.keys(purchaseLineStatusLabels) })
   status!: PurchaseLineStatus;
@@ -361,41 +328,4 @@ export class PurchaseMaterialOptionDto {
 export class PurchaseMaterialPageDto extends PurchasePaginationDto {
   @ApiProperty({ type: [PurchaseMaterialOptionDto] })
   items!: PurchaseMaterialOptionDto[];
-}
-
-export class PurchaseOriginOptionDto extends DocumentResultDto implements PurchaseOriginOption {
-  @ApiProperty({ type: 'integer' })
-  lineNo!: number;
-
-  @ApiProperty(databaseId)
-  orderId!: string;
-
-  @ApiProperty()
-  purchaseNo!: string;
-
-  @ApiProperty()
-  supplierName!: string;
-
-  @ApiProperty(databaseId)
-  materialVariantId!: string;
-
-  @ApiProperty()
-  materialCode!: string;
-
-  @ApiProperty(nullableText)
-  materialName!: string | null;
-
-  @ApiProperty()
-  variantCode!: string;
-
-  @ApiProperty()
-  unit!: string;
-
-  @ApiProperty(quantityField)
-  plannedQuantity!: number;
-}
-
-export class PurchaseOriginPageDto extends PurchasePaginationDto {
-  @ApiProperty({ type: [PurchaseOriginOptionDto] })
-  items!: PurchaseOriginOptionDto[];
 }

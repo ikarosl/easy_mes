@@ -29,7 +29,6 @@ export type PurchaseAmountsInput = Omit<PurchaseLineAmountInput, 'plannedQuantit
 export interface PurchaseDraftLineInput extends PurchaseAmountsInput {
   materialVariantId: string;
   plannedQuantity: number;
-  originOrderLineId?: string | null;
 }
 
 export interface PurchaseDraftInput {
@@ -69,12 +68,9 @@ export interface PurchaseOrderLine {
   giftQuantity: string;
   pricingStatus: PricingStatus;
   pricingNote: string | null;
-  originOrderLineId: string | null;
   taxExclusiveAmount: string | null;
-  taxInclusiveAmount: string | null;
   taxRatePercent: string;
   totalAmount: string | null;
-  totalAmountSource: PurchaseLineAmountResult['totalAmountSource'];
   status: PurchaseLineStatus;
   version: number;
 }
@@ -86,28 +82,11 @@ export interface PurchaseBilling {
   billingStatus: (typeof purchaseBillingStatuses)[number];
 }
 
-export interface PurchaseLineDetails extends PurchaseOrderLine, PurchaseBilling {
-  originOrderId: string | null;
-  originPurchaseNo: string | null;
-}
+export type PurchaseLineDetails = PurchaseOrderLine & PurchaseBilling;
 
 export interface PurchaseOrderDetails extends PurchaseOrderSummary {
   canCancel: boolean;
   lines: PurchaseLineDetails[];
-}
-
-export interface PurchaseOriginOption {
-  id: string;
-  lineNo: number;
-  orderId: string;
-  purchaseNo: string;
-  supplierName: string;
-  materialVariantId: string;
-  materialCode: string;
-  materialName: string | null;
-  variantCode: string;
-  unit: string;
-  plannedQuantity: number;
 }
 
 export function purchaseOrderNotFound(): never {

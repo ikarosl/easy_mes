@@ -43,8 +43,6 @@ import {
   PurchaseDraftDto,
   PurchaseIdParamDto,
   PurchaseMaterialPageDto,
-  PurchaseOriginPageDto,
-  PurchaseOriginsQueryDto,
   PurchasePageDto,
   PurchasePriceDto,
   PurchaseQueryDto,
@@ -111,14 +109,6 @@ export class PurchaseOrderController {
   @ApiOkResponse({ type: PurchaseMaterialPageDto })
   listMaterials(@Query() query: SupplierQueryDto): Promise<PurchaseMaterialPageDto> {
     return this.service.listMaterials(query);
-  }
-
-  @Get('purchase-orders/origin-options')
-  @RequirePermission(purchaseOrderPermissions.view)
-  @ApiOperation({ operationId: 'listPurchaseOrderOrigins', summary: '查询余量换单的原采购行选项' })
-  @ApiOkResponse({ type: PurchaseOriginPageDto })
-  listOrigins(@Query() query: PurchaseOriginsQueryDto): Promise<PurchaseOriginPageDto> {
-    return this.service.listOrigins(query);
   }
 
   @Get('purchase-orders/:id')

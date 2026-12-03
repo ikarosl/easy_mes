@@ -20,7 +20,7 @@
           {{ target.line.unit }}</template
         >
       </p>
-      <p v-if="action === 'place'">正式下单后，供应商、物料版本、计划量和余量换单来源固定。</p>
+      <p v-if="action === 'place'">正式下单后，供应商、物料版本和计划量固定。</p>
       <p v-else-if="action === 'close'">本次结束 {{ openCount }} 条进行中的采购行。</p>
       <p v-else-if="action === 'cancel'">
         将取消整张采购单及 {{ target.order.lineCount }} 条采购行。取消为最终状态。
@@ -176,7 +176,7 @@
                   v-model="row.quote[field]"
                   :aria-label="label"
                   inputmode="decimal"
-                  :maxlength="field === 'manualTotalAmount' ? 128 : 100"
+                  maxlength="100"
                 />
               </template>
             </el-table-column>
@@ -188,13 +188,16 @@
               <template #default="{ row }">{{ row.totalAmount ?? '待定' }}</template>
             </el-table-column>
             <el-table-column
-              label="更正后计划总额"
-              min-width="120"
+              label="更正后含税总额"
+              min-width="148"
               align="right"
             >
-              <template #default="{ row }">{{
-                previewPlanTotal(row.plannedQuantity, row.quote)
-              }}</template>
+              <template #default="{ row }">
+                <PurchaseOrderAmountPreview
+                  :quantity="row.plannedQuantity"
+                  :quote="row.quote"
+                />
+              </template>
             </el-table-column>
           </el-table>
         </template>
@@ -239,6 +242,7 @@ import {
   purchaseOrderStatusLabels,
   type PricingStatus,
 } from '@mes/contracts/procurement';
+import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
 import { computed, ref, shallowRef } from 'vue';
 import type {
   CorrectPurchaseLineDto,
@@ -263,9 +267,8 @@ import {
   type SubmissionScope,
 } from '../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
+import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
-  calculateDraftQuote,
-  previewPlanTotal,
   purchaseQuote,
   purchaseQuoteFields,
   type PurchaseAction,
@@ -390,14 +393,15 @@ function correctionLines(): CorrectPurchaseLineDto[] {
     const original = purchaseQuote(entry);
     if (JSON.stringify(original) === JSON.stringify(entry.quote)) continue;
     try {
-      const amounts = calculateDraftQuote(entry.plannedQuantity, entry.quote);
+      const amounts = calculatePurchaseLineAmount({
+        plannedQuantity: entry.plannedQuantity,
+        ...entry.quote,
+      });
       lines.push({
         id: entry.id,
         version: entry.version,
         taxExclusiveAmount: amounts.taxExclusiveAmount,
-        taxInclusiveAmount: amounts.taxInclusiveAmount,
         taxRatePercent: amounts.taxRatePercent,
-        manualTotalAmount: amounts.manualTotalAmount,
       });
     } catch (cause) {
       if (cause instanceof RangeError) throw new Error(`第 ${entry.lineNo} 行${cause.message}。`);

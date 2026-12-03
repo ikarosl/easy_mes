@@ -3,7 +3,6 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { purchaseMaterialNames } from '../../../product/public.js';
 import type {
   PurchaseListQuery,
-  PurchaseOriginQuery,
   PurchasePage,
   PurchasePageQuery,
   PurchaseSupplierOption,
@@ -12,16 +11,16 @@ import {
   mayCancelPurchase,
   purchaseBilling,
   purchaseOrderNotFound,
-  type PurchaseLineDetails,
   type PurchaseOrderDetails,
   type PurchaseOrderSummary,
-  type PurchaseOriginOption,
 } from '../../domain/purchase-order.js';
 import {
+  mapPurchaseLine,
   mapPurchaseOrder,
   purchaseLineColumns,
   purchaseOrderColumns,
   purchaseOrderFrom,
+  type PurchaseLineRow,
 } from '../mysql-purchase-order-locks.js';
 import {
   hasPurchaseReceiptHistory,
@@ -93,11 +92,6 @@ export function listPurchaseSuppliers(
   );
 }
 
-type PurchaseDetailLineRow = Omit<
-  PurchaseLineDetails,
-  'receivedQuantity' | 'billableQuantity' | 'billableAmount' | 'billingStatus'
->;
-
 export function getPurchaseOrder(id: string): Promise<PurchaseOrderDetails> {
   return withTransaction(async (db) => {
     const [[row]] = await db.execute<(RowDataPacket & PurchaseOrderSummary)[]>(
@@ -105,12 +99,8 @@ export function getPurchaseOrder(id: string): Promise<PurchaseOrderDetails> {
       [id],
     );
     const order = mapPurchaseOrder(row ?? purchaseOrderNotFound());
-    const [lines] = await db.execute<(RowDataPacket & PurchaseDetailLineRow)[]>(
-      `SELECT ${purchaseLineColumns}, CAST(origin.purchase_order_id AS CHAR) AS originOrderId,
-          original.purchase_no AS originPurchaseNo
-       FROM procurement_order_line l
-       LEFT JOIN procurement_order_line origin ON origin.id = l.origin_order_line_id
-       LEFT JOIN procurement_order original ON original.id = origin.purchase_order_id
+    const [lines] = await db.execute<(RowDataPacket & PurchaseLineRow)[]>(
+      `SELECT ${purchaseLineColumns} FROM procurement_order_line l
        WHERE l.purchase_order_id = CAST(? AS UNSIGNED) ORDER BY l.line_no, l.id`,
       [id],
     );
@@ -120,48 +110,14 @@ export function getPurchaseOrder(id: string): Promise<PurchaseOrderDetails> {
     return {
       ...order,
       canCancel,
-      lines: lines.map((line) => ({
-        ...line,
-        materialName: names.get(line.materialVariantId) ?? null,
-        ...purchaseBilling(line, received.get(line.id) ?? '0'),
-      })),
+      lines: lines.map((row) => {
+        const line = mapPurchaseLine(row);
+        return {
+          ...line,
+          materialName: names.get(line.materialVariantId) ?? null,
+          ...purchaseBilling(line, received.get(line.id) ?? '0'),
+        };
+      }),
     };
   });
-}
-
-export async function listPurchaseOrigins(
-  query: PurchaseOriginQuery,
-): Promise<PurchasePage<PurchaseOriginOption>> {
-  const conditions = ["l.status = 'closed'"];
-  const parameters: string[] = [];
-  if (query.materialVariantId) {
-    conditions.push('l.material_variant_id = CAST(? AS UNSIGNED)');
-    parameters.push(query.materialVariantId);
-  }
-  if (query.keyword) {
-    conditions.push(`(o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!'
-      OR l.variant_code_snapshot LIKE ? ESCAPE '!')`);
-    const keyword = contains(query.keyword);
-    parameters.push(keyword, keyword, keyword);
-  }
-  const result = await selectPage<PurchaseOriginOption>(
-    query,
-    `CAST(l.id AS CHAR) AS id, l.line_no AS lineNo, CAST(o.id AS CHAR) AS orderId,
-    o.purchase_no AS purchaseNo, s.supplier_name AS supplierName,
-    CAST(l.material_variant_id AS CHAR) AS materialVariantId, l.material_code_snapshot AS materialCode,
-    NULL AS materialName, l.variant_code_snapshot AS variantCode, l.unit_snapshot AS unit,
-    l.planned_quantity AS plannedQuantity`,
-    `${purchaseOrderFrom} JOIN procurement_order_line l ON l.purchase_order_id = o.id
-     WHERE ${conditions.join(' AND ')}`,
-    'o.created_at DESC, o.id DESC, l.line_no, l.id',
-    parameters,
-  );
-  const names = await purchaseMaterialNames(result.items.map((line) => line.materialVariantId));
-  return {
-    ...result,
-    items: result.items.map((line) => ({
-      ...line,
-      materialName: names.get(line.materialVariantId) ?? null,
-    })),
-  };
 }

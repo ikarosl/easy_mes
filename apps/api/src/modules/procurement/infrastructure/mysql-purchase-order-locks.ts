@@ -3,6 +3,7 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
+  normalizePurchaseAmounts,
   purchaseLineNotFound,
   purchaseOrderNotFound,
   requirePurchaseLineState,
@@ -11,6 +12,7 @@ import {
 } from '../domain/purchase-order.js';
 
 export type PurchaseConnection = Pick<PoolConnection, 'execute'>;
+export type PurchaseLineRow = Omit<PurchaseOrderLine, 'totalAmount'>;
 
 export const purchaseOrderFrom =
   'FROM procurement_order o JOIN procurement_supplier s ON s.id = o.supplier_id';
@@ -24,10 +26,12 @@ export const purchaseLineColumns = `CAST(l.id AS CHAR) AS id, CAST(l.purchase_or
   l.material_code_snapshot AS materialCode, NULL AS materialName, l.variant_code_snapshot AS variantCode,
   l.unit_snapshot AS unit, l.planned_quantity AS plannedQuantity, CAST(l.gift_quantity AS CHAR) AS giftQuantity,
   l.pricing_status AS pricingStatus, l.pricing_note AS pricingNote,
-  CAST(l.origin_order_line_id AS CHAR) AS originOrderLineId,
-  l.tax_exclusive_amount AS taxExclusiveAmount, l.tax_inclusive_amount AS taxInclusiveAmount,
-  CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent, l.total_amount AS totalAmount,
-  l.total_amount_source AS totalAmountSource, l.status, l.version`;
+  l.tax_exclusive_amount AS taxExclusiveAmount, CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent,
+  l.status, l.version`;
+
+export function mapPurchaseLine(row: PurchaseLineRow): PurchaseOrderLine {
+  return { ...row, totalAmount: normalizePurchaseAmounts(row).totalAmount };
+}
 
 export function mapPurchaseOrder(row: PurchaseOrderSummary): PurchaseOrderSummary {
   return {
@@ -76,12 +80,12 @@ export async function lockPurchaseOrderLines(
   db: PurchaseConnection,
   orderId: string,
 ): Promise<PurchaseOrderLine[]> {
-  const [lines] = await db.execute<(RowDataPacket & PurchaseOrderLine)[]>(
+  const [lines] = await db.execute<(RowDataPacket & PurchaseLineRow)[]>(
     `SELECT ${purchaseLineColumns} FROM procurement_order_line l
      WHERE l.purchase_order_id = CAST(? AS UNSIGNED) ORDER BY l.line_no, l.id FOR UPDATE`,
     [orderId],
   );
-  return lines;
+  return lines.map(mapPurchaseLine);
 }
 
 /** 免费补发已核对主单和采购行后，在同一事务内挂起这些行的计价。 */

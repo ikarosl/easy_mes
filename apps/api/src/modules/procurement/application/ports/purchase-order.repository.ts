@@ -5,7 +5,6 @@ import type {
   PurchaseOrderDetails,
   PurchaseOrderStatus,
   PurchaseOrderSummary,
-  PurchaseOriginOption,
 } from '../../domain/purchase-order.js';
 
 export interface PurchasePageQuery {
@@ -17,10 +16,6 @@ export interface PurchasePageQuery {
 export interface PurchaseListQuery extends PurchasePageQuery {
   status?: PurchaseOrderStatus;
   supplierId?: string;
-}
-
-export interface PurchaseOriginQuery extends PurchasePageQuery {
-  materialVariantId?: string;
 }
 
 export interface PurchasePage<T> {
@@ -80,7 +75,6 @@ export abstract class PurchaseOrderRepository {
   abstract get(id: string): Promise<PurchaseOrderDetails>;
   abstract listSuppliers(query: PurchasePageQuery): Promise<PurchasePage<PurchaseSupplierOption>>;
   abstract listMaterials(query: PurchasePageQuery): Promise<PurchasePage<PurchaseMaterialOption>>;
-  abstract listOrigins(query: PurchaseOriginQuery): Promise<PurchasePage<PurchaseOriginOption>>;
   abstract execute(
     command: PurchaseOrderCommand,
     context: PurchaseCommandContext,

@@ -4,7 +4,6 @@ import {
   type PurchaseListQuery,
   type PurchaseOrderCommand,
   PurchaseOrderRepository,
-  type PurchaseOriginQuery,
   type PurchasePageQuery,
 } from './ports/purchase-order.repository.js';
 
@@ -31,13 +30,6 @@ export class PurchaseOrderService {
 
   listMaterials(query: Partial<PurchasePageQuery>) {
     return this.repository.listMaterials(pageQuery(query));
-  }
-
-  listOrigins(query: Partial<PurchaseOriginQuery>) {
-    return this.repository.listOrigins({
-      ...pageQuery(query),
-      materialVariantId: query.materialVariantId,
-    });
   }
 
   execute(command: PurchaseOrderCommand, context: PurchaseCommandContext) {

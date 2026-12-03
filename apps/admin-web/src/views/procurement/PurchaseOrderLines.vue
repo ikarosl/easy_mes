@@ -29,7 +29,7 @@
       align="right"
     >
       <template #default="{ row }">
-        <div>{{ row.taxExclusiveAmount ?? '—' }} / {{ row.taxInclusiveAmount ?? '—' }}</div>
+        <div>{{ row.taxExclusiveAmount ?? '—' }} / {{ taxInclusiveUnitAmount(row) }}</div>
         <div class="muted">税率 {{ Number(row.taxRatePercent) }}%</div>
       </template>
     </el-table-column>
@@ -38,15 +38,7 @@
       min-width="112"
       align="right"
     >
-      <template #default="{ row }">
-        <div>{{ row.totalAmount ?? '待定' }}</div>
-        <div
-          v-if="row.totalAmountSource"
-          class="muted"
-        >
-          {{ row.totalAmountSource === 'manual' ? '手填' : '计算' }}
-        </div>
-      </template>
+      <template #default="{ row }">{{ row.totalAmount ?? '待定' }}</template>
     </el-table-column>
     <el-table-column
       label="累计到货 / 免收费"
@@ -91,22 +83,6 @@
       </template>
     </el-table-column>
     <el-table-column
-      label="余量换单来源"
-      min-width="130"
-    >
-      <template #default="{ row }">
-        <el-button
-          v-if="row.originOrderId && row.originOrderLineId"
-          link
-          type="primary"
-          @click="emit('origin', row.originOrderId, row.originOrderLineId)"
-        >
-          {{ row.originPurchaseNo }}
-        </el-button>
-        <span v-else>—</span>
-      </template>
-    </el-table-column>
-    <el-table-column
       label="状态"
       width="95"
     >
@@ -115,7 +91,7 @@
       >
     </el-table-column>
     <el-table-column
-      v-if="canClose || canPrice || canCreate"
+      v-if="canClose || canPrice"
       label="行操作"
       min-width="148"
     >
@@ -138,14 +114,6 @@
             恢复
           </el-button>
           <el-button
-            v-if="canCreate && row.status === 'closed'"
-            type="primary"
-            link
-            @click="emit('renew', row)"
-          >
-            余量换单
-          </el-button>
-          <el-button
             v-if="canPrice && (row.status === 'open' || row.status === 'closed')"
             type="primary"
             link
@@ -161,6 +129,7 @@
 
 <script setup lang="ts">
 import { purchaseLineStatusLabels, receiptPermissions } from '@mes/contracts/procurement';
+import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { PurchaseDetailDto, PurchaseLineDto } from '../../api/generated/api.schemas';
@@ -170,21 +139,22 @@ const props = defineProps<{
   order: PurchaseDetailDto;
   canClose: boolean;
   canPrice: boolean;
-  canCreate: boolean;
   focusLineId?: string;
   anchorPrefix: string;
 }>();
 
 const emit = defineEmits<{
   action: [action: 'close-line' | 'reopen-line' | 'update-pricing', line: PurchaseLineDto];
-  origin: [orderId: string, lineId: string];
-  renew: [line: PurchaseLineDto];
 }>();
 const auth = useAuthStore();
 const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
 
 function statusLabel(row: PurchaseLineDto): string {
   return purchaseLineStatusLabels[row.status];
+}
+
+function taxInclusiveUnitAmount(row: PurchaseLineDto): string {
+  return calculatePurchaseLineAmount(row).effectiveTaxInclusiveAmount ?? '—';
 }
 
 function rowClass({ row }: { row: PurchaseLineDto }): string {

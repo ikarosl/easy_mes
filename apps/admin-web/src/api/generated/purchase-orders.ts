@@ -11,13 +11,11 @@ import type {
   DocumentVersionDto,
   EditPurchaseDraftDto,
   ListPurchaseMaterialOptionsParams,
-  ListPurchaseOrderOriginsParams,
   ListPurchaseOrdersParams,
   ListPurchaseSupplierOptionsParams,
   PurchaseDetailDto,
   PurchaseDraftDto,
   PurchaseMaterialPageDto,
-  PurchaseOriginPageDto,
   PurchasePageDto,
   PurchasePriceDto,
   PurchaseSupplierPageDto,
@@ -77,18 +75,6 @@ export const listPurchaseMaterialOptions = (
 ) => {
   return apiRequest<PurchaseMaterialPageDto>(
     { url: `/api/procurement/purchase-orders/material-options`, method: 'GET', params },
-    options,
-  );
-};
-/**
- * @summary 查询余量换单的原采购行选项
- */
-export const listPurchaseOrderOrigins = (
-  params?: ListPurchaseOrderOriginsParams,
-  options?: SecondParameter<typeof apiRequest<PurchaseOriginPageDto>>,
-) => {
-  return apiRequest<PurchaseOriginPageDto>(
-    { url: `/api/procurement/purchase-orders/origin-options`, method: 'GET', params },
     options,
   );
 };
@@ -262,9 +248,6 @@ export type ListPurchaseSupplierOptionsResult = NonNullable<
 >;
 export type ListPurchaseMaterialOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseMaterialOptions>>
->;
-export type ListPurchaseOrderOriginsResult = NonNullable<
-  Awaited<ReturnType<typeof listPurchaseOrderOrigins>>
 >;
 export type GetPurchaseOrderResult = NonNullable<Awaited<ReturnType<typeof getPurchaseOrder>>>;
 export type UpdatePurchaseOrderResult = NonNullable<

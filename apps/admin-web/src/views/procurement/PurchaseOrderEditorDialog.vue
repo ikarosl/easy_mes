@@ -79,11 +79,6 @@
             width="90"
           />
           <el-table-column
-            prop="taxInclusiveAmount"
-            label="含税单价"
-            width="90"
-          />
-          <el-table-column
             prop="taxRatePercent"
             label="税率 %"
             width="90"
@@ -92,11 +87,6 @@
             prop="totalAmount"
             label="计划总额"
             width="95"
-          />
-          <el-table-column
-            prop="originPurchaseNo"
-            label="余量换单来源"
-            min-width="110"
           />
         </el-table>
         <el-button
@@ -145,7 +135,7 @@
           >
         </div>
         <p class="form-hint">
-          同一物料版本只列一行。计划含税总额优先采用手填总额；按单价计算时先用含税单价。
+          同一物料版本只列一行。计划含税总额按计划量 × 无税单价 ×（1 + 税率）推算。
         </p>
         <el-table
           :data="editing.lines"
@@ -159,10 +149,9 @@
           >
             <template #default="{ row }">
               <PurchaseCandidateSelect
-                :model-value="row.material"
+                v-model="row.material"
                 kind="material"
                 :active="active && !reviewing"
-                @update:model-value="chooseMaterial(row, $event)"
               />
             </template>
           </el-table-column>
@@ -196,31 +185,19 @@
                 v-model="row.quote[field]"
                 :aria-label="label"
                 inputmode="decimal"
-                :maxlength="field === 'manualTotalAmount' ? 128 : 100"
+                maxlength="100"
               />
             </template>
           </el-table-column>
           <el-table-column
             label="计划含税总额"
-            min-width="108"
+            min-width="148"
             align="right"
           >
-            <template #default="{ row }">{{
-              previewPlanTotal(row.plannedQuantity, row.quote)
-            }}</template>
-          </el-table-column>
-          <el-table-column
-            label="余量换单来源"
-            min-width="205"
-          >
             <template #default="{ row }">
-              <PurchaseCandidateSelect
-                :key="row.material?.id"
-                v-model="row.origin"
-                kind="origin"
-                :active="active && !reviewing"
-                :disabled="!row.material"
-                :material-variant-id="row.material?.id"
+              <PurchaseOrderAmountPreview
+                :quantity="row.plannedQuantity"
+                :quote="row.quote"
               />
             </template>
           </el-table-column>
@@ -267,7 +244,6 @@ import type {
   DocumentResultDto,
   PurchaseDetailDto,
   PurchaseDraftDto,
-  PurchaseLineDto,
 } from '../../api/generated/api.schemas';
 import {
   createPurchaseOrder,
@@ -282,11 +258,10 @@ import {
 } from '../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import PurchaseCandidateSelect from './PurchaseCandidateSelect.vue';
+import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
   draftLine,
   orderDraftPayload,
-  previewPlanTotal,
-  purchaseQuote,
   purchaseQuoteFields,
   type DraftLine,
   type PurchaseOption,
@@ -320,29 +295,17 @@ const command = useIdempotentSubmission<DocumentResultDto>(
 );
 const { submitting, failure, unconfirmed, retryable, conflict } = command;
 const dirty = computed(() => Boolean(editing.value && draftSignature(editing.value) !== baseline));
-
 function draftSignature(draft: EditingDraft): string {
   return JSON.stringify({ supplier: draft.supplier?.id, remark: draft.remark, lines: draft.lines });
 }
 
-function open(order?: PurchaseDetailDto, renewFrom?: PurchaseLineDto): void {
+function open(order?: PurchaseDetailDto): void {
   if (editing.value || submitting.value) return;
-  let lines = order?.lines.map((line) => draftLine(++nextKey, line)) ?? [draftLine(++nextKey)];
-  if (order && renewFrom) {
-    const replacement = draftLine(++nextKey, renewFrom);
-    replacement.plannedQuantity = '';
-    replacement.quote = purchaseQuote();
-    replacement.origin = {
-      id: renewFrom.id,
-      label: `${order.purchaseNo} 第 ${renewFrom.lineNo} 行`,
-    };
-    lines = [replacement];
-  }
   editing.value = {
-    original: renewFrom ? undefined : order,
+    original: order,
     supplier: order ? { id: order.supplierId, label: order.supplierName } : null,
-    remark: renewFrom ? '' : (order?.remark ?? ''),
-    lines,
+    remark: order?.remark ?? '',
+    lines: order?.lines.map((line) => draftLine(++nextKey, line)) ?? [draftLine(++nextKey)],
   };
   baseline = draftSignature(editing.value);
 }
@@ -354,11 +317,6 @@ function addLine(): void {
 
 function removeLine(key: number): void {
   if (editing.value) editing.value.lines = editing.value.lines.filter((line) => line.key !== key);
-}
-
-function chooseMaterial(line: DraftLine, option: PurchaseOption | null): void {
-  if (line.material?.id !== option?.id) line.origin = null;
-  line.material = option;
 }
 
 function reset(): void {
