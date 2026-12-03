@@ -24,7 +24,9 @@ type ReceiptSummaryRow = RowDataPacket & Omit<ReceiptSummary, 'isVoided'> & { is
 type ReceiptListRow = ReceiptSummaryRow & Partial<ReceiptMatchedLine>;
 type ReceiptHeaderRow = ReceiptSummaryRow & Omit<ReceiptDetail, keyof ReceiptSummary | 'lines'>;
 type PurchaseOptionLineRow = RowDataPacket &
-  Omit<ReceiptPurchaseOrderLine, 'receivedQuantity' | 'canReceive'> & { canReceive: number };
+  Omit<ReceiptPurchaseOrderLine, 'receivedQuantity' | 'canReceive'> & {
+    canReceive: number | string;
+  };
 type ReceiptLineRow = RowDataPacket & ReceiptLine;
 type ReceiptOrderOptionRow = RowDataPacket & ReceiptPurchaseOrderOption;
 
@@ -196,7 +198,7 @@ export function getReceiptPurchaseOrder(id: string): Promise<ReceiptPurchaseOrde
       ...mapReceiptOrderOption(order),
       lines: rows.map((row) => ({
         ...row,
-        canReceive: row.canReceive === 1,
+        canReceive: Number(row.canReceive) === 1,
         receivedQuantity: quantities.get(row.id) ?? '0',
       })),
     };
