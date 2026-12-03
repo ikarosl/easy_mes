@@ -1,7 +1,7 @@
 <template>
   <RouteDialog
-    v-if="active"
-    :model-value="Boolean(editing) && !reviewing"
+    v-if="active && visible"
+    :model-value="true"
     :title="editing?.original ? '编辑采购草稿' : '新建采购 · 独立备料采购'"
     width="min(1480px, calc(100% - 32px))"
     :close-on-press-escape="!submitting"
@@ -275,7 +275,7 @@ interface EditingDraft {
 }
 
 const props = defineProps<{ active: boolean; scope: SubmissionScope }>();
-const emit = defineEmits<{ saved: [id: string]; review: [] }>();
+const emit = defineEmits<{ saved: [id: string, created: boolean]; review: [] }>();
 const editing = ref<EditingDraft>();
 const latest = shallowRef<PurchaseDetailDto>();
 const fieldError = ref('');
@@ -294,6 +294,7 @@ const command = useIdempotentSubmission<DocumentResultDto>(
   'transport',
 );
 const { submitting, failure, unconfirmed, retryable, conflict } = command;
+const visible = computed(() => Boolean(editing.value) && !reviewing.value);
 const dirty = computed(() => Boolean(editing.value && draftSignature(editing.value) !== baseline));
 function draftSignature(draft: EditingDraft): string {
   return JSON.stringify({ supplier: draft.supplier?.id, remark: draft.remark, lines: draft.lines });
@@ -374,8 +375,9 @@ function review(): void {
 }
 
 function saved(id: string): void {
+  const created = !editing.value?.original;
   reset();
-  emit('saved', id);
+  emit('saved', id, created);
 }
 
 async function checkLatest(): Promise<void> {
@@ -409,6 +411,7 @@ function closeStatus(): 'clean' | 'dirty' | 'saving' {
 defineExpose({
   open,
   closeStatus,
+  visible,
   reviewing,
   resume: () => {
     reviewing.value = false;

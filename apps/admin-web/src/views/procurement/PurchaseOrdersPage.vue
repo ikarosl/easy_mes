@@ -60,7 +60,7 @@
             v-else-if="canCreate"
             type="primary"
             :icon="Plus"
-            @click="editor?.open()"
+            @click="openCreate"
           >
             独立备料采购
           </el-button>
@@ -103,13 +103,13 @@
               :aria-label="`采购单 ${row.purchaseNo} 的明细`"
             >
               <div
-                v-if="details.get(row.id)?.loading"
+                v-if="details.get(row.id)?.loading && !details.get(row.id)?.order"
                 class="inline-state"
               >
                 正在读取采购明细…
               </div>
               <div
-                v-else-if="details.get(row.id)?.error"
+                v-if="details.get(row.id)?.error"
                 class="inline-state"
               >
                 {{ details.get(row.id)?.error }}
@@ -120,10 +120,11 @@
                   >重试</el-button
                 >
               </div>
-              <template v-else-if="details.get(row.id)?.order">
+              <template v-if="details.get(row.id)?.order">
                 <el-button
                   text
                   :icon="Refresh"
+                  :loading="details.get(row.id)?.loading"
                   @click="loadExpanded(row.id)"
                   >刷新明细</el-button
                 >
@@ -132,7 +133,7 @@
                   :can-close="canClose && !editor?.reviewing"
                   :can-price="canPrice && !editor?.reviewing"
                   :anchor-prefix="`list-${row.id}`"
-                  @action="(type, line) => openLineAction(row.id, type, line.id)"
+                  @action="(type, line) => openListAction(row.id, { type, lineId: line.id })"
                 />
               </template>
             </section>
@@ -188,7 +189,7 @@
                 type="primary"
                 link
                 :disabled="editor?.reviewing"
-                @click="openDetail(row.id, { type: 'edit' })"
+                @click="openListAction(row.id, { type: 'edit' })"
               >
                 编辑
               </el-button>
@@ -197,7 +198,7 @@
                 type="primary"
                 link
                 :disabled="editor?.reviewing"
-                @click="openDetail(row.id, { type: 'place' })"
+                @click="openListAction(row.id, { type: 'place' })"
               >
                 正式下单
               </el-button>
@@ -206,7 +207,7 @@
                 type="danger"
                 link
                 :disabled="editor?.reviewing"
-                @click="openDetail(row.id, { type: 'cancel' })"
+                @click="openListAction(row.id, { type: 'cancel' })"
               >
                 取消整单
               </el-button>
@@ -215,7 +216,7 @@
                 type="primary"
                 link
                 :disabled="editor?.reviewing"
-                @click="openDetail(row.id, { type: 'close' })"
+                @click="openListAction(row.id, { type: 'close' })"
               >
                 结束整单
               </el-button>
@@ -224,7 +225,7 @@
                 type="primary"
                 link
                 :disabled="editor?.reviewing"
-                @click="openDetail(row.id, { type: 'correct-amounts' })"
+                @click="openListAction(row.id, { type: 'correct-amounts' })"
               >
                 更正金额
               </el-button>
@@ -244,9 +245,10 @@
 
     <RouteDialog
       v-if="active"
-      :model-value="Boolean(detailId)"
+      :model-value="Boolean(detailId) && !mutationVisible"
       :title="detail ? `采购详情 · ${detail.purchaseNo}` : '采购详情'"
       width="min(1450px, calc(100% - 32px))"
+      :transition="{ name: 'dialog-fade', css: false }"
       :before-close="closeDetail"
       @opened="scrollToLine"
     >
@@ -296,7 +298,7 @@
           :can-close="canClose && !editor?.reviewing"
           :can-price="canPrice && !editor?.reviewing"
           anchor-prefix="detail"
-          @action="(type, line) => invoke(detail!, { type, lineId: line.id })"
+          @action="(type, line) => openDetailAction({ type, lineId: line.id })"
         />
       </template>
       <template #footer>
@@ -313,31 +315,31 @@
           <template v-if="detail && !editor?.reviewing">
             <el-button
               v-if="canUpdate && detail.status === 'draft'"
-              @click="invoke(detail, { type: 'edit' })"
+              @click="openDetailAction({ type: 'edit' })"
               >编辑</el-button
             >
             <el-button
               v-if="canPlace && detail.status === 'draft'"
               type="primary"
-              @click="invoke(detail, { type: 'place' })"
+              @click="openDetailAction({ type: 'place' })"
               >正式下单</el-button
             >
             <el-button
               v-if="canCancel && detail.canCancel"
               type="danger"
               plain
-              @click="invoke(detail, { type: 'cancel' })"
+              @click="openDetailAction({ type: 'cancel' })"
               >取消整单</el-button
             >
             <el-button
               v-if="canClose && detail.status === 'ordered'"
-              @click="invoke(detail, { type: 'close' })"
+              @click="openDetailAction({ type: 'close' })"
               >结束整单</el-button
             >
             <el-button
               v-if="canPrice && (detail.status === 'ordered' || detail.status === 'completed')"
               type="primary"
-              @click="invoke(detail, { type: 'correct-amounts' })"
+              @click="openDetailAction({ type: 'correct-amounts' })"
               >更正金额</el-button
             >
           </template>
@@ -431,6 +433,16 @@ const canPlace = computed(() => auth.hasPermission(purchaseOrderPermissions.plac
 const canClose = computed(() => auth.hasPermission(purchaseOrderPermissions.close));
 const canCancel = computed(() => auth.hasPermission(purchaseOrderPermissions.cancel));
 const canPrice = computed(() => auth.hasPermission(purchaseOrderPermissions.price));
+const actionPermissions = {
+  edit: canUpdate,
+  place: canPlace,
+  cancel: canCancel,
+  close: canClose,
+  'close-line': canClose,
+  'reopen-line': canClose,
+  'correct-amounts': canPrice,
+  'update-pricing': canPrice,
+};
 
 const keyword = ref('');
 const status = ref<ListPurchaseOrdersParams['status']>();
@@ -457,10 +469,13 @@ const focusedLineId = ref<string>();
 const detailReads = useLatestReadRequest(() => {
   detailLoading.value = false;
 });
+const actionReads = useLatestReadRequest(() => undefined);
 let detailRefreshOnReturn = false;
+let scrollToFocusedLine = false;
 let locationApplied = '';
 const editor = useTemplateRef<InstanceType<typeof PurchaseOrderEditorDialog>>('editor');
 const actions = useTemplateRef<InstanceType<typeof PurchaseOrderActionDialog>>('actions');
+const mutationVisible = computed(() => Boolean(editor.value?.visible || actions.value?.visible));
 
 function closeStatus(): 'clean' | 'dirty' | 'saving' {
   const states = [editor.value?.closeStatus(), actions.value?.closeStatus()];
@@ -494,6 +509,7 @@ function readError(cause: unknown): string {
 
 async function refreshList(): Promise<void> {
   if (!scope.isCurrent()) return;
+  actionReads.invalidate();
   refreshOnReturn = true;
   if (!active.value) return;
   const read = listReads.begin(scope.isCurrent);
@@ -569,39 +585,47 @@ function expandChanged(row: PurchaseSummaryDto, visible: PurchaseSummaryDto[]): 
 function stopExpanded(id: string): void {
   expandedRequests.get(id)?.abort();
   expandedRequests.delete(id);
-  const cached = details.get(id);
-  if (cached?.loading) details.set(id, { ...cached, loading: false });
+  if (details.get(id)?.loading) details.delete(id);
 }
 
 async function loadExpanded(id: string): Promise<void> {
+  const order = details.get(id)?.order;
   stopExpanded(id);
   if (!scope.isCurrent() || !active.value) return;
   const signal = new AbortController();
   expandedRequests.set(id, signal);
-  details.set(id, { loading: true });
+  details.set(id, { order, loading: true });
   const isCurrent = () => scope.isCurrent() && active.value && expandedRequests.get(id) === signal;
   try {
     const { data } = await getPurchaseOrder(id, { signal: signal.signal, skipErrorHandling: true });
     if (isCurrent()) details.set(id, { order: data });
   } catch (cause) {
-    if (isCurrent()) details.set(id, { error: readError(cause) });
+    if (isCurrent()) details.set(id, { order, error: readError(cause) });
   } finally {
     if (expandedRequests.get(id) === signal) expandedRequests.delete(id);
   }
 }
 
-function openLineAction(id: string, type: PurchaseAction, lineId: string): void {
-  void openDetail(id, { type, lineId });
-}
-function reloadDetail(): void {
-  if (detailId.value) void openDetail(detailId.value, undefined, focusedLineId.value);
+function openCreate(): void {
+  if (!canCreate.value || !scope.isCurrent() || !active.value || mutationVisible.value) return;
+  actionReads.invalidate();
+  editor.value?.open();
 }
 
-async function openDetail(id: string, intent?: OpenIntent, lineId?: string): Promise<void> {
-  if (!scope.isCurrent()) return;
+function openDetail(id: string, lineId?: string): void {
+  if (!scope.isCurrent() || mutationVisible.value) return;
+  actionReads.invalidate();
   if (detailId.value !== id) detail.value = undefined;
   detailId.value = id;
   focusedLineId.value = lineId;
+  scrollToFocusedLine = Boolean(lineId);
+  void reloadDetail();
+}
+
+async function reloadDetail(): Promise<void> {
+  const id = detailId.value;
+  if (!id || !scope.isCurrent()) return;
+  const lineId = focusedLineId.value;
   detailRefreshOnReturn = true;
   if (!active.value) return;
   const read = detailReads.begin(() => scope.isCurrent() && detailId.value === id);
@@ -616,9 +640,7 @@ async function openDetail(id: string, intent?: OpenIntent, lineId?: string): Pro
       detailError.value = '这张采购单中已找不到指定采购行。';
     }
     await nextTick();
-    if (!read.isCurrent()) return;
-    scrollToLine();
-    if (intent) invoke(data, intent);
+    if (read.isCurrent()) scrollToLine();
   } catch (cause) {
     if (!read.isCurrent()) return;
     detailError.value = readError(cause);
@@ -628,17 +650,51 @@ async function openDetail(id: string, intent?: OpenIntent, lineId?: string): Pro
   }
 }
 
-function invoke(order: PurchaseDetailDto, { type, lineId }: OpenIntent): void {
-  if (editor.value?.reviewing) return;
-  const line = lineId ? order.lines.find((entry) => entry.id === lineId) : undefined;
-  if (type === 'edit' && order.status === 'draft') {
-    editor.value?.open(order);
-  } else if (type === 'edit' || !actions.value?.open(type, order, line)) {
-    detailError.value =
-      type === 'cancel' && !order.canCancel
-        ? '当前采购单无法取消。请核对单据状态和到货记录。'
-        : '采购单状态已变化，请核对后选择可办理的操作。';
+function canOpenAction(type: OpenIntent['type']): boolean {
+  return (
+    active.value &&
+    scope.isCurrent() &&
+    !mutationVisible.value &&
+    !editor.value?.reviewing &&
+    actionPermissions[type].value
+  );
+}
+
+async function openListAction(id: string, intent: OpenIntent): Promise<void> {
+  if (detailId.value || !canOpenAction(intent.type)) return;
+  const read = actionReads.begin(
+    () =>
+      !detailId.value &&
+      canOpenAction(intent.type) &&
+      (!intent.lineId || expanded.value.includes(id)),
+  );
+  try {
+    const { data } = await getPurchaseOrder(id, { signal: read.signal, skipErrorHandling: true });
+    if (!read.isCurrent()) return;
+    const error = invoke(data, intent);
+    if (error) ElMessage.warning(error);
+  } catch (cause) {
+    if (read.isCurrent()) ElMessage.error(readError(cause));
   }
+}
+
+function openDetailAction(intent: OpenIntent): void {
+  if (!detail.value || !canOpenAction(intent.type)) return;
+  const error = invoke(detail.value, intent);
+  if (error) detailError.value = error;
+}
+
+function invoke(order: PurchaseDetailDto, { type, lineId }: OpenIntent): string | undefined {
+  const line = lineId ? order.lines.find((entry) => entry.id === lineId) : undefined;
+  if (type === 'edit') {
+    if (order.status === 'draft' && editor.value) {
+      editor.value.open(order);
+      return;
+    }
+  } else if (actions.value?.open(type, order, line)) return;
+  return type === 'cancel' && !order.canCancel
+    ? '当前采购单无法取消。请核对单据状态和到货记录。'
+    : '采购单状态已变化，请核对后选择可办理的操作。';
 }
 
 function closeDetail(done?: () => void): void {
@@ -648,6 +704,7 @@ function closeDetail(done?: () => void): void {
   detailError.value = '';
   detailRefreshOnReturn = false;
   focusedLineId.value = undefined;
+  scrollToFocusedLine = false;
   if (route.name === routeName && route.query.purchaseOrderId) {
     void router.replace({
       name: routeName,
@@ -659,8 +716,11 @@ function closeDetail(done?: () => void): void {
 
 function scrollToLine(): void {
   const id = focusedLineId.value;
-  if (id && active.value)
-    document.getElementById(`detail-purchase-line-${id}`)?.scrollIntoView({ block: 'nearest' });
+  if (!id || !scrollToFocusedLine || !active.value || mutationVisible.value) return;
+  const anchor = document.getElementById(`detail-purchase-line-${id}`);
+  if (!anchor) return;
+  scrollToFocusedLine = false;
+  anchor.scrollIntoView({ block: 'nearest' });
 }
 
 function locatedId(id: unknown): string | undefined {
@@ -671,17 +731,23 @@ function locatedId(id: unknown): string | undefined {
     : undefined;
 }
 function applyLocation(): void {
-  if (route.name !== routeName || !active.value) return;
+  if (route.name !== routeName || !active.value || !scope.isCurrent() || mutationVisible.value)
+    return;
   const { purchaseOrderId, purchaseOrderLineId } = route.query;
   const id = locatedId(purchaseOrderId);
   const lineId = locatedId(purchaseOrderLineId);
   const key = `${id ?? ''}/${lineId ?? ''}`;
   if (key === locationApplied) return;
   locationApplied = key;
-  if (id) void openDetail(id, undefined, lineId);
+  if (id) openDetail(id, lineId);
 }
 watch(
-  () => [route.name, route.query.purchaseOrderId, route.query.purchaseOrderLineId],
+  [
+    () => route.name,
+    () => route.query.purchaseOrderId,
+    () => route.query.purchaseOrderLineId,
+    mutationVisible,
+  ],
   applyLocation,
 );
 
@@ -690,16 +756,15 @@ function changed(id: string, type: PurchaseAction): void {
     ElMessage.success(type === 'place' ? '已正式下单。' : '已保存采购办理结果。');
   refreshChanged(id);
 }
-function savedDraft(id: string): void {
+function savedDraft(id: string, created: boolean): void {
   if (scope.isActive()) ElMessage.success('采购草稿已保存。');
-  refreshChanged(id, true);
+  refreshChanged(id);
+  if (created) openDetail(id);
 }
-function refreshChanged(id: string, reveal = false): void {
-  if (details.has(id)) details.delete(id);
-  if (expanded.value.includes(id)) void loadExpanded(id);
-  if (reveal || detailId.value === id || !detailId.value) {
-    void openDetail(id, undefined, detailId.value === id ? focusedLineId.value : undefined);
-  }
+function refreshChanged(id: string): void {
+  if (active.value && expanded.value.includes(id)) void loadExpanded(id);
+  else details.delete(id);
+  if (detailId.value === id) void reloadDetail();
   void refreshList();
 }
 

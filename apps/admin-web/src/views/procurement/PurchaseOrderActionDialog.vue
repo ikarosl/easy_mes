@@ -1,7 +1,7 @@
 <template>
   <RouteDialog
-    v-if="active"
-    :model-value="Boolean(target)"
+    v-if="active && visible"
+    :model-value="true"
     :title="actionLabel"
     :width="
       action === 'correct-amounts'
@@ -306,6 +306,7 @@ const command = useIdempotentSubmission<DocumentResultDto>(
   'transport',
 );
 const { submitting, failure, unconfirmed, retryable, conflict } = command;
+const visible = computed(() => Boolean(target.value));
 const actionLabel = computed(() => labels[action.value]);
 const openCount = computed(
   () => target.value?.order.lines.filter((line) => line.status === 'open').length ?? 0,
@@ -536,7 +537,7 @@ function closeStatus(): 'clean' | 'dirty' | 'saving' {
   return dirty.value || unconfirmed.value ? 'dirty' : 'clean';
 }
 
-defineExpose({ open, closeStatus });
+defineExpose({ open, closeStatus, visible });
 </script>
 
 <style scoped>
