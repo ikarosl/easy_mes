@@ -141,13 +141,14 @@
             label="累计免收费数量"
             required
           >
-            <el-input
+            <PurchaseNumberInput
               v-model="giftQuantity"
-              inputmode="numeric"
-              maxlength="20"
-            >
-              <template #suffix>{{ target.line.unit }}</template>
-            </el-input>
+              label="累计免收费数量"
+              :unit="target.line.unit"
+              :max="giftQuantityMax.toString()"
+              :decimal-places="0"
+              :max-length="20"
+            />
           </el-form-item>
         </template>
         <template v-if="action === 'correct-amounts'">
@@ -166,17 +167,17 @@
               </template>
             </el-table-column>
             <el-table-column
-              v-for="{ field, label, width } in purchaseQuoteFields"
+              v-for="{ field, label, width, input } in purchaseQuoteFields"
               :key="field"
               :label="label"
               :width="width"
             >
               <template #default="{ row }">
-                <el-input
+                <PurchaseNumberInput
                   v-model="row.quote[field]"
-                  :aria-label="label"
-                  inputmode="decimal"
-                  maxlength="100"
+                  :label="label"
+                  :max-length="100"
+                  v-bind="input"
                 />
               </template>
             </el-table-column>
@@ -267,6 +268,7 @@ import {
   type SubmissionScope,
 } from '../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
+import PurchaseNumberInput from './PurchaseNumberInput.vue';
 import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
   purchaseQuote,
@@ -277,6 +279,7 @@ import {
 
 const props = defineProps<{ active: boolean; scope: SubmissionScope }>();
 const emit = defineEmits<{ saved: [id: string, action: PurchaseAction] }>();
+const giftQuantityMax = 18_446_744_073_709_551_615n;
 const labels = {
   place: '正式下单',
   cancel: '取消整单',
@@ -431,7 +434,7 @@ async function save(): Promise<void> {
     if (type === 'correct-amounts') amounts = correctionLines();
     if (
       type === 'update-pricing' &&
-      (!/^(0|[1-9][0-9]{0,19})$/.test(received) || BigInt(received) > 18_446_744_073_709_551_615n)
+      (!/^(0|[1-9][0-9]{0,19})$/.test(received) || BigInt(received) > giftQuantityMax)
     ) {
       throw new Error('累计免收费数量须为有效的非负整数。');
     }

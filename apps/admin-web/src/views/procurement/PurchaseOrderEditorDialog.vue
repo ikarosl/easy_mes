@@ -157,35 +157,31 @@
           </el-table-column>
           <el-table-column
             label="计划量"
-            width="130"
+            width="164"
           >
             <template #default="{ row }">
-              <el-input
+              <PurchaseNumberInput
                 v-model="row.plannedQuantity"
-                aria-label="计划量"
-                inputmode="numeric"
-                maxlength="8"
-              >
-                <template
-                  v-if="row.material?.unit"
-                  #suffix
-                  >{{ row.material.unit }}</template
-                >
-              </el-input>
+                label="计划量"
+                :unit="row.material?.unit"
+                :min="1"
+                :decimal-places="0"
+                :max-length="8"
+              />
             </template>
           </el-table-column>
           <el-table-column
-            v-for="{ field, label, width } in purchaseQuoteFields"
+            v-for="{ field, label, width, input } in purchaseQuoteFields"
             :key="field"
             :label="label"
             :width="width"
           >
             <template #default="{ row }">
-              <el-input
+              <PurchaseNumberInput
                 v-model="row.quote[field]"
-                :aria-label="label"
-                inputmode="decimal"
-                maxlength="100"
+                :label="label"
+                :max-length="100"
+                v-bind="input"
               />
             </template>
           </el-table-column>
@@ -258,6 +254,7 @@ import {
 } from '../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import PurchaseCandidateSelect from './PurchaseCandidateSelect.vue';
+import PurchaseNumberInput from './PurchaseNumberInput.vue';
 import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
   draftLine,

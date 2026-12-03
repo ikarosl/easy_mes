@@ -233,16 +233,18 @@
         </el-table-column>
         <el-table-column
           label="本次到货数量"
-          min-width="160"
+          min-width="166"
         >
           <template #default="{ row }">
-            <el-input
+            <PurchaseNumberInput
               v-model="row.quantity"
-              inputmode="numeric"
-              :aria-label="`${row.line.variantCode} 本次到货数量`"
+              :label="`${row.line.variantCode} 本次到货数量`"
+              :unit="row.line.unit"
+              :min="1"
+              :max="purchaseReceiptMaxQuantity"
+              :decimal-places="0"
               :disabled="!row.selected || !row.line.canReceive"
-              ><template #append>{{ row.line.unit }}</template></el-input
-            >
+            />
             <div
               v-if="row.selected && row.line.canReceive && parseQuantity(row.quantity) === null"
               class="line-error"
@@ -304,6 +306,7 @@ import RouteDialog from '../../../components/RouteDialog.vue';
 import SubmissionNotice from '../../../components/requests/SubmissionNotice.vue';
 import { useIdempotentSubmission } from '../../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import PurchaseNumberInput from '../PurchaseNumberInput.vue';
 import type { ReceiptPageScope } from './receipt-page-scope';
 
 interface DraftRow {

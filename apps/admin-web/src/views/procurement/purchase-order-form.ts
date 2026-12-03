@@ -32,8 +32,17 @@ export type PurchaseAction =
   | 'update-pricing';
 
 export const purchaseQuoteFields = [
-  { field: 'taxExclusiveAmount', label: '无税单价', width: 118 },
-  { field: 'taxRatePercent', label: '税率 %', width: 95 },
+  { field: 'taxExclusiveAmount', label: '无税单价', width: 132, input: { step: '0.01' } },
+  {
+    field: 'taxRatePercent',
+    label: '税率 %',
+    width: 130,
+    input: {
+      max: 100,
+      decimalPlaces: 4,
+      emptyValue: PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT,
+    },
+  },
 ] as const;
 
 export function purchaseMaterialLabel(item: {
