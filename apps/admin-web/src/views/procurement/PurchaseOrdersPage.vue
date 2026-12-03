@@ -133,6 +133,7 @@
                   :can-close="canClose && !editor?.reviewing"
                   :can-price="canPrice && !editor?.reviewing"
                   :anchor-prefix="`list-${row.id}`"
+                  @history="(line) => openHistory(row, line)"
                   @action="(type, line) => openListAction(row.id, { type, lineId: line.id })"
                 />
               </template>
@@ -183,6 +184,13 @@
                 link
                 @click="openDetail(row.id)"
                 >查看</el-button
+              >
+              <el-button
+                type="primary"
+                link
+                :aria-label="`查看 ${row.purchaseNo} 的变更记录`"
+                @click="openHistory(row)"
+                >变更记录</el-button
               >
               <el-button
                 v-if="canUpdate && row.status === 'draft'"
@@ -298,6 +306,7 @@
           :can-close="canClose && !editor?.reviewing"
           :can-price="canPrice && !editor?.reviewing"
           anchor-prefix="detail"
+          @history="(line) => openHistory(detail!, line)"
           @action="(type, line) => openDetailAction({ type, lineId: line.id })"
         />
       </template>
@@ -312,6 +321,11 @@
             >刷新</el-button
           >
           <el-button @click="closeDetail()">关闭</el-button>
+          <el-button
+            v-if="detail"
+            @click="openHistory(detail)"
+            >变更记录</el-button
+          >
           <template v-if="detail && !editor?.reviewing">
             <el-button
               v-if="canUpdate && detail.status === 'draft'"
@@ -360,6 +374,18 @@
       :scope="scope"
       @saved="changed"
     />
+    <ChangeHistoryDrawer
+      :model-value="Boolean(historyTarget) && scope.isCurrent()"
+      :title="historyTitle"
+      :state="history.state.value"
+      @update:model-value="
+        (visible) => {
+          if (!visible) historyTarget = undefined;
+        }
+      "
+      @load-earlier="history.loadEarlier"
+      @retry="history.retry"
+    />
   </main>
 </template>
 
@@ -389,14 +415,21 @@ import { useRoute, useRouter } from 'vue-router';
 import type {
   ListPurchaseOrdersParams,
   PurchaseDetailDto,
+  PurchaseLineDto,
   PurchaseSummaryDto,
 } from '../../api/generated/api.schemas';
-import { getPurchaseOrder, listPurchaseOrders } from '../../api/generated/purchase-orders';
+import {
+  getPurchaseOrder,
+  listPurchaseOrderHistory,
+  listPurchaseOrders,
+} from '../../api/generated/purchase-orders';
 import { getRequestError } from '../../api/http';
 import PaginationFooter from '../../components/PaginationFooter.vue';
+import ChangeHistoryDrawer from '../../components/ChangeHistoryDrawer.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
+import { useChangeHistory } from '../../composables/use-change-history';
 import { rejectPagePermission } from '../../router';
 import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
@@ -404,6 +437,7 @@ import PurchaseOrderActionDialog from './PurchaseOrderActionDialog.vue';
 import PurchaseOrderEditorDialog from './PurchaseOrderEditorDialog.vue';
 import PurchaseOrderLines from './PurchaseOrderLines.vue';
 import type { PurchaseAction } from './purchase-order-form';
+import { presentPurchaseHistory } from './purchase-order-history';
 
 defineOptions({ name: 'PurchaseOrdersPage' });
 
@@ -433,6 +467,42 @@ const canPlace = computed(() => auth.hasPermission(purchaseOrderPermissions.plac
 const canClose = computed(() => auth.hasPermission(purchaseOrderPermissions.close));
 const canCancel = computed(() => auth.hasPermission(purchaseOrderPermissions.cancel));
 const canPrice = computed(() => auth.hasPermission(purchaseOrderPermissions.price));
+
+interface PurchaseHistoryTarget {
+  orderId: string;
+  purchaseNo: string;
+  materialVariantId?: string;
+  variantCode?: string;
+}
+const historyTarget = shallowRef<PurchaseHistoryTarget>();
+const historyTitle = computed(() => {
+  const target = historyTarget.value;
+  return target
+    ? [target.purchaseNo, target.variantCode, '变更记录'].filter(Boolean).join(' · ')
+    : '变更记录';
+});
+const history = useChangeHistory(
+  historyTarget,
+  scope,
+  async (target, page, signal) =>
+    (
+      await listPurchaseOrderHistory(
+        target.orderId,
+        { ...page, materialVariantId: target.materialVariantId },
+        { signal, skipErrorHandling: true },
+      )
+    ).data,
+  presentPurchaseHistory,
+);
+function openHistory(order: PurchaseSummaryDto, line?: PurchaseLineDto): void {
+  actionReads.invalidate();
+  historyTarget.value = {
+    orderId: order.id,
+    purchaseNo: order.purchaseNo,
+    materialVariantId: line?.materialVariantId,
+    variantCode: line?.variantCode,
+  };
+}
 const actionPermissions = {
   edit: canUpdate,
   place: canPlace,
@@ -781,6 +851,7 @@ onActivated(() => {
   applyLocation();
 });
 onDeactivated(() => {
+  scrollToFocusedLine = Boolean(focusedLineId.value);
   active.value = false;
   for (const id of expandedRequests.keys()) stopExpanded(id);
 });

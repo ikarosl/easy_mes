@@ -27,12 +27,15 @@ export interface ChangeHistoryState {
   failure?: 'latest' | 'earlier';
 }
 
-interface HistoryRecord {
+interface HistoryRecordMeta {
   id: string;
-  action: string;
   actorId: string;
   actorName: string | null;
   createdAt: string;
+}
+
+interface HistoryRecord extends HistoryRecordMeta {
+  action: string;
   beforeData: string | null;
   afterData: string;
 }
@@ -43,16 +46,22 @@ type DescribeChange = (
   after: unknown,
 ) => ChangeHistoryDescription | null;
 
-export function presentChangeHistoryEntry(
-  row: HistoryRecord,
-  describe?: DescribeChange,
-): ChangeHistoryEntry {
-  const entry = {
+export function changeHistoryEntryMeta(
+  row: HistoryRecordMeta,
+): Pick<ChangeHistoryEntry, 'id' | 'actor' | 'createdAt' | 'time'> {
+  return {
     id: row.id,
     actor: row.actorName || (row.actorId === '0' ? '系统' : `用户 ID ${row.actorId}`),
     createdAt: row.createdAt,
     time: formatBeijingDateTime(row.createdAt),
   };
+}
+
+export function presentChangeHistoryEntry(
+  row: HistoryRecord,
+  describe?: DescribeChange,
+): ChangeHistoryEntry {
+  const entry = changeHistoryEntryMeta(row);
   if (describe) {
     try {
       const before: unknown = row.beforeData === null ? null : JSON.parse(row.beforeData);

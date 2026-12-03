@@ -11,11 +11,13 @@ import type {
   DocumentVersionDto,
   EditPurchaseDraftDto,
   ListPurchaseMaterialOptionsParams,
+  ListPurchaseOrderHistoryParams,
   ListPurchaseOrdersParams,
   ListPurchaseSupplierOptionsParams,
   PurchaseDetailDto,
   PurchaseDraftDto,
   PurchaseMaterialPageDto,
+  PurchaseOrderHistoryPageDto,
   PurchasePageDto,
   PurchasePriceDto,
   PurchaseSupplierPageDto,
@@ -104,6 +106,23 @@ export const updatePurchaseOrder = (
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       data: editPurchaseDraftDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查看采购变更记录
+ */
+export const listPurchaseOrderHistory = (
+  id: string,
+  params?: ListPurchaseOrderHistoryParams,
+  options?: SecondParameter<typeof apiRequest<PurchaseOrderHistoryPageDto>>,
+) => {
+  return apiRequest<PurchaseOrderHistoryPageDto>(
+    {
+      url: `/api/procurement/purchase-orders/${encodeURIComponent(String(id))}/history`,
+      method: 'GET',
+      params,
     },
     options,
   );
@@ -252,6 +271,9 @@ export type ListPurchaseMaterialOptionsResult = NonNullable<
 export type GetPurchaseOrderResult = NonNullable<Awaited<ReturnType<typeof getPurchaseOrder>>>;
 export type UpdatePurchaseOrderResult = NonNullable<
   Awaited<ReturnType<typeof updatePurchaseOrder>>
+>;
+export type ListPurchaseOrderHistoryResult = NonNullable<
+  Awaited<ReturnType<typeof listPurchaseOrderHistory>>
 >;
 export type PlacePurchaseOrderResult = NonNullable<Awaited<ReturnType<typeof placePurchaseOrder>>>;
 export type CancelPurchaseOrderResult = NonNullable<

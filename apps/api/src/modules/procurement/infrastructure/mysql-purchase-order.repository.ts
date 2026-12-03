@@ -32,6 +32,7 @@ import {
   requirePurchaseSupplier,
 } from './mysql-purchase-order-locks.js';
 import { hasPurchaseReceiptHistory } from './mysql-purchase-receipt-facts.js';
+import { listPurchaseOrderHistory } from './queries/mysql-purchase-order-history.js';
 import {
   getPurchaseOrder,
   listPurchaseOrders,
@@ -49,6 +50,7 @@ type AmountsCommand = Extract<OrderCommand, { type: 'correct-amounts' }>;
 export class MysqlPurchaseOrderRepository extends PurchaseOrderRepository {
   list = listPurchaseOrders;
   get = getPurchaseOrder;
+  listHistory = listPurchaseOrderHistory;
   listSuppliers = listPurchaseSuppliers;
 
   listMaterials({ keyword, page, pageSize }: PurchasePageQuery) {

@@ -1,10 +1,16 @@
 <template>
   <section class="change-history">
-    <h3 :id="headingId">变更记录</h3>
+    <h3
+      v-if="showHeading"
+      :id="headingId"
+    >
+      变更记录
+    </h3>
     <div
       class="history-scroll"
       role="region"
-      :aria-labelledby="headingId"
+      :aria-labelledby="showHeading ? headingId : undefined"
+      :aria-label="showHeading ? undefined : '变更记录'"
       tabindex="0"
     >
       <p
@@ -134,7 +140,9 @@
 import { useId } from 'vue';
 import type { ChangeHistoryState } from '../utils/change-history';
 
-defineProps<{ state: ChangeHistoryState }>();
+withDefaults(defineProps<{ state: ChangeHistoryState; showHeading?: boolean }>(), {
+  showHeading: true,
+});
 defineEmits<{
   'load-earlier': [];
   retry: [];
@@ -176,6 +184,7 @@ function failureMessage(state: ChangeHistoryState): string {
   min-block-size: 0;
   min-inline-size: 0;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .history-scroll:focus-visible {
   outline: 2px solid var(--el-color-primary);

@@ -11,7 +11,10 @@ import {
   ValidateBy,
 } from 'class-validator';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
-import type { SupplierPage, UpdateSupplierCommand } from '../../application/ports/supplier.repository.js';
+import type {
+  SupplierPage,
+  UpdateSupplierCommand,
+} from '../../application/ports/supplier.repository.js';
 import { supplierPageDefaults, supplierPageSizeMax } from '../../application/supplier.service.js';
 import { type Supplier, supplierNameMaxLength, supplierVersionMax } from '../../domain/supplier.js';
 
@@ -21,7 +24,7 @@ const trimString = ({ value }: { value: unknown }): unknown =>
 const toQueryInteger = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' && /^[0-9]+$/.test(value) ? Number(value) : value;
 
-export class SupplierQueryDto {
+export class PurchasePageQueryDto {
   @ApiPropertyOptional({
     type: 'integer',
     minimum: 1,
@@ -47,7 +50,9 @@ export class SupplierQueryDto {
   @Min(1)
   @Max(supplierPageSizeMax)
   pageSize?: number;
+}
 
+export class SupplierQueryDto extends PurchasePageQueryDto {
   @ApiPropertyOptional({ maxLength: supplierNameMaxLength })
   @IsOptional()
   @Transform(trimString)

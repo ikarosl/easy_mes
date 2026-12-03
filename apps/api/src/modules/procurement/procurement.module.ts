@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { IdentityModule } from '../identity/public.js';
 import { PurchaseOrderRepository } from './application/ports/purchase-order.repository.js';
 import { SupplierRepository } from './application/ports/supplier.repository.js';
 import { PurchaseOrderService } from './application/purchase-order.service.js';
@@ -9,6 +10,7 @@ import { PurchaseOrderController } from './presentation/http/purchase-order.cont
 import { SupplierController } from './presentation/http/supplier.controller.js';
 
 @Module({
+  imports: [IdentityModule],
   controllers: [SupplierController, PurchaseOrderController],
   providers: [
     PurchaseOrderService,

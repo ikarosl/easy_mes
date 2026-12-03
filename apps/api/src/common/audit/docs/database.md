@@ -20,6 +20,8 @@
 
 [实物码历史查询](../../../modules/production/tracking/events/infrastructure/queries/mysql-tracking-event-queries.ts)读取上述字段，以单件绑定 ID 为目标，限定绑定、改号、解绑三种操作，保留每次使用的号码和办理人。
 
+[采购单变更记录](../../../modules/procurement/README.md#怎样查这张单或某种物料改过什么)以采购主单 ID 为目标。行操作和主单操作都从同一组采购日志读取。查询一行时，在单内按物料版本匹配变更前后的业务字段，草稿编辑重建行 ID 也能查到该版本的变更。
+
 供应商操作的目标是[采购供应商 ID](../../../modules/procurement/docs/database.md#procurement_supplier)。初始化管理员、修改密码和停用账号时，目标是被操作的用户，见[身份模块表结构](../../../modules/identity/docs/database.md)。角色操作（`identity.role.*`）的目标是角色 ID。工单操作（`work-order.*`）的目标是工单 ID。任务操作（`production-task.*`）及任务演示初始化（`production.task.demo.initialize`）的目标是任务 ID。工单与任务的对应关系见[生产表结构](../../../modules/production/docs/database.md)。已有日志保留写入时的办理人编号。审计表通过保存当时的目标 ID 和快照独立保留历史，因此这些 ID 无外键。
 
 批量和研发工单的演示初始化分别使用 `work-order.demo.mass-production.initialize` 和 `work-order.demo.research.initialize`，`after_data` 保存初始化时的工单 ID 和单号。物料演示初始化使用 `product.demo.material-category.initialize`、`product.demo.material.initialize` 和 `product.demo.material-variant.initialize`，分别记录分类、基础物料和版本的 ID 和编码。相关命令见[演示数据初始化](../../../../../../packages/database/README.md#怎样加载演示数据)。

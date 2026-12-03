@@ -41,8 +41,10 @@ import {
   EditPurchaseDraftDto,
   PurchaseDetailDto,
   PurchaseDraftDto,
+  PurchaseHistoryQueryDto,
   PurchaseIdParamDto,
   PurchaseMaterialPageDto,
+  PurchaseOrderHistoryPageDto,
   PurchasePageDto,
   PurchasePriceDto,
   PurchaseQueryDto,
@@ -118,6 +120,18 @@ export class PurchaseOrderController {
   @ApiNotFoundResponse({ type: ApiErrorDto })
   get(@Param() { id }: PurchaseIdParamDto): Promise<PurchaseDetailDto> {
     return this.service.get(id);
+  }
+
+  @Get('purchase-orders/:id/history')
+  @RequirePermission(purchaseOrderPermissions.view)
+  @ApiOperation({ operationId: 'listPurchaseOrderHistory', summary: '查看采购变更记录' })
+  @ApiOkResponse({ type: PurchaseOrderHistoryPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  listHistory(
+    @Param() { id }: PurchaseIdParamDto,
+    @Query() query: PurchaseHistoryQueryDto,
+  ): Promise<PurchaseOrderHistoryPageDto> {
+    return this.service.listHistory(id, query);
   }
 
   @Post('purchase-orders')

@@ -91,12 +91,18 @@
       >
     </el-table-column>
     <el-table-column
-      v-if="canClose || canPrice"
       label="行操作"
       min-width="148"
     >
       <template #default="{ row }">
         <div class="line-actions">
+          <el-button
+            type="primary"
+            link
+            :aria-label="`查看 ${row.variantCode} 的变更记录`"
+            @click="emit('history', row)"
+            >变更记录</el-button
+          >
           <el-button
             v-if="canClose && row.status === 'open'"
             type="primary"
@@ -144,6 +150,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  history: [line: PurchaseLineDto];
   action: [action: 'close-line' | 'reopen-line' | 'update-pricing', line: PurchaseLineDto];
 }>();
 const auth = useAuthStore();

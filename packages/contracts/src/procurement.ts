@@ -24,6 +24,20 @@ export const purchaseLineStatusLabels = {
 export const pricingStatuses = ['standard', 'pending', 'confirmed'] as const;
 export type PricingStatus = (typeof pricingStatuses)[number];
 
+export const purchaseOrderHistoryActions = {
+  'purchase-order.create': '创建采购草稿',
+  'purchase-order.update': '编辑采购草稿',
+  'purchase-order.place': '正式下单',
+  'purchase-order.cancel': '取消整单',
+  'purchase-order.close': '结束整单',
+  'purchase-order.close-line': '结束采购行',
+  'purchase-order.reopen-line': '恢复采购行',
+  'purchase-order.correct-amounts': '更正金额',
+  'purchase-order.update-pricing': '登记计价约定',
+  'purchase-order.pricing-pending': '计价待核对',
+} as const;
+export type PurchaseOrderHistoryAction = keyof typeof purchaseOrderHistoryActions;
+
 export const receiptPermissions = {
   view: 'warehouse:receipts:view',
   confirm: 'warehouse:receipts:confirm',

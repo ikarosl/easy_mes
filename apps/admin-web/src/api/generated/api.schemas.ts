@@ -863,6 +863,98 @@ export interface PurchaseDetailDto {
   canCancel: boolean;
 }
 
+export type PurchaseHistoryFieldChangeDtoField =
+  (typeof PurchaseHistoryFieldChangeDtoField)[keyof typeof PurchaseHistoryFieldChangeDtoField];
+
+export const PurchaseHistoryFieldChangeDtoField = {
+  purchaseNo: 'purchaseNo',
+  supplierName: 'supplierName',
+  status: 'status',
+  remark: 'remark',
+  orderedAt: 'orderedAt',
+  materialCode: 'materialCode',
+  variantCode: 'variantCode',
+  unit: 'unit',
+  plannedQuantity: 'plannedQuantity',
+  giftQuantity: 'giftQuantity',
+  pricingStatus: 'pricingStatus',
+  pricingNote: 'pricingNote',
+  taxExclusiveAmount: 'taxExclusiveAmount',
+  taxRatePercent: 'taxRatePercent',
+  totalAmount: 'totalAmount',
+} as const;
+
+export interface PurchaseHistoryFieldChangeDto {
+  field: PurchaseHistoryFieldChangeDtoField;
+  /** @nullable */
+  before: string | null;
+  /** @nullable */
+  after: string | null;
+}
+
+export type PurchaseLineHistoryChangeDtoKind =
+  (typeof PurchaseLineHistoryChangeDtoKind)[keyof typeof PurchaseLineHistoryChangeDtoKind];
+
+export const PurchaseLineHistoryChangeDtoKind = {
+  added: 'added',
+  removed: 'removed',
+  updated: 'updated',
+} as const;
+
+export interface PurchaseLineHistoryChangeDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  materialCode: string;
+  variantCode: string;
+  unit: string;
+  kind: PurchaseLineHistoryChangeDtoKind;
+  fields: PurchaseHistoryFieldChangeDto[];
+}
+
+export type PurchaseOrderHistoryItemDtoAction =
+  (typeof PurchaseOrderHistoryItemDtoAction)[keyof typeof PurchaseOrderHistoryItemDtoAction];
+
+export const PurchaseOrderHistoryItemDtoAction = {
+  'purchase-ordercreate': 'purchase-order.create',
+  'purchase-orderupdate': 'purchase-order.update',
+  'purchase-orderplace': 'purchase-order.place',
+  'purchase-ordercancel': 'purchase-order.cancel',
+  'purchase-orderclose': 'purchase-order.close',
+  'purchase-orderclose-line': 'purchase-order.close-line',
+  'purchase-orderreopen-line': 'purchase-order.reopen-line',
+  'purchase-ordercorrect-amounts': 'purchase-order.correct-amounts',
+  'purchase-orderupdate-pricing': 'purchase-order.update-pricing',
+  'purchase-orderpricing-pending': 'purchase-order.pricing-pending',
+} as const;
+
+export interface PurchaseOrderHistoryItemDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  action: PurchaseOrderHistoryItemDtoAction;
+  /** 系统操作的账号 ID 为 0。 */
+  actorId: string;
+  /** @nullable */
+  actorName: string | null;
+  createdAt: string;
+  /** @nullable */
+  reason: string | null;
+  orderChanges: PurchaseHistoryFieldChangeDto[];
+  lineChanges: PurchaseLineHistoryChangeDto[];
+}
+
+export interface PurchaseOrderHistoryPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: PurchaseOrderHistoryItemDto[];
+}
+
 export interface PurchaseDraftLineDto {
   /**
    * 无税单价。金额更正时省略保留原值，留空清除。
@@ -4647,6 +4739,24 @@ export type ListPurchaseMaterialOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+};
+
+export type ListPurchaseOrderHistoryParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * 只查询本单内该物料版本发生变化的记录。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  materialVariantId?: string;
 };
 
 export type ListPurchaseReceiptsParams = {

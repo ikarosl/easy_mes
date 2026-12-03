@@ -1,8 +1,10 @@
 import {
   pricingStatuses,
   purchaseLineStatusLabels,
+  purchaseOrderHistoryActions,
   purchaseOrderStatuses,
   type PricingStatus,
+  type PurchaseOrderHistoryAction,
 } from '@mes/contracts/procurement';
 import { PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT } from '@mes/utils/procurement-amount';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -23,6 +25,15 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
+import type {
+  PurchaseOrderHistoryItem,
+  PurchasePage,
+} from '../../application/ports/purchase-order.repository.js';
+import {
+  purchaseHistoryFields,
+  type PurchaseHistoryFieldChange,
+  type PurchaseLineHistoryChange,
+} from '../../domain/purchase-order-history.js';
 import {
   purchaseBillingStatuses,
   purchaseLineLimit,
@@ -35,7 +46,7 @@ import {
   type PurchaseOrderStatus,
   type PurchaseOrderSummary,
 } from '../../domain/purchase-order.js';
-import { SupplierQueryDto } from './supplier.dto.js';
+import { PurchasePageQueryDto, SupplierQueryDto } from './supplier.dto.js';
 
 const databaseId = { type: String, pattern: databaseIdPattern.source, example: '1' };
 const validateDatabaseId = () =>
@@ -64,6 +75,13 @@ export class PurchaseQueryDto extends SupplierQueryDto {
   @IsOptional()
   @validateDatabaseId()
   supplierId?: string;
+}
+
+export class PurchaseHistoryQueryDto extends PurchasePageQueryDto {
+  @ApiPropertyOptional({ ...databaseId, description: '只查询本单内该物料版本发生变化的记录。' })
+  @IsOptional()
+  @validateDatabaseId()
+  materialVariantId?: string;
 }
 
 export class PurchaseAmountsDto {
@@ -293,6 +311,71 @@ class PurchasePaginationDto {
 export class PurchasePageDto extends PurchasePaginationDto {
   @ApiProperty({ type: [PurchaseSummaryDto] })
   items!: PurchaseSummaryDto[];
+}
+
+export class PurchaseHistoryFieldChangeDto implements PurchaseHistoryFieldChange {
+  @ApiProperty({ enum: purchaseHistoryFields })
+  field!: PurchaseHistoryFieldChange['field'];
+
+  @ApiProperty(nullableText)
+  before!: string | null;
+
+  @ApiProperty(nullableText)
+  after!: string | null;
+}
+
+export class PurchaseLineHistoryChangeDto implements PurchaseLineHistoryChange {
+  @ApiProperty(databaseId)
+  materialVariantId!: string;
+
+  @ApiProperty()
+  materialCode!: string;
+
+  @ApiProperty()
+  variantCode!: string;
+
+  @ApiProperty()
+  unit!: string;
+
+  @ApiProperty({ enum: ['added', 'removed', 'updated'] })
+  kind!: PurchaseLineHistoryChange['kind'];
+
+  @ApiProperty({ type: [PurchaseHistoryFieldChangeDto] })
+  fields!: PurchaseHistoryFieldChangeDto[];
+}
+
+export class PurchaseOrderHistoryItemDto implements PurchaseOrderHistoryItem {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty({ enum: Object.keys(purchaseOrderHistoryActions) })
+  action!: PurchaseOrderHistoryAction;
+
+  @ApiProperty({ type: String, example: '0', description: '系统操作的账号 ID 为 0。' })
+  actorId!: string;
+
+  @ApiProperty(nullableText)
+  actorName!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty(nullableText)
+  reason!: string | null;
+
+  @ApiProperty({ type: [PurchaseHistoryFieldChangeDto] })
+  orderChanges!: PurchaseHistoryFieldChangeDto[];
+
+  @ApiProperty({ type: [PurchaseLineHistoryChangeDto] })
+  lineChanges!: PurchaseLineHistoryChangeDto[];
+}
+
+export class PurchaseOrderHistoryPageDto
+  extends PurchasePaginationDto
+  implements PurchasePage<PurchaseOrderHistoryItemDto>
+{
+  @ApiProperty({ type: [PurchaseOrderHistoryItemDto] })
+  items!: PurchaseOrderHistoryItemDto[];
 }
 
 export class PurchaseSupplierOptionDto extends DocumentResultDto {

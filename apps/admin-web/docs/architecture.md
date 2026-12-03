@@ -11,9 +11,11 @@
 
 ## 怎样在详情里接入变更记录？
 
+列表行需要直接查看历史，或单据详情要保留原布局时，使用共用的[历史记录抽屉](../src/components/ChangeHistoryDrawer.vue)。从单据或明细的“变更记录”直接打开右侧抽屉，标题标明单号，查明细时再加对应对象。抽屉使用页面提供的标题、打开状态及[分页查询状态](../src/composables/use-change-history.ts)。业务模块提供查询函数，并把一条业务操作整理成一条时间线记录。关闭抽屉后继续在原位置办理。
+
 [详情布局](../src/components/DetailAsideLayout.vue)的默认插槽放主单内容，`aside` 插槽放侧栏。并排时主单占两份宽度，侧栏占一份。页面可按内容设置 `mainMinWidth` 和 `asideMinWidth`（像素）。弹窗正文分配给任一栏的宽度不足时，侧栏排到主单下方。父容器须提供可用高度。在路由弹窗上设置 `body-class="detail-aside-dialog-body"`，放在侧栏的[变更记录组件](../src/components/ChangeHistoryTimeline.vue)会在分配的高度内滚动。
 
-同一种单据的详情入口共用一份字段说明。业务模块定义字段中文名、枚举和办理原因等含义，日期格式和字段比较由[共用函数](../src/utils/change-history.ts)处理。调用 `presentChangeHistoryEntry` 时可以省略解析函数，直接显示变更前后的原文。解析函数遇到未知字段或格式时返回 `null`，这条记录也会显示原文。字段定义可参考[工单和任务](../src/views/production/history/production-history.ts)，快照可向哪些人展示见[操作审计](../../api/src/common/audit/docs/database.md)。
+同一种单据的各个入口共用字段中文名、状态名称和办理原因的说明。接口已返回字段差异时，直接展示这些字段的前后值。只有查看人有权读取整份快照时，才可用[共用函数](../src/utils/change-history.ts)在前端比较快照，解析不出时显示原文。字段定义可参考[工单和任务](../src/views/production/history/production-history.ts)，快照的可见范围见[操作审计](../../api/src/common/audit/docs/database.md)。
 
 ## 页面、草稿和权限
 

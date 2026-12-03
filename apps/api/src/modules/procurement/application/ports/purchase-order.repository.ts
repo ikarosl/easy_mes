@@ -1,4 +1,5 @@
 import type { PricingStatus } from '@mes/contracts/procurement';
+import type { PurchaseOrderHistoryRecord } from '../../domain/purchase-order-history.js';
 import type {
   PurchaseAmountsCorrection,
   PurchaseDraftInput,
@@ -16,6 +17,14 @@ export interface PurchasePageQuery {
 export interface PurchaseListQuery extends PurchasePageQuery {
   status?: PurchaseOrderStatus;
   supplierId?: string;
+}
+
+export interface PurchaseHistoryQuery extends Pick<PurchasePageQuery, 'page' | 'pageSize'> {
+  materialVariantId?: string;
+}
+
+export interface PurchaseOrderHistoryItem extends PurchaseOrderHistoryRecord {
+  actorName: string | null;
 }
 
 export interface PurchasePage<T> {
@@ -73,6 +82,10 @@ export type PurchaseOrderCommand =
 export abstract class PurchaseOrderRepository {
   abstract list(query: PurchaseListQuery): Promise<PurchasePage<PurchaseOrderSummary>>;
   abstract get(id: string): Promise<PurchaseOrderDetails>;
+  abstract listHistory(
+    id: string,
+    query: PurchaseHistoryQuery,
+  ): Promise<PurchasePage<PurchaseOrderHistoryRecord>>;
   abstract listSuppliers(query: PurchasePageQuery): Promise<PurchasePage<PurchaseSupplierOption>>;
   abstract listMaterials(query: PurchasePageQuery): Promise<PurchasePage<PurchaseMaterialOption>>;
   abstract execute(
