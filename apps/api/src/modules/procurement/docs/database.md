@@ -13,3 +13,40 @@
 | `updated_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)`，由数据库在修改时刷新 | 最近修改时的北京时间 |
 
 `id` 是主键，也用于按 ID 查找和更新。唯一索引 `uk_procurement_supplier_name` 禁止同名供应商，名称按 `utf8mb4_0900_ai_ci` 比较，大小写和重音差异计为同名。数据库约束要求名称去除首尾普通空格后非空、版本号大于零。目前该表没有外键。
+
+## 一张采购单向哪家供应商采购？
+
+`procurement_order` 每行是一张单，由采购模块写入。采购编号以 CG 开头，创建时按北京时间从[每日序号](../../../common/numbering/docs/database.md)取号。`purchase_no` 永久唯一。`(supplier_id,id)` 用于按供应商查询历史采购单。
+
+| 字段 | 类型 | 空值及默认 | 含义 |
+| --- | --- | --- | --- |
+| id | BIGINT UNSIGNED | 自增主键 | 采购单 ID |
+| purchase_no | VARCHAR(100) | 必填 | 单据号 |
+| supplier_id | BIGINT UNSIGNED | 必填 | 现有供应商 ID，下单后固定 |
+| status | VARCHAR(24) | 默认 draft | draft 草稿、ordered 已下单、completed 已结束、cancelled 已取消 |
+| remark | TEXT | 可空 | 整单说明 |
+| created_by / created_at | BIGINT UNSIGNED / DATETIME(3) | 办理人必填，时间默认数据库当前时刻 | 创建人和建单时间 |
+| ordered_by / ordered_at | BIGINT UNSIGNED / DATETIME(3) | 默认 NULL | 正式下单时填写，取消或结束后仍保留下单事实 |
+| version | INT UNSIGNED | 默认 1 | 多人编辑和状态办理的版本 |
+
+## 每种物料订多少，按什么价格计算？
+
+`procurement_order_line` 每行保存一个精确物料版本的采购约定。同单行号、同单物料版本各自唯一。按 `origin_order_line_id` 可反查按新条件另行订购的记录。采购依据及引用由写入事务核验，行状态和主单同步更新。
+
+| 字段 | 类型 | 空值及默认 | 含义 |
+| --- | --- | --- | --- |
+| id / purchase_order_id | BIGINT UNSIGNED | 自增主键 / 必填 | 明细及所属采购单 |
+| line_no | INT UNSIGNED | 必填 | 单内顺序 |
+| material_variant_id | BIGINT UNSIGNED | 必填 | 物料版本 ID |
+| material_code_snapshot / variant_code_snapshot / unit_snapshot | VARCHAR(100) / VARCHAR(122) / VARCHAR(20) | 必填 | 基础编码、完整版本编码和单位，下单后固定 |
+| planned_quantity | INT UNSIGNED | 必填 | 计划量，下单后固定 |
+| gift_quantity | BIGINT UNSIGNED | 默认 0 | 已确认的累计免收费件数，含赠送和免费补发 |
+| pricing_status / pricing_note | VARCHAR(24) / TEXT | 默认 standard / 可空 | standard 按正常报价、pending 待核对、confirmed 已确认；文字记录计价依据 |
+| tax_exclusive_amount / tax_inclusive_amount | VARCHAR(100) | 各自可空 | 无税和含税单价的十进制报价原文 |
+| tax_rate_percent | DECIMAL(7,4) | 默认 13 | 行税率百分数 |
+| total_amount / total_amount_source | VARCHAR(128) / VARCHAR(16) | 成对可空 | 计划含税总额精确到分；manual 手填，calculated 推算 |
+| status | VARCHAR(24) | 默认 draft | draft 草稿、open 进行中、closed 已结束、cancelled 已取消 |
+| origin_order_line_id | BIGINT UNSIGNED | 可空 | 余量换单时选取的原采购行 |
+| version | INT UNSIGNED | 默认 1 | 本行计价和状态变更的并发校验版本 |
+
+采购行的免收费数由采购员确认，按整行累计计价。计划价款和按有效到货推算的货款分别展示。金额或计价更正的原因及变更前后值保存在[操作日志](../../../common/audit/docs/database.md)。

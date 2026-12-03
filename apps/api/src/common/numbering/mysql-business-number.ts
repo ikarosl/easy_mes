@@ -1,6 +1,7 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 
 const businessNumberPrefix = {
+  purchase_order: 'CG',
   work_order: 'GD',
   production_batch: 'SC',
 } as const;

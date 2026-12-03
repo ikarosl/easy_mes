@@ -1,6 +1,6 @@
 # 采购单、到货单与来料质检怎样办理？
 
-本文是三个模块的迁移设计，供实施前确认表结构使用。首期支持独立备料采购，使用已有供应商和物料版本。将来按需采购只选择工单，不选择任务；需求的建立和关联另行设计。实际出入库、库存计价和生产成本核算留给对应模块，范围见[产品范围](../../../../../../docs/product-scope.md)。
+采购单现行流程见[采购模块](../README.md)。本文记录到货、来料质检的迁移设计和与库存的办理边界。采购单支持独立备料采购，使用已有供应商和物料版本。将来按需采购只选择工单，不选择任务；需求的建立和关联另行设计。实际出入库、库存计价和生产成本核算留给对应模块，范围见[产品范围](../../../../../../docs/product-scope.md)。
 
 | 谁办理 | 在哪里办 | 由谁写数据 |
 | --- | --- | --- |
@@ -10,19 +10,11 @@
 
 ## 怎样下单和结束采购？
 
-一张采购单选一个供应商，同一精确物料版本只列一行。草稿可以编辑。保存草稿和下单时核对供应商、物料与版本归属；基础物料和分类须有效，允许明确选用已停用的精确版本。计划量为 1～99,999,999 的整数。下单后固定供应商、物料版本、计划量和来源。
-
-采购员可以分别填写无税单价和含税单价，保留报价原文。逐行税率默认 13%，可填 0～100%，最多四位小数。**计划含税总额**优先取手填总额；未手填时按含税单价乘计划量计算，只有无税单价时先计税。报价和总额都未填时显示待定。十进制运算，最终总额四舍五入至分。已下单或已结束的单据可提交原因，一次更正多行报价、税率或总额并留存前后值。
-
-下单后各行进入进行中。采购员可以说明原因结束单行或整单；最后一行结束时主单转为已结束。恢复一行时主单回到已下单。收货多少、是否质检都不会自动结束采购。草稿或已下单的采购，只有从未登记过自身到货才能填写原因整单取消，历史到货即使作废也算登记过。
+采购员使用[采购单](../README.md#怎样下单结束采购或换单续订)办理草稿、正式下单、结束、恢复、取消和余量换单。
 
 ## 分批、少送、多送或跨月改价怎样处理？
 
-同一采购行可分次来货。收费条件相同时使用原行。余量另议单价或确认适用不同税率时，结束原行，在普通新单上按余量及新条件建行，关联原采购行。原行保留原计划和报价。仅因跨月不自动换税率，结束一行不影响同单其他进行中行。
-
-采购员在采购行登记这项物料累计有多少件免收费（含赠送和免费补发）。同价超送且全额收费时，按实际到货件数计价。后续再确认赠送时更新该行累计免收费数量，并记录变更前后值。约定待协商时显示待确认。采购行汇总所有有效到货明细的本次到货数量；若免收费数量超过当前累计到货数量，提示核对并暂缓推算金额。
-
-收费条件已知时，采购行累计计价数量 = 有效到货数量合计 − 采购行确认的免收费数量。采购行累计含税货款按计价数量乘含税单价推算。以下均按订 10 个、单价含税 11.30 元计算。
+同一采购行可分次来货。采购员在[计价约定](../README.md#报价免收费数量在哪里更正)登记累计免收费数量。到货阶段按本行有效到货减去免收费数量得出计价数量。计价数量乘以含税单价，只有无税单价时按税率计税。同价超送且全额收费时按实际到货计价。商业约定待协商时显示待确认，免收费数超过到货时提示核对，缺少单价时货款显示待定。以下均按订 10 个、单价含税 11.30 元计算。
 
 | 累计到货 | 采购行免收费数 | 累计计价数量 | 累计含税货款 |
 | ---: | ---: | ---: | ---: |
@@ -51,24 +43,22 @@
 
 修订需引用当前报告、填写原因，生成新编号并追加整份内容。当前版按登记时间、ID 倒序取得，补录检验日期不改变顺序。打印历史版只读该版快照，各版检查数不累计。首期直接从到货行办理；通用模板待模板模块接入。
 
-## 六张拟建表各保存什么？
+## 到货和来料质检怎样引用采购单？
 
-以下为表结构提案。字段名后的 `?` 表示可空且默认 NULL。其余字段均必填，无另述默认值时由写入方提供。每表均有自增主键 `id`；ID 及引用为 BIGINT UNSIGNED，`version` 为 INT UNSIGNED 默认 1。时刻使用北京时间 DATETIME(3)，`created_at` 默认数据库当前时间，业务日期用 DATE。行号、单条数量用 INT UNSIGNED。备注、事项、原因及凭据用 TEXT。单号用 VARCHAR(100) 并分别唯一。表归属、建索引和迁移遵守[数据库约定](../../../../../../docs/database-conventions.md)。
+到货引用[采购主单](database.md#一张采购单向哪家供应商采购)和[采购行](database.md#每种物料订多少按什么价格计算)。以下为到货和来料质检的表结构提案。字段名后的 `?` 表示可空且默认 NULL。其余字段均必填，无另述默认值时由写入方提供。每表均有自增主键 `id`；ID 及引用为 BIGINT UNSIGNED，`version` 为 INT UNSIGNED 默认 1。时刻使用北京时间 DATETIME(3)，`created_at` 默认数据库当前时间，业务日期用 DATE。行号、单条数量用 INT UNSIGNED。备注、事项、原因及凭据用 TEXT。单号用 VARCHAR(100) 并分别唯一。表归属、建索引和迁移遵守[数据库约定](../../../../../../docs/database-conventions.md)。
 
 | 表及一行的含义 | 字段与默认值（除公共主键外） | 关系、索引及用途 |
 | --- | --- | --- |
-| `procurement_order` 一张采购单 | purchase_no、supplier_id、status VARCHAR(24) 默认 draft、remark?、created_by、created_at、ordered_by?、ordered_at?、version | 引用现有供应商；按供应商查单。主单另有 ordered、completed、cancelled 三种状态 |
-| `procurement_order_line` 一条计划物料 | purchase_order_id、line_no、material_variant_id、material_code_snapshot VARCHAR(100)、variant_code_snapshot VARCHAR(122)、unit_snapshot VARCHAR(20)、planned_quantity、gift_quantity BIGINT UNSIGNED 默认 0、pricing_status VARCHAR(24) 默认 standard、pricing_note?、tax_exclusive_amount? / tax_inclusive_amount? VARCHAR(100)、tax_rate_percent DECIMAL(7,4) 默认 13、total_amount? VARCHAR(128)、total_amount_source? VARCHAR(16)、status VARCHAR(24) 默认 draft、origin_order_line_id?、version | 同单行号、同单版本分别唯一。origin_order_line_id 指向余量换单前的原行，用于前后追溯。金额来源为 manual 或 calculated，与总额成对出现。gift_quantity 为采购员登记的累计免收费数。standard 表示按普通单价，pending 表示待协商，confirmed 表示已确认商业约定。正式行有 open、closed、cancelled 状态 |
 | `procurement_receipt` 一次交接 | receipt_no、purchase_order_id、received_at、handover_evidence?、remark?、created_by、created_at、is_voided TINYINT 默认 0、void_reason?、voided_by?、voided_at?、version | 按采购单查历次登记，取消采购时也查作废历史。作废时填写原因、人员和时间 |
 | `procurement_receipt_line` 一次交接中的一条采购行 | receipt_id、line_no、purchase_order_line_id、received_quantity INT UNSIGNED、version | 同张到货的行号唯一，(receipt_id, purchase_order_line_id) 唯一。按采购行查询历次交接并汇总有效明细的 received_quantity。本次到货数量登记后固定，错误按整单作废规则办理 |
 | `procurement_receipt_handling` 一次到货事项 | receipt_line_id、note、created_by、created_at | 按发生事项的到货行和登记顺序查询，只追加。可记录与供应商商定的处理办法 |
 | `quality_incoming_inspection_report` 一版报告 | report_no、receipt_line_id、previous_record_id?、correction_reason?、inspection_method VARCHAR(16)、qualified_quantity、unqualified_quantity、inspected_at、expires_on?、result_note?、evidence_reference?、inspection_details JSON、header_snapshot JSON、created_by、created_at | header_snapshot 保存上节打印字段；inspection_details 保存列及有序数据行。前驱 ID 唯一，按到货行、登记时间、ID 查历史和当前版。首次登记在来源锁内核对尚无报告 |
 
-现有供应商、物料、版本和人员均引用项目已有 ID。业务单号在单据事务中分配。计价确认、更正、作废、结束与恢复均写操作日志。来源归属和状态切换由后端在事务内核对。表结构确认后按三个阶段追加成对的增量迁移，保留新项目已有记录。
+现有供应商、物料、版本和人员均引用项目已有 ID。业务单号在单据事务中分配。计价确认、更正、作废、结束与恢复均写操作日志。来源归属和状态切换由后端在事务内核对。三个阶段分别使用成对的增量迁移，保留新项目已有记录。
 
 ## 页面与接口怎样接通？
 
-沿用采购、到货、来料三个旧页面的筛选、工具栏、服务端分页、整单展开、详情弹窗和草稿保护。采购页面提供免收费数和计价约定的登记与更正、草稿、下单、取消、整单或逐行结束、逐行恢复、金额更正和余量换单来源。到货页面提供逐行登记本次数量、事项、补发登记、整单作废。质量页面提供到货查询、首次登记、修订、报告历史和打印。单据按真实行 ID 定位，详情查看失败时允许重试并保留草稿。
+采购页面沿用旧页面的筛选、工具栏、服务端分页、整单展开、详情弹窗和草稿保护。到货和来料页面同样沿用这些交互。到货页面提供逐行登记本次数量、事项、补发登记、整单作废。质量页面提供到货查询、首次登记、修订、报告历史和打印。单据按真实行 ID 定位，详情查看失败时允许重试并保留草稿。
 
 三个页面各有查看权限，每个写动作由后端鉴权。收货人员可登记交接，有到货事项权限的人员可追加事项，采购人员凭计价权限按采购行版本确认或更正免收费数，已下单和已结束的采购行都可办理，质检人员凭质量权限读取到货来源和登记报告。前端按同一份 OpenAPI 分模块生成请求函数，沿用[现有接口及错误约定](../../../../../../docs/api-conventions.md)。
 

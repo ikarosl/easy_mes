@@ -660,6 +660,441 @@ export interface UpdateSupplierDto {
   version: number;
 }
 
+export type PurchaseSummaryDtoStatus =
+  (typeof PurchaseSummaryDtoStatus)[keyof typeof PurchaseSummaryDtoStatus];
+
+export const PurchaseSummaryDtoStatus = {
+  draft: 'draft',
+  ordered: 'ordered',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface PurchaseSummaryDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  purchaseNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  supplierId: string;
+  supplierName: string;
+  status: PurchaseSummaryDtoStatus;
+  /** @nullable */
+  remark: string | null;
+  createdAt: string;
+  /** @nullable */
+  orderedAt: string | null;
+  lineCount: number;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface PurchasePageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: PurchaseSummaryDto[];
+}
+
+export interface PurchaseSupplierOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  supplierName: string;
+}
+
+export interface PurchaseSupplierPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: PurchaseSupplierOptionDto[];
+}
+
+export type PurchaseMaterialOptionDtoVariantStatus =
+  (typeof PurchaseMaterialOptionDtoVariantStatus)[keyof typeof PurchaseMaterialOptionDtoVariantStatus];
+
+export const PurchaseMaterialOptionDtoVariantStatus = {
+  NUMBER_0: 0,
+  NUMBER_1: 1,
+} as const;
+
+export interface PurchaseMaterialOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  materialCode: string;
+  materialName: string;
+  variantCode: string;
+  unit: string;
+  variantStatus: PurchaseMaterialOptionDtoVariantStatus;
+}
+
+export interface PurchaseMaterialPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: PurchaseMaterialOptionDto[];
+}
+
+export interface PurchaseOriginOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  lineNo: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  orderId: string;
+  purchaseNo: string;
+  supplierName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  materialCode: string;
+  /** @nullable */
+  materialName: string | null;
+  variantCode: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+}
+
+export interface PurchaseOriginPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: PurchaseOriginOptionDto[];
+}
+
+export type PurchaseLineDtoPricingStatus =
+  (typeof PurchaseLineDtoPricingStatus)[keyof typeof PurchaseLineDtoPricingStatus];
+
+export const PurchaseLineDtoPricingStatus = {
+  standard: 'standard',
+  pending: 'pending',
+  confirmed: 'confirmed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type PurchaseLineDtoTotalAmountSource =
+  | (typeof PurchaseLineDtoTotalAmountSource)[keyof typeof PurchaseLineDtoTotalAmountSource]
+  | null;
+
+export const PurchaseLineDtoTotalAmountSource = {
+  manual: 'manual',
+  calculated: 'calculated',
+} as const;
+
+export type PurchaseLineDtoStatus =
+  (typeof PurchaseLineDtoStatus)[keyof typeof PurchaseLineDtoStatus];
+
+export const PurchaseLineDtoStatus = {
+  draft: 'draft',
+  open: 'open',
+  closed: 'closed',
+  cancelled: 'cancelled',
+} as const;
+
+export type PurchaseLineDtoBillingStatus =
+  (typeof PurchaseLineDtoBillingStatus)[keyof typeof PurchaseLineDtoBillingStatus];
+
+export const PurchaseLineDtoBillingStatus = {
+  calculated: 'calculated',
+  pending: 'pending',
+  quantity_mismatch: 'quantity_mismatch',
+  unpriced: 'unpriced',
+} as const;
+
+export interface PurchaseLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  orderId: string;
+  lineNo: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  materialCode: string;
+  /** @nullable */
+  materialName: string | null;
+  variantCode: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  giftQuantity: string;
+  pricingStatus: PurchaseLineDtoPricingStatus;
+  /** @nullable */
+  pricingNote: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  originOrderLineId: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  originOrderId: string | null;
+  /** @nullable */
+  originPurchaseNo: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  taxExclusiveAmount: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  taxInclusiveAmount: string | null;
+  taxRatePercent: string;
+  /** @nullable */
+  totalAmount: string | null;
+  /** @nullable */
+  totalAmountSource: PurchaseLineDtoTotalAmountSource;
+  status: PurchaseLineDtoStatus;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  receivedQuantity: string;
+  /** @nullable */
+  billableQuantity: string | null;
+  /** @nullable */
+  billableAmount: string | null;
+  billingStatus: PurchaseLineDtoBillingStatus;
+}
+
+export type PurchaseDetailDtoStatus =
+  (typeof PurchaseDetailDtoStatus)[keyof typeof PurchaseDetailDtoStatus];
+
+export const PurchaseDetailDtoStatus = {
+  draft: 'draft',
+  ordered: 'ordered',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface PurchaseDetailDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  purchaseNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  supplierId: string;
+  supplierName: string;
+  status: PurchaseDetailDtoStatus;
+  /** @nullable */
+  remark: string | null;
+  createdAt: string;
+  /** @nullable */
+  orderedAt: string | null;
+  lineCount: number;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  lines: PurchaseLineDto[];
+  canCancel: boolean;
+}
+
+export interface PurchaseDraftLineDto {
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  taxExclusiveAmount?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  taxInclusiveAmount?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  taxRatePercent?: string | null;
+  /**
+   * @maxLength 128
+   * @nullable
+   */
+  manualTotalAmount?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  originOrderLineId?: string | null;
+}
+
+export interface PurchaseDraftDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  supplierId: string;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  lines: PurchaseDraftLineDto[];
+}
+
+export interface DocumentResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+}
+
+export interface EditPurchaseDraftDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  supplierId: string;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  lines: PurchaseDraftLineDto[];
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface DocumentVersionDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface DocumentReasonDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+}
+
+export interface CorrectPurchaseLineDto {
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  taxExclusiveAmount?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  taxInclusiveAmount?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  taxRatePercent?: string | null;
+  /**
+   * @maxLength 128
+   * @nullable
+   */
+  manualTotalAmount?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface CorrectPurchaseAmountsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  lines: CorrectPurchaseLineDto[];
+}
+
+export type PurchasePriceDtoPricingStatus =
+  (typeof PurchasePriceDtoPricingStatus)[keyof typeof PurchasePriceDtoPricingStatus];
+
+export const PurchasePriceDtoPricingStatus = {
+  standard: 'standard',
+  pending: 'pending',
+  confirmed: 'confirmed',
+} as const;
+
+export interface PurchasePriceDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+  /** @pattern ^(0|[1-9][0-9]{0,19})$ */
+  giftQuantity: string;
+  pricingStatus: PurchasePriceDtoPricingStatus;
+}
+
 export type ProductStatus = (typeof ProductStatus)[keyof typeof ProductStatus];
 
 export const ProductStatus = {
@@ -3771,6 +4206,81 @@ export type ListSuppliersParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+};
+
+export type ListPurchaseOrdersParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  status?: ListPurchaseOrdersStatus;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  supplierId?: string;
+};
+
+export type ListPurchaseOrdersStatus =
+  (typeof ListPurchaseOrdersStatus)[keyof typeof ListPurchaseOrdersStatus];
+
+export const ListPurchaseOrdersStatus = {
+  draft: 'draft',
+  ordered: 'ordered',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type ListPurchaseSupplierOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+};
+
+export type ListPurchaseMaterialOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+};
+
+export type ListPurchaseOrderOriginsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId?: string;
 };
 
 export type ListProductCategoriesParams = {

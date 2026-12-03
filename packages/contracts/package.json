@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./procurement": {
+      "types": "./src/procurement.ts",
+      "import": "./dist/procurement.js"
+    },
     "./personnel": {
       "types": "./src/personnel.ts",
       "import": "./dist/personnel.js"
