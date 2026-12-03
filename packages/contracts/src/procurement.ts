@@ -23,3 +23,11 @@ export const purchaseLineStatusLabels = {
 } as const;
 export const pricingStatuses = ['standard', 'pending', 'confirmed'] as const;
 export type PricingStatus = (typeof pricingStatuses)[number];
+
+export const receiptPermissions = {
+  view: 'warehouse:receipts:view', confirm: 'warehouse:receipts:confirm',
+  void: 'warehouse:receipts:void', handle: 'warehouse:receipts:handle',
+} as const;
+export const purchaseReceiptMaxLines = 100;
+export const purchaseReceiptMaxQuantity = 99_999_999;
+export const purchaseReceiptMaxTextLength = 2_000;

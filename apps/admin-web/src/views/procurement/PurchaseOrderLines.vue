@@ -55,7 +55,13 @@
     >
       <template #default="{ row }">
         <template v-if="row.status === 'open' || row.status === 'closed'">
-          {{ row.receivedQuantity }} / {{ row.giftQuantity }} {{ row.unit }}
+          <div>{{ row.receivedQuantity }} / {{ row.giftQuantity }} {{ row.unit }}</div>
+          <RouterLink
+            v-if="canViewReceipts"
+            :to="{ name: 'procurement-receipts', query: { purchaseOrderLineId: row.id } }"
+            class="receipt-history-link"
+            >到货记录</RouterLink
+          >
         </template>
         <template v-else>—</template>
       </template>
@@ -154,8 +160,11 @@
 </template>
 
 <script setup lang="ts">
-import { purchaseLineStatusLabels } from '@mes/contracts/procurement';
+import { purchaseLineStatusLabels, receiptPermissions } from '@mes/contracts/procurement';
+import { computed } from 'vue';
+import { RouterLink } from 'vue-router';
 import type { PurchaseDetailDto, PurchaseLineDto } from '../../api/generated/api.schemas';
+import { useAuthStore } from '../../stores/auth';
 
 const props = defineProps<{
   order: PurchaseDetailDto;
@@ -171,6 +180,8 @@ const emit = defineEmits<{
   origin: [orderId: string, lineId: string];
   renew: [line: PurchaseLineDto];
 }>();
+const auth = useAuthStore();
+const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
 
 function statusLabel(row: PurchaseLineDto): string {
   return purchaseLineStatusLabels[row.status];
@@ -202,6 +213,10 @@ function billingLabel(row: PurchaseLineDto): string {
 .muted {
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+
+.receipt-history-link {
+  color: var(--el-color-primary);
 }
 
 .line-actions {

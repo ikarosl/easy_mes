@@ -67,5 +67,7 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
     groups.push({ key: 'production', title: '生产管理', items: productionItems });
   }
 
+  const receipts = resolveItem('procurement-receipts');
+  if (receipts) groups.push({ key: 'warehouse', title: '仓储管理', items: [receipts] });
   return { home: resolveItem('home'), groups };
 }

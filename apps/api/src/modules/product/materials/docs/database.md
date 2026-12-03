@@ -48,3 +48,7 @@
 `uk_material_variants_code` 保证完整编码唯一，按 `utf8mb4_0900_ai_ci` 比较。`uk_material_variants_version` 保证同一基础物料的大小版本组合唯一，也用于按基础物料查询版本数量和明细。归属和办理人以 ID 关联，由应用核对。
 
 应用锁定版本行后校验 `version`，并通过[附件模块](../../../attachment/README.md)核验每份规格书的绑定资格。规格书增减与 `material_variant/specification` 保留引用和成功审计一起提交。停用版本保留文件 ID 和引用。
+
+## 采购到货能读取哪些物料资料？
+
+[采购到货查询](../../../procurement/receipts/infrastructure/queries/mysql-purchase-receipts.ts)按 `material_variants.id`、`material_id` 和 `materials.id` 读取物料名称 `material_name`。筛选可登记的采购行时，可读取 `materials.category_id`、`materials.status` 和 `item_categories` 的 `id`、`item_kind`、`status`。这些查询只读。正式登记时由产品模块在事务内核验所选物料。

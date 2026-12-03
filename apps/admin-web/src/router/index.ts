@@ -1,4 +1,4 @@
-import { purchaseOrderPermissions } from '@mes/contracts/procurement';
+import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
 import {
   taskPermissions,
   trackingPermissions,
@@ -30,6 +30,12 @@ declare module 'vue-router' {
 }
 
 const pages: RouteRecordRaw[] = [
+  {
+    path: 'procurement/receipts',
+    name: 'procurement-receipts',
+    component: () => import('../views/procurement/PurchaseReceiptsPage.vue'),
+    meta: { title: '采购到货', keepAliveName: 'PurchaseReceiptsPage', permission: receiptPermissions.view },
+  },
   {
     path: 'procurement/purchase-orders',
     name: 'procurement-orders',

@@ -1095,6 +1095,295 @@ export interface PurchasePriceDto {
   pricingStatus: PurchasePriceDtoPricingStatus;
 }
 
+export interface ReceiptMatchedLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptLineId: string;
+  receivedQuantity: number;
+  unit: string;
+}
+
+export interface ReceiptListItemDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  receiptNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderId: string;
+  purchaseNo: string;
+  supplierName: string;
+  receivedAt: string;
+  isVoided: boolean;
+  lineCount: number;
+  /** 按采购行筛选时返回本次到货的明细 */
+  matchedLine?: ReceiptMatchedLineDto;
+}
+
+export interface ReceiptPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ReceiptListItemDto[];
+}
+
+export interface ReceiptLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId: string;
+  lineNo: number;
+  materialName: string;
+  materialCode: string;
+  variantCode: string;
+  unit: string;
+  receivedQuantity: number;
+}
+
+export interface ReceiptDetailDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  receiptNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderId: string;
+  purchaseNo: string;
+  supplierName: string;
+  receivedAt: string;
+  isVoided: boolean;
+  lineCount: number;
+  /** @nullable */
+  handoverEvidence: string | null;
+  /** @nullable */
+  remark: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @nullable */
+  voidReason: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  voidedBy: string | null;
+  /** @nullable */
+  voidedAt: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  lines: ReceiptLineDto[];
+}
+
+export interface ReceiptLineLocationDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptLineId: string;
+}
+
+export interface ReceiptHandlingDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  note: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface ReceiptHandlingPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ReceiptHandlingDto[];
+}
+
+export type ReceiptPurchaseOrderOptionDtoStatus =
+  (typeof ReceiptPurchaseOrderOptionDtoStatus)[keyof typeof ReceiptPurchaseOrderOptionDtoStatus];
+
+export const ReceiptPurchaseOrderOptionDtoStatus = {
+  ordered: 'ordered',
+  completed: 'completed',
+} as const;
+
+export interface ReceiptPurchaseOrderOptionDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  purchaseNo: string;
+  supplierName: string;
+  status: ReceiptPurchaseOrderOptionDtoStatus;
+  lineCount: number;
+}
+
+export interface ReceiptPurchaseOrderOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ReceiptPurchaseOrderOptionDto[];
+}
+
+export type ReceiptPurchaseOrderLineDtoStatus =
+  (typeof ReceiptPurchaseOrderLineDtoStatus)[keyof typeof ReceiptPurchaseOrderLineDtoStatus];
+
+export const ReceiptPurchaseOrderLineDtoStatus = {
+  open: 'open',
+  closed: 'closed',
+} as const;
+
+export interface ReceiptPurchaseOrderLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  lineNo: number;
+  materialName: string;
+  materialCode: string;
+  variantCode: string;
+  unit: string;
+  plannedQuantity: number;
+  /** 采购行有效到货的累计数量 */
+  receivedQuantity: string;
+  status: ReceiptPurchaseOrderLineDtoStatus;
+  canReceive: boolean;
+}
+
+export type ReceiptPurchaseOrderDetailDtoStatus =
+  (typeof ReceiptPurchaseOrderDetailDtoStatus)[keyof typeof ReceiptPurchaseOrderDetailDtoStatus];
+
+export const ReceiptPurchaseOrderDetailDtoStatus = {
+  ordered: 'ordered',
+  completed: 'completed',
+} as const;
+
+export interface ReceiptPurchaseOrderDetailDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  purchaseNo: string;
+  supplierName: string;
+  status: ReceiptPurchaseOrderDetailDtoStatus;
+  lineCount: number;
+  lines: ReceiptPurchaseOrderLineDto[];
+}
+
+export interface ConfirmReceiptLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  receivedQuantity: number;
+  /** 登记已结束采购行的免费补发 */
+  freeReplacement?: boolean;
+}
+
+export interface ConfirmReceiptDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderId: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  purchaseOrderVersion: number;
+  receivedAt: string;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  handoverEvidence?: string | null;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  lines: ConfirmReceiptLineDto[];
+}
+
+export interface ReceiptCommandResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+}
+
+export interface VoidReceiptLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptLineId: string;
+}
+
+export interface VoidReceiptDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  lines: VoidReceiptLineDto[];
+}
+
+export interface RecordReceiptHandlingDto {
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  note: string;
+}
+
 export type ProductStatus = (typeof ProductStatus)[keyof typeof ProductStatus];
 
 export const ProductStatus = {
@@ -4281,6 +4570,56 @@ export type ListPurchaseOrderOriginsParams = {
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialVariantId?: string;
+};
+
+export type ListPurchaseReceiptsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /**
+   * 按采购明细 ID 筛选，返回该行历次到货
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  purchaseOrderLineId?: string;
+  /** 是否已作废 */
+  voided?: boolean;
+};
+
+export type ListReceiptLineHandlingParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListReceiptPurchaseOrderOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
 };
 
 export type ListProductCategoriesParams = {

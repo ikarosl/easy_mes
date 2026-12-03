@@ -1,0 +1,1 @@
+DROP TABLE procurement_receipt_handling, procurement_receipt_line, procurement_receipt;

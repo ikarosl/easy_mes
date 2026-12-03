@@ -1,4 +1,4 @@
-import { purchaseOrderPermissions } from '@mes/contracts/procurement';
+import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
 import { personnelPermissions } from '@mes/contracts/personnel';
 import { workbenchPermissions, trackingPermissions } from '@mes/contracts/production';
 import { attachmentPermissions } from '../../attachment/public-permissions.js';
@@ -21,6 +21,10 @@ import { identityPermissions } from '../domain/identity.js';
 
 export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatalogEntry[] = [
   { parentGroup: '采购管理', group: '采购单', name: '查看采购单', code: purchaseOrderPermissions.view },
+  { parentGroup: '仓储管理', group: '采购到货', name: '查看到货', code: receiptPermissions.view },
+  { parentGroup: '仓储管理', group: '采购到货', name: '登记到货', code: receiptPermissions.confirm },
+  { parentGroup: '仓储管理', group: '采购到货', name: '登记事项', code: receiptPermissions.handle },
+  { parentGroup: '仓储管理', group: '采购到货', name: '作废到货单', code: receiptPermissions.void },
   { parentGroup: '采购管理', group: '采购单', name: '新建采购单', code: purchaseOrderPermissions.create },
   { parentGroup: '采购管理', group: '采购单', name: '编辑采购草稿', code: purchaseOrderPermissions.update },
   { parentGroup: '采购管理', group: '采购单', name: '正式下单', code: purchaseOrderPermissions.place },
