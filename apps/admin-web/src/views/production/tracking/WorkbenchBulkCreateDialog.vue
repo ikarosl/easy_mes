@@ -21,7 +21,6 @@
           <ProductionQuantityInput
             v-model="totalText"
             :disabled="locked || !!result"
-            controls-position="right"
           />
         </el-form-item>
         <el-form-item
@@ -31,7 +30,6 @@
           <ProductionQuantityInput
             v-model="perCardText"
             :disabled="locked || !!result"
-            controls-position="right"
           />
         </el-form-item>
       </div>

@@ -206,7 +206,6 @@
                 <ProductionQuantityInput
                   id="workbench-create-quantity"
                   v-model="createQuantity"
-                  controls-position="right"
                   :disabled="setupLocked || !canCreate"
                 />
                 <el-popover
@@ -1096,7 +1095,7 @@ useActivePageSerialScan(
   font-size: 14px;
 }
 .create-controls .el-input-number {
-  width: 140px;
+  width: 156px;
 }
 .create-controls .el-button {
   margin-left: 0;

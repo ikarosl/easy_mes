@@ -6,6 +6,10 @@
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
+    "./procurement-amount": {
+      "types": "./src/procurement-amount.ts",
+      "import": "./dist/procurement-amount.js"
+    },
     "./tracking-card-barcode": {
       "types": "./src/tracking-card-barcode.ts",
       "import": "./dist/tracking-card-barcode.js"
@@ -23,5 +27,8 @@
   },
   "devDependencies": {
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "decimal.js": "catalog:"
   }
 }

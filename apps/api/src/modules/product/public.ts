@@ -25,3 +25,4 @@ export {
   DemoMaterialSeedError,
   seedDemoMaterial,
 } from './infrastructure/mysql-seed-demo-materials.js';
+export { purchaseMaterialNames, purchaseMaterialOptions, requirePurchaseMaterial } from './infrastructure/purchasable-materials.js';

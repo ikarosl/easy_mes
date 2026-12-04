@@ -161,12 +161,13 @@ body {
 }
 
 .content {
+  --route-content-padding: 20px;
   position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
   isolation: isolate;
-  padding: 20px;
+  padding: var(--route-content-padding);
 }
 
 .route-dialog-overlay.el-overlay,

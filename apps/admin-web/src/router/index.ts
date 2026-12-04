@@ -1,4 +1,9 @@
 import {
+  incomingInspectionPermissions,
+  purchaseOrderPermissions,
+  receiptPermissions,
+} from '@mes/contracts/procurement';
+import {
   taskPermissions,
   trackingPermissions,
   workbenchPermissions,
@@ -29,6 +34,36 @@ declare module 'vue-router' {
 }
 
 const pages: RouteRecordRaw[] = [
+  {
+    path: 'quality/inbound-inspections',
+    name: 'quality-inbound-inspections',
+    component: () => import('../views/quality/InboundInspectionsPage.vue'),
+    meta: {
+      title: '来料质检',
+      keepAliveName: 'InboundInspectionsPage',
+      permission: incomingInspectionPermissions.view,
+    },
+  },
+  {
+    path: 'procurement/receipts',
+    name: 'procurement-receipts',
+    component: () => import('../views/procurement/PurchaseReceiptsPage.vue'),
+    meta: {
+      title: '采购到货',
+      keepAliveName: 'PurchaseReceiptsPage',
+      permission: receiptPermissions.view,
+    },
+  },
+  {
+    path: 'procurement/purchase-orders',
+    name: 'procurement-orders',
+    component: () => import('../views/procurement/PurchaseOrdersPage.vue'),
+    meta: {
+      title: '采购单',
+      keepAliveName: 'PurchaseOrdersPage',
+      permission: purchaseOrderPermissions.view,
+    },
+  },
   {
     path: '',
     name: 'home',

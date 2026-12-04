@@ -1,0 +1,22 @@
+CREATE TABLE `quality_incoming_inspection_report` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `report_no` varchar(100) NOT NULL,
+  `receipt_line_id` bigint unsigned NOT NULL,
+  `previous_record_id` bigint unsigned DEFAULT NULL,
+  `correction_reason` text,
+  `inspection_method` varchar(16) NOT NULL,
+  `qualified_quantity` int unsigned NOT NULL,
+  `unqualified_quantity` int unsigned NOT NULL,
+  `inspected_at` datetime(3) NOT NULL,
+  `expires_on` date DEFAULT NULL,
+  `result_note` text,
+  `evidence_reference` text,
+  `inspection_details` json NOT NULL,
+  `header_snapshot` json NOT NULL,
+  `created_by` bigint unsigned NOT NULL,
+  `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_incoming_report_no` (`report_no`),
+  UNIQUE KEY `uk_incoming_report_previous` (`previous_record_id`),
+  KEY `idx_incoming_report_line` (`receipt_line_id`,`created_at` DESC,`id` DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

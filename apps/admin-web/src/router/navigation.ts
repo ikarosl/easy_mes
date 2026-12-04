@@ -56,7 +56,11 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
   );
   if (productItems.length) groups.push({ key: 'product', title: '产品资料', items: productItems });
   const suppliers = resolveItem('procurement-suppliers');
-  if (suppliers) groups.push({ key: 'procurement', title: '采购管理', items: [suppliers] });
+  const procurementItems = [resolveItem('procurement-orders'), suppliers].filter(
+    (item) => item !== undefined,
+  );
+  if (procurementItems.length)
+    groups.push({ key: 'procurement', title: '采购管理', items: procurementItems });
   const orders = resolveItem('production-orders');
   const tasks = resolveItem('production-tasks');
   const workbench = resolveItem('production-workbench');
@@ -66,5 +70,9 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
     groups.push({ key: 'production', title: '生产管理', items: productionItems });
   }
 
+  const receipts = resolveItem('procurement-receipts');
+  const inspections = resolveItem('quality-inbound-inspections');
+  if (inspections) groups.push({ key: 'quality', title: '质量管理', items: [inspections] });
+  if (receipts) groups.push({ key: 'warehouse', title: '仓储管理', items: [receipts] });
   return { home: resolveItem('home'), groups };
 }

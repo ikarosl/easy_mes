@@ -22,6 +22,8 @@
 
 [追踪卡作废资格查询](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-card-void-query.ts)按卡 ID（`target_id`）和单盘建卡操作编码（`action`）读取 `after_data.firstStepId`，用来识别建卡时自动登记的首站。可作废的情况见[生产管理](../../../modules/production/README.md#哪些误建的追踪卡可以作废)。
 
+[采购单历史查询](../../../modules/procurement/infrastructure/queries/mysql-purchase-order-history.ts)读取上文列出的七个日志字段，以采购主单 ID 为目标。行操作和主单操作都从同一组采购日志读取。查询一行时，在单内按物料版本匹配变更前后的业务字段，草稿编辑重建行 ID 也能查到该版本的变更。
+
 供应商操作的目标是[采购供应商 ID](../../../modules/procurement/docs/database.md#procurement_supplier)。初始化管理员、修改密码和停用账号时，目标是被操作的用户，见[身份模块表结构](../../../modules/identity/docs/database.md)。角色操作（`identity.role.*`）的目标是角色 ID。工单操作（`work-order.*`）的目标是工单 ID。任务操作（`production-task.*`）及任务演示初始化（`production.task.demo.initialize`）的目标是任务 ID。工单与任务的对应关系见[生产表结构](../../../modules/production/docs/database.md)。已有日志保留写入时的办理人编号。审计表通过保存当时的目标 ID 和快照独立保留历史，因此这些 ID 无外键。
 
 批量和研发工单的演示初始化分别使用 `work-order.demo.mass-production.initialize` 和 `work-order.demo.research.initialize`，`after_data` 保存初始化时的工单 ID 和单号。物料演示初始化使用 `product.demo.material-category.initialize`、`product.demo.material.initialize` 和 `product.demo.material-variant.initialize`，分别记录分类、基础物料和版本的 ID 和编码。相关命令见[演示数据初始化](../../../../../../packages/database/README.md#怎样加载演示数据)。

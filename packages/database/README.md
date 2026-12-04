@@ -1,6 +1,6 @@
 # @mes/database
 
-这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)、[产品资料](../../apps/api/src/modules/product/docs/database.md)、[附件管理](../../apps/api/src/modules/attachment/docs/database.md)和[工单与生产任务](../../apps/api/src/modules/production/docs/database.md)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
+这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)、[到货与事项](../../apps/api/src/modules/procurement/receipts/docs/database.md)、[来料报告](../../apps/api/src/modules/quality/docs/database.md)、[产品资料](../../apps/api/src/modules/product/docs/database.md)、[附件管理](../../apps/api/src/modules/attachment/docs/database.md)和[工单与生产任务](../../apps/api/src/modules/production/docs/database.md)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
 
 ## 怎样连接数据库？
 

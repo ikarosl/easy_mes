@@ -32,7 +32,7 @@
     >
       <el-table-column
         label="顺序"
-        width="100"
+        width="140"
       >
         <template #default="{ $index }">
           <el-input-number
@@ -42,7 +42,6 @@
             :precision="0"
             :aria-label="`第 ${$index + 1} 道工序的顺序`"
             :disabled="disabled"
-            controls-position="right"
             @change="(position: number | null | undefined) => moveToPosition($index, position)"
           />
         </template>

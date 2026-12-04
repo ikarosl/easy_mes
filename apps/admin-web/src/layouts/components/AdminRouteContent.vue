@@ -17,12 +17,13 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { RouterView } from 'vue-router';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { RouterView, useRoute } from 'vue-router';
 import { canOpenPage } from '../../router/navigation';
 import { useTabsStore } from '../../stores/tabs';
 
 const props = defineProps<{ sidebarCollapsed: boolean }>();
+const route = useRoute();
 const tabs = useTabsStore();
 const contentRef = ref<HTMLElement>();
 let contentObserver: ResizeObserver | undefined;
@@ -37,6 +38,21 @@ function updateOverlayBounds(): void {
   content.style.setProperty('--route-overlay-width', width + 'px');
   content.style.setProperty('--route-overlay-height', height + 'px');
 }
+
+watch(
+  () => route.name,
+  async (name, previousName) => {
+    const content = contentRef.value;
+    if (!content) return;
+    const previous = tabs.tabs.find((tab) => tab.name === previousName);
+    if (previous) previous.scrollTop = content.scrollTop;
+
+    await nextTick();
+    if (route.name === name) {
+      content.scrollTop = tabs.tabs.find((tab) => tab.name === name)?.scrollTop ?? 0;
+    }
+  },
+);
 
 watch(() => props.sidebarCollapsed, updateOverlayBounds, { flush: 'post' });
 

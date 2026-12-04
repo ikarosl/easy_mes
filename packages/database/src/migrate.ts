@@ -33,6 +33,9 @@ const identityTables = [
 ];
 const maxUnsignedBigint = 18_446_744_073_709_551_615n;
 const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0018_procurement_orders', ['procurement_order', 'procurement_order_line']],
+  ['0019_procurement_receipts', ['procurement_receipt', 'procurement_receipt_line', 'procurement_receipt_handling']],
+  ['0020_quality_incoming_reports', ['quality_incoming_inspection_report']],
   ['0001_procurement_supplier', ['procurement_supplier']],
   ['0002_operation_log', ['operation_log']],
   [identityMigration, identityTables],
@@ -216,6 +219,18 @@ async function readFirstIdentityUserId(connection: PoolConnection): Promise<bigi
 
 function normalizeCreateTable(sql: string): string {
   return sql
+    // MySQL quotes numeric defaults in SHOW CREATE and pads DECIMAL to its column scale.
+    .replace(
+      /^([ \t]*`\w+` (?:tinyint|int|bigint|decimal\(\d+,\d+\))(?: unsigned)? NOT NULL DEFAULT )('?)(\d+)(?:\.(\d+))?\2(?=,?$)/gim,
+      (_match: string, column: string, _quote: string, whole: string, fraction?: string) => {
+        const significant = fraction?.replace(/0+$/, '');
+        return column + whole + (significant ? '.' + significant : '');
+      },
+    )
+    .replace(/^([ \t]*(?:PRIMARY KEY|(?:UNIQUE )?KEY `\w+`) \()([^\n)]+)(\),?$)/gm,
+      (_match: string, prefix: string, columns: string, end: string) =>
+        prefix + columns.replace(/,\s*(?=`)/g, ',') + end,
+    )
     .replace(/\bAUTO_INCREMENT\s*=\s*(?:[0-9]+|\?)(?=\s|;|$)/i, '')
     .replace(/;\s*$/, '')
     .replace(/\s+/g, ' ')

@@ -75,7 +75,6 @@
           :precision="1"
           :step="1"
           :disabled="saving || busy"
-          controls-position="right"
         />
         <span class="field-unit">mm</span>
       </el-form-item>
@@ -90,7 +89,6 @@
           :precision="1"
           :step="1"
           :disabled="saving || busy"
-          controls-position="right"
         />
         <span class="field-unit">mm</span>
       </el-form-item>
@@ -105,7 +103,6 @@
           :precision="0"
           :step="1"
           :disabled="saving || busy"
-          controls-position="right"
         />
         <span class="field-unit">份</span>
       </el-form-item>
