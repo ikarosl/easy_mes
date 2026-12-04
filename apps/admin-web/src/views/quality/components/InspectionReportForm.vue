@@ -18,70 +18,72 @@
         </el-radio>
       </el-radio-group>
     </el-form-item>
-    <div class="fields-grid">
-      <el-form-item
-        :label="sampling ? '样本合格数' : '合格数'"
-        required
+    <div class="inspection-summary-fields">
+      <div class="fields-grid">
+        <el-form-item
+          :label="sampling ? '样本合格数' : '合格数'"
+          required
+        >
+          <div class="quantity-input">
+            <el-input-number
+              v-model="draft.qualifiedQuantity"
+              :min="0"
+              :max="incomingInspectionQuantityMax"
+              :precision="0"
+              controls-position="right"
+              :aria-label="sampling ? '样本合格数' : '合格数'"
+            />
+            <span>{{ unit }}</span>
+          </div>
+        </el-form-item>
+        <el-form-item
+          :label="sampling ? '样本不合格数' : '不合格数'"
+          required
+        >
+          <div class="quantity-input">
+            <el-input-number
+              v-model="draft.unqualifiedQuantity"
+              :min="0"
+              :max="incomingInspectionQuantityMax"
+              :precision="0"
+              controls-position="right"
+              :aria-label="sampling ? '样本不合格数' : '不合格数'"
+            />
+            <span>{{ unit }}</span>
+          </div>
+        </el-form-item>
+      </div>
+      <InlineHint
+        :tone="attempted && !quantities ? 'danger' : 'info'"
+        class="quantity-hint"
       >
-        <div class="quantity-input">
-          <el-input-number
-            v-model="draft.qualifiedQuantity"
-            :min="0"
-            :max="incomingInspectionQuantityMax"
-            :precision="0"
-            controls-position="right"
-            :aria-label="sampling ? '样本合格数' : '合格数'"
+        {{ sampling ? '样本总数' : '检查总数' }}：
+        <strong v-if="quantities">{{ quantities.inspectedQuantity }} {{ unit }}</strong>
+        <template v-else>请填写合格数和不合格数，合计须为 1 至 99,999,999。</template>
+        <template v-if="sampling && quantities">抽检只填写本次检查的样本数量。</template>
+      </InlineHint>
+      <div class="fields-grid">
+        <el-form-item
+          label="检验时间"
+          :error="attempted && !draft.inspectedAt ? '请选择检验时间' : undefined"
+          required
+        >
+          <el-date-picker
+            :model-value="timeInput"
+            type="datetime"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            @update:model-value="setInspectedAt"
           />
-          <span>{{ unit }}</span>
-        </div>
-      </el-form-item>
-      <el-form-item
-        :label="sampling ? '样本不合格数' : '不合格数'"
-        required
-      >
-        <div class="quantity-input">
-          <el-input-number
-            v-model="draft.unqualifiedQuantity"
-            :min="0"
-            :max="incomingInspectionQuantityMax"
-            :precision="0"
-            controls-position="right"
-            :aria-label="sampling ? '样本不合格数' : '不合格数'"
+        </el-form-item>
+        <el-form-item label="有效期（选填）">
+          <el-date-picker
+            v-model="draft.expiresOn"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
           />
-          <span>{{ unit }}</span>
-        </div>
-      </el-form-item>
-    </div>
-    <InlineHint
-      :tone="attempted && !quantities ? 'danger' : 'info'"
-      class="quantity-hint"
-    >
-      {{ sampling ? '样本总数' : '检查总数' }}：
-      <strong v-if="quantities">{{ quantities.inspectedQuantity }} {{ unit }}</strong>
-      <template v-else>请填写合格数和不合格数，合计须为 1 至 99,999,999。</template>
-      <template v-if="sampling && quantities">抽检只填写本次检查的样本数量。</template>
-    </InlineHint>
-    <div class="fields-grid">
-      <el-form-item
-        label="检验时间"
-        :error="attempted && !draft.inspectedAt ? '请选择检验时间' : undefined"
-        required
-      >
-        <el-date-picker
-          :model-value="timeInput"
-          type="datetime"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          @update:model-value="setInspectedAt"
-        />
-      </el-form-item>
-      <el-form-item label="有效期（选填）">
-        <el-date-picker
-          v-model="draft.expiresOn"
-          type="date"
-          value-format="YYYY-MM-DD"
-          clearable
-        />
-      </el-form-item>
+        </el-form-item>
+      </div>
     </div>
     <el-form-item
       label="检查记录"
@@ -167,10 +169,14 @@ function setInspectedAt(value: unknown): void {
 </script>
 
 <style scoped>
+.inspection-summary-fields {
+  width: min(100%, 43rem);
+  container-type: inline-size;
+}
 .fields-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 20px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  column-gap: 16px;
 }
 .fields-grid :deep(.el-date-editor) {
   width: 100%;
@@ -186,15 +192,23 @@ function setInspectedAt(value: unknown): void {
   min-width: 0;
 }
 .quantity-hint {
-  margin: 0 0 16px 112px;
+  margin: 0 0 16px;
 }
 .check-table {
   width: 100%;
   min-width: 0;
 }
-@media (max-width: 860px) {
+@container (max-width: 38rem) {
   .fields-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 21rem) {
+  .fields-grid :deep(.el-form-item) {
+    flex-direction: column;
+  }
+  .fields-grid :deep(.el-form-item__label) {
+    justify-content: flex-start;
   }
 }
 </style>
