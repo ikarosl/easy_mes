@@ -55,12 +55,14 @@
       :data="modelValue.rows"
       empty-text="暂无内容"
       class="json-table"
+      border
+      scrollbar-always-on
     >
       <el-table-column
         v-for="(column, index) in modelValue.columns"
         :key="column.key"
         :label="column.label"
-        min-width="180"
+        min-width="152"
       >
         <template #header>
           <span v-if="readonly">{{ column.label }}</span>

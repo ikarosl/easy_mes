@@ -65,22 +65,16 @@
       readonly
     />
     <el-descriptions
-      v-if="report.resultNote || report.evidenceReference || report.correctionReason"
+      v-if="report.resultNote || report.correctionReason"
       border
       :column="1"
       size="small"
     >
       <el-descriptions-item
         v-if="report.resultNote"
-        label="异常说明"
+        label="备注"
       >
         <span class="report-text">{{ report.resultNote }}</span>
-      </el-descriptions-item>
-      <el-descriptions-item
-        v-if="report.evidenceReference"
-        label="检验凭据"
-      >
-        <span class="report-text">{{ report.evidenceReference }}</span>
       </el-descriptions-item>
       <el-descriptions-item
         v-if="report.correctionReason"

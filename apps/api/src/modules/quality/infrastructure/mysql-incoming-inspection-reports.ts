@@ -36,7 +36,6 @@ interface ReportRow extends ReportSummaryRow {
   header_snapshot: unknown;
   expires_on: string | null;
   result_note: string | null;
-  evidence_reference: string | null;
   correction_reason: string | null;
   inspection_details: unknown;
 }
@@ -96,8 +95,8 @@ export class MysqlIncomingInspectionReports implements IncomingInspectionReportR
         `INSERT INTO quality_incoming_inspection_report
           (report_no, receipt_line_id, previous_record_id, correction_reason, inspection_method,
            qualified_quantity, unqualified_quantity, inspected_at, expires_on, result_note,
-           evidence_reference, inspection_details, header_snapshot, created_by)
-         VALUES (?, CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+           inspection_details, header_snapshot, created_by)
+         VALUES (?, CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, ?, ?, ?,
                  CAST(? AS UNSIGNED))`,
         [
           reportNo,
@@ -110,7 +109,6 @@ export class MysqlIncomingInspectionReports implements IncomingInspectionReportR
           record.inspectedAt.slice(0, 23).replace('T', ' '),
           record.expiresOn,
           record.resultNote,
-          record.evidenceReference,
           JSON.stringify(record.inspectionDetails),
           JSON.stringify(record.header),
           record.createdBy,
@@ -139,7 +137,7 @@ export class MysqlIncomingInspectionReports implements IncomingInspectionReportR
 
   async readById(id: string): Promise<IncomingInspectionReport> {
     const [[row]] = await getPool().execute<ReportRow[]>(
-      `SELECT ${summaryFields}, header_snapshot, expires_on, result_note, evidence_reference,
+      `SELECT ${summaryFields}, header_snapshot, expires_on, result_note,
               correction_reason, inspection_details
        FROM quality_incoming_inspection_report WHERE id = CAST(? AS UNSIGNED)`,
       [id],
@@ -151,7 +149,6 @@ export class MysqlIncomingInspectionReports implements IncomingInspectionReportR
       header: readInspectionHeader(row.header_snapshot),
       expiresOn: row.expires_on,
       resultNote: row.result_note,
-      evidenceReference: row.evidence_reference,
       correctionReason: row.correction_reason,
       inspectionDetails: readInspectionDetails(row.inspection_details),
     };

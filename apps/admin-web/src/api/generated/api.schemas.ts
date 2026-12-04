@@ -1526,8 +1526,6 @@ export interface InspectionReportDto {
   /** @nullable */
   resultNote: string | null;
   /** @nullable */
-  evidenceReference: string | null;
-  /** @nullable */
   correctionReason: string | null;
   inspectionDetails: InspectionTableDto;
 }
@@ -1552,11 +1550,6 @@ export interface CreateIncomingInspectionReportDto {
    * @nullable
    */
   resultNote?: string | null;
-  /**
-   * @maxLength 4000
-   * @nullable
-   */
-  evidenceReference?: string | null;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$

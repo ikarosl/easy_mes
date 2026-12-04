@@ -107,12 +107,6 @@ export class CreateIncomingInspectionReportDto implements IncomingInspectionRepo
   @MaxLength(incomingInspectionTextMaxLength)
   resultNote?: string | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: incomingInspectionTextMaxLength })
-  @IsOptional()
-  @IsString()
-  @MaxLength(incomingInspectionTextMaxLength)
-  evidenceReference?: string | null;
-
   @ApiPropertyOptional({ type: String, nullable: true, pattern: databaseIdPattern.source })
   @IsOptional()
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
@@ -161,7 +155,6 @@ export class InspectionReportDto
   @ApiProperty({ type: InspectionReportHeaderDto }) header!: InspectionReportHeaderDto;
   @ApiProperty({ type: String, format: 'date', nullable: true }) expiresOn!: string | null;
   @ApiProperty({ type: String, nullable: true }) resultNote!: string | null;
-  @ApiProperty({ type: String, nullable: true }) evidenceReference!: string | null;
   @ApiProperty({ type: String, nullable: true }) correctionReason!: string | null;
   @ApiProperty({ type: InspectionTableDto }) inspectionDetails!: InspectionTableDto;
 }

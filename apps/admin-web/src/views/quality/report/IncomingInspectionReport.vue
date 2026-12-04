@@ -69,11 +69,10 @@
     </table>
     <template v-if="groupIndex === columnGroups.length - 1">
       <div
-        v-if="report.resultNote || report.evidenceReference"
+        v-if="report.resultNote"
         class="report-notes"
       >
-        <div v-if="report.resultNote">异常说明：{{ report.resultNote }}</div>
-        <div v-if="report.evidenceReference">检验凭据：{{ report.evidenceReference }}</div>
+        备注：{{ report.resultNote }}
       </div>
       <div class="signatures">
         <div

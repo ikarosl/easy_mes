@@ -31,7 +31,6 @@ export interface IncomingInspectionReportInput {
   inspectedAt: string;
   expiresOn?: string | null;
   resultNote?: string | null;
-  evidenceReference?: string | null;
   inspectionDetails: unknown;
   previousRecordId?: string | null;
   correctionReason?: string | null;
@@ -55,7 +54,6 @@ export interface IncomingInspectionReport extends IncomingInspectionReportSummar
   header: IncomingInspectionHeader;
   expiresOn: string | null;
   resultNote: string | null;
-  evidenceReference: string | null;
   correctionReason: string | null;
   inspectionDetails: JsonTableData;
 }
@@ -175,8 +173,7 @@ export function normalizeIncomingInspectionReport(
     unqualifiedQuantity,
     inspectedAt: inspectionDateTime(input.inspectedAt),
     expiresOn: expiryDate(input.expiresOn),
-    resultNote: optionalText(input.resultNote, '异常说明'),
-    evidenceReference: optionalText(input.evidenceReference, '检验凭据'),
+    resultNote: optionalText(input.resultNote, '备注'),
     inspectionDetails,
     previousRecordId,
     correctionReason,

@@ -16,8 +16,8 @@
 | `unqualified_quantity` | `INT UNSIGNED` | 该版实际检查所得的不合格数量 |
 | `inspected_at` | `DATETIME(3)` | 填写的实际检验时间 |
 | `expires_on` | `DATE`，可空 | 报告填写的有效期 |
-| `result_note` | `TEXT`，可空 | 异常说明 |
-| `evidence_reference` | `TEXT`，可空 | 检验凭据说明或引用 |
+| `result_note` | `TEXT`，可空 | 本版报告的备注 |
+| `evidence_reference` | `TEXT`，可空 | 检验凭据，后端未使用 |
 | `inspection_details` | `JSON` | `columns` 按顺序保存列标识和列名，`rows` 按顺序保存以列标识为键的单元格文本 |
 | `header_snapshot` | `JSON` | 保存 `supplierName`、`purchaseNo`、`receiptNo`、`materialName`、`materialCode`、`variantCode` 和 `unit`，用于按该版内容打印 |
 | `created_by` | `BIGINT UNSIGNED` | 登记本版的登录用户，对应 `identity_user.id` |

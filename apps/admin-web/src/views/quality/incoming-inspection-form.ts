@@ -15,7 +15,6 @@ export interface IncomingInspectionDraft {
   inspectedAt: string;
   expiresOn: string;
   resultNote: string;
-  evidenceReference: string;
   previousRecordId: string | null;
   correctionReason: string;
   inspectionDetails: JsonTableData;
@@ -39,7 +38,6 @@ export function initialIncomingInspectionDraft(
     inspectedAt: report?.inspectedAt ?? toBeijingISOString(Date.now()),
     expiresOn: report?.expiresOn ?? '',
     resultNote: report?.resultNote ?? '',
-    evidenceReference: report?.evidenceReference ?? '',
     previousRecordId: report?.id ?? null,
     correctionReason: '',
     inspectionDetails: report
@@ -95,7 +93,6 @@ export function incomingInspectionPayload(
     inspectedAt,
     expiresOn: draft.expiresOn || null,
     resultNote: draft.resultNote.trim() || null,
-    evidenceReference: draft.evidenceReference.trim() || null,
     previousRecordId: draft.previousRecordId,
     correctionReason,
     inspectionDetails: prepareIncomingInspectionDetails(draft.inspectionDetails),

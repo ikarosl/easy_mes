@@ -97,17 +97,9 @@
         />
       </div>
     </el-form-item>
-    <el-form-item label="异常说明（选填）">
+    <el-form-item label="备注（选填）">
       <el-input
         v-model="draft.resultNote"
-        type="textarea"
-        :rows="2"
-        :maxlength="incomingInspectionTextMaxLength"
-      />
-    </el-form-item>
-    <el-form-item label="检验凭据（选填）">
-      <el-input
-        v-model="draft.evidenceReference"
         type="textarea"
         :rows="2"
         :maxlength="incomingInspectionTextMaxLength"
@@ -195,7 +187,7 @@ function setInspectedAt(value: unknown): void {
   margin: 0 0 16px;
 }
 .check-table {
-  width: 100%;
+  width: min(100%, 54rem);
   min-width: 0;
 }
 @container (max-width: 38rem) {
