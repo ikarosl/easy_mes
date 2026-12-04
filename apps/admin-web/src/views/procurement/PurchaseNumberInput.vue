@@ -19,7 +19,10 @@
         >{{ unit }}</span
       >
     </template>
-    <template #append>
+    <template
+      v-if="!hideStepButtons"
+      #append
+    >
       <div class="step-buttons">
         <button
           type="button"
@@ -54,6 +57,7 @@ type Direction = 'increase' | 'decrease';
 const props = withDefaults(
   defineProps<{
     label: string;
+    hideStepButtons?: boolean;
     unit?: string;
     min?: number;
     max?: number | string;
