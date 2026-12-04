@@ -8,6 +8,7 @@ export interface ViewTab {
   title: string;
   keepAliveName: string;
   closable: boolean;
+  scrollTop: number;
 }
 
 type TabCloseGuard = () => 'clean' | 'dirty' | 'saving';
@@ -22,14 +23,15 @@ export const useTabsStore = defineStore('tabs', () => {
     const { name, fullPath, meta } = route;
     if (typeof name !== 'string' || !meta.title || !meta.keepAliveName) return;
 
+    const index = tabs.value.findIndex((item) => item.name === name);
     const tab = {
       name,
       path: fullPath,
       title: meta.title,
       keepAliveName: meta.keepAliveName,
       closable: !meta.pinnedTab,
+      scrollTop: tabs.value[index]?.scrollTop ?? 0,
     };
-    const index = tabs.value.findIndex((item) => item.name === name);
     if (index === -1) {
       tabs.value.push(tab);
     } else {
