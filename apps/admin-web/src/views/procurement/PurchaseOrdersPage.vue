@@ -85,7 +85,9 @@
         :closable="false"
       />
       <TableStickyScrollbar
+        v-slot="{ viewportWidth }"
         :table="orderTable"
+        share-expanded-scroll
         aria-label="采购单列表横向滚动"
       >
         <el-table
@@ -134,7 +136,7 @@
                     >刷新明细</el-button
                   >
                   <PurchaseOrderLines
-                    scrollbar-always-on
+                    pin-actions
                     :order="details.get(row.id)!.order!"
                     :can-close="canClose && !editor?.reviewing"
                     :can-price="canPrice && !editor?.reviewing"
@@ -180,7 +182,7 @@
           </el-table-column>
           <el-table-column
             label="主单操作"
-            min-width="295"
+            :min-width="viewportWidth < 650 ? 150 : 295"
             fixed="right"
           >
             <template #default="{ row }">

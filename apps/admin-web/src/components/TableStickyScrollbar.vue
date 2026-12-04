@@ -2,10 +2,12 @@
   <div
     ref="container"
     class="table-scroll-area"
+    :class="{ 'shared-scroll': shareExpandedScroll }"
+    @scroll.capture.passive="tableScrolled"
   >
-    <slot />
+    <slot :viewport-width="viewportWidth" />
     <el-scrollbar
-      v-show="hasOverflow"
+      v-show="maxScroll > 0"
       ref="scrollbar"
       class="table-sticky-scrollbar"
       height="12px"
@@ -13,9 +15,9 @@
       :tabindex="0"
       role="region"
       :aria-label="ariaLabel"
-      @scroll="scrollTable"
+      @scroll="barScrolled"
     >
-      <div :style="{ width: `${contentWidth}px`, height: '1px' }" />
+      <div :style="{ width: `${viewportWidth + maxScroll}px`, height: '1px' }" />
     </el-scrollbar>
   </div>
 </template>
@@ -24,120 +26,146 @@
 import { onActivated, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue';
 import type { ScrollbarInstance, TableInstance } from 'element-plus';
 
-const props = withDefaults(defineProps<{ table?: TableInstance; ariaLabel?: string }>(), {
-  table: undefined,
-  ariaLabel: '表格横向滚动',
-});
+const props = withDefaults(
+  defineProps<{ table?: TableInstance; ariaLabel?: string; shareExpandedScroll?: boolean }>(),
+  { ariaLabel: '表格横向滚动' },
+);
 const container = ref<HTMLElement>();
 const scrollbar = ref<ScrollbarInstance>();
-const hasOverflow = ref(false);
-const contentWidth = ref(0);
-let tableViewport: HTMLElement | undefined;
+const viewportWidth = ref(0);
+const maxScroll = ref(0);
+const viewportSelector =
+  ':scope > .el-table__inner-wrapper > .el-table__body-wrapper > .el-scrollbar > .el-scrollbar__wrap';
+
+interface TableTrack {
+  body: HTMLElement;
+  range: number;
+  left: number;
+}
+const tracks = new Map<HTMLElement, TableTrack>();
 let resizeObserver: ResizeObserver | undefined;
+let mutationObserver: MutationObserver | undefined;
 let measureFrame = 0;
-let isActive = false;
-let lastTableScrollLeft = 0;
-let lastScrollbarScrollLeft = 0;
+let active = false;
+let position = 0;
+let barLeft = 0;
 
-const syncScrollbar = (): void => {
-  const proxy = scrollbar.value;
-  if (!tableViewport?.clientWidth || !proxy?.wrapRef?.clientWidth) return;
-  lastTableScrollLeft = tableViewport.scrollLeft;
-  lastScrollbarScrollLeft = lastTableScrollLeft;
-  if (Math.abs(proxy.wrapRef.scrollLeft - tableViewport.scrollLeft) > 0.5) {
-    proxy.setScrollLeft(tableViewport.scrollLeft);
+function alignBar(): void {
+  const bar = scrollbar.value?.wrapRef;
+  if (!bar?.clientWidth) return;
+  if (Math.abs(bar.scrollLeft - position) > 0.5) scrollbar.value?.setScrollLeft(position);
+  barLeft = bar.scrollLeft;
+}
+
+function scrollToPosition(offset: number): void {
+  position = Math.min(Math.max(0, offset), maxScroll.value);
+  const progress = maxScroll.value ? position / maxScroll.value : 0;
+  for (const [viewport, track] of tracks) {
+    const left = progress * track.range;
+    if (Math.abs(viewport.scrollLeft - left) > 0.5) viewport.scrollLeft = left;
+    track.left = viewport.scrollLeft;
   }
-};
+  alignBar();
+}
 
-const tableScrolled = (): void => {
-  // Ignore mirrored events so native smooth scrolling keeps control of its source.
-  if (!tableViewport || Math.abs(tableViewport.scrollLeft - lastTableScrollLeft) <= 0.5) return;
-  syncScrollbar();
-};
+function tableScrolled(event: Event): void {
+  const viewport = event.target;
+  if (!(viewport instanceof HTMLElement)) return;
+  const track = tracks.get(viewport);
+  // 忽略同步产生的回调，保留触控板、键盘和焦点带来的原生滚动。
+  if (!track?.range || Math.abs(viewport.scrollLeft - track.left) <= 0.5) return;
+  scrollToPosition((viewport.scrollLeft / track.range) * maxScroll.value);
+}
 
-const scrollTable = ({ scrollLeft }: { scrollLeft: number }): void => {
-  if (!hasOverflow.value || !tableViewport?.clientWidth || !scrollbar.value?.wrapRef?.clientWidth) {
-    return;
+function barScrolled({ scrollLeft }: { scrollLeft: number }): void {
+  if (active && Math.abs(scrollLeft - barLeft) > 0.5) scrollToPosition(scrollLeft);
+}
+
+function measure(): void {
+  const root: unknown = props.table?.$el;
+  if (!(root instanceof HTMLElement) || !container.value?.clientWidth || !resizeObserver) return;
+  const tables = [root];
+  if (props.shareExpandedScroll) {
+    tables.push(...root.querySelectorAll<HTMLElement>('.table-expanded-viewport .el-table'));
   }
-  if (Math.abs(scrollLeft - lastScrollbarScrollLeft) <= 0.5) return;
-  lastScrollbarScrollLeft = scrollLeft;
-  lastTableScrollLeft = scrollLeft;
-  if (Math.abs(tableViewport.scrollLeft - scrollLeft) > 0.5) {
-    props.table?.setScrollLeft(scrollLeft);
+  const visible = new Set<HTMLElement>();
+  let widestRange = 0;
+  for (const table of tables) {
+    const viewport = table.querySelector<HTMLElement>(viewportSelector);
+    const body = viewport?.querySelector<HTMLElement>('.el-table__body');
+    if (!viewport?.clientWidth || !body) continue;
+    visible.add(viewport);
+    let track = tracks.get(viewport);
+    if (!track || track.body !== body) {
+      if (track) resizeObserver.unobserve(track.body);
+      resizeObserver.observe(viewport);
+      resizeObserver.observe(body);
+      track = { body, range: 0, left: viewport.scrollLeft };
+      tracks.set(viewport, track);
+    }
+    track.range = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    widestRange = Math.max(widestRange, track.range);
   }
-};
-
-const measure = (): void => {
-  if (!container.value?.clientWidth || !tableViewport?.clientWidth) {
-    hasOverflow.value = false;
-    return;
+  for (const [viewport, track] of tracks) {
+    if (visible.has(viewport)) continue;
+    resizeObserver.unobserve(viewport);
+    resizeObserver.unobserve(track.body);
+    tracks.delete(viewport);
   }
-  const scrollRange = tableViewport.scrollWidth - tableViewport.clientWidth;
-  hasOverflow.value = scrollRange > 1;
-  // Keep both scroll ranges equal even when the table has a border or gutter.
-  const proxyWidth = scrollbar.value?.wrapRef?.clientWidth || container.value.clientWidth;
-  contentWidth.value = proxyWidth + scrollRange;
-  syncScrollbar();
-};
+  viewportWidth.value = container.value.clientWidth;
+  const nextPosition =
+    props.shareExpandedScroll && maxScroll.value > 0
+      ? (position / maxScroll.value) * widestRange
+      : position;
+  maxScroll.value = widestRange;
+  scrollToPosition(nextPosition);
+}
 
-const scheduleMeasure = (): void => {
+function scheduleMeasure(): void {
   if (measureFrame) return;
   measureFrame = requestAnimationFrame(() => {
     measureFrame = 0;
     measure();
   });
-};
+}
 
-const disconnect = (): void => {
+function disconnect(): void {
   resizeObserver?.disconnect();
-  resizeObserver = undefined;
-  tableViewport?.removeEventListener('scroll', tableScrolled);
-  tableViewport = undefined;
+  mutationObserver?.disconnect();
+  tracks.clear();
   cancelAnimationFrame(measureFrame);
   measureFrame = 0;
-};
+}
 
-const connect = (): void => {
+function connect(): void {
   disconnect();
-  if (!isActive) return;
-  const tableElement: unknown = props.table?.$el;
-  if (!(tableElement instanceof HTMLElement) || !container.value) {
-    hasOverflow.value = false;
-    return;
-  }
-  const viewport = tableElement.querySelector<HTMLElement>(
-    ':scope > .el-table__inner-wrapper > .el-table__body-wrapper > .el-scrollbar > .el-scrollbar__wrap',
-  );
-  if (!viewport) {
-    hasOverflow.value = false;
-    return;
-  }
-  tableViewport = viewport;
-  viewport.addEventListener('scroll', tableScrolled, { passive: true });
+  const root: unknown = props.table?.$el;
+  if (!active || !(root instanceof HTMLElement) || !container.value) return;
   resizeObserver = new ResizeObserver(scheduleMeasure);
   resizeObserver.observe(container.value);
-  resizeObserver.observe(viewport);
-  const body = tableElement.querySelector<HTMLElement>('.el-table__body');
-  if (body) resizeObserver.observe(body);
+  if (props.shareExpandedScroll) {
+    // 展开、收起和异步加载都会改变参与滚动的明细表。
+    mutationObserver = new MutationObserver(scheduleMeasure);
+    mutationObserver.observe(root, { childList: true, subtree: true });
+  }
   scheduleMeasure();
-};
+}
 
-const activate = (): void => {
-  isActive = true;
+function activate(): void {
+  active = true;
   connect();
-};
-
-const deactivate = (): void => {
-  isActive = false;
+}
+function deactivate(): void {
+  active = false;
   disconnect();
-};
+}
 
-watch(() => props.table, connect, { flush: 'post' });
+watch([() => props.table, () => props.shareExpandedScroll], connect, { flush: 'post' });
 watch(
-  [hasOverflow, contentWidth],
+  [viewportWidth, maxScroll],
   () => {
     scrollbar.value?.update();
-    syncScrollbar();
+    alignBar();
   },
   { flush: 'post' },
 );
@@ -166,9 +194,14 @@ onScopeDispose(deactivate);
 
 .table-sticky-scrollbar {
   position: sticky;
-  bottom: 0;
+  /* 内容区底部留白也在可视范围内，吸底时横条需覆盖到它的外沿。 */
+  bottom: calc(0px - var(--route-content-padding, 0px));
   z-index: 4;
   background: var(--el-bg-color);
+}
+
+.shared-scroll :deep(.table-expanded-viewport .el-scrollbar__bar.is-horizontal) {
+  display: none;
 }
 
 /* Keep the table's clipped bar from duplicating the sticky bar. */

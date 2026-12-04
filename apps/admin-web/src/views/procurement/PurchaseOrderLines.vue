@@ -102,6 +102,7 @@
     </el-table-column>
     <el-table-column
       label="行操作"
+      :fixed="pinActions ? 'right' : false"
       min-width="148"
     >
       <template #default="{ row }">
@@ -157,6 +158,7 @@ const props = defineProps<{
   canPrice: boolean;
   focusLineId?: string;
   anchorPrefix: string;
+  pinActions?: boolean;
 }>();
 
 const emit = defineEmits<{
