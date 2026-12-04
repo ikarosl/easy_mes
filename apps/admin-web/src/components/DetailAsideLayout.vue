@@ -90,6 +90,9 @@ onBeforeUnmount(() => observer.disconnect());
   contain-intrinsic-block-size: var(--detail-aside-stacked-size);
   overflow: auto;
 }
+.detail-aside-layout:not(.side-by-side) > .detail-aside-panel :deep(.history-scroll) {
+  overscroll-behavior-y: auto;
+}
 .detail-aside-layout.side-by-side {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
