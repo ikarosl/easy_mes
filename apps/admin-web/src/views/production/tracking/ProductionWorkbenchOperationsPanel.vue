@@ -1094,7 +1094,7 @@ useActivePageSerialScan(
   font-size: 14px;
 }
 .create-controls .el-input-number {
-  width: 140px;
+  width: 156px;
 }
 .create-controls .el-button {
   margin-left: 0;

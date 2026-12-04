@@ -12,7 +12,6 @@
           :min="0"
           :max="jsonTableLimits.columns"
           :precision="0"
-          :controls="false"
           :disabled="disabled || confirming"
           aria-label="列数"
         />
@@ -23,7 +22,6 @@
           :min="0"
           :max="jsonTableLimits.rows"
           :precision="0"
-          :controls="false"
           :disabled="disabled || confirming || columnCount === 0"
           aria-label="数据行数"
         />
@@ -259,7 +257,7 @@ const removeRow = async (index: number): Promise<void> => {
   gap: 8px;
 }
 .table-size .el-input-number {
-  width: 96px;
+  width: 120px;
 }
 .table-hint {
   margin: 0 0 12px;

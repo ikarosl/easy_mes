@@ -1,6 +1,5 @@
 <template>
   <el-input-number
-    :controls="false"
     :model-value="quantity"
     :min="1"
     :max="workOrderQuantityMax"

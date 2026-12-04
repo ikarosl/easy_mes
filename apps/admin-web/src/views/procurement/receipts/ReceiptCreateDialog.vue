@@ -237,7 +237,6 @@
         >
           <template #default="{ row }">
             <el-input-number
-              :controls="false"
               class="receipt-quantity"
               :model-value="parseQuantity(row.quantity)"
               :aria-label="`${row.line.variantCode} 本次到货数量`"
