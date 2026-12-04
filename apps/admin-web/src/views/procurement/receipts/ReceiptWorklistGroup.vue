@@ -10,7 +10,12 @@
       />
       <div class="receipt-identity">
         <strong>{{ receipt.receiptNo }}</strong>
-        <span>{{ receipt.purchaseNo }} · {{ receipt.supplierName }}</span>
+        <span>{{ receipt.purchaseNo }}</span>
+        <span
+          class="supplier-name"
+          :title="receipt.supplierName"
+          >{{ receipt.supplierName }}</span
+        >
       </div>
       <time :datetime="receipt.receivedAt">{{ formatBeijingDateTime(receipt.receivedAt) }}</time>
       <strong v-if="receipt.matchedLine">
@@ -134,11 +139,17 @@ onActivated(checkExpansion);
 }
 
 .receipt-identity {
-  display: grid;
-  min-width: min(300px, 100%);
-  flex: 1;
-  gap: 4px;
-  overflow-wrap: anywhere;
+  display: flex;
+  align-items: baseline;
+  flex: 1 1 300px;
+  min-width: 0;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.supplier-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .receipt-identity span,

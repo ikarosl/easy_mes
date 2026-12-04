@@ -10,14 +10,15 @@
       width="68"
     />
     <el-table-column
-      label="物料 / 精确版本"
-      min-width="300"
-    >
-      <template #default="{ row }">
-        <strong>{{ row.materialName }}</strong>
-        <div class="material-codes">{{ row.materialCode }} · {{ row.variantCode }}</div>
-      </template>
-    </el-table-column>
+      prop="materialName"
+      label="物料名称"
+      min-width="150"
+    />
+    <el-table-column
+      prop="variantCode"
+      label="精确版本"
+      min-width="175"
+    />
     <el-table-column
       label="本次到货数量"
       min-width="145"
@@ -47,11 +48,3 @@ import type { ReceiptLineDto } from '../../../api/generated/api.schemas';
 defineProps<{ lines: ReceiptLineDto[]; showDetails?: boolean }>();
 defineEmits<{ detail: [lineId: string] }>();
 </script>
-
-<style scoped>
-.material-codes {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-</style>
