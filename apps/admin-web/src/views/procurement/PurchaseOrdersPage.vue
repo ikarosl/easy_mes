@@ -84,163 +84,170 @@
         type="error"
         :closable="false"
       />
-      <el-table
-        v-loading="loading"
-        :data="orders"
-        :expand-row-keys="expanded"
-        row-key="id"
-        class="purchase-table"
-        :empty-text="listError ? '采购列表未加载' : '暂无采购单'"
-        @expand-change="expandChanged"
+      <TableStickyScrollbar
+        :table="orderTable"
+        aria-label="采购单列表横向滚动"
       >
-        <el-table-column
-          type="expand"
-          width="48"
+        <el-table
+          ref="orderTable"
+          v-loading="loading"
+          :data="orders"
+          :expand-row-keys="expanded"
+          row-key="id"
+          class="purchase-table"
+          :empty-text="listError ? '采购列表未加载' : '暂无采购单'"
+          @expand-change="expandChanged"
         >
-          <template #default="{ row }">
-            <section
-              class="expanded-lines"
-              :aria-label="`采购单 ${row.purchaseNo} 的明细`"
+          <el-table-column
+            type="expand"
+            width="48"
+          >
+            <template #default="{ row }">
+              <section
+                class="expanded-lines table-expanded-viewport"
+                :aria-label="`采购单 ${row.purchaseNo} 的明细`"
+              >
+                <div
+                  v-if="details.get(row.id)?.loading && !details.get(row.id)?.order"
+                  class="inline-state"
+                >
+                  正在读取采购明细…
+                </div>
+                <div
+                  v-if="details.get(row.id)?.error"
+                  class="inline-state"
+                >
+                  {{ details.get(row.id)?.error }}
+                  <el-button
+                    link
+                    type="primary"
+                    @click="loadExpanded(row.id)"
+                    >重试</el-button
+                  >
+                </div>
+                <template v-if="details.get(row.id)?.order">
+                  <el-button
+                    text
+                    :icon="Refresh"
+                    :loading="details.get(row.id)?.loading"
+                    @click="loadExpanded(row.id)"
+                    >刷新明细</el-button
+                  >
+                  <PurchaseOrderLines
+                    scrollbar-always-on
+                    :order="details.get(row.id)!.order!"
+                    :can-close="canClose && !editor?.reviewing"
+                    :can-price="canPrice && !editor?.reviewing"
+                    :anchor-prefix="`list-${row.id}`"
+                    @history="(line) => openHistory(row, line)"
+                    @action="(type, line) => openListAction(row.id, { type, lineId: line.id })"
+                  />
+                </template>
+              </section>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="采购单号"
+            min-width="170"
+          >
+            <template #default="{ row }"
+              ><strong>{{ row.purchaseNo }}</strong></template
             >
-              <div
-                v-if="details.get(row.id)?.loading && !details.get(row.id)?.order"
-                class="inline-state"
-              >
-                正在读取采购明细…
-              </div>
-              <div
-                v-if="details.get(row.id)?.error"
-                class="inline-state"
-              >
-                {{ details.get(row.id)?.error }}
+          </el-table-column>
+          <el-table-column
+            prop="supplierName"
+            label="供应商"
+            min-width="180"
+          />
+          <el-table-column
+            label="状态"
+            width="110"
+          >
+            <template #default="{ row }"
+              ><el-tag :type="statusType(row)">{{ statusLabel(row) }}</el-tag></template
+            >
+          </el-table-column>
+          <el-table-column
+            prop="lineCount"
+            label="物料行"
+            width="80"
+          />
+          <el-table-column
+            label="创建时间"
+            min-width="170"
+          >
+            <template #default="{ row }">{{ formatBeijingDateTime(row.createdAt) }}</template>
+          </el-table-column>
+          <el-table-column
+            label="主单操作"
+            min-width="295"
+            fixed="right"
+          >
+            <template #default="{ row }">
+              <div class="order-actions">
                 <el-button
-                  link
                   type="primary"
-                  @click="loadExpanded(row.id)"
-                  >重试</el-button
+                  link
+                  @click="openDetail(row.id)"
+                  >查看</el-button
                 >
-              </div>
-              <template v-if="details.get(row.id)?.order">
                 <el-button
-                  text
-                  :icon="Refresh"
-                  :loading="details.get(row.id)?.loading"
-                  @click="loadExpanded(row.id)"
-                  >刷新明细</el-button
+                  type="primary"
+                  link
+                  :aria-label="`查看 ${row.purchaseNo} 的变更记录`"
+                  @click="openHistory(row)"
+                  >变更记录</el-button
                 >
-                <PurchaseOrderLines
-                  :order="details.get(row.id)!.order!"
-                  :can-close="canClose && !editor?.reviewing"
-                  :can-price="canPrice && !editor?.reviewing"
-                  :anchor-prefix="`list-${row.id}`"
-                  @history="(line) => openHistory(row, line)"
-                  @action="(type, line) => openListAction(row.id, { type, lineId: line.id })"
-                />
-              </template>
-            </section>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="采购单号"
-          min-width="170"
-        >
-          <template #default="{ row }"
-            ><strong>{{ row.purchaseNo }}</strong></template
-          >
-        </el-table-column>
-        <el-table-column
-          prop="supplierName"
-          label="供应商"
-          min-width="180"
-        />
-        <el-table-column
-          label="状态"
-          width="110"
-        >
-          <template #default="{ row }"
-            ><el-tag :type="statusType(row)">{{ statusLabel(row) }}</el-tag></template
-          >
-        </el-table-column>
-        <el-table-column
-          prop="lineCount"
-          label="物料行"
-          width="80"
-        />
-        <el-table-column
-          label="创建时间"
-          min-width="170"
-        >
-          <template #default="{ row }">{{ formatBeijingDateTime(row.createdAt) }}</template>
-        </el-table-column>
-        <el-table-column
-          label="主单操作"
-          min-width="295"
-          fixed="right"
-        >
-          <template #default="{ row }">
-            <div class="order-actions">
-              <el-button
-                type="primary"
-                link
-                @click="openDetail(row.id)"
-                >查看</el-button
-              >
-              <el-button
-                type="primary"
-                link
-                :aria-label="`查看 ${row.purchaseNo} 的变更记录`"
-                @click="openHistory(row)"
-                >变更记录</el-button
-              >
-              <el-button
-                v-if="canUpdate && row.status === 'draft'"
-                type="primary"
-                link
-                :disabled="editor?.reviewing"
-                @click="openListAction(row.id, { type: 'edit' })"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-if="canPlace && row.status === 'draft'"
-                type="primary"
-                link
-                :disabled="editor?.reviewing"
-                @click="openListAction(row.id, { type: 'place' })"
-              >
-                正式下单
-              </el-button>
-              <el-button
-                v-if="canCancel && (row.status === 'draft' || row.status === 'ordered')"
-                type="danger"
-                link
-                :disabled="editor?.reviewing"
-                @click="openListAction(row.id, { type: 'cancel' })"
-              >
-                取消整单
-              </el-button>
-              <el-button
-                v-if="canClose && row.status === 'ordered'"
-                type="primary"
-                link
-                :disabled="editor?.reviewing"
-                @click="openListAction(row.id, { type: 'close' })"
-              >
-                结束整单
-              </el-button>
-              <el-button
-                v-if="canPrice && (row.status === 'ordered' || row.status === 'completed')"
-                type="primary"
-                link
-                :disabled="editor?.reviewing"
-                @click="openListAction(row.id, { type: 'correct-amounts' })"
-              >
-                更正金额
-              </el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+                <el-button
+                  v-if="canUpdate && row.status === 'draft'"
+                  type="primary"
+                  link
+                  :disabled="editor?.reviewing"
+                  @click="openListAction(row.id, { type: 'edit' })"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  v-if="canPlace && row.status === 'draft'"
+                  type="primary"
+                  link
+                  :disabled="editor?.reviewing"
+                  @click="openListAction(row.id, { type: 'place' })"
+                >
+                  正式下单
+                </el-button>
+                <el-button
+                  v-if="canCancel && (row.status === 'draft' || row.status === 'ordered')"
+                  type="danger"
+                  link
+                  :disabled="editor?.reviewing"
+                  @click="openListAction(row.id, { type: 'cancel' })"
+                >
+                  取消整单
+                </el-button>
+                <el-button
+                  v-if="canClose && row.status === 'ordered'"
+                  type="primary"
+                  link
+                  :disabled="editor?.reviewing"
+                  @click="openListAction(row.id, { type: 'close' })"
+                >
+                  结束整单
+                </el-button>
+                <el-button
+                  v-if="canPrice && (row.status === 'ordered' || row.status === 'completed')"
+                  type="primary"
+                  link
+                  :disabled="editor?.reviewing"
+                  @click="openListAction(row.id, { type: 'correct-amounts' })"
+                >
+                  更正金额
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </TableStickyScrollbar>
       <PaginationFooter
         :total="total"
         :current-page="page"
@@ -397,7 +404,7 @@ import {
   purchaseOrderStatusLabels,
 } from '@mes/contracts/procurement';
 import { formatBeijingDateTime } from '@mes/utils';
-import { ElMessage } from 'element-plus';
+import { ElMessage, type TableInstance } from 'element-plus';
 import {
   computed,
   nextTick,
@@ -427,6 +434,7 @@ import { getRequestError } from '../../api/http';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import ChangeHistoryDrawer from '../../components/ChangeHistoryDrawer.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
+import TableStickyScrollbar from '../../components/TableStickyScrollbar.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useChangeHistory } from '../../composables/use-change-history';
@@ -543,6 +551,7 @@ const actionReads = useLatestReadRequest(() => undefined);
 let detailRefreshOnReturn = false;
 let scrollToFocusedLine = false;
 let locationApplied = '';
+const orderTable = ref<TableInstance>();
 const editor = useTemplateRef<InstanceType<typeof PurchaseOrderEditorDialog>>('editor');
 const actions = useTemplateRef<InstanceType<typeof PurchaseOrderActionDialog>>('actions');
 const mutationVisible = computed(() => Boolean(editor.value?.visible || actions.value?.visible));

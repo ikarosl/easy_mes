@@ -1,6 +1,7 @@
 <template>
   <el-table
     :data="lines"
+    :scrollbar-always-on="showDetails"
     row-key="id"
     :row-class-name="rowClass"
     empty-text="没有到货明细"
@@ -31,6 +32,7 @@
       v-if="showDetails"
       label="操作"
       width="96"
+      fixed="right"
     >
       <template #default="{ row }">
         <el-button

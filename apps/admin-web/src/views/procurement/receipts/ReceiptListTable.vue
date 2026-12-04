@@ -1,88 +1,94 @@
 <template>
-  <el-table
-    :data="receipts"
-    :row-key="rowKey"
-    :expand-row-keys="expandedKeys"
-    :preserve-expanded-content="preserveExpandedContent"
-    :empty-text="emptyText"
-    :header-cell-style="{ background: 'var(--el-fill-color-light)' }"
-    @expand-change="(receipt: T) => $emit('toggle', receipt)"
+  <TableStickyScrollbar
+    :table="receiptTable"
+    aria-label="到货单列表横向滚动"
   >
-    <el-table-column
-      type="expand"
-      width="48"
+    <el-table
+      ref="receiptTable"
+      :data="receipts"
+      :row-key="rowKey"
+      :expand-row-keys="expandedKeys"
+      :preserve-expanded-content="preserveExpandedContent"
+      :empty-text="emptyText"
+      :header-cell-style="{ background: 'var(--el-fill-color-light)' }"
+      @expand-change="(receipt: T) => $emit('toggle', receipt)"
     >
-      <template #default="{ row, expanded }">
-        <div class="receipt-lines">
-          <slot
-            name="lines"
-            :receipt="row"
-            :expanded="expanded"
-          />
-        </div>
-      </template>
-    </el-table-column>
-    <el-table-column
-      label="到货单号"
-      min-width="136"
-    >
-      <template #default="{ row }"
-        ><strong>{{ row.receiptNo }}</strong></template
+      <el-table-column
+        type="expand"
+        width="48"
       >
-    </el-table-column>
-    <el-table-column
-      prop="supplierName"
-      label="供应商"
-      min-width="120"
-      v-if="showSourceColumns"
-    />
-    <el-table-column
-      prop="purchaseNo"
-      label="采购单号"
-      min-width="136"
-      v-if="showSourceColumns"
-    />
-    <el-table-column
-      label="到货时间"
-      min-width="154"
-    >
-      <template #default="{ row }">{{ formatBeijingDateTime(row.receivedAt) }}</template>
-    </el-table-column>
-    <el-table-column
-      label="状态"
-      width="80"
-    >
-      <template #default="{ row }">
-        <el-tag :type="row.isVoided ? 'info' : 'success'">{{
-          row.isVoided ? '已作废' : '有效'
-        }}</el-tag>
-      </template>
-    </el-table-column>
-    <el-table-column
-      :label="quantityLabel"
-      :min-width="quantityLabel === '物料行' ? 78 : 150"
-    >
-      <template #default="{ row }">
-        <slot
-          name="quantity"
-          :receipt="row"
-          >{{ row.lineCount ?? '—' }}</slot
+        <template #default="{ row, expanded }">
+          <div class="receipt-lines table-expanded-viewport">
+            <slot
+              name="lines"
+              :receipt="row"
+              :expanded="expanded"
+            />
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="到货单号"
+        min-width="136"
+      >
+        <template #default="{ row }"
+          ><strong>{{ row.receiptNo }}</strong></template
         >
-      </template>
-    </el-table-column>
-    <el-table-column
-      v-if="$slots.actions"
-      label="主单操作"
-      width="92"
-      fixed="right"
-    >
-      <template #default="{ row }"
-        ><slot
-          name="actions"
-          :receipt="row"
-      /></template>
-    </el-table-column>
-  </el-table>
+      </el-table-column>
+      <el-table-column
+        prop="supplierName"
+        label="供应商"
+        min-width="120"
+        v-if="showSourceColumns"
+      />
+      <el-table-column
+        prop="purchaseNo"
+        label="采购单号"
+        min-width="136"
+        v-if="showSourceColumns"
+      />
+      <el-table-column
+        label="到货时间"
+        min-width="154"
+      >
+        <template #default="{ row }">{{ formatBeijingDateTime(row.receivedAt) }}</template>
+      </el-table-column>
+      <el-table-column
+        label="状态"
+        width="80"
+      >
+        <template #default="{ row }">
+          <el-tag :type="row.isVoided ? 'info' : 'success'">{{
+            row.isVoided ? '已作废' : '有效'
+          }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column
+        :label="quantityLabel"
+        :min-width="quantityLabel === '物料行' ? 78 : 150"
+      >
+        <template #default="{ row }">
+          <slot
+            name="quantity"
+            :receipt="row"
+            >{{ row.lineCount ?? '—' }}</slot
+          >
+        </template>
+      </el-table-column>
+      <el-table-column
+        v-if="$slots.actions"
+        label="主单操作"
+        width="92"
+        fixed="right"
+      >
+        <template #default="{ row }"
+          ><slot
+            name="actions"
+            :receipt="row"
+        /></template>
+      </el-table-column>
+    </el-table>
+  </TableStickyScrollbar>
 </template>
 
 <script
@@ -96,7 +102,12 @@
   "
 >
 import { formatBeijingDateTime } from '@mes/utils';
+import type { TableInstance } from 'element-plus';
+import { ref } from 'vue';
+import TableStickyScrollbar from '../../../components/TableStickyScrollbar.vue';
 import type { ReceiptListItemDto } from '../../../api/generated/api.schemas';
+
+const receiptTable = ref<TableInstance>();
 
 withDefaults(
   defineProps<{

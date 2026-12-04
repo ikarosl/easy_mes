@@ -589,7 +589,8 @@ onScopeDispose(() => {
 }
 
 .receipt-panel {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
   background: var(--el-bg-color);
