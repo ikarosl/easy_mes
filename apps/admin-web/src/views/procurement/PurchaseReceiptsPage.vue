@@ -119,8 +119,6 @@
         row-key="id"
         :expanded-keys="[...expanded]"
         preserve-expanded-content
-        :quantity-label="quantityLabel"
-        :show-source-columns="!purchaseOrderLineId"
         :empty-text="emptyText"
         @toggle="toggleReceipt($event.id)"
       >
@@ -130,25 +128,19 @@
             :expanded="isExpanded"
             :revision="revision"
             :scope="scope"
+            :highlighted-purchase-line-id="purchaseLineId"
             :highlighted-line-id="
               receipt.id === focusedReceiptId ? focusedReceiptLineId : undefined
             "
             @detail="openDetail(receipt.id, $event)"
           />
         </template>
-        <template #quantity="{ receipt }">
-          {{
-            receipt.matchedLine
-              ? receipt.matchedLine.receivedQuantity + ' ' + receipt.matchedLine.unit
-              : receipt.lineCount
-          }}
-        </template>
         <template #actions="{ receipt }">
           <el-button
             link
             type="primary"
-            @click="openDetail(receipt.id, receipt.matchedLine?.receiptLineId)"
-            >{{ receipt.matchedLine ? '查看本行' : '单据详情' }}</el-button
+            @click="openDetail(receipt.id)"
+            >单据详情</el-button
           >
         </template>
       </ReceiptListTable>
@@ -227,27 +219,13 @@ const auth = useAuthStore();
 const canRegister = computed(() => auth.hasPermission(receiptPermissions.confirm));
 const canVoid = computed(() => auth.hasPermission(receiptPermissions.void));
 const canHandle = computed(() => auth.hasPermission(receiptPermissions.handle));
-const routePurchaseOrderLineId = computed(() => {
-  if (route.name !== receiptRouteName) return undefined;
-  const id = route.query.purchaseOrderLineId;
-  return typeof id === 'string' ? id : '';
-});
-const routePurchaseOrderId = computed(() => {
-  if (route.name !== receiptRouteName) return '';
-  const id = route.query.purchaseOrderId;
-  return typeof id === 'string' ? id : '';
-});
-const routeCreateOrderId = computed(() =>
-  routePurchaseOrderLineId.value ? '' : routePurchaseOrderId.value,
-);
-const purchaseOrderLineId = ref(routePurchaseOrderLineId.value ?? '');
 const searchInput = ref('');
 const statusInput = ref<StatusFilter>('all');
 const keyword = ref('');
 const exactReceiptNo = ref('');
+const purchaseLineId = ref('');
 const focusedReceiptId = ref('');
 const focusedReceiptLineId = ref('');
-let followPurchaseLine = Boolean(purchaseOrderLineId.value);
 const status = ref<StatusFilter>('all');
 const page = ref(1);
 const pageSize = ref(10);
@@ -275,30 +253,25 @@ let savedId = '';
 const location = computed(() => ({
   receiptId: typeof route.query.receiptId === 'string' ? route.query.receiptId : '',
   receiptLineId: typeof route.query.receiptLineId === 'string' ? route.query.receiptLineId : '',
-  purchaseOrderId: routeCreateOrderId.value,
+  purchaseOrderId:
+    typeof route.query.purchaseOrderId === 'string' ? route.query.purchaseOrderId : '',
+  purchaseOrderLineId:
+    typeof route.query.purchaseOrderLineId === 'string' ? route.query.purchaseOrderLineId : '',
+  receiptNo: typeof route.query.receiptNo === 'string' ? route.query.receiptNo : '',
+  focusLineId: typeof route.query.focusLineId === 'string' ? route.query.focusLineId : '',
 }));
 const locationKey = computed(() =>
   route.name === receiptRouteName ? JSON.stringify(location.value) : '',
 );
-const source = computed(() => receiptPage.value?.source);
-const quantityLabel = computed(() => {
-  if (!purchaseOrderLineId.value) return '物料行';
-  if (source.value && !focusedReceiptLineId.value) return `${source.value.materialName} · 本次到货`;
-  return '本次到货';
-});
 const emptyText = computed(() => {
   if (listError.value) return '到货列表未加载';
   if (loading.value && !receiptPage.value) return '正在读取到货记录…';
-  if (purchaseOrderLineId.value && source.value === null)
-    return '找不到这个采购行，请从采购单重新进入。';
-  if (
-    purchaseOrderLineId.value &&
-    (!keyword.value || keyword.value === source.value?.purchaseNo) &&
-    status.value === 'all'
-  )
-    return source.value
-      ? `采购单 ${source.value.purchaseNo} 的${source.value.materialName}暂无到货记录。`
-      : '这个采购行还没有到货记录。';
+  if (purchaseLineId.value && !exactReceiptNo.value && receiptPage.value) {
+    const source = receiptPage.value.source;
+    return source
+      ? `采购单 ${source.purchaseNo} 的${source.materialName}暂无到货记录。`
+      : '找不到这个采购行。';
+  }
   return keyword.value || status.value !== 'all' ? '当前筛选下没有到货单。' : '当前页没有到货单。';
 });
 const closeState = computed(() => {
@@ -312,10 +285,10 @@ async function load(): Promise<void> {
   const query = {
     page: page.value,
     pageSize: pageSize.value,
-    receiptNo: followPurchaseLine ? undefined : exactReceiptNo.value || undefined,
-    keyword: followPurchaseLine || exactReceiptNo.value ? undefined : keyword.value || undefined,
+    receiptNo: exactReceiptNo.value || undefined,
+    purchaseOrderLineId: !exactReceiptNo.value ? purchaseLineId.value || undefined : undefined,
+    keyword: exactReceiptNo.value ? undefined : keyword.value || undefined,
     voided: status.value === 'all' ? undefined : status.value === 'voided',
-    purchaseOrderLineId: purchaseOrderLineId.value || undefined,
   };
   const key = JSON.stringify(query);
   if (key !== lastQuery) {
@@ -334,23 +307,16 @@ async function load(): Promise<void> {
     });
     if (!current.isCurrent()) return;
     receiptPage.value = data;
-    if (followPurchaseLine && data.source) {
-      const onlyReceipt = data.total === 1 ? data.items[0] : undefined;
-      const nextKeyword = onlyReceipt?.receiptNo ?? data.source.purchaseNo;
-      if (searchInput.value === keyword.value) searchInput.value = nextKeyword;
-      keyword.value = nextKeyword;
-      exactReceiptNo.value = onlyReceipt?.receiptNo ?? '';
-      if (focusedReceiptId.value !== (onlyReceipt?.id ?? '')) {
-        expanded.value.delete(focusedReceiptId.value);
-        if (onlyReceipt) expanded.value.add(onlyReceipt.id);
+    if (focusedReceiptLineId.value || purchaseLineId.value) {
+      const target = exactReceiptNo.value
+        ? data.items.find((item) => item.receiptNo === exactReceiptNo.value)
+        : data.total === 1
+          ? data.items[0]
+          : undefined;
+      if (target) {
+        focusedReceiptId.value = target.id;
+        expanded.value.add(target.id);
       }
-      focusedReceiptId.value = onlyReceipt?.id ?? '';
-      focusedReceiptLineId.value = onlyReceipt?.matchedLine?.receiptLineId ?? '';
-    } else if (
-      focusedReceiptLineId.value &&
-      data.items.some((item) => item.id === focusedReceiptId.value)
-    ) {
-      expanded.value.add(focusedReceiptId.value);
     }
     revision.value++;
   } catch (cause) {
@@ -365,63 +331,34 @@ async function load(): Promise<void> {
 }
 
 function clearReceiptFocus(): void {
+  purchaseLineId.value = '';
   exactReceiptNo.value = '';
   focusedReceiptId.value = '';
   focusedReceiptLineId.value = '';
 }
 
-function search(): void {
-  followPurchaseLine = false;
-  const changedKeyword = searchInput.value.trim() !== keyword.value;
-  if (changedKeyword) {
-    clearReceiptFocus();
-  }
+function submitSearch(): void {
   keyword.value = searchInput.value.trim();
   status.value = statusInput.value;
-  if (changedKeyword && purchaseOrderLineId.value) clearPurchaseLineFilter();
-  else changePage(1);
+  changePage(1);
+}
+
+function search(): void {
+  clearReceiptFocus();
+  if (location.value.receiptNo || location.value.purchaseOrderLineId) {
+    const { receiptNo, focusLineId, purchaseOrderLineId, locate, ...query } = route.query;
+    appliedLocation = '';
+    locationRead.invalidate();
+    locationError.value = '';
+    void router.replace({ query });
+  }
+  submitSearch();
 }
 
 function reset(): void {
-  followPurchaseLine = false;
-  clearReceiptFocus();
   searchInput.value = '';
   statusInput.value = 'all';
-  if (purchaseOrderLineId.value) {
-    keyword.value = '';
-    status.value = 'all';
-    clearPurchaseLineFilter();
-  } else {
-    search();
-  }
-}
-
-function clearPurchaseLineFilter(): void {
-  const { purchaseOrderLineId, ...query } = route.query;
-  void router.replace({ query });
-}
-
-function applyPurchaseLineFilter(): boolean {
-  const lineId = routePurchaseOrderLineId.value;
-  if (lineId === undefined) return false;
-  const explicit = Boolean(lineId && route.query.locate === '1');
-  if (!explicit && lineId === purchaseOrderLineId.value) return false;
-  if (explicit) {
-    const { locate, ...query } = route.query;
-    void router.replace({ query });
-  }
-  expanded.value.clear();
-  purchaseOrderLineId.value = lineId;
-  followPurchaseLine = Boolean(lineId);
-  clearReceiptFocus();
-  page.value = 1;
-  if (lineId) {
-    searchInput.value = '';
-    keyword.value = '';
-    statusInput.value = 'all';
-    status.value = 'all';
-  }
-  return true;
+  search();
 }
 
 function changePage(next: number): void {
@@ -460,20 +397,36 @@ function openDetail(id: string, lineId?: string): void {
 
 async function applyLocation(): Promise<void> {
   const key = locationKey.value;
-  if (!key || key === appliedLocation || !scope.isActive() || !scope.isCurrent()) return;
+  const explicit = route.query.locate === '1';
+  if (!key || (key === appliedLocation && !explicit) || !scope.isActive() || !scope.isCurrent())
+    return;
   if (modalOpen.value) {
     if (detail.value?.matches(location.value.receiptId, location.value.receiptLineId))
       appliedLocation = key;
     return;
   }
-  const { receiptId, receiptLineId, purchaseOrderId } = location.value;
-  if (!(receiptId || receiptLineId || purchaseOrderId)) return;
+  const { receiptId, receiptLineId, purchaseOrderId, purchaseOrderLineId, receiptNo, focusLineId } =
+    location.value;
+  if (!(receiptId || receiptLineId || purchaseOrderId || purchaseOrderLineId || receiptNo)) return;
   const current = locationRead.begin(
     () => key === locationKey.value && !modalOpen.value && scope.isCurrent(),
   );
   locationError.value = '';
   try {
-    if (receiptLineId) {
+    if (!receiptId && !receiptLineId && (receiptNo || purchaseOrderLineId)) {
+      clearReceiptFocus();
+      purchaseLineId.value = purchaseOrderLineId;
+      exactReceiptNo.value = searchInput.value = receiptNo;
+      focusedReceiptLineId.value = focusLineId;
+      statusInput.value = 'all';
+      expanded.value.clear();
+      appliedLocation = key;
+      submitSearch();
+      if (explicit) {
+        const { locate, ...query } = route.query;
+        void router.replace({ query });
+      }
+    } else if (receiptLineId) {
       const { data } = await getReceiptLineLocation(receiptLineId, {
         signal: current.signal,
         skipErrorHandling: true,
@@ -500,19 +453,20 @@ function locateReceiptDetail(receipt: ReceiptDetailDto): void {
     return;
   if (focusedReceiptId.value === receipt.id && focusedReceiptLineId.value === target.receiptLineId)
     return;
+  purchaseLineId.value = '';
   focusedReceiptId.value = receipt.id;
   focusedReceiptLineId.value = target.receiptLineId;
-  if (!purchaseOrderLineId.value) {
-    exactReceiptNo.value = receipt.receiptNo;
-    searchInput.value = keyword.value = receipt.receiptNo;
-    statusInput.value = status.value = 'all';
-    page.value = 1;
-  }
-  void load();
+  exactReceiptNo.value = receipt.receiptNo;
+  searchInput.value = receipt.receiptNo;
+  statusInput.value = 'all';
+  submitSearch();
 }
 
 function clearAppliedLocation(): void {
-  if (locationKey.value && locationKey.value === appliedLocation) {
+  if (
+    (location.value.receiptId || location.value.receiptLineId || location.value.purchaseOrderId) &&
+    locationKey.value === appliedLocation
+  ) {
     const { receiptId, receiptLineId, purchaseOrderId, ...query } = route.query;
     appliedLocation = '';
     void router.replace({ query });
@@ -543,21 +497,11 @@ function warnBeforeUnload(event: BeforeUnloadEvent): void {
 }
 
 watch(
-  locationKey,
+  [locationKey, () => route.query.locate],
   () => {
     locationRead.invalidate();
     locationError.value = '';
     void applyLocation();
-  },
-  { flush: 'post' },
-);
-watch(
-  [routePurchaseOrderLineId, () => route.query.locate],
-  () => {
-    if (applyPurchaseLineFilter()) {
-      if (scope.isActive()) void load();
-      else pendingList = true;
-    }
   },
   { flush: 'post' },
 );
@@ -566,8 +510,7 @@ watch(closeState, (state) => {
   else window.addEventListener('beforeunload', warnBeforeUnload);
 });
 onMounted(() => {
-  applyPurchaseLineFilter();
-  void load();
+  if (!location.value.receiptNo && !location.value.purchaseOrderLineId) void load();
   void applyLocation();
 });
 onActivated(() => {

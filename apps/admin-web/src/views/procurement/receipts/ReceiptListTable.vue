@@ -40,13 +40,11 @@
         prop="supplierName"
         label="供应商"
         min-width="120"
-        v-if="showSourceColumns"
       />
       <el-table-column
         prop="purchaseNo"
         label="采购单号"
         min-width="136"
-        v-if="showSourceColumns"
       />
       <template
         v-for="column in statusFirst ? ['status', 'time'] : ['time', 'status']"
@@ -129,9 +127,8 @@ withDefaults(
     fixedQuantity?: boolean;
     statusFirst?: boolean;
     preserveExpandedContent?: boolean;
-    showSourceColumns?: boolean;
   }>(),
-  { quantityLabel: '物料行', showSourceColumns: true },
+  { quantityLabel: '物料行' },
 );
 defineEmits<{ toggle: [receipt: T] }>();
 defineSlots<{

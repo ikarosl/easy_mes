@@ -23,7 +23,10 @@
       :lines="detail.lines"
       hide-line-number
       show-details
-      :highlighted-line-id="highlightedLineId"
+      :highlighted-line-id="
+        highlightedLineId ||
+        detail.lines.find((line) => line.purchaseOrderLineId === highlightedPurchaseLineId)?.id
+      "
       @detail="$emit('detail', $event)"
     />
   </div>
@@ -43,6 +46,7 @@ const props = defineProps<{
   revision: number;
   scope: ReceiptPageScope;
   highlightedLineId?: string;
+  highlightedPurchaseLineId?: string;
 }>();
 defineEmits<{ detail: [lineId: string] }>();
 

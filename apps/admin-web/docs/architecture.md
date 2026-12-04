@@ -7,7 +7,7 @@
 - 业务页面按模块放在 `src/views/`，例如供应商页面在 `src/views/procurement/`。只服务于这一功能的表单、状态和函数跟页面放在一起。
 - 需要从服务端搜索的单选字段使用 [RemoteSearchSelect](../src/components/RemoteSearchSelect.vue)。接口支持分页时，复用[候选分页查询](../src/composables/use-paged-search-options.ts)。功能页面提供查询接口、选项名称和停用条件。当前搜索结果不含原选项时，继续显示单据上已选的名称。
 - 工位设备按设备放在 `src/devices/`。例如扫码枪的设置界面、串口连接和扫码接收都在 [serial-scanner](../src/devices/serial-scanner/)；标签打印设置、打印机选择和 C-Lodop 调用都在 [label-printer](../src/devices/label-printer/)。顶栏从设备目录引入设置界面。
-- 新增文件时先问“它负责哪个功能？”。只有多个功能都用到同一段代码时，才考虑放到公共目录。例如侧栏、顶栏和标签栏共同组成的布局放在 `src/layouts/`。
+- 新增文件时先问“它负责哪个功能？”。多个功能已共用，或已明确约定供后续模块复用的组件，可以放在公共目录。例如侧栏、顶栏和标签栏共同组成的布局放在 `src/layouts/`。
 
 ## 怎样在详情里接入变更记录？
 
@@ -20,6 +20,8 @@
 ## 页面、草稿和权限
 
 列表工具栏左侧放业务操作，右侧只放刷新图标。图标按钮提供悬停提示和无障碍名称。记录总数显示在表格底部分页栏。
+
+一处入口关联多张可跳转的单据时，可用 [RelatedRecordsPopover](../src/components/RelatedRecordsPopover.vue) 展示。调用方提供分页查询、每条记录的内容和跳转地址。悬浮或点击入口读取第一页，在固定高度的窗口内滚动到底部会追加下一页。
 
 随页面纵向滚动的宽表可使用[吸底横向滚动条](../src/components/TableStickyScrollbar.vue)。默认仅在主表溢出时显示底部横条。在展开明细最外层加 `table-expanded-viewport`，让明细按主表可见宽度排版，超宽时使用明细自己的横条。主表和展开明细需要一起滚动时，启用 `share-expanded-scroll`。底部只显示一根横条，范围取主表和所有已展开明细的最大可滚动距离，各表按各自的可滚动距离同比移动。
 

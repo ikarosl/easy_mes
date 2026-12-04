@@ -54,16 +54,32 @@
             >暂无到货</span
           >
           <RouterLink
-            v-else-if="canViewReceipts && row.receiptCount > 0"
+            v-else-if="canViewReceipts && row.receiptCount === 1"
             :to="{
               name: 'procurement-receipts',
-              query: { purchaseOrderLineId: row.id, locate: '1' },
+              query: { receiptNo: row.singleReceiptNo, purchaseOrderLineId: row.id, locate: '1' },
             }"
             class="receipt-history-link"
-            >{{
-              row.receiptCount === 1 ? row.singleReceiptNo : row.receiptCount + ' 张到货单'
-            }}</RouterLink
+            >{{ row.singleReceiptNo }}</RouterLink
           >
+          <RelatedRecordsPopover
+            v-else-if="canViewReceipts && row.receiptCount > 1"
+            :key="row.id"
+            :label="row.receiptCount + ' 张到货单'"
+            :load-page="(page, size, signal) => loadReceipts(row.id, page, size, signal)"
+            :to="receiptLocation"
+          >
+            <template #default="{ item }">
+              <div class="receipt-record">
+                <strong>{{ item.receiptNo }}</strong>
+                <span>{{ item.matchedLine?.receivedQuantity }} {{ item.matchedLine?.unit }}</span>
+              </div>
+              <div class="receipt-record receipt-record-meta">
+                <span>{{ formatBeijingDateTime(item.receivedAt) }}</span>
+                <span>{{ item.isVoided ? '已作废' : '有效' }}</span>
+              </div>
+            </template>
+          </RelatedRecordsPopover>
         </template>
         <template v-else>—</template>
       </template>
@@ -146,10 +162,17 @@
 
 <script setup lang="ts">
 import { purchaseLineStatusLabels, receiptPermissions } from '@mes/contracts/procurement';
+import { formatBeijingDateTime } from '@mes/utils';
 import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import type { PurchaseDetailDto, PurchaseLineDto } from '../../api/generated/api.schemas';
+import RelatedRecordsPopover from '../../components/RelatedRecordsPopover.vue';
+import { listPurchaseReceipts } from '../../api/generated/procurement-receipts';
+import type {
+  PurchaseDetailDto,
+  PurchaseLineDto,
+  ReceiptListItemDto,
+} from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
 
 const props = defineProps<{
@@ -167,6 +190,30 @@ const emit = defineEmits<{
 }>();
 const auth = useAuthStore();
 const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
+
+async function loadReceipts(
+  purchaseOrderLineId: string,
+  page: number,
+  pageSize: number,
+  signal: AbortSignal,
+) {
+  const { data } = await listPurchaseReceipts(
+    { purchaseOrderLineId, page, pageSize },
+    { signal, skipErrorHandling: true },
+  );
+  return data;
+}
+
+function receiptLocation(receipt: ReceiptListItemDto) {
+  return {
+    name: 'procurement-receipts',
+    query: {
+      receiptNo: receipt.receiptNo,
+      focusLineId: receipt.matchedLine?.receiptLineId,
+      locate: '1',
+    },
+  };
+}
 
 function statusLabel(row: PurchaseLineDto): string {
   return purchaseLineStatusLabels[row.status];
@@ -206,6 +253,17 @@ function billingLabel(row: PurchaseLineDto): string {
 
 .receipt-history-link {
   color: var(--el-color-primary);
+}
+
+.receipt-record {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 22px;
+}
+.receipt-record-meta {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 
 .line-actions {
