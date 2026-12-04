@@ -176,7 +176,18 @@ export function useIncomingInspectionReceipts() {
     locatedLine.value = undefined;
   }
 
-  function refreshChangedReceipt(id: string): void {
+  function refreshChangedReceipt(id: string, firstReport: boolean): void {
+    const list = result.value;
+    if (firstReport && list) {
+      result.value = {
+        ...list,
+        items: list.items.map((item) =>
+          item.receiptId === id && item.pendingReportCount !== null
+            ? { ...item, pendingReportCount: Math.max(0, item.pendingReportCount - 1) }
+            : item,
+        ),
+      };
+    }
     if (!sourceRequest.isActive()) changedWhileInactive.add(id);
     else if (expanded.has(id)) void loadLines(id);
     else states.delete(id);

@@ -48,25 +48,34 @@
         min-width="136"
         v-if="showSourceColumns"
       />
-      <el-table-column
-        label="到货时间"
-        min-width="154"
+      <template
+        v-for="column in statusFirst ? ['status', 'time'] : ['time', 'status']"
+        :key="column"
       >
-        <template #default="{ row }">{{ formatBeijingDateTime(row.receivedAt) }}</template>
-      </el-table-column>
-      <el-table-column
-        label="状态"
-        width="80"
-      >
-        <template #default="{ row }">
-          <el-tag :type="row.isVoided ? 'info' : 'success'">{{
-            row.isVoided ? '已作废' : '有效'
-          }}</el-tag>
-        </template>
-      </el-table-column>
+        <el-table-column
+          v-if="column === 'status'"
+          label="状态"
+          width="80"
+        >
+          <template #default="{ row }">
+            <el-tag :type="row.isVoided ? 'info' : 'success'">{{
+              row.isVoided ? '已作废' : '有效'
+            }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else
+          label="到货时间"
+          min-width="154"
+        >
+          <template #default="{ row }">{{ formatBeijingDateTime(row.receivedAt) }}</template>
+        </el-table-column>
+      </template>
       <el-table-column
         :label="quantityLabel"
         :min-width="quantityLabel === '物料行' ? 78 : 150"
+        :width="fixedQuantity ? 100 : undefined"
+        :fixed="fixedQuantity ? 'right' : undefined"
       >
         <template #default="{ row }">
           <slot
@@ -117,6 +126,8 @@ withDefaults(
     expandedKeys: string[];
     emptyText: string;
     quantityLabel?: string;
+    fixedQuantity?: boolean;
+    statusFirst?: boolean;
     preserveExpandedContent?: boolean;
     showSourceColumns?: boolean;
   }>(),

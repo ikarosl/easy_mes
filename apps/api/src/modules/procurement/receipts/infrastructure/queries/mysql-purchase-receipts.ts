@@ -238,6 +238,19 @@ export async function listReceiptInspectionSources(query: ReceiptQuery) {
   };
 }
 
+export async function listReceiptLineLocations(
+  receiptIds: readonly string[],
+): Promise<ReceiptLineLocation[]> {
+  if (!receiptIds.length) return [];
+  const placeholders = receiptIds.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+  const [lines] = await getPool().execute<(RowDataPacket & ReceiptLineLocation)[]>(
+    `SELECT CAST(receipt_id AS CHAR) AS receiptId, CAST(id AS CHAR) AS receiptLineId
+     FROM procurement_receipt_line WHERE receipt_id IN (${placeholders})`,
+    [...receiptIds],
+  );
+  return lines;
+}
+
 export function listReceiptInspectionLines(receiptId: string): Promise<ReceiptInspectionSource[]> {
   return withTransaction(async (db) => {
     const header = await readReceiptHeader(db, receiptId);

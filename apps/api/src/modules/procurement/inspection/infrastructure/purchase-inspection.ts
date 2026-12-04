@@ -8,6 +8,7 @@ import { documentCommand } from '../../application/document-command.js';
 import {
   listReceiptInspectionLines,
   listReceiptInspectionSources,
+  listReceiptLineLocations,
   lockValidReceiptLine,
   readReceiptInspectionSource,
   type ReceiptInspectionSource,
@@ -50,14 +51,30 @@ function inspectionSource(line: ReceiptInspectionSource) {
 export class PurchaseInspection {
   constructor(private readonly reports: IncomingInspectionReports) {}
 
-  listReceipts(query: {
+  async listReceipts(query: {
     page?: number;
     pageSize?: number;
     keyword?: string;
     receiptNo?: string;
     voided?: boolean;
   }) {
-    return listReceiptInspectionSources(query);
+    const page = await listReceiptInspectionSources(query);
+    const activeIds = page.items.filter((item) => !item.isVoided).map((item) => item.receiptId);
+    const lines = await listReceiptLineLocations(activeIds);
+    const reported = await this.reports.findReportedLines(lines.map((line) => line.receiptLineId));
+    const pendingByReceipt = new Map<string, number>();
+    for (const { receiptId, receiptLineId } of lines) {
+      if (!reported.has(receiptLineId)) {
+        pendingByReceipt.set(receiptId, (pendingByReceipt.get(receiptId) ?? 0) + 1);
+      }
+    }
+    return {
+      ...page,
+      items: page.items.map((item) => ({
+        ...item,
+        pendingReportCount: item.isVoided ? null : (pendingByReceipt.get(item.receiptId) ?? 0),
+      })),
+    };
   }
 
   async listReceiptLines(receiptId: string) {

@@ -1414,6 +1414,12 @@ export interface InspectionReceiptDto {
   receivedAt: string;
   isVoided: boolean;
   lineCount: number;
+  /**
+   * 尚未保存首份报告的物料行数，已作废的到货单返回 null。
+   * @minimum 0
+   * @nullable
+   */
+  pendingReportCount: number | null;
 }
 
 export interface InspectionReceiptsPageDto {

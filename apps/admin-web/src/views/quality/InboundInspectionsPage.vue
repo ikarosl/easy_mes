@@ -100,10 +100,18 @@
         <ReceiptListTable
           :receipts="result?.items ?? []"
           row-key="receiptId"
+          status-first
+          fixed-quantity
+          quantity-label="待填报告"
           :expanded-keys="[...expanded]"
           :empty-text="error ? '到货目录未加载' : '当前筛选下暂无到货'"
           @toggle="toggle($event.receiptId)"
         >
+          <template #quantity="{ receipt }">
+            <span v-if="receipt.pendingReportCount == null">—</span>
+            <span v-else-if="receipt.pendingReportCount === 0">已填齐</span>
+            <span v-else>{{ receipt.pendingReportCount }} 份</span>
+          </template>
           <template #lines="{ receipt }">
             <InspectionReceiptLines
               :state="states.get(receipt.receiptId)"

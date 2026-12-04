@@ -29,6 +29,7 @@ export abstract class IncomingInspectionReportRepository {
     page: number,
     pageSize: number,
   ): Promise<IncomingInspectionReportPage>;
+  abstract findReportedLines(receiptLineIds: readonly string[]): Promise<Set<string>>;
   abstract readCurrentByReceiptLines(
     receiptLineIds: readonly string[],
   ): Promise<Map<string, CurrentIncomingInspectionReport>>;
@@ -59,6 +60,10 @@ export class IncomingInspectionReports {
     { page = 1, pageSize = 10 }: { page?: number; pageSize?: number },
   ): Promise<IncomingInspectionReportPage> {
     return this.reports.listByReceiptLine(receiptLineId, page, pageSize);
+  }
+
+  findReportedLines(receiptLineIds: readonly string[]): Promise<Set<string>> {
+    return this.reports.findReportedLines(receiptLineIds);
   }
 
   readCurrentByReceiptLines(

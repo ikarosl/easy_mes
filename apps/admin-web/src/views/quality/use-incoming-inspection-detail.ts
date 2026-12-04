@@ -41,7 +41,7 @@ export interface InspectionLocation {
 }
 
 export function useIncomingInspectionDetail(
-  onChanged: (receiptId: string) => void,
+  onChanged: (receiptId: string, firstReport: boolean) => void,
   onLocated: (source: InspectionReceiptLineDto) => void,
 ) {
   const auth = useAuthStore();
@@ -346,7 +346,7 @@ export function useIncomingInspectionDetail(
     showReport(result.id);
     if (sourceRequest.isActive())
       ElMessage.success(editing.previousRecordId ? '报告已修订' : '报告已登记');
-    onChanged(source.receiptId);
+    onChanged(source.receiptId, !editing.previousRecordId);
     void loadSource();
   }
 

@@ -257,7 +257,7 @@ import InspectionReportView from './InspectionReportView.vue';
 
 const emit = defineEmits<{
   closed: [];
-  changed: [receiptId: string];
+  changed: [receiptId: string, firstReport: boolean];
   located: [line: InspectionReceiptLineDto];
 }>();
 const {
@@ -295,7 +295,7 @@ const {
   rebaseDraft,
   save,
 } = useIncomingInspectionDetail(
-  (id) => emit('changed', id),
+  (id, firstReport) => emit('changed', id, firstReport),
   (source) => emit('located', source),
 );
 

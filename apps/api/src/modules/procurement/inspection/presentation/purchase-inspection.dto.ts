@@ -185,6 +185,13 @@ class InspectionReceiptDto {
   @ApiProperty({ format: 'date-time' }) receivedAt!: string;
   @ApiProperty() isVoided!: boolean;
   @ApiProperty({ type: 'integer' }) lineCount!: number;
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    nullable: true,
+    description: '尚未保存首份报告的物料行数，已作废的到货单返回 null。',
+  })
+  pendingReportCount!: number | null;
 }
 
 class InspectionPageDto {

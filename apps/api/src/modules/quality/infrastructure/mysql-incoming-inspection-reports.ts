@@ -192,6 +192,17 @@ export class MysqlIncomingInspectionReports implements IncomingInspectionReportR
     });
   }
 
+  async findReportedLines(receiptLineIds: readonly string[]): Promise<Set<string>> {
+    if (!receiptLineIds.length) return new Set();
+    const placeholders = receiptLineIds.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+    const [rows] = await getPool().execute<(RowDataPacket & { lineId: string })[]>(
+      `SELECT DISTINCT CAST(receipt_line_id AS CHAR) AS lineId
+       FROM quality_incoming_inspection_report WHERE receipt_line_id IN (${placeholders})`,
+      [...receiptLineIds],
+    );
+    return new Set(rows.map((row) => row.lineId));
+  }
+
   async readCurrentByReceiptLines(
     receiptLineIds: readonly string[],
   ): Promise<Map<string, CurrentIncomingInspectionReport>> {
