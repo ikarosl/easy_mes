@@ -68,13 +68,13 @@
             :label="row.receiptCount + ' 张到货单'"
             :load-page="(page, size, signal) => loadReceipts(row.id, page, size, signal)"
             :to="receiptLocation"
+            :item-label="(item) => item.receiptNo"
           >
+            <template #value="{ item }">
+              <span>{{ item.matchedLine?.receivedQuantity }} {{ item.matchedLine?.unit }}</span>
+            </template>
             <template #default="{ item }">
-              <div class="receipt-record">
-                <strong>{{ item.receiptNo }}</strong>
-                <span>{{ item.matchedLine?.receivedQuantity }} {{ item.matchedLine?.unit }}</span>
-              </div>
-              <div class="receipt-record receipt-record-meta">
+              <div class="receipt-record-meta">
                 <span>{{ formatBeijingDateTime(item.receivedAt) }}</span>
                 <span>{{ item.isVoided ? '已作废' : '有效' }}</span>
               </div>
@@ -255,13 +255,11 @@ function billingLabel(row: PurchaseLineDto): string {
   color: var(--el-color-primary);
 }
 
-.receipt-record {
+.receipt-record-meta {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   line-height: 22px;
-}
-.receipt-record-meta {
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }

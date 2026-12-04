@@ -6,6 +6,7 @@
   >
     <el-table
       ref="receiptTable"
+      class="receipt-list-table"
       :data="receipts"
       :row-key="rowKey"
       :expand-row-keys="expandedKeys"
@@ -139,6 +140,10 @@ defineSlots<{
 </script>
 
 <style scoped>
+.receipt-list-table :deep(td.el-table__expanded-cell) {
+  padding-block: 0;
+}
+
 .receipt-lines {
   padding: 8px 12px 12px;
   background: var(--el-fill-color-lighter);

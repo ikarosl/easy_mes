@@ -34,6 +34,13 @@
         class="record-link"
         @click="popover?.hide()"
       >
+        <div class="record-heading">
+          <span class="record-number">{{ itemLabel(item) }}</span>
+          <slot
+            name="value"
+            :item="item"
+          />
+        </div>
         <slot :item="item" />
       </RouterLink>
       <div
@@ -81,6 +88,7 @@ import { usePagedSearchOptions } from '../composables/use-paged-search-options';
 
 const props = defineProps<{
   label: string;
+  itemLabel: (item: T) => string;
   loadPage: (
     page: number,
     pageSize: number,
@@ -88,7 +96,10 @@ const props = defineProps<{
   ) => Promise<{ items: T[]; total: number }>;
   to: (item: T) => RouteLocationRaw;
 }>();
-defineSlots<{ default(props: { item: T }): unknown }>();
+defineSlots<{
+  value?(props: { item: T }): unknown;
+  default?(props: { item: T }): unknown;
+}>();
 
 const popover = useTemplateRef<PopoverInstance>('popover');
 const list = useTemplateRef<HTMLElement>('list');
@@ -143,6 +154,17 @@ onDeactivated(() => popover.value?.hide());
   border-radius: var(--el-border-radius-base);
   color: var(--el-text-color-primary);
   text-decoration: none;
+}
+.record-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 22px;
+}
+.record-number {
+  color: var(--el-color-primary);
+  font-size: var(--el-font-size-small);
+  font-weight: normal;
 }
 .record-link + .record-link {
   border-top: 1px solid var(--el-border-color-lighter);
