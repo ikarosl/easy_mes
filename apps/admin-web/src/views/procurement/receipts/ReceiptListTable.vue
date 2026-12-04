@@ -1,0 +1,122 @@
+<template>
+  <el-table
+    :data="receipts"
+    :row-key="rowKey"
+    :expand-row-keys="expandedKeys"
+    :preserve-expanded-content="preserveExpandedContent"
+    :empty-text="emptyText"
+    :header-cell-style="{ background: 'var(--el-fill-color-light)' }"
+    @expand-change="(receipt: T) => $emit('toggle', receipt)"
+  >
+    <el-table-column
+      type="expand"
+      width="48"
+    >
+      <template #default="{ row, expanded }">
+        <div class="receipt-lines">
+          <slot
+            name="lines"
+            :receipt="row"
+            :expanded="expanded"
+          />
+        </div>
+      </template>
+    </el-table-column>
+    <el-table-column
+      label="到货单号"
+      min-width="136"
+    >
+      <template #default="{ row }"
+        ><strong>{{ row.receiptNo }}</strong></template
+      >
+    </el-table-column>
+    <el-table-column
+      prop="supplierName"
+      label="供应商"
+      min-width="120"
+    />
+    <el-table-column
+      prop="purchaseNo"
+      label="采购单号"
+      min-width="136"
+    />
+    <el-table-column
+      label="到货时间"
+      min-width="154"
+    >
+      <template #default="{ row }">{{ formatBeijingDateTime(row.receivedAt) }}</template>
+    </el-table-column>
+    <el-table-column
+      label="状态"
+      width="80"
+    >
+      <template #default="{ row }">
+        <el-tag :type="row.isVoided ? 'info' : 'success'">{{
+          row.isVoided ? '已作废' : '有效'
+        }}</el-tag>
+      </template>
+    </el-table-column>
+    <el-table-column
+      :label="quantityLabel"
+      min-width="78"
+    >
+      <template #default="{ row }">
+        <slot
+          name="quantity"
+          :receipt="row"
+          >{{ row.lineCount ?? '—' }}</slot
+        >
+      </template>
+    </el-table-column>
+    <el-table-column
+      v-if="$slots.actions"
+      label="主单操作"
+      width="92"
+      fixed="right"
+    >
+      <template #default="{ row }"
+        ><slot
+          name="actions"
+          :receipt="row"
+      /></template>
+    </el-table-column>
+  </el-table>
+</template>
+
+<script
+  setup
+  lang="ts"
+  generic="
+    T extends Pick<
+      ReceiptListItemDto,
+      'receiptNo' | 'purchaseNo' | 'supplierName' | 'receivedAt' | 'isVoided'
+    > & { lineCount?: number }
+  "
+>
+import { formatBeijingDateTime } from '@mes/utils';
+import type { ReceiptListItemDto } from '../../../api/generated/api.schemas';
+
+withDefaults(
+  defineProps<{
+    receipts: T[];
+    rowKey: keyof T & string;
+    expandedKeys: string[];
+    emptyText: string;
+    quantityLabel?: string;
+    preserveExpandedContent?: boolean;
+  }>(),
+  { quantityLabel: '物料行' },
+);
+defineEmits<{ toggle: [receipt: T] }>();
+defineSlots<{
+  lines(props: { receipt: T; expanded: boolean }): unknown;
+  quantity?(props: { receipt: T }): unknown;
+  actions?(props: { receipt: T }): unknown;
+}>();
+</script>
+
+<style scoped>
+.receipt-lines {
+  padding: 0 12px 12px;
+}
+</style>

@@ -70,6 +70,7 @@
           >
             记录到货
           </el-button>
+          <!--
           <el-button
             text
             :disabled="!receiptPage?.items.length || loading"
@@ -82,6 +83,7 @@
             @click="expanded = new Set()"
             >收起当前页</el-button
           >
+          -->
         </template>
         <template #tools>
           <el-tooltip
@@ -123,26 +125,41 @@
           >重试定位</el-button
         >
       </el-alert>
-      <div
+      <ReceiptListTable
         v-loading="loading"
-        class="receipt-list"
+        :receipts="receiptPage?.items ?? []"
+        row-key="id"
+        :expanded-keys="[...expanded]"
+        preserve-expanded-content
+        :quantity-label="purchaseOrderLineId ? '本次到货' : '物料行'"
+        :empty-text="listError ? '到货列表未加载' : '当前页没有到货单。'"
+        @toggle="toggleReceipt($event.id)"
       >
-        <el-empty
-          v-if="!receiptPage?.items.length && !listError && !loading"
-          description="当前页没有到货单。"
-          :image-size="72"
-        />
-        <ReceiptWorklistGroup
-          v-for="receipt in receiptPage?.items ?? []"
-          :key="receipt.id"
-          :receipt="receipt"
-          :expanded="expanded.has(receipt.id)"
-          :revision="revision"
-          :scope="scope"
-          @toggle="toggleReceipt(receipt.id)"
-          @detail="openDetail(receipt.id, $event)"
-        />
-      </div>
+        <template #lines="{ receipt, expanded: isExpanded }">
+          <ReceiptWorklistLines
+            :receipt="receipt"
+            :expanded="isExpanded"
+            :revision="revision"
+            :scope="scope"
+            @detail="openDetail(receipt.id, $event)"
+          />
+        </template>
+        <template #quantity="{ receipt }">
+          {{
+            receipt.matchedLine
+              ? receipt.matchedLine.receivedQuantity + ' ' + receipt.matchedLine.unit
+              : receipt.lineCount
+          }}
+        </template>
+        <template #actions="{ receipt }">
+          <el-button
+            link
+            type="primary"
+            @click="openDetail(receipt.id, receipt.matchedLine?.receiptLineId)"
+            >{{ receipt.matchedLine ? '查看本行' : '单据详情' }}</el-button
+          >
+        </template>
+      </ReceiptListTable>
       <PaginationFooter
         :total="receiptPage?.total"
         :current-page="page"
@@ -199,7 +216,8 @@ import { useTabsStore } from '../../stores/tabs';
 import ReceiptCreateDialog from './receipts/ReceiptCreateDialog.vue';
 import ReceiptDetailDialog from './receipts/ReceiptDetailDialog.vue';
 import { receiptRouteName, useReceiptPageScope } from './receipts/receipt-page-scope';
-import ReceiptWorklistGroup from './receipts/ReceiptWorklistGroup.vue';
+import ReceiptListTable from './receipts/ReceiptListTable.vue';
+import ReceiptWorklistLines from './receipts/ReceiptWorklistLines.vue';
 
 defineOptions({ name: 'PurchaseReceiptsPage' });
 type StatusFilter = 'all' | 'active' | 'voided';
@@ -351,9 +369,12 @@ function toggleReceipt(id: string): void {
   else expanded.value.add(id);
 }
 
+/*
 function expandPage(): void {
   expanded.value = new Set(receiptPage.value?.items.map((receipt) => receipt.id));
 }
+
+*/
 
 function openCreate(): void {
   if (modalOpen.value) return;
@@ -495,9 +516,6 @@ onScopeDispose(() => {
 }
 .status-filter {
   width: 105px;
-}
-.receipt-list {
-  min-height: 112px;
 }
 .list-notice {
   width: auto;

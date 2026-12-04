@@ -46,6 +46,7 @@
     </div>
     <div class="table-panel">
       <TableToolbar>
+        <!--
         <template #actions>
           <el-button
             text
@@ -61,6 +62,7 @@
             >收起当前页到货单</el-button
           >
         </template>
+        -->
         <template #tools>
           <el-tooltip
             content="刷新到货目录"
@@ -86,12 +88,15 @@
           tone="danger"
           >{{ error }}</InlineHint
         >
-        <section
-          v-if="locatedLine && !locatedInPage"
-          class="located-block"
-          aria-label="跳转目标"
+        <div
+          v-for="group in receiptGroups"
+          :key="group.key"
+          :class="{ 'located-block': group.key === 'located' }"
         >
-          <div class="located-heading">
+          <div
+            v-if="group.key === 'located'"
+            class="located-heading"
+          >
             <strong>跳转目标</strong>
             <el-button
               :icon="Close"
@@ -101,34 +106,24 @@
               @click="clearLocation"
             />
           </div>
-          <InspectionReceiptGroup
-            :receipt="locatedLine"
-            :state="states.get(locatedLine.receiptId)"
-            :expanded="expanded.has(locatedLine.receiptId)"
-            :highlighted-line-id="locatedLine.receiptLineId"
-            :can-inspect="canInspect"
-            @toggle="toggle(locatedLine.receiptId)"
-            @retry="loadLines(locatedLine.receiptId)"
-            @open="openLine"
-          />
-        </section>
-        <el-empty
-          v-if="!result?.items.length && !loading && !error"
-          description="当前筛选下暂无到货"
-          :image-size="72"
-        />
-        <InspectionReceiptGroup
-          v-for="receipt in result?.items ?? []"
-          :key="receipt.receiptId"
-          :receipt="receipt"
-          :state="states.get(receipt.receiptId)"
-          :expanded="expanded.has(receipt.receiptId)"
-          :highlighted-line-id="locatedLine?.receiptLineId"
-          :can-inspect="canInspect"
-          @toggle="toggle(receipt.receiptId)"
-          @retry="loadLines(receipt.receiptId)"
-          @open="openLine"
-        />
+          <ReceiptListTable
+            :receipts="group.receipts"
+            row-key="receiptId"
+            :expanded-keys="[...expanded]"
+            :empty-text="error ? '到货目录未加载' : '当前筛选下暂无到货'"
+            @toggle="toggle($event.receiptId)"
+          >
+            <template #lines="{ receipt }">
+              <InspectionReceiptLines
+                :state="states.get(receipt.receiptId)"
+                :highlighted-line-id="locatedLine?.receiptLineId"
+                :can-inspect="canInspect"
+                @retry="loadLines(receipt.receiptId)"
+                @open="openLine"
+              />
+            </template>
+          </ReceiptListTable>
+        </div>
       </div>
       <PaginationFooter
         :total="result?.total"
@@ -164,13 +159,15 @@ import {
   watch,
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import type { InspectionReceiptDto } from '../../api/generated/api.schemas';
 import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
 import InboundInspectionDetailDialog from './components/InboundInspectionDetailDialog.vue';
-import InspectionReceiptGroup from './components/InspectionReceiptGroup.vue';
+import InspectionReceiptLines from './components/InspectionReceiptLines.vue';
+import ReceiptListTable from '../procurement/receipts/ReceiptListTable.vue';
 import { incomingInspectionRoute } from './inspection-requests';
 import type { InspectionLocation } from './use-incoming-inspection-detail';
 import { useIncomingInspectionReceipts } from './use-incoming-inspection-receipts';
@@ -196,15 +193,22 @@ const {
   load,
   loadLines,
   toggle,
-  expandPage,
-  collapsePage,
+  // expandPage,
+  // collapsePage,
   locate,
   clearLocation: clearListLocation,
   refreshChangedReceipt,
 } = useIncomingInspectionReceipts();
-const locatedInPage = computed(() =>
-  result.value?.items.some((receipt) => receipt.receiptId === locatedLine.value?.receiptId),
-);
+type ReceiptRow = Omit<InspectionReceiptDto, 'lineCount'> & { lineCount?: number };
+const receiptGroups = computed<{ key: string; receipts: ReceiptRow[] }[]>(() => {
+  const items = result.value?.items ?? [];
+  const pageGroup = { key: 'page', receipts: items };
+  const target = locatedLine.value;
+  if (!target || items.some((receipt) => receipt.receiptId === target.receiptId))
+    return [pageGroup];
+  const lineCount = states.get(target.receiptId)?.items?.length;
+  return [{ key: 'located', receipts: [{ ...target, lineCount }] }, pageGroup];
+});
 const canInspect = computed(() => auth.hasPermission(incomingInspectionPermissions.inspect));
 const closeStatus = computed(() => detail.value?.closeStatus ?? 'clean');
 const unregister = useTabsStore().registerCloseGuard(
@@ -375,10 +379,7 @@ onScopeDispose(() => {
   width: 126px;
 }
 .receipt-list {
-  display: grid;
-  gap: 12px;
   min-width: 0;
-  padding: 0 16px;
 }
 .located-block {
   min-width: 0;
