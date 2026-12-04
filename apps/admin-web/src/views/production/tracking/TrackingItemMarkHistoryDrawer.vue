@@ -10,15 +10,7 @@
     "
     @load-earlier="loadEarlier"
     @retry="retry"
-  >
-    <template #footer>
-      <el-button
-        :loading="state.loading === 'latest'"
-        @click="refresh"
-        >刷新记录</el-button
-      >
-    </template>
-  </ChangeHistoryDrawer>
+  />
 </template>
 
 <script setup lang="ts">

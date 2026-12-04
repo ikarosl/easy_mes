@@ -19,12 +19,6 @@
       @load-earlier="$emit('load-earlier')"
       @retry="$emit('retry')"
     />
-    <template
-      v-if="$slots.footer"
-      #footer
-    >
-      <slot name="footer" />
-    </template>
   </ElDrawer>
 </template>
 
