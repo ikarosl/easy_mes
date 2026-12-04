@@ -51,17 +51,14 @@ import type {
   TrackingEventPersonnel,
   TrackingItemMark,
   TrackingItemMarkAvailability,
-  TrackingItemMarkHistory,
   TrackingItemMarkQuery,
   TrackingLabelQuery,
   TrackingQuantityChange,
   TrackingScrappedItemMarkDetail,
 } from '../../application/tracking-events.repository.js';
 import {
-  markHistoryActions,
   normalizeTrackingMarkCode,
   trackingMarkCodePattern,
-  type MarkHistoryAction,
   type QuantityChangeScenario,
   type TrackingItemMarkChange,
   type TrackingItemMarkStatus,
@@ -426,34 +423,6 @@ export class TrackingItemMarkAvailabilityDto implements TrackingItemMarkAvailabi
 export class TrackingItemMarkAvailabilityResultDto {
   @ApiProperty({ type: [TrackingItemMarkAvailabilityDto] })
   items!: TrackingItemMarkAvailabilityDto[];
-}
-
-export class TrackingItemMarkHistoryDto implements TrackingItemMarkHistory {
-  @ApiProperty(databaseId)
-  id!: string;
-
-  @ApiProperty({ enum: [...markHistoryActions], enumName: 'TrackingItemMarkHistoryAction' })
-  action!: MarkHistoryAction;
-
-  @ApiProperty({ ...storedMarkCode, nullable: true })
-  previousMarkCode!: string | null;
-
-  @ApiProperty({ ...storedMarkCode, nullable: true })
-  markCode!: string | null;
-
-  @ApiProperty(nullableString)
-  reason!: string | null;
-
-  @ApiProperty(databaseId)
-  createdBy!: string;
-
-  @ApiProperty(dateTime)
-  createdAt!: string;
-}
-
-export class TrackingItemMarkHistoryPageDto extends PageDto {
-  @ApiProperty({ type: [TrackingItemMarkHistoryDto] })
-  items!: TrackingItemMarkHistoryDto[];
 }
 
 export class TrackingScrappedItemMarkDto implements TrackingScrappedItemMarkDetail {

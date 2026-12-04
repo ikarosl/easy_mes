@@ -53,7 +53,6 @@ import {
   TrackingEventTaskParamDto,
   TrackingItemMarkAvailabilityInputDto,
   TrackingItemMarkAvailabilityResultDto,
-  TrackingItemMarkHistoryPageDto,
   TrackingItemMarkIdParamDto,
   TrackingItemMarkPageDto,
   TrackingItemMarkQueryDto,
@@ -98,21 +97,6 @@ export class TrackingEventsController {
     @Body() { markCodes }: TrackingItemMarkAvailabilityInputDto,
   ): Promise<TrackingItemMarkAvailabilityResultDto> {
     return this.events.itemMarkAvailability(markCodes);
-  }
-
-  @Get('item-marks/:id/history')
-  @RequirePermission(trackingReaders)
-  @ApiOperation({
-    operationId: 'listProductionTrackingItemMarkHistory',
-    summary: '查询实物码绑定、改号和解绑记录',
-  })
-  @ApiOkResponse({ type: TrackingItemMarkHistoryPageDto })
-  @ApiNotFoundResponse({ type: ApiErrorDto })
-  listItemMarkHistory(
-    @Param() { id }: TrackingItemMarkIdParamDto,
-    @Query() query: WorkOrderPageQueryDto,
-  ): Promise<TrackingItemMarkHistoryPageDto> {
-    return this.events.listItemMarkHistory(id, query);
   }
 
   @Get('item-marks/:id/changes')

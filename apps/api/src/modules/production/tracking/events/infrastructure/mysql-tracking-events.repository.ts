@@ -24,7 +24,6 @@ import {
   type TrackingEventPagination,
   type TrackingItemMark,
   type TrackingItemMarkAvailability,
-  type TrackingItemMarkHistory,
   type TrackingItemMarkQuery,
   type TrackingLabelQuery,
   type TrackingQuantityChange,
@@ -38,7 +37,6 @@ import {
   readTrackingAbnormalities,
   readTrackingAbnormality,
   readTrackingItemMarkAvailability,
-  readTrackingItemMarkHistory,
   readTrackingItemMarks,
   readTrackingLabelPage,
   readTrackingQuantityChanges,
@@ -61,13 +59,6 @@ export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
 
   itemMarkAvailability(markCodes: readonly string[]): Promise<TrackingItemMarkAvailability[]> {
     return readTrackingItemMarkAvailability(getPool(), markCodes);
-  }
-
-  listItemMarkHistory(
-    id: string,
-    query: TrackingEventPagination,
-  ): Promise<TrackingEventPage<TrackingItemMarkHistory>> {
-    return withTransaction((db) => readTrackingItemMarkHistory(db, id, query));
   }
 
   saveItemMarks(

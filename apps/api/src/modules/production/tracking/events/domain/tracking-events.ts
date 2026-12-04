@@ -1,5 +1,6 @@
 import {
   trackingItemMarkCodeMaxLength,
+  trackingMarkAuditActions,
   type quantityChangeScenarios,
   type TaskStatus,
   type TrackingCardStatus,
@@ -26,9 +27,8 @@ export const trackingMarkCodePattern = new RegExp(
   `^[1-9][0-9]{0,${trackingItemMarkCodeMaxLength - 1}}$`,
 );
 
-export const markHistoryActions = ['bind', 'correct', 'cancel'] as const;
-export type MarkHistoryAction = (typeof markHistoryActions)[number];
-export { trackingMarkAuditActions } from '@mes/contracts/production';
+export type MarkHistoryAction = keyof typeof trackingMarkAuditActions;
+export { trackingMarkAuditActions };
 
 export function normalizeTrackingMarkCode(value: string): string {
   return /^\d+$/.test(value) && value.length <= trackingItemMarkCodeMaxLength

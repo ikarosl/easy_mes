@@ -261,7 +261,7 @@
       @update:page-size="quantities.changePageSize"
     />
   </section>
-  <TrackingItemMarkHistoryDialog
+  <TrackingItemMarkHistoryDrawer
     v-if="historyMark"
     :mark="historyMark"
     :scope="scope"
@@ -281,7 +281,7 @@ import {
 import PaginationFooter from '../../../components/PaginationFooter.vue';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TrackingAbnormalityTags from './TrackingAbnormalityTags.vue';
-import TrackingItemMarkHistoryDialog from './TrackingItemMarkHistoryDialog.vue';
+import TrackingItemMarkHistoryDrawer from './TrackingItemMarkHistoryDrawer.vue';
 import {
   abnormalityResolutionLabels,
   itemMarkStatus,

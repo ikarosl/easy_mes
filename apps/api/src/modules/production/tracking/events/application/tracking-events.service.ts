@@ -14,7 +14,6 @@ import {
   type TrackingEventPagination,
   type TrackingItemMark,
   type TrackingItemMarkAvailability,
-  type TrackingItemMarkHistory,
   type TrackingItemMarkQuery,
   type TrackingLabelQuery,
   type TrackingQuantityChange,
@@ -36,13 +35,6 @@ export class TrackingEventsService {
     markCodes: readonly string[],
   ): Promise<{ items: TrackingItemMarkAvailability[] }> {
     return { items: await this.repository.itemMarkAvailability(markCodes) };
-  }
-
-  listItemMarkHistory(
-    id: string,
-    query: TrackingEventPagination,
-  ): Promise<TrackingEventPage<TrackingItemMarkHistory>> {
-    return this.repository.listItemMarkHistory(id, query);
   }
 
   saveItemMarks(

@@ -4242,54 +4242,6 @@ export interface TrackingItemMarkAvailabilityResultDto {
   items: TrackingItemMarkAvailabilityDto[];
 }
 
-export type TrackingItemMarkHistoryAction =
-  (typeof TrackingItemMarkHistoryAction)[keyof typeof TrackingItemMarkHistoryAction];
-
-export const TrackingItemMarkHistoryAction = {
-  bind: 'bind',
-  correct: 'correct',
-  cancel: 'cancel',
-} as const;
-
-export interface TrackingItemMarkHistoryDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-  action: TrackingItemMarkHistoryAction;
-  /**
-   * @maxLength 32
-   * @nullable
-   * @pattern ^[0-9]{1,32}$
-   */
-  previousMarkCode: string | null;
-  /**
-   * @maxLength 32
-   * @nullable
-   * @pattern ^[0-9]{1,32}$
-   */
-  markCode: string | null;
-  /** @nullable */
-  reason: string | null;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  createdBy: string;
-  createdAt: string;
-}
-
-export interface TrackingItemMarkHistoryPageDto {
-  /** @minimum 0 */
-  total: number;
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize: number;
-  items: TrackingItemMarkHistoryDto[];
-}
-
 export interface TrackingItemMarkChangeDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   cardId: string;
@@ -5290,19 +5242,6 @@ export type ListProductionTrackingItemMarksParams = {
   /** @maxLength 160 */
   keyword?: string;
   status?: TrackingItemMarkFilter;
-};
-
-export type ListProductionTrackingItemMarkHistoryParams = {
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
 };
 
 export type ListProductionTrackingItemMarkChangesParams = {

@@ -16,7 +16,7 @@
 
 `id` 是主键。`idx_operation_log_target_action` 支持按 `target_id` 和 `action` 查找。不同表可能有相同的记录 ID，查询一张单的历史时，须同时限定该单的 ID 和属于该类单据的操作编码。
 
-[生产模块的历史查询](../../../modules/production/infrastructure/queries/mysql-production-history.repository.ts)和[实物码历史明细查询](../../../modules/production/tracking/events/infrastructure/queries/mysql-tracking-event-queries.ts)读取本表的 `id`、`actor_id`、`action`、`target_id`、`before_data`、`after_data` 和 `created_at`。单据历史按[共用操作编码](../../../../../../packages/contracts/src/production.ts)限定查询范围。写入这些操作时，须保证单据查看者可以看到快照中的所有字段。
+[生产模块的历史查询](../../../modules/production/infrastructure/queries/mysql-production-history.repository.ts)读取本表的 `id`、`actor_id`、`action`、`target_id`、`before_data`、`after_data` 和 `created_at`。单据历史按[共用操作编码](../../../../../../packages/contracts/src/production.ts)限定查询范围。写入这些操作时，须保证单据查看者可以看到快照中的所有字段。
 
 单件刻码的绑定、改号和解绑以绑定 ID 为目标，保留每次使用的号码和办理人。报废更正以原随盘异常 ID 为目标，操作编码为 `production.tracking.abnormality.correct_scrap`。快照字段的含义见[一次报废包括哪些实物码](../../../modules/production/docs/database.md#一次报废包括哪些实物码)。
 

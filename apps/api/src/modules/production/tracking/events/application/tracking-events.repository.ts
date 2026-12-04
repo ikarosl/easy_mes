@@ -1,5 +1,4 @@
 import type {
-  MarkHistoryAction,
   QuantityChangeScenario,
   TrackingItemMarkChange,
   TrackingItemMarkStatus,
@@ -63,16 +62,6 @@ export interface TrackingItemMark extends TrackingEventPersonnel {
 export interface TrackingItemMarkAvailability {
   markCode: string;
   available: boolean;
-}
-
-export interface TrackingItemMarkHistory {
-  id: string;
-  action: MarkHistoryAction;
-  previousMarkCode: string | null;
-  markCode: string | null;
-  reason: string | null;
-  createdBy: string;
-  createdAt: string;
 }
 
 export interface SaveTrackingItemMarksInput {
@@ -155,11 +144,6 @@ export abstract class TrackingEventsRepository {
   abstract itemMarkAvailability(
     markCodes: readonly string[],
   ): Promise<TrackingItemMarkAvailability[]>;
-
-  abstract listItemMarkHistory(
-    id: string,
-    query: TrackingEventPagination,
-  ): Promise<TrackingEventPage<TrackingItemMarkHistory>>;
 
   abstract saveItemMarks(
     taskId: string,

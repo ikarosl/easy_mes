@@ -132,6 +132,7 @@
       <el-table-column
         label="操作"
         min-width="210"
+        fixed="right"
       >
         <template #default="{ row }">
           <div class="row-actions">
@@ -266,7 +267,7 @@
         @refresh="refreshAfterConflict"
       />
     </section>
-    <TrackingItemMarkHistoryDialog
+    <TrackingItemMarkHistoryDrawer
       v-if="historyMark"
       :mark="historyMark"
       :scope="scope"
@@ -340,7 +341,7 @@ import RouteDialog from '../../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
-import TrackingItemMarkHistoryDialog from './TrackingItemMarkHistoryDialog.vue';
+import TrackingItemMarkHistoryDrawer from './TrackingItemMarkHistoryDrawer.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
 import WorkspaceMarkCodeInput from './WorkspaceMarkCodeInput.vue';
 import {

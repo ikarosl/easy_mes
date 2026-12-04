@@ -15,7 +15,6 @@ import type {
   ListProductionTrackingAbnormalityLabelsParams,
   ListProductionTrackingCardsParams,
   ListProductionTrackingItemMarkChangesParams,
-  ListProductionTrackingItemMarkHistoryParams,
   ListProductionTrackingItemMarksParams,
   ListProductionTrackingQuantityChangesParams,
   ListProductionTrackingReportsParams,
@@ -33,7 +32,6 @@ import type {
   TrackingCardsCreatedDto,
   TrackingItemMarkAvailabilityInputDto,
   TrackingItemMarkAvailabilityResultDto,
-  TrackingItemMarkHistoryPageDto,
   TrackingItemMarkPageDto,
   TrackingLabelPageDto,
   TrackingQuantityChangePageDto,
@@ -210,23 +208,6 @@ export const checkProductionTrackingItemMarkAvailability = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: trackingItemMarkAvailabilityInputDto,
-    },
-    options,
-  );
-};
-/**
- * @summary 查询实物码绑定、改号和解绑记录
- */
-export const listProductionTrackingItemMarkHistory = (
-  id: string,
-  params?: ListProductionTrackingItemMarkHistoryParams,
-  options?: SecondParameter<typeof apiRequest<TrackingItemMarkHistoryPageDto>>,
-) => {
-  return apiRequest<TrackingItemMarkHistoryPageDto>(
-    {
-      url: `/api/production/tracking/item-marks/${encodeURIComponent(String(id))}/history`,
-      method: 'GET',
-      params,
     },
     options,
   );
@@ -442,9 +423,6 @@ export type ListProductionTrackingItemMarksResult = NonNullable<
 >;
 export type CheckProductionTrackingItemMarkAvailabilityResult = NonNullable<
   Awaited<ReturnType<typeof checkProductionTrackingItemMarkAvailability>>
->;
-export type ListProductionTrackingItemMarkHistoryResult = NonNullable<
-  Awaited<ReturnType<typeof listProductionTrackingItemMarkHistory>>
 >;
 export type ListProductionTrackingItemMarkChangesResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTrackingItemMarkChanges>>

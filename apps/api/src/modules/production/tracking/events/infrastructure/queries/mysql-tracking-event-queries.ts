@@ -1,6 +1,5 @@
 import { beijingWallDateTimeToISOString as toBeijingDateTime } from '@mes/utils';
 import type { RowDataPacket } from 'mysql2/promise';
-import { BusinessRuleError } from '../../../../../../common/business-rule-error.js';
 import { trackingCardNotFound } from '../../../core/domain/tracking.js';
 import type {
   TrackingAbnormality,
@@ -8,17 +7,12 @@ import type {
   TrackingEventPagination,
   TrackingItemMark,
   TrackingItemMarkAvailability,
-  TrackingItemMarkHistory,
   TrackingItemMarkQuery,
   TrackingLabelQuery,
   TrackingQuantityChange,
   TrackingScrappedItemMarkDetail,
 } from '../../application/tracking-events.repository.js';
-import {
-  markHistoryActions,
-  trackingMarkAuditActions,
-  trackingAbnormalityNotFound,
-} from '../../domain/tracking-events.js';
+import { trackingAbnormalityNotFound } from '../../domain/tracking-events.js';
 import {
   escapeTrackingSearch,
   queryTrackingPage,
@@ -106,66 +100,6 @@ export async function readTrackingItemMarkAvailability(
   );
   const occupied = new Set(rows.map(({ markCode }) => markCode));
   return markCodes.map((markCode) => ({ markCode, available: !occupied.has(markCode) }));
-}
-
-export async function readTrackingItemMarkHistory(
-  connection: TrackingQueryConnection,
-  id: string,
-  query: TrackingEventPagination,
-): Promise<TrackingEventPage<TrackingItemMarkHistory>> {
-  const [[mark]] = await connection.execute<RowDataPacket[]>(
-    'SELECT id FROM production_tracking_item_mark WHERE id = CAST(? AS UNSIGNED)',
-    [id],
-  );
-  if (!mark) {
-    throw new BusinessRuleError(
-      'not-found',
-      'PRODUCTION_TRACKING_MARK_NOT_FOUND',
-      '该实物码绑定不存在',
-    );
-  }
-  type MarkAuditRow = RowDataPacket &
-    Pick<TrackingItemMarkHistory, 'id' | 'createdBy' | 'createdAt'> & {
-      action: string;
-      before: unknown;
-      after: unknown;
-    };
-  const page = await queryTrackingPage<MarkAuditRow>(
-    connection,
-    query,
-    {
-      from: `FROM operation_log l WHERE l.target_id = CAST(? AS UNSIGNED)
-             AND l.action IN (${markHistoryActions.map(() => '?').join(', ')})`,
-      select: `l.id, l.action, l.actor_id AS createdBy, l.created_at AS createdAt,
-               l.before_data AS \`before\`, l.after_data AS \`after\``,
-      order: 'l.id DESC',
-    },
-    [id, ...markHistoryActions.map((action) => trackingMarkAuditActions[action])],
-  );
-  return {
-    ...page,
-    items: page.items.map((row) => {
-      const action = markHistoryActions.find(
-        (candidate) => trackingMarkAuditActions[candidate] === row.action,
-      );
-      if (!action) throw new Error('实物码操作记录类型有误');
-      return {
-        id: row.id,
-        action,
-        previousMarkCode: auditString(row.before, 'markCode'),
-        markCode: auditString(row.after, 'markCode'),
-        reason: auditString(row.after, 'reason'),
-        createdBy: row.createdBy,
-        createdAt: toBeijingDateTime(row.createdAt),
-      };
-    }),
-  };
-}
-
-function auditString(value: unknown, field: string): string | null {
-  if (typeof value !== 'object' || value === null || !(field in value)) return null;
-  const entry = (value as Record<string, unknown>)[field];
-  return typeof entry === 'string' ? entry : null;
 }
 
 export async function readTrackingLabelPage(
