@@ -12,7 +12,7 @@
           :min="0"
           :max="jsonTableLimits.columns"
           :precision="0"
-          controls-position="right"
+          :controls="false"
           :disabled="disabled || confirming"
           aria-label="列数"
         />
@@ -23,7 +23,7 @@
           :min="0"
           :max="jsonTableLimits.rows"
           :precision="0"
-          controls-position="right"
+          :controls="false"
           :disabled="disabled || confirming || columnCount === 0"
           aria-label="数据行数"
         />

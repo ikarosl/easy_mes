@@ -19,36 +19,10 @@
         >{{ unit }}</span
       >
     </template>
-    <template
-      v-if="!hideStepButtons"
-      #append
-    >
-      <div class="step-buttons">
-        <button
-          type="button"
-          :aria-label="`增加${label}`"
-          :disabled="steps.increase === undefined"
-          @mousedown.prevent
-          @click="change('increase')"
-        >
-          <el-icon><Plus /></el-icon>
-        </button>
-        <button
-          type="button"
-          :aria-label="`减少${label}`"
-          :disabled="steps.decrease === undefined"
-          @mousedown.prevent
-          @click="change('decrease')"
-        >
-          <el-icon><Minus /></el-icon>
-        </button>
-      </div>
-    </template>
   </el-input>
 </template>
 
 <script setup lang="ts">
-import { Minus, Plus } from '@element-plus/icons-vue';
 import { useFormItem } from 'element-plus';
 import { computed } from 'vue';
 
@@ -57,7 +31,6 @@ type Direction = 'increase' | 'decrease';
 const props = withDefaults(
   defineProps<{
     label: string;
-    hideStepButtons?: boolean;
     unit?: string;
     min?: number;
     max?: number | string;
@@ -110,15 +83,11 @@ function format(value: bigint, precision: number): string | undefined {
   return props.maxLength === undefined || text.length <= props.maxLength ? text : undefined;
 }
 
-function change(direction: Direction, event?: KeyboardEvent): void {
-  if (
-    event &&
-    (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
-  )
-    return;
+function change(direction: Direction, event: KeyboardEvent): void {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const value = steps.value[direction];
   if (value === undefined) return;
-  event?.preventDefault();
+  event.preventDefault();
   input.value = value;
 }
 </script>
@@ -127,43 +96,11 @@ function change(direction: Direction, event?: KeyboardEvent): void {
 .purchase-number-input :deep(.el-input__wrapper) {
   padding-inline: 8px;
 }
-.purchase-number-input :deep(.el-input-group__append) {
-  padding: 0;
-}
 .number-unit {
   display: block;
   max-width: 3em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.step-buttons {
-  display: grid;
-  grid-template-rows: 1fr 1fr;
-  align-self: stretch;
-  width: 26px;
-}
-.step-buttons button {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--el-text-color-regular);
-  cursor: pointer;
-}
-.step-buttons button:first-child {
-  border-bottom: 1px solid var(--el-input-border-color);
-}
-.step-buttons button:not(:disabled):hover {
-  color: var(--el-color-primary);
-}
-.step-buttons button:focus-visible {
-  outline: 1px solid var(--el-color-primary);
-  outline-offset: -2px;
-}
-.step-buttons button:disabled {
-  color: var(--el-text-color-disabled);
-  cursor: not-allowed;
 }
 </style>

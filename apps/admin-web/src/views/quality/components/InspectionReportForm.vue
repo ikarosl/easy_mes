@@ -30,7 +30,7 @@
               :min="0"
               :max="incomingInspectionQuantityMax"
               :precision="0"
-              controls-position="right"
+              :controls="false"
               :aria-label="sampling ? '样本合格数' : '合格数'"
             />
             <span>{{ unit }}</span>
@@ -46,7 +46,7 @@
               :min="0"
               :max="incomingInspectionQuantityMax"
               :precision="0"
-              controls-position="right"
+              :controls="false"
               :aria-label="sampling ? '样本不合格数' : '不合格数'"
             />
             <span>{{ unit }}</span>

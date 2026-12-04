@@ -42,7 +42,7 @@
             :precision="0"
             :aria-label="`第 ${$index + 1} 道工序的顺序`"
             :disabled="disabled"
-            controls-position="right"
+            :controls="false"
             @change="(position: number | null | undefined) => moveToPosition($index, position)"
           />
         </template>

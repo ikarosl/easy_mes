@@ -206,7 +206,6 @@
                 <ProductionQuantityInput
                   id="workbench-create-quantity"
                   v-model="createQuantity"
-                  controls-position="right"
                   :disabled="setupLocked || !canCreate"
                 />
                 <el-popover

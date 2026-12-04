@@ -162,7 +162,6 @@
             <template #default="{ row }">
               <PurchaseNumberInput
                 v-model="row.plannedQuantity"
-                hide-step-buttons
                 label="计划量"
                 :unit="row.material?.unit"
                 :min="1"
@@ -180,7 +179,6 @@
             <template #default="{ row }">
               <PurchaseNumberInput
                 v-model="row.quote[field]"
-                hide-step-buttons
                 :label="label"
                 :max-length="100"
                 v-bind="input"
