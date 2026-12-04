@@ -1,7 +1,6 @@
 <template>
   <el-table
     :data="lines"
-    :scrollbar-always-on="showDetails"
     row-key="id"
     :row-class-name="rowClass"
     empty-text="没有到货明细"

@@ -1,6 +1,7 @@
 <template>
   <TableStickyScrollbar
     :table="receiptTable"
+    share-expanded-scroll
     aria-label="到货单列表横向滚动"
   >
     <el-table
@@ -131,6 +132,12 @@ defineSlots<{
 
 <style scoped>
 .receipt-lines {
-  padding: 0 12px 12px;
+  padding: 8px 12px 12px;
+  background: var(--el-fill-color-lighter);
+}
+
+.receipt-lines :deep(.el-table) {
+  --el-table-tr-bg-color: var(--el-fill-color-lighter);
+  --el-table-header-bg-color: var(--el-fill-color-light);
 }
 </style>

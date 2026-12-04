@@ -15,7 +15,6 @@
     <el-table
       v-if="state?.items?.length || !state?.error"
       :data="state?.items ?? []"
-      scrollbar-always-on
       row-key="receiptLineId"
       :row-class-name="lineClass"
       :empty-text="state?.loading ? '正在读取到货物料…' : '暂无到货物料'"
