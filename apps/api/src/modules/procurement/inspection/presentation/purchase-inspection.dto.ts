@@ -35,6 +35,12 @@ export class InspectionIdParamDto {
 }
 
 export class InspectionReceiptsQueryDto extends SupplierQueryDto {
+  @ApiPropertyOptional({ maxLength: 100, description: '按完整到货单号精确筛选' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  receiptNo?: string;
+
   @ApiPropertyOptional({ description: '筛选已作废或有效到货。省略时查询全部。' })
   @Transform(({ value }: { value: unknown }) => {
     if (value === 'true') return true;

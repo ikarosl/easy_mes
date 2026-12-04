@@ -34,11 +34,13 @@
       prop="supplierName"
       label="供应商"
       min-width="120"
+      v-if="showSourceColumns"
     />
     <el-table-column
       prop="purchaseNo"
       label="采购单号"
       min-width="136"
+      v-if="showSourceColumns"
     />
     <el-table-column
       label="到货时间"
@@ -58,7 +60,7 @@
     </el-table-column>
     <el-table-column
       :label="quantityLabel"
-      min-width="78"
+      :min-width="quantityLabel === '物料行' ? 78 : 150"
     >
       <template #default="{ row }">
         <slot
@@ -104,8 +106,9 @@ withDefaults(
     emptyText: string;
     quantityLabel?: string;
     preserveExpandedContent?: boolean;
+    showSourceColumns?: boolean;
   }>(),
-  { quantityLabel: '物料行' },
+  { quantityLabel: '物料行', showSourceColumns: true },
 );
 defineEmits<{ toggle: [receipt: T] }>();
 defineSlots<{

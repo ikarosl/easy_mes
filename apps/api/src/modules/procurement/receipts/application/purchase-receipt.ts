@@ -5,6 +5,7 @@ export interface ReceiptSearchQuery {
 }
 
 export interface ReceiptQuery extends ReceiptSearchQuery {
+  receiptNo?: string;
   voided?: boolean;
   purchaseOrderLineId?: string;
 }
@@ -35,6 +36,12 @@ export interface ReceiptMatchedLine {
 
 export interface ReceiptListItem extends ReceiptSummary {
   matchedLine?: ReceiptMatchedLine;
+}
+
+export type ReceiptSource = Pick<ReceiptSummary, 'purchaseNo'> & Pick<ReceiptLine, 'materialName'>;
+
+export interface PurchaseReceiptPage extends ReceiptPage<ReceiptListItem> {
+  source?: ReceiptSource | null;
 }
 
 export interface ReceiptLine {

@@ -329,7 +329,7 @@ function reviewHistory(): void {
   void loadHistory();
 }
 
-defineExpose({ open, closeStatus });
+defineExpose({ open, close, closeStatus, visible: computed(() => Boolean(selection.value)) });
 </script>
 
 <style scoped>

@@ -81,7 +81,7 @@ export type PurchaseOrderCommand =
 
 export abstract class PurchaseOrderRepository {
   abstract list(query: PurchaseListQuery): Promise<PurchasePage<PurchaseOrderSummary>>;
-  abstract get(id: string): Promise<PurchaseOrderDetails>;
+  abstract get(id: string, includeReceiptHistory?: boolean): Promise<PurchaseOrderDetails>;
   abstract listHistory(
     id: string,
     query: PurchaseHistoryQuery,

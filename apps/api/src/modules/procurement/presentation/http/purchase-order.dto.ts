@@ -228,6 +228,18 @@ export class PurchaseSummaryDto extends DocumentResultDto implements PurchaseOrd
 }
 
 export class PurchaseLineDto extends DocumentResultDto implements PurchaseLineDetails {
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    description: '有到货查看权限且采购行处于进行中或已结束时返回，含作废单。0 表示尚无到货。',
+  })
+  receiptCount?: number;
+
+  @ApiPropertyOptional({
+    description: '有到货查看权限且采购行处于进行中或已结束时，仅在该行只有一张到货单时返回。',
+  })
+  singleReceiptNo?: string;
+
   @ApiProperty(databaseId)
   orderId!: string;
 

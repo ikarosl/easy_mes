@@ -82,7 +82,11 @@ export interface PurchaseBilling {
   billingStatus: (typeof purchaseBillingStatuses)[number];
 }
 
-export type PurchaseLineDetails = PurchaseOrderLine & PurchaseBilling;
+export type PurchaseLineDetails = PurchaseOrderLine &
+  PurchaseBilling & {
+    receiptCount?: number;
+    singleReceiptNo?: string;
+  };
 
 export interface PurchaseOrderDetails extends PurchaseOrderSummary {
   canCancel: boolean;

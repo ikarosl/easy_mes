@@ -90,8 +90,10 @@
               @click="selectLine(line.id)"
             >
               <strong>{{ line.materialName }}</strong>
-              <span>{{ line.materialCode }} · {{ line.variantCode }}</span>
-              <span>本次到货 {{ line.receivedQuantity }} {{ line.unit }}</span>
+              <span class="receipt-index-quantity"
+                >本次到货 {{ line.receivedQuantity }} {{ line.unit }}</span
+              >
+              <span class="muted">{{ line.materialCode }} · {{ line.variantCode }}</span>
             </button>
             <span
               v-if="!filteredLines.length"
@@ -103,14 +105,13 @@
             v-if="selectedLine"
             class="receipt-handling"
           >
-            <header class="line-heading">
-              <h3>{{ selectedLine.materialName }}</h3>
-              <span class="muted"
-                >{{ selectedLine.materialCode }} · {{ selectedLine.variantCode }}</span
-              >
-              <strong>本次到货 {{ selectedLine.receivedQuantity }} {{ selectedLine.unit }}</strong>
-            </header>
-            <ReceiptInspectionSummary :line="selectedLine" />
+            <strong v-if="!filteredLines.some((line) => line.id === selectedLineId)">
+              {{ selectedLine.materialName }} · {{ selectedLine.variantCode }}
+            </strong>
+            <ReceiptInspectionSummary
+              :line="selectedLine"
+              :receipt-no="detail.receiptNo"
+            />
             <SubmissionNotice
               class="notice"
               :message="submission.failure.value"
@@ -259,7 +260,7 @@ import ReceiptVoidDialog from './ReceiptVoidDialog.vue';
 import type { ReceiptPageScope } from './receipt-page-scope';
 
 const props = defineProps<{ scope: ReceiptPageScope; canVoid: boolean; canHandle: boolean }>();
-const emit = defineEmits<{ closed: []; changed: [] }>();
+const emit = defineEmits<{ closed: []; changed: []; loaded: [receipt: ReceiptDetailDto] }>();
 const voidDialog = useTemplateRef('voidDialog');
 const targetId = ref('');
 const detail = shallowRef<ReceiptDetailDto>();
@@ -333,6 +334,7 @@ async function loadDetail(): Promise<void> {
       detailError.value = '本张到货单没有所选明细，请从左侧核对。';
       return;
     }
+    emit('loaded', data);
     if (submission.conflict.value) submission.reset();
     void loadHandling();
   } catch (cause) {
@@ -463,7 +465,16 @@ onActivated(() => {
   if (pendingDetail) void loadDetail();
   else if (pendingHandling) void loadHandling();
 });
-defineExpose({ open, visible, dirty, busy });
+
+function matches(receiptId: string, receiptLineId: string): boolean {
+  return (
+    Boolean(targetId.value && (receiptId || receiptLineId)) &&
+    (receiptId ? targetId.value === receiptId : true) &&
+    (receiptLineId ? selectedLineId.value === receiptLineId : true)
+  );
+}
+
+defineExpose({ open, matches, visible, dirty, busy });
 </script>
 
 <style scoped>
@@ -511,17 +522,15 @@ defineExpose({ open, visible, dirty, busy });
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }
+.receipt-index-item .receipt-index-quantity {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
 .receipt-index-item.selected {
   border-color: var(--el-color-primary-light-5);
   background: var(--el-color-primary-light-9);
 }
-.line-heading {
-  display: grid;
-  gap: 4px;
-  padding-bottom: 12px;
-  overflow-wrap: anywhere;
-}
-.line-heading h3,
 .handling-records h4 {
   margin: 0;
 }

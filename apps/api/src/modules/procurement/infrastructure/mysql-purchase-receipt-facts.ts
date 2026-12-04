@@ -1,1 +1,1 @@
-export { hasPurchaseReceiptHistory, listReceivedQuantities } from '../receipts/public.js';
+export { hasPurchaseReceiptHistory, listPurchaseLineReceiptFacts } from '../receipts/public.js';

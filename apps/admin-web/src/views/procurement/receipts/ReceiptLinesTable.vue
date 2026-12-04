@@ -2,6 +2,7 @@
   <el-table
     :data="lines"
     row-key="id"
+    :row-class-name="rowClass"
     empty-text="没有到货明细"
   >
     <el-table-column
@@ -45,6 +46,20 @@
 <script setup lang="ts">
 import type { ReceiptLineDto } from '../../../api/generated/api.schemas';
 
-defineProps<{ lines: ReceiptLineDto[]; showDetails?: boolean }>();
+const props = defineProps<{
+  lines: ReceiptLineDto[];
+  showDetails?: boolean;
+  highlightedLineId?: string;
+}>();
 defineEmits<{ detail: [lineId: string] }>();
+
+function rowClass({ row }: { row: ReceiptLineDto }): string {
+  return row.id === props.highlightedLineId ? 'highlighted-line' : '';
+}
 </script>
+
+<style scoped>
+:deep(.highlighted-line) {
+  --el-table-tr-bg-color: var(--el-color-primary-light-9);
+}
+</style>

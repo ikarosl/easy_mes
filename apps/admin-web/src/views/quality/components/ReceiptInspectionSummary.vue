@@ -12,7 +12,7 @@
           type="primary"
           link
           @click="goToQuality()"
-          >查看质检详情</el-button
+          >在质检列表查看</el-button
         >
         <el-button
           type="primary"
@@ -99,7 +99,10 @@ import {
   requireInspectionResponse,
 } from '../inspection-requests';
 
-const props = defineProps<{ line: Pick<ReceiptLineDto, 'id' | 'receiptId' | 'unit'> }>();
+const props = defineProps<{
+  line: Pick<ReceiptLineDto, 'id' | 'receiptId' | 'unit'>;
+  receiptNo: string;
+}>();
 const auth = useAuthStore();
 const router = useRouter();
 const canView = computed(() => auth.hasPermission(incomingInspectionPermissions.view));
@@ -145,11 +148,13 @@ function goToQuality(target?: 'history' | 'report', reportId?: string): void {
   if (!canView.value) return;
   void router.push({
     name: incomingInspectionRoute,
-    query: {
-      receiptLineId: props.line.id,
-      ...(target === 'history' ? { tab: 'history' } : {}),
-      ...(target === 'report' && reportId ? { reportId } : {}),
-    },
+    query: !target
+      ? { receiptNo: props.receiptNo, focusLineId: props.line.id }
+      : {
+          receiptLineId: props.line.id,
+          ...(target === 'history' ? { tab: 'history' } : {}),
+          ...(target === 'report' && reportId ? { reportId } : {}),
+        },
   });
 }
 

@@ -786,6 +786,13 @@ export const PurchaseLineDtoBillingStatus = {
 export interface PurchaseLineDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
+  /**
+   * 有到货查看权限且采购行处于进行中或已结束时返回，含作废单。0 表示尚无到货。
+   * @minimum 0
+   */
+  receiptCount?: number;
+  /** 有到货查看权限且采购行处于进行中或已结束时，仅在该行只有一张到货单时返回。 */
+  singleReceiptNo?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   orderId: string;
   lineNo: number;
@@ -1125,6 +1132,11 @@ export interface ReceiptListItemDto {
   matchedLine?: ReceiptMatchedLineDto;
 }
 
+export interface ReceiptSourceDto {
+  purchaseNo: string;
+  materialName: string;
+}
+
 export interface ReceiptPageDto {
   /** @minimum 0 */
   total: number;
@@ -1136,6 +1148,8 @@ export interface ReceiptPageDto {
    */
   pageSize: number;
   items: ReceiptListItemDto[];
+  /** 按采购行筛选时返回来源；没有可查的采购行时为 null。 */
+  source?: ReceiptSourceDto | null;
 }
 
 export interface ReceiptLineDto {
@@ -4766,6 +4780,11 @@ export type ListPurchaseReceiptsParams = {
   /** @maxLength 100 */
   keyword?: string;
   /**
+   * 按完整到货单号精确筛选
+   * @maxLength 100
+   */
+  receiptNo?: string;
+  /**
    * 按采购明细 ID 筛选，返回该行历次到货
    * @pattern ^[1-9][0-9]{0,19}$
    */
@@ -4815,6 +4834,11 @@ export type ListInspectionReceiptsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+  /**
+   * 按完整到货单号精确筛选
+   * @maxLength 100
+   */
+  receiptNo?: string;
   /** 筛选已作废或有效到货。省略时查询全部。 */
   voided?: boolean;
 };

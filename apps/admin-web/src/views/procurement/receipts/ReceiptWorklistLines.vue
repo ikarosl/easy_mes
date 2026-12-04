@@ -22,6 +22,7 @@
       v-if="detail"
       :lines="detail.lines"
       show-details
+      :highlighted-line-id="highlightedLineId"
       @detail="$emit('detail', $event)"
     />
   </div>
@@ -40,6 +41,7 @@ const props = defineProps<{
   expanded: boolean;
   revision: number;
   scope: ReceiptPageScope;
+  highlightedLineId?: string;
 }>();
 defineEmits<{ detail: [lineId: string] }>();
 

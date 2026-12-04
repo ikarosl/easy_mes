@@ -40,7 +40,16 @@
             :loading="loading"
             >查询</el-button
           >
-          <el-button @click="reset">重置</el-button>
+          <el-button
+            v-if="previousList"
+            @click="restoreList"
+            >返回原列表</el-button
+          >
+          <el-button
+            v-else
+            @click="reset"
+            >重置</el-button
+          >
         </el-form-item>
       </el-form>
     </div>
@@ -88,42 +97,23 @@
           tone="danger"
           >{{ error }}</InlineHint
         >
-        <div
-          v-for="group in receiptGroups"
-          :key="group.key"
-          :class="{ 'located-block': group.key === 'located' }"
+        <ReceiptListTable
+          :receipts="result?.items ?? []"
+          row-key="receiptId"
+          :expanded-keys="[...expanded]"
+          :empty-text="error ? '到货目录未加载' : '当前筛选下暂无到货'"
+          @toggle="toggle($event.receiptId)"
         >
-          <div
-            v-if="group.key === 'located'"
-            class="located-heading"
-          >
-            <strong>跳转目标</strong>
-            <el-button
-              :icon="Close"
-              text
-              circle
-              aria-label="关闭跳转目标"
-              @click="clearLocation"
+          <template #lines="{ receipt }">
+            <InspectionReceiptLines
+              :state="states.get(receipt.receiptId)"
+              :highlighted-line-id="locatedLine?.receiptLineId"
+              :can-inspect="canInspect"
+              @retry="loadLines(receipt.receiptId)"
+              @open="openLine"
             />
-          </div>
-          <ReceiptListTable
-            :receipts="group.receipts"
-            row-key="receiptId"
-            :expanded-keys="[...expanded]"
-            :empty-text="error ? '到货目录未加载' : '当前筛选下暂无到货'"
-            @toggle="toggle($event.receiptId)"
-          >
-            <template #lines="{ receipt }">
-              <InspectionReceiptLines
-                :state="states.get(receipt.receiptId)"
-                :highlighted-line-id="locatedLine?.receiptLineId"
-                :can-inspect="canInspect"
-                @retry="loadLines(receipt.receiptId)"
-                @open="openLine"
-              />
-            </template>
-          </ReceiptListTable>
-        </div>
+          </template>
+        </ReceiptListTable>
       </div>
       <PaginationFooter
         :total="result?.total"
@@ -145,7 +135,7 @@
 </template>
 
 <script setup lang="ts">
-import { Close, Refresh } from '@element-plus/icons-vue';
+import { Refresh } from '@element-plus/icons-vue';
 import { incomingInspectionPermissions } from '@mes/contracts/procurement';
 import {
   computed,
@@ -159,7 +149,6 @@ import {
   watch,
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import type { InspectionReceiptDto } from '../../api/generated/api.schemas';
 import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
@@ -169,6 +158,7 @@ import InboundInspectionDetailDialog from './components/InboundInspectionDetailD
 import InspectionReceiptLines from './components/InspectionReceiptLines.vue';
 import ReceiptListTable from '../procurement/receipts/ReceiptListTable.vue';
 import { incomingInspectionRoute } from './inspection-requests';
+import type { InspectionReceiptLineDto } from '../../api/generated/api.schemas';
 import type { InspectionLocation } from './use-incoming-inspection-detail';
 import { useIncomingInspectionReceipts } from './use-incoming-inspection-receipts';
 
@@ -195,20 +185,28 @@ const {
   toggle,
   // expandPage,
   // collapsePage,
-  locate,
+  locate: locateLine,
   clearLocation: clearListLocation,
   refreshChangedReceipt,
 } = useIncomingInspectionReceipts();
-type ReceiptRow = Omit<InspectionReceiptDto, 'lineCount'> & { lineCount?: number };
-const receiptGroups = computed<{ key: string; receipts: ReceiptRow[] }[]>(() => {
-  const items = result.value?.items ?? [];
-  const pageGroup = { key: 'page', receipts: items };
-  const target = locatedLine.value;
-  if (!target || items.some((receipt) => receipt.receiptId === target.receiptId))
-    return [pageGroup];
-  const lineCount = states.get(target.receiptId)?.items?.length;
-  return [{ key: 'located', receipts: [{ ...target, lineCount }] }, pageGroup];
-});
+function snapshotList() {
+  return {
+    keyword: keyword.value,
+    voided: voided.value,
+    input: searchKeyword.value,
+    state: searchState.value,
+    page: page.value,
+    pageSize: pageSize.value,
+    expanded: [...expanded],
+  };
+}
+const previousList = ref<ReturnType<typeof snapshotList>>();
+function locate(line: Pick<InspectionReceiptLineDto, 'receiptNo' | 'receiptLineId'>): void {
+  previousList.value ??= snapshotList();
+  searchKeyword.value = line.receiptNo;
+  searchState.value = 'all';
+  locateLine(line);
+}
 const canInspect = computed(() => auth.hasPermission(incomingInspectionPermissions.inspect));
 const closeStatus = computed(() => detail.value?.closeStatus ?? 'clean');
 const unregister = useTabsStore().registerCloseGuard(
@@ -230,8 +228,10 @@ let lastLocation = '';
 let accepted: Record<string, string> = {};
 let locating = false;
 let locateAgain = false;
-function routeLocation(): InspectionLocation {
+function routeLocation(): InspectionLocation & { receiptNo?: string; focusLineId?: string } {
   return {
+    receiptNo: typeof route.query.receiptNo === 'string' ? route.query.receiptNo : undefined,
+    focusLineId: typeof route.query.focusLineId === 'string' ? route.query.focusLineId : undefined,
     receiptLineId:
       typeof route.query.receiptLineId === 'string' ? route.query.receiptLineId : undefined,
     reportId: typeof route.query.reportId === 'string' ? route.query.reportId : undefined,
@@ -247,7 +247,8 @@ async function locateFromRoute(): Promise<void> {
   }
   const target = routeLocation();
   const key = JSON.stringify(target);
-  if (lastLocation === key || (!target.receiptLineId && !target.reportId)) return;
+  if (lastLocation === key || (!target.receiptLineId && !target.reportId && !target.receiptNo))
+    return;
   locating = true;
   lastLocation = key;
   try {
@@ -259,7 +260,10 @@ async function locateFromRoute(): Promise<void> {
       key !== JSON.stringify(routeLocation())
     )
       return;
-    const opened = await detail.value?.open({ ...target, fromRoute: true });
+    const listOnly = Boolean(target.receiptNo && !target.receiptLineId && !target.reportId);
+    const opened = listOnly
+      ? !detail.value?.visible || (await detail.value.close())
+      : await detail.value?.open({ ...target, fromRoute: true });
     if (
       !active ||
       route.name !== incomingInspectionRoute ||
@@ -268,6 +272,13 @@ async function locateFromRoute(): Promise<void> {
     )
       return;
     if (opened) {
+      if (listOnly && target.receiptNo) {
+        locate({ receiptNo: target.receiptNo, receiptLineId: target.focusLineId ?? '' });
+        accepted = {};
+        lastLocation = '';
+        await replaceLocation({});
+        return;
+      }
       accepted = {
         ...(target.receiptLineId ? { receiptLineId: target.receiptLineId } : {}),
         ...(target.reportId ? { reportId: target.reportId } : {}),
@@ -292,19 +303,50 @@ async function replaceLocation(target: Record<string, string>): Promise<void> {
   delete query.receiptLineId;
   delete query.reportId;
   delete query.tab;
+  delete query.receiptNo;
+  delete query.focusLineId;
   await router.replace({ query: { ...query, ...target } });
 }
 
-async function clearLocation(): Promise<void> {
+function restoreList(): void {
+  const previous = previousList.value;
+  if (!previous) return;
   clearListLocation();
-  await clearRouteLocation();
+  previousList.value = undefined;
+  keyword.value = previous.keyword;
+  voided.value = previous.voided;
+  searchKeyword.value = previous.input;
+  searchState.value = previous.state;
+  page.value = previous.page;
+  pageSize.value = previous.pageSize;
+  expanded.clear();
+  for (const id of previous.expanded) expanded.add(id);
+  void clearRouteLocation();
+  void load();
+}
+
+// 关闭详情后把刚才查看的物料行滚回视野中央，保留展开状态。
+function revealLocatedReceipt(): void {
+  const lineId = locatedLine.value?.receiptLineId;
+  if (!lineId) return;
+  void nextTick(() => {
+    const row = document.querySelector('.inspection-page .highlighted-line');
+    row?.scrollIntoView({ block: 'center' });
+  });
 }
 
 async function clearRouteLocation(): Promise<void> {
   accepted = {};
   lastLocation = '';
-  if (route.query.receiptLineId || route.query.reportId || route.query.tab)
+  if (
+    route.query.receiptLineId ||
+    route.query.reportId ||
+    route.query.tab ||
+    route.query.receiptNo ||
+    route.query.focusLineId
+  )
     await replaceLocation({});
+  revealLocatedReceipt();
 }
 
 function openLine(receiptLineId: string, reportId?: string): void {
@@ -312,10 +354,14 @@ function openLine(receiptLineId: string, reportId?: string): void {
 }
 
 async function search(): Promise<void> {
-  keyword.value = searchKeyword.value;
+  if (searchKeyword.value.trim() !== locatedLine.value?.receiptNo) {
+    clearListLocation();
+    previousList.value = undefined;
+  }
+  keyword.value = searchKeyword.value.trim();
   voided.value = searchState.value === 'all' ? undefined : searchState.value === 'voided';
   page.value = 1;
-  await clearLocation();
+  await clearRouteLocation();
   await load();
 }
 
@@ -327,7 +373,7 @@ function reset(): void {
 
 async function changePage(next: number): Promise<void> {
   page.value = next;
-  await clearLocation();
+  await clearRouteLocation();
   await load();
 }
 
@@ -337,7 +383,30 @@ async function changePageSize(size: number): Promise<void> {
 }
 
 watch(
-  () => [route.name, route.query.receiptLineId, route.query.reportId, route.query.tab],
+  () => {
+    const target = result.value?.items.find(
+      (item) => item.receiptNo === locatedLine.value?.receiptNo,
+    );
+    return [
+      locatedLine.value?.receiptLineId,
+      target && states.get(target.receiptId)?.items,
+    ] as const;
+  },
+  () => {
+    if (active && !detail.value?.visible) revealLocatedReceipt();
+  },
+  { flush: 'post' },
+);
+
+watch(
+  () => [
+    route.name,
+    route.query.receiptLineId,
+    route.query.reportId,
+    route.query.tab,
+    route.query.receiptNo,
+    route.query.focusLineId,
+  ],
   locateFromRoute,
 );
 onMounted(() => {
@@ -380,18 +449,5 @@ onScopeDispose(() => {
 }
 .receipt-list {
   min-width: 0;
-}
-.located-block {
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--el-color-primary-light-5);
-  border-radius: 8px;
-}
-.located-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
 }
 </style>

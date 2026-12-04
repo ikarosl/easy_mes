@@ -24,7 +24,7 @@ import {
 } from '../mysql-purchase-order-locks.js';
 import {
   hasPurchaseReceiptHistory,
-  listReceivedQuantities,
+  listPurchaseLineReceiptFacts,
 } from '../mysql-purchase-receipt-facts.js';
 
 const contains = (keyword: string): string => `%${keyword.replace(/[!%_]/g, '!$&')}%`;
@@ -92,7 +92,10 @@ export function listPurchaseSuppliers(
   );
 }
 
-export function getPurchaseOrder(id: string): Promise<PurchaseOrderDetails> {
+export function getPurchaseOrder(
+  id: string,
+  includeReceiptHistory = false,
+): Promise<PurchaseOrderDetails> {
   return withTransaction(async (db) => {
     const [[row]] = await db.execute<(RowDataPacket & PurchaseOrderSummary)[]>(
       `SELECT ${purchaseOrderColumns} ${purchaseOrderFrom} WHERE o.id = CAST(? AS UNSIGNED)`,
@@ -104,7 +107,7 @@ export function getPurchaseOrder(id: string): Promise<PurchaseOrderDetails> {
        WHERE l.purchase_order_id = CAST(? AS UNSIGNED) ORDER BY l.line_no, l.id`,
       [id],
     );
-    const received = await listReceivedQuantities(db, id);
+    const receipts = await listPurchaseLineReceiptFacts(db, id);
     const canCancel = mayCancelPurchase(order.status) && !(await hasPurchaseReceiptHistory(db, id));
     const names = await purchaseMaterialNames(lines.map((line) => line.materialVariantId));
     return {
@@ -112,10 +115,17 @@ export function getPurchaseOrder(id: string): Promise<PurchaseOrderDetails> {
       canCancel,
       lines: lines.map((row) => {
         const line = mapPurchaseLine(row);
+        const facts = receipts.get(line.id);
         return {
           ...line,
           materialName: names.get(line.materialVariantId) ?? null,
-          ...purchaseBilling(line, received.get(line.id) ?? '0'),
+          ...purchaseBilling(line, facts?.quantity ?? '0'),
+          ...(includeReceiptHistory && (line.status === 'open' || line.status === 'closed')
+            ? {
+                receiptCount: facts?.receiptCount ?? 0,
+                singleReceiptNo: facts?.singleReceiptNo ?? undefined,
+              }
+            : {}),
         };
       }),
     };

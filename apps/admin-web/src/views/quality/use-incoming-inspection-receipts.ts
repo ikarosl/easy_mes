@@ -39,7 +39,7 @@ export function useIncomingInspectionReceipts() {
   const sourceRequest = useLatestReadRequest(() => (loading.value = false));
   const lineRequests = new Map<string, AbortController>();
   const changedWhileInactive = new Set<string>();
-  const locatedLine = shallowRef<InspectionReceiptLineDto>();
+  const locatedLine = shallowRef<Pick<InspectionReceiptLineDto, 'receiptNo' | 'receiptLineId'>>();
   let loaded = false;
 
   function abortLines(id: string): void {
@@ -100,7 +100,8 @@ export function useIncomingInspectionReceipts() {
     try {
       const { data } = await listInspectionReceipts(
         {
-          keyword: keyword.value.trim() || undefined,
+          receiptNo: locatedLine.value?.receiptNo,
+          keyword: locatedLine.value ? undefined : keyword.value.trim() || undefined,
           voided: voided.value,
           page: page.value,
           pageSize: pageSize.value,
@@ -110,8 +111,11 @@ export function useIncomingInspectionReceipts() {
       if (!isCurrent()) return;
       requireInspectionResponse(Array.isArray(data?.items), '到货目录未能加载，请重试。');
       result.value = data;
+      const target = data.items.find(
+        (receipt) => receipt.receiptNo === locatedLine.value?.receiptNo,
+      );
+      if (target) expanded.add(target.receiptId);
       const displayed = new Set(data.items.map((receipt) => receipt.receiptId));
-      if (locatedLine.value) displayed.add(locatedLine.value.receiptId);
       for (const id of states.keys()) {
         if (displayed.has(id)) continue;
         abortLines(id);
@@ -153,19 +157,23 @@ export function useIncomingInspectionReceipts() {
     }
   }
 
-  function locate(line: InspectionReceiptLineDto): void {
+  function locate(line: Pick<InspectionReceiptLineDto, 'receiptNo' | 'receiptLineId'>): void {
+    const sameReceipt = locatedLine.value?.receiptNo === line.receiptNo;
     locatedLine.value = line;
-    expand(line.receiptId);
+    keyword.value = line.receiptNo;
+    const current = result.value?.items.find((item) => item.receiptNo === line.receiptNo);
+    if (sameReceipt && current && voided.value === undefined) {
+      expand(current.receiptId);
+      return;
+    }
+    voided.value = undefined;
+    page.value = 1;
+    result.value = undefined;
+    void load();
   }
 
   function clearLocation(): void {
-    const id = locatedLine.value?.receiptId;
     locatedLine.value = undefined;
-    if (id && !result.value?.items.some((item) => item.receiptId === id)) {
-      expanded.delete(id);
-      abortLines(id);
-      states.delete(id);
-    }
   }
 
   function refreshChangedReceipt(id: string): void {

@@ -2,6 +2,7 @@ import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type {
+  PurchaseReceiptPage,
   ReceiptDetail,
   ReceiptHandling,
   ReceiptInspectionSource,
@@ -15,10 +16,11 @@ import type {
   ReceiptPurchaseOrderOption,
   ReceiptQuery,
   ReceiptSearchQuery,
+  ReceiptSource,
   ReceiptSummary,
 } from '../../application/purchase-receipt.js';
 import { receiptNotFound } from '../receipt-errors.js';
-import { listReceivedQuantities } from './mysql-receipt-order-facts.js';
+import { listPurchaseLineReceiptFacts } from './mysql-receipt-order-facts.js';
 
 type ReceiptSummaryRow = RowDataPacket & Omit<ReceiptSummary, 'isVoided'> & { isVoided: number };
 type ReceiptListRow = ReceiptSummaryRow & Partial<ReceiptMatchedLine>;
@@ -51,7 +53,7 @@ const receiptLineColumns = `CAST(l.id AS CHAR) AS id, CAST(l.receipt_id AS CHAR)
     CAST(l.purchase_order_line_id AS CHAR) AS purchaseOrderLineId, l.line_no AS lineNo,
     ${materialColumns}, l.received_quantity AS receivedQuantity, l.version`;
 
-export function listPurchaseReceipts(query: ReceiptQuery): Promise<ReceiptPage<ReceiptListItem>> {
+export function listPurchaseReceipts(query: ReceiptQuery): Promise<PurchaseReceiptPage> {
   const conditions: string[] = [];
   const params: (number | string)[] = [];
   let columns = receiptColumns;
@@ -64,6 +66,10 @@ export function listPurchaseReceipts(query: ReceiptQuery): Promise<ReceiptPage<R
     columns += `, CAST(filtered_line.id AS CHAR) AS receiptLineId,
                    filtered_line.received_quantity AS receivedQuantity, source_line.unit_snapshot AS unit`;
     params.push(query.purchaseOrderLineId);
+  }
+  if (query.receiptNo) {
+    conditions.push('r.receipt_no = ?');
+    params.push(query.receiptNo);
   }
   if (query.keyword) {
     conditions.push(`(r.receipt_no LIKE ? ESCAPE '!' OR o.purchase_no LIKE ? ESCAPE '!'
@@ -90,7 +96,16 @@ export function listPurchaseReceipts(query: ReceiptQuery): Promise<ReceiptPage<R
       params,
       query,
     );
-    return { ...page, items: page.items.map(mapReceiptListItem) };
+    const result = { ...page, items: page.items.map(mapReceiptListItem) };
+    if (!query.purchaseOrderLineId) return result;
+
+    const [[source]] = await db.execute<(RowDataPacket & ReceiptSource)[]>(
+      `SELECT o.purchase_no AS purchaseNo, ${materialName} AS materialName
+       FROM procurement_order o JOIN procurement_order_line p ON p.purchase_order_id = o.id
+       ${materialJoin} WHERE p.id = CAST(? AS UNSIGNED) AND ${receivingStatuses}`,
+      [query.purchaseOrderLineId],
+    );
+    return { ...result, source: source ?? null };
   });
 }
 
@@ -193,13 +208,13 @@ export function getReceiptPurchaseOrder(id: string): Promise<ReceiptPurchaseOrde
        WHERE o.id = CAST(? AS UNSIGNED) AND ${receivingStatuses} ORDER BY p.line_no, p.id`,
       [id],
     );
-    const quantities = await listReceivedQuantities(db, id);
+    const receipts = await listPurchaseLineReceiptFacts(db, id);
     return {
       ...mapReceiptOrderOption(order),
       lines: rows.map((row) => ({
         ...row,
         canReceive: Number(row.canReceive) === 1,
-        receivedQuantity: quantities.get(row.id) ?? '0',
+        receivedQuantity: receipts.get(row.id)?.quantity ?? '0',
       })),
     };
   });

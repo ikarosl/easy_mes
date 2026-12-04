@@ -31,7 +31,7 @@
       />
       <el-table-column
         label="本次到货数量"
-        min-width="102"
+        min-width="88"
       >
         <template #default="{ row }">{{ row.receivedQuantity }} {{ row.unit }}</template>
       </el-table-column>

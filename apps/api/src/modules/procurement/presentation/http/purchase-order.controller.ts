@@ -1,4 +1,5 @@
-import { purchaseOrderPermissions } from '@mes/contracts/procurement';
+import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
+import { permissionMatches } from '@mes/utils';
 import {
   applyDecorators,
   Body,
@@ -29,8 +30,13 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { ApiRequest } from '../../../../common/http/request-context.middleware.js';
-import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
+import {
+  CurrentActor,
+  CurrentActorId,
+  RequirePermission,
+} from '../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
+import type { IdentityPrincipal } from '../../../identity/public.js';
 import type { PurchaseCommandContext } from '../../application/ports/purchase-order.repository.js';
 import { PurchaseOrderService } from '../../application/purchase-order.service.js';
 import {
@@ -118,8 +124,11 @@ export class PurchaseOrderController {
   @ApiOperation({ operationId: 'getPurchaseOrder', summary: '查看采购单详情' })
   @ApiOkResponse({ type: PurchaseDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
-  get(@Param() { id }: PurchaseIdParamDto): Promise<PurchaseDetailDto> {
-    return this.service.get(id);
+  get(
+    @Param() { id }: PurchaseIdParamDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<PurchaseDetailDto> {
+    return this.service.get(id, permissionMatches(actor.permissions, receiptPermissions.view));
   }
 
   @Get('purchase-orders/:id/history')

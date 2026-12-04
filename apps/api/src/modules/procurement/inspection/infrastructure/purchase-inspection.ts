@@ -50,7 +50,13 @@ function inspectionSource(line: ReceiptInspectionSource) {
 export class PurchaseInspection {
   constructor(private readonly reports: IncomingInspectionReports) {}
 
-  listReceipts(query: { page?: number; pageSize?: number; keyword?: string; voided?: boolean }) {
+  listReceipts(query: {
+    page?: number;
+    pageSize?: number;
+    keyword?: string;
+    receiptNo?: string;
+    voided?: boolean;
+  }) {
     return listReceiptInspectionSources(query);
   }
 

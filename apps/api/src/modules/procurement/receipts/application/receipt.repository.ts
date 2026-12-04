@@ -4,7 +4,7 @@ import type {
   ReceiptDetail,
   ReceiptHandling,
   ReceiptLineLocation,
-  ReceiptListItem,
+  PurchaseReceiptPage,
   ReceiptPage,
   ReceiptPurchaseOrderDetail,
   ReceiptPurchaseOrderOption,
@@ -23,7 +23,7 @@ interface ReceiptCommandResult {
 }
 
 export abstract class ReceiptRepository {
-  abstract list(query: ReceiptQuery): Promise<ReceiptPage<ReceiptListItem>>;
+  abstract list(query: ReceiptQuery): Promise<PurchaseReceiptPage>;
   abstract get(id: string): Promise<ReceiptDetail>;
   abstract locateLine(id: string): Promise<ReceiptLineLocation>;
   abstract listHandling(

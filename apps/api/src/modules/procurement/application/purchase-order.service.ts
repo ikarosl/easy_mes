@@ -27,8 +27,8 @@ export class PurchaseOrderService {
     return this.repository.list({ ...pageQuery(query), status, supplierId });
   }
 
-  get(id: string) {
-    return this.repository.get(id);
+  get(id: string, includeReceiptHistory = false) {
+    return this.repository.get(id, includeReceiptHistory);
   }
 
   async listHistory(

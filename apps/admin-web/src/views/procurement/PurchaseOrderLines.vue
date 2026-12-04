@@ -48,11 +48,21 @@
       <template #default="{ row }">
         <template v-if="row.status === 'open' || row.status === 'closed'">
           <div>{{ row.receivedQuantity }} / {{ row.giftQuantity }} {{ row.unit }}</div>
+          <span
+            v-if="canViewReceipts && row.receiptCount === 0"
+            class="muted"
+            >暂无到货</span
+          >
           <RouterLink
-            v-if="canViewReceipts"
-            :to="{ name: 'procurement-receipts', query: { purchaseOrderLineId: row.id } }"
+            v-else-if="canViewReceipts && row.receiptCount > 0"
+            :to="{
+              name: 'procurement-receipts',
+              query: { purchaseOrderLineId: row.id, locate: '1' },
+            }"
             class="receipt-history-link"
-            >到货记录</RouterLink
+            >{{
+              row.receiptCount === 1 ? row.singleReceiptNo : row.receiptCount + ' 张到货单'
+            }}</RouterLink
           >
         </template>
         <template v-else>—</template>

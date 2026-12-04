@@ -4,7 +4,7 @@ import {
   purchaseReceiptMaxTextLength,
 } from '@mes/contracts/procurement';
 import { toBeijingISOString } from '@mes/utils';
-import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -27,6 +27,7 @@ import { databaseIdPattern, isDatabaseId } from '../../../../../common/persisten
 import { SupplierQueryDto } from '../../../presentation/http/supplier.dto.js';
 import type {
   ConfirmReceiptInput,
+  PurchaseReceiptPage,
   ReceiptDetail,
   ReceiptHandling,
   ReceiptLine,
@@ -37,6 +38,7 @@ import type {
   ReceiptPurchaseOrderDetail,
   ReceiptPurchaseOrderLine,
   ReceiptPurchaseOrderOption,
+  ReceiptSource,
   ReceiptSummary,
   VoidReceiptInput,
 } from '../../application/purchase-receipt.js';
@@ -60,6 +62,12 @@ function isReceiptDateTime(value: unknown): boolean {
 }
 
 export class ReceiptQueryDto extends SupplierQueryDto {
+  @ApiPropertyOptional({ maxLength: 100, description: '按完整到货单号精确筛选' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  receiptNo?: string;
+
   @ApiPropertyOptional({ ...idSchema, description: '按采购明细 ID 筛选，返回该行历次到货' })
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsDatabaseId()
@@ -291,11 +299,6 @@ class ReceiptPaginationDto {
   pageSize!: number;
 }
 
-export class ReceiptPageDto extends ReceiptPaginationDto implements ReceiptPage<ReceiptListItem> {
-  @ApiProperty({ type: [ReceiptListItemDto] })
-  items!: ReceiptListItemDto[];
-}
-
 export class ReceiptHandlingPageDto
   extends ReceiptPaginationDto
   implements ReceiptPage<ReceiptHandling>
@@ -341,6 +344,25 @@ class ReceiptPurchaseOrderLineDto extends ReceiptVersionDto implements ReceiptPu
   status!: ReceiptPurchaseOrderLine['status'];
   @ApiProperty()
   canReceive!: boolean;
+}
+
+class ReceiptSourceDto
+  extends IntersectionType(
+    PickType(ReceiptSummaryDto, ['purchaseNo']),
+    PickType(ReceiptPurchaseOrderLineDto, ['materialName']),
+  )
+  implements ReceiptSource {}
+
+export class ReceiptPageDto extends ReceiptPaginationDto implements PurchaseReceiptPage {
+  @ApiProperty({ type: [ReceiptListItemDto] })
+  items!: ReceiptListItemDto[];
+
+  @ApiPropertyOptional({
+    type: ReceiptSourceDto,
+    nullable: true,
+    description: '按采购行筛选时返回来源；没有可查的采购行时为 null。',
+  })
+  source?: ReceiptSourceDto | null;
 }
 
 export class ReceiptPurchaseOrderDetailDto

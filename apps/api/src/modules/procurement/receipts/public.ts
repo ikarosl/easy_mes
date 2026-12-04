@@ -7,5 +7,5 @@ export {
 } from './infrastructure/queries/mysql-purchase-receipts.js';
 export {
   hasPurchaseReceiptHistory,
-  listReceivedQuantities,
+  listPurchaseLineReceiptFacts,
 } from './infrastructure/queries/mysql-receipt-order-facts.js';
