@@ -40,16 +40,7 @@
             :loading="loading"
             >查询</el-button
           >
-          <el-button
-            v-if="previousList"
-            @click="restoreList"
-            >返回原列表</el-button
-          >
-          <el-button
-            v-else
-            @click="reset"
-            >重置</el-button
-          >
+          <el-button @click="reset">重置</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -197,20 +188,7 @@ const {
   clearLocation: clearListLocation,
   refreshChangedReceipt,
 } = useIncomingInspectionReceipts();
-function snapshotList() {
-  return {
-    keyword: keyword.value,
-    voided: voided.value,
-    input: searchKeyword.value,
-    state: searchState.value,
-    page: page.value,
-    pageSize: pageSize.value,
-    expanded: [...expanded],
-  };
-}
-const previousList = ref<ReturnType<typeof snapshotList>>();
 function locate(line: Pick<InspectionReceiptLineDto, 'receiptNo' | 'receiptLineId'>): void {
-  previousList.value ??= snapshotList();
   searchKeyword.value = line.receiptNo;
   searchState.value = 'all';
   locateLine(line);
@@ -316,23 +294,6 @@ async function replaceLocation(target: Record<string, string>): Promise<void> {
   await router.replace({ query: { ...query, ...target } });
 }
 
-function restoreList(): void {
-  const previous = previousList.value;
-  if (!previous) return;
-  clearListLocation();
-  previousList.value = undefined;
-  keyword.value = previous.keyword;
-  voided.value = previous.voided;
-  searchKeyword.value = previous.input;
-  searchState.value = previous.state;
-  page.value = previous.page;
-  pageSize.value = previous.pageSize;
-  expanded.clear();
-  for (const id of previous.expanded) expanded.add(id);
-  void clearRouteLocation();
-  void load();
-}
-
 // 关闭详情后把刚才查看的物料行滚回视野中央，保留展开状态。
 function revealLocatedReceipt(): void {
   const lineId = locatedLine.value?.receiptLineId;
@@ -362,10 +323,7 @@ function openLine(receiptLineId: string, reportId?: string): void {
 }
 
 async function search(): Promise<void> {
-  if (searchKeyword.value.trim() !== locatedLine.value?.receiptNo) {
-    clearListLocation();
-    previousList.value = undefined;
-  }
+  if (searchKeyword.value.trim() !== locatedLine.value?.receiptNo) clearListLocation();
   keyword.value = searchKeyword.value.trim();
   voided.value = searchState.value === 'all' ? undefined : searchState.value === 'voided';
   page.value = 1;
