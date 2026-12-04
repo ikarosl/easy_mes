@@ -21,6 +21,7 @@
     <ReceiptLinesTable
       v-if="detail"
       :lines="detail.lines"
+      hide-line-number
       show-details
       :highlighted-line-id="highlightedLineId"
       @detail="$emit('detail', $event)"

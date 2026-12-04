@@ -6,6 +6,7 @@
     empty-text="没有到货明细"
   >
     <el-table-column
+      v-if="!hideLineNumber"
       prop="lineNo"
       label="行号"
       width="68"
@@ -48,6 +49,7 @@ import type { ReceiptLineDto } from '../../../api/generated/api.schemas';
 
 const props = defineProps<{
   lines: ReceiptLineDto[];
+  hideLineNumber?: boolean;
   showDetails?: boolean;
   highlightedLineId?: string;
 }>();
