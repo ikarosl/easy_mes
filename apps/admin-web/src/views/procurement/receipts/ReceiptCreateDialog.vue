@@ -236,14 +236,18 @@
           min-width="166"
         >
           <template #default="{ row }">
-            <PurchaseNumberInput
-              v-model="row.quantity"
-              :label="`${row.line.variantCode} 本次到货数量`"
-              :unit="row.line.unit"
+            <el-input-number
+              class="receipt-quantity"
+              :model-value="parseQuantity(row.quantity)"
+              :aria-label="`${row.line.variantCode} 本次到货数量`"
               :min="1"
               :max="purchaseReceiptMaxQuantity"
-              :decimal-places="0"
+              :precision="0"
+              inputmode="numeric"
+              :formatter="() => row.quantity"
+              :parser="(text: string) => parseQuantityInput(row, text)"
               :disabled="!row.selected || !row.line.canReceive"
+              @update:model-value="updateQuantity(row, $event)"
             />
             <div
               v-if="row.selected && row.line.canReceive && parseQuantity(row.quantity) === null"
@@ -306,7 +310,6 @@ import RouteDialog from '../../../components/RouteDialog.vue';
 import SubmissionNotice from '../../../components/requests/SubmissionNotice.vue';
 import { useIdempotentSubmission } from '../../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
-import PurchaseNumberInput from '../PurchaseNumberInput.vue';
 import type { ReceiptPageScope } from './receipt-page-scope';
 
 interface DraftRow {
@@ -381,6 +384,15 @@ function parseQuantity(text: string): number | null {
 
 function modeChanged(row: DraftRow): boolean {
   return row.selected && row.freeReplacement !== (row.line.status === 'closed');
+}
+
+function parseQuantityInput(row: DraftRow, text: string): string {
+  row.quantity = text;
+  return parseQuantity(text) === null ? '' : text;
+}
+
+function updateQuantity(row: DraftRow, value?: number | null): void {
+  if (value != null && value !== parseQuantity(row.quantity)) row.quantity = String(value);
 }
 
 function selectLine(row: DraftRow, selected: boolean): void {
@@ -584,5 +596,9 @@ defineExpose({ open, visible, dirty, busy: submission.submitting });
   color: var(--el-color-danger);
   font-size: 12px;
   line-height: 1.4;
+}
+
+.receipt-quantity {
+  width: 100%;
 }
 </style>
