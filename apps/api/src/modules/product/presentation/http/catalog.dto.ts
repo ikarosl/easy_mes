@@ -48,7 +48,7 @@ export class CatalogIdParamDto {
   id!: string;
 }
 
-export class CatalogStatusQueryDto {
+export class CatalogPageQueryDto {
   @ApiPropertyOptional({ ...page, default: catalogPageDefaults.page })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(toQueryInteger)
@@ -64,7 +64,9 @@ export class CatalogStatusQueryDto {
   @Min(1)
   @Max(catalogPageSizeMax)
   pageSize?: number;
+}
 
+export class CatalogStatusQueryDto extends CatalogPageQueryDto {
   @ApiPropertyOptional(catalogStatus)
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(toQueryInteger)

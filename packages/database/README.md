@@ -45,6 +45,8 @@ corepack pnpm db:migrate
 
 `0022_inventory_purchase_pricing` 调整[入库明细和批次](../../apps/api/src/modules/inventory/docs/database.md)，保留原库存流水与余额。升级前备份数据库。降级会丢失批次取价来源和手动价格，需从升级前备份恢复。
 
+`0023_product_and_work_order_bom` 新建[成品 BOM 行](../../apps/api/src/modules/product/docs/database.md#成品-bom-怎样保存基础物料和单耗)和[工单选版行](../../apps/api/src/modules/production/docs/database.md#工单怎样保存默认的物料版本)。降级会删除这两张表及其清单。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

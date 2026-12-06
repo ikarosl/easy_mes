@@ -2487,6 +2487,78 @@ export interface ProductPageDto {
   items: ProductDto[];
 }
 
+export interface ProductBomMaterialOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+}
+
+export interface ProductBomMaterialOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductBomMaterialOptionDto[];
+}
+
+export interface ProductBomLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerUnit: number;
+  /** 基础物料及其直属物料分类均已启用 */
+  selectable: boolean;
+}
+
+export interface ProductBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  lines: ProductBomLineDto[];
+}
+
+export interface ProductBomLineInputDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerUnit: number;
+}
+
+export interface UpdateProductBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @maxItems 200 */
+  lines: ProductBomLineInputDto[];
+}
+
 export interface CreateProductDto {
   /**
    * @minLength 1
@@ -3788,6 +3860,122 @@ export interface WorkOrderCloseDto {
    * @nullable
    */
   reason?: string | null;
+}
+
+export interface WorkOrderBomLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerUnit: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  materialVariantId: string | null;
+  /** @nullable */
+  variantCode: string | null;
+  /** 物料可选，或已保存的默认版本仍可选。 */
+  selectable: boolean;
+  /** 用字符串返回工单计划量与单耗的乘积。 */
+  referenceQuantity: string;
+  /**
+   * 选定版本的可用库存。未选版或没有库存查看权限时为 null。
+   * @nullable
+   */
+  availableQuantity: string | null;
+}
+
+export interface WorkOrderBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId: string;
+  /**
+   * 第一次保存选版时须提交读取到的成品 BOM 版本。
+   * @minimum 1
+   * @maximum 4294967295
+   * @nullable
+   */
+  productBomVersion: number | null;
+  /** 工单已经保存默认版本。 */
+  saved: boolean;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  lines: WorkOrderBomLineDto[];
+}
+
+export interface WorkOrderBomVariantOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  variantCode: string;
+  selectable: boolean;
+}
+
+export interface WorkOrderBomVariantOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: WorkOrderBomVariantOptionDto[];
+}
+
+export interface WorkOrderBomChoiceDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+}
+
+export interface UpdateWorkOrderBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * 第一次保存选版时须提交读取到的成品 BOM 版本。
+   * @minimum 1
+   * @maximum 4294967295
+   * @nullable
+   */
+  productBomVersion?: number | null;
+  /** @minItems 1 */
+  lines: WorkOrderBomChoiceDto[];
+}
+
+export interface WorkOrderBomUpdateResultDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId: string;
 }
 
 export type ProductionTaskType = (typeof ProductionTaskType)[keyof typeof ProductionTaskType];
@@ -5806,6 +5994,21 @@ export type ListProductsParams = {
   acquireMethod?: ProductAcquireMethod;
 };
 
+export type ListBomMaterialOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 255 */
+  keyword?: string;
+};
+
 export type ListTechnicalFilesParams = {
   /**
    * @minimum 1
@@ -5965,6 +6168,23 @@ export type ListWorkOrderOutputsParams = {
    * @maximum 100
    */
   pageSize?: number;
+};
+
+export type ListWorkOrderBomVariantOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /** @maxLength 100 */
+  keyword?: string;
 };
 
 export type ListProductionTasksParams = {

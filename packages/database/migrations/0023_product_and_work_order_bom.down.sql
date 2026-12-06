@@ -1,0 +1,1 @@
+DROP TABLE production_work_order_bom_line, product_bom_line;

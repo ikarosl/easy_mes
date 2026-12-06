@@ -176,6 +176,14 @@
                 编辑
               </el-button>
               <el-button
+                link
+                type="primary"
+                :disabled="busy || Boolean(draft)"
+                @click="bomProduct = row"
+              >
+                物料清单
+              </el-button>
+              <el-button
                 v-if="canChangeStatus"
                 link
                 :type="row.status === 1 ? 'danger' : 'success'"
@@ -348,6 +356,17 @@
       </el-form-item>
     </CatalogFormDialog>
 
+    <ProductBomDialog
+      v-if="bomProduct"
+      :key="bomProduct.id"
+      :product="bomProduct"
+      :visible="active"
+      :current="scope.isCurrent"
+      :can-edit="canUpdate"
+      @close="bomProduct = undefined"
+      @saved="onBomSaved"
+    />
+
     <RouteDialog
       v-if="detail"
       :model-value="active"
@@ -407,6 +426,7 @@
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
+import { ElMessage } from 'element-plus';
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type {
   ListProductsParams,
@@ -427,6 +447,7 @@ import { useAuthStore } from '../../stores/auth';
 import CatalogCategorySelect from './CatalogCategorySelect.vue';
 import CatalogFormDialog from './CatalogFormDialog.vue';
 import ProductSpecifications from './ProductSpecifications.vue';
+import ProductBomDialog from './components/ProductBomDialog.vue';
 import SpecificationFileList from './components/SpecificationFileList.vue';
 import SpecificationUpload from './components/SpecificationUpload.vue';
 import {
@@ -464,7 +485,7 @@ const canUploadSpecifications = computed(
 const canDownloadSpecifications = computed(() => auth.hasPermission('product:files:download'));
 const uploadingSpecifications = ref(false);
 const actionColumnWidth = computed(
-  () => 72 + (canUpdate.value ? 48 : 0) + (canChangeStatus.value ? 48 : 0),
+  () => 150 + (canUpdate.value ? 48 : 0) + (canChangeStatus.value ? 48 : 0),
 );
 const query = reactive<{ keyword: string; categoryId: string; status: '' | 0 | 1 }>({
   keyword: '',
@@ -472,6 +493,7 @@ const query = reactive<{ keyword: string; categoryId: string; status: '' | 0 | 1
   status: '',
 });
 const detail = shallowRef<ProductDto>();
+const bomProduct = shallowRef<ProductDto>();
 const detailSpecificationFiles = computed(() => specificationFilesFor(detail.value));
 const {
   items,
@@ -622,6 +644,12 @@ function resetQuery(): void {
 
 function closeDetail(): void {
   detail.value = undefined;
+}
+
+function onBomSaved(): void {
+  bomProduct.value = undefined;
+  if (active.value) ElMessage.success('物料清单已保存。');
+  void loadPage();
 }
 </script>
 

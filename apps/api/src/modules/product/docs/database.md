@@ -53,13 +53,15 @@
 
 ## 成品 BOM 怎样保存基础物料和单耗？
 
-这是阶段 3 前置工作的表设计。产品模块维护一份成品 BOM。`product_bom_line` 的一行表示一种基础物料。字段均必填，除主键自增外由写入命令提供。
+产品模块维护每个成品的 BOM。`product_bom_line` 的一行表示该成品采用的一种基础物料。
 
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| `id` | BIGINT UNSIGNED | 自增主键 |
-| `product_id` | BIGINT UNSIGNED | 所属成品 |
-| `material_id` | BIGINT UNSIGNED | 基础物料，单位取建档后固定的基本单位 |
-| `quantity_per_unit` | INT UNSIGNED | 每生产一个成品所需的物料数量，正整数 |
+| 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | 否 | 自增 | 主键 |
+| `product_id` | `BIGINT UNSIGNED` | 否 | 保存时提供 | 所属 `products.id` |
+| `material_id` | `BIGINT UNSIGNED` | 否 | 保存时提供 | 基础物料的 `materials.id`，单位取建档后固定的基本单位 |
+| `quantity_per_unit` | `INT UNSIGNED` | 否 | 保存时提供 | 每生产一件成品所需的物料数量 |
 
-成品和基础物料组成唯一键，支持按成品读取整份清单，也防止同一行重复计入用量。整份保存时校验成品版本 `products.version`，一并递增该版本、保存明细和操作记录。工单保存自己采用的单耗与默认版本，见[生产表设计](../../production/docs/database.md#工单怎样保存默认的物料版本)。
+`uk_product_bom_material` 由成品和基础物料组成，支持按成品读取整份清单并保证同一基础物料只占一行。成品和物料使用 ID 关联，由应用在保存事务中锁定并核对。保存时校验 `products.version`，递增该版本并一起保存明细和操作日志。同一账号使用原 `Idempotency-Key`、成品 ID 和完整请求体重试，12 小时内可重获首次保存结果。
+
+工单保存自己采用的单耗与默认版本，见[生产表设计](../../production/docs/database.md#工单怎样保存默认的物料版本)。

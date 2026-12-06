@@ -1,5 +1,5 @@
 import type { InventorySourceType } from '@mes/contracts/inventory';
-import { withTransaction } from '@mes/database';
+import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
@@ -50,6 +50,29 @@ async function pageOf<T>(
 }
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
+
+export async function readAvailableMaterialVariantQuantities(
+  materialVariantIds: readonly string[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(materialVariantIds)];
+  if (ids.length === 0) return new Map();
+  const placeholders = ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+  return withActiveConnection(getPool(), async (connection) => {
+    const [rows] = await connection.execute<
+      (RowDataPacket & Pick<InventoryBalance, 'materialVariantId' | 'availableQuantity'>)[]
+    >(
+      `SELECT CAST(q.material_variant_id AS CHAR) AS materialVariantId,
+         CAST(q.current_quantity AS CHAR) AS availableQuantity
+       FROM inventory_material_variant_balance AS q
+       WHERE q.material_variant_id IN (${placeholders}) AND ${isAvailable}`,
+      ids,
+    );
+    return new Map(
+      rows.map(({ materialVariantId, availableQuantity }) => [materialVariantId, availableQuantity]),
+    );
+  });
+}
+
 export function listBalances(query: StockSearch) {
   const values: string[] = [];
   let where = ' WHERE 1 = 1';

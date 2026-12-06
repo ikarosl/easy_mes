@@ -118,6 +118,7 @@ export const workOrderHistoryActions = {
   'work-order.create': '创建工单',
   'work-order.update': '编辑工单',
   'work-order.release': '下达工单',
+  'work-order.bom.update': '保存工单 BOM 选版',
   'work-order.cancel': '取消工单',
   'work-order.complete': '确认工单完工',
   'work-order.close': '关闭工单',

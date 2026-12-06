@@ -33,6 +33,7 @@ const identityTables = [
 ];
 const maxUnsignedBigint = 18_446_744_073_709_551_615n;
 const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0023_product_and_work_order_bom', ['product_bom_line', 'production_work_order_bom_line']],
   ['0018_procurement_orders', ['procurement_order', 'procurement_order_line']],
   ['0019_procurement_receipts', ['procurement_receipt', 'procurement_receipt_line', 'procurement_receipt_handling']],
   ['0020_quality_incoming_reports', ['quality_incoming_inspection_report']],
@@ -233,6 +234,16 @@ async function readFirstIdentityUserId(connection: PoolConnection): Promise<bigi
 
 function normalizeCreateTable(sql: string): string {
   return sql
+    // SHOW CREATE quotes plain identifiers and lowercases column types.
+    .replace(/^( +)(\w+) (BIGINT|INT|VARCHAR|DATETIME|TEXT)(\([\d,]+\))?( UNSIGNED)?\b/gm,
+      (_match: string, spaces: string, name: string, type: string, size = '', unsigned = '') =>
+        spaces + '`' + name + '` ' + type.toLowerCase() + size + unsigned.toLowerCase(),
+    )
+    .replace(/^( +)((?:UNIQUE )?KEY) (\w+) \(/gm, '$1$2 `$3` (')
+    .replace(/^( +(?:PRIMARY KEY|(?:UNIQUE )?KEY `\w+`) \()([\w, ]+)(\),?$)/gm,
+      (_match: string, prefix: string, columns: string, end: string) =>
+        prefix + columns.split(',').map((name) => '`' + name.trim() + '`').join(',') + end,
+    )
     // MySQL quotes numeric defaults in SHOW CREATE and pads DECIMAL to its column scale.
     .replace(
       /^([ \t]*`\w+` (?:tinyint|int|bigint|decimal\(\d+,\d+\))(?: unsigned)? NOT NULL DEFAULT )('?)(\d+)(?:\.(\d+))?\2(?=,?$)/gim,
