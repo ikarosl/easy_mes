@@ -1,4 +1,4 @@
-import type { InventoryTargetMode } from '@mes/contracts/inventory';
+import type { InventorySourceType, InventoryTargetMode } from '@mes/contracts/inventory';
 import type {
   InventoryBalance,
   InventoryBatch,
@@ -9,6 +9,8 @@ import type {
   InventoryOrderDetail,
   InventoryPage,
   InventoryTransaction,
+  PurchaseInboundSource,
+  PurchaseInboundSourceQuery,
   StockSearch,
 } from './stock-queries.js';
 
@@ -40,6 +42,20 @@ export interface StockVersionInput {
 
 export type StockUpdateInput = StockDraftInput & StockVersionInput;
 
+export interface PurchaseInboundLineInput {
+  id?: string;
+  procurementReceiptLineId: string;
+  quantity: number;
+  remark?: string | null;
+}
+
+export interface PurchaseInboundDraftInput {
+  remark?: string | null;
+  lines: PurchaseInboundLineInput[];
+}
+
+export type PurchaseInboundUpdateInput = PurchaseInboundDraftInput & StockVersionInput;
+
 export interface StockCancelInput extends StockVersionInput {
   reason: string;
 }
@@ -66,8 +82,16 @@ export abstract class InventoryRepository {
   abstract listOrders(
     direction: InventoryDirection,
     query: StockSearch & { kind: InventoryKind },
+    sourceTypes: readonly InventorySourceType[],
   ): Promise<InventoryPage<InventoryOrder>>;
-  abstract readOrder(direction: InventoryDirection, id: string): Promise<InventoryOrderDetail>;
+  abstract readOrder(
+    direction: InventoryDirection,
+    id: string,
+    sourceTypes: readonly InventorySourceType[],
+  ): Promise<InventoryOrderDetail>;
+  abstract listPurchaseInboundSources(
+    query: PurchaseInboundSourceQuery,
+  ): Promise<InventoryPage<PurchaseInboundSource>>;
   abstract listTransactions(
     query: StockSearch & { batchId: string },
   ): Promise<InventoryPage<InventoryTransaction>>;
@@ -75,11 +99,22 @@ export abstract class InventoryRepository {
     direction: InventoryDirection,
     input: StockCreateInput,
     context: StockWriteContext,
+    sourceType: InventorySourceType,
+  ): Promise<StockWriteResult>;
+  abstract createPurchaseInboundDraft(
+    input: PurchaseInboundDraftInput,
+    context: StockWriteContext,
   ): Promise<StockWriteResult>;
   abstract updateDraft(
     direction: InventoryDirection,
     id: string,
     input: StockUpdateInput,
+    context: StockWriteContext,
+    sourceType: InventorySourceType,
+  ): Promise<StockWriteResult>;
+  abstract updatePurchaseInboundDraft(
+    id: string,
+    input: PurchaseInboundUpdateInput,
     context: StockWriteContext,
   ): Promise<StockWriteResult>;
   abstract confirmOrder(
@@ -87,11 +122,13 @@ export abstract class InventoryRepository {
     id: string,
     input: StockVersionInput,
     context: StockWriteContext,
+    sourceType: InventorySourceType,
   ): Promise<StockWriteResult>;
   abstract cancelOrder(
     direction: InventoryDirection,
     id: string,
     input: StockCancelInput,
     context: StockWriteContext,
+    sourceType: InventorySourceType,
   ): Promise<StockWriteResult>;
 }

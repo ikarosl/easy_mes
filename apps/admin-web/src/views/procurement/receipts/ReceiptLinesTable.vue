@@ -30,7 +30,7 @@
     <el-table-column
       v-if="showDetails"
       label="操作"
-      width="96"
+      :width="$slots.actions ? 260 : 96"
       fixed="right"
     >
       <template #default="{ row }">
@@ -40,6 +40,10 @@
           @click="$emit('detail', row.id)"
           >查看明细</el-button
         >
+        <slot
+          name="actions"
+          :line="row"
+        />
       </template>
     </el-table-column>
   </el-table>
@@ -55,6 +59,7 @@ const props = defineProps<{
   highlightedLineId?: string;
 }>();
 defineEmits<{ detail: [lineId: string] }>();
+defineSlots<{ actions?: (props: { line: ReceiptLineDto }) => unknown }>();
 
 function rowClass({ row }: { row: ReceiptLineDto }): string {
   return row.id === props.highlightedLineId ? 'highlighted-line' : '';
@@ -64,5 +69,8 @@ function rowClass({ row }: { row: ReceiptLineDto }): string {
 <style scoped>
 :deep(.highlighted-line) {
   --el-table-tr-bg-color: var(--el-color-primary-light-9);
+}
+:deep(.receipt-inbound-actions) {
+  margin-inline-start: 12px;
 }
 </style>

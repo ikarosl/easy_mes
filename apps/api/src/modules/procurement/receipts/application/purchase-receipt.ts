@@ -120,6 +120,23 @@ export interface ReceiptInspectionSource extends Omit<ReceiptSummary, 'id' | 'li
   voidReason: string | null;
 }
 
+export interface PurchaseInboundReceiptQuery extends ReceiptSearchQuery {
+  receiptId?: string;
+  receiptLineId?: string;
+  purchaseOrderLineId?: string;
+}
+
+export interface PurchaseInboundReceiptSource extends Omit<ReceiptSummary, 'id' | 'lineCount'> {
+  receiptId: string;
+  receiptLineId: string;
+  purchaseOrderLineId: string;
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  receivedQuantity: number;
+}
+
 export interface ConfirmReceiptInput {
   purchaseOrderId: string;
   purchaseOrderVersion: number;

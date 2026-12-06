@@ -10,7 +10,11 @@
           orderStatusMeta(order.status).label
         }}</el-tag>
       </el-descriptions-item>
+      <el-descriptions-item label="业务类型">
+        {{ inventoryOrderTypeLabel(order.direction, order.sourceType) }}
+      </el-descriptions-item>
       <el-descriptions-item
+        v-if="order.reason"
         label="办理原因"
         :span="2"
         >{{ order.reason }}</el-descriptions-item
@@ -59,6 +63,42 @@
         <template #default="{ row }">
           {{ row.name }}
           <div class="secondary-cell">{{ row.code }}</div>
+        </template>
+      </el-table-column>
+      <el-table-column
+        v-if="hasPurchaseSource"
+        label="采购与到货"
+        min-width="180"
+      >
+        <template #default="{ row }">
+          <template v-if="row.source">
+            <div>
+              <RouterLink
+                v-if="canBrowsePurchases"
+                :to="purchaseLocation(row)"
+                class="source-link"
+                >{{ row.source.purchaseNo }}</RouterLink
+              >
+              <span v-else>{{ row.source.purchaseNo }}</span>
+            </div>
+            <div>
+              <RouterLink
+                v-if="canBrowseReceipts"
+                :to="receiptLocation(row)"
+                class="source-link"
+                >{{ row.source.receiptNo }}</RouterLink
+              >
+              <span v-else>{{ row.source.receiptNo }}</span>
+              <span
+                v-if="row.source.isVoided"
+                class="secondary-cell"
+              >
+                · 已作废</span
+              >
+            </div>
+            <div class="secondary-cell">{{ row.source.supplierName }}</div>
+          </template>
+          <span v-else>—</span>
         </template>
       </el-table-column>
       <el-table-column
@@ -151,15 +191,18 @@ import {
   inventoryPermissions,
   type InventoryDirection,
 } from '@mes/contracts/inventory';
+import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue';
 import type { TableInstance } from 'element-plus';
+import { RouterLink } from 'vue-router';
 import type { InventoryLineDto, InventoryOrderDetailDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
-import { orderPermissions, type CorrectionLocation } from './inventory-navigation';
+import { inventoryOrderPermissions, type CorrectionLocation } from './inventory-navigation';
 import {
   correctionLabel,
   formatInventoryQuantity,
   formatInventoryTime,
+  inventoryOrderTypeLabel,
   orderStatusMeta,
 } from './inventory-presentation';
 
@@ -173,13 +216,21 @@ const detailsTable = useTemplateRef<TableInstance>('detailsTable');
 const canBrowseStock = computed(
   () => props.browse && auth.hasPermission(inventoryPermissions.view),
 );
+const canBrowsePurchases = computed(
+  () => props.browse && auth.hasPermission(purchaseOrderPermissions.view),
+);
+const canBrowseReceipts = computed(
+  () => props.browse && auth.hasPermission(receiptPermissions.view),
+);
+const hasPurchaseSource = computed(
+  () => props.order.sourceType === 'purchase' || props.order.lines.some((line) => line.source),
+);
 const correctionDirections = computed(() =>
   props.browse && props.order.status === 'completed'
-    ? inventoryDirections.filter(
-        (direction) =>
-          auth.hasPermission(orderPermissions[direction].view) &&
-          auth.hasPermission(orderPermissions[direction].create),
-      )
+    ? inventoryDirections.filter((direction) => {
+        const permissions = inventoryOrderPermissions(direction, props.order.sourceType);
+        return auth.hasPermission(permissions.view) && auth.hasPermission(permissions.create);
+      })
     : [],
 );
 const hasLineActions = computed(
@@ -219,6 +270,23 @@ function rowClass({ row }: { row: InventoryLineDto }): string {
   return row.id === props.lineId ? 'located-inventory-line' : '';
 }
 
+function purchaseLocation(line: InventoryLineDto) {
+  return {
+    name: 'procurement-orders',
+    query: {
+      purchaseOrderId: line.source?.purchaseOrderId,
+      purchaseOrderLineId: line.purchaseOrderLineId,
+    },
+  };
+}
+
+function receiptLocation(line: InventoryLineDto) {
+  return {
+    name: 'procurement-receipts',
+    query: { receiptId: line.source?.receiptId, receiptLineId: line.procurementReceiptLineId },
+  };
+}
+
 function pendingBatchLabel(line: InventoryLineDto): string {
   if (line.targetMode !== 'new') return '—';
   return line.newBatchKey && (groupSizes.value.get(line.newBatchKey) ?? 0) > 1
@@ -233,6 +301,7 @@ function openCorrection(direction: unknown, row: InventoryLineDto): void {
       direction: props.order.direction,
       orderId: props.order.id,
       lineId: row.id,
+      sourceType: props.order.sourceType,
     });
   }
 }
@@ -254,6 +323,9 @@ function openCorrection(direction: unknown, row: InventoryLineDto): void {
 }
 .secondary-cell {
   color: var(--el-text-color-secondary);
+}
+.source-link {
+  color: var(--el-color-primary);
 }
 .el-dropdown {
   margin-left: 9px;

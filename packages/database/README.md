@@ -43,6 +43,8 @@ corepack pnpm db:migrate
 
 现场人员名册通过 `0016_identity_personnel` 建立。追踪卡、工序交接、刻码、异常及盘量记录通过 `0017_production_tracking` 一起建立。对应迁移新增的表均为空时才能撤回。字段见[身份与权限](../../apps/api/src/modules/identity/docs/database.md#identity_personnel)和[生产管理](../../apps/api/src/modules/production/docs/database.md)。
 
+`0022_inventory_purchase_pricing` 调整[入库明细和批次](../../apps/api/src/modules/inventory/docs/database.md)，保留原库存流水与余额。升级前备份数据库。降级会丢失批次取价来源和手动价格，需从升级前备份恢复。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

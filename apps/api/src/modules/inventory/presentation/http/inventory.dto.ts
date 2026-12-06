@@ -5,10 +5,12 @@ import {
   inventoryMaxLines,
   inventoryMaxQuantity,
   inventoryOrderStatuses,
+  inventorySourceTypes,
   inventoryTargetModes,
+  type InventorySourceType,
   type InventoryTargetMode,
 } from '@mes/contracts/inventory';
-import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -91,20 +93,39 @@ export class InventoryLedgerQueryDto extends InventoryPageQueryDto {
   @ApiPropertyOptional(idField) @optional() @validId() transactionId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() correctsTransactionId?: string;
 }
-export class InventoryOrderQueryDto extends InventoryOptionQueryDto {
+export class InventoryOrderSourceQueryDto {
+  @ApiPropertyOptional({ enum: inventorySourceTypes })
+  @optional()
+  @IsIn(inventorySourceTypes)
+  sourceType?: InventorySourceType;
+}
+export class InventoryOrderQueryDto extends IntersectionType(
+  InventoryOptionQueryDto,
+  InventoryOrderSourceQueryDto,
+) {
   @ApiPropertyOptional({ enum: inventoryOrderStatuses })
   @optional()
   @IsIn(inventoryOrderStatuses)
   status?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() procurementReceiptLineId?: string;
+}
+export class PurchaseInboundSourceQueryDto extends SearchDto {
+  @ApiPropertyOptional(idField) @optional() @validId() receiptId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() receiptLineId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() purchaseOrderLineId?: string;
 }
 export class InventoryDirectionDto {
   @ApiProperty({ enum: inventoryDirections })
   @IsIn(inventoryDirections)
   direction!: InventoryDirection;
 }
-export class InventoryOrderParamDto extends InventoryDirectionDto {
+export class InventoryOrderIdDto {
   @ApiProperty(idField) @validId() id!: string;
 }
+export class InventoryOrderParamDto extends IntersectionType(
+  InventoryDirectionDto,
+  InventoryOrderIdDto,
+) {}
 export class InventoryDraftLineDto {
   @ApiPropertyOptional(idField) @optional() @validId() id?: string;
   @ApiPropertyOptional({ ...idField, nullable: true }) @IsOptional() @validId() materialVariantId?:
@@ -178,6 +199,22 @@ export class CreateInventoryOrderDto extends IntersectionType(
 export class UpdateInventoryOrderDto extends IntersectionType(
   InventoryVersionDto,
   InventoryDraftDto,
+) {}
+class PurchaseInboundLineDto extends PickType(InventoryDraftLineDto, ['id', 'quantity', 'remark']) {
+  @ApiProperty(idField) @validId() procurementReceiptLineId!: string;
+}
+export class PurchaseInboundDraftDto extends PickType(InventoryDraftDto, ['remark']) {
+  @ApiProperty({ type: [PurchaseInboundLineDto], minItems: 1, maxItems: inventoryMaxLines })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(inventoryMaxLines)
+  @ValidateNested({ each: true })
+  @Type(() => PurchaseInboundLineDto)
+  lines!: PurchaseInboundLineDto[];
+}
+export class PurchaseInboundUpdateDto extends IntersectionType(
+  InventoryVersionDto,
+  PurchaseInboundDraftDto,
 ) {}
 export class CancelInventoryOrderDto extends InventoryVersionDto {
   @ApiProperty({ minLength: 1, maxLength: 2000 })

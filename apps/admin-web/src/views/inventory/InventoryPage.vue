@@ -31,12 +31,17 @@
         :direction="tab"
         :order-location="orderLocation"
         :correction-location="correctionLocation"
+        :create-from-receipt-line-id="createFromReceiptLineId"
+        :receipt-line-id="filteredReceiptLineId"
+        :receipt-no="filteredReceiptNo"
         @open-order="openOrder"
         @open-batch="openBatch"
         @open-correction="openCorrection"
         @close-location="closeLocation"
         @changed-balance="balanceRevision += 1"
         @created-correction="finishCorrection"
+        @created-purchase-inbound="finishPurchaseInbound"
+        @clear-receipt-filter="clearReceiptFilter"
       />
     </KeepAlive>
     <InventoryDrawer
@@ -55,6 +60,7 @@
 <script setup lang="ts">
 import {
   inventoryPermissions,
+  purchaseInboundPermissions,
   type InventoryDirection,
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
@@ -69,6 +75,7 @@ import {
   inventoryId,
   inventoryLocation,
   inventoryOrderLocation,
+  inventoryOrderPermissions,
   inventoryRouteNames,
   inventoryTabLabels,
   orderPermissions,
@@ -94,8 +101,20 @@ const visibleTabs = computed((): InventoryTab[] => {
     if (props.kind === 'material') items.push('summary');
     items.push('batches');
   }
-  if (auth.hasPermission(orderPermissions.inbound.view)) items.push('inbound');
-  if (auth.hasPermission(orderPermissions.outbound.view)) items.push('outbound');
+  if (
+    auth.hasPermission(orderPermissions.inbound.view) ||
+    (props.kind === 'material' &&
+      (auth.hasPermission(purchaseInboundPermissions.view) ||
+        auth.hasPermission(purchaseInboundPermissions.create)))
+  ) {
+    items.push('inbound');
+  }
+  if (
+    auth.hasPermission(orderPermissions.outbound.view) ||
+    (props.kind === 'material' && auth.hasPermission(purchaseInboundPermissions.view))
+  ) {
+    items.push('outbound');
+  }
   return items;
 });
 const tab = computed(
@@ -147,22 +166,50 @@ const stockLocation = computed((): StockLocation | undefined => {
 const orderLocation = computed((): OrderLocation | undefined => {
   if (stockLocation.value || tab.value !== query.value.tab) return;
   const id = inventoryId(query.value.orderId);
-  return id ? { id, lineId: inventoryId(query.value.lineId) } : undefined;
+  const sourceType = query.value.sourceType === 'purchase' ? 'purchase' : undefined;
+  if (sourceType && !auth.hasPermission(purchaseInboundPermissions.view)) return;
+  return id ? { id, lineId: inventoryId(query.value.lineId), sourceType } : undefined;
 });
 const correctionLocation = computed((): CorrectionLocation | undefined => {
   if (stockLocation.value || orderLocation.value || tab.value !== query.value.tab) return;
   const direction = query.value.sourceDirection;
   const orderId = inventoryId(query.value.sourceOrderId);
   const lineId = inventoryId(query.value.sourceLineId);
+  const sourceType = query.value.sourceType === 'purchase' ? 'purchase' : undefined;
   if (
     (direction === 'inbound' || direction === 'outbound') &&
     orderId &&
     lineId &&
-    auth.hasPermission(orderPermissions[direction].view)
+    auth.hasPermission(inventoryOrderPermissions(direction, sourceType).view)
   ) {
-    return { direction, orderId, lineId };
+    return { direction, orderId, lineId, sourceType };
   }
 });
+const createFromReceiptLineId = computed(() => {
+  if (
+    props.kind === 'material' &&
+    tab.value === 'inbound' &&
+    query.value.tab === 'inbound' &&
+    !stockLocation.value &&
+    !orderLocation.value &&
+    !correctionLocation.value &&
+    auth.hasPermission(purchaseInboundPermissions.create)
+  ) {
+    return inventoryId(query.value.createFromReceiptLineId);
+  }
+});
+const filteredReceiptLineId = computed(() =>
+  props.kind === 'material' &&
+  tab.value === 'inbound' &&
+  auth.hasPermission(purchaseInboundPermissions.view)
+    ? inventoryId(query.value.receiptLineId)
+    : undefined,
+);
+const filteredReceiptNo = computed(() =>
+  filteredReceiptLineId.value && typeof query.value.receiptNo === 'string'
+    ? query.value.receiptNo
+    : undefined,
+);
 
 function changeTab(value: string | number): void {
   const target = visibleTabs.value.find((item) => item === value);
@@ -221,18 +268,27 @@ function changeTrace(transactionId?: string, correctsTransactionId?: string): vo
 }
 
 function openOrder(direction: InventoryDirection, order: OrderLocation): void {
-  if (!auth.hasPermission(orderPermissions[direction].view)) return;
-  openLocation(inventoryOrderLocation(props.kind, direction, order));
+  if (!auth.hasPermission(inventoryOrderPermissions(direction, order.sourceType).view)) return;
+  const target = inventoryOrderLocation(props.kind, direction, order);
+  openLocation({
+    ...target,
+    query: {
+      ...target.query,
+      receiptLineId: direction === 'inbound' ? filteredReceiptLineId.value : undefined,
+      receiptNo: direction === 'inbound' ? filteredReceiptNo.value : undefined,
+    },
+  });
 }
 
 function openCorrection(direction: InventoryDirection, source: CorrectionLocation): void {
-  const permissions = orderPermissions[direction];
+  const permissions = inventoryOrderPermissions(direction, source.sourceType);
   if (!auth.hasPermission(permissions.view) || !auth.hasPermission(permissions.create)) return;
   openLocation(
     inventoryLocation(props.kind, direction, {
       sourceDirection: source.direction,
       sourceOrderId: source.orderId,
       sourceLineId: source.lineId,
+      sourceType: source.sourceType === 'purchase' ? 'purchase' : undefined,
     }),
   );
 }
@@ -241,6 +297,27 @@ function finishCorrection(direction: InventoryDirection, order: OrderLocation): 
   if (route.name === routeName && tab.value === direction && correctionLocation.value) {
     void router.replace(inventoryOrderLocation(props.kind, direction, order));
   }
+}
+
+function finishPurchaseInbound(order: OrderLocation): void {
+  if (!auth.hasPermission(purchaseInboundPermissions.view)) {
+    if (createFromReceiptLineId.value) closeLocation();
+    return;
+  }
+  if (route.name !== routeName || tab.value !== 'inbound') return;
+  if (createFromReceiptLineId.value) {
+    void router.replace(inventoryOrderLocation(props.kind, 'inbound', order));
+  } else {
+    openOrder('inbound', order);
+  }
+}
+
+function clearReceiptFilter(): void {
+  if (route.name !== routeName) return;
+  void router.replace({
+    name: routeName,
+    query: { ...query.value, receiptLineId: undefined, receiptNo: undefined },
+  });
 }
 </script>
 

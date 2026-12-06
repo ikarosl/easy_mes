@@ -6,7 +6,10 @@
  */
 import type {
   CancelInventoryOrderDto,
+  CancelInventoryOrderParams,
+  ConfirmInventoryOrderParams,
   CreateInventoryOrderDto,
+  CreateInventoryOrderParams,
   InventoryBalancePageDto,
   InventoryBatchPageDto,
   InventoryCommandResultDto,
@@ -21,7 +24,12 @@ import type {
   ListInventoryItemOptionsParams,
   ListInventoryOrdersParams,
   ListInventoryTransactionsParams,
+  ListPurchaseInboundSourcesParams,
+  PurchaseInboundDraftDto,
+  PurchaseInboundSourcePageDto,
+  PurchaseInboundUpdateDto,
   UpdateInventoryOrderDto,
+  UpdateInventoryOrderParams,
 } from './api.schemas';
 
 import { apiRequest } from '../http';
@@ -111,6 +119,7 @@ export const listInventoryOrders = (
 export const createInventoryOrder = (
   direction: 'inbound' | 'outbound',
   createInventoryOrderDto: CreateInventoryOrderDto,
+  params?: CreateInventoryOrderParams,
   options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
 ) => {
   return apiRequest<InventoryCommandResultDto>(
@@ -119,6 +128,7 @@ export const createInventoryOrder = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: createInventoryOrderDto,
+      params,
     },
     options,
   );
@@ -146,6 +156,7 @@ export const updateInventoryOrder = (
   direction: 'inbound' | 'outbound',
   id: string,
   updateInventoryOrderDto: UpdateInventoryOrderDto,
+  params?: UpdateInventoryOrderParams,
   options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
 ) => {
   return apiRequest<InventoryCommandResultDto>(
@@ -154,6 +165,54 @@ export const updateInventoryOrder = (
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       data: updateInventoryOrderDto,
+      params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 制单时查询有效的到货明细
+ */
+export const listPurchaseInboundSources = (
+  params?: ListPurchaseInboundSourcesParams,
+  options?: SecondParameter<typeof apiRequest<PurchaseInboundSourcePageDto>>,
+) => {
+  return apiRequest<PurchaseInboundSourcePageDto>(
+    { url: `/api/inventory/purchase-inbound-sources`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 保存采购入库草稿
+ */
+export const createPurchaseInbound = (
+  purchaseInboundDraftDto: PurchaseInboundDraftDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/purchase-inbounds`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: purchaseInboundDraftDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 编辑采购入库草稿
+ */
+export const updatePurchaseInbound = (
+  id: string,
+  purchaseInboundUpdateDto: PurchaseInboundUpdateDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/purchase-inbounds/${encodeURIComponent(String(id))}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: purchaseInboundUpdateDto,
     },
     options,
   );
@@ -165,6 +224,7 @@ export const confirmInventoryOrder = (
   direction: 'inbound' | 'outbound',
   id: string,
   inventoryVersionDto: InventoryVersionDto,
+  params?: ConfirmInventoryOrderParams,
   options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
 ) => {
   return apiRequest<InventoryCommandResultDto>(
@@ -173,6 +233,7 @@ export const confirmInventoryOrder = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: inventoryVersionDto,
+      params,
     },
     options,
   );
@@ -184,6 +245,7 @@ export const cancelInventoryOrder = (
   direction: 'inbound' | 'outbound',
   id: string,
   cancelInventoryOrderDto: CancelInventoryOrderDto,
+  params?: CancelInventoryOrderParams,
   options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
 ) => {
   return apiRequest<InventoryCommandResultDto>(
@@ -192,6 +254,7 @@ export const cancelInventoryOrder = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: cancelInventoryOrderDto,
+      params,
     },
     options,
   );
@@ -225,6 +288,15 @@ export type CreateInventoryOrderResult = NonNullable<
 export type GetInventoryOrderResult = NonNullable<Awaited<ReturnType<typeof getInventoryOrder>>>;
 export type UpdateInventoryOrderResult = NonNullable<
   Awaited<ReturnType<typeof updateInventoryOrder>>
+>;
+export type ListPurchaseInboundSourcesResult = NonNullable<
+  Awaited<ReturnType<typeof listPurchaseInboundSources>>
+>;
+export type CreatePurchaseInboundResult = NonNullable<
+  Awaited<ReturnType<typeof createPurchaseInbound>>
+>;
+export type UpdatePurchaseInboundResult = NonNullable<
+  Awaited<ReturnType<typeof updatePurchaseInbound>>
 >;
 export type ConfirmInventoryOrderResult = NonNullable<
   Awaited<ReturnType<typeof confirmInventoryOrder>>

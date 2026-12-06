@@ -1,9 +1,15 @@
-export type { ReceiptInspectionSource } from './application/purchase-receipt.js';
+export type {
+  PurchaseInboundReceiptQuery,
+  PurchaseInboundReceiptSource,
+  ReceiptInspectionSource,
+} from './application/purchase-receipt.js';
 export { lockValidReceiptLine } from './infrastructure/mysql-receipt-locks.js';
 export {
   listReceiptInspectionLines,
   listReceiptInspectionSources,
   listReceiptLineLocations,
+  listPurchaseInboundReceiptSources,
+  readPurchaseInboundReceiptSources,
   readReceiptInspectionSource,
 } from './infrastructure/queries/mysql-purchase-receipts.js';
 export {

@@ -59,7 +59,17 @@
         {{ inventoryDirectionLabels[correction.order.direction] }}
         {{ formatInventoryQuantity(correction.line.quantity) }} {{ correction.line.unit }}。
       </InlineHint>
-      <template v-if="draft">
+      <template v-if="purchaseDraft">
+        <InlineHint>按本次实收填写。单据确认后，每行生成一个库存批次。</InlineHint>
+        <PurchaseInboundDraftForm
+          v-model="purchaseDraft"
+          :active="active"
+          :allow-sources="intent?.mode === 'create' && !intent.receiptLineId"
+          :disabled="locked"
+          :show-errors="showErrors"
+        />
+      </template>
+      <template v-else-if="draft">
         <InlineHint>草稿保存后可继续编辑。确认整单时才会更新库存。</InlineHint>
         <InventoryDraftForm
           v-model="draft"
@@ -132,10 +142,15 @@
       >
       <template v-if="intent?.mode === 'detail' && order">
         <el-button
-          v-for="action in inventoryOrderActions(direction, order.status, auth.hasPermission)"
+          v-for="action in inventoryOrderActions(
+            direction,
+            order.status,
+            auth.hasPermission,
+            order.sourceType,
+          )"
           :key="action"
           :type="action === 'confirm' ? 'primary' : undefined"
-          @click="$emit('act', action, order.id)"
+          @click="$emit('act', action, order.id, order.sourceType)"
           >{{ actionLabel(action) }}</el-button
         >
       </template>
@@ -152,7 +167,11 @@
 </template>
 
 <script setup lang="ts">
-import type { InventoryDirection, InventoryItemKind } from '@mes/contracts/inventory';
+import type {
+  InventoryDirection,
+  InventoryItemKind,
+  InventorySourceType,
+} from '@mes/contracts/inventory';
 import { computed, useTemplateRef } from 'vue';
 import InlineHint from '../../components/InlineHint.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
@@ -160,12 +179,14 @@ import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
 import { useAuthStore } from '../../stores/auth';
 import InventoryDraftForm from './InventoryDraftForm.vue';
 import InventoryOrderDetails from './InventoryOrderDetails.vue';
+import PurchaseInboundDraftForm from './PurchaseInboundDraftForm.vue';
 import { inventoryTextLimit } from './inventory-draft';
 import type { CorrectionLocation } from './inventory-navigation';
 import {
   correctionLabel,
   formatInventoryQuantity,
   inventoryDirectionLabels,
+  inventoryOrderTypeLabel,
   orderStatusMeta,
   pendingOrderStatus,
 } from './inventory-presentation';
@@ -186,7 +207,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   done: [result: OrderCompletion];
-  act: [action: InventoryOrderAction, id: string];
+  act: [action: InventoryOrderAction, id: string, sourceType: InventorySourceType];
   'open-batch': [id: string, transactionId?: string, correctsTransactionId?: string];
   'open-correction': [direction: InventoryDirection, source: CorrectionLocation];
 }>();
@@ -201,6 +222,7 @@ const {
   correction,
   latestOrder,
   draft,
+  purchaseDraft,
   cancelReason,
   locked,
   closeStatus,
@@ -222,19 +244,24 @@ const {
 const title = computed(() => {
   const intent = props.intent;
   const suffix = order.value ? ` · ${order.value.orderNo}` : '';
+  const label =
+    order.value?.sourceType === 'purchase' ||
+    (intent && 'sourceType' in intent && intent.sourceType === 'purchase')
+      ? inventoryOrderTypeLabel(props.direction, 'purchase')
+      : directionLabel;
   switch (intent?.mode) {
     case 'create':
-      return `新建其他${directionLabel}单`;
+      return intent.sourceType === 'purchase' ? '新建采购入库单' : `新建其他${label}单`;
     case 'correction':
       return `${correctionLabel(props.direction, intent.source.direction)}明细`;
     case 'edit':
-      return `编辑${directionLabel}单${suffix}`;
+      return `编辑${label}单${suffix}`;
     case 'confirm':
-      return `确认${directionLabel}${suffix}`;
+      return `确认${label}${suffix}`;
     case 'cancel':
-      return `取消${directionLabel}单${suffix}`;
+      return `取消${label}单${suffix}`;
     default:
-      return `${directionLabel}单详情${suffix}`;
+      return `${label}单详情${suffix}`;
   }
 });
 const primaryLabel = computed(() => {

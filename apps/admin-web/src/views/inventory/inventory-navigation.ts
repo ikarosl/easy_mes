@@ -2,8 +2,10 @@ import {
   inventoryPermissions,
   otherInboundPermissions,
   otherOutboundPermissions,
+  purchaseInboundPermissions,
   type InventoryDirection,
   type InventoryItemKind,
+  type InventorySourceType,
 } from '@mes/contracts/inventory';
 import type { LocationQueryRaw, RouteLocationNamedRaw } from 'vue-router';
 
@@ -18,10 +20,20 @@ export const inventoryPagePermissions = [
   otherOutboundPermissions.view,
 ] as const;
 
+export const materialInventoryPagePermissions = [
+  ...inventoryPagePermissions,
+  purchaseInboundPermissions.view,
+  purchaseInboundPermissions.create,
+] as const;
+
 export const orderPermissions = {
   inbound: otherInboundPermissions,
   outbound: otherOutboundPermissions,
 } as const;
+
+export function inventoryOrderPermissions(direction: InventoryDirection, sourceType?: string) {
+  return sourceType === 'purchase' ? purchaseInboundPermissions : orderPermissions[direction];
+}
 
 export const inventoryTabLabels = {
   summary: '库存汇总',
@@ -41,12 +53,14 @@ export interface MaterialStockSelection {
 export interface OrderLocation {
   id: string;
   lineId?: string;
+  sourceType?: InventorySourceType;
 }
 
 export interface CorrectionLocation {
   direction: InventoryDirection;
   orderId: string;
   lineId: string;
+  sourceType?: InventorySourceType;
 }
 
 export interface StockLocation {
@@ -74,7 +88,23 @@ export function inventoryOrderLocation(
   direction: InventoryDirection,
   order: OrderLocation,
 ): RouteLocationNamedRaw {
-  return inventoryLocation(kind, direction, { orderId: order.id, lineId: order.lineId });
+  return inventoryLocation(kind, direction, {
+    orderId: order.id,
+    lineId: order.lineId,
+    sourceType: order.sourceType === 'purchase' ? 'purchase' : undefined,
+  });
+}
+
+export function purchaseInboundLocation(
+  receiptLineId: string,
+  mode: 'create' | 'list',
+  receiptNo?: string,
+): RouteLocationNamedRaw {
+  return inventoryLocation(
+    'material',
+    'inbound',
+    mode === 'create' ? { createFromReceiptLineId: receiptLineId } : { receiptLineId, receiptNo },
+  );
 }
 
 export function materialStockLocation(

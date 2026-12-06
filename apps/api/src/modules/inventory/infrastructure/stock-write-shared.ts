@@ -2,6 +2,7 @@ import type {
   InventoryDirection,
   InventoryItemKind,
   InventoryOrderStatus,
+  InventorySourceType,
   InventoryTargetMode,
 } from '@mes/contracts/inventory';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
@@ -29,9 +30,10 @@ interface StockOrderRow extends RowDataPacket {
   id: string;
   orderNo: string;
   kind: InventoryItemKind;
+  sourceType: InventorySourceType;
   status: InventoryOrderStatus;
   version: number;
-  reason: string;
+  reason: string | null;
   remark: string | null;
   createdBy: string;
   createdAt: string;
@@ -57,6 +59,8 @@ export interface StockLineRow extends RowDataPacket {
   newBatchKey: string | null;
   isRemoved: number;
   correctsTransactionId: string | null;
+  purchaseOrderLineId: string | null;
+  procurementReceiptLineId: string | null;
 }
 
 export interface StockOrderSnapshot {
@@ -96,8 +100,9 @@ export async function readStockOrder(
   db: PoolConnection,
   direction: InventoryDirection,
   id: string,
+  sourceType: InventorySourceType,
 ): Promise<StockOrderSnapshot> {
-  const order = await readStockHeader(db, direction, id, false);
+  const order = await readStockHeader(db, direction, id, sourceType, false);
   const lines = await readStockLines(db, direction, id, false);
   return { order, lines };
 }
@@ -107,12 +112,13 @@ export async function lockStockDraft(
   direction: InventoryDirection,
   id: string,
   version: number,
+  sourceType: InventorySourceType,
 ): Promise<StockOrderSnapshot> {
   if (!isDatabaseId(id)) invalidStockDraft('库存单据 ID 无效');
   if (!Number.isInteger(version) || version < 1 || version > 4_294_967_295) {
     invalidStockDraft('库存单据版本无效');
   }
-  const order = await readStockHeader(db, direction, id, true);
+  const order = await readStockHeader(db, direction, id, sourceType, true);
   requireStockVersion(order.version, version);
   if (order.status !== stockTables[direction].pending) {
     throw new BusinessRuleError(
@@ -131,17 +137,19 @@ async function readStockHeader(
   db: PoolConnection,
   direction: InventoryDirection,
   id: string,
+  sourceType: InventorySourceType,
   lock: boolean,
 ): Promise<StockOrderRow> {
   const tables = stockTables[direction];
   const [[order]] = await db.execute<StockOrderRow[]>(
     `SELECT CAST(id AS CHAR) AS id, ${tables.number} AS orderNo, item_kind AS kind,
-       status, version, reason, remark, CAST(created_by AS CHAR) AS createdBy, created_at AS createdAt,
+       source_type AS sourceType, status, version, reason, remark,
+       CAST(created_by AS CHAR) AS createdBy, created_at AS createdAt,
        CAST(confirmed_by AS CHAR) AS confirmedBy, confirmed_at AS confirmedAt,
        CAST(cancelled_by AS CHAR) AS cancelledBy, cancelled_at AS cancelledAt, cancel_reason AS cancelReason
-     FROM ${tables.order} WHERE id = CAST(? AS UNSIGNED) AND source_type = 'other'
+     FROM ${tables.order} WHERE id = CAST(? AS UNSIGNED) AND source_type = ?
      ${lock ? 'FOR UPDATE' : ''}`,
-    [id],
+    [id, sourceType],
   );
   if (!order) throw new BusinessRuleError('not-found', 'STOCK_ORDER_NOT_FOUND', '库存单据不存在');
   return order;
@@ -156,8 +164,10 @@ async function readStockLines(
   const tables = stockTables[direction];
   const targetColumns =
     direction === 'inbound'
-      ? 'target_mode AS targetMode, new_batch_key AS newBatchKey'
-      : "'existing' AS targetMode, NULL AS newBatchKey";
+      ? `target_mode AS targetMode, new_batch_key AS newBatchKey,
+         CAST(purchase_order_line_id AS CHAR) AS purchaseOrderLineId,
+         CAST(procurement_receipt_line_id AS CHAR) AS procurementReceiptLineId`
+      : "'existing' AS targetMode, NULL AS newBatchKey, NULL AS purchaseOrderLineId, NULL AS procurementReceiptLineId";
   const [lines] = await db.execute<StockLineRow[]>(
     `SELECT CAST(id AS CHAR) AS id, line_no AS lineNo, ${targetColumns}, CAST(batch_id AS CHAR) AS batchId,
        CAST(material_variant_id AS CHAR) AS materialVariantId, CAST(product_id AS CHAR) AS productId,

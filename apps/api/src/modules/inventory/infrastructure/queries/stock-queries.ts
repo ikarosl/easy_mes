@@ -1,3 +1,4 @@
+import type { InventorySourceType } from '@mes/contracts/inventory';
 import { withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
@@ -15,6 +16,7 @@ import type {
   InventoryTransaction,
   StockSearch,
 } from '../../application/stock-queries.js';
+import { readPurchaseInboundSources } from './purchase-inbound-sources.js';
 
 function like(value: string) {
   return '%' + value.replace(/[!%_]/g, '!$&') + '%';
@@ -126,7 +128,7 @@ export function listItemOptions(query: StockSearch & { kind: InventoryKind }) {
 
 function orderSelect(direction: InventoryDirection) {
   return `SELECT CAST(h.id AS CHAR) AS id, h.${direction}_no AS orderNo, h.item_kind AS kind,
-    '${direction}' AS direction, h.status,h.version,h.reason,h.remark,
+    '${direction}' AS direction, h.source_type AS sourceType, h.status,h.version,h.reason,h.remark,
     h.created_at AS createdAt, CAST(h.created_by AS CHAR) AS createdBy, h.confirmed_at AS confirmedAt,
     CAST(h.confirmed_by AS CHAR) AS confirmedBy, h.cancelled_at AS cancelledAt, CAST(h.cancelled_by AS CHAR) AS cancelledBy,
     h.cancel_reason AS cancelReason, (SELECT COUNT(*) FROM ${direction}_detail n
@@ -147,12 +149,23 @@ function orderDates(row: InventoryOrder): InventoryOrder {
 export function listOrders(
   direction: InventoryDirection,
   query: StockSearch & { kind: InventoryKind },
+  sourceTypes: readonly InventorySourceType[],
 ) {
-  const values: string[] = [query.kind];
-  let where = ' WHERE h.item_kind = ?';
+  const values: string[] = [query.kind, ...sourceTypes];
+  let where = ` WHERE h.item_kind = ? AND ${stockSourceFilter(sourceTypes)}`;
   if (query.status) {
     where += ' AND h.status = ?';
     values.push(query.status);
+  }
+  if (query.procurementReceiptLineId) {
+    if (direction === 'inbound') {
+      where += ` AND EXISTS (SELECT 1 FROM inbound_detail d
+        WHERE d.procurement_receipt_line_id = CAST(? AS UNSIGNED)
+          AND d.inbound_id = h.id AND d.is_removed = 0)`;
+      values.push(query.procurementReceiptLineId);
+    } else {
+      where += ' AND 1 = 0';
+    }
   }
   if (query.keyword) {
     where += ` AND (h.${direction}_no LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM ${direction}_detail d
@@ -173,32 +186,64 @@ export function listOrders(
   });
 }
 
+function stockSourceFilter(sourceTypes: readonly InventorySourceType[]): string {
+  return sourceTypes.length
+    ? `h.source_type IN (${sourceTypes.map(() => '?').join(', ')})`
+    : '1 = 0';
+}
+
 export function readOrder(
   direction: InventoryDirection,
   id: string,
+  sourceTypes: readonly InventorySourceType[],
 ): Promise<InventoryOrderDetail> {
   return withTransaction(async (db) => {
     const [[header]] = await db.query<(RowDataPacket & InventoryOrder)[]>(
-      orderSelect(direction) + ' WHERE h.id = ?',
-      [id],
+      orderSelect(direction) +
+        ` WHERE h.id = CAST(? AS UNSIGNED) AND ${stockSourceFilter(sourceTypes)}`,
+      [id, ...sourceTypes],
     );
     if (!header)
       throw new BusinessRuleError('not-found', 'INVENTORY_ORDER_NOT_FOUND', '出入库单不存在');
     const inbound = direction === 'inbound';
-    const [lines] = await db.query<(RowDataPacket & InventoryLine)[]>(
+    const hasPurchaseSource = header.sourceType === 'purchase';
+    const sourceColumn = (column: string) => {
+      if (!hasPurchaseSource) return 'NULL';
+      if (!inbound) return `CAST(original.${column} AS CHAR)`;
+      return `CAST(COALESCE(d.${column}, original.${column}) AS CHAR)`;
+    };
+    const sourceJoin = hasPurchaseSource
+      ? `LEFT JOIN inventory_transaction original_transaction ON original_transaction.id = d.corrects_transaction_id
+         LEFT JOIN inbound_detail original ON original_transaction.detail_type = 'inbound_detail'
+           AND original.id = original_transaction.detail_id`
+      : '';
+    const [lines] = await db.query<(RowDataPacket & Omit<InventoryLine, 'source'>)[]>(
       `SELECT CAST(d.id AS CHAR) AS id, d.line_no AS lineNo, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
        CAST(d.product_id AS CHAR) AS productId, d.item_code_snapshot AS code, d.item_name_snapshot AS name, d.unit_snapshot AS unit,
        CAST(d.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode, d.quantity,d.remark,
        ${inbound ? 'd.target_mode' : "'existing'"} AS targetMode, ${inbound ? 'd.new_batch_key' : 'NULL'} AS newBatchKey,
        CAST(t.id AS CHAR) AS transactionId, CAST(d.corrects_transaction_id AS CHAR) AS correctsTransactionId,
-       ${inbound ? 'CAST(d.purchase_order_line_id AS CHAR)' : 'NULL'} AS purchaseOrderLineId,
-       ${inbound ? 'CAST(d.procurement_receipt_line_id AS CHAR)' : 'NULL'} AS procurementReceiptLineId
+       ${sourceColumn('purchase_order_line_id')} AS purchaseOrderLineId,
+       ${sourceColumn('procurement_receipt_line_id')} AS procurementReceiptLineId
        FROM ${direction}_detail d LEFT JOIN item_batch b ON b.id = d.batch_id
        LEFT JOIN inventory_transaction t ON t.detail_type = ? AND t.detail_id = d.id
-       WHERE d.${direction}_id = ? AND d.is_removed = 0 ORDER BY d.line_no`,
+       ${sourceJoin}
+       WHERE d.${direction}_id = CAST(? AS UNSIGNED) AND d.is_removed = 0 ORDER BY d.line_no`,
       [direction + '_detail', id],
     );
-    return { ...orderDates(header), lines };
+    const sources = await readPurchaseInboundSources(
+      db,
+      lines.flatMap(({ procurementReceiptLineId }) =>
+        procurementReceiptLineId === null ? [] : [procurementReceiptLineId],
+      ),
+    );
+    return {
+      ...orderDates(header),
+      lines: lines.map((line) => ({
+        ...line,
+        source: sources.get(line.procurementReceiptLineId ?? '') ?? null,
+      })),
+    };
   });
 }
 
@@ -208,6 +253,7 @@ export function listTransactions(query: StockSearch & { batchId: string }) {
     CAST(COALESCE(hi.id,ho.id) AS CHAR) AS orderId,COALESCE(hi.inbound_no,ho.outbound_no) AS orderNo,
     CAST(t.detail_id AS CHAR) AS lineId,COALESCE(i.line_no,o.line_no) AS lineNo,
     CASE WHEN t.detail_type = 'inbound_detail' THEN 'inbound' ELSE 'outbound' END AS direction,
+    COALESCE(hi.source_type,ho.source_type) AS sourceType,
     t.quantity_change AS quantityChange,t.stock_status AS stockStatus,t.posted_at AS postedAt,
     CAST(COALESCE(i.corrects_transaction_id,o.corrects_transaction_id) AS CHAR) AS correctsTransactionId
     FROM inventory_transaction t JOIN item_batch b ON t.batch_id = b.id

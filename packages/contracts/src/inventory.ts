@@ -2,6 +2,22 @@ export const inventoryPermissions = {
   view: 'warehouse:inventory:view',
 } as const;
 
+export const purchaseInboundPermissions = {
+  view: 'warehouse:purchase-inbounds:view',
+  create: 'warehouse:purchase-inbounds:create',
+  update: 'warehouse:purchase-inbounds:update',
+  confirm: 'warehouse:purchase-inbounds:confirm',
+  cancel: 'warehouse:purchase-inbounds:cancel',
+} as const;
+
+export const batchPricingPermissions = {
+  view: 'warehouse:batch-pricing:view',
+  update: 'warehouse:batch-pricing:update',
+} as const;
+
+export const batchPriceSources = ['manual', 'purchase'] as const;
+export type BatchPriceSource = (typeof batchPriceSources)[number];
+
 export const otherInboundPermissions = {
   view: 'warehouse:other-inbounds:view',
   create: 'warehouse:other-inbounds:create',
@@ -25,7 +41,7 @@ export const inventoryItemKinds = ['material', 'finished_product'] as const;
 export type InventoryItemKind = (typeof inventoryItemKinds)[number];
 export const inventoryItemKindLabels = { material: '物料', finished_product: '成品' } as const;
 
-export const inventorySourceTypes = ['other'] as const;
+export const inventorySourceTypes = ['other', 'purchase'] as const;
 export type InventorySourceType = (typeof inventorySourceTypes)[number];
 
 export const inventoryOrderStatuses = [

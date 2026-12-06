@@ -1,7 +1,12 @@
 import type {
   InventoryItemKind as InventoryKind,
   InventoryDirection,
+  InventorySourceType,
 } from '@mes/contracts/inventory';
+import type {
+  PurchaseInboundReceiptQuery,
+  PurchaseInboundReceiptSource,
+} from '../../procurement/receipts/public.js';
 export type { InventoryKind, InventoryDirection };
 
 export interface StockSearch {
@@ -14,6 +19,7 @@ export interface StockSearch {
   batchId?: string;
   transactionId?: string;
   correctsTransactionId?: string;
+  procurementReceiptLineId?: string;
   batchStatus?: string;
   positiveAvailableOnly?: boolean;
   status?: string;
@@ -58,6 +64,7 @@ export interface InventoryTransaction {
   lineId: string;
   lineNo: number;
   direction: InventoryDirection;
+  sourceType: InventorySourceType;
   quantityChange: number;
   stockStatus: string;
   postedAt: string;
@@ -69,10 +76,11 @@ export interface InventoryOrder {
   orderNo: string;
   kind: InventoryKind;
   direction: InventoryDirection;
+  sourceType: InventorySourceType;
   status: string;
   version: number;
   lineCount: number;
-  reason: string;
+  reason: string | null;
   remark: string | null;
   createdAt: string;
   createdBy: string;
@@ -101,6 +109,13 @@ export interface InventoryLine {
   correctsTransactionId: string | null;
   purchaseOrderLineId: string | null;
   procurementReceiptLineId: string | null;
+  source: PurchaseInboundSource | null;
+}
+
+export type PurchaseInboundSourceQuery = PurchaseInboundReceiptQuery;
+
+export interface PurchaseInboundSource extends PurchaseInboundReceiptSource {
+  inboundQuantity: string;
 }
 
 export interface InventoryItemOption {

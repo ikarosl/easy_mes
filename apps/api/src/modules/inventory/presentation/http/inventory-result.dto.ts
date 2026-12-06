@@ -1,3 +1,4 @@
+import { inventorySourceTypes, type InventorySourceType } from '@mes/contracts/inventory';
 import { ApiProperty } from '@nestjs/swagger';
 import type { InventoryKind, InventoryDirection } from '../../application/stock-queries.js';
 
@@ -58,6 +59,8 @@ export class InventoryTransactionDto {
   lineNo!: number;
   @ApiProperty({ type: String, enum: ['inbound', 'outbound'] })
   direction!: InventoryDirection;
+  @ApiProperty({ enum: inventorySourceTypes })
+  sourceType!: InventorySourceType;
   @ApiProperty({ type: Number })
   quantityChange!: number;
   @ApiProperty({ type: String })
@@ -77,14 +80,16 @@ export class InventoryOrderDto {
   kind!: InventoryKind;
   @ApiProperty({ type: String, enum: ['inbound', 'outbound'] })
   direction!: InventoryDirection;
+  @ApiProperty({ enum: inventorySourceTypes })
+  sourceType!: InventorySourceType;
   @ApiProperty({ type: String })
   status!: string;
   @ApiProperty({ type: Number })
   version!: number;
   @ApiProperty({ type: Number })
   lineCount!: number;
-  @ApiProperty({ type: String })
-  reason!: string;
+  @ApiProperty({ type: String, nullable: true })
+  reason!: string | null;
   @ApiProperty({ type: String, nullable: true })
   remark!: string | null;
   @ApiProperty({ type: String, format: 'date-time' })
@@ -101,6 +106,39 @@ export class InventoryOrderDto {
   cancelledBy!: string | null;
   @ApiProperty({ type: String, nullable: true })
   cancelReason!: string | null;
+}
+
+export class PurchaseInboundSourceDto {
+  @ApiProperty({ type: String })
+  receiptId!: string;
+  @ApiProperty({ type: String })
+  receiptNo!: string;
+  @ApiProperty({ type: String })
+  receiptLineId!: string;
+  @ApiProperty({ type: String })
+  purchaseOrderId!: string;
+  @ApiProperty({ type: String })
+  purchaseOrderLineId!: string;
+  @ApiProperty({ type: String })
+  purchaseNo!: string;
+  @ApiProperty({ type: String })
+  supplierName!: string;
+  @ApiProperty({ type: String, format: 'date-time' })
+  receivedAt!: string;
+  @ApiProperty({ type: String })
+  materialVariantId!: string;
+  @ApiProperty({ type: String })
+  code!: string;
+  @ApiProperty({ type: String })
+  name!: string;
+  @ApiProperty({ type: String })
+  unit!: string;
+  @ApiProperty({ type: Number })
+  receivedQuantity!: number;
+  @ApiProperty({ type: String })
+  inboundQuantity!: string;
+  @ApiProperty({ type: Boolean })
+  isVoided!: boolean;
 }
 
 export class InventoryLineDto {
@@ -138,6 +176,8 @@ export class InventoryLineDto {
   purchaseOrderLineId!: string | null;
   @ApiProperty({ type: String, nullable: true })
   procurementReceiptLineId!: string | null;
+  @ApiProperty({ type: PurchaseInboundSourceDto, nullable: true })
+  source!: PurchaseInboundSourceDto | null;
 }
 
 export class InventoryItemOptionDto {
@@ -180,6 +220,11 @@ export class InventoryTransactionPageDto extends StockPageMetaDto {
 export class InventoryOrderPageDto extends StockPageMetaDto {
   @ApiProperty({ type: [InventoryOrderDto] })
   items!: InventoryOrderDto[];
+}
+
+export class PurchaseInboundSourcePageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [PurchaseInboundSourceDto] })
+  items!: PurchaseInboundSourceDto[];
 }
 
 export class InventoryItemOptionPageDto extends StockPageMetaDto {

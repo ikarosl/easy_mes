@@ -39,17 +39,23 @@
         >
           <template #default="{ row }">
             <el-button
-              v-if="canViewOrder(row.direction)"
+              v-if="canViewOrder(row.direction, row.sourceType)"
               link
               type="primary"
-              @click="$emit('open-order', row.direction, { id: row.orderId, lineId: row.lineId })"
+              @click="
+                $emit('open-order', row.direction, {
+                  id: row.orderId,
+                  lineId: row.lineId,
+                  sourceType: row.sourceType,
+                })
+              "
             >
               {{ row.orderNo }}
             </el-button>
             <span v-else>{{ row.orderNo }}</span>
             <div class="transaction-line">
               第 {{ row.lineNo }} 行 ·
-              {{ inventoryDirectionLabels[row.direction as InventoryDirection] }}
+              {{ inventoryOrderTypeLabel(row.direction, row.sourceType) }}
             </div>
           </template>
         </el-table-column>
@@ -108,11 +114,11 @@ import { listInventoryTransactions } from '../../api/generated/inventory';
 import type { InventoryTransactionDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
 import InventoryListPanel from './InventoryListPanel.vue';
-import { orderPermissions, type OrderLocation } from './inventory-navigation';
+import { inventoryOrderPermissions, type OrderLocation } from './inventory-navigation';
 import {
   formatInventoryQuantity,
   formatInventoryTime,
-  inventoryDirectionLabels,
+  inventoryOrderTypeLabel,
   stockStatusLabel,
 } from './inventory-presentation';
 import { useInventoryList } from './use-inventory-list';
@@ -154,8 +160,8 @@ const emptyText = computed(() => {
   return '该批次暂无库存流水';
 });
 
-function canViewOrder(direction: InventoryDirection): boolean {
-  return auth.hasPermission(orderPermissions[direction].view);
+function canViewOrder(direction: InventoryDirection, sourceType: string): boolean {
+  return auth.hasPermission(inventoryOrderPermissions(direction, sourceType).view);
 }
 
 function rowClass({ row }: { row: InventoryTransactionDto }): string {

@@ -88,7 +88,7 @@ function draftLineFromOrder(line: InventoryLineDto, kind: InventoryItemKind): In
 
 export function draftFromOrder(order: InventoryOrderDetailDto): InventoryDraft {
   return {
-    reason: order.reason,
+    reason: order.reason ?? '',
     remark: order.remark ?? '',
     lines: order.lines.map((line) => draftLineFromOrder(line, order.kind)),
   };

@@ -1,7 +1,10 @@
 import {
   inventoryPermissions,
+  inventorySourceTypes,
   otherInboundPermissions as inbound,
   otherOutboundPermissions as outbound,
+  purchaseInboundPermissions as purchaseInbound,
+  type InventorySourceType,
 } from '@mes/contracts/inventory';
 import { permissionMatches } from '@mes/utils';
 import {
@@ -45,9 +48,14 @@ import {
   InventoryDirectionDto,
   InventoryLedgerQueryDto,
   InventoryOptionQueryDto,
+  InventoryOrderIdDto,
   InventoryOrderParamDto,
   InventoryOrderQueryDto,
+  InventoryOrderSourceQueryDto,
   InventoryVersionDto,
+  PurchaseInboundDraftDto,
+  PurchaseInboundSourceQueryDto,
+  PurchaseInboundUpdateDto,
   UpdateInventoryOrderDto,
 } from './inventory.dto.js';
 import {
@@ -58,6 +66,7 @@ import {
   InventoryOrderDetailDto,
   InventoryOrderPageDto,
   InventoryTransactionPageDto,
+  PurchaseInboundSourcePageDto,
 } from './inventory-result.dto.js';
 
 const idempotencyHeader = {
@@ -67,18 +76,43 @@ const idempotencyHeader = {
   schema: { type: 'string' as const, maxLength: 150 },
 };
 type Action = keyof typeof inbound;
-function requireOrderAction(request: ApiRequest, direction: InventoryDirection, action: Action) {
-  const permissions = direction === 'inbound' ? inbound : outbound;
+const orderViewPermissions = [inbound.view, outbound.view, purchaseInbound.view];
+
+function orderPermission(
+  direction: InventoryDirection,
+  sourceType: InventorySourceType,
+  action: Action,
+): string {
+  if (sourceType === 'purchase') return purchaseInbound[action];
+  return (direction === 'inbound' ? inbound : outbound)[action];
+}
+
+function readableSources(
+  request: ApiRequest,
+  direction: InventoryDirection,
+  sourceType?: InventorySourceType,
+): InventorySourceType[] {
+  const permissions = request.principal?.permissions ?? [];
+  const sources = (sourceType === undefined ? inventorySourceTypes : [sourceType]).filter(
+    (source) => permissionMatches(permissions, orderPermission(direction, source, 'view')),
+  );
+  if (!sources.length) throw new ForbiddenException();
+  return sources;
+}
+
+function commandContext(
+  request: ApiRequest,
+  direction: InventoryDirection,
+  sourceType: InventorySourceType,
+  action: Action,
+) {
+  const actor = request.principal;
   if (
-    !request.principal ||
-    !permissionMatches(request.principal.permissions, permissions[action])
+    !actor ||
+    !permissionMatches(actor.permissions, orderPermission(direction, sourceType, action))
   ) {
     throw new ForbiddenException();
   }
-  return request.principal;
-}
-function commandContext(request: ApiRequest, direction: InventoryDirection, action: Action) {
-  const actor = requireOrderAction(request, direction, action);
   const values = request.headersDistinct['idempotency-key'];
   return {
     actorId: actor.userId,
@@ -151,7 +185,7 @@ export class InventoryController {
   }
 
   @Get('orders/:direction')
-  @RequirePermission([inbound.view, outbound.view])
+  @RequirePermission(orderViewPermissions)
   @ApiOperation({ operationId: 'listInventoryOrders', summary: '按方向和对象查询出入库单' })
   @ApiOkResponse({ type: InventoryOrderPageDto })
   orders(
@@ -159,22 +193,66 @@ export class InventoryController {
     @Query() query: InventoryOrderQueryDto,
     @Req() req: ApiRequest,
   ) {
-    requireOrderAction(req, direction, 'view');
-    return this.inventory.listOrders(direction, query);
+    return this.inventory.listOrders(
+      direction,
+      query,
+      readableSources(req, direction, query.sourceType),
+    );
   }
 
   @Get('orders/:direction/:id')
-  @RequirePermission([inbound.view, outbound.view])
+  @RequirePermission(orderViewPermissions)
   @ApiOperation({ operationId: 'getInventoryOrder', summary: '查看整张出入库单及有效行' })
   @ApiOkResponse({ type: InventoryOrderDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   order(@Param() { direction, id }: InventoryOrderParamDto, @Req() req: ApiRequest) {
-    requireOrderAction(req, direction, 'view');
-    return this.inventory.readOrder(direction, id);
+    return this.inventory.readOrder(direction, id, readableSources(req, direction));
+  }
+
+  @Get('purchase-inbound-sources')
+  @RequirePermission([purchaseInbound.create, purchaseInbound.update])
+  @ApiOperation({ operationId: 'listPurchaseInboundSources', summary: '制单时查询有效的到货明细' })
+  @ApiOkResponse({ type: PurchaseInboundSourcePageDto })
+  purchaseInboundSources(@Query() query: PurchaseInboundSourceQueryDto) {
+    return this.inventory.listPurchaseInboundSources(query);
+  }
+
+  @Post('purchase-inbounds')
+  @RequirePermission(purchaseInbound.create)
+  @ApiOperation({ operationId: 'createPurchaseInbound', summary: '保存采购入库草稿' })
+  @ApiHeader(idempotencyHeader)
+  @ApiCreatedResponse({ type: InventoryCommandResultDto })
+  @ApiConflictResponse({ type: ApiErrorDto })
+  @ApiServiceUnavailableResponse({ type: ApiErrorDto })
+  createPurchaseInbound(@Body() body: PurchaseInboundDraftDto, @Req() req: ApiRequest) {
+    return this.inventory.createPurchaseInboundDraft(
+      body,
+      commandContext(req, 'inbound', 'purchase', 'create'),
+    );
+  }
+
+  @Patch('purchase-inbounds/:id')
+  @RequirePermission(purchaseInbound.update)
+  @ApiOperation({ operationId: 'updatePurchaseInbound', summary: '编辑采购入库草稿' })
+  @ApiHeader(idempotencyHeader)
+  @ApiOkResponse({ type: InventoryCommandResultDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  @ApiConflictResponse({ type: ApiErrorDto })
+  @ApiServiceUnavailableResponse({ type: ApiErrorDto })
+  updatePurchaseInbound(
+    @Param() { id }: InventoryOrderIdDto,
+    @Body() body: PurchaseInboundUpdateDto,
+    @Req() req: ApiRequest,
+  ) {
+    return this.inventory.updatePurchaseInboundDraft(
+      id,
+      body,
+      commandContext(req, 'inbound', 'purchase', 'update'),
+    );
   }
 
   @Post('orders/:direction')
-  @RequirePermission([inbound.create, outbound.create])
+  @RequirePermission([inbound.create, outbound.create, purchaseInbound.create])
   @ApiOperation({ operationId: 'createInventoryOrder', summary: '保存出入库草稿' })
   @ApiHeader(idempotencyHeader)
   @ApiCreatedResponse({ type: InventoryCommandResultDto })
@@ -183,14 +261,20 @@ export class InventoryController {
   @ApiServiceUnavailableResponse({ type: ApiErrorDto })
   create(
     @Param() { direction }: InventoryDirectionDto,
+    @Query() { sourceType = 'other' }: InventoryOrderSourceQueryDto,
     @Body() body: CreateInventoryOrderDto,
     @Req() req: ApiRequest,
   ) {
-    return this.inventory.createDraft(direction, body, commandContext(req, direction, 'create'));
+    return this.inventory.createDraft(
+      direction,
+      body,
+      commandContext(req, direction, sourceType, 'create'),
+      sourceType,
+    );
   }
 
   @Patch('orders/:direction/:id')
-  @RequirePermission([inbound.update, outbound.update])
+  @RequirePermission([inbound.update, outbound.update, purchaseInbound.update])
   @ApiOperation({ operationId: 'updateInventoryOrder', summary: '编辑出入库草稿' })
   @ApiHeader(idempotencyHeader)
   @ApiOkResponse({ type: InventoryCommandResultDto })
@@ -200,6 +284,7 @@ export class InventoryController {
   @HttpCode(200)
   update(
     @Param() { direction, id }: InventoryOrderParamDto,
+    @Query() { sourceType = 'other' }: InventoryOrderSourceQueryDto,
     @Body() body: UpdateInventoryOrderDto,
     @Req() req: ApiRequest,
   ) {
@@ -207,12 +292,13 @@ export class InventoryController {
       direction,
       id,
       body,
-      commandContext(req, direction, 'update'),
+      commandContext(req, direction, sourceType, 'update'),
+      sourceType,
     );
   }
 
   @Post('orders/:direction/:id/actions/confirm')
-  @RequirePermission([inbound.confirm, outbound.confirm])
+  @RequirePermission([inbound.confirm, outbound.confirm, purchaseInbound.confirm])
   @ApiOperation({ operationId: 'confirmInventoryOrder', summary: '确认整单并记账' })
   @ApiHeader(idempotencyHeader)
   @ApiOkResponse({ type: InventoryCommandResultDto })
@@ -222,6 +308,7 @@ export class InventoryController {
   @HttpCode(200)
   confirm(
     @Param() { direction, id }: InventoryOrderParamDto,
+    @Query() { sourceType = 'other' }: InventoryOrderSourceQueryDto,
     @Body() body: InventoryVersionDto,
     @Req() req: ApiRequest,
   ) {
@@ -229,12 +316,13 @@ export class InventoryController {
       direction,
       id,
       body,
-      commandContext(req, direction, 'confirm'),
+      commandContext(req, direction, sourceType, 'confirm'),
+      sourceType,
     );
   }
 
   @Post('orders/:direction/:id/actions/cancel')
-  @RequirePermission([inbound.cancel, outbound.cancel])
+  @RequirePermission([inbound.cancel, outbound.cancel, purchaseInbound.cancel])
   @ApiOperation({ operationId: 'cancelInventoryOrder', summary: '取消待确认草稿' })
   @ApiHeader(idempotencyHeader)
   @ApiOkResponse({ type: InventoryCommandResultDto })
@@ -244,6 +332,7 @@ export class InventoryController {
   @HttpCode(200)
   cancel(
     @Param() { direction, id }: InventoryOrderParamDto,
+    @Query() { sourceType = 'other' }: InventoryOrderSourceQueryDto,
     @Body() body: CancelInventoryOrderDto,
     @Req() req: ApiRequest,
   ) {
@@ -251,7 +340,8 @@ export class InventoryController {
       direction,
       id,
       body,
-      commandContext(req, direction, 'cancel'),
+      commandContext(req, direction, sourceType, 'cancel'),
+      sourceType,
     );
   }
 }

@@ -7,7 +7,7 @@
     :append-to-body="false"
     :lock-scroll="false"
     :close-on-click-modal="false"
-    :before-close="() => $emit('close')"
+    :before-close="close"
     modal-class="route-dialog-overlay"
     class="inventory-drawer"
   >
@@ -52,6 +52,15 @@
             {{ batch.unit }}</el-descriptions-item
           >
         </el-descriptions>
+        <BatchPricingPanel
+          v-if="kind === 'material' && canViewPricing"
+          :key="batch.id"
+          ref="batchPricing"
+          :batch-id="batch.id"
+          :unit="batch.unit"
+          :enabled="visible"
+          show-reconciliation
+        />
         <InventoryTransactions
           :key="
             [batch.id, contentLocation.transactionId, contentLocation.correctsTransactionId].join(
@@ -64,7 +73,7 @@
           :corrects-transaction-id="contentLocation.correctsTransactionId"
           :enabled="visible"
           :revision="revision"
-          @open-order="(direction, order) => $emit('open-order', direction, order)"
+          @open-order="openOrder"
           @change-trace="(id, correctsId) => $emit('change-trace', id, correctsId)"
         />
       </template>
@@ -126,22 +135,33 @@
       </div>
     </div>
     <template #footer>
-      <el-button @click="$emit('close')">关闭</el-button>
+      <el-button @click="close">关闭</el-button>
     </template>
   </el-drawer>
 </template>
 
 <script setup lang="ts">
 import {
+  batchPricingPermissions,
   inventoryItemKindLabels,
   type InventoryDirection,
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
-import { computed, nextTick, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onActivated,
+  onDeactivated,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import type { InventoryBalanceDto, InventoryBatchDto } from '../../api/generated/api.schemas';
 import { listInventoryBalances, listInventoryBatches } from '../../api/generated/inventory';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../stores/auth';
+import BatchPricingPanel from './BatchPricingPanel.vue';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
 import InventoryTransactions from './InventoryTransactions.vue';
 import type { MaterialStockView, OrderLocation, StockLocation } from './inventory-navigation';
@@ -161,6 +181,8 @@ const emit = defineEmits<{
   close: [];
 }>();
 const auth = useAuthStore();
+const canViewPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
+const batchPricing = useTemplateRef('batchPricing');
 const generation = auth.sessionGeneration;
 const active = ref(true);
 const visible = computed(() => active.value && Boolean(props.location));
@@ -257,6 +279,16 @@ async function load(): Promise<void> {
 
 function changeMaterialView(value: string | number): void {
   if (value === 'summary' || value === 'available') emit('change-material-view', value);
+}
+
+async function close(): Promise<void> {
+  if ((await batchPricing.value?.discard()) === false) return;
+  emit('close');
+}
+
+async function openOrder(direction: InventoryDirection, order: OrderLocation): Promise<void> {
+  if ((await batchPricing.value?.discard()) === false) return;
+  emit('open-order', direction, order);
 }
 </script>
 

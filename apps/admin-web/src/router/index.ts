@@ -24,6 +24,7 @@ import HomeView from '../views/HomeView.vue';
 import {
   inventoryPagePermissions,
   inventoryRouteNames,
+  materialInventoryPagePermissions,
 } from '../views/inventory/inventory-navigation';
 import { canOpenPage } from './navigation';
 
@@ -65,7 +66,7 @@ const pages: RouteRecordRaw[] = [
     meta: {
       title: '物料库存',
       keepAliveName: 'MaterialInventoryPage',
-      permission: inventoryPagePermissions,
+      permission: materialInventoryPagePermissions,
     },
   },
   {

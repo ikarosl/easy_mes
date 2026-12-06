@@ -1,7 +1,9 @@
 import {
   otherInboundPermissions,
   otherOutboundPermissions,
+  purchaseInboundPermissions,
   type InventoryDirection,
+  type InventorySourceType,
 } from '@mes/contracts/inventory';
 import { permissionMatches } from '@mes/utils';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
@@ -63,7 +65,9 @@ export async function confirmStockLines(
   actorId: string,
 ): Promise<StockPosting[]> {
   const active = before.lines.filter((line) => line.isRemoved === 0);
-  const lines = await prepareStockLines(db, direction, before.order.kind, active);
+  const { kind, sourceType } = before.order;
+  const lines = await prepareStockLines(db, direction, kind, active, [], sourceType);
+  const purchaseBatchKeys = new Set<string>();
   for (const [index, line] of lines.entries()) {
     const stored = active[index];
     if (
@@ -74,8 +78,23 @@ export async function confirmStockLines(
     ) {
       invalidStockDraft('明细与库存对象或批次的资料不一致，请重新保存');
     }
+    if (sourceType === 'purchase' && line.correctsTransactionId === null) {
+      if (
+        direction !== 'inbound' ||
+        kind !== 'material' ||
+        line.targetMode !== 'new' ||
+        !line.newBatchKey ||
+        purchaseBatchKeys.has(line.newBatchKey) ||
+        !stored.purchaseOrderLineId ||
+        !stored.procurementReceiptLineId
+      ) {
+        invalidStockDraft('采购入库每行须有采购和到货来源，并单独建立批次');
+      }
+      purchaseBatchKeys.add(line.newBatchKey);
+      line.purchaseOrderLineId = stored.purchaseOrderLineId;
+    }
   }
-  await validateStockCorrections(db, lines, { mode: 'confirm', direction });
+  await validateStockCorrections(db, lines, sourceType, { mode: 'confirm', direction });
 
   const sharedBatches = new Map<string, string>();
   const postings: StockPosting[] = [];
@@ -124,6 +143,7 @@ export async function confirmStockLines(
 export async function validateStockCorrections(
   db: PoolConnection,
   lines: StockCorrectionLine[],
+  sourceType: InventorySourceType,
   validation: StockCorrectionValidation,
 ): Promise<void> {
   const previousLinks =
@@ -173,23 +193,29 @@ export async function validateStockCorrections(
        LEFT JOIN outbound_order oo ON oo.id = o.outbound_id
       WHERE t.id IN (${idPlaceholders}) AND t.stock_status = 'available'
         AND (
-          (io.status = 'completed' AND i.is_removed = 0 AND i.corrects_transaction_id IS NULL
+          (io.status = 'completed' AND io.source_type = ?
+             AND i.is_removed = 0 AND i.corrects_transaction_id IS NULL
              AND t.batch_id = i.batch_id AND t.quantity_change = i.quantity AND t.quantity_change > 0)
           OR
-          (oo.status = 'completed' AND o.is_removed = 0 AND o.corrects_transaction_id IS NULL
+          (oo.status = 'completed' AND oo.source_type = ?
+             AND o.is_removed = 0 AND o.corrects_transaction_id IS NULL
              AND t.batch_id = o.batch_id AND t.quantity_change = -CAST(o.quantity AS SIGNED) AND t.quantity_change < 0)
         )`,
-    ids,
+    [...ids, sourceType, sourceType],
   );
   if (originals.length !== ids.length) {
     invalidStockDraft('请选择已确认的原库存流水。历次更正请继续关联最初的流水');
   }
   for (const original of originals) {
     const request = requests.get(original.id);
+    const sourceView =
+      sourceType === 'purchase'
+        ? purchaseInboundPermissions.view
+        : sourceDocumentView[original.direction];
     if (
       validation.mode === 'draft' &&
       request?.needsSourcePermission &&
-      !permissionMatches(validation.permissions, sourceDocumentView[original.direction])
+      !permissionMatches(validation.permissions, sourceView)
     ) {
       throw new BusinessRuleError(
         'forbidden',
@@ -262,9 +288,18 @@ async function createStockBatch(
     await db.execute(
       `INSERT INTO item_batch
          (batch_code, material_variant_id, product_id, item_code_snapshot, unit_snapshot,
-          batch_status, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, 'available', CAST(? AS UNSIGNED), CURRENT_TIMESTAMP(3))`,
-      [batchCode, line.materialVariantId, line.productId, line.code, line.unit, actorId],
+          price_purchase_order_line_id, price_source, batch_status, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'available', CAST(? AS UNSIGNED), CURRENT_TIMESTAMP(3))`,
+      [
+        batchCode,
+        line.materialVariantId,
+        line.productId,
+        line.code,
+        line.unit,
+        line.purchaseOrderLineId,
+        line.purchaseOrderLineId === null ? null : 'purchase',
+        actorId,
+      ],
     );
     batchId = await lastStockInsertId(db);
     sharedBatches.set(group, batchId);

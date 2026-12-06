@@ -11,6 +11,11 @@ import { formatBeijingDateTime } from '@mes/utils';
 
 export const inventoryDirectionLabels = { inbound: '入库', outbound: '出库' } as const;
 
+export function inventoryOrderTypeLabel(direction: InventoryDirection, sourceType: string): string {
+  if (sourceType === 'purchase') return direction === 'inbound' ? '采购入库' : '采购入库冲减';
+  return `其他${inventoryDirectionLabels[direction]}`;
+}
+
 export const pendingOrderStatus = { inbound: 'pending', outbound: 'pending_picking' } as const;
 
 const orderTags = {

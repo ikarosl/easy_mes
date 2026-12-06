@@ -85,6 +85,7 @@ const migrationsKeepingInitialTables = new Set([
   '0006_identity_role_management',
   '0007_identity_administrator_full_access',
   '0011_product_specification_files',
+  '0022_inventory_purchase_pricing',
 ]);
 
 class MigrationError extends Error {}

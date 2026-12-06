@@ -142,6 +142,7 @@
                     :can-price="canPrice && !editor?.reviewing"
                     :anchor-prefix="`list-${row.id}`"
                     @history="(line) => openHistory(row, line)"
+                    @batches="(line) => openLineBatches(row, line)"
                     @action="(type, line) => openListAction(row.id, { type, lineId: line.id })"
                   />
                 </template>
@@ -262,7 +263,7 @@
 
     <RouteDialog
       v-if="active"
-      :model-value="Boolean(detailId) && !mutationVisible"
+      :model-value="Boolean(detailId) && !mutationVisible && !batchTarget"
       :title="detail ? `采购详情 · ${detail.purchaseNo}` : '采购详情'"
       width="min(1450px, calc(100% - 32px))"
       :transition="{ name: 'dialog-fade', css: false }"
@@ -317,6 +318,7 @@
           :can-price="canPrice && !editor?.reviewing"
           anchor-prefix="detail"
           @history="(line) => openHistory(detail!, line)"
+          @batches="(line) => openLineBatches(detail!, line)"
           @action="(type, line) => openDetailAction({ type, lineId: line.id })"
         />
       </template>
@@ -396,11 +398,19 @@
       @load-earlier="history.loadEarlier"
       @retry="history.retry"
     />
+    <PurchaseLineBatchDrawer
+      v-if="batchTarget"
+      :key="batchTarget.id"
+      :context="batchTarget"
+      :active="active"
+      @close="batchTarget = undefined"
+    />
   </main>
 </template>
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
+import { batchPricingPermissions } from '@mes/contracts/inventory';
 import {
   purchaseOrderPermissions,
   purchaseOrderStatuses,
@@ -444,6 +454,7 @@ import { useChangeHistory } from '../../composables/use-change-history';
 import { rejectPagePermission } from '../../router';
 import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
+import PurchaseLineBatchDrawer from './PurchaseLineBatchDrawer.vue';
 import PurchaseOrderActionDialog from './PurchaseOrderActionDialog.vue';
 import PurchaseOrderEditorDialog from './PurchaseOrderEditorDialog.vue';
 import PurchaseOrderLines from './PurchaseOrderLines.vue';
@@ -486,6 +497,9 @@ interface PurchaseHistoryTarget {
   variantCode?: string;
 }
 const historyTarget = shallowRef<PurchaseHistoryTarget>();
+const batchTarget = shallowRef<
+  Pick<PurchaseLineDto, 'id' | 'variantCode' | 'unit' | 'status'> & { purchaseNo: string }
+>();
 const historyTitle = computed(() => {
   const target = historyTarget.value;
   return target
@@ -512,6 +526,22 @@ function openHistory(order: PurchaseSummaryDto, line?: PurchaseLineDto): void {
     purchaseNo: order.purchaseNo,
     materialVariantId: line?.materialVariantId,
     variantCode: line?.variantCode,
+  };
+}
+
+function openLineBatches(
+  order: Pick<PurchaseSummaryDto, 'purchaseNo'>,
+  line: PurchaseLineDto,
+): void {
+  if (!scope.isCurrent() || !active.value || !auth.hasPermission(batchPricingPermissions.view))
+    return;
+  actionReads.invalidate();
+  batchTarget.value = {
+    id: line.id,
+    purchaseNo: order.purchaseNo,
+    variantCode: line.variantCode,
+    unit: line.unit,
+    status: line.status,
   };
 }
 const actionPermissions = {
@@ -695,7 +725,7 @@ function openCreate(): void {
 }
 
 function openDetail(id: string, lineId?: string): void {
-  if (!scope.isCurrent() || mutationVisible.value) return;
+  if (!scope.isCurrent() || mutationVisible.value || batchTarget.value) return;
   actionReads.invalidate();
   if (detailId.value !== id) detail.value = undefined;
   detailId.value = id;
@@ -813,7 +843,13 @@ function locatedId(id: unknown): string | undefined {
     : undefined;
 }
 function applyLocation(): void {
-  if (route.name !== routeName || !active.value || !scope.isCurrent() || mutationVisible.value)
+  if (
+    route.name !== routeName ||
+    !active.value ||
+    !scope.isCurrent() ||
+    mutationVisible.value ||
+    batchTarget.value
+  )
     return;
   const { purchaseOrderId, purchaseOrderLineId } = route.query;
   const id = locatedId(purchaseOrderId);
@@ -829,6 +865,7 @@ watch(
     () => route.query.purchaseOrderId,
     () => route.query.purchaseOrderLineId,
     mutationVisible,
+    batchTarget,
   ],
   applyLocation,
 );

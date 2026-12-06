@@ -1461,6 +1461,14 @@ export const InventoryTransactionDtoDirection = {
   outbound: 'outbound',
 } as const;
 
+export type InventoryTransactionDtoSourceType =
+  (typeof InventoryTransactionDtoSourceType)[keyof typeof InventoryTransactionDtoSourceType];
+
+export const InventoryTransactionDtoSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+} as const;
+
 export interface InventoryTransactionDto {
   id: string;
   batchId: string;
@@ -1470,6 +1478,7 @@ export interface InventoryTransactionDto {
   lineId: string;
   lineNo: number;
   direction: InventoryTransactionDtoDirection;
+  sourceType: InventoryTransactionDtoSourceType;
   quantityChange: number;
   stockStatus: string;
   postedAt: string;
@@ -1514,15 +1523,25 @@ export const InventoryOrderDtoDirection = {
   outbound: 'outbound',
 } as const;
 
+export type InventoryOrderDtoSourceType =
+  (typeof InventoryOrderDtoSourceType)[keyof typeof InventoryOrderDtoSourceType];
+
+export const InventoryOrderDtoSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+} as const;
+
 export interface InventoryOrderDto {
   id: string;
   orderNo: string;
   kind: InventoryOrderDtoKind;
   direction: InventoryOrderDtoDirection;
+  sourceType: InventoryOrderDtoSourceType;
   status: string;
   version: number;
   lineCount: number;
-  reason: string;
+  /** @nullable */
+  reason: string | null;
   /** @nullable */
   remark: string | null;
   createdAt: string;
@@ -1544,6 +1563,24 @@ export interface InventoryOrderPageDto {
   pageSize: number;
   total: number;
   items: InventoryOrderDto[];
+}
+
+export interface PurchaseInboundSourceDto {
+  receiptId: string;
+  receiptNo: string;
+  receiptLineId: string;
+  purchaseOrderId: string;
+  purchaseOrderLineId: string;
+  purchaseNo: string;
+  supplierName: string;
+  receivedAt: string;
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  receivedQuantity: number;
+  inboundQuantity: string;
+  isVoided: boolean;
 }
 
 export interface InventoryLineDto {
@@ -1575,6 +1612,7 @@ export interface InventoryLineDto {
   purchaseOrderLineId: string | null;
   /** @nullable */
   procurementReceiptLineId: string | null;
+  source: PurchaseInboundSourceDto | null;
 }
 
 export type InventoryOrderDetailDtoKind =
@@ -1593,15 +1631,25 @@ export const InventoryOrderDetailDtoDirection = {
   outbound: 'outbound',
 } as const;
 
+export type InventoryOrderDetailDtoSourceType =
+  (typeof InventoryOrderDetailDtoSourceType)[keyof typeof InventoryOrderDetailDtoSourceType];
+
+export const InventoryOrderDetailDtoSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+} as const;
+
 export interface InventoryOrderDetailDto {
   id: string;
   orderNo: string;
   kind: InventoryOrderDetailDtoKind;
   direction: InventoryOrderDetailDtoDirection;
+  sourceType: InventoryOrderDetailDtoSourceType;
   status: string;
   version: number;
   lineCount: number;
-  reason: string;
+  /** @nullable */
+  reason: string | null;
   /** @nullable */
   remark: string | null;
   createdAt: string;
@@ -1617,6 +1665,65 @@ export interface InventoryOrderDetailDto {
   /** @nullable */
   cancelReason: string | null;
   lines: InventoryLineDto[];
+}
+
+export interface PurchaseInboundSourcePageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: PurchaseInboundSourceDto[];
+}
+
+export interface PurchaseInboundLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id?: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  procurementReceiptLineId: string;
+}
+
+export interface PurchaseInboundDraftDto {
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: PurchaseInboundLineDto[];
+}
+
+export interface InventoryCommandResultDto {
+  id: string;
+}
+
+export interface PurchaseInboundUpdateDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: PurchaseInboundLineDto[];
 }
 
 export type InventoryDraftLineDtoTargetMode =
@@ -1695,10 +1802,6 @@ export interface CreateInventoryOrderDto {
   lines: InventoryDraftLineDto[];
 }
 
-export interface InventoryCommandResultDto {
-  id: string;
-}
-
 export interface UpdateInventoryOrderDto {
   /**
    * @minimum 1
@@ -1741,6 +1844,181 @@ export interface CancelInventoryOrderDto {
    * @maxLength 2000
    */
   reason: string;
+}
+
+export type PurchaseStockPriceDtoPricingStatus =
+  (typeof PurchaseStockPriceDtoPricingStatus)[keyof typeof PurchaseStockPriceDtoPricingStatus];
+
+export const PurchaseStockPriceDtoPricingStatus = {
+  standard: 'standard',
+  pending: 'pending',
+  confirmed: 'confirmed',
+} as const;
+
+export type PurchaseStockPriceDtoPurchasePriceStatus =
+  (typeof PurchaseStockPriceDtoPurchasePriceStatus)[keyof typeof PurchaseStockPriceDtoPurchasePriceStatus];
+
+export const PurchaseStockPriceDtoPurchasePriceStatus = {
+  calculated: 'calculated',
+  no_inbound: 'no_inbound',
+  quantity_mismatch: 'quantity_mismatch',
+  pending: 'pending',
+  unpriced: 'unpriced',
+} as const;
+
+export interface PurchaseStockPriceDto {
+  purchaseOrderLineId: string;
+  purchaseOrderId: string;
+  purchaseNo: string;
+  supplierName: string;
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  /** @nullable */
+  taxExclusiveAmount: string | null;
+  taxRatePercent: string;
+  giftQuantity: string;
+  pricingStatus: PurchaseStockPriceDtoPricingStatus;
+  cumulativeInboundQuantity: string;
+  /** @nullable */
+  billableQuantity: string | null;
+  /** @nullable */
+  taxInclusiveUnitPrice: string | null;
+  /** @nullable */
+  accruedPurchaseAmount: string | null;
+  /** @nullable */
+  purchaseUnitPrice: string | null;
+  purchasePriceStatus: PurchaseStockPriceDtoPurchasePriceStatus;
+}
+
+/**
+ * @nullable
+ */
+export type InventoryBatchPricingDtoPriceSource =
+  | (typeof InventoryBatchPricingDtoPriceSource)[keyof typeof InventoryBatchPricingDtoPriceSource]
+  | null;
+
+export const InventoryBatchPricingDtoPriceSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface InventoryBatchPricingDto {
+  batchId: string;
+  version: number;
+  materialVariantId: string;
+  /** @nullable */
+  physicalPurchaseOrderLineId: string | null;
+  /** @nullable */
+  purchaseOrderLineId: string | null;
+  /** @nullable */
+  manualUnitPrice: string | null;
+  /** @nullable */
+  priceSource: InventoryBatchPricingDtoPriceSource;
+  purchasePrice: PurchaseStockPriceDto | null;
+  /** @nullable */
+  selectedUnitPrice: string | null;
+}
+
+export interface PurchaseStockPricePageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: PurchaseStockPriceDto[];
+}
+
+/**
+ * @nullable
+ */
+export type UpdateInventoryBatchPricingDtoPriceSource =
+  | (typeof UpdateInventoryBatchPricingDtoPriceSource)[keyof typeof UpdateInventoryBatchPricingDtoPriceSource]
+  | null;
+
+export const UpdateInventoryBatchPricingDtoPriceSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface UpdateInventoryBatchPricingDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * 省略保留采购行，空值解除历史批次的取价关联。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  purchaseOrderLineId?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   * @pattern ^\d+(?:\.\d+)?$
+   */
+  manualUnitPrice?: string | null;
+  /** @nullable */
+  priceSource?: UpdateInventoryBatchPricingDtoPriceSource;
+}
+
+export interface BatchPricingUpdateResultDto {
+  id: string;
+  version: number;
+}
+
+export type ReconciliationBatchDtoBatchStatus =
+  (typeof ReconciliationBatchDtoBatchStatus)[keyof typeof ReconciliationBatchDtoBatchStatus];
+
+export const ReconciliationBatchDtoBatchStatus = {
+  available: 'available',
+  frozen: 'frozen',
+  disabled: 'disabled',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ReconciliationBatchDtoPriceSource =
+  | (typeof ReconciliationBatchDtoPriceSource)[keyof typeof ReconciliationBatchDtoPriceSource]
+  | null;
+
+export const ReconciliationBatchDtoPriceSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface ReconciliationBatchDto {
+  batchId: string;
+  batchCode: string;
+  version: number;
+  batchStatus: ReconciliationBatchDtoBatchStatus;
+  unit: string;
+  /** @nullable */
+  physicalPurchaseOrderLineId: string | null;
+  /** @nullable */
+  purchaseOrderLineId: string | null;
+  batchInboundQuantity: string;
+  purchaseInboundQuantity: string;
+  otherInboundQuantity: string;
+  /** @nullable */
+  priceSource: ReconciliationBatchDtoPriceSource;
+  /** @nullable */
+  manualUnitPrice: string | null;
+}
+
+export interface ReconciliationBatchPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ReconciliationBatchDto[];
+}
+
+export interface PurchaseLineInventoryReconciliationDto {
+  purchasePrice: PurchaseStockPriceDto;
+  linkedBatchInboundQuantity: string;
+  cumulativeInboundQuantity: string;
+  quantityDifference: string;
+  batches: ReconciliationBatchPageDto;
 }
 
 export interface InspectionReceiptDto {
@@ -5304,7 +5582,10 @@ export type ListInventoryOrdersParams = {
   /** @maxLength 200 */
   keyword?: string;
   kind: ListInventoryOrdersKind;
+  sourceType?: ListInventoryOrdersSourceType;
   status?: ListInventoryOrdersStatus;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  procurementReceiptLineId?: string;
 };
 
 export type ListInventoryOrdersKind =
@@ -5313,6 +5594,14 @@ export type ListInventoryOrdersKind =
 export const ListInventoryOrdersKind = {
   material: 'material',
   finished_product: 'finished_product',
+} as const;
+
+export type ListInventoryOrdersSourceType =
+  (typeof ListInventoryOrdersSourceType)[keyof typeof ListInventoryOrdersSourceType];
+
+export const ListInventoryOrdersSourceType = {
+  other: 'other',
+  purchase: 'purchase',
 } as const;
 
 export type ListInventoryOrdersStatus =
@@ -5324,6 +5613,108 @@ export const ListInventoryOrdersStatus = {
   completed: 'completed',
   cancelled: 'cancelled',
 } as const;
+
+export type CreateInventoryOrderParams = {
+  sourceType?: CreateInventoryOrderSourceType;
+};
+
+export type CreateInventoryOrderSourceType =
+  (typeof CreateInventoryOrderSourceType)[keyof typeof CreateInventoryOrderSourceType];
+
+export const CreateInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+} as const;
+
+export type UpdateInventoryOrderParams = {
+  sourceType?: UpdateInventoryOrderSourceType;
+};
+
+export type UpdateInventoryOrderSourceType =
+  (typeof UpdateInventoryOrderSourceType)[keyof typeof UpdateInventoryOrderSourceType];
+
+export const UpdateInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+} as const;
+
+export type ListPurchaseInboundSourcesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptLineId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId?: string;
+};
+
+export type ConfirmInventoryOrderParams = {
+  sourceType?: ConfirmInventoryOrderSourceType;
+};
+
+export type ConfirmInventoryOrderSourceType =
+  (typeof ConfirmInventoryOrderSourceType)[keyof typeof ConfirmInventoryOrderSourceType];
+
+export const ConfirmInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+} as const;
+
+export type CancelInventoryOrderParams = {
+  sourceType?: CancelInventoryOrderSourceType;
+};
+
+export type CancelInventoryOrderSourceType =
+  (typeof CancelInventoryOrderSourceType)[keyof typeof CancelInventoryOrderSourceType];
+
+export const CancelInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+} as const;
+
+export type ListInventoryBatchPurchaseLineOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+};
+
+export type GetPurchaseLineInventoryReconciliationParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListPurchaseLineInventoryBatchOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+};
 
 export type ListInspectionReceiptsParams = {
   /**

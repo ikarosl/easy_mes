@@ -147,6 +147,13 @@
             >变更记录</el-button
           >
           <el-button
+            v-if="canViewBatchPricing && row.status !== 'draft'"
+            type="primary"
+            link
+            @click="emit('batches', row)"
+            >批次与取价</el-button
+          >
+          <el-button
             v-if="canClose && row.status === 'open'"
             type="primary"
             link
@@ -182,7 +189,7 @@
 
 <script setup lang="ts">
 import { purchaseLineStatusLabels, receiptPermissions } from '@mes/contracts/procurement';
-import { inventoryPermissions } from '@mes/contracts/inventory';
+import { batchPricingPermissions, inventoryPermissions } from '@mes/contracts/inventory';
 import { formatBeijingDateTime } from '@mes/utils';
 import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
 import { computed, ref } from 'vue';
@@ -213,6 +220,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   history: [line: PurchaseLineDto];
+  batches: [line: PurchaseLineDto];
   action: [action: 'close-line' | 'reopen-line' | 'update-pricing', line: PurchaseLineDto];
 }>();
 const auth = useAuthStore();
@@ -220,6 +228,7 @@ const route = useRoute();
 const stock = ref<MaterialStockSelection>();
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
 const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
+const canViewBatchPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
 
 function stockLocationFromDetail(materialVariantId: string) {
   return {

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { InventoryRepository } from './application/inventory.repository.js';
+import { listPurchaseInboundSources } from './infrastructure/queries/purchase-inbound-sources.js';
 import {
   listBalances,
   listBatches,
@@ -11,7 +12,9 @@ import {
 import {
   cancelStockOrder,
   confirmStockOrder,
+  createPurchaseInboundDraft,
   createStockDraft,
+  updatePurchaseInboundDraft,
   updateStockDraft,
 } from './infrastructure/stock-write.js';
 import { InventoryController } from './presentation/http/inventory.controller.js';
@@ -21,10 +24,13 @@ const inventoryRepository = {
   listBatches,
   listItemOptions,
   listOrders,
+  listPurchaseInboundSources,
   listTransactions,
   readOrder,
   createDraft: createStockDraft,
+  createPurchaseInboundDraft,
   updateDraft: updateStockDraft,
+  updatePurchaseInboundDraft,
   confirmOrder: confirmStockOrder,
   cancelOrder: cancelStockOrder,
 } satisfies InventoryRepository;
