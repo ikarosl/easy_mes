@@ -47,6 +47,8 @@ import {
   InventoryBatchQueryDto,
   InventoryDirectionDto,
   InventoryLedgerQueryDto,
+  InventoryMaterialDemandQueryDto,
+  InventoryMaterialVariantParamDto,
   InventoryOptionQueryDto,
   InventoryOrderIdDto,
   InventoryOrderParamDto,
@@ -63,6 +65,7 @@ import {
   InventoryBatchPageDto,
   InventoryCommandResultDto,
   InventoryItemOptionPageDto,
+  InventoryMaterialDemandPageDto,
   InventoryOrderDetailDto,
   InventoryOrderPageDto,
   InventoryTransactionPageDto,
@@ -138,6 +141,20 @@ export class InventoryController {
   @ApiOkResponse({ type: InventoryBalancePageDto })
   balances(@Query() query: InventoryBalanceQueryDto) {
     return this.inventory.listBalances(query);
+  }
+
+  @Get('balances/:materialVariantId/demands')
+  @RequirePermission(inventoryPermissions.view)
+  @ApiOperation({
+    operationId: 'listInventoryMaterialDemands',
+    summary: '查询物料版本的未完成需求',
+  })
+  @ApiOkResponse({ type: InventoryMaterialDemandPageDto })
+  materialDemands(
+    @Param() { materialVariantId }: InventoryMaterialVariantParamDto,
+    @Query() query: InventoryMaterialDemandQueryDto,
+  ): Promise<InventoryMaterialDemandPageDto> {
+    return this.inventory.listMaterialDemands(materialVariantId, query);
   }
 
   @Get('batches')

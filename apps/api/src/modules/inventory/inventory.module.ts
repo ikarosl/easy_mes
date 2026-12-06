@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { listOutstandingMaterialDemands } from '../production/public.js';
 import { InventoryRepository } from './application/inventory.repository.js';
 import { listPurchaseInboundSources } from './infrastructure/queries/purchase-inbound-sources.js';
 import {
@@ -21,6 +22,7 @@ import { InventoryController } from './presentation/http/inventory.controller.js
 
 const inventoryRepository = {
   listBalances,
+  listMaterialDemands: listOutstandingMaterialDemands,
   listBatches,
   listItemOptions,
   listOrders,

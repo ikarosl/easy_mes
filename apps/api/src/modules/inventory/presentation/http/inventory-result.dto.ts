@@ -1,8 +1,13 @@
 import { inventorySourceTypes, type InventorySourceType } from '@mes/contracts/inventory';
 import { ApiProperty } from '@nestjs/swagger';
-import type { InventoryKind, InventoryDirection } from '../../application/stock-queries.js';
+import type { OutstandingMaterialDemand } from '../../../production/public.js';
+import type {
+  InventoryBalance,
+  InventoryKind,
+  InventoryDirection,
+} from '../../application/stock-queries.js';
 
-export class InventoryBalanceDto {
+export class InventoryBalanceDto implements InventoryBalance {
   @ApiProperty({ type: String })
   materialVariantId!: string;
   @ApiProperty({ type: String })
@@ -15,6 +20,27 @@ export class InventoryBalanceDto {
   availableQuantity!: string;
   @ApiProperty({ type: String })
   otherQuantity!: string;
+  @ApiProperty({ type: Boolean, description: '该版本、基础物料及直属物料分类均已启用。' })
+  issuable!: boolean;
+  @ApiProperty({ type: String, description: '可供生产领用的账面数量。' })
+  issuableQuantity!: string;
+  @ApiProperty({ type: String, description: '各任务对此精确版本的有效未领取量合计。' })
+  outstandingQuantity!: string;
+  @ApiProperty({ type: String, description: '未完成需求减可领用账面量，最小为零。' })
+  shortageQuantity!: string;
+}
+
+export class InventoryMaterialDemandDto implements OutstandingMaterialDemand {
+  @ApiProperty({ type: String, nullable: true })
+  workOrderId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  workOrderNo!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  taskId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  taskNo!: string | null;
+  @ApiProperty({ type: String })
+  outstandingQuantity!: string;
 }
 
 export class InventoryBatchDto {
@@ -205,6 +231,11 @@ class StockPageMetaDto {
 export class InventoryBalancePageDto extends StockPageMetaDto {
   @ApiProperty({ type: [InventoryBalanceDto] })
   items!: InventoryBalanceDto[];
+}
+
+export class InventoryMaterialDemandPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryMaterialDemandDto] })
+  items!: InventoryMaterialDemandDto[];
 }
 
 export class InventoryBatchPageDto extends StockPageMetaDto {

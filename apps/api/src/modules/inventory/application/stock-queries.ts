@@ -39,6 +39,16 @@ export interface InventoryBalance {
   unit: string;
   availableQuantity: string;
   otherQuantity: string;
+  issuable: boolean;
+  issuableQuantity: string;
+  outstandingQuantity: string;
+  shortageQuantity: string;
+}
+
+export interface InventoryMaterialDemandSearch {
+  page?: number;
+  pageSize?: number;
+  workOrderId?: string;
 }
 
 export interface InventoryBatch {

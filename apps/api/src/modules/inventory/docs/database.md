@@ -66,6 +66,12 @@
 
 库存状态区分可用、待检、冻结和不良。采购入库确认后记入可用库存。其他出入库办理可用批次的可用库存。两个余额字段创建时从 0 起累计，确认后不得为负。批次与版本余额均可由流水和批次当前状态重建。
 
+## 物料库存汇总读取哪些资料？
+
+[库存余额查询](../infrastructure/queries/stock-queries.ts)按版本合并库存余额和[生产提供的未完成需求汇总](../../production/material-demand/infrastructure/task-material-outstanding.ts)，合并后在数据库内分页。生产查询读取 `production_material_demand` 的 `request_id`、`material_variant_id`、`status` 和 `requested_quantity`，以 `production_material_request` 的 `id`、`task_id` 关联 `production_task` 的 `id` 和 `status`。任务和工单明细另读取任务的 `task_no`、`work_order_id` 以及 `production_work_order` 的 `id`、`work_order_no`。
+
+库存余额查询只读 `material_variants` 的 `id`、`material_id`、`variant_code` 和 `status`，`materials` 的 `id`、`material_code`、`material_name`、`unit`、`category_id` 和 `status`，以及 `item_categories` 的 `id`、`item_kind` 和 `status`。计算口径见[库存缺口](../README.md#库存缺口和可再分配量怎么算)。
+
 ## 怎样保证确认和更正后能对上账？
 
 - 复用公共取号器，入库单、出库单、库存批号分别使用 `RK`、`CK`、`KCPC`。确认时锁定主单、核对状态与版本，按固定顺序锁定涉及的批次及余额，核对整单出库数量。建批、写流水、更新缓存、确认主单、成功审计和请求去重在同一事务内提交。操作失败时整单回滚。

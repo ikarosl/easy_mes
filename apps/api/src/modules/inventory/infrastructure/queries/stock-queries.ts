@@ -3,6 +3,7 @@ import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { outstandingMaterialTotalsQuery } from '../../../production/public.js';
 import type {
   InventoryBalance,
   InventoryBatch,
@@ -73,11 +74,15 @@ export async function readAvailableMaterialVariantQuantities(
   });
 }
 
-export function listBalances(query: StockSearch) {
-  const values: string[] = [];
+const enabledMaterialVariant =
+  "m.status = 1 AND v.status = 1 AND c.status = 1 AND c.item_kind = 'material'";
+
+export function listBalances(query: StockSearch): Promise<InventoryPage<InventoryBalance>> {
+  const outstanding = outstandingMaterialTotalsQuery(query.materialVariantId);
+  const values = [...outstanding.values];
   let where = ' WHERE 1 = 1';
   if (query.materialVariantId) {
-    where += ' AND v.id = ?';
+    where += ' AND v.id = CAST(? AS UNSIGNED)';
     values.push(query.materialVariantId);
   }
   where += searchText(
@@ -85,17 +90,37 @@ export function listBalances(query: StockSearch) {
     query.keyword,
     values,
   );
+  const available = `COALESCE(SUM(CASE WHEN ${isAvailable} THEN q.current_quantity ELSE 0 END), 0)`;
+  const issuable = `CASE WHEN ${enabledMaterialVariant} THEN ${available} ELSE 0 END`;
+  const demand = 'COALESCE(d.outstanding_quantity, 0)';
   const sql = `SELECT CAST(v.id AS CHAR) AS materialVariantId, v.variant_code AS code,
     m.material_name AS name, m.unit,
-    CAST(COALESCE(SUM(CASE WHEN ${isAvailable} THEN q.current_quantity ELSE 0 END),0) AS CHAR) AS availableQuantity,
-    CAST(COALESCE(SUM(CASE WHEN ${isAvailable} THEN 0 ELSE q.current_quantity END),0) AS CHAR) AS otherQuantity
+    CAST(${available} AS CHAR) AS availableQuantity,
+    CAST(COALESCE(SUM(CASE WHEN ${isAvailable} THEN 0 ELSE q.current_quantity END), 0) AS CHAR) AS otherQuantity,
+    CASE WHEN ${enabledMaterialVariant} THEN 1 ELSE 0 END AS issuable,
+    CAST(${issuable} AS CHAR) AS issuableQuantity,
+    CAST(${demand} AS CHAR) AS outstandingQuantity,
+    CAST(GREATEST(${demand} - ${issuable}, 0) AS CHAR) AS shortageQuantity
     FROM material_variants v JOIN materials m ON m.id = v.material_id
-    ${query.materialVariantId ? 'LEFT JOIN' : 'JOIN'} inventory_material_variant_balance q ON q.material_variant_id = v.id
-    ${where} GROUP BY v.id, v.variant_code, m.material_name, m.unit
-    ${query.materialVariantId ? '' : 'HAVING SUM(q.current_quantity) > 0'}`;
-  return withTransaction((db) =>
-    pageOf<InventoryBalance>(db, sql, values, 'v.variant_code, v.id', query),
-  );
+    LEFT JOIN item_categories c ON c.id = m.category_id
+    LEFT JOIN inventory_material_variant_balance q ON q.material_variant_id = v.id
+    LEFT JOIN (${outstanding.sql}) d ON d.material_variant_id = v.id
+    ${where} GROUP BY v.id, v.variant_code, m.material_name, m.unit, m.status, v.status,
+      c.status, c.item_kind, d.outstanding_quantity
+    ${query.materialVariantId ? '' : `HAVING SUM(q.current_quantity) > 0 OR ${demand} > 0`}`;
+  return withTransaction(async (db) => {
+    const result = await pageOf<Omit<InventoryBalance, 'issuable'> & { issuable: number | string }>(
+      db,
+      sql,
+      values,
+      'v.variant_code, v.id',
+      query,
+    );
+    return {
+      ...result,
+      items: result.items.map((row) => ({ ...row, issuable: Number(row.issuable) === 1 })),
+    };
+  });
 }
 
 export function listBatches(query: StockSearch & { kind: InventoryKind }) {
@@ -141,7 +166,7 @@ export function listItemOptions(query: StockSearch & { kind: InventoryKind }) {
     query.kind === 'material'
       ? `SELECT CAST(v.id AS CHAR) AS id, v.variant_code AS code, m.material_name AS name, m.unit
        FROM material_variants v JOIN materials m ON m.id = v.material_id JOIN item_categories c ON c.id = m.category_id
-       WHERE m.status = 1 AND v.status = 1 AND c.status = 1 AND c.item_kind = 'material'` +
+       WHERE ${enabledMaterialVariant}` +
         searchText(['v.variant_code', 'm.material_code', 'm.material_name'], query.keyword, values)
       : `SELECT CAST(p.id AS CHAR) AS id, p.item_code AS code, p.product_name AS name, p.unit FROM products p
        JOIN item_categories c ON c.id = p.category_id WHERE p.status = 1 AND c.status = 1 AND c.item_kind = 'finished_product'` +

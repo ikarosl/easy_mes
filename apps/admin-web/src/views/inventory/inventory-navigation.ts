@@ -43,7 +43,11 @@ export const inventoryTabLabels = {
 } as const;
 
 export type InventoryTab = keyof typeof inventoryTabLabels;
-export type MaterialStockView = 'summary' | 'available';
+export type MaterialStockView = 'summary' | 'available' | 'demand';
+
+export function isMaterialStockView(value: unknown): value is MaterialStockView {
+  return value === 'summary' || value === 'available' || value === 'demand';
+}
 
 export interface MaterialStockSelection {
   materialVariantId: string;

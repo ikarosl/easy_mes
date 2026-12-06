@@ -78,6 +78,7 @@ import {
   inventoryOrderPermissions,
   inventoryRouteNames,
   inventoryTabLabels,
+  isMaterialStockView,
   orderPermissions,
   type CorrectionLocation,
   type InventoryTab,
@@ -155,10 +156,11 @@ const stockLocation = computed((): StockLocation | undefined => {
     props.kind === 'material' ? inventoryId(query.value.materialVariantId) : undefined;
   const batchId = inventoryId(query.value.batchId);
   if (!materialVariantId && !batchId) return;
+  const materialView = query.value.materialView;
   return {
     materialVariantId,
     batchId,
-    materialView: query.value.materialView === 'available' ? 'available' : 'summary',
+    materialView: isMaterialStockView(materialView) ? materialView : 'summary',
     transactionId: inventoryId(query.value.transactionId),
     correctsTransactionId: inventoryId(query.value.correctsTransactionId),
   };

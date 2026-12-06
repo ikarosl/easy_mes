@@ -1413,6 +1413,14 @@ export interface InventoryBalanceDto {
   unit: string;
   availableQuantity: string;
   otherQuantity: string;
+  /** 该版本、基础物料及直属物料分类均已启用。 */
+  issuable: boolean;
+  /** 可供生产领用的账面数量。 */
+  issuableQuantity: string;
+  /** 各任务对此精确版本的有效未领取量合计。 */
+  outstandingQuantity: string;
+  /** 未完成需求减可领用账面量，最小为零。 */
+  shortageQuantity: string;
 }
 
 export interface InventoryBalancePageDto {
@@ -1420,6 +1428,25 @@ export interface InventoryBalancePageDto {
   pageSize: number;
   total: number;
   items: InventoryBalanceDto[];
+}
+
+export interface InventoryMaterialDemandDto {
+  /** @nullable */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  /** @nullable */
+  taskId: string | null;
+  /** @nullable */
+  taskNo: string | null;
+  outstandingQuantity: string;
+}
+
+export interface InventoryMaterialDemandPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryMaterialDemandDto[];
 }
 
 export type InventoryBatchDtoKind =
@@ -5999,6 +6026,21 @@ export type ListInventoryBalancesParams = {
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialVariantId?: string;
+};
+
+export type ListInventoryMaterialDemandsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * 选定工单时列该工单下的任务。省略时列工单汇总和独立任务。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId?: string;
 };
 
 export type ListInventoryBatchesParams = {

@@ -20,7 +20,7 @@
       v-loading="loading"
       :data="result?.items ?? []"
       row-key="materialVariantId"
-      :empty-text="error ? '库存汇总未加载' : '当前筛选下暂无物料库存'"
+      :empty-text="error ? '库存汇总未加载' : '当前筛选下暂无库存和未完成需求'"
     >
       <el-table-column
         label="完整物料编码"
@@ -70,6 +70,51 @@
       >
         <template #default="{ row }">{{ formatInventoryQuantity(row.otherQuantity) }}</template>
       </el-table-column>
+      <el-table-column
+        label="可领用账面量"
+        width="145"
+        align="right"
+      >
+        <template #default="{ row }">
+          {{ formatInventoryQuantity(row.issuableQuantity) }}
+          <div
+            v-if="!row.issuable"
+            class="issuance-state"
+          >
+            当前不可领用
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="未完成需求"
+        width="145"
+        align="right"
+      >
+        <template #default="{ row }">
+          <el-button
+            link
+            type="primary"
+            @click="$emit('open-material', row.materialVariantId, 'demand')"
+          >
+            {{ formatInventoryQuantity(row.outstandingQuantity) }}
+          </el-button>
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="库存缺口"
+        width="145"
+        align="right"
+      >
+        <template #default="{ row }">
+          <el-button
+            link
+            :type="row.shortageQuantity === '0' ? 'primary' : 'danger'"
+            @click="$emit('open-material', row.materialVariantId, 'demand')"
+          >
+            {{ formatInventoryQuantity(row.shortageQuantity) }}
+          </el-button>
+        </template>
+      </el-table-column>
     </el-table>
   </InventoryListPanel>
 </template>
@@ -108,3 +153,10 @@ function reset(): void {
   search();
 }
 </script>
+
+<style scoped>
+.issuance-state {
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+}
+</style>

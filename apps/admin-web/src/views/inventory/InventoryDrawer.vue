@@ -101,9 +101,13 @@
             label="可用库存"
             name="available"
           />
+          <el-tab-pane
+            label="未完成需求"
+            name="demand"
+          />
         </el-tabs>
         <el-descriptions
-          v-if="contentLocation.materialView === 'summary'"
+          v-if="contentLocation.materialView !== 'available'"
           :column="2"
           border
         >
@@ -116,10 +120,48 @@
               {{ formatInventoryQuantity(material.availableQuantity) }} {{ material.unit }}
             </el-button>
           </el-descriptions-item>
-          <el-descriptions-item label="其他库存"
-            >{{ formatInventoryQuantity(material.otherQuantity) }}
-            {{ material.unit }}</el-descriptions-item
+          <el-descriptions-item label="可领用账面量">
+            {{ formatInventoryQuantity(material.issuableQuantity) }} {{ material.unit }}
+            <span
+              v-if="!material.issuable"
+              class="issuance-state"
+              >（当前不可领用）</span
+            >
+          </el-descriptions-item>
+          <el-descriptions-item label="未完成需求">
+            <el-button
+              v-if="contentLocation.materialView === 'summary'"
+              link
+              type="primary"
+              @click="$emit('change-material-view', 'demand')"
+            >
+              {{ formatInventoryQuantity(material.outstandingQuantity) }} {{ material.unit }}
+            </el-button>
+            <template v-else>
+              {{ formatInventoryQuantity(material.outstandingQuantity) }} {{ material.unit }}
+            </template>
+          </el-descriptions-item>
+          <el-descriptions-item label="库存缺口">
+            <el-button
+              v-if="contentLocation.materialView === 'summary'"
+              link
+              :type="material.shortageQuantity === '0' ? 'primary' : 'danger'"
+              @click="$emit('change-material-view', 'demand')"
+            >
+              {{ formatInventoryQuantity(material.shortageQuantity) }} {{ material.unit }}
+            </el-button>
+            <strong
+              v-else
+              :class="{ 'shortage-value': material.shortageQuantity !== '0' }"
+              >{{ formatInventoryQuantity(material.shortageQuantity) }} {{ material.unit }}</strong
+            >
+          </el-descriptions-item>
+          <el-descriptions-item
+            v-if="contentLocation.materialView === 'summary'"
+            label="其他库存"
           >
+            {{ formatInventoryQuantity(material.otherQuantity) }} {{ material.unit }}
+          </el-descriptions-item>
         </el-descriptions>
         <InventoryBatchesPanel
           v-show="contentLocation.materialView === 'available'"
@@ -131,6 +173,17 @@
           "
           :revision="revision"
           @open-batch="$emit('open-batch', $event)"
+        />
+        <InventoryMaterialDemandPanel
+          v-show="contentLocation.materialView === 'demand'"
+          :key="material.materialVariantId"
+          :material-variant-id="material.materialVariantId"
+          :unit="material.unit"
+          :enabled="
+            visible && !contentLocation.batchId && contentLocation.materialView === 'demand'
+          "
+          :revision="revision"
+          @refresh="load"
         />
       </div>
     </div>
@@ -163,8 +216,14 @@ import { useLatestReadRequest } from '../../composables/requests/use-latest-read
 import { useAuthStore } from '../../stores/auth';
 import BatchPricingPanel from './BatchPricingPanel.vue';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
+import InventoryMaterialDemandPanel from './InventoryMaterialDemandPanel.vue';
 import InventoryTransactions from './InventoryTransactions.vue';
-import type { MaterialStockView, OrderLocation, StockLocation } from './inventory-navigation';
+import {
+  isMaterialStockView,
+  type MaterialStockView,
+  type OrderLocation,
+  type StockLocation,
+} from './inventory-navigation';
 import { batchStatusMeta, formatInventoryQuantity } from './inventory-presentation';
 import { inventoryReadError } from './use-inventory-list';
 
@@ -278,7 +337,7 @@ async function load(): Promise<void> {
 }
 
 function changeMaterialView(value: string | number): void {
-  if (value === 'summary' || value === 'available') emit('change-material-view', value);
+  if (isMaterialStockView(value)) emit('change-material-view', value);
 }
 
 async function close(): Promise<void> {
@@ -306,5 +365,11 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
 }
 .inventory-drawer-content :deep(.el-descriptions) {
   margin-bottom: 16px;
+}
+.issuance-state {
+  color: var(--el-text-color-secondary);
+}
+.shortage-value {
+  color: var(--el-color-danger);
 }
 </style>

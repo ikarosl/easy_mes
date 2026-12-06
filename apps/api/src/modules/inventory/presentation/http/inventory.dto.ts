@@ -70,6 +70,18 @@ export class InventoryOptionQueryDto extends IntersectionType(SearchDto, Invento
 export class InventoryBalanceQueryDto extends SearchDto {
   @ApiPropertyOptional(idField) @optional() @validId() materialVariantId?: string;
 }
+export class InventoryMaterialVariantParamDto {
+  @ApiProperty(idField) @validId() materialVariantId!: string;
+}
+export class InventoryMaterialDemandQueryDto extends InventoryPageQueryDto {
+  @ApiPropertyOptional({
+    ...idField,
+    description: '选定工单时列该工单下的任务。省略时列工单汇总和独立任务。',
+  })
+  @optional()
+  @validId()
+  workOrderId?: string;
+}
 export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
   @ApiPropertyOptional(idField) @optional() @validId() materialVariantId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() productId?: string;

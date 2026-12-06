@@ -1,10 +1,12 @@
 import type { InventorySourceType, InventoryTargetMode } from '@mes/contracts/inventory';
+import type { OutstandingMaterialDemand } from '../../production/public.js';
 import type {
   InventoryBalance,
   InventoryBatch,
   InventoryDirection,
   InventoryItemOption,
   InventoryKind,
+  InventoryMaterialDemandSearch,
   InventoryOrder,
   InventoryOrderDetail,
   InventoryPage,
@@ -73,6 +75,10 @@ export interface StockWriteResult {
 
 export abstract class InventoryRepository {
   abstract listBalances(query: StockSearch): Promise<InventoryPage<InventoryBalance>>;
+  abstract listMaterialDemands(
+    materialVariantId: string,
+    query: InventoryMaterialDemandSearch,
+  ): Promise<InventoryPage<OutstandingMaterialDemand>>;
   abstract listBatches(
     query: StockSearch & { kind: InventoryKind },
   ): Promise<InventoryPage<InventoryBatch>>;

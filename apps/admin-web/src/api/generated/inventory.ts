@@ -14,6 +14,7 @@ import type {
   InventoryBatchPageDto,
   InventoryCommandResultDto,
   InventoryItemOptionPageDto,
+  InventoryMaterialDemandPageDto,
   InventoryOrderDetailDto,
   InventoryOrderPageDto,
   InventoryTransactionPageDto,
@@ -22,6 +23,7 @@ import type {
   ListInventoryBatchOptionsParams,
   ListInventoryBatchesParams,
   ListInventoryItemOptionsParams,
+  ListInventoryMaterialDemandsParams,
   ListInventoryOrdersParams,
   ListInventoryTransactionsParams,
   ListPurchaseInboundSourcesParams,
@@ -45,6 +47,23 @@ export const listInventoryBalances = (
 ) => {
   return apiRequest<InventoryBalancePageDto>(
     { url: `/api/inventory/balances`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查询物料版本的未完成需求
+ */
+export const listInventoryMaterialDemands = (
+  materialVariantId: string,
+  params?: ListInventoryMaterialDemandsParams,
+  options?: SecondParameter<typeof apiRequest<InventoryMaterialDemandPageDto>>,
+) => {
+  return apiRequest<InventoryMaterialDemandPageDto>(
+    {
+      url: `/api/inventory/balances/${encodeURIComponent(String(materialVariantId))}/demands`,
+      method: 'GET',
+      params,
+    },
     options,
   );
 };
@@ -266,6 +285,9 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 export type ListInventoryBalancesResult = NonNullable<
   Awaited<ReturnType<typeof listInventoryBalances>>
+>;
+export type ListInventoryMaterialDemandsResult = NonNullable<
+  Awaited<ReturnType<typeof listInventoryMaterialDemands>>
 >;
 export type ListInventoryBatchesResult = NonNullable<
   Awaited<ReturnType<typeof listInventoryBatches>>
