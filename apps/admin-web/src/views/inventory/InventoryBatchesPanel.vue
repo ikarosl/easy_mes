@@ -1,0 +1,201 @@
+<template>
+  <InventoryListPanel
+    v-model:keyword="keyword"
+    label="库存批次"
+    :keyword-label="materialVariantId ? undefined : '库存批次'"
+    :placeholder="kind === 'material' ? '搜索批号、物料名称或完整编码' : '搜索批号、成品编码或名称'"
+    :loading="loading"
+    :error="error"
+    :page="page"
+    :page-size="pageSize"
+    :total="result?.total"
+    :compact="Boolean(materialVariantId)"
+    total-suffix="个批次"
+    @search="search"
+    @reset="reset"
+    @refresh="load"
+    @page-change="changePage"
+    @page-size-change="changePageSize"
+  >
+    <template #filters>
+      <el-form-item label="批次状态">
+        <el-select
+          v-model="status"
+          clearable
+          class="batch-status-filter"
+          placeholder="全部"
+        >
+          <el-option
+            v-for="item in inventoryBatchStatuses"
+            :key="item"
+            :label="inventoryBatchStatusLabels[item]"
+            :value="item"
+          />
+        </el-select>
+      </el-form-item>
+    </template>
+    <el-table
+      v-loading="loading"
+      :data="result?.items ?? []"
+      row-key="id"
+      :empty-text="
+        error ? '库存批次未加载' : materialVariantId ? '暂无可用库存批次' : '当前筛选下暂无库存批次'
+      "
+    >
+      <el-table-column
+        v-if="!materialVariantId"
+        :label="inventoryItemKindLabels[kind]"
+        min-width="205"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">
+          <div>{{ row.name }}</div>
+          <el-button
+            v-if="row.materialVariantId"
+            link
+            type="primary"
+            @click="$emit('open-material', row.materialVariantId, 'summary')"
+          >
+            {{ row.code }}
+          </el-button>
+          <div
+            v-else
+            class="secondary-cell"
+          >
+            {{ row.code }}
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="库存批号"
+        min-width="150"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">
+          <el-button
+            link
+            type="primary"
+            @click="$emit('open-batch', row.id)"
+            >{{ row.batchCode }}</el-button
+          >
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="批次状态"
+        width="105"
+      >
+        <template #default="{ row }">
+          <el-tag :type="batchStatusMeta(row.batchStatus).type">{{
+            batchStatusMeta(row.batchStatus).label
+          }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="可用库存"
+        min-width="110"
+        align="right"
+      >
+        <template #default="{ row }"
+          >{{ formatInventoryQuantity(row.availableQuantity) }} {{ row.unit }}</template
+        >
+      </el-table-column>
+      <el-table-column
+        v-if="!materialVariantId"
+        label="其他库存"
+        min-width="120"
+        align="right"
+      >
+        <template #default="{ row }"
+          >{{ formatInventoryQuantity(row.otherQuantity) }} {{ row.unit }}</template
+        >
+      </el-table-column>
+      <el-table-column
+        label="操作"
+        width="88"
+        align="center"
+      >
+        <template #default="{ row }">
+          <el-button
+            link
+            type="primary"
+            @click="$emit('open-batch', row.id)"
+            >查流水</el-button
+          >
+        </template>
+      </el-table-column>
+    </el-table>
+  </InventoryListPanel>
+</template>
+
+<script setup lang="ts">
+import {
+  inventoryBatchStatusLabels,
+  inventoryBatchStatuses,
+  inventoryItemKindLabels,
+  type InventoryBatchStatus,
+  type InventoryItemKind,
+} from '@mes/contracts/inventory';
+import { ref } from 'vue';
+import { listInventoryBatches } from '../../api/generated/inventory';
+import InventoryListPanel from './InventoryListPanel.vue';
+import type { MaterialStockView } from './inventory-navigation';
+import { batchStatusMeta, formatInventoryQuantity } from './inventory-presentation';
+import { useInventoryList } from './use-inventory-list';
+
+const props = withDefaults(
+  defineProps<{
+    kind: InventoryItemKind;
+    revision: number;
+    materialVariantId?: string;
+    enabled?: boolean;
+  }>(),
+  { enabled: true },
+);
+defineEmits<{
+  'open-material': [id: string, view: MaterialStockView];
+  'open-batch': [id: string];
+}>();
+const keyword = ref('');
+const status = ref<InventoryBatchStatus | ''>('');
+let filters: { keyword?: string; batchStatus?: InventoryBatchStatus } = {};
+
+const { result, loading, error, page, pageSize, load, changePage, changePageSize } =
+  useInventoryList({
+    revision: () => props.revision,
+    enabled: () => props.enabled,
+    async fetchPage(page, signal) {
+      const { data } = await listInventoryBatches(
+        {
+          ...page,
+          ...filters,
+          kind: props.kind,
+          materialVariantId: props.materialVariantId,
+          batchStatus: props.materialVariantId ? 'available' : filters.batchStatus,
+          positiveAvailableOnly: props.materialVariantId ? true : undefined,
+        },
+        { signal },
+      );
+      return data;
+    },
+  });
+
+function search(): void {
+  filters = { keyword: keyword.value.trim() || undefined, batchStatus: status.value || undefined };
+  changePage(1);
+}
+
+function reset(): void {
+  keyword.value = '';
+  status.value = '';
+  search();
+}
+</script>
+
+<style scoped>
+.batch-status-filter {
+  width: 132px;
+}
+.secondary-cell {
+  color: var(--el-text-color-secondary);
+}
+</style>

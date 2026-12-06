@@ -1,0 +1,236 @@
+import { withTransaction } from '@mes/database';
+import { beijingWallDateTimeToISOString } from '@mes/utils';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import type {
+  InventoryBalance,
+  InventoryBatch,
+  InventoryDirection,
+  InventoryItemOption,
+  InventoryKind,
+  InventoryLine,
+  InventoryOrder,
+  InventoryOrderDetail,
+  InventoryPage,
+  InventoryTransaction,
+  StockSearch,
+} from '../../application/stock-queries.js';
+
+function like(value: string) {
+  return '%' + value.replace(/[!%_]/g, '!$&') + '%';
+}
+
+function searchText(columns: string[], term: string | undefined, values: (string | number)[]) {
+  if (!term) return '';
+  values.push(...columns.map(() => like(term)));
+  return ' AND (' + columns.map((column) => column + " LIKE ? ESCAPE '!'").join(' OR ') + ')';
+}
+
+async function pageOf<T>(
+  db: PoolConnection,
+  sql: string,
+  values: (string | number)[],
+  order: string,
+  query: StockSearch,
+): Promise<InventoryPage<T>> {
+  const { page = 1, pageSize = 10 } = query;
+  const [[count]] = await db.query<RowDataPacket[]>(
+    `SELECT COUNT(*) AS total FROM (${sql}) matching_rows`,
+    values,
+  );
+  const total = Number(count.total);
+  if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
+  const [items] = await db.query<(RowDataPacket & T)[]>(
+    `${sql} ORDER BY ${order} LIMIT ? OFFSET ?`,
+    [...values, pageSize, (page - 1) * pageSize],
+  );
+  return { items, page, pageSize, total };
+}
+
+const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
+export function listBalances(query: StockSearch) {
+  const values: string[] = [];
+  let where = ' WHERE 1 = 1';
+  if (query.materialVariantId) {
+    where += ' AND v.id = ?';
+    values.push(query.materialVariantId);
+  }
+  where += searchText(
+    ['v.variant_code', 'm.material_code', 'm.material_name'],
+    query.keyword,
+    values,
+  );
+  const sql = `SELECT CAST(v.id AS CHAR) AS materialVariantId, v.variant_code AS code,
+    m.material_name AS name, m.unit,
+    CAST(COALESCE(SUM(CASE WHEN ${isAvailable} THEN q.current_quantity ELSE 0 END),0) AS CHAR) AS availableQuantity,
+    CAST(COALESCE(SUM(CASE WHEN ${isAvailable} THEN 0 ELSE q.current_quantity END),0) AS CHAR) AS otherQuantity
+    FROM material_variants v JOIN materials m ON m.id = v.material_id
+    ${query.materialVariantId ? 'LEFT JOIN' : 'JOIN'} inventory_material_variant_balance q ON q.material_variant_id = v.id
+    ${where} GROUP BY v.id, v.variant_code, m.material_name, m.unit
+    ${query.materialVariantId ? '' : 'HAVING SUM(q.current_quantity) > 0'}`;
+  return withTransaction((db) =>
+    pageOf<InventoryBalance>(db, sql, values, 'v.variant_code, v.id', query),
+  );
+}
+
+export function listBatches(query: StockSearch & { kind: InventoryKind }) {
+  const values: string[] = [];
+  let where =
+    query.kind === 'material'
+      ? ' WHERE b.material_variant_id IS NOT NULL'
+      : ' WHERE b.product_id IS NOT NULL';
+  for (const [column, value] of [
+    ['b.material_variant_id', query.materialVariantId],
+    ['b.product_id', query.productId],
+    ['b.id', query.batchId],
+    ['b.batch_status', query.batchStatus],
+  ]) {
+    if (value) {
+      where += ` AND ${column} = ?`;
+      values.push(value);
+    }
+  }
+  where += searchText(
+    ['b.batch_code', 'b.item_code_snapshot', 'm.material_name', 'p.product_name'],
+    query.keyword,
+    values,
+  );
+  const usable = "b.batch_status = 'available' AND q.stock_status = 'available'";
+  const availableQuantity = `COALESCE(SUM(CASE WHEN ${usable} THEN q.current_quantity ELSE 0 END),0)`;
+  const sql = `SELECT CAST(b.id AS CHAR) AS id, b.batch_code AS batchCode, '${query.kind}' AS kind,
+    CAST(b.material_variant_id AS CHAR) AS materialVariantId, CAST(b.product_id AS CHAR) AS productId,
+    b.item_code_snapshot AS code, COALESCE(m.material_name,p.product_name,b.item_code_snapshot) AS name,
+    b.unit_snapshot AS unit, b.batch_status AS batchStatus,
+    CAST(${availableQuantity} AS CHAR) AS availableQuantity,
+    CAST(COALESCE(SUM(CASE WHEN ${usable} THEN 0 ELSE q.current_quantity END),0) AS CHAR) AS otherQuantity
+    FROM item_batch b LEFT JOIN inventory_batch_balance q ON q.batch_id = b.id
+    LEFT JOIN material_variants v ON v.id = b.material_variant_id LEFT JOIN materials m ON m.id = v.material_id
+    LEFT JOIN products p ON p.id = b.product_id ${where} GROUP BY b.id,m.material_name,p.product_name
+    ${query.positiveAvailableOnly ? `HAVING ${availableQuantity} > 0` : ''}`;
+  return withTransaction((db) => pageOf<InventoryBatch>(db, sql, values, 'b.id DESC', query));
+}
+
+export function listItemOptions(query: StockSearch & { kind: InventoryKind }) {
+  const values: string[] = [];
+  const sql =
+    query.kind === 'material'
+      ? `SELECT CAST(v.id AS CHAR) AS id, v.variant_code AS code, m.material_name AS name, m.unit
+       FROM material_variants v JOIN materials m ON m.id = v.material_id JOIN item_categories c ON c.id = m.category_id
+       WHERE m.status = 1 AND v.status = 1 AND c.status = 1 AND c.item_kind = 'material'` +
+        searchText(['v.variant_code', 'm.material_code', 'm.material_name'], query.keyword, values)
+      : `SELECT CAST(p.id AS CHAR) AS id, p.item_code AS code, p.product_name AS name, p.unit FROM products p
+       JOIN item_categories c ON c.id = p.category_id WHERE p.status = 1 AND c.status = 1 AND c.item_kind = 'finished_product'` +
+        searchText(['p.item_code', 'p.product_name'], query.keyword, values);
+  return withTransaction((db) => pageOf<InventoryItemOption>(db, sql, values, 'code, id', query));
+}
+
+function orderSelect(direction: InventoryDirection) {
+  return `SELECT CAST(h.id AS CHAR) AS id, h.${direction}_no AS orderNo, h.item_kind AS kind,
+    '${direction}' AS direction, h.status,h.version,h.reason,h.remark,
+    h.created_at AS createdAt, CAST(h.created_by AS CHAR) AS createdBy, h.confirmed_at AS confirmedAt,
+    CAST(h.confirmed_by AS CHAR) AS confirmedBy, h.cancelled_at AS cancelledAt, CAST(h.cancelled_by AS CHAR) AS cancelledBy,
+    h.cancel_reason AS cancelReason, (SELECT COUNT(*) FROM ${direction}_detail n
+      WHERE n.${direction}_id = h.id AND n.is_removed = 0) AS lineCount
+    FROM ${direction}_order h`;
+}
+
+function orderDates(row: InventoryOrder): InventoryOrder {
+  return {
+    ...row,
+    lineCount: Number(row.lineCount),
+    createdAt: beijingWallDateTimeToISOString(row.createdAt),
+    confirmedAt: row.confirmedAt && beijingWallDateTimeToISOString(row.confirmedAt),
+    cancelledAt: row.cancelledAt && beijingWallDateTimeToISOString(row.cancelledAt),
+  };
+}
+
+export function listOrders(
+  direction: InventoryDirection,
+  query: StockSearch & { kind: InventoryKind },
+) {
+  const values: string[] = [query.kind];
+  let where = ' WHERE h.item_kind = ?';
+  if (query.status) {
+    where += ' AND h.status = ?';
+    values.push(query.status);
+  }
+  if (query.keyword) {
+    where += ` AND (h.${direction}_no LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM ${direction}_detail d
+      LEFT JOIN item_batch b ON b.id = d.batch_id WHERE d.${direction}_id = h.id AND d.is_removed = 0 AND
+      (d.item_code_snapshot LIKE ? ESCAPE '!' OR d.item_name_snapshot LIKE ? ESCAPE '!' OR b.batch_code LIKE ? ESCAPE '!')))`;
+    const term = like(query.keyword);
+    values.push(term, term, term, term);
+  }
+  return withTransaction(async (db) => {
+    const page = await pageOf<InventoryOrder>(
+      db,
+      orderSelect(direction) + where,
+      values,
+      'h.id DESC',
+      query,
+    );
+    return { ...page, items: page.items.map(orderDates) };
+  });
+}
+
+export function readOrder(
+  direction: InventoryDirection,
+  id: string,
+): Promise<InventoryOrderDetail> {
+  return withTransaction(async (db) => {
+    const [[header]] = await db.query<(RowDataPacket & InventoryOrder)[]>(
+      orderSelect(direction) + ' WHERE h.id = ?',
+      [id],
+    );
+    if (!header)
+      throw new BusinessRuleError('not-found', 'INVENTORY_ORDER_NOT_FOUND', '出入库单不存在');
+    const inbound = direction === 'inbound';
+    const [lines] = await db.query<(RowDataPacket & InventoryLine)[]>(
+      `SELECT CAST(d.id AS CHAR) AS id, d.line_no AS lineNo, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
+       CAST(d.product_id AS CHAR) AS productId, d.item_code_snapshot AS code, d.item_name_snapshot AS name, d.unit_snapshot AS unit,
+       CAST(d.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode, d.quantity,d.remark,
+       ${inbound ? 'd.target_mode' : "'existing'"} AS targetMode, ${inbound ? 'd.new_batch_key' : 'NULL'} AS newBatchKey,
+       CAST(t.id AS CHAR) AS transactionId, CAST(d.corrects_transaction_id AS CHAR) AS correctsTransactionId,
+       ${inbound ? 'CAST(d.purchase_order_line_id AS CHAR)' : 'NULL'} AS purchaseOrderLineId,
+       ${inbound ? 'CAST(d.procurement_receipt_line_id AS CHAR)' : 'NULL'} AS procurementReceiptLineId
+       FROM ${direction}_detail d LEFT JOIN item_batch b ON b.id = d.batch_id
+       LEFT JOIN inventory_transaction t ON t.detail_type = ? AND t.detail_id = d.id
+       WHERE d.${direction}_id = ? AND d.is_removed = 0 ORDER BY d.line_no`,
+      [direction + '_detail', id],
+    );
+    return { ...orderDates(header), lines };
+  });
+}
+
+export function listTransactions(query: StockSearch & { batchId: string }) {
+  const values = [query.batchId];
+  let sql = `SELECT CAST(t.id AS CHAR) AS id, CAST(t.batch_id AS CHAR) AS batchId,b.batch_code AS batchCode,
+    CAST(COALESCE(hi.id,ho.id) AS CHAR) AS orderId,COALESCE(hi.inbound_no,ho.outbound_no) AS orderNo,
+    CAST(t.detail_id AS CHAR) AS lineId,COALESCE(i.line_no,o.line_no) AS lineNo,
+    CASE WHEN t.detail_type = 'inbound_detail' THEN 'inbound' ELSE 'outbound' END AS direction,
+    t.quantity_change AS quantityChange,t.stock_status AS stockStatus,t.posted_at AS postedAt,
+    CAST(COALESCE(i.corrects_transaction_id,o.corrects_transaction_id) AS CHAR) AS correctsTransactionId
+    FROM inventory_transaction t JOIN item_batch b ON t.batch_id = b.id
+    LEFT JOIN inbound_detail i ON t.detail_type = 'inbound_detail' AND i.id = t.detail_id
+    LEFT JOIN inbound_order hi ON hi.id = i.inbound_id
+    LEFT JOIN outbound_detail o ON t.detail_type = 'outbound_detail' AND o.id = t.detail_id
+    LEFT JOIN outbound_order ho ON ho.id = o.outbound_id WHERE t.batch_id = ?`;
+  if (query.transactionId) {
+    sql += ' AND t.id = ?';
+    values.push(query.transactionId);
+  }
+  if (query.correctsTransactionId) {
+    sql += ' AND COALESCE(i.corrects_transaction_id,o.corrects_transaction_id) = ?';
+    values.push(query.correctsTransactionId);
+  }
+  return withTransaction(async (db) => {
+    const page = await pageOf<InventoryTransaction>(db, sql, values, 't.id DESC', query);
+    return {
+      ...page,
+      items: page.items.map((row) => ({
+        ...row,
+        postedAt: beijingWallDateTimeToISOString(row.postedAt),
+      })),
+    };
+  });
+}

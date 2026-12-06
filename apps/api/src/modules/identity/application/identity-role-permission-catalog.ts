@@ -4,6 +4,11 @@ import {
   receiptPermissions,
 } from '@mes/contracts/procurement';
 import { personnelPermissions } from '@mes/contracts/personnel';
+import {
+  inventoryPermissions,
+  otherInboundPermissions,
+  otherOutboundPermissions,
+} from '@mes/contracts/inventory';
 import { workbenchPermissions, trackingPermissions } from '@mes/contracts/production';
 import { attachmentPermissions } from '../../attachment/public-permissions.js';
 import { supplierPermissions } from '../../procurement/public.js';
@@ -24,6 +29,22 @@ import {
 import { identityPermissions } from '../domain/identity.js';
 
 export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatalogEntry[] = [
+  {
+    parentGroup: '仓储管理',
+    group: '库存查询',
+    name: '查看库存和批次流水',
+    code: inventoryPermissions.view,
+  },
+  ...[
+    { group: '其他入库', permissions: otherInboundPermissions },
+    { group: '其他出库', permissions: otherOutboundPermissions },
+  ].flatMap(({ group, permissions }) => [
+    { parentGroup: '仓储管理', group, name: '查看单据', code: permissions.view },
+    { parentGroup: '仓储管理', group, name: '新建草稿', code: permissions.create },
+    { parentGroup: '仓储管理', group, name: '编辑草稿', code: permissions.update },
+    { parentGroup: '仓储管理', group, name: '确认记账', code: permissions.confirm },
+    { parentGroup: '仓储管理', group, name: '取消草稿', code: permissions.cancel },
+  ]),
   {
     parentGroup: '采购管理',
     group: '采购单',

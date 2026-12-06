@@ -7,6 +7,7 @@ import { HealthCheckService } from './infrastructure/health/health-check.service
 import { AttachmentModule } from './modules/attachment/public.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { ProcurementModule } from './modules/procurement/procurement.module.js';
+import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { ReceiptModule } from './modules/procurement/receipts/receipt.module.js';
 import { PurchaseInspectionModule } from './modules/procurement/inspection/purchase-inspection.module.js';
 import { ProductModule } from './modules/product/product.module.js';
@@ -19,6 +20,7 @@ import { HealthController } from './presentation/http/health.controller.js';
     AttachmentModule,
     ProcurementModule,
     ReceiptModule,
+    InventoryModule,
     PurchaseInspectionModule,
     ProductModule,
     ProductionModule,

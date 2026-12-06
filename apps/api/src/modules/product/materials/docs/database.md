@@ -49,6 +49,10 @@
 
 应用锁定版本行后校验 `version`，并通过[附件模块](../../../attachment/README.md)核验每份规格书的绑定资格。规格书增减与 `material_variant/specification` 保留引用和成功审计一起提交。停用版本保留文件 ID 和引用。
 
+## 库存能读取哪些物料资料？
+
+[库存查询](../../../inventory/infrastructure/queries/stock-queries.ts)可按版本和基础物料 ID 读取完整编码、基础编码、名称和单位，用于汇总、选批及查批次。新批候选检查 material_variants.status、materials.status、materials.category_id 及 item_categories 的 id、item_kind、status，只列启用的版本、基础档案和直属物料分类。确认单据时由产品模块在原事务核对对象。
+
 ## 采购到货能读取哪些物料资料？
 
 [采购到货查询](../../../procurement/receipts/infrastructure/queries/mysql-purchase-receipts.ts)按 `material_variants.id`、`material_id` 和 `materials.id` 读取物料名称 `material_name`。筛选可登记的采购行时，可读取 `materials.category_id`、`materials.status` 和 `item_categories` 的 `id`、`item_kind`、`status`。这些查询只读。正式登记时由产品模块在事务内核验所选物料。

@@ -4,6 +4,9 @@ const businessNumberPrefix = {
   purchase_order: 'CG',
   purchase_receipt: 'DH',
   incoming_inspection_report: 'JLJYBG',
+  inbound_order: 'RK',
+  outbound_order: 'CK',
+  inventory_batch: 'KCPC',
   work_order: 'GD',
   production_batch: 'SC',
 } as const;

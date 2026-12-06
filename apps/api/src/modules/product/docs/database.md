@@ -25,6 +25,8 @@
 
 ## `products` 怎样记录成品？
 
+[库存查询](../../inventory/infrastructure/queries/stock-queries.ts)按成品 ID 读取当前名称、编码和单位。新建批次的候选可读 products.status、products.category_id 和 item_categories 的 id、item_kind、status，以核对成品及其直属分类。产品模块负责在单据事务中核对使用资格。
+
 每行是一条成品资料。同名成品各用自己的 ID、编码和分类。业务在创建引用时通过产品模块校验资格。工单如何保存引用及历史产品信息见[生产数据库](../../production/docs/database.md)。
 
 | 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |

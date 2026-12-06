@@ -1,0 +1,267 @@
+<template>
+  <RouteDialog
+    :model-value="active && Boolean(intent)"
+    :title="title"
+    width="min(1100px, calc(100% - 24px))"
+    :show-close="!submission.submitting.value"
+    :close-on-press-escape="!submission.submitting.value"
+    :before-close="() => void close()"
+    @opened="details?.locateLine()"
+  >
+    <div
+      v-loading="loading"
+      class="inventory-order-dialog"
+    >
+      <SubmissionNotice
+        :message="submission.failure.value"
+        :conflict="submission.conflict.value"
+        :unconfirmed="submission.unconfirmed.value"
+        :retryable="submission.retryable.value"
+        :busy="submission.submitting.value || loading"
+        :can-refresh="Boolean(order)"
+        allow-discard
+        @refresh="load(true)"
+        @retry="retry"
+        @discard="close"
+      />
+      <el-alert
+        v-if="readError"
+        type="error"
+        :title="readError"
+        :closable="false"
+      >
+        <el-button
+          link
+          type="primary"
+          @click="load(submission.conflict.value)"
+          >重试</el-button
+        >
+      </el-alert>
+      <template v-if="latestOrder">
+        <el-collapse>
+          <el-collapse-item
+            :title="`已读到最新单据 ${latestOrder.orderNo}，${orderStatusMeta(latestOrder.status).label}`"
+          >
+            <InventoryOrderDetails
+              :order="latestOrder"
+              :browse="false"
+            />
+          </el-collapse-item>
+        </el-collapse>
+        <el-button
+          class="adopt-order"
+          @click="adoptLatest"
+          >采用最新单据</el-button
+        >
+      </template>
+      <InlineHint v-if="correction">
+        原单 {{ correction.order.orderNo }} 第 {{ correction.line.lineNo }} 行，
+        {{ inventoryDirectionLabels[correction.order.direction] }}
+        {{ formatInventoryQuantity(correction.line.quantity) }} {{ correction.line.unit }}。
+      </InlineHint>
+      <template v-if="draft">
+        <InlineHint>草稿保存后可继续编辑。确认整单时才会更新库存。</InlineHint>
+        <InventoryDraftForm
+          v-model="draft"
+          :kind="kind"
+          :direction="direction"
+          :correction="intent?.mode === 'correction'"
+          :disabled="locked"
+          :show-errors="showErrors"
+        />
+      </template>
+      <template v-else-if="order">
+        <InlineHint
+          v-if="intent?.mode === 'confirm' && order.status === pendingOrderStatus[direction]"
+          tone="warning"
+        >
+          确认后，本单
+          {{ order.lineCount }} 条明细将一并入账。需要调整时，请从原单明细发起数量更正。
+        </InlineHint>
+        <InlineHint
+          v-else-if="intent?.mode === 'cancel' && order.status === pendingOrderStatus[direction]"
+          tone="warning"
+        >
+          取消后，本单会保留为已取消记录，库存余额保持原数。
+        </InlineHint>
+        <InlineHint
+          v-else-if="intent?.mode !== 'detail' && order.status !== pendingOrderStatus[direction]"
+          tone="warning"
+        >
+          单据状态已更新，请核对当前状态。
+        </InlineHint>
+        <InventoryOrderDetails
+          ref="details"
+          :order="order"
+          :line-id="lineId"
+          :browse="intent?.mode === 'detail'"
+          @open-batch="
+            (id, transactionId, correctsTransactionId) =>
+              $emit('open-batch', id, transactionId, correctsTransactionId)
+          "
+          @open-correction="(target, source) => $emit('open-correction', target, source)"
+        />
+        <el-form
+          v-if="intent?.mode === 'cancel' && order.status === pendingOrderStatus[direction]"
+          label-position="top"
+          class="cancel-form"
+          :disabled="locked"
+          @submit.prevent
+        >
+          <el-form-item
+            label="取消原因"
+            required
+            :error="showErrors && !cancelReason.trim() ? '请填写取消原因。' : undefined"
+          >
+            <el-input
+              v-model="cancelReason"
+              type="textarea"
+              :rows="2"
+              :maxlength="inventoryTextLimit"
+              show-word-limit
+            />
+          </el-form-item>
+        </el-form>
+      </template>
+    </div>
+    <template #footer>
+      <el-button
+        :disabled="submission.submitting.value"
+        @click="close"
+        >关闭</el-button
+      >
+      <template v-if="intent?.mode === 'detail' && order">
+        <el-button
+          v-for="action in inventoryOrderActions(direction, order.status, auth.hasPermission)"
+          :key="action"
+          :type="action === 'confirm' ? 'primary' : undefined"
+          @click="$emit('act', action, order.id)"
+          >{{ actionLabel(action) }}</el-button
+        >
+      </template>
+      <el-button
+        v-else-if="canSubmit || submission.submitting.value"
+        type="primary"
+        :loading="submission.submitting.value"
+        @click="save"
+      >
+        {{ primaryLabel }}
+      </el-button>
+    </template>
+  </RouteDialog>
+</template>
+
+<script setup lang="ts">
+import type { InventoryDirection, InventoryItemKind } from '@mes/contracts/inventory';
+import { computed, useTemplateRef } from 'vue';
+import InlineHint from '../../components/InlineHint.vue';
+import RouteDialog from '../../components/RouteDialog.vue';
+import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
+import { useAuthStore } from '../../stores/auth';
+import InventoryDraftForm from './InventoryDraftForm.vue';
+import InventoryOrderDetails from './InventoryOrderDetails.vue';
+import { inventoryTextLimit } from './inventory-draft';
+import type { CorrectionLocation } from './inventory-navigation';
+import {
+  correctionLabel,
+  formatInventoryQuantity,
+  inventoryDirectionLabels,
+  orderStatusMeta,
+  pendingOrderStatus,
+} from './inventory-presentation';
+import {
+  inventoryOrderActions,
+  useInventoryOrderDialog,
+  type InventoryOrderAction,
+  type InventoryOrderIntent,
+  type OrderCompletion,
+} from './use-inventory-order-dialog';
+
+const props = defineProps<{
+  intent?: InventoryOrderIntent;
+  kind: InventoryItemKind;
+  direction: InventoryDirection;
+  lineId?: string;
+}>();
+const emit = defineEmits<{
+  close: [];
+  done: [result: OrderCompletion];
+  act: [action: InventoryOrderAction, id: string];
+  'open-batch': [id: string, transactionId?: string, correctsTransactionId?: string];
+  'open-correction': [direction: InventoryDirection, source: CorrectionLocation];
+}>();
+const auth = useAuthStore();
+const directionLabel = inventoryDirectionLabels[props.direction];
+const details = useTemplateRef('details');
+const {
+  active,
+  loading,
+  readError,
+  order,
+  correction,
+  latestOrder,
+  draft,
+  cancelReason,
+  locked,
+  closeStatus,
+  showErrors,
+  canSubmit,
+  submission,
+  save,
+  retry,
+  close,
+  load,
+  adoptLatest,
+} = useInventoryOrderDialog({
+  intent: () => props.intent,
+  kind: props.kind,
+  direction: props.direction,
+  onClose: () => emit('close'),
+  onDone: (result) => emit('done', result),
+});
+const title = computed(() => {
+  const intent = props.intent;
+  const suffix = order.value ? ` · ${order.value.orderNo}` : '';
+  switch (intent?.mode) {
+    case 'create':
+      return `新建其他${directionLabel}单`;
+    case 'correction':
+      return `${correctionLabel(props.direction, intent.source.direction)}明细`;
+    case 'edit':
+      return `编辑${directionLabel}单${suffix}`;
+    case 'confirm':
+      return `确认${directionLabel}${suffix}`;
+    case 'cancel':
+      return `取消${directionLabel}单${suffix}`;
+    default:
+      return `${directionLabel}单详情${suffix}`;
+  }
+});
+const primaryLabel = computed(() => {
+  if (props.intent?.mode === 'confirm') return `确认${directionLabel}`;
+  if (props.intent?.mode === 'cancel') return '确认取消';
+  return '保存草稿';
+});
+
+function actionLabel(action: InventoryOrderAction): string {
+  if (action === 'confirm') return `确认${directionLabel}`;
+  return action === 'edit' ? '编辑' : '取消';
+}
+
+defineExpose({ closeStatus });
+</script>
+
+<style scoped>
+.inventory-order-dialog {
+  min-height: 54px;
+}
+.inventory-order-dialog > * + * {
+  margin-top: 12px;
+}
+.adopt-order {
+  margin: 12px 0;
+}
+.cancel-form {
+  margin-top: 16px;
+}
+</style>

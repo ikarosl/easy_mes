@@ -1,0 +1,171 @@
+import type {
+  InventoryDirection,
+  InventoryItemKind,
+  InventoryOrderStatus,
+  InventoryTargetMode,
+} from '@mes/contracts/inventory';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { BusinessRuleError } from '../../../common/business-rule-error.js';
+import { isDatabaseId } from '../../../common/persistence/database-id.js';
+
+export const stockTables = {
+  inbound: {
+    order: 'inbound_order',
+    number: 'inbound_no',
+    detail: 'inbound_detail',
+    parent: 'inbound_id',
+    pending: 'pending',
+  },
+  outbound: {
+    order: 'outbound_order',
+    number: 'outbound_no',
+    detail: 'outbound_detail',
+    parent: 'outbound_id',
+    pending: 'pending_picking',
+  },
+} as const;
+
+interface StockOrderRow extends RowDataPacket {
+  id: string;
+  orderNo: string;
+  kind: InventoryItemKind;
+  status: InventoryOrderStatus;
+  version: number;
+  reason: string;
+  remark: string | null;
+  createdBy: string;
+  createdAt: string;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+}
+
+export interface StockLineRow extends RowDataPacket {
+  id: string;
+  lineNo: number;
+  materialVariantId: string | null;
+  productId: string | null;
+  code: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  remark: string | null;
+  batchId: string | null;
+  targetMode: InventoryTargetMode | null;
+  newBatchKey: string | null;
+  isRemoved: number;
+  correctsTransactionId: string | null;
+}
+
+export interface StockOrderSnapshot {
+  order: StockOrderRow;
+  lines: StockLineRow[];
+}
+
+export function invalidStockDraft(message: string): never {
+  throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', message);
+}
+
+export function requireStockVersion(actual: number, expected: number): void {
+  if (actual !== expected) {
+    throw new BusinessRuleError(
+      'conflict',
+      'CONCURRENT_MODIFICATION',
+      '库存单据已变化，请刷新后核对再办理',
+    );
+  }
+}
+
+export function sortedStockIds(ids: Iterable<string>): string[] {
+  return [...new Set(ids)].sort(
+    (left, right) => left.length - right.length || left.localeCompare(right),
+  );
+}
+
+export async function lastStockInsertId(db: PoolConnection): Promise<string> {
+  const [[row]] = await db.query<(RowDataPacket & { id: string })[]>(
+    'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
+  );
+  if (!row || !isDatabaseId(row.id)) throw new Error('未取得新建的库存记录 ID');
+  return row.id;
+}
+
+export async function readStockOrder(
+  db: PoolConnection,
+  direction: InventoryDirection,
+  id: string,
+): Promise<StockOrderSnapshot> {
+  const order = await readStockHeader(db, direction, id, false);
+  const lines = await readStockLines(db, direction, id, false);
+  return { order, lines };
+}
+
+export async function lockStockDraft(
+  db: PoolConnection,
+  direction: InventoryDirection,
+  id: string,
+  version: number,
+): Promise<StockOrderSnapshot> {
+  if (!isDatabaseId(id)) invalidStockDraft('库存单据 ID 无效');
+  if (!Number.isInteger(version) || version < 1 || version > 4_294_967_295) {
+    invalidStockDraft('库存单据版本无效');
+  }
+  const order = await readStockHeader(db, direction, id, true);
+  requireStockVersion(order.version, version);
+  if (order.status !== stockTables[direction].pending) {
+    throw new BusinessRuleError(
+      'conflict',
+      'INVALID_STOCK_ORDER_STATE',
+      '只有待确认库存单据可以保存、确认或取消',
+    );
+  }
+  if (order.version === 4_294_967_295) {
+    throw new BusinessRuleError('conflict', 'STOCK_ORDER_VERSION_LIMIT', '库存单据版本已达上限');
+  }
+  return { order, lines: await readStockLines(db, direction, id, true) };
+}
+
+async function readStockHeader(
+  db: PoolConnection,
+  direction: InventoryDirection,
+  id: string,
+  lock: boolean,
+): Promise<StockOrderRow> {
+  const tables = stockTables[direction];
+  const [[order]] = await db.execute<StockOrderRow[]>(
+    `SELECT CAST(id AS CHAR) AS id, ${tables.number} AS orderNo, item_kind AS kind,
+       status, version, reason, remark, CAST(created_by AS CHAR) AS createdBy, created_at AS createdAt,
+       CAST(confirmed_by AS CHAR) AS confirmedBy, confirmed_at AS confirmedAt,
+       CAST(cancelled_by AS CHAR) AS cancelledBy, cancelled_at AS cancelledAt, cancel_reason AS cancelReason
+     FROM ${tables.order} WHERE id = CAST(? AS UNSIGNED) AND source_type = 'other'
+     ${lock ? 'FOR UPDATE' : ''}`,
+    [id],
+  );
+  if (!order) throw new BusinessRuleError('not-found', 'STOCK_ORDER_NOT_FOUND', '库存单据不存在');
+  return order;
+}
+
+async function readStockLines(
+  db: PoolConnection,
+  direction: InventoryDirection,
+  id: string,
+  lock: boolean,
+): Promise<StockLineRow[]> {
+  const tables = stockTables[direction];
+  const targetColumns =
+    direction === 'inbound'
+      ? 'target_mode AS targetMode, new_batch_key AS newBatchKey'
+      : "'existing' AS targetMode, NULL AS newBatchKey";
+  const [lines] = await db.execute<StockLineRow[]>(
+    `SELECT CAST(id AS CHAR) AS id, line_no AS lineNo, ${targetColumns}, CAST(batch_id AS CHAR) AS batchId,
+       CAST(material_variant_id AS CHAR) AS materialVariantId, CAST(product_id AS CHAR) AS productId,
+       quantity, item_code_snapshot AS code, item_name_snapshot AS name, unit_snapshot AS unit,
+       remark, is_removed AS isRemoved, CAST(corrects_transaction_id AS CHAR) AS correctsTransactionId
+     FROM ${tables.detail} WHERE ${tables.parent} = CAST(? AS UNSIGNED)
+     ORDER BY line_no ${lock ? 'FOR UPDATE' : ''}`,
+    [id],
+  );
+  return lines;
+}

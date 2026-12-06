@@ -26,3 +26,4 @@ export {
   seedDemoMaterial,
 } from './infrastructure/mysql-seed-demo-materials.js';
 export { purchaseMaterialNames, purchaseMaterialOptions, requirePurchaseMaterial } from './infrastructure/purchasable-materials.js';
+export { lockStockItems } from './infrastructure/mysql-stock-items.js';

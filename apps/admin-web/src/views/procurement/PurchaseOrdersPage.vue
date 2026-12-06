@@ -310,6 +310,7 @@
           <el-descriptions-item label="备注">{{ detail.remark ?? '—' }}</el-descriptions-item>
         </el-descriptions>
         <PurchaseOrderLines
+          in-dialog
           :order="detail"
           :focus-line-id="focusedLineId"
           :can-close="canClose && !editor?.reviewing"

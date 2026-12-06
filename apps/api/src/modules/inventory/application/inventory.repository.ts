@@ -1,0 +1,97 @@
+import type { InventoryTargetMode } from '@mes/contracts/inventory';
+import type {
+  InventoryBalance,
+  InventoryBatch,
+  InventoryDirection,
+  InventoryItemOption,
+  InventoryKind,
+  InventoryOrder,
+  InventoryOrderDetail,
+  InventoryPage,
+  InventoryTransaction,
+  StockSearch,
+} from './stock-queries.js';
+
+export interface StockDraftLineInput {
+  id?: string | null;
+  materialVariantId?: string | null;
+  productId?: string | null;
+  quantity: number;
+  batchId?: string | null;
+  targetMode?: InventoryTargetMode | null;
+  newBatchKey?: string | null;
+  remark?: string | null;
+  correctsTransactionId?: string | null;
+}
+
+export interface StockDraftInput {
+  reason: string;
+  remark?: string | null;
+  lines: StockDraftLineInput[];
+}
+
+export interface StockCreateInput extends StockDraftInput {
+  kind: InventoryKind;
+}
+
+export interface StockVersionInput {
+  version: number;
+}
+
+export type StockUpdateInput = StockDraftInput & StockVersionInput;
+
+export interface StockCancelInput extends StockVersionInput {
+  reason: string;
+}
+
+export interface StockWriteContext {
+  actorId: string;
+  requestId: string;
+  key: string;
+  permissions: readonly string[];
+}
+
+export interface StockWriteResult {
+  id: string;
+}
+
+export abstract class InventoryRepository {
+  abstract listBalances(query: StockSearch): Promise<InventoryPage<InventoryBalance>>;
+  abstract listBatches(
+    query: StockSearch & { kind: InventoryKind },
+  ): Promise<InventoryPage<InventoryBatch>>;
+  abstract listItemOptions(
+    query: StockSearch & { kind: InventoryKind },
+  ): Promise<InventoryPage<InventoryItemOption>>;
+  abstract listOrders(
+    direction: InventoryDirection,
+    query: StockSearch & { kind: InventoryKind },
+  ): Promise<InventoryPage<InventoryOrder>>;
+  abstract readOrder(direction: InventoryDirection, id: string): Promise<InventoryOrderDetail>;
+  abstract listTransactions(
+    query: StockSearch & { batchId: string },
+  ): Promise<InventoryPage<InventoryTransaction>>;
+  abstract createDraft(
+    direction: InventoryDirection,
+    input: StockCreateInput,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
+  abstract updateDraft(
+    direction: InventoryDirection,
+    id: string,
+    input: StockUpdateInput,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
+  abstract confirmOrder(
+    direction: InventoryDirection,
+    id: string,
+    input: StockVersionInput,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
+  abstract cancelOrder(
+    direction: InventoryDirection,
+    id: string,
+    input: StockCancelInput,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
+}

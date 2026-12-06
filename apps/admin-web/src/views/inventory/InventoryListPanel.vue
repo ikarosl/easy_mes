@@ -1,0 +1,126 @@
+<template>
+  <section
+    v-if="keywordLabel"
+    class="inventory-query"
+    :aria-label="keywordLabel"
+  >
+    <el-form
+      inline
+      @submit.prevent="$emit('search')"
+    >
+      <el-form-item :label="keywordLabel">
+        <el-input
+          v-model="keyword"
+          clearable
+          maxlength="100"
+          :placeholder="placeholder"
+        />
+      </el-form-item>
+      <slot name="filters" />
+      <el-form-item>
+        <el-button
+          type="primary"
+          native-type="submit"
+          :loading="loading"
+          >查询</el-button
+        >
+        <el-button @click="$emit('reset')">重置</el-button>
+      </el-form-item>
+    </el-form>
+  </section>
+  <section class="inventory-table-panel">
+    <TableToolbar>
+      <template
+        v-if="$slots.actions"
+        #actions
+        ><slot name="actions"
+      /></template>
+      <template #tools>
+        <el-tooltip
+          :content="`刷新${label}`"
+          placement="top"
+        >
+          <el-button
+            :icon="Refresh"
+            text
+            circle
+            :aria-label="`刷新${label}`"
+            :loading="loading"
+            @click="$emit('refresh')"
+          />
+        </el-tooltip>
+      </template>
+    </TableToolbar>
+    <InlineHint
+      v-if="error"
+      tone="danger"
+      >{{ error }}</InlineHint
+    >
+    <slot />
+    <PaginationFooter
+      :total="total"
+      :current-page="page"
+      :page-size="pageSize"
+      :disabled="loading"
+      :compact="compact"
+      :layout="compact ? 'prev, pager, next' : undefined"
+      :total-suffix="totalSuffix"
+      @page-change="$emit('page-change', $event)"
+      @update:page-size="$emit('page-size-change', $event)"
+    />
+  </section>
+</template>
+
+<script setup lang="ts">
+import { Refresh } from '@element-plus/icons-vue';
+import InlineHint from '../../components/InlineHint.vue';
+import PaginationFooter from '../../components/PaginationFooter.vue';
+import TableToolbar from '../../components/TableToolbar.vue';
+
+defineProps<{
+  label: string;
+  keywordLabel?: string;
+  placeholder?: string;
+  loading: boolean;
+  error: string;
+  page: number;
+  pageSize: number;
+  total?: number;
+  totalSuffix?: string;
+  compact?: boolean;
+}>();
+const keyword = defineModel<string>('keyword');
+defineEmits<{
+  search: [];
+  reset: [];
+  refresh: [];
+  'page-change': [number];
+  'page-size-change': [number];
+}>();
+</script>
+
+<style scoped>
+.inventory-query,
+.inventory-table-panel {
+  margin-bottom: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+}
+
+.inventory-query {
+  padding: 14px 16px 4px;
+}
+
+.inventory-query :deep(.el-form-item) {
+  margin-bottom: 10px;
+}
+
+.inventory-query :deep(.el-input) {
+  width: min(260px, 100%);
+}
+
+.inventory-table-panel :deep(.inline-hint) {
+  margin: 0 16px 8px;
+}
+</style>
