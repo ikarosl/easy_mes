@@ -60,6 +60,7 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 怎样初始化管理员、登录、管理用户和角色？ | [身份与权限](apps/api/src/modules/identity/README.md) |
 | 怎样登记来料检查、修订报告或重印历史版？ | [来料质检](apps/api/src/modules/quality/README.md) |
 | 怎样登记分批到货、免费补发或作废一次交接？ | [采购到货](apps/api/src/modules/procurement/receipts/README.md) |
+| 库存页面怎样查数量、查来源和办单，仓库分几步接入？ | [库存页面与迁移方案](apps/api/src/modules/inventory/README.md) |
 | 怎样维护供应商、下采购单、确认报价和免收费件数？ | [采购模块](apps/api/src/modules/procurement/README.md) |
 | 库存批次怎样取价，每只合格品分摊多少材料费？ | [材料单价核算方案](apps/api/src/modules/procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算) |
 | 怎样建成品档案、维护分类，哪些成品能开工单？ | [产品资料](apps/api/src/modules/product/README.md) |
