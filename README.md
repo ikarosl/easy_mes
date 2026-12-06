@@ -71,6 +71,7 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 本地怎样加载演示成品、物料、工单、路线和任务？ | [演示数据初始化](packages/database/README.md#怎样加载演示数据) |
 | 怎样建工单、关联任务或确认工单完工？ | [生产管理](apps/api/src/modules/production/README.md) |
 | 怎样独立建任务、选路线、下达和开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
+| 工单怎样选 BOM 版本供采购备料，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/README.md#一盘实物怎样报工) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |

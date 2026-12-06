@@ -50,3 +50,16 @@
 唯一索引 `uk_products_item_code` 按 `utf8mb4_0900_ai_ci` 比较成品编码。`idx_products_category` 用于按分类筛选成品。成品新增和编辑时，应用锁定并校验直属分类。工单选择成品时，产品模块在工单事务内加共享锁，并核对成品及其直属分类的资格。分类与办理人使用 ID 关联，由应用核对。
 
 规格书 ID 保存在成品行上，每个 ID 由[附件模块](../../attachment/README.md)检查绑定资格。成品记录、对应的 `product/specification` 保留引用和新增或编辑审计在同一事务内保存。启停成品时保留当前规格书关联。关联规则见[怎样关联规格书](../README.md#成品怎样关联规格书)。
+
+## 成品 BOM 怎样保存基础物料和单耗？
+
+这是阶段 3 前置工作的表设计。产品模块维护一份成品 BOM。`product_bom_line` 的一行表示一种基础物料。字段均必填，除主键自增外由写入命令提供。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `id` | BIGINT UNSIGNED | 自增主键 |
+| `product_id` | BIGINT UNSIGNED | 所属成品 |
+| `material_id` | BIGINT UNSIGNED | 基础物料，单位取建档后固定的基本单位 |
+| `quantity_per_unit` | INT UNSIGNED | 每生产一个成品所需的物料数量，正整数 |
+
+成品和基础物料组成唯一键，支持按成品读取整份清单，也防止同一行重复计入用量。整份保存时校验成品版本 `products.version`，一并递增该版本、保存明细和操作记录。工单保存自己采用的单耗与默认版本，见[生产表设计](../../production/docs/database.md#工单怎样保存默认的物料版本)。
