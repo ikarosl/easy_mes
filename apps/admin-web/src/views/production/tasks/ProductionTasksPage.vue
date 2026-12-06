@@ -170,7 +170,15 @@
           label="用料情况"
           min-width="126"
         >
-          <template #default="{ row }">{{ taskMaterialLabel(row.materialStatus) }}</template>
+          <template #default="{ row }">
+            <el-button
+              link
+              type="primary"
+              :aria-label="`查看 ${row.taskNo} 用料需求`"
+              @click="openMaterials(row)"
+              >{{ taskMaterialLabel(row.materialStatus) }}</el-button
+            >
+          </template>
         </el-table-column>
         <el-table-column
           label="计划交期"
@@ -265,7 +273,7 @@
 
     <TaskDetailDialog
       v-if="detailId"
-      :visible="pageActive && !mutation && !outputTask"
+      :visible="pageActive && !mutation && !outputTask && !materialTask"
       :task="selectedTask"
       :history="detailHistory"
       :loading="detailLoading"
@@ -279,6 +287,7 @@
       @edit="openEditor"
       @command="openCommand"
       @outputs="openOutput"
+      @materials="openMaterials"
       @open-work-order="openWorkOrder"
       @open-tracking="openTracking"
     />
@@ -308,6 +317,17 @@
       :task="outputTask"
       :scope="scope"
       @close="outputTask = undefined"
+    />
+    <TaskMaterialDemandsDialog
+      v-if="materialTask"
+      :key="materialTask.id"
+      ref="materialsDialog"
+      :visible="pageActive"
+      :task="materialTask"
+      :can-update="canUpdate"
+      :scope="scope"
+      @close="materialTask = undefined"
+      @changed="refreshAfterMaterialChange"
     />
   </div>
 </template>
@@ -348,6 +368,7 @@ import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskDetailDialog from './TaskDetailDialog.vue';
 import TaskFormDialog from './TaskFormDialog.vue';
 import TaskLifecycleDialog from './TaskLifecycleDialog.vue';
+import TaskMaterialDemandsDialog from './TaskMaterialDemandsDialog.vue';
 import TaskOutputDialog from './TaskOutputDialog.vue';
 import { publishTaskChange } from './task-changes';
 import {
@@ -407,10 +428,12 @@ const detailLoading = ref(false);
 const detailFailed = ref(false);
 const selectedTask = shallowRef<ProductionTask>();
 const outputTask = shallowRef<ProductionTaskItem>();
+const materialTask = shallowRef<ProductionTaskItem>();
 const detailReads = useLatestReadRequest(() => (detailLoading.value = false));
 const actionLoadingId = ref<string>();
 const actionReads = useLatestReadRequest(() => (actionLoadingId.value = undefined));
 let needsListRefresh = false;
+let needsMaterialDetailRefresh = false;
 
 type Mutation =
   | { type: 'form'; task?: ProductionTask }
@@ -419,7 +442,10 @@ const mutation = shallowRef<Mutation>();
 type MutationDialog = { submitting: boolean; dirty: boolean };
 const formDialog = useTemplateRef<MutationDialog>('formDialog');
 const commandDialog = useTemplateRef<MutationDialog>('commandDialog');
-const activeMutation = computed(() => formDialog.value ?? commandDialog.value);
+const materialsDialog = useTemplateRef<MutationDialog>('materialsDialog');
+const activeMutation = computed(
+  () => formDialog.value ?? commandDialog.value ?? materialsDialog.value,
+);
 const unregisterCloseGuard = useTabsStore().registerCloseGuard('production-tasks', () => {
   if (activeMutation.value?.submitting) return 'saving';
   return activeMutation.value?.dirty ? 'dirty' : 'clean';
@@ -443,7 +469,7 @@ function hasMoreActions(task: ProductionTaskItem): boolean {
 }
 
 function openDetail(id: string): void {
-  if (mutation.value || outputTask.value) return;
+  if (mutation.value || outputTask.value || materialTask.value) return;
   actionReads.invalidate();
   if (detailId.value !== id) selectedTask.value = undefined;
   detailId.value = id;
@@ -493,18 +519,43 @@ function openTracking(taskId: string): void {
 }
 
 function openOutput(task: ProductionTaskItem): void {
-  if (mutation.value || outputTask.value) return;
+  if (mutation.value || outputTask.value || materialTask.value) return;
   actionReads.invalidate();
   outputTask.value = task;
+}
+
+function openMaterials(task: ProductionTaskItem): void {
+  if (mutation.value || outputTask.value || materialTask.value || !scope.isCurrent()) return;
+  actionReads.invalidate();
+  materialTask.value = task;
+}
+
+function refreshAfterMaterialChange(): void {
+  refreshListAfterChange();
+  if (detailId.value !== materialTask.value?.id) return;
+  if (pageActive.value) refreshDetailAndHistory();
+  else needsMaterialDetailRefresh = true;
 }
 
 async function prepareMutation(
   row: ProductionTaskItem,
   create: (task: ProductionTask) => Mutation | undefined,
 ): Promise<void> {
-  if (mutation.value || outputTask.value || !scope.isCurrent() || !pageActive.value) return;
+  if (
+    mutation.value ||
+    outputTask.value ||
+    materialTask.value ||
+    !scope.isCurrent() ||
+    !pageActive.value
+  )
+    return;
   const read = actionReads.begin(
-    () => scope.isCurrent() && pageActive.value && !mutation.value && !outputTask.value,
+    () =>
+      scope.isCurrent() &&
+      pageActive.value &&
+      !mutation.value &&
+      !outputTask.value &&
+      !materialTask.value,
   );
   actionLoadingId.value = row.id;
   try {
@@ -569,7 +620,8 @@ function locateTask(): void {
     typeof id !== 'string' ||
     detailId.value === id ||
     mutation.value ||
-    outputTask.value
+    outputTask.value ||
+    materialTask.value
   )
     return;
   if (/^[1-9][0-9]{0,19}$/u.test(id)) openDetail(id);
@@ -588,9 +640,13 @@ watch(
   },
 );
 
-watch([() => route.name, () => route.query.taskId, pageActive, mutation, outputTask], locateTask, {
-  immediate: true,
-});
+watch(
+  [() => route.name, () => route.query.taskId, pageActive, mutation, outputTask, materialTask],
+  locateTask,
+  {
+    immediate: true,
+  },
+);
 onMounted(loadTasks);
 onActivated(() => {
   pageActive.value = true;
@@ -598,8 +654,12 @@ onActivated(() => {
     needsListRefresh = false;
     void loadTasks();
   }
-  if (detailId.value && !selectedTask.value && !detailFailed.value && !detailLoading.value)
+  if (needsMaterialDetailRefresh) {
+    needsMaterialDetailRefresh = false;
+    refreshDetailAndHistory();
+  } else if (detailId.value && !selectedTask.value && !detailFailed.value && !detailLoading.value) {
     void refreshDetail();
+  }
 });
 onDeactivated(() => (pageActive.value = false));
 onScopeDispose(() => {

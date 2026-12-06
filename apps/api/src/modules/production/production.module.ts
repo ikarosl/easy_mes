@@ -5,6 +5,13 @@ import { ProductModule } from '../product/public.js';
 import { WorkOrderRepository } from './application/ports/work-order.repository.js';
 import { WorkOrderService } from './application/work-order.service.js';
 import { MysqlWorkOrderRepository } from './infrastructure/mysql-work-order.repository.js';
+import { TaskMaterialDemandRepository } from './material-demand/application/task-material-demand.repository.js';
+import { TaskMaterialDemandService } from './material-demand/application/task-material-demand.service.js';
+import { MysqlTaskMaterialDemandRepository } from './material-demand/infrastructure/mysql-task-material-demand.repository.js';
+import {
+  RetainedWorkOrderMaterialController,
+  TaskMaterialDemandController,
+} from './material-demand/presentation/task-material-demand.controller.js';
 import { WorkOrderController } from './presentation/http/work-order.controller.js';
 import { ProductionHistoryModule } from './production-history.module.js';
 import { ProductionTaskModule } from './tasks/production-task.module.js';
@@ -21,12 +28,19 @@ import { WorkOrderBomController } from './work-order-bom/presentation/work-order
     ProductionTaskModule,
     TrackingModule,
   ],
-  controllers: [WorkOrderController, WorkOrderBomController],
+  controllers: [
+    WorkOrderController,
+    WorkOrderBomController,
+    TaskMaterialDemandController,
+    RetainedWorkOrderMaterialController,
+  ],
   providers: [
     WorkOrderService,
     WorkOrderBomService,
+    TaskMaterialDemandService,
     { provide: WorkOrderRepository, useClass: MysqlWorkOrderRepository },
     { provide: WorkOrderBomRepository, useClass: MysqlWorkOrderBomRepository },
+    { provide: TaskMaterialDemandRepository, useClass: MysqlTaskMaterialDemandRepository },
   ],
 })
 export class ProductionModule {}

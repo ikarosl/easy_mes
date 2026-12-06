@@ -179,9 +179,16 @@ export class ProductionTaskService {
         (task) => this.displayDetail(task),
       );
 
-    return idempotent
-      ? this.repository.executeOnce(context, 'update', { ...input, id }, update)
-      : update();
+    if (!idempotent) return update();
+    const materialDispositions = input.materialDispositions
+      ?.map(({ demandId, disposition, version }) => ({ demandId, disposition, version }))
+      .sort((a, b) => a.demandId.localeCompare(b.demandId));
+    return this.repository.executeOnce(
+      context,
+      'update',
+      { ...input, materialDispositions, id },
+      update,
+    );
   }
 
   private async prepareUpdate(
@@ -192,6 +199,7 @@ export class ProductionTaskService {
   ): Promise<TaskChange> {
     const {
       version: _version,
+      materialDispositions,
       productId = before.productId,
       workOrderId = before.workOrderId,
       ...planInput
@@ -240,9 +248,9 @@ export class ProductionTaskService {
       return { type: 'assign-work-order', workOrderId };
     }
     if (planChanges.length === 0 && productChanged && !workOrderChanged) {
-      return { type: 'correct-product', product };
+      return { type: 'correct-product', product, materialDispositions };
     }
-    return { type: 'update', plan, product, workOrderId };
+    return { type: 'update', plan, product, workOrderId, materialDispositions };
   }
 
   runAction(
@@ -474,6 +482,12 @@ function normalizeAction(action: TaskAction): TaskAction {
   if (!('reason' in action)) return action;
   const reason = action.reason.trim();
   if (!reason) throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写操作原因');
+  if (action.type === 'cancel' || action.type === 'finish') {
+    const reviewedDemands = (action.reviewedDemands ?? [])
+      .map(({ demandId, version }) => ({ demandId, version }))
+      .sort((a, b) => a.demandId.localeCompare(b.demandId));
+    return { ...action, reason, reviewedDemands };
+  }
   return { ...action, reason };
 }
 
@@ -496,7 +510,6 @@ function displayTask(
     startedByName: nameFor(task.startedBy),
     completedByName: nameFor(task.completedBy),
     cancelledByName: nameFor(task.cancelledBy),
-    materialStatus: 'unconfigured',
   };
 }
 

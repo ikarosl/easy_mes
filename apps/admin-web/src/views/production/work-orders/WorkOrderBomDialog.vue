@@ -146,6 +146,59 @@
       </el-table-column>
     </el-table>
 
+    <section
+      v-if="!editing && (retainedFailed || retained?.total)"
+      class="retained-section"
+      aria-label="留给本工单的备料"
+    >
+      <h3>留给本工单的备料</h3>
+      <el-alert
+        v-if="retainedFailed"
+        title="保留备料未加载，请刷新备料参考。"
+        class="bom-message"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <el-table
+        v-if="retained?.total"
+        v-loading="retainedLoading"
+        :data="retained.items"
+        row-key="id"
+        max-height="220"
+      >
+        <el-table-column
+          prop="taskNo"
+          label="原任务"
+          min-width="150"
+        />
+        <el-table-column
+          prop="variantCode"
+          label="精确版本"
+          min-width="160"
+        />
+        <el-table-column
+          label="保留数量"
+          min-width="120"
+          align="right"
+        >
+          <template #default="{ row }">{{
+            formatQuantity(row.retainedQuantity, row.unit)
+          }}</template>
+        </el-table-column>
+      </el-table>
+      <PaginationFooter
+        v-if="retained && retained.total > retainedPageSize"
+        :current-page="retainedPage"
+        :page-size="retainedPageSize"
+        :total="retained.total"
+        :disabled="retainedLoading"
+        :show-page-size="false"
+        compact
+        @page-change="changeRetainedPage"
+      />
+    </section>
+
     <template #footer>
       <el-button
         :disabled="submitting"
@@ -156,7 +209,7 @@
         v-if="!editing || readError || needsReload"
         :loading="loading"
         :disabled="submitting"
-        @click="reload"
+        @click="refreshDialog"
         >{{ editing ? '重新加载 BOM' : '刷新备料参考' }}</el-button
       >
       <el-button
@@ -173,8 +226,9 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import type {
+  RetainedWorkOrderMaterialPageDto,
   UpdateWorkOrderBomDto,
   WorkOrderBomDto,
   WorkOrderBomLineDto,
@@ -185,15 +239,19 @@ import type {
 import {
   getWorkOrderBom,
   listWorkOrderBomVariantOptions,
+  listWorkOrderRetainedMaterialDemands,
   updateWorkOrderBom,
 } from '../../../api/generated/work-orders';
 import { ApiRequestError, getRequestError } from '../../../api/http';
 import InlineHint from '../../../components/InlineHint.vue';
+import PaginationFooter from '../../../components/PaginationFooter.vue';
 import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import SubmissionNotice from '../../../components/requests/SubmissionNotice.vue';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { useBomDialog } from '../../../composables/use-bom-dialog';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
+import { lastTaskChange } from '../tasks/task-changes';
 import { formatQuantity } from './work-order-presentation';
 import { canShowRequestError } from './work-order-requests';
 
@@ -227,6 +285,13 @@ const dirty = computed(
 );
 const active = () => props.visible && props.current();
 const numberFormatter = new Intl.NumberFormat('zh-CN');
+const retained = shallowRef<RetainedWorkOrderMaterialPageDto>();
+const retainedPage = ref(1);
+const retainedPageSize = 10;
+const retainedLoading = ref(false);
+const retainedFailed = ref(false);
+const retainedStale = ref(true);
+const retainedReads = useLatestReadRequest(() => (retainedLoading.value = false));
 const {
   loading,
   loaded,
@@ -369,6 +434,55 @@ async function saveBom(): Promise<void> {
   };
   await save((options) => updateWorkOrderBom(props.order.id, payload, options));
 }
+
+async function loadRetained(): Promise<void> {
+  if (editing.value || !active() || !retainedReads.isActive()) return;
+  const read = retainedReads.begin(active);
+  retainedLoading.value = true;
+  retainedFailed.value = false;
+  retainedStale.value = true;
+  try {
+    const { data } = await listWorkOrderRetainedMaterialDemands(
+      props.order.id,
+      { page: retainedPage.value, pageSize: retainedPageSize },
+      { signal: read.signal, skipErrorHandling: true },
+    );
+    if (!read.isCurrent()) return;
+    if (!Array.isArray(data?.items) || !Number.isSafeInteger(data.total) || data.total < 0)
+      throw new ApiRequestError('保留备料未加载完整。');
+    retained.value = data;
+    retainedStale.value = false;
+  } catch {
+    if (read.isCurrent()) retainedFailed.value = true;
+  } finally {
+    if (read.isCurrent()) retainedLoading.value = false;
+  }
+}
+
+function changeRetainedPage(page: number): void {
+  retainedPage.value = page;
+  void loadRetained();
+}
+
+function refreshDialog(): void {
+  void reload();
+  if (!editing.value) void loadRetained();
+}
+
+watch(
+  () => props.visible,
+  (visible) => {
+    if (!visible) retainedReads.invalidate();
+    else if (retainedStale.value && !retainedFailed.value) void loadRetained();
+  },
+  { immediate: true },
+);
+watch(lastTaskChange, (change) => {
+  if (!change || change.previousWorkOrderId !== props.order.id || editing.value) return;
+  retainedStale.value = true;
+  retainedFailed.value = false;
+  if (active()) void loadRetained();
+});
 </script>
 
 <style scoped>
@@ -398,5 +512,12 @@ async function saveBom(): Promise<void> {
 }
 .bom-field :deep(.el-form-item__error) {
   position: static;
+}
+.retained-section {
+  margin-top: 16px;
+}
+.retained-section h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
 }
 </style>

@@ -3,6 +3,7 @@ import {
   type TaskAction,
   type TaskFinishMode,
   type TaskStatus,
+  type ReviewedTaskDemand,
   type WorkOrderProductSnapshot,
   type WorkOrderType,
 } from '@mes/contracts/production';
@@ -48,7 +49,17 @@ export type CreateTaskInput = Partial<TaskPlan> &
     productId?: string;
   };
 
-export type UpdateTaskInput = Partial<CreateTaskInput> & { version: number };
+export interface DemandDisposition extends ReviewedTaskDemand {
+  disposition: 'withdraw' | 'retain';
+}
+
+export const taskMaterialStatuses = ['unconfigured', 'requested', 'closed'] as const;
+export type TaskMaterialStatus = (typeof taskMaterialStatuses)[number];
+
+export type UpdateTaskInput = Partial<CreateTaskInput> & {
+  version: number;
+  materialDispositions?: DemandDisposition[];
+};
 
 export interface TaskRecord extends TaskDraft {
   id: string;

@@ -60,6 +60,7 @@ import { taskErrorCodes } from '../../domain/production-task.js';
 import {
   CreateProductionTaskDto,
   FinishProductionTaskDto,
+  CloseTaskWithMaterialsDto,
   ProductionTaskDetailDto,
   ProductionTaskListQueryDto,
   ProductionTaskPageDto,
@@ -269,14 +270,14 @@ export class ProductionTaskController {
   @ApiProductionTaskAction()
   finish(
     @Param() { id }: WorkOrderIdParamDto,
-    @Body() { version, mode, reason }: FinishProductionTaskDto,
+    @Body() { version, mode, reason, reviewedDemands }: FinishProductionTaskDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
   ): Promise<ProductionTaskDetailDto> {
     return this.tasks.runAction(
       id,
       version,
-      { type: 'finish', mode, reason },
+      { type: 'finish', mode, reason, reviewedDemands },
       taskCommandContext(actorId, request),
     );
   }
@@ -287,14 +288,14 @@ export class ProductionTaskController {
   @ApiProductionTaskAction()
   cancel(
     @Param() { id }: WorkOrderIdParamDto,
-    @Body() { version, reason }: WorkOrderReasonDto,
+    @Body() { version, reason, reviewedDemands }: CloseTaskWithMaterialsDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
   ): Promise<ProductionTaskDetailDto> {
     return this.tasks.runAction(
       id,
       version,
-      { type: 'cancel', reason },
+      { type: 'cancel', reason, reviewedDemands },
       taskCommandContext(actorId, request),
     );
   }

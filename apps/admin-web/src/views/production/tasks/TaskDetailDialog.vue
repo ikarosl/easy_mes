@@ -97,9 +97,15 @@
         <el-descriptions-item label="工艺路线">{{
           task.routeCode || (task.routeId ? '已选路线' : '无路线')
         }}</el-descriptions-item>
-        <el-descriptions-item label="用料情况">{{
-          taskMaterialLabel(task.materialStatus)
-        }}</el-descriptions-item>
+        <el-descriptions-item label="用料情况">
+          <el-button
+            link
+            type="primary"
+            aria-label="查看任务用料需求"
+            @click="$emit('materials', task)"
+            >{{ taskMaterialLabel(task.materialStatus) }}</el-button
+          >
+        </el-descriptions-item>
         <el-descriptions-item
           label="备注"
           :span="2"
@@ -299,6 +305,7 @@ const emit = defineEmits<{
   edit: [task: ProductionTask];
   command: [task: ProductionTask, command: TaskCommand];
   outputs: [task: ProductionTask];
+  materials: [task: ProductionTask];
   'open-work-order': [id: string];
   'open-tracking': [id: string];
 }>();

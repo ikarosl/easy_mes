@@ -47,6 +47,8 @@ corepack pnpm db:migrate
 
 `0023_product_and_work_order_bom` 新建[成品 BOM 行](../../apps/api/src/modules/product/docs/database.md#成品-bom-怎样保存基础物料和单耗)和[工单选版行](../../apps/api/src/modules/production/docs/database.md#工单怎样保存默认的物料版本)。降级会删除这两张表及其清单。
 
+`0024_task_material_demands` 新建[任务提料记录和精确版本需求行](../../apps/api/src/modules/production/docs/database.md#从哪里查一次初始确认或人工追加)。降级会删除这些需求及其关闭记录。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

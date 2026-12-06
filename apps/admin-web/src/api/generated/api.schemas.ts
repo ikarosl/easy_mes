@@ -3978,6 +3978,311 @@ export interface WorkOrderBomUpdateResultDto {
   workOrderId: string;
 }
 
+export type MaterialRequestKind = (typeof MaterialRequestKind)[keyof typeof MaterialRequestKind];
+
+export const MaterialRequestKind = {
+  initial: 'initial',
+  manual_addition: 'manual_addition',
+} as const;
+
+export type MaterialDemandStatus = (typeof MaterialDemandStatus)[keyof typeof MaterialDemandStatus];
+
+export const MaterialDemandStatus = {
+  open: 'open',
+  fulfilled: 'fulfilled',
+  closed: 'closed',
+} as const;
+
+export interface TaskMaterialDemandLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  requestId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  requestKind: MaterialRequestKind;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   * @nullable
+   */
+  plannedQuantity: number | null;
+  /** @nullable */
+  reason: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   * @nullable
+   */
+  quantityPerUnit: number | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  requestedQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  issuedQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  outstandingQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  closedQuantity: number;
+  status: MaterialDemandStatus;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  retainedForWorkOrderId: string | null;
+}
+
+export interface TaskMaterialDemandPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TaskMaterialDemandLineDto[];
+}
+
+export type TaskMaterialSource = (typeof TaskMaterialSource)[keyof typeof TaskMaterialSource];
+
+export const TaskMaterialSource = {
+  work_order: 'work_order',
+  product: 'product',
+  none: 'none',
+} as const;
+
+export interface TaskMaterialBasisLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerUnit: number;
+  /** @pattern ^[1-9][0-9]*$ */
+  requiredQuantity: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  defaultVariantId: string | null;
+  /** @nullable */
+  defaultVariantCode: string | null;
+  defaultVariantSelectable: boolean;
+}
+
+export interface TaskMaterialPreviewDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  status: ProductionTaskStatus;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  initialConfirmed: boolean;
+  source: TaskMaterialSource;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @nullable
+   */
+  sourceVersion: number | null;
+  lines: TaskMaterialBasisLineDto[];
+}
+
+export interface TaskMaterialVariantOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  selectable: boolean;
+}
+
+export interface TaskMaterialVariantOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TaskMaterialVariantOptionDto[];
+}
+
+export interface TaskMaterialEntryDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+export type ConfirmTaskInitialMaterialsDtoSource =
+  (typeof ConfirmTaskInitialMaterialsDtoSource)[keyof typeof ConfirmTaskInitialMaterialsDtoSource];
+
+export const ConfirmTaskInitialMaterialsDtoSource = {
+  work_order: 'work_order',
+  product: 'product',
+} as const;
+
+export interface ConfirmTaskInitialMaterialsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  source: ConfirmTaskInitialMaterialsDtoSource;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  sourceVersion: number;
+  /** @minItems 1 */
+  lines: TaskMaterialEntryDto[];
+}
+
+export interface TaskMaterialRequestResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  requestId: string;
+}
+
+export interface AddTaskMaterialDemandsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+  /** @minItems 1 */
+  lines: TaskMaterialEntryDto[];
+}
+
+export interface CloseTaskMaterialDemandDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+}
+
+export interface TaskMaterialCloseResultDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+}
+
+export interface RetainedWorkOrderMaterialDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  retainedQuantity: number;
+}
+
+export interface RetainedWorkOrderMaterialPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: RetainedWorkOrderMaterialDto[];
+}
+
 export type ProductionTaskType = (typeof ProductionTaskType)[keyof typeof ProductionTaskType];
 
 export const ProductionTaskType = {
@@ -4013,6 +4318,8 @@ export type ProductionTaskItemDtoMaterialStatus =
 
 export const ProductionTaskItemDtoMaterialStatus = {
   unconfigured: 'unconfigured',
+  requested: 'requested',
+  closed: 'closed',
 } as const;
 
 export interface ProductionTaskItemDto {
@@ -4239,6 +4546,8 @@ export type ProductionTaskDetailDtoMaterialStatus =
 
 export const ProductionTaskDetailDtoMaterialStatus = {
   unconfigured: 'unconfigured',
+  requested: 'requested',
+  closed: 'closed',
 } as const;
 
 /**
@@ -4399,6 +4708,25 @@ export interface CreateProductionTaskDto {
   remark?: string | null;
 }
 
+export type TaskMaterialDispositionDtoDisposition =
+  (typeof TaskMaterialDispositionDtoDisposition)[keyof typeof TaskMaterialDispositionDtoDisposition];
+
+export const TaskMaterialDispositionDtoDisposition = {
+  withdraw: 'withdraw',
+  retain: 'retain',
+} as const;
+
+export interface TaskMaterialDispositionDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  disposition: TaskMaterialDispositionDtoDisposition;
+}
+
 export interface UpdateProductionTaskDto {
   /**
    * 省略时保留原工单。传空值解除关联。
@@ -4439,6 +4767,8 @@ export interface UpdateProductionTaskDto {
    * @maximum 4294967295
    */
   version: number;
+  /** 更正成品时，逐行撤回未领需求或保留给原工单备料。 */
+  materialDispositions?: TaskMaterialDispositionDto[];
 }
 
 export interface ProductionTaskSopOverrideDto {
@@ -4458,6 +4788,16 @@ export interface ReleaseProductionTaskDto {
   stepOverrides?: ProductionTaskSopOverrideDto[];
 }
 
+export interface ReviewedTaskDemandDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+}
+
 export interface FinishProductionTaskDto {
   /**
    * @minimum 1
@@ -4469,7 +4809,24 @@ export interface FinishProductionTaskDto {
    * @maxLength 5000
    */
   reason: string;
+  /** 办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。 */
+  reviewedDemands?: ReviewedTaskDemandDto[];
   mode: ProductionTaskFinishMode;
+}
+
+export interface CloseTaskWithMaterialsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+  /** 办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。 */
+  reviewedDemands?: ReviewedTaskDemandDto[];
 }
 
 export type TrackingCardStatus = (typeof TrackingCardStatus)[keyof typeof TrackingCardStatus];
@@ -6185,6 +6542,49 @@ export type ListWorkOrderBomVariantOptionsParams = {
   materialId: string;
   /** @maxLength 100 */
   keyword?: string;
+};
+
+export type ListTaskMaterialDemandsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListTaskMaterialVariantOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId?: string;
+};
+
+export type ListWorkOrderRetainedMaterialDemandsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };
 
 export type ListProductionTasksParams = {

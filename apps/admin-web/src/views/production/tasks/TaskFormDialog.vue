@@ -7,7 +7,7 @@
     :failure="failure"
     :retryable="retryable"
     :dirty="dirty"
-    :disabled="locked || Boolean(workOrderTypeError)"
+    :disabled="locked || Boolean(workOrderTypeError) || (correctingTask && !materials.loaded.value)"
     @close="$emit('close')"
     @confirm="save"
     @retry="retrySave"
@@ -85,6 +85,62 @@
           @select="selectProduct"
         />
       </el-form-item>
+      <section
+        v-if="correctingTask"
+        class="material-dispositions"
+        aria-label="更正成品时处理剩余用料"
+      >
+        <div class="material-dispositions-heading">
+          <h3>更正成品时处理剩余用料</h3>
+          <el-button
+            link
+            type="primary"
+            :disabled="locked"
+            :loading="materials.loading.value"
+            @click="materials.reload"
+            >刷新用料</el-button
+          >
+        </div>
+        <InlineHint
+          v-if="materials.rows.value.length"
+          tone="warning"
+        >
+          请逐行确认当前成品的剩余需求。{{
+            correctingTask.workOrderId
+              ? `留给原工单 ${correctingTask.workOrderNo ?? ''} 的物料会显示在该工单的备料参考中。`
+              : '本任务为独立任务，可以撤回剩余需求。'
+          }}
+        </InlineHint>
+        <TaskOpenMaterialTable
+          :rows="materials.rows.value"
+          :loading="materials.loading.value"
+          :empty-text="
+            materials.failed.value ? '剩余用料未加载，请刷新用料' : '当前没有待处理的剩余需求'
+          "
+        >
+          <template #action="{ row }">
+            <el-radio-group
+              :model-value="dispositionFor(row)"
+              :aria-label="`${row.variantCode} 处理方式`"
+              @change="chooseDisposition(row, $event)"
+            >
+              <el-radio value="withdraw">撤回</el-radio>
+              <el-radio
+                v-if="correctingTask.workOrderId"
+                value="retain"
+                >保留给原工单备料</el-radio
+              >
+            </el-radio-group>
+          </template>
+        </TaskOpenMaterialTable>
+        <p
+          v-if="materialDecisionError"
+          class="material-decision-error"
+          role="alert"
+        >
+          {{ materialDecisionError }}
+        </p>
+      </section>
       <section
         :class="{ 'allocation-summary': allocation }"
         :aria-label="allocation ? '任务分配' : undefined"
@@ -259,6 +315,8 @@ import {
 import { ElMessage } from 'element-plus';
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type {
+  TaskMaterialDemandLineDto,
+  TaskMaterialDispositionDto,
   UpdateProductionTaskDto,
   WorkOrderProductOptionDto,
 } from '../../../api/generated/api.schemas';
@@ -276,6 +334,8 @@ import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskCandidatePicker from './TaskCandidatePicker.vue';
 import TaskMutationDialog from './TaskMutationDialog.vue';
+import TaskOpenMaterialTable from './TaskOpenMaterialTable.vue';
+import { taskMaterialDecisionRequired, useTaskOpenDemands } from './task-material-demand';
 import {
   canEditTaskPlan,
   canOpenTaskEditor,
@@ -327,6 +387,17 @@ function initialFields(task?: ProductionTask) {
 const fields = reactive(initialFields(props.task));
 type TaskField = keyof typeof fields;
 const errors = reactive<Partial<Record<TaskField, string>>>({});
+const correctingTask = computed(() => {
+  const task = baseTask.value;
+  return task && fields.productId && task.productId !== fields.productId ? task : undefined;
+});
+const materials = useTaskOpenDemands(
+  props.scope,
+  () => props.visible,
+  () => correctingTask.value,
+);
+const decisions = reactive<Record<string, TaskMaterialDispositionDto>>({});
+const materialDecisionError = ref('');
 const changedFields = computed(() => {
   const original = initialFields(baseTask.value);
   return (Object.keys(original) as TaskField[]).filter(
@@ -448,6 +519,22 @@ function clearDateErrors(): void {
   delete errors.planEndDate;
 }
 
+function dispositionFor(
+  row: TaskMaterialDemandLineDto,
+): TaskMaterialDispositionDto['disposition'] | undefined {
+  const choice = decisions[row.id];
+  if (choice?.version !== row.version) return;
+  return choice.disposition === 'retain' && !correctingTask.value?.workOrderId
+    ? undefined
+    : choice.disposition;
+}
+
+function chooseDisposition(row: TaskMaterialDemandLineDto, disposition: unknown): void {
+  if (disposition !== 'withdraw' && disposition !== 'retain') return;
+  decisions[row.id] = { demandId: row.id, version: row.version, disposition };
+  materialDecisionError.value = '';
+}
+
 async function save(): Promise<void> {
   if (locked.value || !props.visible || workOrderTypeError.value) return;
   clearErrors();
@@ -492,9 +579,22 @@ async function save(): Promise<void> {
     return;
   }
 
+  const materialDispositions: TaskMaterialDispositionDto[] = [];
+  if (correctingTask.value) {
+    if (!materials.loaded.value) return;
+    for (const row of materials.rows.value) {
+      const disposition = dispositionFor(row);
+      if (!disposition) {
+        materialDecisionError.value = '请为每一行剩余需求选择处理方式。';
+        return;
+      }
+      materialDispositions.push({ demandId: row.id, version: row.version, disposition });
+    }
+  }
   const changes: Omit<UpdateProductionTaskDto, 'version'> = {
     workOrderId: changedValue(task.workOrderId, workOrderId),
     productId: changedValue(task.productId, productId),
+    materialDispositions: correctingTask.value ? materialDispositions : undefined,
     ...(canEditPlan.value && {
       ownerId: ownerId === null ? undefined : changedValue(task.ownerId, ownerId),
       plannedQuantity:
@@ -514,6 +614,7 @@ async function save(): Promise<void> {
   }
   const body = { ...changes, version: task.version };
   const saved = await submit((options) => updateProductionTask(task.id, body, options), task.id);
+  if (!saved && failure.value?.code === taskMaterialDecisionRequired) void materials.reload();
   applySaved(saved);
 }
 
@@ -534,6 +635,7 @@ async function retrySave(): Promise<void> {
 
 function clearErrors(): void {
   for (const field of Object.keys(errors) as TaskField[]) delete errors[field];
+  materialDecisionError.value = '';
 }
 
 async function refreshTask(): Promise<void> {
@@ -707,6 +809,23 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
 }
 .allocation-preview {
   margin-top: 12px;
+}
+.material-dispositions {
+  margin-bottom: 16px;
+}
+.material-dispositions-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.material-dispositions-heading h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.material-decision-error {
+  margin: 8px 0 0;
+  color: var(--el-color-danger);
 }
 @container (max-width: 570px) {
   .task-schedule {

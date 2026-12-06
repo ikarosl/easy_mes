@@ -8,7 +8,11 @@
     :retryable="retryable"
     :dirty="dirty"
     :danger="mode === 'cancel' || (mode === 'finish' && finishMode === 'early')"
-    :disabled="locked || Boolean(blockedReason)"
+    :disabled="
+      locked ||
+      Boolean(blockedReason) ||
+      (closesMaterials && (!materials.loaded.value || needsMaterialReview))
+    "
     @close="$emit('close')"
     @confirm="save"
     @retry="retrySave"
@@ -67,6 +71,31 @@
       class="instruction"
       >{{ instruction }}</InlineHint
     >
+
+    <section
+      v-if="closesMaterials && !blockedReason"
+      class="instruction"
+      aria-label="本次将关闭的剩余需求"
+    >
+      <div class="material-close-heading">
+        <h3>本次将关闭的剩余需求</h3>
+        <el-button
+          link
+          type="primary"
+          :disabled="submitting"
+          :loading="materials.loading.value"
+          @click="refreshMaterials"
+          >刷新用料</el-button
+        >
+      </div>
+      <TaskOpenMaterialTable
+        :rows="materials.rows.value"
+        :loading="materials.loading.value"
+        :empty-text="
+          materials.failed.value ? '未能核对剩余需求，请刷新用料' : '没有待关闭的剩余需求'
+        "
+      />
+    </section>
 
     <el-form
       v-if="needsReason"
@@ -128,6 +157,7 @@ import {
 } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef } from 'vue';
+import type { CloseTaskWithMaterialsDto } from '../../../api/generated/api.schemas';
 import {
   cancelProductionTask,
   finishProductionTask,
@@ -140,6 +170,8 @@ import { useLatestReadRequest } from '../../../composables/requests/use-latest-r
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskMutationDialog from './TaskMutationDialog.vue';
+import TaskOpenMaterialTable from './TaskOpenMaterialTable.vue';
+import { taskMaterialDecisionRequired, useTaskOpenDemands } from './task-material-demand';
 import {
   canChangeTaskWorkOrder,
   taskCommands,
@@ -171,6 +203,13 @@ const { submitting, failure, retryable, submit, retry, clearFailure } = useTaskS
   props.scope,
 );
 const action = computed(() => taskCommands[props.mode]);
+const closesMaterials = computed(() => props.mode === 'cancel' || props.mode === 'finish');
+const materials = useTaskOpenDemands(
+  props.scope,
+  () => props.visible,
+  () => (closesMaterials.value ? currentTask.value : undefined),
+);
+const needsMaterialReview = computed(() => failure.value?.code === taskMaterialDecisionRequired);
 const locked = computed(
   () =>
     submitting.value ||
@@ -245,7 +284,12 @@ const instruction = computed(() => {
 });
 
 async function save(): Promise<void> {
-  if (locked.value || blockedReason.value) return;
+  if (
+    locked.value ||
+    blockedReason.value ||
+    (closesMaterials.value && (!materials.loaded.value || needsMaterialReview.value))
+  )
+    return;
   const text = reason.value.trim();
   if (needsReason.value && !text) {
     reasonError.value = `请填写${reasonLabel.value}。`;
@@ -257,6 +301,13 @@ async function save(): Promise<void> {
   }
   const { id, version } = currentTask.value;
   const payload = { version, reason: text };
+  const closing: CloseTaskWithMaterialsDto = {
+    ...payload,
+    reviewedDemands: materials.rows.value.map(({ id: demandId, version }) => ({
+      demandId,
+      version,
+    })),
+  };
   const mode = finishMode.value;
   const command = props.mode;
   const saved = await submit((options) => {
@@ -266,9 +317,9 @@ async function save(): Promise<void> {
       case 'start':
         return startProductionTask(id, { version }, options);
       case 'finish':
-        return finishProductionTask(id, { ...payload, mode }, options);
+        return finishProductionTask(id, { ...closing, mode }, options);
       case 'cancel':
-        return cancelProductionTask(id, payload, options);
+        return cancelProductionTask(id, closing, options);
       case 'reopen':
         return reopenProductionTask(id, payload, options);
     }
@@ -284,6 +335,11 @@ function applySaved(task?: ProductionTask): void {
 
 async function retrySave(): Promise<void> {
   applySaved(await retry());
+}
+
+async function refreshMaterials(): Promise<void> {
+  await materials.reload();
+  if (materials.loaded.value && needsMaterialReview.value) clearFailure();
 }
 
 async function refreshTask(): Promise<void> {
@@ -315,5 +371,15 @@ async function refreshTask(): Promise<void> {
 .multiline {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.material-close-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.material-close-heading h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
 }
 </style>

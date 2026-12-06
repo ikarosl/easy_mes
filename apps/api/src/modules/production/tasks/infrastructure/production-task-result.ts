@@ -7,6 +7,7 @@ import {
 } from '@mes/contracts/production';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { isWorkOrderDate, workOrderVersionMax } from '../../domain/work-order.js';
+import { taskMaterialStatuses } from '../domain/production-task.js';
 import type {
   TaskDetail,
   TaskWorkOrderAllocation,
@@ -92,7 +93,7 @@ const taskFields = {
   createdAt: isDateTime,
   updatedAt: isDateTime,
   version: isIntegerUpTo(workOrderVersionMax),
-  materialStatus: oneOf(['unconfigured']),
+  materialStatus: oneOf(taskMaterialStatuses),
   steps: (value) => Array.isArray(value) && value.every((step) => matchesFields(step, stepFields)),
   workOrderAllocation: nullable((value) => matchesFields(value, allocationFields)),
 } satisfies Record<keyof TaskDetail, Validator>;

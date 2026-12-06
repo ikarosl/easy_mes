@@ -7,6 +7,7 @@ import {
   workOrderTypes,
   type TaskFinishMode,
   type TaskSopOverride,
+  type ReviewedTaskDemand,
   type WorkOrderType,
 } from '@mes/contracts/production';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
@@ -17,6 +18,7 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  IsObject,
   IsString,
   Max,
   MaxLength,
@@ -51,6 +53,8 @@ import type {
 } from '../../application/production-task.repository.js';
 import {
   taskSopOverrideLimit,
+  taskMaterialStatuses,
+  type DemandDisposition,
   type CreateTaskInput,
   type TaskStep,
   type UpdateTaskInput,
@@ -141,6 +145,18 @@ export class CreateProductionTaskDto implements CreateTaskInput {
   remark?: string | null;
 }
 
+export class ReviewedTaskDemandDto extends WorkOrderVersionDto implements ReviewedTaskDemand {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  demandId!: string;
+}
+
+export class TaskMaterialDispositionDto extends ReviewedTaskDemandDto implements DemandDisposition {
+  @ApiProperty({ enum: ['withdraw', 'retain'] })
+  @IsIn(['withdraw', 'retain'])
+  disposition!: DemandDisposition['disposition'];
+}
+
 export class UpdateProductionTaskDto
   extends IntersectionType(
     PartialType(CreateProductionTaskDto, { skipNullProperties: false }),
@@ -156,6 +172,17 @@ export class UpdateProductionTaskDto
 
   @ApiPropertyOptional({ ...taskTypeEnum, description: '省略时保留原任务类型。' })
   declare taskType?: WorkOrderType;
+
+  @ApiPropertyOptional({
+    type: [TaskMaterialDispositionDto],
+    description: '更正成品时，逐行撤回未领需求或保留给原工单备料。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => TaskMaterialDispositionDto)
+  materialDispositions?: TaskMaterialDispositionDto[];
 }
 
 export class ProductionTaskSopOverrideDto implements TaskSopOverride {
@@ -178,7 +205,17 @@ export class ReleaseProductionTaskDto extends WorkOrderVersionDto {
   stepOverrides?: ProductionTaskSopOverrideDto[];
 }
 
-export class FinishProductionTaskDto extends WorkOrderReasonDto {
+export class CloseTaskWithMaterialsDto extends WorkOrderReasonDto {
+  @ApiPropertyOptional({ type: [ReviewedTaskDemandDto], description: '办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ReviewedTaskDemandDto)
+  reviewedDemands?: ReviewedTaskDemand[];
+}
+
+export class FinishProductionTaskDto extends CloseTaskWithMaterialsDto {
   @ApiProperty(taskFinishModeEnum)
   @IsIn(taskFinishModes)
   mode!: TaskFinishMode;
@@ -248,7 +285,7 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   @ApiProperty(taskStatusEnum)
   status!: TaskItem['status'];
 
-  @ApiProperty({ type: String, enum: ['unconfigured'] })
+  @ApiProperty({ type: String, enum: [...taskMaterialStatuses] })
   materialStatus!: TaskItem['materialStatus'];
 
   @ApiProperty(nullableText)

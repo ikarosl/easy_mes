@@ -11,8 +11,10 @@ import type {
   ListWorkOrderOutputsParams,
   ListWorkOrderOwnerOptionsParams,
   ListWorkOrderProductOptionsParams,
+  ListWorkOrderRetainedMaterialDemandsParams,
   ListWorkOrdersParams,
   ProductionHistoryPageDto,
+  RetainedWorkOrderMaterialPageDto,
   UpdateWorkOrderBomDto,
   UpdateWorkOrderDto,
   WorkOrderBomDto,
@@ -271,6 +273,23 @@ export const listWorkOrderBomVariantOptions = (
     options,
   );
 };
+/**
+ * @summary 查询留给原工单备料的需求
+ */
+export const listWorkOrderRetainedMaterialDemands = (
+  id: string,
+  params?: ListWorkOrderRetainedMaterialDemandsParams,
+  options?: SecondParameter<typeof apiRequest<RetainedWorkOrderMaterialPageDto>>,
+) => {
+  return apiRequest<RetainedWorkOrderMaterialPageDto>(
+    {
+      url: `/api/production/work-orders/${encodeURIComponent(String(id))}/retained-material-demands`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -300,4 +319,7 @@ export type GetWorkOrderBomResult = NonNullable<Awaited<ReturnType<typeof getWor
 export type UpdateWorkOrderBomResult = NonNullable<Awaited<ReturnType<typeof updateWorkOrderBom>>>;
 export type ListWorkOrderBomVariantOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listWorkOrderBomVariantOptions>>
+>;
+export type ListWorkOrderRetainedMaterialDemandsResult = NonNullable<
+  Awaited<ReturnType<typeof listWorkOrderRetainedMaterialDemands>>
 >;

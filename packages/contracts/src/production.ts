@@ -107,11 +107,16 @@ export interface TaskSopOverride {
   sopFileId: string;
 }
 
+export interface ReviewedTaskDemand {
+  demandId: string;
+  version: number;
+}
+
 export type TaskAction =
   | { type: 'release'; stepOverrides?: readonly TaskSopOverride[] }
   | { type: 'start' }
-  | { type: 'finish'; mode: TaskFinishMode; reason: string }
-  | { type: 'cancel'; reason: string }
+  | { type: 'finish'; mode: TaskFinishMode; reason: string; reviewedDemands?: ReviewedTaskDemand[] }
+  | { type: 'cancel'; reason: string; reviewedDemands?: ReviewedTaskDemand[] }
   | { type: 'reopen'; reason: string };
 
 export const workOrderHistoryActions = {

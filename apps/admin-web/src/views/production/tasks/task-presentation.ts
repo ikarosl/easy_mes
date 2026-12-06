@@ -58,7 +58,13 @@ export const taskCommands = {
 } as const satisfies Record<TaskCommand, { label: string; success: string }>;
 
 export function taskMaterialLabel(status: ProductionTaskItem['materialStatus']): string {
-  return status === 'unconfigured' ? '尚未配置用料' : '—';
+  return (
+    {
+      unconfigured: '尚未配置用料',
+      requested: '有待领用料',
+      closed: '需求已关闭',
+    }[status] ?? '—'
+  );
 }
 
 export function primaryTaskCommand(task: ProductionTaskItem): TaskCommand | undefined {
