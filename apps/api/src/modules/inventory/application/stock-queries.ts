@@ -39,7 +39,6 @@ export interface InventoryBalance {
   name: string;
   unit: string;
   availableQuantity: string;
-  otherQuantity: string;
   issuable: boolean;
   issuableQuantity: string;
   availableToAllocateQuantity: string;
@@ -65,7 +64,6 @@ export interface InventoryBatch {
   batchStatus: string;
   availableQuantity: string;
   availableToAllocateQuantity: string;
-  otherQuantity: string;
 }
 
 export interface InventoryTransaction {

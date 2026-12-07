@@ -13,7 +13,7 @@
     total-suffix="个批次"
     @search="search"
     @reset="reset"
-    @refresh="load"
+    @refresh="refresh"
     @page-change="changePage"
     @page-size-change="changePageSize"
   >
@@ -60,7 +60,7 @@
             v-if="row.materialVariantId"
             link
             type="primary"
-            @click="$emit('open-material', row.materialVariantId, 'summary')"
+            @click="$emit('open-material', row.materialVariantId, 'available')"
           >
             {{ row.code }}
           </el-button>
@@ -116,16 +116,6 @@
         </template>
       </el-table-column>
       <el-table-column
-        v-if="!materialVariantId"
-        label="其他库存"
-        min-width="120"
-        align="right"
-      >
-        <template #default="{ row }"
-          >{{ formatInventoryQuantity(row.otherQuantity) }} {{ row.unit }}</template
-        >
-      </el-table-column>
-      <el-table-column
         label="操作"
         width="88"
         align="center"
@@ -168,7 +158,8 @@ const props = withDefaults(
   }>(),
   { enabled: true },
 );
-defineEmits<{
+const emit = defineEmits<{
+  refresh: [];
   'open-material': [id: string, view: MaterialStockView];
   'open-batch': [id: string];
   'open-allocations': [];
@@ -196,6 +187,11 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
       return data;
     },
   });
+
+function refresh(): void {
+  void load();
+  emit('refresh');
+}
 
 function search(): void {
   filters = { keyword: keyword.value.trim() || undefined, batchStatus: status.value || undefined };

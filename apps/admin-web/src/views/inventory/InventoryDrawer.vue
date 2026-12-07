@@ -53,10 +53,6 @@
           >
             {{ formatInventoryQuantity(batch.availableToAllocateQuantity) }} {{ batch.unit }}
           </el-descriptions-item>
-          <el-descriptions-item label="其他库存"
-            >{{ formatInventoryQuantity(batch.otherQuantity) }}
-            {{ batch.unit }}</el-descriptions-item
-          >
           <el-descriptions-item
             v-if="showAllocations && batch.materialVariantId"
             label="库存分配"
@@ -128,25 +124,8 @@
             >
           </el-descriptions-item>
         </el-descriptions>
-        <el-tabs
-          :model-value="contentLocation.materialView"
-          @tab-change="changeMaterialView"
-        >
-          <el-tab-pane
-            label="库存汇总"
-            name="summary"
-          />
-          <el-tab-pane
-            label="可用库存"
-            name="available"
-          />
-          <el-tab-pane
-            label="未完成需求"
-            name="demand"
-          />
-        </el-tabs>
         <el-descriptions
-          v-if="contentLocation.materialView !== 'available'"
+          class="material-stock-totals"
           :column="2"
           border
         >
@@ -172,63 +151,63 @@
           </el-descriptions-item>
           <el-descriptions-item label="未完成需求">
             <el-button
-              v-if="contentLocation.materialView === 'summary'"
               link
               type="primary"
               @click="$emit('change-material-view', 'demand')"
             >
               {{ formatInventoryQuantity(material.outstandingQuantity) }} {{ material.unit }}
             </el-button>
-            <template v-else>
-              {{ formatInventoryQuantity(material.outstandingQuantity) }} {{ material.unit }}
-            </template>
           </el-descriptions-item>
           <el-descriptions-item label="库存缺口">
             <el-button
-              v-if="contentLocation.materialView === 'summary'"
               link
               :type="material.shortageQuantity === '0' ? 'primary' : 'danger'"
               @click="$emit('change-material-view', 'demand')"
             >
               {{ formatInventoryQuantity(material.shortageQuantity) }} {{ material.unit }}
             </el-button>
-            <strong
-              v-else
-              :class="{ 'shortage-value': material.shortageQuantity !== '0' }"
-              >{{ formatInventoryQuantity(material.shortageQuantity) }} {{ material.unit }}</strong
-            >
-          </el-descriptions-item>
-          <el-descriptions-item
-            v-if="contentLocation.materialView === 'summary'"
-            label="其他库存"
-          >
-            {{ formatInventoryQuantity(material.otherQuantity) }} {{ material.unit }}
           </el-descriptions-item>
         </el-descriptions>
-        <InventoryBatchesPanel
-          v-show="contentLocation.materialView === 'available'"
-          :key="material.materialVariantId"
-          kind="material"
-          :material-variant-id="material.materialVariantId"
-          :enabled="
-            visible && !contentLocation.batchId && contentLocation.materialView === 'available'
-          "
-          :revision="revision"
-          @open-batch="$emit('open-batch', $event)"
-        />
-        <InventoryMaterialDemandPanel
-          v-show="contentLocation.materialView === 'demand'"
-          :key="material.materialVariantId"
-          :material-variant-id="material.materialVariantId"
-          :unit="material.unit"
-          :enabled="
-            visible && !contentLocation.batchId && contentLocation.materialView === 'demand'
-          "
-          :revision="revision"
-          :show-allocations="showAllocations"
-          @open-allocations="openTaskAllocations"
-          @refresh="load"
-        />
+        <el-tabs
+          :model-value="contentLocation.materialView"
+          @tab-change="changeMaterialView"
+        >
+          <el-tab-pane
+            label="可用批次"
+            name="available"
+            lazy
+          >
+            <InventoryBatchesPanel
+              :key="material.materialVariantId"
+              kind="material"
+              :material-variant-id="material.materialVariantId"
+              :enabled="
+                visible && !contentLocation.batchId && contentLocation.materialView === 'available'
+              "
+              :revision="revision"
+              @open-batch="$emit('open-batch', $event)"
+              @refresh="load"
+            />
+          </el-tab-pane>
+          <el-tab-pane
+            label="需求来源"
+            name="demand"
+            lazy
+          >
+            <InventoryMaterialDemandPanel
+              :key="material.materialVariantId"
+              :material-variant-id="material.materialVariantId"
+              :unit="material.unit"
+              :enabled="
+                visible && !contentLocation.batchId && contentLocation.materialView === 'demand'
+              "
+              :revision="revision"
+              :show-allocations="showAllocations"
+              @open-allocations="openTaskAllocations"
+              @refresh="load"
+            />
+          </el-tab-pane>
+        </el-tabs>
       </div>
     </div>
     <template #footer>
@@ -425,7 +404,10 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
 .issuance-state {
   color: var(--el-text-color-secondary);
 }
-.shortage-value {
-  color: var(--el-color-danger);
+.material-stock-totals {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--el-bg-color);
 }
 </style>

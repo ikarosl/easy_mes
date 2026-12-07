@@ -104,7 +104,6 @@ export function listBalances(query: StockSearch): Promise<InventoryPage<Inventor
   const sql = `SELECT CAST(v.id AS CHAR) AS materialVariantId, v.variant_code AS code,
     m.material_name AS name, m.unit,
     CAST(${available} AS CHAR) AS availableQuantity,
-    CAST(COALESCE(SUM(CASE WHEN ${isAvailable} THEN 0 ELSE q.current_quantity END), 0) AS CHAR) AS otherQuantity,
     CASE WHEN ${enabledMaterialVariant} THEN 1 ELSE 0 END AS issuable,
     CAST(${issuable} AS CHAR) AS issuableQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity,
@@ -170,8 +169,7 @@ export function listBatches(query: StockSearch & { kind: InventoryKind }) {
     b.item_code_snapshot AS code, COALESCE(m.material_name,p.product_name,b.item_code_snapshot) AS name,
     b.unit_snapshot AS unit, b.batch_status AS batchStatus,
     CAST(${availableQuantity} AS CHAR) AS availableQuantity,
-    CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity,
-    CAST(COALESCE(SUM(CASE WHEN ${usable} THEN 0 ELSE q.current_quantity END),0) AS CHAR) AS otherQuantity
+    CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity
     FROM item_batch b LEFT JOIN inventory_batch_balance q ON q.batch_id = b.id
     LEFT JOIN material_variants v ON v.id = b.material_variant_id LEFT JOIN materials m ON m.id = v.material_id
     LEFT JOIN item_categories c ON c.id = m.category_id

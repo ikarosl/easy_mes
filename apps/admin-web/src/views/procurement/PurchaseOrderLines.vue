@@ -26,7 +26,7 @@
             link
             type="primary"
             :aria-label="`查看 ${row.variantCode} 的库存`"
-            @click="stock = { materialVariantId: row.materialVariantId, materialView: 'summary' }"
+            @click="stock = { materialVariantId: row.materialVariantId, materialView: 'available' }"
             >{{ row.variantCode }}</el-button
           >
         </div>

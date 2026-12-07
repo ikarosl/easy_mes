@@ -18,8 +18,6 @@ export class InventoryBalanceDto implements InventoryBalance {
   unit!: string;
   @ApiProperty({ type: String })
   availableQuantity!: string;
-  @ApiProperty({ type: String })
-  otherQuantity!: string;
   @ApiProperty({ type: Boolean, description: '该版本、基础物料及直属物料分类均已启用。' })
   issuable!: boolean;
   @ApiProperty({ type: String, description: '可供生产领用的账面数量。' })
@@ -68,8 +66,6 @@ export class InventoryBatchDto {
   availableQuantity!: string;
   @ApiProperty({ type: String, description: '本批可领用账面量扣除生产预留后的数量。' })
   availableToAllocateQuantity!: string;
-  @ApiProperty({ type: String })
-  otherQuantity!: string;
 }
 
 export class InventoryTransactionDto {

@@ -37,7 +37,7 @@
           <el-button
             link
             type="primary"
-            @click="$emit('open-material', row.materialVariantId, 'summary')"
+            @click="$emit('open-material', row.materialVariantId, 'available')"
           >
             {{ row.code }}
           </el-button>
@@ -68,13 +68,6 @@
             {{ formatInventoryQuantity(row.availableQuantity) }}
           </el-button>
         </template>
-      </el-table-column>
-      <el-table-column
-        label="其他库存"
-        width="145"
-        align="right"
-      >
-        <template #default="{ row }">{{ formatInventoryQuantity(row.otherQuantity) }}</template>
       </el-table-column>
       <el-table-column
         label="可领用账面量"

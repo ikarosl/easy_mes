@@ -1412,7 +1412,6 @@ export interface InventoryBalanceDto {
   name: string;
   unit: string;
   availableQuantity: string;
-  otherQuantity: string;
   /** 该版本、基础物料及直属物料分类均已启用。 */
   issuable: boolean;
   /** 可供生产领用的账面数量。 */
@@ -1474,7 +1473,6 @@ export interface InventoryBatchDto {
   availableQuantity: string;
   /** 本批可领用账面量扣除生产预留后的数量。 */
   availableToAllocateQuantity: string;
-  otherQuantity: string;
 }
 
 export interface InventoryBatchPageDto {

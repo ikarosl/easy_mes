@@ -71,10 +71,10 @@ export const inventoryTabLabels = {
 } as const;
 
 export type InventoryTab = keyof typeof inventoryTabLabels;
-export type MaterialStockView = 'summary' | 'available' | 'demand';
+export type MaterialStockView = 'available' | 'demand';
 
 export function isMaterialStockView(value: unknown): value is MaterialStockView {
-  return value === 'summary' || value === 'available' || value === 'demand';
+  return value === 'available' || value === 'demand';
 }
 
 export interface MaterialStockSelection {
@@ -148,11 +148,11 @@ export function purchaseInboundLocation(
 
 export function materialStockLocation(
   materialVariantId: string,
-  view: MaterialStockView = 'summary',
+  view: MaterialStockView = 'available',
 ): RouteLocationNamedRaw {
   return inventoryLocation('material', 'summary', {
     materialVariantId,
-    materialView: view === 'summary' ? undefined : view,
+    materialView: view === 'available' ? undefined : view,
   });
 }
 

@@ -186,7 +186,7 @@ const stockLocation = computed((): StockLocation | undefined => {
   return {
     materialVariantId,
     batchId,
-    materialView: isMaterialStockView(materialView) ? materialView : 'summary',
+    materialView: isMaterialStockView(materialView) ? materialView : 'available',
     transactionId: inventoryId(query.value.transactionId),
     correctsTransactionId: inventoryId(query.value.correctsTransactionId),
   };
