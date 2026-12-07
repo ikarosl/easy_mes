@@ -113,7 +113,11 @@ export const inventoryStockStatusLabels = {
   defective: '不良',
 } as const;
 
-export const inventoryTransactionDetailTypes = ['inbound_detail', 'outbound_detail'] as const;
+export const inventoryTransactionDetailTypes = [
+  'inbound_detail',
+  'outbound_detail',
+  'quantity_correction',
+] as const;
 export type InventoryTransactionDetailType = (typeof inventoryTransactionDetailTypes)[number];
 
 export const inventoryMaxLines = 50;

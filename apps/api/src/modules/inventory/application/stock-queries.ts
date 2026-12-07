@@ -18,7 +18,6 @@ export interface StockSearch {
   productId?: string;
   batchId?: string;
   transactionId?: string;
-  correctsTransactionId?: string;
   procurementReceiptLineId?: string;
   batchStatus?: string;
   positiveAvailableOnly?: boolean;
@@ -80,7 +79,7 @@ export interface InventoryTransaction {
   quantityChange: number;
   stockStatus: string;
   postedAt: string;
-  correctsTransactionId: string | null;
+  correctionId: string | null;
 }
 
 export interface InventoryOrder {
@@ -116,13 +115,22 @@ export interface InventoryLine {
   targetMode: string | null;
   newBatchKey: string | null;
   quantity: number;
+  effectiveQuantity: number | null;
   remark: string | null;
   transactionId: string | null;
-  correctsTransactionId: string | null;
   purchaseOrderLineId: string | null;
   procurementReceiptLineId: string | null;
   source: PurchaseInboundSource | null;
   productionSource: ProductionStockLineSource | null;
+}
+
+export interface InventoryLineCorrection {
+  id: string;
+  beforeQuantity: number;
+  afterQuantity: number;
+  reason: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 export interface ProductionStockLineSource {

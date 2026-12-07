@@ -32,7 +32,6 @@
     </div>
     <div class="draft-actions">
       <el-button
-        v-if="!correction"
         :icon="Plus"
         :disabled="disabled || draft.lines.length >= inventoryMaxLines"
         @click="draft.lines.push(newInventoryLine(direction))"
@@ -57,10 +56,7 @@
           <col class="quantity-col" />
           <col class="unit-col" />
           <col class="remark-col" />
-          <col
-            v-if="!correction"
-            class="action-col"
-          />
+          <col class="action-col" />
         </colgroup>
         <thead>
           <tr>
@@ -71,7 +67,6 @@
             <th scope="col">单位</th>
             <th scope="col">备注</th>
             <th
-              v-if="!correction"
               scope="col"
               class="remove-heading"
             >
@@ -90,7 +85,6 @@
             :groups="groups"
             :show-errors="showErrors"
             :disabled="disabled"
-            :correction="correction"
             @update:model-value="draft.lines[index] = $event"
             @remove="draft.lines.splice(index, 1)"
           />
@@ -120,7 +114,6 @@ import {
 defineProps<{
   kind: InventoryItemKind;
   direction: InventoryDirection;
-  correction: boolean;
   disabled: boolean;
   showErrors: boolean;
 }>();

@@ -14,14 +14,14 @@
       @page-size-change="changePageSize"
     >
       <template
-        v-if="transactionId || correctsTransactionId"
+        v-if="transactionId"
         #actions
       >
-        <span>{{ transactionId ? '已定位到单据行对应的库存流水' : '原流水的更正记录' }}</span>
+        <span>已定位到单据行对应的库存流水</span>
         <el-button
           link
           type="primary"
-          @click="$emit('change-trace')"
+          @click="$emit('clear-trace')"
           >查看全部流水</el-button
         >
       </template>
@@ -42,13 +42,10 @@
               v-if="canViewOrder(row.direction, row.sourceType)"
               link
               type="primary"
-              @click="
-                $emit('open-order', row.direction, {
-                  id: row.orderId,
-                  lineId: row.lineId,
-                  sourceType: row.sourceType,
-                })
+              :aria-label="
+                row.correctionId ? `查看原单 ${row.orderNo} 第 ${row.lineNo} 行` : undefined
               "
+              @click="openOrder(row)"
             >
               {{ row.orderNo }}
             </el-button>
@@ -56,6 +53,7 @@
             <div class="transaction-line">
               第 {{ row.lineNo }} 行 ·
               {{ inventoryOrderTypeLabel(row.direction, row.sourceType) }}
+              <template v-if="row.correctionId"> · 数量更正</template>
             </div>
           </template>
         </el-table-column>
@@ -65,8 +63,7 @@
           align="right"
         >
           <template #default="{ row }"
-            >{{ row.quantityChange > 0 ? '+' : ''
-            }}{{ formatInventoryQuantity(row.quantityChange) }} {{ unit }}</template
+            >{{ formatInventoryQuantityChange(row.quantityChange) }} {{ unit }}</template
           >
         </el-table-column>
         <el-table-column
@@ -87,19 +84,13 @@
         >
           <template #default="{ row }">
             <el-button
-              v-if="row.correctsTransactionId"
+              v-if="canViewOrder(row.direction, row.sourceType)"
               link
               type="primary"
-              @click="$emit('change-trace', row.correctsTransactionId)"
-              >查看原流水</el-button
+              @click="openOrder(row, true)"
+              >更正记录</el-button
             >
-            <el-button
-              v-else
-              link
-              type="primary"
-              @click="$emit('change-trace', undefined, row.id)"
-              >查看更正</el-button
-            >
+            <span v-else>—</span>
           </template>
         </el-table-column>
       </el-table>
@@ -116,7 +107,7 @@ import { useAuthStore } from '../../stores/auth';
 import InventoryListPanel from './InventoryListPanel.vue';
 import { inventoryOrderPermissions, type OrderLocation } from './inventory-navigation';
 import {
-  formatInventoryQuantity,
+  formatInventoryQuantityChange,
   formatInventoryTime,
   inventoryOrderTypeLabel,
   stockStatusLabel,
@@ -127,13 +118,12 @@ const props = defineProps<{
   batchId: string;
   unit: string;
   transactionId?: string;
-  correctsTransactionId?: string;
   enabled: boolean;
   revision: number;
 }>();
-defineEmits<{
+const emit = defineEmits<{
   'open-order': [direction: InventoryDirection, order: OrderLocation];
-  'change-trace': [transactionId?: string, correctsTransactionId?: string];
+  'clear-trace': [];
 }>();
 const auth = useAuthStore();
 const { result, loading, error, page, pageSize, load, changePage, changePageSize } =
@@ -146,7 +136,6 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
           ...page,
           batchId: props.batchId,
           transactionId: props.transactionId,
-          correctsTransactionId: props.correctsTransactionId,
         },
         { signal },
       );
@@ -156,12 +145,20 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
 const emptyText = computed(() => {
   if (error.value) return '库存流水未加载';
   if (props.transactionId) return '该批次未找到对应流水';
-  if (props.correctsTransactionId) return '该流水暂无更正记录';
   return '该批次暂无库存流水';
 });
 
 function canViewOrder(direction: InventoryDirection, sourceType: string): boolean {
   return auth.hasPermission(inventoryOrderPermissions(direction, sourceType).view);
+}
+
+function openOrder(row: InventoryTransactionDto, showCorrections = false): void {
+  emit('open-order', row.direction, {
+    id: row.orderId,
+    lineId: row.lineId,
+    sourceType: row.sourceType,
+    showCorrections,
+  });
 }
 
 function rowClass({ row }: { row: InventoryTransactionDto }): string {

@@ -7,9 +7,7 @@ import type {
   ReconciliationBatch,
 } from '../../application/inventory-pricing.repository.js';
 import {
-  effectiveInboundEntries,
-  originalInboundCondition,
-  originalInboundFrom,
+  confirmedInboundFrom,
   purchaseInboundCondition,
   unsignedPlaceholders,
 } from '../../../infrastructure/queries/inbound-quantities.js';
@@ -29,6 +27,7 @@ const pricingColumns = `CAST(b.id AS CHAR) AS batchId, b.batch_code AS batchCode
   CAST(b.material_variant_id AS CHAR) AS materialVariantId, b.batch_status AS batchStatus,
   b.unit_snapshot AS unit, CAST(b.price_purchase_order_line_id AS CHAR) AS purchaseOrderLineId,
   b.manual_unit_price AS manualUnitPrice, b.price_source AS priceSource`;
+const batchInboundFrom = `${confirmedInboundFrom} AND io.source_type IN ('purchase', 'other')`;
 
 export async function readPricingBatch(
   db: PoolConnection,
@@ -52,8 +51,7 @@ export async function readBatchPhysicalPurchaseLineId(
 ): Promise<string | null> {
   const [[row]] = await db.execute<(RowDataPacket & { purchaseOrderLineId: string })[]>(
     `SELECT CAST(d.purchase_order_line_id AS CHAR) AS purchaseOrderLineId
-     ${originalInboundFrom}
-     WHERE ${originalInboundCondition} AND ${purchaseInboundCondition} AND t.batch_id = CAST(? AS UNSIGNED)
+     ${confirmedInboundFrom} AND ${purchaseInboundCondition} AND d.batch_id = CAST(? AS UNSIGNED)
      LIMIT 1`,
     [batchId],
   );
@@ -66,13 +64,13 @@ export async function readBatchInboundQuantities(
 ): Promise<Map<string, BatchInboundQuantities>> {
   if (batchIds.length === 0) return new Map();
   const [rows] = await db.execute<(RowDataPacket & BatchInboundQuantities)[]>(
-    `${effectiveInboundEntries(`t.batch_id IN (${unsignedPlaceholders(batchIds)})`)}
-     SELECT CAST(batchId AS CHAR) AS batchId,
-       CAST(MIN(purchaseOrderLineId) AS CHAR) AS physicalPurchaseOrderLineId,
-       CAST(SUM(quantity) AS CHAR) AS batchInboundQuantity,
-       CAST(SUM(CASE WHEN purchaseOrderLineId IS NULL THEN 0 ELSE quantity END) AS CHAR) AS purchaseInboundQuantity,
-       CAST(SUM(CASE WHEN purchaseOrderLineId IS NULL THEN quantity ELSE 0 END) AS CHAR) AS otherInboundQuantity
-     FROM inbound_changes GROUP BY inbound_changes.batchId`,
+    `SELECT CAST(d.batch_id AS CHAR) AS batchId,
+       CAST(MIN(CASE WHEN ${purchaseInboundCondition} THEN d.purchase_order_line_id END) AS CHAR) AS physicalPurchaseOrderLineId,
+       CAST(SUM(d.effective_quantity) AS CHAR) AS batchInboundQuantity,
+       CAST(SUM(CASE WHEN io.source_type = 'purchase' THEN d.effective_quantity ELSE 0 END) AS CHAR) AS purchaseInboundQuantity,
+       CAST(SUM(CASE WHEN io.source_type = 'other' THEN d.effective_quantity ELSE 0 END) AS CHAR) AS otherInboundQuantity
+     ${batchInboundFrom} AND d.batch_id IN (${unsignedPlaceholders(batchIds)})
+     GROUP BY d.batch_id`,
     [...batchIds],
   );
   return new Map(rows.map((row) => [row.batchId, row]));
@@ -83,10 +81,10 @@ export async function readLinkedBatchInboundQuantity(
   purchaseOrderLineId: string,
 ): Promise<string> {
   const [[row]] = await db.execute<(RowDataPacket & { quantity: string })[]>(
-    `${effectiveInboundEntries(`t.batch_id IN (
+    `SELECT CAST(COALESCE(SUM(d.effective_quantity), 0) AS CHAR) AS quantity
+     ${batchInboundFrom} AND d.batch_id IN (
        SELECT id FROM item_batch WHERE price_purchase_order_line_id = CAST(? AS UNSIGNED)
-     )`)}
-     SELECT CAST(COALESCE(SUM(quantity), 0) AS CHAR) AS quantity FROM inbound_changes`,
+     )`,
     [purchaseOrderLineId],
   );
   return row.quantity;
@@ -107,8 +105,8 @@ export async function listPricingBatches(
   } else {
     where = `b.material_variant_id = CAST(? AS UNSIGNED) AND b.unit_snapshot = ?
       AND b.price_purchase_order_line_id IS NULL
-      AND NOT EXISTS (SELECT 1 ${originalInboundFrom} WHERE ${originalInboundCondition}
-        AND ${purchaseInboundCondition} AND t.batch_id = b.id)`;
+      AND NOT EXISTS (SELECT 1 ${confirmedInboundFrom} AND ${purchaseInboundCondition}
+        AND d.batch_id = b.id)`;
     parameters.push(filter.materialVariantId, filter.unit);
   }
   if (keyword) {

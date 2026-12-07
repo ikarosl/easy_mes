@@ -38,11 +38,10 @@ import {
   saveStockLines,
   type StockPreparedLine,
 } from './stock-write-draft.js';
-import { confirmStockLines, validateStockCorrections } from './stock-write-ledger.js';
-import { validateProductionStockCorrections } from '../production-stock/infrastructure/production-stock-corrections.js';
+import { confirmStockLines } from './stock-write-ledger.js';
 
 type DraftRequest =
-  | { sourceType: InventorySourceType; purchaseInbound: false; input: StockDraftInput }
+  | { sourceType: 'other'; purchaseInbound: false; input: StockDraftInput }
   | { sourceType: 'purchase'; purchaseInbound: true; input: PurchaseInboundDraftInput };
 
 export function createStockDraft(
@@ -51,6 +50,7 @@ export function createStockDraft(
   context: StockWriteContext,
   sourceType: InventorySourceType,
 ): Promise<StockWriteResult> {
+  requireOtherStockSource(sourceType);
   return createDraft(direction, input.kind, { sourceType, purchaseInbound: false, input }, context);
 }
 
@@ -73,17 +73,10 @@ function createDraft(
   context: StockWriteContext,
 ): Promise<StockWriteResult> {
   const { input, sourceType } = draft;
-  const scope = stockWriteScope(direction, sourceType, 'create', draft.purchaseInbound);
+  const scope = stockWriteScope(direction, sourceType, 'create');
   return executeStockWrite(scope, { kind, ...input }, context, null, async (db) => {
     const remark = cleanStockText(input.remark, '单据备注');
-    const { reason, lines } = await prepareDraft(
-      db,
-      direction,
-      kind,
-      draft,
-      [],
-      context.permissions,
-    );
+    const { reason, lines } = await prepareDraft(db, direction, kind, draft, []);
     if (lines.some((line) => line.id)) invalidStockDraft('新建单据的明细不能指定已有 ID');
     const id = await insertStockDraft(
       db,
@@ -130,6 +123,7 @@ export function updateStockDraft(
   context: StockWriteContext,
   sourceType: InventorySourceType,
 ): Promise<StockWriteResult> {
+  requireOtherStockSource(sourceType);
   return updateDraft(
     direction,
     id,
@@ -161,7 +155,7 @@ function updateDraft(
   context: StockWriteContext,
 ): Promise<StockWriteResult> {
   const { input, sourceType } = draft;
-  const scope = stockWriteScope(direction, sourceType, 'update', draft.purchaseInbound);
+  const scope = stockWriteScope(direction, sourceType, 'update');
   return executeStockWrite(scope, { ...input, version }, context, id, async (db) => {
     const tables = stockTables[direction];
     const before = await lockStockDraft(db, direction, id, version, sourceType);
@@ -172,7 +166,6 @@ function updateDraft(
       before.order.kind,
       draft,
       before.lines,
-      context.permissions,
     );
     await saveStockLines(db, direction, id, before.lines, lines);
     const [saved] = await db.execute<ResultSetHeader>(
@@ -192,43 +185,13 @@ async function prepareDraft(
   kind: InventoryItemKind,
   draft: DraftRequest,
   previousLines: StockLineRow[],
-  permissions: readonly string[],
 ) {
   if (draft.purchaseInbound) {
-    if (previousLines.some((line) => line.isRemoved === 0 && line.correctsTransactionId !== null)) {
-      invalidStockDraft('请从数量更正单编辑更正明细');
-    }
     const lines = await preparePurchaseInboundLines(db, draft.input.lines, previousLines);
     return { reason: null, lines };
   }
   const reason = cleanStockText(draft.input.reason, '办理原因', true);
-  const lines = await prepareStockLines(
-    db,
-    direction,
-    kind,
-    draft.input.lines,
-    previousLines,
-    draft.sourceType,
-  );
-  if (
-    draft.sourceType === 'purchase' &&
-    (kind !== 'material' ||
-      lines.some((line) => line.correctsTransactionId === null) ||
-      previousLines.some((line) => line.isRemoved === 0 && line.correctsTransactionId === null))
-  ) {
-    invalidStockDraft('采购入库更正须关联原采购入库流水，请在原单发起更正');
-  }
-  if (
-    isProductionStockSource(draft.sourceType) &&
-    (kind !== 'material' || lines.some((line) => line.correctsTransactionId === null))
-  ) {
-    invalidStockDraft('生产单据更正须逐行选择原流水，领料或退料请从对应入口办理');
-  }
-  await validateStockCorrections(db, lines, draft.sourceType, {
-    mode: 'draft',
-    permissions,
-    previousLines,
-  });
+  const lines = await prepareStockLines(db, direction, kind, draft.input.lines, previousLines);
   return { reason, lines };
 }
 
@@ -239,15 +202,11 @@ export function confirmStockOrder(
   context: StockWriteContext,
   sourceType: InventorySourceType,
 ): Promise<StockWriteResult> {
+  requireGenericStockSource(sourceType);
   const scope = stockWriteScope(direction, sourceType, 'confirm');
   return executeStockWrite(scope, input, context, id, async (db) => {
     const before = await lockStockDraft(db, direction, id, input.version, sourceType);
-    requireCorrectionForProduction(before);
-    const afterPosting = isProductionStockSource(sourceType)
-      ? await validateProductionStockCorrections(db, direction, before)
-      : undefined;
     const postings = await postStockDraft(db, direction, before, context.actorId);
-    await afterPosting?.(context.actorId);
     await auditStockWrite(
       db,
       direction,
@@ -262,13 +221,14 @@ export function confirmStockOrder(
   });
 }
 
-function requireCorrectionForProduction(before: StockOrderSnapshot): void {
-  if (
-    isProductionStockSource(before.order.sourceType) &&
-    before.lines.some((line) => !line.isRemoved && line.correctsTransactionId === null)
-  ) {
+function requireGenericStockSource(sourceType: InventorySourceType): void {
+  if (isProductionStockSource(sourceType)) {
     invalidStockDraft('请从对应的生产领料或退料单办理');
   }
+}
+
+function requireOtherStockSource(sourceType: InventorySourceType): asserts sourceType is 'other' {
+  if (sourceType !== 'other') invalidStockDraft('请从对应的采购入库、生产领料或退料入口制单');
 }
 
 export async function postStockDraft(
@@ -295,11 +255,11 @@ export function cancelStockOrder(
   context: StockWriteContext,
   sourceType: InventorySourceType,
 ): Promise<StockWriteResult> {
+  requireGenericStockSource(sourceType);
   const scope = stockWriteScope(direction, sourceType, 'cancel');
   return executeStockWrite(scope, input, context, id, async (db) => {
     const reason = cleanStockText(input.reason, '取消原因', true);
     const before = await lockStockDraft(db, direction, id, input.version, sourceType);
-    requireCorrectionForProduction(before);
     await cancelStockDraft(db, direction, before, reason, context.actorId);
     await auditStockWrite(db, direction, sourceType, 'cancel', id, context.actorId, before);
     return id;
@@ -328,11 +288,8 @@ function stockWriteScope(
   direction: InventoryDirection,
   sourceType: InventorySourceType,
   action: StockAction,
-  purchaseInbound = false,
 ): string {
-  const correction =
-    sourceType !== 'other' && !purchaseInbound && (action === 'create' || action === 'update');
-  return `inventory.${sourceType}_${direction}.${correction ? `${action}_correction` : action}.v1`;
+  return `inventory.${sourceType}_${direction}.${action}.v1`;
 }
 
 export function executeStockWrite(

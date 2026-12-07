@@ -16,12 +16,8 @@ export function validateProductionDraftIds(taskId: string, ids: readonly string[
 
 export function productionDraftLines(before: StockOrderSnapshot) {
   const lines = before.lines.filter((line) => line.isRemoved === 0);
-  if (
-    before.order.kind !== 'material' ||
-    !lines.length ||
-    lines.some((line) => line.correctsTransactionId !== null)
-  ) {
-    invalidStockDraft('请从对应的库存数量更正入口办理更正单');
+  if (before.order.kind !== 'material' || !lines.length) {
+    invalidStockDraft('生产领退料单须有有效物料明细');
   }
   return lines;
 }

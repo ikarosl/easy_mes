@@ -12,6 +12,7 @@ import type {
   InventoryItemOption,
   InventoryKind,
   InventoryLine,
+  InventoryLineCorrection,
   InventoryOrder,
   InventoryOrderDetail,
   InventoryPage,
@@ -276,30 +277,18 @@ export function readOrder(
     if (!header)
       throw new BusinessRuleError('not-found', 'INVENTORY_ORDER_NOT_FOUND', '出入库单不存在');
     const inbound = direction === 'inbound';
-    const hasPurchaseSource = header.sourceType === 'purchase';
-    const sourceColumn = (column: string) => {
-      if (!hasPurchaseSource) return 'NULL';
-      if (!inbound) return `CAST(original.${column} AS CHAR)`;
-      return `CAST(COALESCE(d.${column}, original.${column}) AS CHAR)`;
-    };
-    const sourceJoin = hasPurchaseSource
-      ? `LEFT JOIN inventory_transaction original_transaction ON original_transaction.id = d.corrects_transaction_id
-         LEFT JOIN inbound_detail original ON original_transaction.detail_type = 'inbound_detail'
-           AND original.id = original_transaction.detail_id`
-      : '';
     const [lines] = await db.query<
       (RowDataPacket & Omit<InventoryLine, 'source' | 'productionSource'>)[]
     >(
       `SELECT CAST(d.id AS CHAR) AS id, d.line_no AS lineNo, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
        CAST(d.product_id AS CHAR) AS productId, d.item_code_snapshot AS code, d.item_name_snapshot AS name, d.unit_snapshot AS unit,
-       CAST(d.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode, d.quantity,d.remark,
+       CAST(d.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode, d.quantity, d.effective_quantity AS effectiveQuantity, d.remark,
        ${inbound ? 'd.target_mode' : "'existing'"} AS targetMode, ${inbound ? 'd.new_batch_key' : 'NULL'} AS newBatchKey,
-       CAST(t.id AS CHAR) AS transactionId, CAST(d.corrects_transaction_id AS CHAR) AS correctsTransactionId,
-       ${sourceColumn('purchase_order_line_id')} AS purchaseOrderLineId,
-       ${sourceColumn('procurement_receipt_line_id')} AS procurementReceiptLineId
+       CAST(t.id AS CHAR) AS transactionId,
+       ${inbound ? 'CAST(d.purchase_order_line_id AS CHAR)' : 'NULL'} AS purchaseOrderLineId,
+       ${inbound ? 'CAST(d.procurement_receipt_line_id AS CHAR)' : 'NULL'} AS procurementReceiptLineId
        FROM ${direction}_detail d LEFT JOIN item_batch b ON b.id = d.batch_id
        LEFT JOIN inventory_transaction t ON t.detail_type = ? AND t.detail_id = d.id
-       ${sourceJoin}
        WHERE d.${direction}_id = CAST(? AS UNSIGNED) AND d.is_removed = 0 ORDER BY d.line_no`,
       [direction + '_detail', id],
     );
@@ -330,12 +319,7 @@ async function readProductionSources(
   sourceType: 'production_issue' | 'production_return',
 ) {
   const isReturn = sourceType === 'production_return';
-  const originalDirection = isReturn ? 'inbound' : 'outbound';
-  const originalId =
-    direction === originalDirection
-      ? 'IF(d.corrects_transaction_id IS NULL, d.id, original.detail_id)'
-      : 'original.detail_id';
-  const issueId = isReturn ? 'returned.original_issue_detail_id' : originalId;
+  const issueId = isReturn ? 'd.original_issue_detail_id' : 'd.id';
   const [rows] = await db.execute<
     (RowDataPacket & ProductionStockLineSource & { lineId: string })[]
   >(
@@ -345,9 +329,6 @@ async function readProductionSources(
        CAST(issued.material_allocation_id AS CHAR) AS allocationId, CAST(issued.id AS CHAR) AS issueDetailId,
        CAST(h.id AS CHAR) AS issueOrderId, h.outbound_no AS issueOrderNo, issued.line_no AS issueLineNo
      FROM ${direction}_detail d
-     LEFT JOIN inventory_transaction original ON original.id = d.corrects_transaction_id
-       AND original.detail_type = '${originalDirection}_detail'
-     ${isReturn ? `JOIN inbound_detail returned ON returned.id = ${originalId}` : ''}
      JOIN outbound_detail issued ON issued.id = ${issueId}
      JOIN outbound_order h ON h.id = issued.outbound_id AND h.source_type = 'production_issue'
      JOIN production_task task ON task.id = issued.production_task_id
@@ -376,27 +357,66 @@ async function readProductionSources(
   );
 }
 
+export function listLineCorrections(
+  direction: InventoryDirection,
+  orderId: string,
+  lineId: string,
+  query: StockSearch,
+  sourceTypes: readonly InventorySourceType[],
+) {
+  return withTransaction(async (db) => {
+    const [[line]] = await db.query<RowDataPacket[]>(
+      `SELECT d.id FROM ${direction}_detail d
+       JOIN ${direction}_order h ON h.id = d.${direction}_id
+       WHERE d.id = CAST(? AS UNSIGNED) AND h.id = CAST(? AS UNSIGNED) AND d.is_removed = 0 AND h.status = 'completed'
+         AND ${stockSourceFilter(sourceTypes)}`,
+      [lineId, orderId, ...sourceTypes],
+    );
+    if (!line)
+      throw new BusinessRuleError(
+        'not-found',
+        'INVENTORY_LINE_NOT_FOUND',
+        '找不到已确认的单据明细',
+      );
+    const page = await pageOf<InventoryLineCorrection>(
+      db,
+      `SELECT CAST(c.id AS CHAR) AS id, c.from_quantity AS beforeQuantity, c.to_quantity AS afterQuantity,
+         c.reason, CAST(c.corrected_by AS CHAR) AS createdBy, c.corrected_at AS createdAt
+       FROM inventory_quantity_correction c WHERE c.original_detail_type = ? AND c.original_detail_id = CAST(? AS UNSIGNED)`,
+      [direction + '_detail', lineId],
+      'c.id DESC',
+      query,
+    );
+    return {
+      ...page,
+      items: page.items.map((row) => ({
+        ...row,
+        createdAt: beijingWallDateTimeToISOString(row.createdAt),
+      })),
+    };
+  });
+}
+
 export function listTransactions(query: StockSearch & { batchId: string }) {
   const values = [query.batchId];
   let sql = `SELECT CAST(t.id AS CHAR) AS id, CAST(t.batch_id AS CHAR) AS batchId,b.batch_code AS batchCode,
     CAST(COALESCE(hi.id,ho.id) AS CHAR) AS orderId,COALESCE(hi.inbound_no,ho.outbound_no) AS orderNo,
-    CAST(t.detail_id AS CHAR) AS lineId,COALESCE(i.line_no,o.line_no) AS lineNo,
-    CASE WHEN t.detail_type = 'inbound_detail' THEN 'inbound' ELSE 'outbound' END AS direction,
+    CAST(COALESCE(i.id,o.id) AS CHAR) AS lineId,COALESCE(i.line_no,o.line_no) AS lineNo,
+    CASE WHEN i.id IS NOT NULL THEN 'inbound' ELSE 'outbound' END AS direction,
     COALESCE(hi.source_type,ho.source_type) AS sourceType,
     t.quantity_change AS quantityChange,t.stock_status AS stockStatus,t.posted_at AS postedAt,
-    CAST(COALESCE(i.corrects_transaction_id,o.corrects_transaction_id) AS CHAR) AS correctsTransactionId
+    CAST(c.id AS CHAR) AS correctionId
     FROM inventory_transaction t JOIN item_batch b ON t.batch_id = b.id
-    LEFT JOIN inbound_detail i ON t.detail_type = 'inbound_detail' AND i.id = t.detail_id
+    LEFT JOIN inventory_quantity_correction c ON t.detail_type = 'quantity_correction' AND c.id = t.detail_id
+    LEFT JOIN inbound_detail i ON COALESCE(c.original_detail_type, t.detail_type) = 'inbound_detail'
+      AND i.id = COALESCE(c.original_detail_id, t.detail_id)
     LEFT JOIN inbound_order hi ON hi.id = i.inbound_id
-    LEFT JOIN outbound_detail o ON t.detail_type = 'outbound_detail' AND o.id = t.detail_id
-    LEFT JOIN outbound_order ho ON ho.id = o.outbound_id WHERE t.batch_id = ?`;
+    LEFT JOIN outbound_detail o ON COALESCE(c.original_detail_type, t.detail_type) = 'outbound_detail'
+      AND o.id = COALESCE(c.original_detail_id, t.detail_id)
+    LEFT JOIN outbound_order ho ON ho.id = o.outbound_id WHERE t.batch_id = CAST(? AS UNSIGNED)`;
   if (query.transactionId) {
-    sql += ' AND t.id = ?';
+    sql += ' AND t.id = CAST(? AS UNSIGNED)';
     values.push(query.transactionId);
-  }
-  if (query.correctsTransactionId) {
-    sql += ' AND COALESCE(i.corrects_transaction_id,o.corrects_transaction_id) = ?';
-    values.push(query.correctsTransactionId);
   }
   return withTransaction(async (db) => {
     const page = await pageOf<InventoryTransaction>(db, sql, values, 't.id DESC', query);

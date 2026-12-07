@@ -82,19 +82,14 @@
           show-reconciliation
         />
         <InventoryTransactions
-          :key="
-            [batch.id, contentLocation.transactionId, contentLocation.correctsTransactionId].join(
-              '/',
-            )
-          "
+          :key="[batch.id, contentLocation.transactionId].join('/')"
           :batch-id="batch.id"
           :unit="batch.unit"
           :transaction-id="contentLocation.transactionId"
-          :corrects-transaction-id="contentLocation.correctsTransactionId"
           :enabled="visible"
           :revision="revision"
           @open-order="openOrder"
-          @change-trace="(id, correctsId) => $emit('change-trace', id, correctsId)"
+          @clear-trace="$emit('clear-trace')"
         />
       </template>
       <div
@@ -277,7 +272,7 @@ const emit = defineEmits<{
   'open-order': [direction: InventoryDirection, location: OrderLocation];
   'open-allocations': [scope: MaterialAllocationScope];
   'change-material-view': [view: MaterialStockView];
-  'change-trace': [transactionId?: string, correctsTransactionId?: string];
+  'clear-trace': [];
   close: [];
 }>();
 const auth = useAuthStore();

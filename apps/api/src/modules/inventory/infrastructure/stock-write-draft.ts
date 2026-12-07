@@ -41,7 +41,6 @@ interface StockDraftLine {
   targetMode: InventoryTargetMode;
   newBatchKey?: string | null;
   remark: string | null;
-  correctsTransactionId: string | null;
 }
 
 export interface StockPreparedLine extends Omit<StockDraftLine, 'itemId' | 'newBatchKey'> {
@@ -87,8 +86,7 @@ export async function prepareStockLines(
     targets.map(({ line, id }) => ({
       id,
       requireEnabled:
-        (line.targetMode === 'new' && sourceType === 'other') ||
-        (sourceType === 'production_issue' && line.correctsTransactionId === null),
+        (line.targetMode === 'new' && sourceType === 'other') || sourceType === 'production_issue',
     })),
   );
   const previousById = new Map(
@@ -120,7 +118,6 @@ export async function prepareStockLines(
       targetMode: line.targetMode,
       newBatchKey,
       remark: line.remark,
-      correctsTransactionId: line.correctsTransactionId,
       materialId: item.materialId,
       materialVariantId: kind === 'material' ? id : null,
       productId: kind === 'finished_product' ? id : null,
@@ -155,8 +152,7 @@ export async function preparePurchaseInboundLines(
       if (
         !previous ||
         previous.procurementReceiptLineId !== procurementReceiptLineId ||
-        previous.purchaseOrderLineId === null ||
-        previous.correctsTransactionId !== null
+        previous.purchaseOrderLineId === null
       ) {
         invalidStockDraft('采购入库明细须保留原到货来源，换来源时请新增明细');
       }
@@ -254,7 +250,6 @@ export async function saveStockLines(
       line.name,
       line.unit,
       line.remark,
-      line.correctsTransactionId,
     ];
     const inbound = direction === 'inbound';
     if (inbound) {
@@ -269,8 +264,7 @@ export async function saveStockLines(
       await db.execute(
         `UPDATE ${tables.detail}
          SET batch_id = ?, material_variant_id = ?, product_id = ?, quantity = ?,
-             item_code_snapshot = ?, item_name_snapshot = ?, unit_snapshot = ?, remark = ?,
-             corrects_transaction_id = ?${
+             item_code_snapshot = ?, item_name_snapshot = ?, unit_snapshot = ?, remark = ?${
                inbound
                  ? `, target_mode = ?, new_batch_key = ?,
              purchase_order_line_id = ?, procurement_receipt_line_id = ?`
@@ -285,9 +279,9 @@ export async function saveStockLines(
     await db.execute(
       `INSERT INTO ${tables.detail}
          (${tables.parent}, line_no, batch_id, material_variant_id, product_id, quantity,
-          item_code_snapshot, item_name_snapshot, unit_snapshot, remark, corrects_transaction_id
+          item_code_snapshot, item_name_snapshot, unit_snapshot, remark
           ${inbound ? ', target_mode, new_batch_key, purchase_order_line_id, procurement_receipt_line_id' : ''})
-       VALUES (CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${inbound ? ', ?, ?, ?, ?' : ''})`,
+       VALUES (CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, ?, ?, ?${inbound ? ', ?, ?, ?, ?' : ''})`,
       [orderId, lineNo, ...values],
     );
   }
@@ -325,15 +319,9 @@ function parseStockDraftLine(
   if (line.newBatchKey != null && Array.from(line.newBatchKey).length > 100) {
     invalidStockDraft('新批次分组最多 100 个字符');
   }
-  const correctsTransactionId = optionalStockId(line.correctsTransactionId, '原库存流水');
   if (targetMode === 'new') {
-    if (
-      direction !== 'inbound' ||
-      itemId === null ||
-      batchId !== null ||
-      correctsTransactionId !== null
-    ) {
-      invalidStockDraft('新批次只能用于普通入库，请选用物料版本或成品');
+    if (direction !== 'inbound' || itemId === null || batchId !== null) {
+      invalidStockDraft('新批次只能用于入库，请选用物料版本或成品');
     }
   } else if (targetMode !== 'existing' || batchId === null || newBatchKey != null) {
     invalidStockDraft('请选择已有库存批次');
@@ -353,7 +341,6 @@ function parseStockDraftLine(
     newBatchKey,
     quantity: line.quantity,
     remark: cleanStockText(line.remark, '明细备注'),
-    correctsTransactionId,
   };
 }
 
@@ -363,7 +350,7 @@ function optionalStockId(id: string | null | undefined, label: string): string |
   return id;
 }
 
-async function lockStockBatches(
+export async function lockStockBatches(
   db: PoolConnection,
   ids: string[],
   allowInactive: boolean,

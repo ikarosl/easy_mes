@@ -2,24 +2,28 @@ import {
   inventoryBatchStatusLabels,
   inventoryOrderStatusLabels,
   inventoryStockStatusLabels,
-  isProductionStockSource,
   type InventoryBatchStatus,
   type InventoryDirection,
   type InventoryOrderStatus,
+  type InventorySourceType,
   type InventoryStockStatus,
 } from '@mes/contracts/inventory';
 import { formatBeijingDateTime } from '@mes/utils';
-import type { InventoryOrderDetailDto } from '../../api/generated/api.schemas';
+import type { InventoryLineDto } from '../../api/generated/api.schemas';
 
 export const inventoryDirectionLabels = { inbound: '入库', outbound: '出库' } as const;
 
-export function inventoryOrderTypeLabel(direction: InventoryDirection, sourceType: string): string {
-  if (sourceType === 'purchase') return direction === 'inbound' ? '采购入库' : '采购入库冲减';
-  if (sourceType === 'production_issue')
-    return direction === 'outbound' ? '生产领料' : '生产领料冲减';
-  if (sourceType === 'production_return')
-    return direction === 'inbound' ? '生产退料' : '生产退料冲减';
-  return `其他${inventoryDirectionLabels[direction]}`;
+export function inventoryOrderTypeLabel(
+  direction: InventoryDirection,
+  sourceType: InventorySourceType,
+): string {
+  const labels = {
+    other: `其他${inventoryDirectionLabels[direction]}`,
+    purchase: '采购入库',
+    production_issue: '生产领料',
+    production_return: '生产退料',
+  } as const;
+  return labels[sourceType];
 }
 
 export function inventoryOrderConfirmLabel(
@@ -31,14 +35,17 @@ export function inventoryOrderConfirmLabel(
   return `确认${inventoryDirectionLabels[direction]}`;
 }
 
-export function isProductionStockDocument(order: InventoryOrderDetailDto): boolean {
-  return (
-    isProductionStockSource(order.sourceType) &&
-    order.lines.every((line) => !line.correctsTransactionId)
-  );
-}
-
 export const pendingOrderStatus = { inbound: 'pending', outbound: 'pending_picking' } as const;
+
+export type PostedInventoryLine = InventoryLineDto & {
+  batchId: string;
+  transactionId: string;
+  effectiveQuantity: number;
+};
+
+export function isPostedInventoryLine(line: InventoryLineDto): line is PostedInventoryLine {
+  return Boolean(line.batchId && line.transactionId) && typeof line.effectiveQuantity === 'number';
+}
 
 const orderTags = {
   pending: 'warning',
@@ -62,18 +69,14 @@ export function stockStatusLabel(value: string): string {
   return inventoryStockStatusLabels[value as InventoryStockStatus] ?? value;
 }
 
-export function correctionLabel(direction: InventoryDirection, source: InventoryDirection): string {
-  return direction === source
-    ? direction === 'inbound'
-      ? '补入'
-      : '补出'
-    : `冲减原${inventoryDirectionLabels[source]}`;
-}
-
 const quantityFormatter = new Intl.NumberFormat('zh-CN');
 
 export function formatInventoryQuantity(value: string | number): string {
   return quantityFormatter.format(typeof value === 'string' ? BigInt(value) : value);
+}
+
+export function formatInventoryQuantityChange(value: number): string {
+  return `${value > 0 ? '+' : ''}${formatInventoryQuantity(value)}`;
 }
 
 export function formatInventoryTime(value: string | null): string {

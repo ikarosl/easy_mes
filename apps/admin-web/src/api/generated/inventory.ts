@@ -8,12 +8,15 @@ import type {
   CancelInventoryOrderDto,
   CancelInventoryOrderParams,
   ConfirmInventoryOrderParams,
+  CorrectInventoryLineDto,
+  CorrectInventoryLineParams,
   CreateInventoryOrderDto,
   CreateInventoryOrderParams,
   InventoryBalancePageDto,
   InventoryBatchPageDto,
   InventoryCommandResultDto,
   InventoryItemOptionPageDto,
+  InventoryLineCorrectionPageDto,
   InventoryMaterialDemandPageDto,
   InventoryOrderDetailDto,
   InventoryOrderPageDto,
@@ -23,6 +26,7 @@ import type {
   ListInventoryBatchOptionsParams,
   ListInventoryBatchesParams,
   ListInventoryItemOptionsParams,
+  ListInventoryLineCorrectionsParams,
   ListInventoryMaterialDemandsParams,
   ListInventoryOrdersParams,
   ListInventoryTransactionsParams,
@@ -193,6 +197,47 @@ export const updateInventoryOrder = (
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       data: updateInventoryOrderDto,
+      params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查看单据行数量更正记录
+ */
+export const listInventoryLineCorrections = (
+  direction: 'inbound' | 'outbound',
+  id: string,
+  lineId: string,
+  params?: ListInventoryLineCorrectionsParams,
+  options?: SecondParameter<typeof apiRequest<InventoryLineCorrectionPageDto>>,
+) => {
+  return apiRequest<InventoryLineCorrectionPageDto>(
+    {
+      url: `/api/inventory/orders/${encodeURIComponent(String(direction))}/${encodeURIComponent(String(id))}/lines/${encodeURIComponent(String(lineId))}/corrections`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 更正已确认单据行的有效数量并记账
+ */
+export const correctInventoryLine = (
+  direction: 'inbound' | 'outbound',
+  id: string,
+  lineId: string,
+  correctInventoryLineDto: CorrectInventoryLineDto,
+  params?: CorrectInventoryLineParams,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/orders/${encodeURIComponent(String(direction))}/${encodeURIComponent(String(id))}/lines/${encodeURIComponent(String(lineId))}/corrections`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: correctInventoryLineDto,
       params,
     },
     options,
@@ -473,6 +518,12 @@ export type CreateInventoryOrderResult = NonNullable<
 export type GetInventoryOrderResult = NonNullable<Awaited<ReturnType<typeof getInventoryOrder>>>;
 export type UpdateInventoryOrderResult = NonNullable<
   Awaited<ReturnType<typeof updateInventoryOrder>>
+>;
+export type ListInventoryLineCorrectionsResult = NonNullable<
+  Awaited<ReturnType<typeof listInventoryLineCorrections>>
+>;
+export type CorrectInventoryLineResult = NonNullable<
+  Awaited<ReturnType<typeof correctInventoryLine>>
 >;
 export type ListPurchaseInboundSourcesResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseInboundSources>>

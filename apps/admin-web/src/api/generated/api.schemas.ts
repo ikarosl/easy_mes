@@ -1516,7 +1516,7 @@ export interface InventoryTransactionDto {
   stockStatus: string;
   postedAt: string;
   /** @nullable */
-  correctsTransactionId: string | null;
+  correctionId: string | null;
 }
 
 export interface InventoryTransactionPageDto {
@@ -1659,11 +1659,11 @@ export interface InventoryLineDto {
   newBatchKey: string | null;
   quantity: number;
   /** @nullable */
+  effectiveQuantity: number | null;
+  /** @nullable */
   remark: string | null;
   /** @nullable */
   transactionId: string | null;
-  /** @nullable */
-  correctsTransactionId: string | null;
   /** @nullable */
   purchaseOrderLineId: string | null;
   /** @nullable */
@@ -1726,6 +1726,52 @@ export interface InventoryOrderDetailDto {
   lines: InventoryLineDto[];
 }
 
+export interface InventoryLineCorrectionDto {
+  id: string;
+  beforeQuantity: number;
+  afterQuantity: number;
+  reason: string;
+  createdBy: string;
+  /** @nullable */
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface InventoryLineCorrectionPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryLineCorrectionDto[];
+}
+
+export interface CorrectInventoryLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  expectedEffectiveQuantity: number;
+  /**
+   * 更正后的有效数量
+   * @minimum 0
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+export interface InventoryCommandResultDto {
+  id: string;
+}
+
 export interface PurchaseInboundSourcePageDto {
   page: number;
   pageSize: number;
@@ -1761,10 +1807,6 @@ export interface PurchaseInboundDraftDto {
    * @maxItems 50
    */
   lines: PurchaseInboundLineDto[];
-}
-
-export interface InventoryCommandResultDto {
-  id: string;
 }
 
 export interface PurchaseInboundUpdateDto {
@@ -1827,11 +1869,6 @@ export interface InventoryDraftLineDto {
    * @nullable
    */
   remark?: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  correctsTransactionId?: string | null;
 }
 
 export type CreateInventoryOrderDtoKind =
@@ -6415,8 +6452,6 @@ export type ListInventoryTransactionsParams = {
   batchId: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   transactionId?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  correctsTransactionId?: string;
 };
 
 export type ListInventoryItemOptionsParams = {
@@ -6507,6 +6542,30 @@ export type UpdateInventoryOrderSourceType =
   (typeof UpdateInventoryOrderSourceType)[keyof typeof UpdateInventoryOrderSourceType];
 
 export const UpdateInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export type ListInventoryLineCorrectionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type CorrectInventoryLineParams = {
+  sourceType?: CorrectInventoryLineSourceType;
+};
+
+export type CorrectInventoryLineSourceType =
+  (typeof CorrectInventoryLineSourceType)[keyof typeof CorrectInventoryLineSourceType];
+
+export const CorrectInventoryLineSourceType = {
   other: 'other',
   purchase: 'purchase',
   production_issue: 'production_issue',

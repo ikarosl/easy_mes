@@ -3,10 +3,10 @@
     :model-value="active && Boolean(intent)"
     :title="title"
     width="min(1100px, calc(100% - 24px))"
-    :show-close="!submission.submitting.value"
-    :close-on-press-escape="!submission.submitting.value"
-    :before-close="() => void close()"
-    @opened="details?.locateLine()"
+    :show-close="closeStatus !== 'saving'"
+    :close-on-press-escape="closeStatus !== 'saving'"
+    :before-close="() => void closeDialog()"
+    @opened="focusDetail"
   >
     <div
       v-loading="loading"
@@ -22,7 +22,7 @@
         allow-discard
         @refresh="refreshForReview"
         @retry="retry"
-        @discard="close"
+        @discard="closeDialog"
       />
       <el-alert
         v-if="readError"
@@ -54,11 +54,6 @@
           >采用最新单据</el-button
         >
       </template>
-      <InlineHint v-if="correction">
-        原单 {{ correction.order.orderNo }} 第 {{ correction.line.lineNo }} 行，
-        {{ inventoryDirectionLabels[correction.order.direction] }}
-        {{ formatInventoryQuantity(correction.line.quantity) }} {{ correction.line.unit }}。
-      </InlineHint>
       <template v-if="productionDraft && draftSource">
         <InlineHint v-if="draftSource === 'production_issue'">
           按任务选择已分配批次，可按实领数量分次办理。确认出库后扣减库存。
@@ -91,7 +86,6 @@
           v-model="draft"
           :kind="kind"
           :direction="direction"
-          :correction="intent?.mode === 'correction'"
           :disabled="locked"
           :show-errors="showErrors"
         />
@@ -117,16 +111,27 @@
           单据状态已更新，请核对当前状态。
         </InlineHint>
         <InventoryOrderDetails
+          v-show="!correctionLine"
           ref="details"
           :order="order"
           :line-id="lineId"
           :browse="intent?.mode === 'detail'"
-          @open-batch="
-            (id, transactionId, correctsTransactionId) =>
-              $emit('open-batch', id, transactionId, correctsTransactionId)
-          "
-          @open-correction="(target, source) => $emit('open-correction', target, source)"
+          @open-batch="(id, transactionId) => $emit('open-batch', id, transactionId)"
+          @open-corrections="openLineCorrections"
           @open-order="(target, location) => $emit('open-order', target, location)"
+        />
+        <InventoryLineCorrections
+          v-if="correctionLine && correctionView"
+          :key="`${order.id}:${correctionLine.id}`"
+          ref="lineCorrections"
+          :order="order"
+          :line="correctionLine"
+          :active="active"
+          :start-in-editor="correctionView.startEditing"
+          :refreshing-order="loading"
+          :order-read-failed="Boolean(readError)"
+          :refresh-order="refreshDetail"
+          @corrected="completeLineCorrection"
         />
         <el-form
           v-if="intent?.mode === 'cancel' && order.status === pendingOrderStatus[direction]"
@@ -153,8 +158,15 @@
     </div>
     <template #footer>
       <el-button
-        :disabled="submission.submitting.value"
-        @click="close"
+        v-if="correctionLine"
+        :disabled="closeStatus === 'saving'"
+        @click="returnToOrder"
+        >返回单据</el-button
+      >
+      <el-button
+        v-else
+        :disabled="closeStatus === 'saving'"
+        @click="closeDialog"
         >关闭</el-button
       >
       <template v-if="intent?.mode === 'detail' && order">
@@ -190,24 +202,23 @@ import {
   type InventoryItemKind,
   type InventorySourceType,
 } from '@mes/contracts/inventory';
-import { computed, useTemplateRef } from 'vue';
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import InlineHint from '../../components/InlineHint.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
 import { useAuthStore } from '../../stores/auth';
 import InventoryDraftForm from './InventoryDraftForm.vue';
+import InventoryLineCorrections from './InventoryLineCorrections.vue';
 import InventoryOrderDetails from './InventoryOrderDetails.vue';
 import PurchaseInboundDraftForm from './PurchaseInboundDraftForm.vue';
 import ProductionStockDraftForm from './ProductionStockDraftForm.vue';
 import { inventoryTextLimit } from './inventory-draft';
-import type { CorrectionLocation, OrderLocation } from './inventory-navigation';
+import type { OrderLocation } from './inventory-navigation';
 import {
-  correctionLabel,
-  formatInventoryQuantity,
   inventoryDirectionLabels,
   inventoryOrderConfirmLabel,
   inventoryOrderTypeLabel,
-  isProductionStockDocument,
+  isPostedInventoryLine,
   orderStatusMeta,
   pendingOrderStatus,
 } from './inventory-presentation';
@@ -224,32 +235,34 @@ const props = defineProps<{
   kind: InventoryItemKind;
   direction: InventoryDirection;
   lineId?: string;
+  showCorrections?: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
   done: [result: OrderCompletion];
   act: [action: InventoryOrderAction, id: string, sourceType: InventorySourceType];
-  'open-batch': [id: string, transactionId?: string, correctsTransactionId?: string];
-  'open-correction': [direction: InventoryDirection, source: CorrectionLocation];
+  'open-batch': [id: string, transactionId?: string];
   'open-order': [direction: InventoryDirection, order: OrderLocation];
+  'line-corrected': [];
 }>();
 const auth = useAuthStore();
 const directionLabel = inventoryDirectionLabels[props.direction];
 const details = useTemplateRef('details');
+const lineCorrections =
+  useTemplateRef<InstanceType<typeof InventoryLineCorrections>>('lineCorrections');
 const productionForm = useTemplateRef('productionForm');
 const {
   active,
   loading,
   readError,
   order,
-  correction,
   latestOrder,
   draft,
   purchaseDraft,
   productionDraft,
   cancelReason,
   locked,
-  closeStatus,
+  closeStatus: orderCloseStatus,
   showErrors,
   canSubmit,
   submission,
@@ -257,6 +270,7 @@ const {
   retry,
   close,
   load,
+  refreshDetail,
   adoptLatest,
 } = useInventoryOrderDialog({
   intent: () => props.intent,
@@ -265,6 +279,39 @@ const {
   onClose: () => emit('close'),
   onDone: (result) => emit('done', result),
 });
+const detailOrderId = computed(() =>
+  props.intent?.mode === 'detail' ? props.intent.id : undefined,
+);
+const correctionView = shallowRef<{ lineId: string; startEditing: boolean }>();
+const correctionLine = computed(() => {
+  const detail = order.value;
+  if (detail?.id !== detailOrderId.value || detail?.status !== 'completed') return;
+  const line = detail.lines.find((item) => item.id === correctionView.value?.lineId);
+  return line && isPostedInventoryLine(line) ? line : undefined;
+});
+const closeStatus = computed<'saving' | 'dirty' | 'clean'>(
+  () => lineCorrections.value?.closeStatus ?? orderCloseStatus.value,
+);
+let orderPosition:
+  | {
+      trigger: HTMLElement;
+      body: Element | null;
+      scrollTop: number;
+      table: Element | null;
+      scrollLeft: number;
+    }
+  | undefined;
+
+watch(
+  [detailOrderId, () => props.lineId, () => props.showCorrections],
+  ([id, lineId, showCorrections]) => {
+    orderPosition = undefined;
+    correctionView.value =
+      id && lineId && showCorrections ? { lineId, startEditing: false } : undefined;
+  },
+  { immediate: true },
+);
+
 const title = computed(() => {
   const intent = props.intent;
   const suffix = order.value ? ` · ${order.value.orderNo}` : '';
@@ -277,8 +324,6 @@ const title = computed(() => {
   switch (intent?.mode) {
     case 'create':
       return sourceType && sourceType !== 'other' ? `新建${label}单` : `新建其他${label}单`;
-    case 'correction':
-      return `${correctionLabel(props.direction, intent.source.direction)}明细`;
     case 'edit':
       return `编辑${label}单${suffix}`;
     case 'confirm':
@@ -305,7 +350,7 @@ const draftSource = computed(() => {
   return source && isProductionStockSource(source) ? source : undefined;
 });
 const isProductionDocument = computed(() =>
-  Boolean(order.value && isProductionStockDocument(order.value)),
+  Boolean(order.value && isProductionStockSource(order.value.sourceType)),
 );
 const confirmHint = computed(() => {
   if (isProductionDocument.value) {
@@ -327,6 +372,59 @@ const cancelHint = computed(() => {
 function actionLabel(action: InventoryOrderAction, sourceType: InventorySourceType): string {
   if (action === 'confirm') return inventoryOrderConfirmLabel(props.direction, sourceType);
   return action === 'edit' ? '编辑' : '取消';
+}
+
+function focusDetail(): void {
+  if (lineCorrections.value) lineCorrections.value.focus();
+  else void details.value?.locateLine();
+}
+
+async function openLineCorrections(
+  lineId: string,
+  startEditing: boolean,
+  event: MouseEvent,
+): Promise<void> {
+  if (event.currentTarget instanceof HTMLElement) {
+    const trigger = event.currentTarget;
+    const body = trigger.closest('.el-dialog__body');
+    const table = trigger.closest('.el-scrollbar__wrap');
+    orderPosition = {
+      trigger,
+      body,
+      scrollTop: body?.scrollTop ?? 0,
+      table,
+      scrollLeft: table?.scrollLeft ?? 0,
+    };
+  }
+  correctionView.value = { lineId, startEditing };
+  await nextTick();
+  if (orderPosition?.body) orderPosition.body.scrollTop = 0;
+  lineCorrections.value?.focus();
+}
+
+async function returnToOrder(): Promise<void> {
+  if (!(await lineCorrections.value?.confirmDiscard())) return;
+  correctionView.value = undefined;
+  await nextTick();
+  if (orderPosition) {
+    const { trigger, body, scrollTop, table, scrollLeft } = orderPosition;
+    trigger.focus({ preventScroll: true });
+    if (body) body.scrollTop = scrollTop;
+    if (table) table.scrollLeft = scrollLeft;
+    orderPosition = undefined;
+  } else {
+    await details.value?.locateLine();
+  }
+}
+
+async function closeDialog(): Promise<void> {
+  if (lineCorrections.value && !(await lineCorrections.value.confirmDiscard())) return;
+  await close();
+}
+
+function completeLineCorrection(): void {
+  void refreshDetail();
+  emit('line-corrected');
 }
 
 async function refreshForReview(): Promise<void> {

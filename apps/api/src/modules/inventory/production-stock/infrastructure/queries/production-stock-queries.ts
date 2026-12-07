@@ -45,23 +45,6 @@ function pageOf<T>(
   });
 }
 
-/** 原流水的差额取其已确认更正流水的带符号合计。 */
-function productionStockCorrectionQuantity(originalTransactionAlias: 'issue_tx' | 'return_tx') {
-  return (['inbound', 'outbound'] as const)
-    .map(
-      (direction) => `COALESCE((SELECT SUM(correction_tx.quantity_change)
-        FROM ${direction}_detail correction_line
-        JOIN ${direction}_order correction_order
-          ON correction_order.id = correction_line.${direction}_id
-          AND correction_order.status = 'completed'
-        JOIN inventory_transaction correction_tx
-          ON correction_tx.detail_type = '${direction}_detail' AND correction_tx.detail_id = correction_line.id
-        WHERE correction_line.corrects_transaction_id = ${originalTransactionAlias}.id
-          AND correction_line.is_removed = 0), 0)`,
-    )
-    .join(' + ');
-}
-
 function issueSourcesSql(filter = '') {
   const pending = materialAllocationPendingQuantitySql('a');
   return `SELECT a.id AS allocation_id, a.demand_id, demand.task_id,
@@ -81,34 +64,26 @@ function issueSourcesSql(filter = '') {
 
 const originalIssueFrom = `FROM outbound_detail issue_line
     JOIN outbound_order issue_order ON issue_order.id = issue_line.outbound_id
-    JOIN inventory_transaction issue_tx ON issue_tx.detail_type = 'outbound_detail' AND issue_tx.detail_id = issue_line.id
     JOIN item_batch b ON b.id = issue_line.batch_id AND b.material_variant_id = issue_line.material_variant_id
     WHERE issue_order.source_type = 'production_issue' AND issue_order.status = 'completed'
-      AND issue_line.is_removed = 0 AND issue_line.corrects_transaction_id IS NULL
-      AND issue_line.material_allocation_id IS NOT NULL AND issue_line.production_task_id IS NOT NULL
-      AND issue_tx.batch_id = issue_line.batch_id AND issue_tx.quantity_change < 0`;
-const confirmedReturnFrom = `FROM inbound_detail return_line
+      AND issue_line.is_removed = 0
+      AND issue_line.material_allocation_id IS NOT NULL AND issue_line.production_task_id IS NOT NULL`;
+const returnFrom = `FROM inbound_detail return_line
     JOIN inbound_order return_order ON return_order.id = return_line.inbound_id
-    JOIN inventory_transaction return_tx ON return_tx.detail_type = 'inbound_detail' AND return_tx.detail_id = return_line.id
-    WHERE return_line.is_removed = 0 AND return_line.corrects_transaction_id IS NULL
-      AND return_order.source_type = 'production_return' AND return_order.status = 'completed'`;
-const pendingReturnFrom = `FROM inbound_detail return_line
-    JOIN inbound_order return_order ON return_order.id = return_line.inbound_id
-    WHERE return_line.is_removed = 0 AND return_line.corrects_transaction_id IS NULL
-      AND return_order.source_type = 'production_return' AND return_order.status = 'pending'`;
+    WHERE return_line.is_removed = 0 AND return_order.source_type = 'production_return'`;
 
 function returnSourcesSql(filter = '') {
-  const issued = `-issue_tx.quantity_change - (${productionStockCorrectionQuantity('issue_tx')})`;
-  const returned = `COALESCE((SELECT SUM(return_tx.quantity_change + (${productionStockCorrectionQuantity('return_tx')}))
-    ${confirmedReturnFrom} AND return_line.original_issue_detail_id = issue_line.id), 0)`;
+  const returned = `COALESCE((SELECT SUM(return_line.effective_quantity) ${returnFrom}
+    AND return_order.status = 'completed' AND return_line.original_issue_detail_id = issue_line.id), 0)`;
   const pending = `COALESCE((SELECT SUM(return_line.quantity)
-    ${pendingReturnFrom} AND return_line.original_issue_detail_id = issue_line.id), 0)`;
+    ${returnFrom} AND return_order.status = 'pending' AND return_line.original_issue_detail_id = issue_line.id), 0)`;
   return `SELECT issue_line.id AS original_issue_detail_id, issue_line.outbound_id AS original_issue_order_id,
            issue_order.outbound_no AS original_issue_order_no, issue_line.line_no AS original_issue_line_no,
            issue_line.production_task_id AS task_id, issue_line.batch_id, b.batch_code,
            issue_line.material_variant_id, issue_line.item_code_snapshot AS code,
            issue_line.item_name_snapshot AS name, issue_line.unit_snapshot AS unit,
-           ${issued} AS issued_quantity, ${returned} AS returned_quantity, ${pending} AS pending_return_quantity
+           CAST(issue_line.effective_quantity AS SIGNED) AS issued_quantity,
+           ${returned} AS returned_quantity, ${pending} AS pending_return_quantity
       ${originalIssueFrom}${filter}`;
 }
 
@@ -210,16 +185,14 @@ type CurrentIssueSource = Pick<
   'originalIssueDetailId' | 'batchId' | 'materialVariantId' | 'code' | 'name' | 'unit'
 > & { taskId: string; availableQuantity: bigint };
 
-/** 办理时先锁原领料行。读取有关单据及流水的当前值，避免使用事务中较早建立的快照。 */
+/** 办理时先锁原领料行，再读取领料和各退料单的当前数量。 */
 export async function readCurrentReturnSources(db: PoolConnection, detailIds: readonly string[]) {
   const sources = new Map<string, CurrentIssueSource>();
-  const returnedByTransaction = new Map<string, bigint>();
-  if (!detailIds.length) return { sources, returnedByTransaction };
+  if (!detailIds.length) return sources;
   const placeholders = detailIds.map(() => idParameter).join(', ');
   const [issued] = await db.execute<
     (RowDataPacket &
       Omit<CurrentIssueSource, 'availableQuantity'> & {
-        transactionId: string;
         quantity: number;
       })[]
   >(
@@ -227,73 +200,28 @@ export async function readCurrentReturnSources(db: PoolConnection, detailIds: re
             CAST(issue_line.production_task_id AS CHAR) AS taskId, CAST(issue_line.batch_id AS CHAR) AS batchId,
             CAST(issue_line.material_variant_id AS CHAR) AS materialVariantId, issue_line.item_code_snapshot AS code,
             issue_line.item_name_snapshot AS name, issue_line.unit_snapshot AS unit,
-            CAST(issue_tx.id AS CHAR) AS transactionId, -issue_tx.quantity_change AS quantity
+            issue_line.effective_quantity AS quantity
        ${originalIssueFrom} AND issue_line.id IN (${placeholders})
-       FOR SHARE OF issue_line, issue_order, issue_tx NOWAIT`,
+       FOR SHARE OF issue_line, issue_order NOWAIT`,
     [...detailIds],
   );
-  const [returned] = await db.execute<
-    (RowDataPacket & { originalIssueDetailId: string; transactionId: string; quantity: number })[]
-  >(
-    `SELECT CAST(return_line.original_issue_detail_id AS CHAR) AS originalIssueDetailId,
-            CAST(return_tx.id AS CHAR) AS transactionId, return_tx.quantity_change AS quantity
-       ${confirmedReturnFrom} AND return_line.original_issue_detail_id IN (${placeholders})
-       FOR SHARE NOWAIT`,
-    [...detailIds],
-  );
-  const [pending] = await db.execute<
+  const [returns] = await db.execute<
     (RowDataPacket & { originalIssueDetailId: string; quantity: number })[]
   >(
-    `SELECT CAST(return_line.original_issue_detail_id AS CHAR) AS originalIssueDetailId, return_line.quantity
-       ${pendingReturnFrom} AND return_line.original_issue_detail_id IN (${placeholders})
-       FOR SHARE NOWAIT`,
+    `SELECT CAST(return_line.original_issue_detail_id AS CHAR) AS originalIssueDetailId,
+            CASE WHEN return_order.status = 'completed' THEN return_line.effective_quantity
+                 ELSE return_line.quantity END AS quantity
+       ${returnFrom} AND return_order.status IN ('completed', 'pending')
+         AND return_line.original_issue_detail_id IN (${placeholders})
+       FOR SHARE OF return_line, return_order NOWAIT`,
     [...detailIds],
   );
-  const corrections = await readCurrentCorrectionQuantities(
-    db,
-    [...issued, ...returned].map((row) => row.transactionId),
-  );
-  for (const { transactionId, quantity, ...issue } of issued) {
-    sources.set(issue.originalIssueDetailId, {
-      ...issue,
-      availableQuantity: BigInt(quantity) - (corrections.get(transactionId) ?? 0n),
-    });
+  for (const { quantity, ...issue } of issued) {
+    sources.set(issue.originalIssueDetailId, { ...issue, availableQuantity: BigInt(quantity) });
   }
-  for (const line of returned) {
-    const effective = BigInt(line.quantity) + (corrections.get(line.transactionId) ?? 0n);
-    returnedByTransaction.set(line.transactionId, effective);
-    const source = sources.get(line.originalIssueDetailId);
-    if (source) source.availableQuantity -= effective;
-  }
-  for (const line of pending) {
+  for (const line of returns) {
     const source = sources.get(line.originalIssueDetailId);
     if (source) source.availableQuantity -= BigInt(line.quantity);
   }
-  return { sources, returnedByTransaction };
-}
-
-async function readCurrentCorrectionQuantities(
-  db: PoolConnection,
-  transactionIds: readonly string[],
-) {
-  const quantities = new Map<string, bigint>();
-  if (!transactionIds.length) return quantities;
-  const placeholders = transactionIds.map(() => idParameter).join(', ');
-  for (const direction of ['inbound', 'outbound'] as const) {
-    const [rows] = await db.execute<
-      (RowDataPacket & { transactionId: string; quantity: number })[]
-    >(
-      `SELECT CAST(line.corrects_transaction_id AS CHAR) AS transactionId, entry.quantity_change AS quantity
-         FROM ${direction}_detail line
-         JOIN ${direction}_order doc ON doc.id = line.${direction}_id AND doc.status = 'completed'
-         JOIN inventory_transaction entry ON entry.detail_type = '${direction}_detail' AND entry.detail_id = line.id
-        WHERE line.corrects_transaction_id IN (${placeholders}) AND line.is_removed = 0
-        FOR SHARE NOWAIT`,
-      [...transactionIds],
-    );
-    for (const { transactionId, quantity } of rows) {
-      quantities.set(transactionId, (quantities.get(transactionId) ?? 0n) + BigInt(quantity));
-    }
-  }
-  return quantities;
+  return sources;
 }

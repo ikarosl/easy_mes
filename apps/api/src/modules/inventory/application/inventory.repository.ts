@@ -6,6 +6,7 @@ import type {
   InventoryDirection,
   InventoryItemOption,
   InventoryKind,
+  InventoryLineCorrection,
   InventoryMaterialDemandSearch,
   InventoryOrder,
   InventoryOrderDetail,
@@ -25,7 +26,6 @@ export interface StockDraftLineInput {
   targetMode?: InventoryTargetMode | null;
   newBatchKey?: string | null;
   remark?: string | null;
-  correctsTransactionId?: string | null;
 }
 
 export interface StockDraftInput {
@@ -40,6 +40,12 @@ export interface StockCreateInput extends StockDraftInput {
 
 export interface StockVersionInput {
   version: number;
+}
+
+export interface StockLineCorrectionInput extends StockVersionInput {
+  expectedEffectiveQuantity: number;
+  quantity: number;
+  reason: string;
 }
 
 export type StockUpdateInput = StockDraftInput & StockVersionInput;
@@ -74,6 +80,21 @@ export interface StockWriteResult {
 }
 
 export abstract class InventoryRepository {
+  abstract listLineCorrections(
+    direction: InventoryDirection,
+    id: string,
+    lineId: string,
+    query: StockSearch,
+    sourceTypes: readonly InventorySourceType[],
+  ): Promise<InventoryPage<InventoryLineCorrection>>;
+  abstract correctLine(
+    direction: InventoryDirection,
+    id: string,
+    lineId: string,
+    input: StockLineCorrectionInput,
+    context: StockWriteContext,
+    sourceType: InventorySourceType,
+  ): Promise<StockWriteResult>;
   abstract listBalances(query: StockSearch): Promise<InventoryPage<InventoryBalance>>;
   abstract listMaterialDemands(
     materialVariantId: string,

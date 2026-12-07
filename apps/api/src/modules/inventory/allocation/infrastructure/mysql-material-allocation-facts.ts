@@ -31,20 +31,12 @@ export interface MaterialAllocationForIssue extends AllocationAttributes {
 
 interface StockIssueRow extends RowDataPacket {
   allocationId: string;
-  transactionId: string | null;
   issuedQuantity: number;
   pendingQuantity: number;
   orderNo: string;
 }
 
-interface StockIssueCorrectionRow extends RowDataPacket {
-  originalId: string;
-  issuedQuantity: number;
-  pendingOrderNo: string | null;
-}
-
 const pendingOutbound = "'pending_picking'";
-const pendingInbound = "'pending'";
 const currentRead = 'FOR SHARE NOWAIT';
 const allocationColumns = `CAST(a.id AS CHAR) AS id, CAST(a.demand_id AS CHAR) AS demandId,
   CAST(a.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode,
@@ -56,39 +48,16 @@ function sqlIds(ids: readonly string[]): string {
   return ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
 }
 
-function issueFrom() {
-  return `FROM outbound_detail d JOIN outbound_order h ON h.id = d.outbound_id
-    LEFT JOIN inventory_transaction t ON t.detail_type = 'outbound_detail' AND t.detail_id = d.id`;
-}
+const issueFrom = 'FROM outbound_detail d JOIN outbound_order h ON h.id = d.outbound_id';
+const issueCondition = "d.is_removed = 0 AND h.source_type = 'production_issue'";
 
-const issueCondition = `d.is_removed = 0 AND d.corrects_transaction_id IS NULL
-  AND h.source_type = 'production_issue'`;
-
-function correctionFrom(direction: 'inbound' | 'outbound') {
-  return `FROM ${direction}_detail c JOIN ${direction}_order h ON h.id = c.${direction}_id
-    LEFT JOIN inventory_transaction t ON t.detail_type = '${direction}_detail' AND t.detail_id = c.id`;
-}
-
-const correctionCondition = "c.is_removed = 0 AND h.source_type = 'production_issue'";
-
-/** 合计库存流水所记录的实际净领料。生产退料没有领料更正标记，不参与履约。 */
+/** 需求履约取已确认领料行的生效数量。 */
 function allocationIssuesQuery(): string {
-  const originalIssues = `SELECT d.material_allocation_id AS allocation_id, t.id AS transaction_id,
-      -CAST(t.quantity_change AS SIGNED) AS issued_quantity
-    ${issueFrom()}
-    WHERE ${issueCondition} AND d.material_allocation_id IS NOT NULL
-      AND h.status = 'completed' AND t.id IS NOT NULL`;
-  const corrections = (['inbound', 'outbound'] as const).map((direction) => {
-    return `SELECT o.allocation_id, NULL AS transaction_id,
-        -CAST(t.quantity_change AS SIGNED) AS issued_quantity
-      ${correctionFrom(direction)}
-      JOIN original_issues o ON o.transaction_id = c.corrects_transaction_id
-      WHERE ${correctionCondition} AND h.status = 'completed' AND t.id IS NOT NULL`;
-  });
-  return `WITH original_issues AS (${originalIssues})
-    SELECT item.allocation_id, SUM(item.issued_quantity) AS issued_quantity
-    FROM (SELECT * FROM original_issues UNION ALL ${corrections.join(' UNION ALL ')}) item
-    GROUP BY item.allocation_id`;
+  return `SELECT d.material_allocation_id AS allocation_id,
+      SUM(CAST(d.effective_quantity AS SIGNED)) AS issued_quantity
+    ${issueFrom}
+    WHERE ${issueCondition} AND d.material_allocation_id IS NOT NULL AND h.status = 'completed'
+    GROUP BY d.material_allocation_id`;
 }
 
 export function materialDemandIssuedTotalsQuery(): string {
@@ -116,8 +85,8 @@ export function materialReservedByBatchQuery(): string {
 
 export function materialAllocationPendingQuantitySql(allocationAlias: 'a'): string {
   return `COALESCE((SELECT SUM(d.quantity)
-    FROM outbound_detail d JOIN outbound_order h ON h.id = d.outbound_id
-    WHERE d.material_allocation_id = ${allocationAlias}.id AND d.is_removed = 0
+    ${issueFrom}
+    WHERE d.material_allocation_id = ${allocationAlias}.id
       AND ${issueCondition} AND h.status = ${pendingOutbound}), 0)`;
 }
 
@@ -152,28 +121,22 @@ async function readCurrentAllocations(
 
   const allocationIds = [...allocations.keys()];
   const [issues] = await db.execute<StockIssueRow[]>(
-    `SELECT CAST(d.material_allocation_id AS CHAR) AS allocationId, CAST(t.id AS CHAR) AS transactionId,
-      CASE WHEN h.status = 'completed' THEN -CAST(t.quantity_change AS SIGNED) ELSE 0 END AS issuedQuantity,
+    `SELECT CAST(d.material_allocation_id AS CHAR) AS allocationId,
+      CASE WHEN h.status = 'completed' THEN d.effective_quantity ELSE 0 END AS issuedQuantity,
       CASE WHEN h.status = ${pendingOutbound} THEN d.quantity ELSE 0 END AS pendingQuantity,
       h.outbound_no AS orderNo
-    ${issueFrom()}
+    ${issueFrom}
     WHERE d.material_allocation_id IN (${sqlIds(allocationIds)})
       AND ${issueCondition} AND h.status IN ('completed', ${pendingOutbound})
     ORDER BY d.id ${currentRead}`,
     allocationIds,
   );
-  const originals = new Map<string, MaterialAllocationForIssue>();
   for (const issue of issues) {
     const allocation = allocations.get(issue.allocationId)!;
     allocation.issuedQuantity += Number(issue.issuedQuantity);
     const pendingQuantity = Number(issue.pendingQuantity);
     allocation.pendingQuantity += pendingQuantity;
     if (pendingQuantity > 0) allocation.pendingOrderNo ??= issue.orderNo;
-    if (issue.transactionId !== null) originals.set(issue.transactionId, allocation);
-  }
-  if (originals.size) {
-    await readCurrentCorrections(db, 'inbound', originals);
-    await readCurrentCorrections(db, 'outbound', originals);
   }
   for (const row of allocations.values()) {
     if (row.demandStatus === 'closed') continue;
@@ -183,29 +146,6 @@ async function readCurrentAllocations(
     );
   }
   return allocations;
-}
-
-async function readCurrentCorrections(
-  db: PoolConnection,
-  direction: 'inbound' | 'outbound',
-  originals: ReadonlyMap<string, MaterialAllocationForIssue>,
-): Promise<void> {
-  const ids = [...originals.keys()];
-  const pending = direction === 'inbound' ? pendingInbound : pendingOutbound;
-  const [corrections] = await db.execute<StockIssueCorrectionRow[]>(
-    `SELECT CAST(c.corrects_transaction_id AS CHAR) AS originalId,
-      CASE WHEN h.status = 'completed' THEN -CAST(t.quantity_change AS SIGNED) ELSE 0 END AS issuedQuantity,
-      CASE WHEN h.status = ${pending} THEN h.${direction}_no ELSE NULL END AS pendingOrderNo
-    ${correctionFrom(direction)}
-    WHERE c.corrects_transaction_id IN (${sqlIds(ids)}) AND ${correctionCondition}
-      AND h.status IN ('completed', ${pending}) ORDER BY c.id ${currentRead}`,
-    ids,
-  );
-  for (const correction of corrections) {
-    const allocation = originals.get(correction.originalId)!;
-    allocation.issuedQuantity += Number(correction.issuedQuantity);
-    allocation.pendingOrderNo ??= correction.pendingOrderNo;
-  }
 }
 
 /** 在仓库事务内，先取得生产任务、所选批次，再锁定读取分配和单据事实。 */
@@ -299,9 +239,9 @@ export async function assertNoPendingProductionMaterialDocuments(
   taskId: string,
 ) {
   const [[outbound]] = await db.execute<(RowDataPacket & { orderNo: string })[]>(
-    `SELECT h.outbound_no AS orderNo FROM outbound_detail d JOIN outbound_order h ON h.id = d.outbound_id
-      WHERE d.production_task_id = CAST(? AS UNSIGNED) AND d.is_removed = 0
-        AND h.source_type = 'production_issue' AND h.status = ${pendingOutbound}
+    `SELECT h.outbound_no AS orderNo ${issueFrom}
+      WHERE d.production_task_id = CAST(? AS UNSIGNED)
+        AND ${issueCondition} AND h.status = ${pendingOutbound}
       LIMIT 1 FOR SHARE OF d, h NOWAIT`,
     [taskId],
   );
@@ -311,26 +251,6 @@ export async function assertNoPendingProductionMaterialDocuments(
       'TASK_MATERIAL_ISSUE_PENDING',
       `领料单 ${outbound.orderNo} 仍待确认，请先确认或取消。`,
     );
-
-  for (const direction of ['inbound', 'outbound'] as const) {
-    const pending = direction === 'inbound' ? pendingInbound : pendingOutbound;
-    const [[correction]] = await db.execute<(RowDataPacket & { orderNo: string })[]>(
-      `SELECT h.${direction}_no AS orderNo FROM outbound_detail d
-        JOIN inventory_transaction t ON t.detail_type = 'outbound_detail' AND t.detail_id = d.id
-        JOIN ${direction}_detail c ON c.corrects_transaction_id = t.id
-        JOIN ${direction}_order h ON h.id = c.${direction}_id
-       WHERE d.production_task_id = CAST(? AS UNSIGNED) AND c.is_removed = 0
-         AND h.source_type = 'production_issue' AND h.status = ${pending}
-       LIMIT 1 FOR SHARE OF c, h NOWAIT`,
-      [taskId],
-    );
-    if (correction)
-      throw new BusinessRuleError(
-        'conflict',
-        'TASK_MATERIAL_ISSUE_PENDING',
-        `领料更正单 ${correction.orderNo} 仍待确认，请先确认或取消。`,
-      );
-  }
 }
 
 export async function assertNoProductionIssueForWorkOrder(
@@ -343,9 +263,9 @@ export async function assertNoProductionIssueForWorkOrder(
       ? `d.production_work_order_id IS NULL AND h.status = ${pendingOutbound}`
       : `d.production_work_order_id = CAST(? AS UNSIGNED) AND h.status IN ('completed', ${pendingOutbound})`;
   const [[issue]] = await db.execute<(RowDataPacket & { orderNo: string; status: string })[]>(
-    `SELECT h.outbound_no AS orderNo, h.status FROM outbound_detail d JOIN outbound_order h ON h.id = d.outbound_id
+    `SELECT h.outbound_no AS orderNo, h.status ${issueFrom}
       WHERE d.production_task_id = CAST(? AS UNSIGNED) AND ${orderScope}
-        AND d.is_removed = 0 AND h.source_type = 'production_issue'
+        AND ${issueCondition}
       LIMIT 1 FOR SHARE OF d, h NOWAIT`,
     workOrderId === null ? [taskId] : [taskId, workOrderId],
   );

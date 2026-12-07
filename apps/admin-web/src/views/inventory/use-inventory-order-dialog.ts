@@ -18,7 +18,6 @@ import {
 } from '@mes/contracts/inventory';
 import type {
   InventoryCommandResultDto,
-  InventoryLineDto,
   InventoryOrderDetailDto,
 } from '../../api/generated/api.schemas';
 import {
@@ -42,17 +41,12 @@ import { useIdempotentSubmission } from '../../composables/requests/use-idempote
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../stores/auth';
 import {
-  draftFromCorrection,
   draftFromOrder,
   inventoryDraftBody,
   newInventoryLine,
   type InventoryDraft,
 } from './inventory-draft';
-import {
-  inventoryOrderPermissions,
-  inventoryOrderSources,
-  type CorrectionLocation,
-} from './inventory-navigation';
+import { inventoryOrderPermissions, inventoryOrderSources } from './inventory-navigation';
 import {
   newProductionStockDraft,
   productionStockDraftBody,
@@ -64,14 +58,13 @@ import {
   purchaseInboundDraftFromOrder,
   type PurchaseInboundDraft,
 } from './purchase-inbound-draft';
-import { isProductionStockDocument, pendingOrderStatus } from './inventory-presentation';
+import { pendingOrderStatus } from './inventory-presentation';
 import { inventoryReadError } from './use-inventory-list';
 
 export type InventoryOrderAction = 'edit' | 'confirm' | 'cancel';
 
 export type InventoryOrderIntent =
   | { mode: 'create'; sourceType?: InventorySourceType; receiptLineId?: string }
-  | { mode: 'correction'; source: CorrectionLocation }
   | { mode: InventoryOrderAction | 'detail'; id: string; sourceType?: InventorySourceType };
 
 export interface OrderCompletion {
@@ -114,7 +107,6 @@ export function useInventoryOrderDialog(options: {
   const loading = ref(false);
   const readError = ref('');
   const order = shallowRef<InventoryOrderDetailDto>();
-  const correction = shallowRef<{ order: InventoryOrderDetailDto; line: InventoryLineDto }>();
   const latestOrder = shallowRef<InventoryOrderDetailDto>();
   const draft = ref<InventoryDraft>();
   const purchaseDraft = ref<PurchaseInboundDraft>();
@@ -123,14 +115,13 @@ export function useInventoryOrderDialog(options: {
   const showErrors = ref(false);
   let initialDraft = '';
   let disposed = false;
+  let detailNeedsRefresh = false;
   const intent = computed(() => toValue(options.intent));
   const intentKey = computed(() => {
     const target = intent.value;
     if (!target) return '';
     if (target.mode === 'create')
       return [target.mode, target.sourceType, target.receiptLineId].join(':');
-    if (target.mode === 'correction')
-      return `${target.mode}:${target.source.direction}:${target.source.orderId}:${target.source.lineId}`;
     return [target.mode, target.id, target.sourceType].join(':');
   });
   const isCurrent = () => {
@@ -140,16 +131,8 @@ export function useInventoryOrderDialog(options: {
     if (target.mode === 'create') {
       return auth.hasPermission(inventoryOrderPermissions(direction, target.sourceType).create);
     }
-    if (target.mode === 'correction') {
-      return (
-        auth.hasPermission(inventoryOrderPermissions(direction, target.source.sourceType).create) &&
-        auth.hasPermission(
-          inventoryOrderPermissions(target.source.direction, target.source.sourceType).view,
-        )
-      );
-    }
     const sourceType = target.sourceType ?? order.value?.sourceType;
-    const sources = sourceType ? [sourceType] : inventoryOrderSources(kind);
+    const sources = sourceType ? [sourceType] : inventoryOrderSources(kind, direction);
     return sources.some((source) =>
       auth.hasPermission(inventoryOrderPermissions(direction, source).view),
     );
@@ -185,7 +168,7 @@ export function useInventoryOrderDialog(options: {
     if (locked.value || readError.value || !isCurrent()) return false;
     const target = intent.value;
     if (!target || target.mode === 'detail') return false;
-    if (target.mode === 'create' || target.mode === 'correction')
+    if (target.mode === 'create')
       return Boolean(draft.value || purchaseDraft.value || productionDraft.value);
     return Boolean(
       order.value &&
@@ -205,11 +188,11 @@ export function useInventoryOrderDialog(options: {
       submission.reset();
       order.value = undefined;
       latestOrder.value = undefined;
-      correction.value = undefined;
       readError.value = '';
       showErrors.value = false;
       cancelReason.value = '';
       initialDraft = '';
+      detailNeedsRefresh = false;
       draft.value = undefined;
       purchaseDraft.value = undefined;
       productionDraft.value = undefined;
@@ -235,12 +218,13 @@ export function useInventoryOrderDialog(options: {
   onActivated(() => {
     active.value = true;
     if (
-      !order.value &&
-      !draft.value &&
-      !purchaseDraft.value &&
-      !productionDraft.value &&
-      !readError.value &&
-      !loading.value
+      detailNeedsRefresh ||
+      (!order.value &&
+        !draft.value &&
+        !purchaseDraft.value &&
+        !productionDraft.value &&
+        !readError.value &&
+        !loading.value)
     )
       void load();
   });
@@ -258,21 +242,18 @@ export function useInventoryOrderDialog(options: {
   }
 
   function setOrderDraft(value: InventoryOrderDetailDto): void {
-    if (
-      value.sourceType === 'purchase' &&
-      value.lines.every((line) => !line.correctsTransactionId)
-    ) {
+    if (value.sourceType === 'purchase') {
       setPurchaseDraft(purchaseInboundDraftFromOrder(value));
     } else {
       setDraft(draftFromOrder(value));
     }
   }
 
-  async function load(reviewLatest = false): Promise<void> {
+  async function load(reviewLatest = false): Promise<boolean> {
     const target = intent.value;
-    if (!target || !reads.isActive() || !isCurrent()) return;
+    if (!target || !reads.isActive() || !isCurrent()) return false;
     if (target.mode === 'create' && (target.sourceType !== 'purchase' || !target.receiptLineId))
-      return;
+      return false;
     const key = intentKey.value;
     const read = reads.begin(() => isCurrent() && intentKey.value === key);
     loading.value = true;
@@ -283,55 +264,49 @@ export function useInventoryOrderDialog(options: {
           { receiptLineId: target.receiptLineId, page: 1, pageSize: 1 },
           { signal: read.signal },
         );
-        if (!read.isCurrent()) return;
+        if (!read.isCurrent()) return false;
         const source = data.items.find((item) => item.receiptLineId === target.receiptLineId);
         if (!source || source.isVoided) {
           readError.value = '找不到有效的到货行，请核对到货单。';
-          return;
+          return false;
         }
         setPurchaseDraft({ lines: [newPurchaseInboundLine(source)] });
-        return;
+        return true;
       }
-      const source = target.mode === 'correction' ? target.source : undefined;
-      const id = target.mode === 'correction' ? target.source.orderId : target.id;
-      const { data } = await getInventoryOrder(source?.direction ?? direction, id, {
+      const { data } = await getInventoryOrder(direction, target.id, {
         signal: read.signal,
       });
-      if (!read.isCurrent()) return;
-      const expectedSource = target.mode === 'correction' ? source?.sourceType : target.sourceType;
+      if (!read.isCurrent()) return false;
       if (
-        data.id !== id ||
+        data.id !== target.id ||
         data.kind !== kind ||
-        data.direction !== (source?.direction ?? direction) ||
+        data.direction !== direction ||
         !auth.hasPermission(inventoryOrderPermissions(data.direction, data.sourceType).view) ||
-        (expectedSource && data.sourceType !== expectedSource)
+        (target.sourceType && data.sourceType !== target.sourceType)
       ) {
         throw new ApiRequestError('该单据不属于当前库存范围。', { status: 404 });
       }
-      if (source) {
-        const line = data.lines.find((item) => item.id === source.lineId);
-        if (
-          data.status !== 'completed' ||
-          !line?.batchId ||
-          !line.transactionId ||
-          line.correctsTransactionId
-        ) {
-          throw new ApiRequestError('找不到可更正的原库存流水，请核对原单状态。', { status: 409 });
-        }
-        correction.value = { order: data, line };
-        setDraft(draftFromCorrection(line, kind));
-      } else if (reviewLatest) {
+      if (reviewLatest) {
         latestOrder.value = data;
       } else {
         order.value = data;
+        detailNeedsRefresh = false;
         if (target.mode === 'edit' && data.status === pendingOrderStatus[direction])
           setOrderDraft(data);
       }
+      return true;
     } catch (cause) {
       if (read.isCurrent()) readError.value = inventoryReadError(cause, '单据未加载，请重试。');
+      return false;
     } finally {
       if (read.isCurrent()) loading.value = false;
     }
+  }
+
+  function refreshDetail(): Promise<boolean> {
+    if (intent.value?.mode !== 'detail') return Promise.resolve(false);
+    detailNeedsRefresh = true;
+    return load();
   }
 
   function adoptLatest(): void {
@@ -354,10 +329,7 @@ export function useInventoryOrderDialog(options: {
     showErrors.value = true;
     const entry = order.value;
     let result: InventoryCommandResultDto | undefined;
-    const sourceType =
-      target.mode === 'correction'
-        ? target.source.sourceType
-        : (entry?.sourceType ?? target.sourceType);
+    const sourceType = entry?.sourceType ?? target.sourceType;
     const params = sourceType ? { sourceType } : undefined;
     if (productionDraft.value && target.mode === 'create') {
       const body = productionStockDraftBody(productionDraft.value);
@@ -387,7 +359,7 @@ export function useInventoryOrderDialog(options: {
       } else if (target.mode === 'create') {
         result = await submission.submit((request) => createPurchaseInbound(body, request));
       }
-    } else if (target.mode === 'create' || target.mode === 'correction' || target.mode === 'edit') {
+    } else if (target.mode === 'create' || target.mode === 'edit') {
       const body = draft.value && inventoryDraftBody(draft.value, kind, direction);
       if (!body) return;
       if (target.mode === 'edit') {
@@ -411,7 +383,7 @@ export function useInventoryOrderDialog(options: {
       const reason = cancelReason.value.trim();
       if (target.mode === 'cancel' && !reason) return;
       const version = { version: entry.version };
-      if (isProductionStockSource(entry.sourceType) && isProductionStockDocument(entry)) {
+      if (isProductionStockSource(entry.sourceType)) {
         const commands = productionOrderCommands[entry.sourceType];
         result = await submission.submit((request) =>
           target.mode === 'confirm'
@@ -432,10 +404,7 @@ export function useInventoryOrderDialog(options: {
   async function retry(): Promise<void> {
     const target = intent.value;
     if (target && target.mode !== 'detail') {
-      const sourceType =
-        target.mode === 'correction'
-          ? target.source.sourceType
-          : (order.value?.sourceType ?? target.sourceType);
+      const sourceType = order.value?.sourceType ?? target.sourceType;
       finish(target.mode, await submission.retry(), sourceType);
     }
   }
@@ -466,7 +435,6 @@ export function useInventoryOrderDialog(options: {
     loading,
     readError,
     order,
-    correction,
     latestOrder,
     draft,
     purchaseDraft,
@@ -481,6 +449,7 @@ export function useInventoryOrderDialog(options: {
     retry,
     close,
     load,
+    refreshDetail,
     adoptLatest,
   };
 }

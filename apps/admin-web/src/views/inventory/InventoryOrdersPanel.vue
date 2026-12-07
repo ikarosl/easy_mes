@@ -191,15 +191,13 @@
     :direction="direction"
     :intent="intent"
     :line-id="orderLocation?.lineId"
+    :show-corrections="orderLocation?.showCorrections"
     @close="closeDialog"
     @done="completeAction"
     @act="act"
     @open-order="(target, location) => $emit('open-order', target, location)"
-    @open-batch="
-      (id, transactionId, correctsTransactionId) =>
-        $emit('open-batch', id, transactionId, correctsTransactionId)
-    "
-    @open-correction="(target, source) => $emit('open-correction', target, source)"
+    @open-batch="(id, transactionId) => $emit('open-batch', id, transactionId)"
+    @line-corrected="completeLineCorrection"
   />
 </template>
 
@@ -234,7 +232,6 @@ import {
   inventoryOrderPermissions,
   inventoryOrderSources,
   orderPermissions,
-  type CorrectionLocation,
   type OrderLocation,
 } from './inventory-navigation';
 import {
@@ -257,18 +254,15 @@ const props = defineProps<{
   kind: InventoryItemKind;
   direction: InventoryDirection;
   orderLocation?: OrderLocation;
-  correctionLocation?: CorrectionLocation;
   createFromReceiptLineId?: string;
   receiptLineId?: string;
   receiptNo?: string;
 }>();
 const emit = defineEmits<{
   'open-order': [direction: InventoryDirection, location: OrderLocation];
-  'open-batch': [id: string, transactionId?: string, correctsTransactionId?: string];
-  'open-correction': [direction: InventoryDirection, source: CorrectionLocation];
+  'open-batch': [id: string, transactionId?: string];
   'close-location': [];
   'changed-balance': [];
-  'created-correction': [direction: InventoryDirection, location: OrderLocation];
   'created-purchase-inbound': [location: OrderLocation];
   'clear-receipt-filter': [];
 }>();
@@ -280,7 +274,7 @@ const productionSource = direction === 'inbound' ? 'production_return' : 'produc
 const statuses = [pendingOrderStatus[direction], 'completed', 'cancelled'] as const;
 const canViewOther = computed(() => auth.hasPermission(orderPermissions[direction].view));
 const viewableSources = computed(() =>
-  inventoryOrderSources(props.kind).filter((source) =>
+  inventoryOrderSources(props.kind, direction).filter((source) =>
     auth.hasPermission(inventoryOrderPermissions(direction, source).view),
   ),
 );
@@ -298,16 +292,9 @@ const canCreateProduction = computed(
 );
 const active = ref(true);
 const localIntent = shallowRef<InventoryOrderIntent>();
-const completedCorrection = shallowRef<{ source: CorrectionLocation; id: string }>();
 const completedPurchase = shallowRef<{ receiptLineId: string; id: string }>();
 const intent = computed((): InventoryOrderIntent | undefined => {
   if (localIntent.value) return localIntent.value;
-  if (props.correctionLocation && !completedCorrection.value) {
-    const permissions = inventoryOrderPermissions(direction, props.correctionLocation.sourceType);
-    if (auth.hasPermission(permissions.create)) {
-      return { mode: 'correction', source: props.correctionLocation };
-    }
-  }
   if (props.orderLocation) return { mode: 'detail', ...props.orderLocation };
   if (props.createFromReceiptLineId && canCreatePurchase.value && !completedPurchase.value) {
     return { mode: 'create', sourceType: 'purchase', receiptLineId: props.createFromReceiptLineId };
@@ -343,23 +330,6 @@ watch(
     if (receiptLineId !== completed.receiptLineId) completedPurchase.value = undefined;
     else if (isActive)
       emit('created-purchase-inbound', { id: completed.id, sourceType: 'purchase' });
-  },
-);
-
-watch(
-  [() => props.correctionLocation, completedCorrection, active],
-  ([source, completed, isActive]) => {
-    if (!completed || !isActive) return;
-    if (
-      !source ||
-      completed.source.direction !== source.direction ||
-      completed.source.orderId !== source.orderId ||
-      completed.source.lineId !== source.lineId
-    ) {
-      completedCorrection.value = undefined;
-    } else {
-      emit('created-correction', direction, { id: completed.id, sourceType: source.sourceType });
-    }
   },
 );
 
@@ -450,25 +420,26 @@ function closeDialog(): void {
 function completeAction({ mode, id, sourceType }: OrderCompletion): void {
   revision.value += 1;
   if (mode === 'confirm') emit('changed-balance');
-  if (mode === 'correction' && props.correctionLocation) {
-    completedCorrection.value = { source: props.correctionLocation, id };
-  } else {
-    localIntent.value = undefined;
-    if (mode === 'create' && sourceType === 'purchase') {
-      if (props.createFromReceiptLineId) {
-        completedPurchase.value = { receiptLineId: props.createFromReceiptLineId, id };
-      } else if (active.value) {
-        emit('created-purchase-inbound', { id, sourceType });
-      }
-    } else if (
-      mode === 'create' &&
-      sourceType &&
-      isProductionStockSource(sourceType) &&
-      active.value
-    ) {
-      emit('open-order', direction, { id, sourceType });
+  localIntent.value = undefined;
+  if (mode === 'create' && sourceType === 'purchase') {
+    if (props.createFromReceiptLineId) {
+      completedPurchase.value = { receiptLineId: props.createFromReceiptLineId, id };
+    } else if (active.value) {
+      emit('created-purchase-inbound', { id, sourceType });
     }
+  } else if (
+    mode === 'create' &&
+    sourceType &&
+    isProductionStockSource(sourceType) &&
+    active.value
+  ) {
+    emit('open-order', direction, { id, sourceType });
   }
+}
+
+function completeLineCorrection(): void {
+  revision.value += 1;
+  emit('changed-balance');
 }
 </script>
 

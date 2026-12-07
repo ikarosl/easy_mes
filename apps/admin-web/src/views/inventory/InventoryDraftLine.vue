@@ -35,7 +35,7 @@
     </td>
     <td>
       <el-radio-group
-        v-if="direction === 'inbound' && !line.correctsTransactionId"
+        v-if="direction === 'inbound'"
         :model-value="line.mode"
         :aria-label="`第 ${position} 行入库批次方式`"
         class="batch-mode"
@@ -49,7 +49,7 @@
         >
       </el-radio-group>
       <el-form-item
-        v-if="line.mode === 'existing' && !line.correctsTransactionId"
+        v-if="line.mode === 'existing'"
         :error="showErrors && !line.batch ? '请选择库存批次。' : undefined"
       >
         <RemoteSearchSelect
@@ -69,7 +69,7 @@
           @update:model-value="selectBatch"
         />
       </el-form-item>
-      <template v-else-if="line.mode === 'new'">
+      <template v-else>
         <el-select
           :model-value="ownGroup && ownGroup.positions.length > 1 ? ownGroup.key : ''"
           :empty-values="[null, undefined]"
@@ -89,10 +89,6 @@
           />
         </el-select>
         <div class="secondary-line">确认入库后生成批号</div>
-      </template>
-      <template v-else>
-        <div>{{ line.batch?.code }}</div>
-        <div class="secondary-line">原流水 {{ line.correctsTransactionId }}</div>
       </template>
       <div
         v-if="line.batch?.availableQuantity !== undefined"
@@ -126,10 +122,7 @@
         @update:model-value="update({ remark: $event })"
       />
     </td>
-    <td
-      v-if="!correction"
-      class="remove-cell"
-    >
+    <td class="remove-cell">
       <el-button
         type="danger"
         link
@@ -171,7 +164,6 @@ const props = defineProps<{
   groups: BatchGroup[];
   showErrors: boolean;
   disabled: boolean;
-  correction: boolean;
 }>();
 const line = defineModel<InventoryDraftLine>({ required: true });
 defineEmits<{ remove: [] }>();
@@ -187,8 +179,7 @@ const items = usePagedSearchOptions({
   },
 });
 const batches = usePagedSearchOptions({
-  active: () =>
-    !props.disabled && line.value.mode === 'existing' && !line.value.correctsTransactionId,
+  active: () => !props.disabled && line.value.mode === 'existing',
   async fetchPage(query, signal) {
     const { data } = await listInventoryBatchOptions(
       { ...query, kind: props.kind },

@@ -96,7 +96,7 @@ export class InventoryTransactionDto {
   @ApiProperty({ type: String, format: 'date-time' })
   postedAt!: string;
   @ApiProperty({ type: String, nullable: true })
-  correctsTransactionId!: string | null;
+  correctionId!: string | null;
 }
 
 export class InventoryOrderDto {
@@ -210,12 +210,12 @@ export class InventoryLineDto {
   newBatchKey!: string | null;
   @ApiProperty({ type: Number })
   quantity!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  effectiveQuantity!: number | null;
   @ApiProperty({ type: String, nullable: true })
   remark!: string | null;
   @ApiProperty({ type: String, nullable: true })
   transactionId!: string | null;
-  @ApiProperty({ type: String, nullable: true })
-  correctsTransactionId!: string | null;
   @ApiProperty({ type: String, nullable: true })
   purchaseOrderLineId!: string | null;
   @ApiProperty({ type: String, nullable: true })
@@ -271,6 +271,20 @@ export class InventoryTransactionPageDto extends StockPageMetaDto {
 export class InventoryOrderPageDto extends StockPageMetaDto {
   @ApiProperty({ type: [InventoryOrderDto] })
   items!: InventoryOrderDto[];
+}
+
+export class InventoryLineCorrectionDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() beforeQuantity!: number;
+  @ApiProperty() afterQuantity!: number;
+  @ApiProperty() reason!: string;
+  @ApiProperty() createdBy!: string;
+  @ApiProperty({ type: String, nullable: true }) createdByName!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+}
+
+export class InventoryLineCorrectionPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryLineCorrectionDto] }) items!: InventoryLineCorrectionDto[];
 }
 
 export class PurchaseInboundSourcePageDto extends StockPageMetaDto {

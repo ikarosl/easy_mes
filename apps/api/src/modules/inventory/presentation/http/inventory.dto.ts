@@ -112,7 +112,6 @@ export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
 export class InventoryLedgerQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() batchId!: string;
   @ApiPropertyOptional(idField) @optional() @validId() transactionId?: string;
-  @ApiPropertyOptional(idField) @optional() @validId() correctsTransactionId?: string;
 }
 export class InventoryOrderSourceQueryDto {
   @ApiPropertyOptional({ enum: inventorySourceTypes })
@@ -180,10 +179,6 @@ export class InventoryDraftLineDto {
   @IsString()
   @MaxLength(2000)
   remark?: string | null;
-  @ApiPropertyOptional({ ...idField, nullable: true })
-  @IsOptional()
-  @validId()
-  correctsTransactionId?: string | null;
 }
 class InventoryDraftDto {
   @ApiProperty({ minLength: 1, maxLength: 2000 })
@@ -244,4 +239,27 @@ export class CancelInventoryOrderDto extends InventoryVersionDto {
   @IsNotEmpty()
   @MaxLength(2000)
   reason!: string;
+}
+
+export class InventoryOrderLineParamDto extends InventoryOrderParamDto {
+  @ApiProperty(idField) @validId() lineId!: string;
+}
+
+export class CorrectInventoryLineDto extends CancelInventoryOrderDto {
+  @ApiProperty({ type: Number, minimum: 0, maximum: inventoryMaxQuantity })
+  @IsInt()
+  @Min(0)
+  @Max(inventoryMaxQuantity)
+  expectedEffectiveQuantity!: number;
+
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    maximum: inventoryMaxQuantity,
+    description: '更正后的有效数量',
+  })
+  @IsInt()
+  @Min(0)
+  @Max(inventoryMaxQuantity)
+  quantity!: number;
 }

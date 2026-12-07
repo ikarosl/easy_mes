@@ -53,6 +53,8 @@ corepack pnpm db:migrate
 
 `0025_inventory_production_material` 建立[物料分配表、领料和退料的明细来源](../../apps/api/src/modules/inventory/docs/database.md#哪条需求占用了哪批料)，允许生产领料单的原因留空。执行中断或需要降级时保持停写，恢复升级前备份，再核对迁移状态。
 
+`0026_inventory_quantity_correction` 建立[库存数量更正表](../../apps/api/src/modules/inventory/docs/database.md#数量更正)并修改出入库明细。目标库已有入账的出入库明细或旧数量更正记录时，使用新的开发库应用迁移。执行中断或需要降级时保持停写，恢复升级前备份，再核对迁移状态。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

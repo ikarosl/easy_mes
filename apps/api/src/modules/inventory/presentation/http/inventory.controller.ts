@@ -43,9 +43,11 @@ import type { ApiRequest } from '../../../../common/http/request-context.middlew
 import { readIdempotencyKey } from '../../../../common/idempotency/idempotency-key.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
 import { InventoryRepository } from '../../application/inventory.repository.js';
+import { IdentityService } from '../../../identity/public.js';
 import type { InventoryDirection } from '../../application/stock-queries.js';
 import {
   CancelInventoryOrderDto,
+  CorrectInventoryLineDto,
   CreateInventoryOrderDto,
   InventoryBalanceQueryDto,
   InventoryBatchQueryDto,
@@ -55,6 +57,8 @@ import {
   InventoryMaterialVariantParamDto,
   InventoryOptionQueryDto,
   InventoryOrderIdDto,
+  InventoryOrderLineParamDto,
+  InventoryPageQueryDto,
   InventoryOrderParamDto,
   InventoryOrderQueryDto,
   InventoryOrderSourceQueryDto,
@@ -69,6 +73,7 @@ import {
   InventoryBatchPageDto,
   InventoryCommandResultDto,
   InventoryItemOptionPageDto,
+  InventoryLineCorrectionPageDto,
   InventoryMaterialDemandPageDto,
   InventoryOrderDetailDto,
   InventoryOrderPageDto,
@@ -154,7 +159,10 @@ function commandContext(
 @ApiInternalServerErrorResponse({ type: ApiErrorDto })
 @Controller('inventory')
 export class InventoryController {
-  constructor(private readonly inventory: InventoryRepository) {}
+  constructor(
+    private readonly inventory: InventoryRepository,
+    private readonly identity: IdentityService,
+  ) {}
 
   @Get('balances')
   @RequirePermission(inventoryPermissions.view)
@@ -251,6 +259,53 @@ export class InventoryController {
   @ApiNotFoundResponse({ type: ApiErrorDto })
   order(@Param() { direction, id }: InventoryOrderParamDto, @Req() req: ApiRequest) {
     return this.inventory.readOrder(direction, id, readableSources(req, direction));
+  }
+
+  @Get('orders/:direction/:id/lines/:lineId/corrections')
+  @RequirePermission(orderViewPermissions)
+  @ApiOperation({ operationId: 'listInventoryLineCorrections', summary: '查看单据行数量更正记录' })
+  @ApiOkResponse({ type: InventoryLineCorrectionPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  async lineCorrections(
+    @Param() { direction, id, lineId }: InventoryOrderLineParamDto,
+    @Query() query: InventoryPageQueryDto,
+    @Req() req: ApiRequest,
+  ): Promise<InventoryLineCorrectionPageDto> {
+    const page = await this.inventory.listLineCorrections(
+      direction,
+      id,
+      lineId,
+      query,
+      readableSources(req, direction),
+    );
+    const actors = await this.identity.findUserOptions(page.items.map((row) => row.createdBy));
+    return {
+      ...page,
+      items: page.items.map((row) => ({
+        ...row,
+        createdByName: actors.get(row.createdBy)?.displayName ?? null,
+      })),
+    };
+  }
+
+  @Post('orders/:direction/:id/lines/:lineId/corrections')
+  @RequirePermission(orderViewPermissions)
+  @ApiOperation({
+    operationId: 'correctInventoryLine',
+    summary: '更正已确认单据行的有效数量并记账',
+  })
+  @ApiHeader(idempotencyHeader)
+  @ApiCreatedResponse({ type: InventoryCommandResultDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  @ApiConflictResponse({ type: ApiErrorDto })
+  correctLine(
+    @Param() { direction, id, lineId }: InventoryOrderLineParamDto,
+    @Body() body: CorrectInventoryLineDto,
+    @Query() { sourceType = 'other' }: InventoryOrderSourceQueryDto,
+    @Req() req: ApiRequest,
+  ) {
+    const context = commandContext(req, direction, sourceType, 'view');
+    return this.inventory.correctLine(direction, id, lineId, body, context, sourceType);
   }
 
   @Get('purchase-inbound-sources')

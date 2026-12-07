@@ -45,7 +45,7 @@ export function createProductionReturn(
       await lockTaskMaterialDemandsForStock(input.taskId, []);
       const batchIds = await lockOriginalIssueDetails(db, ids);
       await lockProductionStockBatches(db, batchIds);
-      const { sources } = await readCurrentReturnSources(db, ids);
+      const sources = await readCurrentReturnSources(db, ids);
       const selected = input.lines.map((line) => {
         const source = sources.get(line.originalIssueDetailId);
         if (!source || source.taskId !== input.taskId) {
@@ -112,7 +112,7 @@ export function confirmProductionReturn(
       const originalIds = pendingReturnOriginalIds(lines);
       const batchIds = await lockOriginalIssueDetails(db, originalIds);
       await lockProductionStockBatches(db, batchIds);
-      const { sources } = await readCurrentReturnSources(db, originalIds);
+      const sources = await readCurrentReturnSources(db, originalIds);
       const taskIds = new Set<string>();
       for (const line of lines) {
         const source = sources.get(line.originalIssueDetailId!);

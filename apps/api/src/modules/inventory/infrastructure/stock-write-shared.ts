@@ -53,12 +53,12 @@ export interface StockLineRow extends RowDataPacket {
   name: string;
   unit: string;
   quantity: number;
+  effectiveQuantity: number | null;
   remark: string | null;
   batchId: string | null;
   targetMode: InventoryTargetMode | null;
   newBatchKey: string | null;
   isRemoved: number;
-  correctsTransactionId: string | null;
   purchaseOrderLineId: string | null;
   procurementReceiptLineId: string | null;
   materialAllocationId: string | null;
@@ -119,12 +119,7 @@ export async function lockStockDraft(
   version: number,
   sourceType: InventorySourceType,
 ): Promise<StockOrderSnapshot> {
-  if (!isDatabaseId(id)) invalidStockDraft('库存单据 ID 无效');
-  if (!Number.isInteger(version) || version < 1 || version > 4_294_967_295) {
-    invalidStockDraft('库存单据版本无效');
-  }
-  const order = await readStockHeader(db, direction, id, sourceType, true);
-  requireStockVersion(order.version, version);
+  const order = await lockStockOrderAtVersion(db, direction, id, version, sourceType);
   if (order.status !== stockTables[direction].pending) {
     throw new BusinessRuleError(
       'conflict',
@@ -132,10 +127,49 @@ export async function lockStockDraft(
       '只有待确认库存单据可以保存、确认或取消',
     );
   }
+  return { order, lines: await readStockLines(db, direction, id, true) };
+}
+
+export async function lockCompletedStockLine(
+  db: PoolConnection,
+  direction: InventoryDirection,
+  orderId: string,
+  lineId: string,
+  version: number,
+  sourceType: InventorySourceType,
+): Promise<{ order: StockOrderRow; line: StockLineRow }> {
+  const order = await lockStockOrderAtVersion(db, direction, orderId, version, sourceType);
+  if (order.status !== 'completed') {
+    throw new BusinessRuleError(
+      'conflict',
+      'INVALID_STOCK_ORDER_STATE',
+      '只有已确认库存单据可以更正数量',
+    );
+  }
+  const [line] = await readStockLines(db, direction, orderId, true, lineId);
+  if (!line || line.isRemoved !== 0) {
+    throw new BusinessRuleError('not-found', 'STOCK_LINE_NOT_FOUND', '库存单据明细不存在');
+  }
+  return { order, line };
+}
+
+async function lockStockOrderAtVersion(
+  db: PoolConnection,
+  direction: InventoryDirection,
+  id: string,
+  version: number,
+  sourceType: InventorySourceType,
+): Promise<StockOrderRow> {
+  if (!isDatabaseId(id)) invalidStockDraft('库存单据 ID 无效');
+  if (!Number.isInteger(version) || version < 1 || version > 4_294_967_295) {
+    invalidStockDraft('库存单据版本无效');
+  }
+  const order = await readStockHeader(db, direction, id, sourceType, true);
+  requireStockVersion(order.version, version);
   if (order.version === 4_294_967_295) {
     throw new BusinessRuleError('conflict', 'STOCK_ORDER_VERSION_LIMIT', '库存单据版本已达上限');
   }
-  return { order, lines: await readStockLines(db, direction, id, true) };
+  return order;
 }
 
 async function readStockHeader(
@@ -165,6 +199,7 @@ async function readStockLines(
   direction: InventoryDirection,
   id: string,
   lock: boolean,
+  lineId?: string,
 ): Promise<StockLineRow[]> {
   const tables = stockTables[direction];
   const targetColumns =
@@ -181,11 +216,12 @@ async function readStockLines(
   const [lines] = await db.execute<StockLineRow[]>(
     `SELECT CAST(id AS CHAR) AS id, line_no AS lineNo, ${targetColumns}, CAST(batch_id AS CHAR) AS batchId,
        CAST(material_variant_id AS CHAR) AS materialVariantId, CAST(product_id AS CHAR) AS productId,
-       quantity, item_code_snapshot AS code, item_name_snapshot AS name, unit_snapshot AS unit,
-       remark, is_removed AS isRemoved, CAST(corrects_transaction_id AS CHAR) AS correctsTransactionId
+       quantity, effective_quantity AS effectiveQuantity, item_code_snapshot AS code,
+       item_name_snapshot AS name, unit_snapshot AS unit, remark, is_removed AS isRemoved
      FROM ${tables.detail} WHERE ${tables.parent} = CAST(? AS UNSIGNED)
+     ${lineId ? 'AND id = CAST(? AS UNSIGNED)' : ''}
      ORDER BY line_no ${lock ? 'FOR UPDATE' : ''}`,
-    [id],
+    lineId ? [id, lineId] : [id],
   );
   return lines;
 }

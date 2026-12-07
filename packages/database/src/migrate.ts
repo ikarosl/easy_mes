@@ -93,6 +93,7 @@ const migrationsKeepingInitialTables = new Set([
 // 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。
 const mixedMigrationTables: ReadonlyMap<string, readonly string[]> = new Map([
   ['0025_inventory_production_material', ['inventory_material_allocation']],
+  ['0026_inventory_quantity_correction', ['inventory_quantity_correction']],
 ]);
 
 class MigrationError extends Error {}
@@ -320,6 +321,21 @@ async function applyMigration(
        WHERE actor_id = 0 AND action = 'identity.admin.initialize'`,
     );
     if (Number(initial.role_count) > 1) throw new MigrationError('初始化记录对应多个管理员角色，请先核对。');
+  }
+  if (migration.name === '0026_inventory_quantity_correction' && state !== 'applying') {
+    const [legacyStock] = await connection.query<RowDataPacket[]>(
+      `SELECT 1 FROM inbound_order h JOIN inbound_detail d ON d.inbound_id = h.id
+        WHERE h.status = 'completed' AND d.is_removed = 0
+       UNION ALL
+       SELECT 1 FROM outbound_order h JOIN outbound_detail d ON d.outbound_id = h.id
+        WHERE h.status = 'completed' AND d.is_removed = 0
+       UNION ALL SELECT 1 FROM inbound_detail WHERE corrects_transaction_id IS NOT NULL
+       UNION ALL SELECT 1 FROM outbound_detail WHERE corrects_transaction_id IS NOT NULL
+       LIMIT 1`,
+    );
+    if (legacyStock.length > 0) {
+      throw new MigrationError('目标库已有入账的出入库明细或旧数量更正记录，请使用新的开发库执行 0026。');
+    }
   }
   const firstUserId =
     migration.name === identityMigration ? await readFirstIdentityUserId(connection) : undefined;

@@ -57,10 +57,23 @@ export function inventoryOrderPermissions(
   return orderPermissions[direction];
 }
 
-export function inventoryOrderSources(kind: InventoryItemKind): InventorySourceType[] {
-  return kind === 'material'
-    ? ['other', 'purchase', 'production_issue', 'production_return']
-    : ['other'];
+export function inventoryOrderSources(
+  kind: InventoryItemKind,
+  direction: InventoryDirection,
+): InventorySourceType[] {
+  if (kind === 'finished_product') return ['other'];
+  return direction === 'inbound'
+    ? ['other', 'purchase', 'production_return']
+    : ['other', 'production_issue'];
+}
+
+export function canCorrectInventoryMovement(
+  direction: InventoryDirection,
+  sourceType: InventorySourceType,
+  hasPermission: (permission: string) => boolean,
+): boolean {
+  const permissions = inventoryOrderPermissions(direction, sourceType);
+  return hasPermission(permissions.create) && hasPermission(permissions.confirm);
 }
 
 export const inventoryTabLabels = {
@@ -93,13 +106,7 @@ export interface OrderLocation {
   id: string;
   lineId?: string;
   sourceType?: InventorySourceType;
-}
-
-export interface CorrectionLocation {
-  direction: InventoryDirection;
-  orderId: string;
-  lineId: string;
-  sourceType?: InventorySourceType;
+  showCorrections?: boolean;
 }
 
 export interface StockLocation {
@@ -107,7 +114,6 @@ export interface StockLocation {
   materialView: MaterialStockView;
   batchId?: string;
   transactionId?: string;
-  correctsTransactionId?: string;
 }
 
 export function inventoryLocation(
@@ -131,6 +137,7 @@ export function inventoryOrderLocation(
     orderId: order.id,
     lineId: order.lineId,
     sourceType: order.sourceType === 'other' ? undefined : order.sourceType,
+    corrections: order.showCorrections ? '1' : undefined,
   });
 }
 

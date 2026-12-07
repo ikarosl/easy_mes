@@ -169,13 +169,26 @@
         </template>
       </el-table-column>
       <el-table-column
-        label="本次数量"
+        :label="completed ? '原始数量' : '本次数量'"
         min-width="123"
         align="right"
       >
         <template #default="{ row }"
           >{{ formatInventoryQuantity(row.quantity) }} {{ row.unit }}</template
         >
+      </el-table-column>
+      <el-table-column
+        v-if="completed"
+        label="当前有效数量"
+        min-width="125"
+        align="right"
+      >
+        <template #default="{ row }">
+          <template v-if="row.effectiveQuantity != null">
+            {{ formatInventoryQuantity(row.effectiveQuantity) }} {{ row.unit }}
+          </template>
+          <span v-else>—</span>
+        </template>
       </el-table-column>
       <el-table-column
         v-if="hasIssueQuantities"
@@ -207,49 +220,27 @@
         show-overflow-tooltip
       />
       <el-table-column
-        v-if="hasLineActions"
+        v-if="browse && completed"
         label="数量更正"
-        min-width="160"
+        min-width="166"
       >
         <template #default="{ row }">
-          <el-button
-            v-if="row.correctsTransactionId && row.batchId && canBrowseStock"
-            link
-            type="primary"
-            @click="$emit('open-batch', row.batchId, row.correctsTransactionId)"
-            >查看原流水</el-button
-          >
-          <span v-else-if="row.correctsTransactionId">数量更正</span>
-          <template v-else-if="row.transactionId && row.batchId">
+          <template v-if="isPostedInventoryLine(row)">
             <el-button
-              v-if="canBrowseStock"
               link
               type="primary"
-              @click="$emit('open-batch', row.batchId, undefined, row.transactionId)"
+              :aria-label="`第 ${row.lineNo} 行更正记录`"
+              @click="$emit('open-corrections', row.id, false, $event)"
               >更正记录</el-button
             >
-            <el-dropdown
-              v-if="correctionDirections.length"
-              trigger="click"
-              @command="openCorrection($event, row)"
+            <el-button
+              v-if="canStartCorrection"
+              link
+              type="primary"
+              :aria-label="`第 ${row.lineNo} 行发起更正`"
+              @click="$emit('open-corrections', row.id, true, $event)"
+              >发起更正</el-button
             >
-              <el-button
-                link
-                type="primary"
-                >发起更正</el-button
-              >
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item
-                    v-for="direction in correctionDirections"
-                    :key="direction"
-                    :command="direction"
-                  >
-                    {{ correctionLabel(direction, order.direction) }}
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
           </template>
         </template>
       </el-table-column>
@@ -272,23 +263,19 @@ import type { TableInstance } from 'element-plus';
 import { RouterLink } from 'vue-router';
 import type { InventoryLineDto, InventoryOrderDetailDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
+import { canCorrectInventoryMovement, type OrderLocation } from './inventory-navigation';
 import {
-  inventoryOrderPermissions,
-  type CorrectionLocation,
-  type OrderLocation,
-} from './inventory-navigation';
-import {
-  correctionLabel,
   formatInventoryQuantity,
   formatInventoryTime,
   inventoryOrderTypeLabel,
+  isPostedInventoryLine,
   orderStatusMeta,
 } from './inventory-presentation';
 
 const props = defineProps<{ order: InventoryOrderDetailDto; lineId?: string; browse: boolean }>();
 const emit = defineEmits<{
-  'open-batch': [id: string, transactionId?: string, correctsTransactionId?: string];
-  'open-correction': [direction: InventoryDirection, source: CorrectionLocation];
+  'open-batch': [id: string, transactionId?: string];
+  'open-corrections': [lineId: string, startEditing: boolean, event: MouseEvent];
   'open-order': [direction: InventoryDirection, order: OrderLocation];
 }>();
 const auth = useAuthStore();
@@ -317,20 +304,11 @@ const hasOriginalIssue = computed(() => props.order.lines.some(originalIssue));
 const hasIssueQuantities = computed(() =>
   props.order.lines.some((line) => line.productionSource?.issuedQuantity != null),
 );
-const correctionDirections = computed(() =>
-  props.browse && props.order.status === 'completed'
-    ? inventoryDirections.filter((direction) => {
-        const permissions = inventoryOrderPermissions(direction, props.order.sourceType);
-        return auth.hasPermission(permissions.view) && auth.hasPermission(permissions.create);
-      })
-    : [],
-);
-const hasLineActions = computed(
-  () =>
-    props.browse &&
-    (props.order.lines.some((line) => line.correctsTransactionId) ||
-      (props.order.status === 'completed' &&
-        (canBrowseStock.value || correctionDirections.value.length > 0))),
+const completed = computed(() => props.order.status === 'completed');
+const canStartCorrection = computed(() =>
+  inventoryDirections.some((direction) =>
+    canCorrectInventoryMovement(direction, props.order.sourceType, auth.hasPermission),
+  ),
 );
 const groupSizes = computed(() => {
   const sizes = new Map<string, number>();
@@ -402,18 +380,6 @@ function openOriginalIssue(line: InventoryLineDto): void {
     sourceType: 'production_issue',
   });
 }
-
-function openCorrection(direction: unknown, row: InventoryLineDto): void {
-  const target = correctionDirections.value.find((candidate) => candidate === direction);
-  if (target && row.transactionId && row.batchId && !row.correctsTransactionId) {
-    emit('open-correction', target, {
-      direction: props.order.direction,
-      orderId: props.order.id,
-      lineId: row.id,
-      sourceType: props.order.sourceType,
-    });
-  }
-}
 </script>
 
 <style scoped>
@@ -435,9 +401,5 @@ function openCorrection(direction: unknown, row: InventoryLineDto): void {
 }
 .source-link {
   color: var(--el-color-primary);
-}
-.el-dropdown {
-  margin-left: 9px;
-  vertical-align: middle;
 }
 </style>

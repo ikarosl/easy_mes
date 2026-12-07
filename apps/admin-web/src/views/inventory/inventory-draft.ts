@@ -29,7 +29,6 @@ export interface InventoryDraftLine {
   newBatchKey: string;
   quantity: number | undefined;
   remark: string;
-  correctsTransactionId?: string;
 }
 
 export interface InventoryDraft {
@@ -82,7 +81,6 @@ function draftLineFromOrder(line: InventoryLineDto, kind: InventoryItemKind): In
     newBatchKey: line.newBatchKey ?? newBatchKey(),
     quantity: line.quantity,
     remark: line.remark ?? '',
-    correctsTransactionId: line.correctsTransactionId ?? undefined,
   };
 }
 
@@ -91,27 +89,6 @@ export function draftFromOrder(order: InventoryOrderDetailDto): InventoryDraft {
     reason: order.reason ?? '',
     remark: order.remark ?? '',
     lines: order.lines.map((line) => draftLineFromOrder(line, order.kind)),
-  };
-}
-
-export function draftFromCorrection(
-  line: InventoryLineDto,
-  kind: InventoryItemKind,
-): InventoryDraft {
-  return {
-    reason: '',
-    remark: '',
-    lines: [
-      {
-        ...draftLineFromOrder(line, kind),
-        key: newBatchKey(),
-        id: undefined,
-        mode: 'existing',
-        quantity: undefined,
-        remark: '',
-        correctsTransactionId: line.transactionId ?? undefined,
-      },
-    ],
   };
 }
 
@@ -162,7 +139,6 @@ export function inventoryDraftBody(
       targetMode: direction === 'inbound' ? line.mode : undefined,
       newBatchKey: line.mode === 'new' ? line.newBatchKey : undefined,
       remark: line.remark.trim() || null,
-      correctsTransactionId: line.correctsTransactionId,
     });
   }
   return { reason, remark: draft.remark.trim() || null, lines };

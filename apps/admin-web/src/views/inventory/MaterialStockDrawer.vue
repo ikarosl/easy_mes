@@ -6,7 +6,6 @@
     @open-batch="openBatch"
     @open-order="openOrder"
     @change-material-view="changeMaterialView"
-    @change-trace="changeTrace"
     @close="close"
   />
 </template>
@@ -21,34 +20,28 @@ import {
   type MaterialStockSelection,
   type MaterialStockView,
   type OrderLocation,
-  type StockLocation,
 } from './inventory-navigation';
 
 withDefaults(defineProps<{ revision?: number }>(), { revision: 0 });
 const selection = defineModel<MaterialStockSelection | undefined>('location', { required: true });
 const route = useRoute();
 const router = useRouter();
-const batch =
-  shallowRef<Pick<StockLocation, 'batchId' | 'transactionId' | 'correctsTransactionId'>>();
+const batchId = shallowRef<string>();
 const target = computed(() =>
-  selection.value ? { ...selection.value, ...batch.value } : undefined,
+  selection.value ? { ...selection.value, batchId: batchId.value } : undefined,
 );
 
 watch(
   () => selection.value?.materialVariantId,
-  () => (batch.value = undefined),
+  () => (batchId.value = undefined),
 );
 
-function openBatch(batchId: string): void {
-  batch.value = { batchId };
+function openBatch(id: string): void {
+  batchId.value = id;
 }
 
 function changeMaterialView(materialView: MaterialStockView): void {
   if (selection.value) selection.value = { ...selection.value, materialView };
-}
-
-function changeTrace(transactionId?: string, correctsTransactionId?: string): void {
-  if (batch.value) batch.value = { ...batch.value, transactionId, correctsTransactionId };
 }
 
 function openOrder(direction: InventoryDirection, order: OrderLocation): void {
@@ -59,7 +52,7 @@ function openOrder(direction: InventoryDirection, order: OrderLocation): void {
 }
 
 function close(): void {
-  if (batch.value) batch.value = undefined;
+  if (batchId.value) batchId.value = undefined;
   else selection.value = undefined;
 }
 </script>

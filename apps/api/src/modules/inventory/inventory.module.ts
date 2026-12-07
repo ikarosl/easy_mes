@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
 import { listOutstandingMaterialDemands } from '../production/public.js';
+import { IdentityModule } from '../identity/public.js';
+import { correctStockLine } from './infrastructure/stock-line-correction.js';
 import { InventoryRepository } from './application/inventory.repository.js';
 import { listPurchaseInboundSources } from './infrastructure/queries/purchase-inbound-sources.js';
 import {
   listBalances,
   listBatches,
   listItemOptions,
+  listLineCorrections,
   listOrders,
   listTransactions,
   readOrder,
@@ -23,6 +26,8 @@ import { ProductionStockModule } from './production-stock/production-stock.modul
 import { InventoryMaterialAllocationModule } from './allocation/inventory-material-allocation.module.js';
 
 const inventoryRepository = {
+  listLineCorrections,
+  correctLine: correctStockLine,
   listBalances,
   listMaterialDemands: listOutstandingMaterialDemands,
   listBatches,
@@ -40,7 +45,7 @@ const inventoryRepository = {
 } satisfies InventoryRepository;
 
 @Module({
-  imports: [InventoryMaterialAllocationModule, ProductionStockModule],
+  imports: [IdentityModule, InventoryMaterialAllocationModule, ProductionStockModule],
   controllers: [InventoryController],
   providers: [{ provide: InventoryRepository, useValue: inventoryRepository }],
 })
