@@ -412,15 +412,17 @@
         </el-table>
       </InventoryListPanel>
     </template>
-    <template #footer>
+    <template
+      v-if="action"
+      #footer
+    >
       <el-button
         :disabled="submission.submitting.value"
-        @click="action ? backToList() : close()"
+        @click="backToList"
       >
-        {{ action ? '返回列表' : '关闭' }}
+        返回列表
       </el-button>
       <el-button
-        v-if="action"
         type="primary"
         :disabled="locked"
         :loading="submission.submitting.value"
