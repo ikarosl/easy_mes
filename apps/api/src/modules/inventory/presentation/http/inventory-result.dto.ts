@@ -22,6 +22,8 @@ export class InventoryBalanceDto implements InventoryBalance {
   issuable!: boolean;
   @ApiProperty({ type: String, description: '可供生产领用的账面数量。' })
   issuableQuantity!: string;
+  @ApiProperty({ type: String, description: '已分配且尚未领用或释放的数量，含冻结或停用批次。' })
+  reservedQuantity!: string;
   @ApiProperty({ type: String, description: '精确版本下各可用批次尚可分配的数量合计。' })
   availableToAllocateQuantity!: string;
   @ApiProperty({ type: String, description: '各任务对此精确版本的有效未领取量合计。' })

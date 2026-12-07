@@ -41,6 +41,7 @@ export interface InventoryBalance {
   availableQuantity: string;
   issuable: boolean;
   issuableQuantity: string;
+  reservedQuantity: string;
   availableToAllocateQuantity: string;
   outstandingQuantity: string;
   shortageQuantity: string;

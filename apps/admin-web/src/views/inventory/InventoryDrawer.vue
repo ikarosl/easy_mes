@@ -2,7 +2,7 @@
   <el-drawer
     :model-value="visible"
     :title="title"
-    :size="contentLocation?.batchId ? 'min(860px, 100%)' : 'min(680px, 100%)'"
+    size="min(860px, 100%)"
     append-to="body"
     :append-to-body="false"
     :lock-scroll="false"
@@ -99,75 +99,95 @@
       <div
         v-if="material && material.materialVariantId === contentLocation?.materialVariantId"
         v-show="!contentLocation.batchId"
+        class="material-detail"
       >
-        <el-descriptions
-          :column="2"
-          border
+        <dl
+          class="material-overview"
+          aria-label="物料资料与库存"
         >
-          <el-descriptions-item label="完整物料编码">{{ material.code }}</el-descriptions-item>
-          <el-descriptions-item label="物料名称">{{ material.name }}</el-descriptions-item>
-          <el-descriptions-item label="基本单位">{{ material.unit }}</el-descriptions-item>
-          <el-descriptions-item
-            v-if="showAllocations"
-            label="库存分配"
-          >
-            <el-button
-              link
-              type="primary"
-              @click="
-                $emit('open-allocations', {
-                  materialVariantId: material.materialVariantId,
-                  label: material.code,
-                })
-              "
-              >查看物料分配</el-button
-            >
-          </el-descriptions-item>
-        </el-descriptions>
-        <el-descriptions
-          class="material-stock-totals"
-          :column="2"
-          border
-        >
-          <el-descriptions-item label="可用库存">
-            <el-button
-              link
-              type="primary"
-              @click="$emit('change-material-view', 'available')"
-            >
-              {{ formatInventoryQuantity(material.availableQuantity) }} {{ material.unit }}
-            </el-button>
-          </el-descriptions-item>
-          <el-descriptions-item label="可领用账面量">
-            {{ formatInventoryQuantity(material.issuableQuantity) }} {{ material.unit }}
-            <span
-              v-if="!material.issuable"
-              class="issuance-state"
-              >（当前不可领用）</span
-            >
-          </el-descriptions-item>
-          <el-descriptions-item label="可再分配量">
-            {{ formatInventoryQuantity(material.availableToAllocateQuantity) }} {{ material.unit }}
-          </el-descriptions-item>
-          <el-descriptions-item label="未完成需求">
-            <el-button
-              link
-              type="primary"
-              @click="$emit('change-material-view', 'demand')"
-            >
-              {{ formatInventoryQuantity(material.outstandingQuantity) }} {{ material.unit }}
-            </el-button>
-          </el-descriptions-item>
-          <el-descriptions-item label="库存缺口">
-            <el-button
-              link
-              :type="material.shortageQuantity === '0' ? 'primary' : 'danger'"
-              @click="$emit('change-material-view', 'demand')"
-            >
-              {{ formatInventoryQuantity(material.shortageQuantity) }} {{ material.unit }}
-            </el-button>
-          </el-descriptions-item>
-        </el-descriptions>
+          <div>
+            <dt>完整物料编码</dt>
+            <dd>{{ material.code }}</dd>
+          </div>
+          <div>
+            <dt>物料名称</dt>
+            <dd>{{ material.name }}</dd>
+          </div>
+          <div>
+            <dt>基本单位</dt>
+            <dd>{{ material.unit }}</dd>
+          </div>
+          <div>
+            <dt>可用库存</dt>
+            <dd>
+              <el-button
+                link
+                type="primary"
+                @click="$emit('change-material-view', 'available')"
+              >
+                {{ formatInventoryQuantity(material.availableQuantity) }} {{ material.unit }}
+              </el-button>
+              <span
+                v-if="!material.issuable"
+                class="issuance-state"
+              >
+                当前不可领用（可领用账面量 {{ formatInventoryQuantity(material.issuableQuantity) }}
+                {{ material.unit }}）
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>已分配</dt>
+            <dd>{{ formatInventoryQuantity(material.reservedQuantity) }} {{ material.unit }}</dd>
+          </div>
+          <div>
+            <dt>可再分配量</dt>
+            <dd>
+              {{ formatInventoryQuantity(material.availableToAllocateQuantity) }}
+              {{ material.unit }}
+            </dd>
+          </div>
+          <div>
+            <dt>未完成需求</dt>
+            <dd>
+              <el-button
+                link
+                type="primary"
+                @click="$emit('change-material-view', 'demand')"
+              >
+                {{ formatInventoryQuantity(material.outstandingQuantity) }} {{ material.unit }}
+              </el-button>
+            </dd>
+          </div>
+          <div>
+            <dt>库存缺口</dt>
+            <dd>
+              <el-button
+                link
+                :type="material.shortageQuantity === '0' ? 'primary' : 'danger'"
+                @click="$emit('change-material-view', 'demand')"
+              >
+                {{ formatInventoryQuantity(material.shortageQuantity) }} {{ material.unit }}
+              </el-button>
+            </dd>
+          </div>
+          <div v-if="showAllocations">
+            <dt>库存分配</dt>
+            <dd>
+              <el-button
+                link
+                type="primary"
+                @click="
+                  $emit('open-allocations', {
+                    materialVariantId: material.materialVariantId,
+                    label: material.code,
+                  })
+                "
+                >查看物料分配</el-button
+              >
+            </dd>
+          </div>
+        </dl>
         <el-tabs
           :model-value="contentLocation.materialView"
           @tab-change="changeMaterialView"
@@ -210,7 +230,10 @@
         </el-tabs>
       </div>
     </div>
-    <template #footer>
+    <template
+      v-if="contentLocation?.batchId"
+      #footer
+    >
       <el-button @click="close">关闭</el-button>
     </template>
   </el-drawer>
@@ -404,10 +427,44 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
 .issuance-state {
   color: var(--el-text-color-secondary);
 }
-.material-stock-totals {
+.material-detail {
+  container-type: inline-size;
+}
+.material-overview {
   position: sticky;
   top: 0;
   z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 12px;
+  border: 1px solid var(--el-border-color-lighter);
   background: var(--el-bg-color);
+}
+.material-overview > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 6px 10px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.material-overview dt {
+  color: var(--el-text-color-secondary);
+}
+.material-overview dd {
+  min-width: 0;
+  margin: 0;
+}
+.material-overview :deep(.el-button) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+@container (max-width: 620px) {
+  .material-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

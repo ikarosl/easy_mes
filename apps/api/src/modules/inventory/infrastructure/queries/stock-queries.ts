@@ -99,26 +99,28 @@ export function listBalances(query: StockSearch): Promise<InventoryPage<Inventor
   const available = `COALESCE(SUM(CASE WHEN ${isAvailable} THEN q.current_quantity ELSE 0 END), 0)`;
   const issuable = `CASE WHEN ${enabledMaterialVariant} THEN ${available} ELSE 0 END`;
   const allocatable = `CASE WHEN ${enabledMaterialVariant}
-    THEN GREATEST(${available} - COALESCE(reserved.quantity, 0), 0) ELSE 0 END`;
+    THEN GREATEST(${available} - COALESCE(reserved.available_batch_quantity, 0), 0) ELSE 0 END`;
   const demand = 'COALESCE(d.outstanding_quantity, 0)';
   const sql = `SELECT CAST(v.id AS CHAR) AS materialVariantId, v.variant_code AS code,
     m.material_name AS name, m.unit,
     CAST(${available} AS CHAR) AS availableQuantity,
     CASE WHEN ${enabledMaterialVariant} THEN 1 ELSE 0 END AS issuable,
     CAST(${issuable} AS CHAR) AS issuableQuantity,
+    CAST(COALESCE(reserved.quantity, 0) AS CHAR) AS reservedQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity,
     CAST(${demand} AS CHAR) AS outstandingQuantity,
     CAST(GREATEST(${demand} - ${issuable}, 0) AS CHAR) AS shortageQuantity
     FROM material_variants v JOIN materials m ON m.id = v.material_id
     LEFT JOIN item_categories c ON c.id = m.category_id
     LEFT JOIN inventory_material_variant_balance q ON q.material_variant_id = v.id
-    LEFT JOIN (SELECT b.material_variant_id, SUM(a.reserved_quantity) AS quantity
+    LEFT JOIN (SELECT b.material_variant_id, SUM(a.reserved_quantity) AS quantity,
+      SUM(CASE WHEN b.batch_status = 'available' THEN a.reserved_quantity ELSE 0 END) AS available_batch_quantity
       FROM (${materialReservedByBatchQuery()}) a JOIN item_batch b ON b.id = a.batch_id
-      WHERE b.batch_status = 'available' GROUP BY b.material_variant_id) reserved
+      GROUP BY b.material_variant_id) reserved
       ON reserved.material_variant_id = v.id
     LEFT JOIN (${outstanding.sql}) d ON d.material_variant_id = v.id
     ${where} GROUP BY v.id, v.variant_code, m.material_name, m.unit, m.status, v.status,
-      c.status, c.item_kind, d.outstanding_quantity, reserved.quantity
+      c.status, c.item_kind, d.outstanding_quantity, reserved.quantity, reserved.available_batch_quantity
     ${query.materialVariantId ? '' : `HAVING SUM(q.current_quantity) > 0 OR ${demand} > 0`}`;
   return withTransaction(async (db) => {
     const result = await pageOf<Omit<InventoryBalance, 'issuable'> & { issuable: number | string }>(

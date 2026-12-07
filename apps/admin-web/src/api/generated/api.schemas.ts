@@ -1416,6 +1416,8 @@ export interface InventoryBalanceDto {
   issuable: boolean;
   /** 可供生产领用的账面数量。 */
   issuableQuantity: string;
+  /** 已分配且尚未领用或释放的数量，含冻结或停用批次。 */
+  reservedQuantity: string;
   /** 精确版本下各可用批次尚可分配的数量合计。 */
   availableToAllocateQuantity: string;
   /** 各任务对此精确版本的有效未领取量合计。 */
