@@ -29,7 +29,7 @@
       :empty-text="error ? '库存汇总未加载' : '当前筛选下暂无库存和未完成需求'"
     >
       <el-table-column
-        label="完整物料编码"
+        label="完整物料编码 / 名称"
         min-width="200"
         show-overflow-tooltip
       >
@@ -41,44 +41,26 @@
           >
             {{ row.code }}
           </el-button>
+          <div class="secondary-cell">{{ row.name }}</div>
         </template>
       </el-table-column>
       <el-table-column
-        label="物料名称"
-        prop="name"
-        min-width="220"
-        show-overflow-tooltip
-      />
-      <el-table-column
-        label="基本单位"
-        prop="unit"
-        width="100"
-      />
-      <el-table-column
         label="可用库存"
-        width="145"
+        min-width="115"
         align="right"
       >
         <template #default="{ row }">
           <el-button
+            class="quantity-link"
             link
             type="primary"
             @click="$emit('open-material', row.materialVariantId, 'available')"
           >
-            {{ formatInventoryQuantity(row.availableQuantity) }}
+            {{ formatInventoryQuantity(row.availableQuantity) }} {{ row.unit }}
           </el-button>
-        </template>
-      </el-table-column>
-      <el-table-column
-        label="可领用账面量"
-        width="145"
-        align="right"
-      >
-        <template #default="{ row }">
-          {{ formatInventoryQuantity(row.issuableQuantity) }}
           <div
             v-if="!row.issuable"
-            class="issuance-state"
+            class="secondary-cell"
           >
             当前不可领用
           </div>
@@ -86,40 +68,42 @@
       </el-table-column>
       <el-table-column
         label="可分配"
-        width="145"
+        min-width="110"
         align="right"
       >
-        <template #default="{ row }">{{
-          formatInventoryQuantity(row.availableToAllocateQuantity)
-        }}</template>
+        <template #default="{ row }">
+          {{ formatInventoryQuantity(row.availableToAllocateQuantity) }} {{ row.unit }}
+        </template>
       </el-table-column>
       <el-table-column
         label="未完成需求"
-        width="145"
+        min-width="120"
         align="right"
       >
         <template #default="{ row }">
           <el-button
+            class="quantity-link"
             link
             type="primary"
             @click="$emit('open-material', row.materialVariantId, 'demand')"
           >
-            {{ formatInventoryQuantity(row.outstandingQuantity) }}
+            {{ formatInventoryQuantity(row.outstandingQuantity) }} {{ row.unit }}
           </el-button>
         </template>
       </el-table-column>
       <el-table-column
         label="库存缺口"
-        width="145"
+        min-width="115"
         align="right"
       >
         <template #default="{ row }">
           <el-button
+            class="quantity-link"
             link
             :type="row.shortageQuantity === '0' ? 'primary' : 'danger'"
             @click="$emit('open-material', row.materialVariantId, 'demand')"
           >
-            {{ formatInventoryQuantity(row.shortageQuantity) }}
+            {{ formatInventoryQuantity(row.shortageQuantity) }} {{ row.unit }}
           </el-button>
         </template>
       </el-table-column>
@@ -166,7 +150,14 @@ function reset(): void {
 </script>
 
 <style scoped>
-.issuance-state {
+.quantity-link {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.secondary-cell {
   color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-small);
 }
