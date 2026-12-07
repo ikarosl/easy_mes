@@ -226,12 +226,6 @@
         </el-tabs>
       </div>
     </div>
-    <template
-      v-if="contentLocation?.batchId"
-      #footer
-    >
-      <el-button @click="close">关闭</el-button>
-    </template>
   </el-drawer>
 </template>
 
