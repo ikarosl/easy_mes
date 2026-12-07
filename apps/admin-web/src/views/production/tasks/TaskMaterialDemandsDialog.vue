@@ -263,7 +263,7 @@
 </template>
 
 <script setup lang="ts">
-import { workOrderMaxLength } from '@mes/contracts/production';
+import { materialRequestKindLabels, workOrderMaxLength } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type {
@@ -295,7 +295,6 @@ import TaskMutationDialog from './TaskMutationDialog.vue';
 import {
   canWriteTaskMaterials,
   materialDemandStatusLabels,
-  materialRequestKindLabels,
   readOpenDemands,
   readRepeatVariant,
   readTaskMaterialPage,

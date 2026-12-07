@@ -1,4 +1,9 @@
-import { taskStatuses, workOrderQuantityMax, type TaskStatus } from '@mes/contracts/production';
+import {
+  materialRequestKinds,
+  taskStatuses,
+  workOrderQuantityMax,
+  type TaskStatus,
+} from '@mes/contracts/production';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -29,7 +34,6 @@ import {
 } from '../../presentation/http/work-order.dto.js';
 import {
   materialDemandStatuses,
-  materialRequestKinds,
   taskMaterialSources,
   type AddTaskMaterials,
   type CloseTaskMaterial,

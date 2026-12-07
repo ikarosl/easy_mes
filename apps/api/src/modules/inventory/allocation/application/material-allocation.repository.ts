@@ -1,3 +1,4 @@
+import type { MaterialRequestKind } from '@mes/contracts/production';
 import type { InventoryPage, StockSearch } from '../../application/stock-queries.js';
 
 export interface MaterialAllocationSearch extends StockSearch {
@@ -8,6 +9,7 @@ export interface MaterialAllocationSearch extends StockSearch {
 
 export interface MaterialAllocationDemand {
   demandId: string;
+  requestKind: MaterialRequestKind;
   taskId: string;
   taskNo: string;
   workOrderId: string | null;

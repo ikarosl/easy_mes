@@ -16,6 +16,13 @@ export type TaskStatus = (typeof taskStatuses)[number];
 export const taskFinishModes = ['normal', 'early'] as const;
 export type TaskFinishMode = (typeof taskFinishModes)[number];
 
+export const materialRequestKinds = ['initial', 'manual_addition'] as const;
+export type MaterialRequestKind = (typeof materialRequestKinds)[number];
+export const materialRequestKindLabels = {
+  initial: '初始需求',
+  manual_addition: '人工追加',
+} as const satisfies Record<MaterialRequestKind, string>;
+
 export const workOrderTypeLabels = {
   mass_production: '批量生产',
   research: '研发工单',

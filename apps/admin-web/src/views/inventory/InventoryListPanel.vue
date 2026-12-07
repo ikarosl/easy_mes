@@ -2,6 +2,7 @@
   <section
     v-if="keywordLabel"
     class="inventory-query"
+    :class="{ 'query-with-refresh': refreshInQuery }"
     :aria-label="keywordLabel"
   >
     <el-form
@@ -27,28 +28,29 @@
         <el-button @click="$emit('reset')">重置</el-button>
       </el-form-item>
     </el-form>
+    <InventoryListRefresh
+      v-if="refreshInQuery"
+      :label="`刷新${label}`"
+      :loading="loading"
+      @refresh="$emit('refresh')"
+    />
   </section>
   <section class="inventory-table-panel">
-    <TableToolbar>
+    <TableToolbar v-if="!refreshInQuery || $slots.actions">
       <template
         v-if="$slots.actions"
         #actions
         ><slot name="actions"
       /></template>
-      <template #tools>
-        <el-tooltip
-          :content="`刷新${label}`"
-          placement="top"
-        >
-          <el-button
-            :icon="Refresh"
-            text
-            circle
-            :aria-label="`刷新${label}`"
-            :loading="loading"
-            @click="$emit('refresh')"
-          />
-        </el-tooltip>
+      <template
+        v-if="!refreshInQuery"
+        #tools
+      >
+        <InventoryListRefresh
+          :label="`刷新${label}`"
+          :loading="loading"
+          @refresh="$emit('refresh')"
+        />
       </template>
     </TableToolbar>
     <InlineHint
@@ -72,10 +74,10 @@
 </template>
 
 <script setup lang="ts">
-import { Refresh } from '@element-plus/icons-vue';
 import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
+import InventoryListRefresh from './InventoryListRefresh.vue';
 
 defineProps<{
   label: string;
@@ -88,6 +90,7 @@ defineProps<{
   total?: number;
   totalSuffix?: string;
   compact?: boolean;
+  refreshInQuery?: boolean;
 }>();
 const keyword = defineModel<string>('keyword');
 defineEmits<{
@@ -110,6 +113,13 @@ defineEmits<{
 
 .inventory-query {
   padding: 14px 16px 4px;
+}
+
+.query-with-refresh {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .inventory-query :deep(.el-form-item) {

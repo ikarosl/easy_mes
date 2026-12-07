@@ -206,6 +206,7 @@
         :page-size="demands.pageSize.value"
         :total="demands.result.value?.total"
         compact
+        refresh-in-query
         @refresh="demands.load"
         @search="searchDemands"
         @reset="
@@ -217,13 +218,14 @@
       >
         <el-table
           v-loading="demands.loading.value"
+          class="allocation-demands-table"
           :data="demands.result.value?.items ?? []"
           row-key="demandId"
           :empty-text="demands.error.value ? '任务物料需求未加载' : '暂无未完成物料需求'"
         >
           <el-table-column
             label="任务"
-            min-width="155"
+            min-width="144"
           >
             <template #default="{ row }">
               {{ row.taskNo }}
@@ -237,12 +239,20 @@
             <template #default="{ row }">
               {{ row.materialName }}
               <div class="secondary-cell">{{ row.variantCode }}</div>
-              <div class="secondary-cell">需求 #{{ row.demandId }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="需求编号 / 类型"
+            min-width="120"
+          >
+            <template #default="{ row }: { row: MaterialAllocationDemandDto }">
+              #{{ row.demandId }}
+              <div class="secondary-cell">{{ materialRequestKindLabels[row.requestKind] }}</div>
             </template>
           </el-table-column>
           <el-table-column
             label="未完成需求"
-            min-width="106"
+            min-width="100"
             align="right"
           >
             <template #default="{ row }">{{
@@ -251,7 +261,7 @@
           </el-table-column>
           <el-table-column
             label="预留量"
-            min-width="98"
+            min-width="90"
             align="right"
           >
             <template #default="{ row }">{{
@@ -260,7 +270,7 @@
           </el-table-column>
           <el-table-column
             label="需求可分配量"
-            min-width="115"
+            min-width="108"
             align="right"
           >
             <template #default="{ row }">{{
@@ -269,7 +279,7 @@
           </el-table-column>
           <el-table-column
             label="操作"
-            min-width="132"
+            width="128"
           >
             <template #default="{ row }">
               <el-button
@@ -301,6 +311,7 @@
         :page-size="records.pageSize.value"
         :total="records.result.value?.total"
         compact
+        refresh-in-query
         @refresh="records.load"
         @search="searchRecords"
         @reset="
@@ -427,6 +438,7 @@ import {
   inventoryMaxQuantity,
   materialAllocationPermissions,
 } from '@mes/contracts/inventory';
+import { materialRequestKindLabels } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, onActivated, onDeactivated, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import type {
@@ -834,6 +846,12 @@ async function close(): Promise<void> {
 }
 .secondary-cell {
   color: var(--el-text-color-secondary);
+}
+.allocation-demands-table :deep(.cell) {
+  padding-inline: 8px;
+}
+.allocation-demands-table :deep(.el-button + .el-button) {
+  margin-left: 6px;
 }
 .field-error {
   color: var(--el-color-danger);

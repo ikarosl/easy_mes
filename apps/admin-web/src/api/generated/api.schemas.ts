@@ -1905,8 +1905,16 @@ export interface CancelInventoryOrderDto {
   reason: string;
 }
 
+export type MaterialRequestKind = (typeof MaterialRequestKind)[keyof typeof MaterialRequestKind];
+
+export const MaterialRequestKind = {
+  initial: 'initial',
+  manual_addition: 'manual_addition',
+} as const;
+
 export interface MaterialAllocationDemandDto {
   demandId: string;
+  requestKind: MaterialRequestKind;
   taskId: string;
   taskNo: string;
   /** @nullable */
@@ -4281,13 +4289,6 @@ export interface WorkOrderBomUpdateResultDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId: string;
 }
-
-export type MaterialRequestKind = (typeof MaterialRequestKind)[keyof typeof MaterialRequestKind];
-
-export const MaterialRequestKind = {
-  initial: 'initial',
-  manual_addition: 'manual_addition',
-} as const;
 
 export type MaterialDemandStatus = (typeof MaterialDemandStatus)[keyof typeof MaterialDemandStatus];
 

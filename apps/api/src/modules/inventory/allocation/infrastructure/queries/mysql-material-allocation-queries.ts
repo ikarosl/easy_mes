@@ -71,7 +71,7 @@ export function listMaterialAllocationDemands(query: MaterialAllocationSearch) {
       values,
     );
   const reserved = 'COALESCE(a.reserved_quantity, 0)';
-  const sql = `SELECT CAST(d.demand_id AS CHAR) AS demandId, CAST(d.task_id AS CHAR) AS taskId,
+  const sql = `SELECT CAST(d.demand_id AS CHAR) AS demandId, d.request_kind AS requestKind, CAST(d.task_id AS CHAR) AS taskId,
       d.task_no AS taskNo, CAST(d.work_order_id AS CHAR) AS workOrderId, d.work_order_no AS workOrderNo,
       CAST(d.material_variant_id AS CHAR) AS materialVariantId, d.variant_code AS variantCode,
       m.material_name AS materialName, d.unit, d.version, d.requested_quantity AS requestedQuantity,

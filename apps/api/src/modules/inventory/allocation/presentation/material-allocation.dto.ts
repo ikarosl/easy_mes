@@ -1,4 +1,5 @@
 import { inventoryMaxLines, inventoryMaxQuantity } from '@mes/contracts/inventory';
+import { materialRequestKinds, type MaterialRequestKind } from '@mes/contracts/production';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -80,6 +81,8 @@ export class ReleaseMaterialAllocationDto extends MaterialAllocationDemandVersio
 
 class MaterialAllocationDemandDto {
   @ApiProperty() demandId!: string;
+  @ApiProperty({ enum: [...materialRequestKinds], enumName: 'MaterialRequestKind' })
+  requestKind!: MaterialRequestKind;
   @ApiProperty() taskId!: string;
   @ApiProperty() taskNo!: string;
   @ApiProperty({ type: String, nullable: true }) workOrderId!: string | null;

@@ -14,11 +14,6 @@ import type { ProductionTaskItem } from './task-requests';
 
 export const taskMaterialDecisionRequired = 'TASK_MATERIAL_DECISION_REQUIRED';
 
-export const materialRequestKindLabels = {
-  initial: '初始需求',
-  manual_addition: '人工追加',
-} as const;
-
 export const materialDemandStatusLabels = {
   open: '待领',
   fulfilled: '已领齐',

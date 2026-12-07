@@ -32,7 +32,7 @@ const sumRemaining = `SUM(${remaining})`;
 
 /** 仓库按当前任务归属显示可分配的正式需求行。 */
 export function stockMaterialDemandsQuery({ includeClosed = false } = {}): string {
-  return `SELECT d.id AS demand_id, d.version, d.material_variant_id, d.variant_code, d.unit,
+  return `SELECT d.id AS demand_id, r.request_kind, d.version, d.material_variant_id, d.variant_code, d.unit,
       d.requested_quantity, COALESCE(issued.issued_quantity, 0) AS issued_quantity,
       ${remaining} AS outstanding_quantity,
       t.id AS task_id, t.task_no, t.work_order_id, w.work_order_no, t.product_id

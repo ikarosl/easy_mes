@@ -1,12 +1,10 @@
-import type { TaskStatus } from '@mes/contracts/production';
+import type { MaterialRequestKind, TaskStatus } from '@mes/contracts/production';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { taskErrorCodes } from '../../tasks/domain/production-task.js';
 
-export const materialRequestKinds = ['initial', 'manual_addition'] as const;
 export const materialDemandStatuses = ['open', 'fulfilled', 'closed'] as const;
 export const taskMaterialSources = ['work_order', 'product', 'none'] as const;
 
-export type MaterialRequestKind = (typeof materialRequestKinds)[number];
 export type MaterialDemandStatus = (typeof materialDemandStatuses)[number];
 export type TaskMaterialSource = (typeof taskMaterialSources)[number];
 
