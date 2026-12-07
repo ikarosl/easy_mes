@@ -100,7 +100,7 @@
       <div
         v-if="material && material.materialVariantId === contentLocation?.materialVariantId"
         v-show="!contentLocation.batchId"
-        class="material-detail"
+        class="material-detail inline-compact-pagination"
       >
         <dl
           class="material-overview"

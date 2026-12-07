@@ -3,7 +3,7 @@
     :model-value="active"
     :title="title"
     width="min(1050px, calc(100% - 24px))"
-    body-class="material-allocation-dialog-body"
+    body-class="inline-compact-pagination"
     :show-close="!submission.submitting.value"
     :close-on-press-escape="!submission.submitting.value"
     :before-close="() => void close()"
@@ -842,13 +842,6 @@ async function close(): Promise<void> {
 </script>
 
 <style scoped>
-:global(.material-allocation-dialog-body .pagination-footer.pagination-footer--compact) {
-  flex-direction: row;
-  align-items: center;
-  min-height: 40px;
-  padding: 4px 12px;
-}
-
 .el-descriptions,
 .inline-hint,
 .el-alert {

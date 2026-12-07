@@ -153,6 +153,13 @@ defineEmits<{
   padding: 8px 0;
 }
 
+.inline-compact-pagination .pagination-footer--compact {
+  flex-direction: row;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 12px;
+}
+
 .pagination-footer--compact .total-text {
   font-size: 12px;
 }
