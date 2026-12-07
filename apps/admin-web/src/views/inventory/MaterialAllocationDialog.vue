@@ -334,50 +334,36 @@
           >
             <template #default="{ row }">
               {{ row.taskNo }}
-              <div class="secondary-cell">{{ row.workOrderNo || '独立任务' }}</div>
               <div class="secondary-cell">{{ row.variantCode }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="任务归属"
+            min-width="128"
+          >
+            <template #default="{ row }">
+              {{ row.workOrderNo ? '关联工单' : '独立任务' }}
+              <div
+                v-if="row.workOrderNo"
+                class="secondary-cell"
+              >
+                {{ row.workOrderNo }}
+              </div>
             </template>
           </el-table-column>
           <el-table-column
             label="库存批次"
             prop="batchCode"
-            min-width="125"
+            min-width="176"
           />
           <el-table-column
-            label="分配与实领"
+            label="分配与领用"
             min-width="127"
           >
             <template #default="{ row }">
               <div>分配 {{ quantityWithUnit(row.allocatedQuantity, row.unit) }}</div>
-              <div>实领 {{ quantityWithUnit(row.issuedQuantity, row.unit) }}</div>
+              <div>已领 {{ quantityWithUnit(row.issuedQuantity, row.unit) }}</div>
             </template>
-          </el-table-column>
-          <el-table-column
-            label="预留与释放"
-            min-width="137"
-          >
-            <template #default="{ row }">
-              <div>预留 {{ quantityWithUnit(row.reservedQuantity, row.unit) }}</div>
-              <div>已释放 {{ quantityWithUnit(row.releasedQuantity, row.unit) }}</div>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="待确认领料"
-            min-width="106"
-            align="right"
-          >
-            <template #default="{ row }">{{
-              quantityWithUnit(row.pendingQuantity, row.unit)
-            }}</template>
-          </el-table-column>
-          <el-table-column
-            label="可释放量"
-            min-width="91"
-            align="right"
-          >
-            <template #default="{ row }">{{
-              quantityWithUnit(row.availableToReleaseQuantity, row.unit)
-            }}</template>
           </el-table-column>
           <el-table-column
             label="分配时间"
