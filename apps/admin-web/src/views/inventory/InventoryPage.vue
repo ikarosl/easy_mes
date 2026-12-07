@@ -56,6 +56,7 @@
     </KeepAlive>
     <InventoryDrawer
       :kind="kind"
+      :keep-open-on-tab-switch="kind === 'material'"
       :location="stockLocation"
       :revision="balanceRevision"
       :show-allocations="canOpenAllocations"

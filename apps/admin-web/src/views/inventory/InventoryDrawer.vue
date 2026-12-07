@@ -1,12 +1,13 @@
 <template>
   <el-drawer
-    :model-value="visible"
+    :model-value="Boolean(location) && (active || keepOpenOnTabSwitch)"
     :title="title"
     size="min(860px, 100%)"
     append-to="body"
     :append-to-body="false"
     :lock-scroll="false"
     :close-on-click-modal="false"
+    :close-on-press-escape="active"
     :before-close="close"
     modal-class="route-dialog-overlay"
     class="inventory-drawer"
@@ -269,6 +270,7 @@ const props = defineProps<{
   location?: StockLocation;
   revision: number;
   showAllocations?: boolean;
+  keepOpenOnTabSwitch?: boolean;
 }>();
 const emit = defineEmits<{
   'open-batch': [id: string];
