@@ -47,10 +47,33 @@
             >{{ formatInventoryQuantity(batch.availableQuantity) }}
             {{ batch.unit }}</el-descriptions-item
           >
+          <el-descriptions-item
+            v-if="kind === 'material'"
+            label="可再分配量"
+          >
+            {{ formatInventoryQuantity(batch.availableToAllocateQuantity) }} {{ batch.unit }}
+          </el-descriptions-item>
           <el-descriptions-item label="其他库存"
             >{{ formatInventoryQuantity(batch.otherQuantity) }}
             {{ batch.unit }}</el-descriptions-item
           >
+          <el-descriptions-item
+            v-if="showAllocations && batch.materialVariantId"
+            label="库存分配"
+          >
+            <el-button
+              link
+              type="primary"
+              @click="
+                $emit('open-allocations', {
+                  materialVariantId: batch.materialVariantId,
+                  batchId: batch.id,
+                  label: batch.batchCode,
+                })
+              "
+              >查看批次分配</el-button
+            >
+          </el-descriptions-item>
         </el-descriptions>
         <BatchPricingPanel
           v-if="kind === 'material' && canViewPricing"
@@ -88,6 +111,22 @@
           <el-descriptions-item label="完整物料编码">{{ material.code }}</el-descriptions-item>
           <el-descriptions-item label="物料名称">{{ material.name }}</el-descriptions-item>
           <el-descriptions-item label="基本单位">{{ material.unit }}</el-descriptions-item>
+          <el-descriptions-item
+            v-if="showAllocations"
+            label="库存分配"
+          >
+            <el-button
+              link
+              type="primary"
+              @click="
+                $emit('open-allocations', {
+                  materialVariantId: material.materialVariantId,
+                  label: material.code,
+                })
+              "
+              >查看物料分配</el-button
+            >
+          </el-descriptions-item>
         </el-descriptions>
         <el-tabs
           :model-value="contentLocation.materialView"
@@ -127,6 +166,9 @@
               class="issuance-state"
               >（当前不可领用）</span
             >
+          </el-descriptions-item>
+          <el-descriptions-item label="可再分配量">
+            {{ formatInventoryQuantity(material.availableToAllocateQuantity) }} {{ material.unit }}
           </el-descriptions-item>
           <el-descriptions-item label="未完成需求">
             <el-button
@@ -183,6 +225,8 @@
             visible && !contentLocation.batchId && contentLocation.materialView === 'demand'
           "
           :revision="revision"
+          :show-allocations="showAllocations"
+          @open-allocations="openTaskAllocations"
           @refresh="load"
         />
       </div>
@@ -220,6 +264,7 @@ import InventoryMaterialDemandPanel from './InventoryMaterialDemandPanel.vue';
 import InventoryTransactions from './InventoryTransactions.vue';
 import {
   isMaterialStockView,
+  type MaterialAllocationScope,
   type MaterialStockView,
   type OrderLocation,
   type StockLocation,
@@ -231,10 +276,12 @@ const props = defineProps<{
   kind: InventoryItemKind;
   location?: StockLocation;
   revision: number;
+  showAllocations?: boolean;
 }>();
 const emit = defineEmits<{
   'open-batch': [id: string];
   'open-order': [direction: InventoryDirection, location: OrderLocation];
+  'open-allocations': [scope: MaterialAllocationScope];
   'change-material-view': [view: MaterialStockView];
   'change-trace': [transactionId?: string, correctsTransactionId?: string];
   close: [];
@@ -338,6 +385,15 @@ async function load(): Promise<void> {
 
 function changeMaterialView(value: string | number): void {
   if (isMaterialStockView(value)) emit('change-material-view', value);
+}
+
+function openTaskAllocations(taskId: string, taskNo: string): void {
+  if (!material.value) return;
+  emit('open-allocations', {
+    materialVariantId: material.value.materialVariantId,
+    taskId,
+    label: `${material.value.code} · ${taskNo}`,
+  });
 }
 
 async function close(): Promise<void> {

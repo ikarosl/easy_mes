@@ -2,6 +2,10 @@ import type { ReviewedTaskDemand } from '@mes/contracts/production';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import {
+  assertMaterialDemandCanClose,
+  assertNoPendingProductionMaterialDocuments,
+} from '../../../inventory/allocation/public.js';
 import type { DemandDisposition } from '../../tasks/domain/production-task.js';
 
 export interface OpenMaterialDemand {
@@ -27,7 +31,6 @@ export async function readTaskOpenDemands(
   return rows;
 }
 
-// 当前阶段只有需求入账。领料接入时应在这里统一核对预留、待出库和已领量。
 export async function closeMaterialDemand(
   db: PoolConnection,
   row: OpenMaterialDemand,
@@ -36,10 +39,12 @@ export async function closeMaterialDemand(
   reason: string,
   retainedForOrder: string | null = null,
 ): Promise<void> {
+  const issuedQuantity = await assertMaterialDemandCanClose(db, row.id);
+  const closedQuantity = row.requestedQuantity - issuedQuantity;
   await db.execute(
-    `UPDATE production_material_demand SET status = 'closed', closed_quantity = requested_quantity,
+    `UPDATE production_material_demand SET status = 'closed', closed_quantity = ?,
        retained_for_work_order_id = ?, version = version + 1 WHERE id = ?`,
-    [retainedForOrder, row.id],
+    [closedQuantity, retainedForOrder, row.id],
   );
   await writeTransactionalAudit(db, {
     actorId,
@@ -49,7 +54,8 @@ export async function closeMaterialDemand(
     after: {
       taskId,
       status: 'closed',
-      closedQuantity: row.requestedQuantity,
+      issuedQuantity,
+      closedQuantity,
       retainedForWorkOrderId: retainedForOrder,
       reason,
     },
@@ -63,12 +69,13 @@ export async function closeTaskMaterials(
   reason: string,
   reviewed: readonly (ReviewedTaskDemand & { disposition?: DemandDisposition['disposition'] })[],
 ): Promise<void> {
+  await assertNoPendingProductionMaterialDocuments(db, task.id);
   const rows = await readTaskOpenDemands(db, task.id, true);
   const choices = new Map(reviewed.map((item) => [item.demandId, item]));
   if (
     choices.size !== reviewed.length ||
-      choices.size !== rows.length ||
-      rows.some((row) => choices.get(row.id)?.version !== row.version)
+    choices.size !== rows.length ||
+    rows.some((row) => choices.get(row.id)?.version !== row.version)
   ) {
     throw new BusinessRuleError(
       'conflict',

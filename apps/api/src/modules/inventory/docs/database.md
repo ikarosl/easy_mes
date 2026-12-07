@@ -39,7 +39,7 @@
 
 入库明细另有两个可空 ID。`purchase_order_line_id` 直接引用 `procurement_order_line.id`，用于累计该采购行实际入库数。`procurement_receipt_line_id` 引用 `procurement_receipt_line.id`，用于追溯本次交接和检验。采购入库填写两项。普通其他入库留空，差额通过原流水追溯。每个来源各与明细 ID 建一个索引，分别供采购行和到货行查询多次实收。
 
-主单 ID 与行号组合唯一。每次草稿可保存 1 至 50 条有效行，移除的行保留原行号。保存、确认和取消均核对所读的主单版本。只有待确认单可编辑或取消。确认按有效行记账，已确认或已取消的主单与明细均为只读。保存、移除、更正的经过记入操作日志。
+主单 ID 与行号组合唯一。每次草稿可保存 1 至 50 条有效行，移除的行保留原行号。保存、确认和取消均核对所读的主单版本。普通其他出入库和采购入库草稿可编辑。生产领退单的待确认明细已占用可领或可退数量，取消后释放本单额度。确认按有效行记账，已确认或已取消的主单与明细均为只读。保存、移除、更正的经过记入操作日志。
 
 ### 批次档案
 
@@ -66,11 +66,36 @@
 
 库存状态区分可用、待检、冻结和不良。采购入库确认后记入可用库存。其他出入库办理可用批次的可用库存。两个余额字段创建时从 0 起累计，确认后不得为负。批次与版本余额均可由流水和批次当前状态重建。
 
+## 哪条需求占用了哪批料？
+
+`inventory_material_allocation` 的每行是一次分配。一个需求可分到多批，同一批也可分给多个需求。仓库按需求行和批次分别查占用，因此分别以 `(demand_id, id)`、`(batch_id, id)` 建索引。
+
+| 字段 | 类型和默认值 | 用途 |
+| --- | --- | --- |
+| `id`、`demand_id`、`batch_id` | ID，必填 | 自增主键、正式任务需求行、实际库存批次 |
+| `allocated_quantity`、`released_quantity` | INT UNSIGNED，必填，释放量默认 0 | 原分配数量和累计主动释放量。已领数量由该分配对应的已确认出库及其数量更正计算。 |
+| `created_by`、`created_at` | ID、DATETIME(3)，必填，时间默认当前时间 | 谁在何时确认分配 |
+| `released_by`、`released_at` | ID、DATETIME(3)，可空，默认 NULL | 最近一次释放的办理人和时间，每次释放经过查操作日志 |
+| `version` | INT UNSIGNED，默认 1 | 多人办理释放时核对所看到的分配版本 |
+
+## 怎样从退料追到当时领用的任务和批次？
+
+生产领料用 `outbound_order.source_type = 'production_issue'`，生产退料用 `inbound_order.source_type = 'production_return'`。通过原流水办理数量差额时，沿用原业务类型，方向由差额决定。有来源的生产领退单允许主单原因留空。其他出入库和数量更正仍须写原因。
+
+| 表 | 新增字段 | 为什么要保存 |
+| --- | --- | --- |
+| `outbound_detail` | `material_allocation_id`、`production_task_id`、`production_work_order_id`、`production_product_id` | 每条原领料明细对应一笔分配。保存领料时的任务、当时所属工单及当时生产的成品。独立任务的工单为空。物料精确版本、批次和单位沿用单据明细。 |
+| `inbound_detail` | `original_issue_detail_id` | 每条实际退料明细指向一条已确认的原领料出库明细，带回该批次。同一领料行可分次退。 |
+
+这些字段都是可空 ID，默认 NULL。出库明细按分配查待领、实领，按任务和工单查领料历史。入库明细按原领料行查待确认和已确认的退料。差额单用原有的 `corrects_transaction_id` 追到最初的实际领料或退料。数量控制由仓库在同一事务内检查。单据详情按领料行保存的任务、工单 ID 只读 `production_task.task_no`、`production_work_order.work_order_no` 展示单号。
+
 ## 物料库存汇总读取哪些资料？
 
 [库存余额查询](../infrastructure/queries/stock-queries.ts)按版本合并库存余额和[生产提供的未完成需求汇总](../../production/material-demand/infrastructure/task-material-outstanding.ts)，合并后在数据库内分页。生产查询读取 `production_material_demand` 的 `request_id`、`material_variant_id`、`status` 和 `requested_quantity`，以 `production_material_request` 的 `id`、`task_id` 关联 `production_task` 的 `id` 和 `status`。任务和工单明细另读取任务的 `task_no`、`work_order_id` 以及 `production_work_order` 的 `id`、`work_order_no`。
 
 库存余额查询只读 `material_variants` 的 `id`、`material_id`、`variant_code` 和 `status`，`materials` 的 `id`、`material_code`、`material_name`、`unit`、`category_id` 和 `status`，以及 `item_categories` 的 `id`、`item_kind` 和 `status`。计算口径见[库存缺口](../README.md#库存缺口和可再分配量怎么算)。
+
+[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、精确版本及尚未领取的数量。[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或成品选择单据来源。
 
 ## 怎样保证确认和更正后能对上账？
 

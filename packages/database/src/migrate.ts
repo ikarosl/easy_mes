@@ -90,6 +90,11 @@ const migrationsKeepingInitialTables = new Set([
   '0022_inventory_purchase_pricing',
 ]);
 
+// 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。
+const mixedMigrationTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0025_inventory_production_material', ['inventory_material_allocation']],
+]);
+
 class MigrationError extends Error {}
 
 async function readMigrations(): Promise<Migration[]> {
@@ -183,11 +188,12 @@ async function readHistory(
 
   // Subsequent migrations can legitimately rename or remove bootstrap tables.
   const hasLaterSchemaChanges = records.some(
-    ({ name, state }) => state !== 'reverted' && !initialTables.has(name) && !migrationsKeepingInitialTables.has(name),
+    ({ name, state }) => state !== 'reverted' && !initialTables.has(name) &&
+      !mixedMigrationTables.has(name) && !migrationsKeepingInitialTables.has(name),
   );
   if (!hasLaterSchemaChanges) {
     for (const [index, migration] of migrations.entries()) {
-      const { tableNames } = migration;
+      const tableNames = mixedMigrationTables.get(migration.name) ?? migration.tableNames;
       if (tableNames.length === 0) continue;
       const state = records[index]?.state;
       const existing = tableNames.filter((table) => tables.has(table));

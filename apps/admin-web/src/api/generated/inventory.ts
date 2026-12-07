@@ -26,7 +26,16 @@ import type {
   ListInventoryMaterialDemandsParams,
   ListInventoryOrdersParams,
   ListInventoryTransactionsParams,
+  ListProductionIssueCandidatesParams,
+  ListProductionIssueTaskOptionsParams,
+  ListProductionReturnCandidatesParams,
+  ListProductionReturnTaskOptionsParams,
   ListPurchaseInboundSourcesParams,
+  ProductionIssueCandidatePageDto,
+  ProductionIssueDto,
+  ProductionReturnCandidatePageDto,
+  ProductionReturnDto,
+  ProductionStockTaskOptionPageDto,
   PurchaseInboundDraftDto,
   PurchaseInboundSourcePageDto,
   PurchaseInboundUpdateDto,
@@ -278,6 +287,160 @@ export const cancelInventoryOrder = (
     options,
   );
 };
+/**
+ * @summary 查询可办理领料的任务
+ */
+export const listProductionIssueTaskOptions = (
+  params?: ListProductionIssueTaskOptionsParams,
+  options?: SecondParameter<typeof apiRequest<ProductionStockTaskOptionPageDto>>,
+) => {
+  return apiRequest<ProductionStockTaskOptionPageDto>(
+    { url: `/api/inventory/production-issue-task-options`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查询可办理退料的任务
+ */
+export const listProductionReturnTaskOptions = (
+  params?: ListProductionReturnTaskOptionsParams,
+  options?: SecondParameter<typeof apiRequest<ProductionStockTaskOptionPageDto>>,
+) => {
+  return apiRequest<ProductionStockTaskOptionPageDto>(
+    { url: `/api/inventory/production-return-task-options`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 按任务查询可领料的分配
+ */
+export const listProductionIssueCandidates = (
+  params: ListProductionIssueCandidatesParams,
+  options?: SecondParameter<typeof apiRequest<ProductionIssueCandidatePageDto>>,
+) => {
+  return apiRequest<ProductionIssueCandidatePageDto>(
+    { url: `/api/inventory/production-issue-candidates`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 按任务查询可退料的原领料行
+ */
+export const listProductionReturnCandidates = (
+  params: ListProductionReturnCandidatesParams,
+  options?: SecondParameter<typeof apiRequest<ProductionReturnCandidatePageDto>>,
+) => {
+  return apiRequest<ProductionReturnCandidatePageDto>(
+    { url: `/api/inventory/production-return-candidates`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 保存待确认的生产领料单
+ */
+export const createProductionIssue = (
+  productionIssueDto: ProductionIssueDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/production-issues`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: productionIssueDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 保存待确认的生产退料单
+ */
+export const createProductionReturn = (
+  productionReturnDto: ProductionReturnDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/production-returns`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: productionReturnDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 确认生产领料并记账
+ */
+export const confirmProductionIssue = (
+  id: string,
+  inventoryVersionDto: InventoryVersionDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/production-issues/${encodeURIComponent(String(id))}/actions/confirm`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: inventoryVersionDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 确认生产退料并记账
+ */
+export const confirmProductionReturn = (
+  id: string,
+  inventoryVersionDto: InventoryVersionDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/production-returns/${encodeURIComponent(String(id))}/actions/confirm`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: inventoryVersionDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 取消待确认的生产领料单
+ */
+export const cancelProductionIssue = (
+  id: string,
+  cancelInventoryOrderDto: CancelInventoryOrderDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/production-issues/${encodeURIComponent(String(id))}/actions/cancel`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: cancelInventoryOrderDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 取消待确认的生产退料单
+ */
+export const cancelProductionReturn = (
+  id: string,
+  cancelInventoryOrderDto: CancelInventoryOrderDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/production-returns/${encodeURIComponent(String(id))}/actions/cancel`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: cancelInventoryOrderDto,
+    },
+    options,
+  );
+};
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -325,4 +488,34 @@ export type ConfirmInventoryOrderResult = NonNullable<
 >;
 export type CancelInventoryOrderResult = NonNullable<
   Awaited<ReturnType<typeof cancelInventoryOrder>>
+>;
+export type ListProductionIssueTaskOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionIssueTaskOptions>>
+>;
+export type ListProductionReturnTaskOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionReturnTaskOptions>>
+>;
+export type ListProductionIssueCandidatesResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionIssueCandidates>>
+>;
+export type ListProductionReturnCandidatesResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionReturnCandidates>>
+>;
+export type CreateProductionIssueResult = NonNullable<
+  Awaited<ReturnType<typeof createProductionIssue>>
+>;
+export type CreateProductionReturnResult = NonNullable<
+  Awaited<ReturnType<typeof createProductionReturn>>
+>;
+export type ConfirmProductionIssueResult = NonNullable<
+  Awaited<ReturnType<typeof confirmProductionIssue>>
+>;
+export type ConfirmProductionReturnResult = NonNullable<
+  Awaited<ReturnType<typeof confirmProductionReturn>>
+>;
+export type CancelProductionIssueResult = NonNullable<
+  Awaited<ReturnType<typeof cancelProductionIssue>>
+>;
+export type CancelProductionReturnResult = NonNullable<
+  Awaited<ReturnType<typeof cancelProductionReturn>>
 >;

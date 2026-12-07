@@ -22,6 +22,7 @@ export interface StockSearch {
   procurementReceiptLineId?: string;
   batchStatus?: string;
   positiveAvailableOnly?: boolean;
+  positiveAvailableToAllocateOnly?: boolean;
   status?: string;
 }
 
@@ -41,6 +42,7 @@ export interface InventoryBalance {
   otherQuantity: string;
   issuable: boolean;
   issuableQuantity: string;
+  availableToAllocateQuantity: string;
   outstandingQuantity: string;
   shortageQuantity: string;
 }
@@ -62,6 +64,7 @@ export interface InventoryBatch {
   unit: string;
   batchStatus: string;
   availableQuantity: string;
+  availableToAllocateQuantity: string;
   otherQuantity: string;
 }
 
@@ -120,6 +123,23 @@ export interface InventoryLine {
   purchaseOrderLineId: string | null;
   procurementReceiptLineId: string | null;
   source: PurchaseInboundSource | null;
+  productionSource: ProductionStockLineSource | null;
+}
+
+export interface ProductionStockLineSource {
+  taskId: string;
+  taskNo: string;
+  workOrderId: string | null;
+  workOrderNo: string | null;
+  productId: string;
+  allocationId: string;
+  issueDetailId: string;
+  issueOrderId: string;
+  issueOrderNo: string;
+  issueLineNo: number;
+  issuedQuantity: string | null;
+  returnedQuantity: string | null;
+  netIssuedQuantity: string | null;
 }
 
 export type PurchaseInboundSourceQuery = PurchaseInboundReceiptQuery;

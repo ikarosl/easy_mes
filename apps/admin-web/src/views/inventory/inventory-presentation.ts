@@ -2,18 +2,40 @@ import {
   inventoryBatchStatusLabels,
   inventoryOrderStatusLabels,
   inventoryStockStatusLabels,
+  isProductionStockSource,
   type InventoryBatchStatus,
   type InventoryDirection,
   type InventoryOrderStatus,
   type InventoryStockStatus,
 } from '@mes/contracts/inventory';
 import { formatBeijingDateTime } from '@mes/utils';
+import type { InventoryOrderDetailDto } from '../../api/generated/api.schemas';
 
 export const inventoryDirectionLabels = { inbound: '入库', outbound: '出库' } as const;
 
 export function inventoryOrderTypeLabel(direction: InventoryDirection, sourceType: string): string {
   if (sourceType === 'purchase') return direction === 'inbound' ? '采购入库' : '采购入库冲减';
+  if (sourceType === 'production_issue')
+    return direction === 'outbound' ? '生产领料' : '生产领料冲减';
+  if (sourceType === 'production_return')
+    return direction === 'inbound' ? '生产退料' : '生产退料冲减';
   return `其他${inventoryDirectionLabels[direction]}`;
+}
+
+export function inventoryOrderConfirmLabel(
+  direction: InventoryDirection,
+  sourceType?: string,
+): string {
+  if (direction === 'outbound' && sourceType === 'production_issue') return '确认领料出库';
+  if (direction === 'inbound' && sourceType === 'production_return') return '确认退料入库';
+  return `确认${inventoryDirectionLabels[direction]}`;
+}
+
+export function isProductionStockDocument(order: InventoryOrderDetailDto): boolean {
+  return (
+    isProductionStockSource(order.sourceType) &&
+    order.lines.every((line) => !line.correctsTransactionId)
+  );
 }
 
 export const pendingOrderStatus = { inbound: 'pending', outbound: 'pending_picking' } as const;

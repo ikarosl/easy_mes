@@ -102,6 +102,56 @@
         </template>
       </el-table-column>
       <el-table-column
+        v-if="hasProductionSource"
+        label="任务来源"
+        min-width="157"
+      >
+        <template #default="{ row }">
+          <template v-if="row.productionSource">
+            <RouterLink
+              v-if="canBrowseTasks"
+              :to="{ name: 'production-tasks', query: { taskId: row.productionSource.taskId } }"
+              class="source-link"
+              >{{ row.productionSource.taskNo }}</RouterLink
+            >
+            <span v-else>{{ row.productionSource.taskNo }}</span>
+            <div class="secondary-cell">
+              <RouterLink
+                v-if="canBrowseWorkOrders && row.productionSource.workOrderId"
+                :to="{
+                  name: 'production-orders',
+                  query: { workOrderId: row.productionSource.workOrderId },
+                }"
+                class="source-link"
+                >{{ row.productionSource.workOrderNo }}</RouterLink
+              >
+              <span v-else>{{ row.productionSource.workOrderNo || '独立任务' }}</span>
+            </div>
+          </template>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
+      <el-table-column
+        v-if="hasOriginalIssue"
+        label="原领料单"
+        min-width="167"
+      >
+        <template #default="{ row }">
+          <template v-if="originalIssue(row)">
+            <el-button
+              v-if="canBrowseIssue"
+              link
+              type="primary"
+              @click="openOriginalIssue(row)"
+              >{{ row.productionSource.issueOrderNo }}</el-button
+            >
+            <span v-else>{{ row.productionSource.issueOrderNo }}</span>
+            <div class="secondary-cell">第 {{ row.productionSource.issueLineNo }} 行</div>
+          </template>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
+      <el-table-column
         label="库存批次"
         min-width="154"
         show-overflow-tooltip
@@ -126,6 +176,29 @@
         <template #default="{ row }"
           >{{ formatInventoryQuantity(row.quantity) }} {{ row.unit }}</template
         >
+      </el-table-column>
+      <el-table-column
+        v-if="hasIssueQuantities"
+        label="原领料数量"
+        min-width="139"
+        align="right"
+      >
+        <template #default="{ row }">
+          <template v-if="row.productionSource?.issuedQuantity != null">
+            <div>
+              原领 {{ formatInventoryQuantity(row.productionSource.issuedQuantity) }} {{ row.unit }}
+            </div>
+            <div v-if="row.productionSource.returnedQuantity != null">
+              已退 {{ formatInventoryQuantity(row.productionSource.returnedQuantity) }}
+              {{ row.unit }}
+            </div>
+            <div v-if="row.productionSource.netIssuedQuantity != null">
+              净领 {{ formatInventoryQuantity(row.productionSource.netIssuedQuantity) }}
+              {{ row.unit }}
+            </div>
+          </template>
+          <span v-else>—</span>
+        </template>
       </el-table-column>
       <el-table-column
         label="备注"
@@ -189,15 +262,21 @@ import {
   inventoryDirections,
   inventoryItemKindLabels,
   inventoryPermissions,
+  productionIssuePermissions,
   type InventoryDirection,
 } from '@mes/contracts/inventory';
 import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
+import { taskPermissions, workOrderPermissions } from '@mes/contracts/production';
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue';
 import type { TableInstance } from 'element-plus';
 import { RouterLink } from 'vue-router';
 import type { InventoryLineDto, InventoryOrderDetailDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
-import { inventoryOrderPermissions, type CorrectionLocation } from './inventory-navigation';
+import {
+  inventoryOrderPermissions,
+  type CorrectionLocation,
+  type OrderLocation,
+} from './inventory-navigation';
 import {
   correctionLabel,
   formatInventoryQuantity,
@@ -210,6 +289,7 @@ const props = defineProps<{ order: InventoryOrderDetailDto; lineId?: string; bro
 const emit = defineEmits<{
   'open-batch': [id: string, transactionId?: string, correctsTransactionId?: string];
   'open-correction': [direction: InventoryDirection, source: CorrectionLocation];
+  'open-order': [direction: InventoryDirection, order: OrderLocation];
 }>();
 const auth = useAuthStore();
 const detailsTable = useTemplateRef<TableInstance>('detailsTable');
@@ -222,8 +302,20 @@ const canBrowsePurchases = computed(
 const canBrowseReceipts = computed(
   () => props.browse && auth.hasPermission(receiptPermissions.view),
 );
+const canBrowseTasks = computed(() => props.browse && auth.hasPermission(taskPermissions.view));
+const canBrowseWorkOrders = computed(
+  () => props.browse && auth.hasPermission(workOrderPermissions.view),
+);
+const canBrowseIssue = computed(
+  () => props.browse && auth.hasPermission(productionIssuePermissions.view),
+);
 const hasPurchaseSource = computed(
   () => props.order.sourceType === 'purchase' || props.order.lines.some((line) => line.source),
+);
+const hasProductionSource = computed(() => props.order.lines.some((line) => line.productionSource));
+const hasOriginalIssue = computed(() => props.order.lines.some(originalIssue));
+const hasIssueQuantities = computed(() =>
+  props.order.lines.some((line) => line.productionSource?.issuedQuantity != null),
 );
 const correctionDirections = computed(() =>
   props.browse && props.order.status === 'completed'
@@ -292,6 +384,23 @@ function pendingBatchLabel(line: InventoryLineDto): string {
   return line.newBatchKey && (groupSizes.value.get(line.newBatchKey) ?? 0) > 1
     ? '共用新批次（待确认）'
     : '新批次（待确认）';
+}
+
+function originalIssue(line: InventoryLineDto) {
+  const source = line.productionSource;
+  if (!source || (props.order.direction === 'outbound' && source.issueOrderId === props.order.id))
+    return;
+  return source;
+}
+
+function openOriginalIssue(line: InventoryLineDto): void {
+  const source = originalIssue(line);
+  if (!source) return;
+  emit('open-order', 'outbound', {
+    id: source.issueOrderId,
+    lineId: source.issueDetailId,
+    sourceType: 'production_issue',
+  });
 }
 
 function openCorrection(direction: unknown, row: InventoryLineDto): void {

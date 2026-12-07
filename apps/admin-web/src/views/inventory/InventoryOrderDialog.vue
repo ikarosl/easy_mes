@@ -18,9 +18,9 @@
         :unconfirmed="submission.unconfirmed.value"
         :retryable="submission.retryable.value"
         :busy="submission.submitting.value || loading"
-        :can-refresh="Boolean(order)"
+        :can-refresh="Boolean(order || productionDraft)"
         allow-discard
-        @refresh="load(true)"
+        @refresh="refreshForReview"
         @retry="retry"
         @discard="close"
       />
@@ -59,7 +59,23 @@
         {{ inventoryDirectionLabels[correction.order.direction] }}
         {{ formatInventoryQuantity(correction.line.quantity) }} {{ correction.line.unit }}。
       </InlineHint>
-      <template v-if="purchaseDraft">
+      <template v-if="productionDraft && draftSource">
+        <InlineHint v-if="draftSource === 'production_issue'">
+          按任务选择已分配批次，可按实领数量分次办理。确认出库后扣减库存。
+        </InlineHint>
+        <InlineHint v-else>
+          请逐行选择已确认领料的来源。确认后实退数量记入原批次，补料可在任务中追加需求。
+        </InlineHint>
+        <ProductionStockDraftForm
+          ref="productionForm"
+          v-model="productionDraft"
+          :source-type="draftSource"
+          :active="active"
+          :disabled="locked"
+          :show-errors="showErrors"
+        />
+      </template>
+      <template v-else-if="purchaseDraft">
         <InlineHint>按本次实收填写。单据确认后，每行生成一个库存批次。</InlineHint>
         <PurchaseInboundDraftForm
           v-model="purchaseDraft"
@@ -86,13 +102,13 @@
           tone="warning"
         >
           确认后，本单
-          {{ order.lineCount }} 条明细将一并入账。需要调整时，请从原单明细发起数量更正。
+          {{ order.lineCount }} 条明细将一并入账。{{ confirmHint }}
         </InlineHint>
         <InlineHint
           v-else-if="intent?.mode === 'cancel' && order.status === pendingOrderStatus[direction]"
           tone="warning"
         >
-          取消后，本单会保留为已取消记录，库存余额保持原数。
+          取消后，本单会保留为已取消记录。{{ cancelHint }}
         </InlineHint>
         <InlineHint
           v-else-if="intent?.mode !== 'detail' && order.status !== pendingOrderStatus[direction]"
@@ -110,6 +126,7 @@
               $emit('open-batch', id, transactionId, correctsTransactionId)
           "
           @open-correction="(target, source) => $emit('open-correction', target, source)"
+          @open-order="(target, location) => $emit('open-order', target, location)"
         />
         <el-form
           v-if="intent?.mode === 'cancel' && order.status === pendingOrderStatus[direction]"
@@ -151,7 +168,7 @@
           :key="action"
           :type="action === 'confirm' ? 'primary' : undefined"
           @click="$emit('act', action, order.id, order.sourceType)"
-          >{{ actionLabel(action) }}</el-button
+          >{{ actionLabel(action, order.sourceType) }}</el-button
         >
       </template>
       <el-button
@@ -167,10 +184,11 @@
 </template>
 
 <script setup lang="ts">
-import type {
-  InventoryDirection,
-  InventoryItemKind,
-  InventorySourceType,
+import {
+  isProductionStockSource,
+  type InventoryDirection,
+  type InventoryItemKind,
+  type InventorySourceType,
 } from '@mes/contracts/inventory';
 import { computed, useTemplateRef } from 'vue';
 import InlineHint from '../../components/InlineHint.vue';
@@ -180,13 +198,16 @@ import { useAuthStore } from '../../stores/auth';
 import InventoryDraftForm from './InventoryDraftForm.vue';
 import InventoryOrderDetails from './InventoryOrderDetails.vue';
 import PurchaseInboundDraftForm from './PurchaseInboundDraftForm.vue';
+import ProductionStockDraftForm from './ProductionStockDraftForm.vue';
 import { inventoryTextLimit } from './inventory-draft';
-import type { CorrectionLocation } from './inventory-navigation';
+import type { CorrectionLocation, OrderLocation } from './inventory-navigation';
 import {
   correctionLabel,
   formatInventoryQuantity,
   inventoryDirectionLabels,
+  inventoryOrderConfirmLabel,
   inventoryOrderTypeLabel,
+  isProductionStockDocument,
   orderStatusMeta,
   pendingOrderStatus,
 } from './inventory-presentation';
@@ -210,10 +231,12 @@ const emit = defineEmits<{
   act: [action: InventoryOrderAction, id: string, sourceType: InventorySourceType];
   'open-batch': [id: string, transactionId?: string, correctsTransactionId?: string];
   'open-correction': [direction: InventoryDirection, source: CorrectionLocation];
+  'open-order': [direction: InventoryDirection, order: OrderLocation];
 }>();
 const auth = useAuthStore();
 const directionLabel = inventoryDirectionLabels[props.direction];
 const details = useTemplateRef('details');
+const productionForm = useTemplateRef('productionForm');
 const {
   active,
   loading,
@@ -223,6 +246,7 @@ const {
   latestOrder,
   draft,
   purchaseDraft,
+  productionDraft,
   cancelReason,
   locked,
   closeStatus,
@@ -244,20 +268,23 @@ const {
 const title = computed(() => {
   const intent = props.intent;
   const suffix = order.value ? ` · ${order.value.orderNo}` : '';
+  const sourceType =
+    order.value?.sourceType ?? (intent && 'sourceType' in intent ? intent.sourceType : undefined);
   const label =
-    order.value?.sourceType === 'purchase' ||
-    (intent && 'sourceType' in intent && intent.sourceType === 'purchase')
-      ? inventoryOrderTypeLabel(props.direction, 'purchase')
+    sourceType && sourceType !== 'other'
+      ? inventoryOrderTypeLabel(props.direction, sourceType)
       : directionLabel;
   switch (intent?.mode) {
     case 'create':
-      return intent.sourceType === 'purchase' ? '新建采购入库单' : `新建其他${label}单`;
+      return sourceType && sourceType !== 'other' ? `新建${label}单` : `新建其他${label}单`;
     case 'correction':
       return `${correctionLabel(props.direction, intent.source.direction)}明细`;
     case 'edit':
       return `编辑${label}单${suffix}`;
     case 'confirm':
-      return `确认${label}${suffix}`;
+      return sourceType === 'purchase'
+        ? `确认${label}${suffix}`
+        : `${inventoryOrderConfirmLabel(props.direction, sourceType)}${suffix}`;
     case 'cancel':
       return `取消${label}单${suffix}`;
     default:
@@ -265,14 +292,49 @@ const title = computed(() => {
   }
 });
 const primaryLabel = computed(() => {
-  if (props.intent?.mode === 'confirm') return `确认${directionLabel}`;
+  if (props.intent?.mode === 'confirm')
+    return inventoryOrderConfirmLabel(
+      props.direction,
+      order.value?.sourceType ?? props.intent.sourceType,
+    );
   if (props.intent?.mode === 'cancel') return '确认取消';
   return '保存草稿';
 });
+const draftSource = computed(() => {
+  const source = props.intent?.mode === 'create' ? props.intent.sourceType : undefined;
+  return source && isProductionStockSource(source) ? source : undefined;
+});
+const isProductionDocument = computed(() =>
+  Boolean(order.value && isProductionStockDocument(order.value)),
+);
+const confirmHint = computed(() => {
+  if (isProductionDocument.value) {
+    return props.direction === 'outbound'
+      ? '确认后将扣减各批次库存，并记录对应任务的实领数量。'
+      : '实退数量将计入原领料批次。仍需用料时，请在任务中追加需求。';
+  }
+  return '需要调整时，请从原单明细发起数量更正。';
+});
+const cancelHint = computed(() => {
+  if (isProductionDocument.value) {
+    return props.direction === 'outbound'
+      ? '本单占用的制单数量可再次用于领料。'
+      : '本单占用的可退数量将释放。';
+  }
+  return '库存余额保持原数。';
+});
 
-function actionLabel(action: InventoryOrderAction): string {
-  if (action === 'confirm') return `确认${directionLabel}`;
+function actionLabel(action: InventoryOrderAction, sourceType: InventorySourceType): string {
+  if (action === 'confirm') return inventoryOrderConfirmLabel(props.direction, sourceType);
   return action === 'edit' ? '编辑' : '取消';
+}
+
+async function refreshForReview(): Promise<void> {
+  if (productionDraft.value) {
+    if (await productionForm.value?.refresh()) submission.reset();
+  } else {
+    await load(true);
+  }
 }
 
 defineExpose({ closeStatus });

@@ -16,6 +16,12 @@
     @page-change="changePage"
     @page-size-change="changePageSize"
   >
+    <template
+      v-if="showAllocations"
+      #actions
+    >
+      <el-button @click="$emit('open-allocations')">库存分配</el-button>
+    </template>
     <el-table
       v-loading="loading"
       :data="result?.items ?? []"
@@ -86,6 +92,15 @@
         </template>
       </el-table-column>
       <el-table-column
+        label="可再分配量"
+        width="145"
+        align="right"
+      >
+        <template #default="{ row }">{{
+          formatInventoryQuantity(row.availableToAllocateQuantity)
+        }}</template>
+      </el-table-column>
+      <el-table-column
         label="未完成需求"
         width="145"
         align="right"
@@ -127,8 +142,11 @@ import type { MaterialStockView } from './inventory-navigation';
 import { formatInventoryQuantity } from './inventory-presentation';
 import { useInventoryList } from './use-inventory-list';
 
-const props = defineProps<{ revision: number }>();
-defineEmits<{ 'open-material': [id: string, view: MaterialStockView] }>();
+const props = defineProps<{ revision: number; showAllocations: boolean }>();
+defineEmits<{
+  'open-material': [id: string, view: MaterialStockView];
+  'open-allocations': [];
+}>();
 const keyword = ref('');
 let searchedKeyword: string | undefined;
 const { result, loading, error, page, pageSize, load, changePage, changePageSize } =

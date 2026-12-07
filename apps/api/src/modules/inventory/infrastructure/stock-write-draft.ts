@@ -3,6 +3,7 @@ import {
   inventoryItemKinds,
   inventoryMaxLines,
   inventoryMaxQuantity,
+  type InventoryBatchStatus,
   type InventoryDirection,
   type InventoryItemKind,
   type InventorySourceType,
@@ -25,7 +26,7 @@ import {
 } from './stock-write-shared.js';
 
 interface StockBatchRow extends RowDataPacket {
-  batchStatus: string;
+  batchStatus: InventoryBatchStatus;
   materialVariantId: string | null;
   productId: string | null;
   code: string;
@@ -44,6 +45,7 @@ interface StockDraftLine {
 }
 
 export interface StockPreparedLine extends Omit<StockDraftLine, 'itemId' | 'newBatchKey'> {
+  batchStatus: InventoryBatchStatus;
   newBatchKey: string | null;
   materialVariantId: string | null;
   materialId: string | null;
@@ -73,6 +75,7 @@ export async function prepareStockLines(
   const batches = await lockStockBatches(
     db,
     details.flatMap((line) => (line.batchId === null ? [] : [line.batchId])),
+    sourceType === 'production_return',
   );
   const targets = details.map((line) => {
     const batch = line.batchId === null ? undefined : batches.get(line.batchId);
@@ -83,7 +86,9 @@ export async function prepareStockLines(
     kind,
     targets.map(({ line, id }) => ({
       id,
-      requireEnabled: line.targetMode === 'new' && sourceType === 'other',
+      requireEnabled:
+        (line.targetMode === 'new' && sourceType === 'other') ||
+        (sourceType === 'production_issue' && line.correctsTransactionId === null),
     })),
   );
   const previousById = new Map(
@@ -109,6 +114,7 @@ export async function prepareStockLines(
     }
     return {
       id: line.id,
+      batchStatus: batch?.batchStatus ?? 'available',
       quantity: line.quantity,
       batchId: line.batchId,
       targetMode: line.targetMode,
@@ -360,6 +366,7 @@ function optionalStockId(id: string | null | undefined, label: string): string |
 async function lockStockBatches(
   db: PoolConnection,
   ids: string[],
+  allowInactive: boolean,
 ): Promise<Map<string, StockBatchRow>> {
   const batches = new Map<string, StockBatchRow>();
   for (const id of sortedStockIds(ids)) {
@@ -370,7 +377,7 @@ async function lockStockBatches(
        FROM item_batch WHERE id = CAST(? AS UNSIGNED) FOR UPDATE`,
       [id],
     );
-    if (!batch || batch.batchStatus !== 'available') {
+    if (!batch || (!allowInactive && batch.batchStatus !== 'available')) {
       throw new BusinessRuleError(
         'conflict',
         'STOCK_BATCH_UNAVAILABLE',

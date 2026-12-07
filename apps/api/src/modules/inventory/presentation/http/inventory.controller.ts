@@ -1,8 +1,12 @@
 import {
   inventoryPermissions,
   inventorySourceTypes,
+  isProductionStockSource,
+  materialAllocationPermissions,
   otherInboundPermissions as inbound,
   otherOutboundPermissions as outbound,
+  productionIssuePermissions as issue,
+  productionReturnPermissions as materialReturn,
   purchaseInboundPermissions as purchaseInbound,
   type InventorySourceType,
 } from '@mes/contracts/inventory';
@@ -78,8 +82,21 @@ const idempotencyHeader = {
   description: '相同账号、路径及内容可重试原请求至少 12 小时。',
   schema: { type: 'string' as const, maxLength: 150 },
 };
+
+const stockBatchOptionPermissions = [
+  inbound.create,
+  inbound.update,
+  outbound.create,
+  outbound.update,
+];
 type Action = keyof typeof inbound;
-const orderViewPermissions = [inbound.view, outbound.view, purchaseInbound.view];
+const orderViewPermissions = [
+  inbound.view,
+  outbound.view,
+  purchaseInbound.view,
+  issue.view,
+  materialReturn.view,
+];
 
 function orderPermission(
   direction: InventoryDirection,
@@ -87,6 +104,10 @@ function orderPermission(
   action: Action,
 ): string {
   if (sourceType === 'purchase') return purchaseInbound[action];
+  if (isProductionStockSource(sourceType)) {
+    if (action === 'update') throw new ForbiddenException('请取消待确认单后重新制单');
+    return (sourceType === 'production_issue' ? issue : materialReturn)[action];
+  }
   return (direction === 'inbound' ? inbound : outbound)[action];
 }
 
@@ -166,10 +187,16 @@ export class InventoryController {
   }
 
   @Get('batch-options')
-  @RequirePermission([inbound.create, inbound.update, outbound.create, outbound.update])
+  @RequirePermission([...stockBatchOptionPermissions, materialAllocationPermissions.allocate])
   @ApiOperation({ operationId: 'listInventoryBatchOptions', summary: '制单时按对象查可用批次' })
   @ApiOkResponse({ type: InventoryBatchPageDto })
-  batchOptions(@Query() query: InventoryBatchQueryDto) {
+  batchOptions(@Query() query: InventoryBatchQueryDto, @Req() request: ApiRequest) {
+    if (
+      query.kind === 'finished_product' &&
+      !permissionMatches(request.principal?.permissions ?? [], stockBatchOptionPermissions)
+    ) {
+      throw new ForbiddenException();
+    }
     return this.inventory.listBatches({ ...query, batchStatus: 'available' });
   }
 
@@ -269,7 +296,13 @@ export class InventoryController {
   }
 
   @Post('orders/:direction')
-  @RequirePermission([inbound.create, outbound.create, purchaseInbound.create])
+  @RequirePermission([
+    inbound.create,
+    outbound.create,
+    purchaseInbound.create,
+    issue.create,
+    materialReturn.create,
+  ])
   @ApiOperation({ operationId: 'createInventoryOrder', summary: '保存出入库草稿' })
   @ApiHeader(idempotencyHeader)
   @ApiCreatedResponse({ type: InventoryCommandResultDto })
@@ -315,7 +348,13 @@ export class InventoryController {
   }
 
   @Post('orders/:direction/:id/actions/confirm')
-  @RequirePermission([inbound.confirm, outbound.confirm, purchaseInbound.confirm])
+  @RequirePermission([
+    inbound.confirm,
+    outbound.confirm,
+    purchaseInbound.confirm,
+    issue.confirm,
+    materialReturn.confirm,
+  ])
   @ApiOperation({ operationId: 'confirmInventoryOrder', summary: '确认整单并记账' })
   @ApiHeader(idempotencyHeader)
   @ApiOkResponse({ type: InventoryCommandResultDto })
@@ -339,7 +378,13 @@ export class InventoryController {
   }
 
   @Post('orders/:direction/:id/actions/cancel')
-  @RequirePermission([inbound.cancel, outbound.cancel, purchaseInbound.cancel])
+  @RequirePermission([
+    inbound.cancel,
+    outbound.cancel,
+    purchaseInbound.cancel,
+    issue.cancel,
+    materialReturn.cancel,
+  ])
   @ApiOperation({ operationId: 'cancelInventoryOrder', summary: '取消待确认草稿' })
   @ApiHeader(idempotencyHeader)
   @ApiOkResponse({ type: InventoryCommandResultDto })

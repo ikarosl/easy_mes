@@ -17,6 +17,12 @@
     @page-change="changePage"
     @page-size-change="changePageSize"
   >
+    <template
+      v-if="showAllocations"
+      #actions
+    >
+      <el-button @click="$emit('open-allocations')">库存分配</el-button>
+    </template>
     <template #filters>
       <el-form-item label="批次状态">
         <el-select
@@ -100,6 +106,16 @@
         >
       </el-table-column>
       <el-table-column
+        v-if="kind === 'material'"
+        label="可再分配量"
+        min-width="120"
+        align="right"
+      >
+        <template #default="{ row }">
+          {{ formatInventoryQuantity(row.availableToAllocateQuantity) }} {{ row.unit }}
+        </template>
+      </el-table-column>
+      <el-table-column
         v-if="!materialVariantId"
         label="其他库存"
         min-width="120"
@@ -148,12 +164,14 @@ const props = withDefaults(
     revision: number;
     materialVariantId?: string;
     enabled?: boolean;
+    showAllocations?: boolean;
   }>(),
   { enabled: true },
 );
 defineEmits<{
   'open-material': [id: string, view: MaterialStockView];
   'open-batch': [id: string];
+  'open-allocations': [];
 }>();
 const keyword = ref('');
 const status = ref<InventoryBatchStatus | ''>('');

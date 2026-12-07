@@ -24,6 +24,8 @@ export class InventoryBalanceDto implements InventoryBalance {
   issuable!: boolean;
   @ApiProperty({ type: String, description: '可供生产领用的账面数量。' })
   issuableQuantity!: string;
+  @ApiProperty({ type: String, description: '精确版本下各可用批次尚可分配的数量合计。' })
+  availableToAllocateQuantity!: string;
   @ApiProperty({ type: String, description: '各任务对此精确版本的有效未领取量合计。' })
   outstandingQuantity!: string;
   @ApiProperty({ type: String, description: '未完成需求减可领用账面量，最小为零。' })
@@ -64,6 +66,8 @@ export class InventoryBatchDto {
   batchStatus!: string;
   @ApiProperty({ type: String })
   availableQuantity!: string;
+  @ApiProperty({ type: String, description: '本批可领用账面量扣除生产预留后的数量。' })
+  availableToAllocateQuantity!: string;
   @ApiProperty({ type: String })
   otherQuantity!: string;
 }
@@ -167,6 +171,22 @@ export class PurchaseInboundSourceDto {
   isVoided!: boolean;
 }
 
+export class ProductionStockLineSourceDto {
+  @ApiProperty() taskId!: string;
+  @ApiProperty() taskNo!: string;
+  @ApiProperty({ type: String, nullable: true }) workOrderId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) workOrderNo!: string | null;
+  @ApiProperty() productId!: string;
+  @ApiProperty() allocationId!: string;
+  @ApiProperty() issueDetailId!: string;
+  @ApiProperty() issueOrderId!: string;
+  @ApiProperty() issueOrderNo!: string;
+  @ApiProperty() issueLineNo!: number;
+  @ApiProperty({ type: String, nullable: true }) issuedQuantity!: string | null;
+  @ApiProperty({ type: String, nullable: true }) returnedQuantity!: string | null;
+  @ApiProperty({ type: String, nullable: true }) netIssuedQuantity!: string | null;
+}
+
 export class InventoryLineDto {
   @ApiProperty({ type: String })
   id!: string;
@@ -204,6 +224,8 @@ export class InventoryLineDto {
   procurementReceiptLineId!: string | null;
   @ApiProperty({ type: PurchaseInboundSourceDto, nullable: true })
   source!: PurchaseInboundSourceDto | null;
+  @ApiProperty({ type: ProductionStockLineSourceDto, nullable: true })
+  productionSource!: ProductionStockLineSourceDto | null;
 }
 
 export class InventoryItemOptionDto {

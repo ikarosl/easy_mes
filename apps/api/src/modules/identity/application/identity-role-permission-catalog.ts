@@ -7,8 +7,11 @@ import { personnelPermissions } from '@mes/contracts/personnel';
 import {
   batchPricingPermissions,
   inventoryPermissions,
+  materialAllocationPermissions,
   otherInboundPermissions,
   otherOutboundPermissions,
+  productionIssuePermissions,
+  productionReturnPermissions,
   purchaseInboundPermissions,
 } from '@mes/contracts/inventory';
 import { workbenchPermissions, trackingPermissions } from '@mes/contracts/production';
@@ -47,6 +50,33 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     { parentGroup: '仓储管理', group, name: '编辑草稿', code: permissions.update },
     { parentGroup: '仓储管理', group, name: '确认记账', code: permissions.confirm },
     { parentGroup: '仓储管理', group, name: '取消草稿', code: permissions.cancel },
+  ]),
+  {
+    parentGroup: '仓储管理',
+    group: '物料分配',
+    name: '查看分配',
+    code: materialAllocationPermissions.view,
+  },
+  {
+    parentGroup: '仓储管理',
+    group: '物料分配',
+    name: '分配库存批次',
+    code: materialAllocationPermissions.allocate,
+  },
+  {
+    parentGroup: '仓储管理',
+    group: '物料分配',
+    name: '释放预留',
+    code: materialAllocationPermissions.release,
+  },
+  ...[
+    { group: '生产领料', permissions: productionIssuePermissions },
+    { group: '生产退料', permissions: productionReturnPermissions },
+  ].flatMap(({ group, permissions }) => [
+    { parentGroup: '仓储管理', group, name: '查看单据', code: permissions.view },
+    { parentGroup: '仓储管理', group, name: '新建单据', code: permissions.create },
+    { parentGroup: '仓储管理', group, name: '确认记账', code: permissions.confirm },
+    { parentGroup: '仓储管理', group, name: '取消待确认单', code: permissions.cancel },
   ]),
   {
     parentGroup: '仓储管理',

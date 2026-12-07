@@ -16,7 +16,28 @@
     @page-change="changePage"
     @page-size-change="changePageSize"
   >
-    <template #filters>
+    <template
+      v-if="canView"
+      #filters
+    >
+      <el-form-item
+        v-if="viewableSources.length > 1 && !receiptLineId"
+        label="业务类型"
+      >
+        <el-select
+          v-model="sourceTypeFilter"
+          clearable
+          class="order-status-filter"
+          placeholder="全部"
+        >
+          <el-option
+            v-for="source in viewableSources"
+            :key="source"
+            :value="source"
+            :label="inventoryOrderTypeLabel(direction, source)"
+          />
+        </el-select>
+      </el-form-item>
       <el-form-item label="状态">
         <el-select
           v-model="status"
@@ -42,8 +63,15 @@
         >新建采购入库单</el-button
       >
       <el-button
-        v-if="canCreate"
+        v-if="canCreateProduction"
         :type="canCreatePurchase ? undefined : 'primary'"
+        :icon="Plus"
+        @click="localIntent = { mode: 'create', sourceType: productionSource }"
+        >新建{{ inventoryOrderTypeLabel(direction, productionSource) }}单</el-button
+      >
+      <el-button
+        v-if="canCreate"
+        :type="canCreatePurchase || canCreateProduction ? undefined : 'primary'"
         :icon="Plus"
         @click="localIntent = { mode: 'create' }"
         >新建其他{{ directionLabel }}单</el-button
@@ -148,7 +176,7 @@
                   v-for="action in actions(row.status, row.sourceType)"
                   :key="action"
                   :command="action"
-                  >{{ actionLabel(action) }}</el-dropdown-item
+                  >{{ actionLabel(action, row.sourceType) }}</el-dropdown-item
                 >
               </el-dropdown-menu>
             </template>
@@ -166,6 +194,7 @@
     @close="closeDialog"
     @done="completeAction"
     @act="act"
+    @open-order="(target, location) => $emit('open-order', target, location)"
     @open-batch="
       (id, transactionId, correctsTransactionId) =>
         $emit('open-batch', id, transactionId, correctsTransactionId)
@@ -177,6 +206,7 @@
 <script setup lang="ts">
 import { Plus } from '@element-plus/icons-vue';
 import {
+  isProductionStockSource,
   purchaseInboundPermissions,
   type InventoryDirection,
   type InventoryItemKind,
@@ -202,6 +232,7 @@ import InventoryOrderDialog from './InventoryOrderDialog.vue';
 import {
   inventoryRouteNames,
   inventoryOrderPermissions,
+  inventoryOrderSources,
   orderPermissions,
   type CorrectionLocation,
   type OrderLocation,
@@ -209,6 +240,7 @@ import {
 import {
   formatInventoryTime,
   inventoryDirectionLabels,
+  inventoryOrderConfirmLabel,
   inventoryOrderTypeLabel,
   orderStatusMeta,
   pendingOrderStatus,
@@ -244,18 +276,25 @@ const auth = useAuthStore();
 const direction = props.direction;
 const directionLabel = inventoryDirectionLabels[direction];
 const isMaterialInbound = props.kind === 'material' && direction === 'inbound';
+const productionSource = direction === 'inbound' ? 'production_return' : 'production_issue';
 const statuses = [pendingOrderStatus[direction], 'completed', 'cancelled'] as const;
 const canViewOther = computed(() => auth.hasPermission(orderPermissions[direction].view));
-const canView = computed(
-  () =>
-    canViewOther.value ||
-    (props.kind === 'material' && auth.hasPermission(purchaseInboundPermissions.view)),
+const viewableSources = computed(() =>
+  inventoryOrderSources(props.kind).filter((source) =>
+    auth.hasPermission(inventoryOrderPermissions(direction, source).view),
+  ),
 );
+const canView = computed(() => viewableSources.value.length > 0);
 const canCreate = computed(
   () => canViewOther.value && auth.hasPermission(orderPermissions[direction].create),
 );
 const canCreatePurchase = computed(
   () => isMaterialInbound && auth.hasPermission(purchaseInboundPermissions.create),
+);
+const canCreateProduction = computed(
+  () =>
+    props.kind === 'material' &&
+    auth.hasPermission(inventoryOrderPermissions(direction, productionSource).create),
 );
 const active = ref(true);
 const localIntent = shallowRef<InventoryOrderIntent>();
@@ -326,8 +365,13 @@ watch(
 
 const keyword = ref('');
 const status = ref<InventoryOrderStatus | ''>('');
+const sourceTypeFilter = ref<InventorySourceType | ''>('');
 const revision = ref(0);
-let filters: { keyword?: string; status?: InventoryOrderStatus } = {};
+let filters: {
+  keyword?: string;
+  status?: InventoryOrderStatus;
+  sourceType?: InventorySourceType;
+} = {};
 const { result, loading, error, page, pageSize, load, changePage, changePageSize } =
   useInventoryList({
     enabled: () => canView.value,
@@ -339,7 +383,7 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
           ...page,
           ...filters,
           kind: props.kind,
-          sourceType: props.receiptLineId ? 'purchase' : undefined,
+          sourceType: props.receiptLineId ? 'purchase' : filters.sourceType,
           procurementReceiptLineId: props.receiptLineId,
         },
         { signal },
@@ -352,6 +396,7 @@ watch(
   () => {
     keyword.value = '';
     status.value = '';
+    sourceTypeFilter.value = '';
     filters = {};
     page.value = 1;
     result.value = undefined;
@@ -360,13 +405,18 @@ watch(
 );
 
 function search(): void {
-  filters = { keyword: keyword.value.trim() || undefined, status: status.value || undefined };
+  filters = {
+    keyword: keyword.value.trim() || undefined,
+    status: status.value || undefined,
+    sourceType: sourceTypeFilter.value || undefined,
+  };
   changePage(1);
 }
 
 function reset(): void {
   keyword.value = '';
   status.value = '';
+  sourceTypeFilter.value = '';
   if (props.receiptLineId) {
     emit('clear-receipt-filter');
   } else {
@@ -382,8 +432,8 @@ function actions(status: string, sourceType: InventorySourceType): InventoryOrde
   return inventoryOrderActions(direction, status, auth.hasPermission, sourceType);
 }
 
-function actionLabel(action: InventoryOrderAction): string {
-  if (action === 'confirm') return `确认${directionLabel}`;
+function actionLabel(action: InventoryOrderAction, sourceType: InventorySourceType): string {
+  if (action === 'confirm') return inventoryOrderConfirmLabel(direction, sourceType);
   return action === 'edit' ? '编辑' : '取消';
 }
 
@@ -410,6 +460,13 @@ function completeAction({ mode, id, sourceType }: OrderCompletion): void {
       } else if (active.value) {
         emit('created-purchase-inbound', { id, sourceType });
       }
+    } else if (
+      mode === 'create' &&
+      sourceType &&
+      isProductionStockSource(sourceType) &&
+      active.value
+    ) {
+      emit('open-order', direction, { id, sourceType });
     }
   }
 }

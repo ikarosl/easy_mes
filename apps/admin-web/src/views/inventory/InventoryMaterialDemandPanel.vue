@@ -71,18 +71,25 @@
         </template>
       </el-table-column>
       <el-table-column
-        v-if="!selectedOrder"
+        v-if="!selectedOrder || showAllocations"
         label="操作"
-        width="96"
+        width="110"
         align="center"
       >
         <template #default="{ row }">
           <el-button
-            v-if="row.workOrderId"
+            v-if="!row.taskId && row.workOrderId"
             link
             type="primary"
             @click="openTasks(row)"
             >查看任务</el-button
+          >
+          <el-button
+            v-else-if="showAllocations && row.taskId"
+            link
+            type="primary"
+            @click="$emit('open-allocations', row.taskId, row.taskNo)"
+            >查看分配</el-button
           >
         </template>
       </el-table-column>
@@ -106,8 +113,9 @@ const props = defineProps<{
   unit: string;
   enabled: boolean;
   revision: number;
+  showAllocations?: boolean;
 }>();
-const emit = defineEmits<{ refresh: [] }>();
+const emit = defineEmits<{ refresh: []; 'open-allocations': [taskId: string, taskNo: string] }>();
 const auth = useAuthStore();
 const canViewTask = computed(() => auth.hasPermission(taskPermissions.view));
 const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));

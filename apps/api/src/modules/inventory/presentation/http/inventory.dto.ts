@@ -99,6 +99,15 @@ export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
   })
   @IsBoolean()
   positiveAvailableOnly?: boolean;
+  @ApiPropertyOptional({ type: Boolean, description: '仅列出尚有可再分配量的批次' })
+  @optional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return value;
+  })
+  @IsBoolean()
+  positiveAvailableToAllocateOnly?: boolean;
 }
 export class InventoryLedgerQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() batchId!: string;

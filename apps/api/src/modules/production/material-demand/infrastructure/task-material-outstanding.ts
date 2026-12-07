@@ -1,5 +1,6 @@
 import { withTransaction } from '@mes/database';
 import type { RowDataPacket } from 'mysql2/promise';
+import { materialDemandIssuedTotalsQuery } from '../../../inventory/allocation/public.js';
 
 export interface OutstandingMaterialDemand {
   taskId: string | null;
@@ -15,13 +16,29 @@ interface OutstandingMaterialDemandFilter {
   workOrderId?: string;
 }
 
-// 领料出库接通后，在这里按需求行扣除已领数量，两个查询共用同一口径。
-const demandFrom = `FROM production_material_demand d
-  JOIN production_material_request r ON r.id = d.request_id
-  JOIN production_task t ON t.id = r.task_id`;
-const activeDemand = "d.status = 'open' AND t.status NOT IN ('completed', 'cancelled')";
+function demandFrom(): string {
+  return `FROM production_material_demand d
+    JOIN production_material_request r ON r.id = d.request_id
+    JOIN production_task t ON t.id = r.task_id
+    LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id`;
+}
+
+const activeDemand =
+  "d.status = 'open' AND t.status IN ('pending', 'doing') AND r.product_id = t.product_id";
 const materialCondition = 'd.material_variant_id = CAST(? AS UNSIGNED)';
-const sumRemaining = 'SUM(d.requested_quantity)';
+const remaining =
+  'GREATEST(CAST(d.requested_quantity AS SIGNED) - COALESCE(issued.issued_quantity, 0), 0)';
+const sumRemaining = `SUM(${remaining})`;
+
+/** 仓库按当前任务归属显示可分配的正式需求行。 */
+export function stockMaterialDemandsQuery({ includeClosed = false } = {}): string {
+  return `SELECT d.id AS demand_id, d.version, d.material_variant_id, d.variant_code, d.unit,
+      d.requested_quantity, COALESCE(issued.issued_quantity, 0) AS issued_quantity,
+      ${remaining} AS outstanding_quantity,
+      t.id AS task_id, t.task_no, t.work_order_id, w.work_order_no, t.product_id
+    ${demandFrom()} LEFT JOIN production_work_order w ON w.id = t.work_order_id
+    ${includeClosed ? '' : `WHERE ${activeDemand} AND ${remaining} > 0`}`;
+}
 
 /** 每个精确版本一行，供仓库在数据库内合并余额再分页。 */
 export function outstandingMaterialTotalsQuery(variantId?: string): {
@@ -30,7 +47,7 @@ export function outstandingMaterialTotalsQuery(variantId?: string): {
 } {
   return {
     sql: `SELECT d.material_variant_id, ${sumRemaining} AS outstanding_quantity
-          ${demandFrom}
+          ${demandFrom()}
           WHERE ${activeDemand}${variantId ? ` AND ${materialCondition}` : ''}
           GROUP BY d.material_variant_id`,
     values: variantId ? [variantId] : [],
@@ -49,7 +66,7 @@ export function listOutstandingMaterialDemands(
       IF(${showTask}, CAST(MIN(t.id) AS CHAR), NULL) AS taskId,
       IF(${showTask}, MIN(t.task_no), NULL) AS taskNo,
       CAST(${sumRemaining} AS CHAR) AS outstandingQuantity
-    ${demandFrom} LEFT JOIN production_work_order w ON w.id = t.work_order_id
+    ${demandFrom()} LEFT JOIN production_work_order w ON w.id = t.work_order_id
     WHERE ${activeDemand} AND ${materialCondition}${scope}
     GROUP BY t.work_order_id, w.work_order_no, ${taskGroup}`;
 

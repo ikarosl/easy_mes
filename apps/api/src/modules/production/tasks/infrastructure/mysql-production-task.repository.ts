@@ -6,6 +6,7 @@ import { writeTransactionalAudit } from '../../../../common/audit/transactional-
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../../common/idempotency/mysql-idempotency.js';
 import { allocateBusinessNumber } from '../../../../common/numbering/mysql-business-number.js';
+import { assertNoProductionIssueForWorkOrder } from '../../../inventory/allocation/public.js';
 import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import { closeTaskMaterials } from '../../material-demand/infrastructure/task-material-changes.js';
 import {
@@ -119,6 +120,12 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       if (before.version !== version) throw versionConflict();
       const orders = await lockTaskWorkOrders(db, [before.workOrderId, targetOrderId]);
       const change = await prepare(before, orders);
+      if (
+        (change.type === 'assign-work-order' || change.type === 'update') &&
+        change.workOrderId !== before.workOrderId
+      ) {
+        await assertNoProductionIssueForWorkOrder(db, id, before.workOrderId);
+      }
       if (
         (change.type === 'correct-product' || change.type === 'update') &&
         change.product.productId !== before.productId

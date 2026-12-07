@@ -11,18 +11,28 @@
         :label="inventoryTabLabels[item]"
       />
     </el-tabs>
+    <el-button
+      v-if="!canViewStock && canOpenAllocations"
+      class="inventory-allocation-button"
+      @click="openAllocations({})"
+      >库存分配</el-button
+    >
     <KeepAlive>
       <InventorySummaryPanel
         v-if="tab === 'summary'"
         :revision="balanceRevision"
+        :show-allocations="canOpenAllocations"
         @open-material="openMaterial"
+        @open-allocations="openAllocations({})"
       />
       <InventoryBatchesPanel
         v-else-if="tab === 'batches'"
         :kind="kind"
         :revision="balanceRevision"
+        :show-allocations="canOpenAllocations"
         @open-material="openMaterial"
         @open-batch="openBatch"
+        @open-allocations="openAllocations({})"
       />
       <InventoryOrdersPanel
         v-else-if="tab"
@@ -48,11 +58,20 @@
       :kind="kind"
       :location="stockLocation"
       :revision="balanceRevision"
+      :show-allocations="canOpenAllocations"
       @open-batch="openBatch"
       @open-order="openOrder"
+      @open-allocations="openAllocations"
       @change-material-view="changeMaterialView"
       @change-trace="changeTrace"
       @close="closeLocation"
+    />
+    <MaterialAllocationDialog
+      v-if="allocationScope && canOpenAllocations"
+      :scope="allocationScope"
+      :revision="balanceRevision"
+      @close="allocationScope = undefined"
+      @changed="balanceRevision += 1"
     />
   </section>
 </template>
@@ -60,6 +79,7 @@
 <script setup lang="ts">
 import {
   inventoryPermissions,
+  materialAllocationPermissions,
   purchaseInboundPermissions,
   type InventoryDirection,
   type InventoryItemKind,
@@ -71,17 +91,19 @@ import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
 import InventoryDrawer from './InventoryDrawer.vue';
 import InventoryOrdersPanel from './InventoryOrdersPanel.vue';
 import InventorySummaryPanel from './InventorySummaryPanel.vue';
+import MaterialAllocationDialog from './MaterialAllocationDialog.vue';
 import {
   inventoryId,
   inventoryLocation,
   inventoryOrderLocation,
   inventoryOrderPermissions,
+  inventoryOrderSources,
   inventoryRouteNames,
   inventoryTabLabels,
   isMaterialStockView,
-  orderPermissions,
   type CorrectionLocation,
   type InventoryTab,
+  type MaterialAllocationScope,
   type MaterialStockView,
   type OrderLocation,
   type StockLocation,
@@ -94,27 +116,31 @@ const route = useRoute();
 const routeName = inventoryRouteNames[props.kind];
 const query = shallowRef(route.query);
 const balanceRevision = shallowRef(0);
+const allocationScope = shallowRef<MaterialAllocationScope>();
 const tabScroll = new Map<InventoryTab, number>();
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
+const canOpenAllocations = computed(
+  () => props.kind === 'material' && auth.hasPermission(materialAllocationPermissions.view),
+);
 const visibleTabs = computed((): InventoryTab[] => {
   const items: InventoryTab[] = [];
   if (canViewStock.value) {
     if (props.kind === 'material') items.push('summary');
     items.push('batches');
   }
-  if (
-    auth.hasPermission(orderPermissions.inbound.view) ||
-    (props.kind === 'material' &&
-      (auth.hasPermission(purchaseInboundPermissions.view) ||
-        auth.hasPermission(purchaseInboundPermissions.create)))
-  ) {
-    items.push('inbound');
-  }
-  if (
-    auth.hasPermission(orderPermissions.outbound.view) ||
-    (props.kind === 'material' && auth.hasPermission(purchaseInboundPermissions.view))
-  ) {
-    items.push('outbound');
+  for (const direction of ['inbound', 'outbound'] as const) {
+    const hasOrderTab = inventoryOrderSources(props.kind).some((source) => {
+      const permissions = inventoryOrderPermissions(direction, source);
+      const canCreateHere =
+        direction === 'inbound'
+          ? source === 'purchase' || source === 'production_return'
+          : source === 'production_issue';
+      return (
+        auth.hasPermission(permissions.view) ||
+        (canCreateHere && auth.hasPermission(permissions.create))
+      );
+    });
+    if (hasOrderTab) items.push(direction);
   }
   return items;
 });
@@ -166,10 +192,22 @@ const stockLocation = computed((): StockLocation | undefined => {
   };
 });
 const orderLocation = computed((): OrderLocation | undefined => {
-  if (stockLocation.value || tab.value !== query.value.tab) return;
+  const direction = tab.value;
+  if (
+    stockLocation.value ||
+    (direction !== 'inbound' && direction !== 'outbound') ||
+    direction !== query.value.tab
+  )
+    return;
   const id = inventoryId(query.value.orderId);
-  const sourceType = query.value.sourceType === 'purchase' ? 'purchase' : undefined;
-  if (sourceType && !auth.hasPermission(purchaseInboundPermissions.view)) return;
+  const sourceType = inventoryOrderSources(props.kind).find(
+    (source) => source === query.value.sourceType,
+  );
+  if (
+    query.value.sourceType &&
+    (!sourceType || !auth.hasPermission(inventoryOrderPermissions(direction, sourceType).view))
+  )
+    return;
   return id ? { id, lineId: inventoryId(query.value.lineId), sourceType } : undefined;
 });
 const correctionLocation = computed((): CorrectionLocation | undefined => {
@@ -177,13 +215,15 @@ const correctionLocation = computed((): CorrectionLocation | undefined => {
   const direction = query.value.sourceDirection;
   const orderId = inventoryId(query.value.sourceOrderId);
   const lineId = inventoryId(query.value.sourceLineId);
-  const sourceType = query.value.sourceType === 'purchase' ? 'purchase' : undefined;
-  if (
-    (direction === 'inbound' || direction === 'outbound') &&
-    orderId &&
-    lineId &&
-    auth.hasPermission(inventoryOrderPermissions(direction, sourceType).view)
-  ) {
+  if ((direction === 'inbound' || direction === 'outbound') && orderId && lineId) {
+    const sourceType = inventoryOrderSources(props.kind).find(
+      (source) => source === query.value.sourceType,
+    );
+    if (
+      (query.value.sourceType && !sourceType) ||
+      !auth.hasPermission(inventoryOrderPermissions(direction, sourceType).view)
+    )
+      return;
     return { direction, orderId, lineId, sourceType };
   }
 });
@@ -240,6 +280,10 @@ function openMaterial(id: string, view: MaterialStockView): void {
   );
 }
 
+function openAllocations(scope: MaterialAllocationScope): void {
+  if (canOpenAllocations.value) allocationScope.value = scope;
+}
+
 function openBatch(id: string, transactionId?: string, correctsTransactionId?: string): void {
   if (!canViewStock.value) return;
   openLocation(
@@ -290,7 +334,7 @@ function openCorrection(direction: InventoryDirection, source: CorrectionLocatio
       sourceDirection: source.direction,
       sourceOrderId: source.orderId,
       sourceLineId: source.lineId,
-      sourceType: source.sourceType === 'purchase' ? 'purchase' : undefined,
+      sourceType: source.sourceType === 'other' ? undefined : source.sourceType,
     }),
   );
 }
@@ -326,5 +370,8 @@ function clearReceiptFilter(): void {
 <style scoped>
 .inventory-page {
   min-width: 0;
+}
+.inventory-allocation-button {
+  margin-bottom: 12px;
 }
 </style>

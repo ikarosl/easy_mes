@@ -5,7 +5,7 @@ export const originalInboundFrom = `FROM inventory_transaction t
   JOIN inbound_detail d ON t.detail_type = 'inbound_detail' AND t.detail_id = d.id AND t.batch_id = d.batch_id
   JOIN inbound_order io ON io.id = d.inbound_id AND io.status = 'completed'`;
 export const originalInboundCondition =
-  'd.is_removed = 0 AND d.corrects_transaction_id IS NULL AND t.quantity_change > 0';
+  "d.is_removed = 0 AND d.corrects_transaction_id IS NULL AND t.quantity_change > 0 AND io.source_type IN ('purchase', 'other')";
 export const purchaseInboundCondition =
   "io.source_type = 'purchase' AND d.purchase_order_line_id IS NOT NULL";
 

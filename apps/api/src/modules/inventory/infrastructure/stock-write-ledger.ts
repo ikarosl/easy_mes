@@ -1,7 +1,10 @@
 import {
   otherInboundPermissions,
   otherOutboundPermissions,
+  productionIssuePermissions,
+  productionReturnPermissions,
   purchaseInboundPermissions,
+  type InventoryBatchStatus,
   type InventoryDirection,
   type InventorySourceType,
 } from '@mes/contracts/inventory';
@@ -9,6 +12,7 @@ import { permissionMatches } from '@mes/utils';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import { allocateBusinessNumber } from '../../../common/numbering/mysql-business-number.js';
+import { assertUnreservedStock } from '../allocation/public.js';
 import { prepareStockLines, type StockPreparedLine } from './stock-write-draft.js';
 import {
   invalidStockDraft,
@@ -54,6 +58,8 @@ interface StockPosting {
 }
 
 interface VariantBalanceChange {
+  variantId: string;
+  batchStatus: InventoryBatchStatus;
   materialId: string;
   quantityChange: number;
 }
@@ -114,11 +120,19 @@ export async function confirmStockLines(
     });
     batchChanges.set(batchId, (batchChanges.get(batchId) ?? 0) + quantityChange);
     if (line.materialVariantId !== null && line.materialId !== null) {
-      const previous = variantChanges.get(line.materialVariantId);
-      variantChanges.set(line.materialVariantId, {
+      const key = line.materialVariantId + '/' + line.batchStatus;
+      const previous = variantChanges.get(key);
+      variantChanges.set(key, {
+        variantId: line.materialVariantId,
+        batchStatus: line.batchStatus,
         materialId: line.materialId,
         quantityChange: (previous?.quantityChange ?? 0) + quantityChange,
       });
+    }
+  }
+  if (direction === 'outbound' && kind === 'material' && sourceType !== 'production_issue') {
+    for (const batchId of sortedStockIds(batchChanges.keys())) {
+      await assertUnreservedStock(db, batchId, -batchChanges.get(batchId)!);
     }
   }
   await updateStockBalances(db, batchChanges, variantChanges);
@@ -208,10 +222,12 @@ export async function validateStockCorrections(
   }
   for (const original of originals) {
     const request = requests.get(original.id);
-    const sourceView =
-      sourceType === 'purchase'
-        ? purchaseInboundPermissions.view
-        : sourceDocumentView[original.direction];
+    const sourceView = {
+      other: sourceDocumentView[original.direction],
+      purchase: purchaseInboundPermissions.view,
+      production_issue: productionIssuePermissions.view,
+      production_return: productionReturnPermissions.view,
+    }[sourceType];
     if (
       validation.mode === 'draft' &&
       request?.needsSourcePermission &&
@@ -343,24 +359,25 @@ async function updateStockBalances(
     }
   }
 
-  for (const variantId of sortedStockIds(variantChanges.keys())) {
-    const { materialId, quantityChange } = variantChanges.get(variantId)!;
+  // 同一精确版本的不同批次状态分别更新，整单始终按同一顺序上锁。
+  for (const key of [...variantChanges.keys()].sort()) {
+    const { variantId, batchStatus, materialId, quantityChange } = variantChanges.get(key)!;
     if (quantityChange > 0) {
       await db.execute(
         `INSERT INTO inventory_material_variant_balance
          (material_variant_id, material_id, stock_status, batch_status, current_quantity)
-         VALUES (CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), 'available', 'available', 0)
+         VALUES (CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), 'available', ?, 0)
          ON DUPLICATE KEY UPDATE current_quantity = current_quantity`,
-        [variantId, materialId],
+        [variantId, materialId, batchStatus],
       );
     }
     const [updated] = await db.execute<ResultSetHeader>(
       `UPDATE inventory_material_variant_balance
           SET current_quantity = current_quantity + CAST(? AS SIGNED)
         WHERE material_variant_id = CAST(? AS UNSIGNED) AND material_id = CAST(? AS UNSIGNED)
-          AND stock_status = 'available' AND batch_status = 'available'
+          AND stock_status = 'available' AND batch_status = ?
           AND current_quantity >= CAST(? AS SIGNED)`,
-      [quantityChange, variantId, materialId, Math.max(0, -quantityChange)],
+      [quantityChange, variantId, materialId, batchStatus, Math.max(0, -quantityChange)],
     );
     if (updated.affectedRows !== 1) {
       throw new BusinessRuleError(

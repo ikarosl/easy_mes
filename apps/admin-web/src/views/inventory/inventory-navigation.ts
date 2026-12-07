@@ -1,7 +1,10 @@
 import {
   inventoryPermissions,
+  materialAllocationPermissions,
   otherInboundPermissions,
   otherOutboundPermissions,
+  productionIssuePermissions,
+  productionReturnPermissions,
   purchaseInboundPermissions,
   type InventoryDirection,
   type InventoryItemKind,
@@ -24,6 +27,11 @@ export const materialInventoryPagePermissions = [
   ...inventoryPagePermissions,
   purchaseInboundPermissions.view,
   purchaseInboundPermissions.create,
+  materialAllocationPermissions.view,
+  productionIssuePermissions.view,
+  productionIssuePermissions.create,
+  productionReturnPermissions.view,
+  productionReturnPermissions.create,
 ] as const;
 
 export const orderPermissions = {
@@ -31,8 +39,28 @@ export const orderPermissions = {
   outbound: otherOutboundPermissions,
 } as const;
 
-export function inventoryOrderPermissions(direction: InventoryDirection, sourceType?: string) {
-  return sourceType === 'purchase' ? purchaseInboundPermissions : orderPermissions[direction];
+interface InventoryOrderPermissions {
+  view: string;
+  create: string;
+  update?: string;
+  confirm: string;
+  cancel: string;
+}
+
+export function inventoryOrderPermissions(
+  direction: InventoryDirection,
+  sourceType?: string,
+): InventoryOrderPermissions {
+  if (sourceType === 'purchase') return purchaseInboundPermissions;
+  if (sourceType === 'production_issue') return productionIssuePermissions;
+  if (sourceType === 'production_return') return productionReturnPermissions;
+  return orderPermissions[direction];
+}
+
+export function inventoryOrderSources(kind: InventoryItemKind): InventorySourceType[] {
+  return kind === 'material'
+    ? ['other', 'purchase', 'production_issue', 'production_return']
+    : ['other'];
 }
 
 export const inventoryTabLabels = {
@@ -52,6 +80,13 @@ export function isMaterialStockView(value: unknown): value is MaterialStockView 
 export interface MaterialStockSelection {
   materialVariantId: string;
   materialView: MaterialStockView;
+}
+
+export interface MaterialAllocationScope {
+  materialVariantId?: string;
+  batchId?: string;
+  taskId?: string;
+  label?: string;
 }
 
 export interface OrderLocation {
@@ -95,7 +130,7 @@ export function inventoryOrderLocation(
   return inventoryLocation(kind, direction, {
     orderId: order.id,
     lineId: order.lineId,
-    sourceType: order.sourceType === 'purchase' ? 'purchase' : undefined,
+    sourceType: order.sourceType === 'other' ? undefined : order.sourceType,
   });
 }
 

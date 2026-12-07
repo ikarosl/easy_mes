@@ -6,6 +6,7 @@ import { writeTransactionalAudit } from '../../../../common/audit/transactional-
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../../common/idempotency/mysql-idempotency.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
+import { materialDemandIssuedTotalsQuery } from '../../../inventory/allocation/public.js';
 import { workOrderVersionMax } from '../../domain/work-order.js';
 import { readWorkOrder } from '../../infrastructure/mysql-work-order.repository.js';
 import type {
@@ -37,7 +38,7 @@ import {
 import { closeMaterialDemand, type OpenMaterialDemand } from './task-material-changes.js';
 
 interface StoredDemandRow
-  extends RowDataPacket, Omit<StoredTaskMaterialDemand, 'issuedQuantity' | 'outstandingQuantity'> {}
+  extends RowDataPacket, Omit<StoredTaskMaterialDemand, 'outstandingQuantity'> {}
 
 interface DemandToClose extends RowDataPacket, OpenMaterialDemand {
   status: MaterialDemandStatus;
@@ -75,9 +76,12 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
           r.planned_quantity AS plannedQuantity, r.reason, CAST(r.created_by AS CHAR) AS createdBy,
           r.created_at AS createdAt, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
           d.variant_code AS variantCode, d.unit, d.quantity_per_unit AS quantityPerUnit,
-          d.requested_quantity AS requestedQuantity, d.closed_quantity AS closedQuantity, d.status,
+          d.requested_quantity AS requestedQuantity,
+          COALESCE(issued.issued_quantity, 0) AS issuedQuantity,
+          d.closed_quantity AS closedQuantity, d.status,
           CAST(d.retained_for_work_order_id AS CHAR) AS retainedForWorkOrderId, d.version
-         ${demandFrom} ${taskScope}
+         ${demandFrom} LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id
+         ${taskScope}
          ORDER BY r.id DESC, d.id LIMIT ? OFFSET ?`,
         [id, page.pageSize, (page.page - 1) * page.pageSize],
       );
@@ -87,8 +91,9 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
         items: rows.map((row) => ({
           ...row,
           createdAt: beijingWallDateTimeToISOString(row.createdAt),
-          issuedQuantity: 0,
-          outstandingQuantity: row.status === 'open' ? row.requestedQuantity : 0,
+          issuedQuantity: Number(row.issuedQuantity),
+          outstandingQuantity:
+            row.status === 'open' ? row.requestedQuantity - Number(row.issuedQuantity) : 0,
         })),
       };
     });

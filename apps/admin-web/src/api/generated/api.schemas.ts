@@ -1417,6 +1417,8 @@ export interface InventoryBalanceDto {
   issuable: boolean;
   /** 可供生产领用的账面数量。 */
   issuableQuantity: string;
+  /** 精确版本下各可用批次尚可分配的数量合计。 */
+  availableToAllocateQuantity: string;
   /** 各任务对此精确版本的有效未领取量合计。 */
   outstandingQuantity: string;
   /** 未完成需求减可领用账面量，最小为零。 */
@@ -1470,6 +1472,8 @@ export interface InventoryBatchDto {
   unit: string;
   batchStatus: string;
   availableQuantity: string;
+  /** 本批可领用账面量扣除生产预留后的数量。 */
+  availableToAllocateQuantity: string;
   otherQuantity: string;
 }
 
@@ -1494,6 +1498,8 @@ export type InventoryTransactionDtoSourceType =
 export const InventoryTransactionDtoSourceType = {
   other: 'other',
   purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
 } as const;
 
 export interface InventoryTransactionDto {
@@ -1556,6 +1562,8 @@ export type InventoryOrderDtoSourceType =
 export const InventoryOrderDtoSourceType = {
   other: 'other',
   purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
 } as const;
 
 export interface InventoryOrderDto {
@@ -1610,6 +1618,27 @@ export interface PurchaseInboundSourceDto {
   isVoided: boolean;
 }
 
+export interface ProductionStockLineSourceDto {
+  taskId: string;
+  taskNo: string;
+  /** @nullable */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  productId: string;
+  allocationId: string;
+  issueDetailId: string;
+  issueOrderId: string;
+  issueOrderNo: string;
+  issueLineNo: number;
+  /** @nullable */
+  issuedQuantity: string | null;
+  /** @nullable */
+  returnedQuantity: string | null;
+  /** @nullable */
+  netIssuedQuantity: string | null;
+}
+
 export interface InventoryLineDto {
   id: string;
   lineNo: number;
@@ -1640,6 +1669,7 @@ export interface InventoryLineDto {
   /** @nullable */
   procurementReceiptLineId: string | null;
   source: PurchaseInboundSourceDto | null;
+  productionSource: ProductionStockLineSourceDto | null;
 }
 
 export type InventoryOrderDetailDtoKind =
@@ -1664,6 +1694,8 @@ export type InventoryOrderDetailDtoSourceType =
 export const InventoryOrderDetailDtoSourceType = {
   other: 'other',
   purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
 } as const;
 
 export interface InventoryOrderDetailDto {
@@ -1871,6 +1903,251 @@ export interface CancelInventoryOrderDto {
    * @maxLength 2000
    */
   reason: string;
+}
+
+export interface MaterialAllocationDemandDto {
+  demandId: string;
+  taskId: string;
+  taskNo: string;
+  /** @nullable */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  materialVariantId: string;
+  variantCode: string;
+  materialName: string;
+  unit: string;
+  version: number;
+  requestedQuantity: number;
+  issuedQuantity: number;
+  outstandingQuantity: number;
+  reservedQuantity: number;
+  availableToAllocateQuantity: number;
+}
+
+export interface MaterialAllocationDemandPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: MaterialAllocationDemandDto[];
+}
+
+export interface MaterialAllocationDto {
+  id: string;
+  demandId: string;
+  taskId: string;
+  taskNo: string;
+  /** @nullable */
+  workOrderNo: string | null;
+  variantCode: string;
+  unit: string;
+  batchId: string;
+  batchCode: string;
+  allocatedQuantity: number;
+  issuedQuantity: number;
+  releasedQuantity: number;
+  reservedQuantity: number;
+  pendingQuantity: number;
+  availableToReleaseQuantity: number;
+  createdBy: string;
+  createdAt: string;
+  /** @nullable */
+  releasedBy: string | null;
+  /** @nullable */
+  releasedAt: string | null;
+  version: number;
+}
+
+export interface MaterialAllocationRowsPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: MaterialAllocationDto[];
+}
+
+export interface AllocateMaterialLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+export interface AllocateMaterialDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: AllocateMaterialLineDto[];
+}
+
+export interface AllocateMaterialResultDto {
+  ids: string[];
+}
+
+export interface ReleaseMaterialAllocationDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /** @maxLength 2000 */
+  reason?: string;
+}
+
+export interface ProductionStockTaskOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+}
+
+export interface ProductionStockTaskOptionPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ProductionStockTaskOptionDto[];
+}
+
+export interface ProductionIssueCandidateDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  batchCode: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  availableQuantity: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  allocationId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+}
+
+export interface ProductionIssueCandidatePageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ProductionIssueCandidateDto[];
+}
+
+export interface ProductionReturnCandidateDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  batchCode: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  availableQuantity: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  originalIssueDetailId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  originalIssueOrderId: string;
+  originalIssueOrderNo: string;
+  originalIssueLineNo: number;
+  issuedQuantity: string;
+  returnedQuantity: string;
+  pendingReturnQuantity: string;
+}
+
+export interface ProductionReturnCandidatePageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ProductionReturnCandidateDto[];
+}
+
+export interface ProductionIssueLineDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  allocationId: string;
+}
+
+export interface ProductionIssueDto {
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: ProductionIssueLineDto[];
+}
+
+export interface ProductionReturnLineDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  originalIssueDetailId: string;
+}
+
+export interface ProductionReturnDto {
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: ProductionReturnLineDto[];
 }
 
 export type PurchaseStockPriceDtoPricingStatus =
@@ -6063,6 +6340,8 @@ export type ListInventoryBatchesParams = {
   batchStatus?: ListInventoryBatchesBatchStatus;
   /** 仅列出可用库存大于零的批次 */
   positiveAvailableOnly?: boolean;
+  /** 仅列出尚有可再分配量的批次 */
+  positiveAvailableToAllocateOnly?: boolean;
 };
 
 export type ListInventoryBatchesKind =
@@ -6102,6 +6381,8 @@ export type ListInventoryBatchOptionsParams = {
   batchStatus?: ListInventoryBatchOptionsBatchStatus;
   /** 仅列出可用库存大于零的批次 */
   positiveAvailableOnly?: boolean;
+  /** 仅列出尚有可再分配量的批次 */
+  positiveAvailableToAllocateOnly?: boolean;
 };
 
 export type ListInventoryBatchOptionsKind =
@@ -6189,6 +6470,8 @@ export type ListInventoryOrdersSourceType =
 export const ListInventoryOrdersSourceType = {
   other: 'other',
   purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
 } as const;
 
 export type ListInventoryOrdersStatus =
@@ -6211,6 +6494,8 @@ export type CreateInventoryOrderSourceType =
 export const CreateInventoryOrderSourceType = {
   other: 'other',
   purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
 } as const;
 
 export type UpdateInventoryOrderParams = {
@@ -6223,6 +6508,8 @@ export type UpdateInventoryOrderSourceType =
 export const UpdateInventoryOrderSourceType = {
   other: 'other',
   purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
 } as const;
 
 export type ListPurchaseInboundSourcesParams = {
@@ -6253,6 +6540,8 @@ export type ConfirmInventoryOrderSourceType =
 export const ConfirmInventoryOrderSourceType = {
   other: 'other',
   purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
 } as const;
 
 export type CancelInventoryOrderParams = {
@@ -6265,7 +6554,103 @@ export type CancelInventoryOrderSourceType =
 export const CancelInventoryOrderSourceType = {
   other: 'other',
   purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
 } as const;
+
+export type ListInventoryMaterialAllocationDemandsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId?: string;
+  /** @maxLength 200 */
+  keyword?: string;
+};
+
+export type ListInventoryMaterialAllocationsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId?: string;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId?: string;
+};
+
+export type ListProductionIssueTaskOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+};
+
+export type ListProductionReturnTaskOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+};
+
+export type ListProductionIssueCandidatesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+};
+
+export type ListProductionReturnCandidatesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+};
 
 export type ListInventoryBatchPurchaseLineOptionsParams = {
   /** @minimum 1 */

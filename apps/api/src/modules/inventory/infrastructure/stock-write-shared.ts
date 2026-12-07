@@ -61,6 +61,11 @@ export interface StockLineRow extends RowDataPacket {
   correctsTransactionId: string | null;
   purchaseOrderLineId: string | null;
   procurementReceiptLineId: string | null;
+  materialAllocationId: string | null;
+  productionTaskId: string | null;
+  productionWorkOrderId: string | null;
+  productionProductId: string | null;
+  originalIssueDetailId: string | null;
 }
 
 export interface StockOrderSnapshot {
@@ -166,8 +171,13 @@ async function readStockLines(
     direction === 'inbound'
       ? `target_mode AS targetMode, new_batch_key AS newBatchKey,
          CAST(purchase_order_line_id AS CHAR) AS purchaseOrderLineId,
-         CAST(procurement_receipt_line_id AS CHAR) AS procurementReceiptLineId`
-      : "'existing' AS targetMode, NULL AS newBatchKey, NULL AS purchaseOrderLineId, NULL AS procurementReceiptLineId";
+         CAST(procurement_receipt_line_id AS CHAR) AS procurementReceiptLineId,
+         CAST(original_issue_detail_id AS CHAR) AS originalIssueDetailId,
+         NULL AS materialAllocationId, NULL AS productionTaskId, NULL AS productionWorkOrderId, NULL AS productionProductId`
+      : `'existing' AS targetMode, NULL AS newBatchKey, NULL AS purchaseOrderLineId, NULL AS procurementReceiptLineId,
+         NULL AS originalIssueDetailId, CAST(material_allocation_id AS CHAR) AS materialAllocationId,
+         CAST(production_task_id AS CHAR) AS productionTaskId, CAST(production_work_order_id AS CHAR) AS productionWorkOrderId,
+         CAST(production_product_id AS CHAR) AS productionProductId`;
   const [lines] = await db.execute<StockLineRow[]>(
     `SELECT CAST(id AS CHAR) AS id, line_no AS lineNo, ${targetColumns}, CAST(batch_id AS CHAR) AS batchId,
        CAST(material_variant_id AS CHAR) AS materialVariantId, CAST(product_id AS CHAR) AS productId,

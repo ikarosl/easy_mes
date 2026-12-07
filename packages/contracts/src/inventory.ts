@@ -2,6 +2,26 @@ export const inventoryPermissions = {
   view: 'warehouse:inventory:view',
 } as const;
 
+export const materialAllocationPermissions = {
+  view: 'warehouse:material-allocations:view',
+  allocate: 'warehouse:material-allocations:allocate',
+  release: 'warehouse:material-allocations:release',
+} as const;
+
+export const productionIssuePermissions = {
+  view: 'warehouse:production-issues:view',
+  create: 'warehouse:production-issues:create',
+  confirm: 'warehouse:production-issues:confirm',
+  cancel: 'warehouse:production-issues:cancel',
+} as const;
+
+export const productionReturnPermissions = {
+  view: 'warehouse:production-returns:view',
+  create: 'warehouse:production-returns:create',
+  confirm: 'warehouse:production-returns:confirm',
+  cancel: 'warehouse:production-returns:cancel',
+} as const;
+
 export const purchaseInboundPermissions = {
   view: 'warehouse:purchase-inbounds:view',
   create: 'warehouse:purchase-inbounds:create',
@@ -41,8 +61,17 @@ export const inventoryItemKinds = ['material', 'finished_product'] as const;
 export type InventoryItemKind = (typeof inventoryItemKinds)[number];
 export const inventoryItemKindLabels = { material: '物料', finished_product: '成品' } as const;
 
-export const inventorySourceTypes = ['other', 'purchase'] as const;
+export const inventorySourceTypes = [
+  'other',
+  'purchase',
+  'production_issue',
+  'production_return',
+] as const;
 export type InventorySourceType = (typeof inventorySourceTypes)[number];
+
+export function isProductionStockSource(source: InventorySourceType) {
+  return source === 'production_issue' || source === 'production_return';
+}
 
 export const inventoryOrderStatuses = [
   'pending',
