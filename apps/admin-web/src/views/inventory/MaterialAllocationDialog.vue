@@ -293,7 +293,7 @@
               <el-button
                 link
                 type="primary"
-                @click="openDemandRecords(row)"
+                @click="openDemandRecords(row.demandId)"
                 >记录</el-button
               >
             </template>
@@ -305,7 +305,7 @@
         v-model:keyword="recordKeyword"
         label="分配记录"
         keyword-label="关键字"
-        placeholder="搜索任务号、工单号、批号或完整物料编码"
+        placeholder="搜索 #需求编号、任务号、工单号、批号或完整物料编码"
         :loading="records.loading.value"
         :error="records.error.value"
         :page="records.page.value"
@@ -322,16 +322,6 @@
         @page-change="records.changePage"
         @page-size-change="records.changePageSize"
       >
-        <template
-          v-if="recordsDemand"
-          #actions
-        >
-          <el-tag
-            closable
-            @close="clearDemandRecords"
-            >{{ recordsDemand.taskNo }} · {{ recordsDemand.variantCode }}</el-tag
-          >
-        </template>
         <el-table
           v-loading="records.loading.value"
           :data="records.result.value?.items ?? []"
@@ -448,6 +438,7 @@ import type {
   AllocateMaterialResultDto,
   InventoryBatchDto,
   InventoryCommandResultDto,
+  ListInventoryMaterialAllocationsParams,
   MaterialAllocationDemandDto,
   MaterialAllocationDto,
 } from '../../api/generated/api.schemas';
@@ -469,7 +460,11 @@ import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
 import InventoryListPanel from './InventoryListPanel.vue';
 import { inventoryTextLimit } from './inventory-draft';
-import { inventoryRouteNames, type MaterialAllocationScope } from './inventory-navigation';
+import {
+  inventoryId,
+  inventoryRouteNames,
+  type MaterialAllocationScope,
+} from './inventory-navigation';
 import { formatInventoryQuantity, formatInventoryTime } from './inventory-presentation';
 import { useInventoryList } from './use-inventory-list';
 
@@ -563,8 +558,7 @@ onDeactivated(() => (active.value = false));
 const demandKeyword = ref('');
 const recordKeyword = ref('');
 let searchedDemand: string | undefined;
-let searchedRecord: string | undefined;
-const recordsDemand = shallowRef<MaterialAllocationDemandDto>();
+let recordSearch: Pick<ListInventoryMaterialAllocationsParams, 'keyword' | 'demandId'> = {};
 const demands = useInventoryList({
   enabled: () => active.value && section.value === 'demands',
   revision: () => props.revision,
@@ -591,8 +585,7 @@ const records = useInventoryList({
         taskId: props.scope.taskId,
         batchId: props.scope.batchId,
         materialVariantId: props.scope.materialVariantId,
-        demandId: recordsDemand.value?.demandId,
-        keyword: searchedRecord,
+        ...recordSearch,
       },
       { signal },
     );
@@ -674,24 +667,20 @@ function searchDemands(): void {
 }
 
 function searchRecords(): void {
-  searchedRecord = recordKeyword.value.trim() || undefined;
+  const keyword = recordKeyword.value.trim();
+  const id = keyword.startsWith('#') ? inventoryId(keyword.slice(1)) : undefined;
+  recordSearch =
+    id && (id.length < 20 || id <= '18446744073709551615')
+      ? { demandId: id }
+      : { keyword: keyword || undefined };
+  records.result.value = undefined;
   records.changePage(1);
 }
 
-function openDemandRecords(demand: MaterialAllocationDemandDto): void {
-  recordsDemand.value = demand;
-  records.result.value = undefined;
+function openDemandRecords(demandId: string): void {
+  recordKeyword.value = `#${demandId}`;
   section.value = 'records';
-  records.page.value = 1;
-  recordKeyword.value = '';
-  searchedRecord = undefined;
-  void records.load();
-}
-
-function clearDemandRecords(): void {
-  recordsDemand.value = undefined;
-  records.result.value = undefined;
-  records.changePage(1);
+  searchRecords();
 }
 
 function startAllocation(demand: MaterialAllocationDemandDto): void {
