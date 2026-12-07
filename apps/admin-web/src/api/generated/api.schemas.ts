@@ -6341,7 +6341,7 @@ export type ListInventoryBatchesParams = {
   batchStatus?: ListInventoryBatchesBatchStatus;
   /** 仅列出可用库存大于零的批次 */
   positiveAvailableOnly?: boolean;
-  /** 仅列出尚有可再分配量的批次 */
+  /** 仅列出仍有库存可分配的批次 */
   positiveAvailableToAllocateOnly?: boolean;
 };
 
@@ -6382,7 +6382,7 @@ export type ListInventoryBatchOptionsParams = {
   batchStatus?: ListInventoryBatchOptionsBatchStatus;
   /** 仅列出可用库存大于零的批次 */
   positiveAvailableOnly?: boolean;
-  /** 仅列出尚有可再分配量的批次 */
+  /** 仅列出仍有库存可分配的批次 */
   positiveAvailableToAllocateOnly?: boolean;
 };
 

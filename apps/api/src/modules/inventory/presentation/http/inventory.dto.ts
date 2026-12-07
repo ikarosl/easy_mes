@@ -99,7 +99,7 @@ export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
   })
   @IsBoolean()
   positiveAvailableOnly?: boolean;
-  @ApiPropertyOptional({ type: Boolean, description: '仅列出尚有可再分配量的批次' })
+  @ApiPropertyOptional({ type: Boolean, description: '仅列出仍有库存可分配的批次' })
   @optional()
   @Transform(({ value }: { value: unknown }) => {
     if (value === 'true') return true;

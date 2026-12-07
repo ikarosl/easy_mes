@@ -107,7 +107,7 @@
       </el-table-column>
       <el-table-column
         v-if="kind === 'material'"
-        label="可再分配量"
+        label="可分配"
         min-width="120"
         align="right"
       >

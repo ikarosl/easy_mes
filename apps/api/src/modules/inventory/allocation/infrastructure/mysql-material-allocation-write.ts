@@ -148,7 +148,7 @@ export function allocateMaterial(input: AllocateMaterial, context: MaterialAlloc
             throw new BusinessRuleError(
               'conflict',
               'INSUFFICIENT_UNRESERVED_STOCK',
-              `批次 ${batches.get(batchId)!.batchCode} 的可再分配量不足，请减少数量。`,
+              `批次 ${batches.get(batchId)!.batchCode} 可分配的库存不足，请减少数量。`,
             );
           }
         }

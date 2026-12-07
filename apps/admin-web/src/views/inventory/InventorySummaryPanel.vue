@@ -85,7 +85,7 @@
         </template>
       </el-table-column>
       <el-table-column
-        label="可再分配量"
+        label="可分配"
         width="145"
         align="right"
       >

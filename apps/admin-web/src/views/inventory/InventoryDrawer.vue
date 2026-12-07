@@ -49,7 +49,7 @@
           >
           <el-descriptions-item
             v-if="kind === 'material'"
-            label="可再分配量"
+            label="可分配"
           >
             {{ formatInventoryQuantity(batch.availableToAllocateQuantity) }} {{ batch.unit }}
           </el-descriptions-item>
@@ -114,10 +114,6 @@
             <dd>{{ material.name }}</dd>
           </div>
           <div>
-            <dt>基本单位</dt>
-            <dd>{{ material.unit }}</dd>
-          </div>
-          <div>
             <dt>可用库存</dt>
             <dd>
               <el-button
@@ -141,7 +137,7 @@
             <dd>{{ formatInventoryQuantity(material.reservedQuantity) }} {{ material.unit }}</dd>
           </div>
           <div>
-            <dt>可再分配量</dt>
+            <dt>可分配</dt>
             <dd>
               {{ formatInventoryQuantity(material.availableToAllocateQuantity) }}
               {{ material.unit }}

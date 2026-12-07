@@ -57,8 +57,8 @@
             :error="batchChoices.failed.value"
             :has-more="batchChoices.hasMore.value"
             :disabled="allocationLines.length >= inventoryMaxLines"
-            placeholder="搜索同一物料版本的可再分配批次"
-            empty-text="暂无可再分配批次"
+            placeholder="搜索同一物料版本的可分配批次"
+            empty-text="暂无可分配批次"
             paginated
             @update:model-value="addBatch"
             @open="batchChoices.open"
@@ -79,7 +79,7 @@
           min-width="165"
         />
         <el-table-column
-          label="可再分配量"
+          label="可分配"
           min-width="135"
           align="right"
         >
@@ -269,7 +269,7 @@
             }}</template>
           </el-table-column>
           <el-table-column
-            label="需求可分配量"
+            label="需求可分配"
             min-width="108"
             align="right"
           >
@@ -627,7 +627,7 @@ const batchOptions = computed(() => {
   const selected = new Set(allocationLines.value.map(({ batch }) => batch.id));
   return matchingBatches.value.map((batch) => ({
     value: batch.id,
-    label: `${batch.batchCode} · 可再分配 ${quantityWithUnit(batch.availableToAllocateQuantity, batch.unit)}`,
+    label: `${batch.batchCode} · 可分配 ${quantityWithUnit(batch.availableToAllocateQuantity, batch.unit)}`,
     disabled: selected.has(batch.id) || batchLimit(batch) <= 0,
   }));
 });
