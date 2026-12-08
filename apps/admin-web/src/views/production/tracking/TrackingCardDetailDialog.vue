@@ -71,8 +71,8 @@
           }}</strong></el-descriptions-item
         >
         <el-descriptions-item label="工单">{{ card.workOrderNo || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="建卡登记人">{{
-          [card.personnelName, card.personnelCode].filter(Boolean).join(' / ') || '—'
+        <el-descriptions-item label="建卡组长">{{
+          trackingPersonnelLabel(card.personnelCode, card.personnelName)
         }}</el-descriptions-item>
         <el-descriptions-item label="建卡时间">{{
           trackingTime(card.createdAt)
@@ -166,6 +166,8 @@
     :scope="scope"
     :visible="visible"
     :route-name="routeName"
+    :fixed-personnel-id="fixedPersonnelId"
+    :fixed-personnel-label="fixedPersonnelLabel"
     :load-card="action === 'void' ? loadCard : undefined"
     @close="actionClosed"
     @saved="actionSaved"
@@ -185,6 +187,8 @@
     :scope="scope"
     :visible="visible"
     :route-name="routeName"
+    :fixed-personnel-id="fixedPersonnelId"
+    :fixed-personnel-label="fixedPersonnelLabel"
     @close="scrapTarget = undefined"
   />
 </template>
@@ -204,6 +208,7 @@ import {
   canCorrectTrackingScrap,
   canUseTrackingCard,
   trackingCardStatus,
+  trackingPersonnelLabel,
   trackingQuantity,
   trackingTime,
   type TrackingCardAction,
@@ -227,6 +232,8 @@ const props = defineProps<{
   canManage?: boolean;
   canOperate?: boolean;
   canCorrectScrap: boolean;
+  fixedPersonnelId?: string | null;
+  fixedPersonnelLabel?: string;
   initialAction?: TrackingCardAction;
 }>();
 const emit = defineEmits<{ close: []; settings: [] }>();

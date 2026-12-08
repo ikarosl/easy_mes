@@ -29,11 +29,17 @@
             <el-descriptions-item label="登记时间">
               {{ trackingTime(basis.record.createdAt) }}
             </el-descriptions-item>
-            <el-descriptions-item label="登记工序">
+            <el-descriptions-item label="发现工序">
               {{ basis.record.taskStepName || '尚未到站' }}
             </el-descriptions-item>
-            <el-descriptions-item label="登记人">
-              {{ basis.record.personnelName }}
+            <el-descriptions-item label="发现工序操作工">
+              {{ trackingPersonnelLabel(basis.record.operatorCode, basis.record.operatorName) }}
+            </el-descriptions-item>
+            <el-descriptions-item
+              label="原登记组长"
+              :span="2"
+            >
+              {{ trackingPersonnelLabel(basis.record.personnelCode, basis.record.personnelName) }}
             </el-descriptions-item>
             <el-descriptions-item
               label="异常标签"
@@ -96,6 +102,21 @@
           label-position="top"
           :disabled="locked"
         >
+          <el-form-item
+            label="本次更正组长"
+            required
+          >
+            <span v-if="fixedPersonnelId">{{ fixedPersonnelLabel || fixedPersonnelId }}</span>
+            <TrackingCandidatePicker
+              v-else
+              v-model="personnelId"
+              kind="personnel"
+              category="leader"
+              :scope="scope"
+              :disabled="locked"
+              search-placeholder="请选择组长"
+            />
+          </el-form-item>
           <el-form-item label="更正后报废实物码">
             <div class="mark-choice">
               <div
@@ -271,8 +292,14 @@ import RouteDialog from '../../../components/RouteDialog.vue';
 import { useProductionHistoryQuery } from '../history/use-production-history';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TrackingAbnormalityTags from './TrackingAbnormalityTags.vue';
+import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
-import { trackingQuantity, trackingScrappedMarkCode, trackingTime } from './tracking-presentation';
+import {
+  trackingPersonnelLabel,
+  trackingQuantity,
+  trackingScrappedMarkCode,
+  trackingTime,
+} from './tracking-presentation';
 import { describeTrackingScrapChange } from './tracking-scrap-history';
 import {
   useTrackingScrapCorrection,
@@ -285,6 +312,8 @@ const props = defineProps<{
   visible: boolean;
   scope: WorkOrderPageScope;
   routeName: 'production-tracking' | 'production-workbench';
+  fixedPersonnelId?: string | null;
+  fixedPersonnelLabel?: string;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const {
@@ -294,6 +323,7 @@ const {
   readError,
   stale,
   locked,
+  personnelId,
   reason,
   originalMarks,
   selectedMarks,

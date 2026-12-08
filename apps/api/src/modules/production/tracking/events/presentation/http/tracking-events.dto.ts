@@ -263,7 +263,7 @@ export class TrackingLabelPageDto extends PageDto {
 }
 
 export class CreateTrackingAbnormalityDto extends WorkOrderVersionDto {
-  @ApiProperty(databaseId)
+  @ApiProperty({ ...databaseId, description: '本次登记异常的启用组长。' })
   @IsDatabaseId()
   personnelId!: string;
 
@@ -309,6 +309,10 @@ export class CorrectTrackingScrapDto
   extends WorkOrderVersionDto
   implements CorrectTrackingScrapInput
 {
+  @ApiProperty({ ...databaseId, description: '本次更正报废选码的启用组长。' })
+  @IsDatabaseId()
+  personnelId!: string;
+
   @ApiProperty(scrappedItemMarkIds)
   @IsArray()
   @ArrayMaxSize(workOrderQuantityMax)
@@ -328,7 +332,7 @@ export class AdjustTrackingQuantityDto
   extends WorkOrderVersionDto
   implements AdjustTrackingQuantityInput
 {
-  @ApiProperty(databaseId)
+  @ApiProperty({ ...databaseId, description: '本次更正盘量的启用组长。' })
   @IsDatabaseId()
   personnelId!: string;
 
@@ -454,11 +458,23 @@ export class TrackingAbnormalityDto
   @ApiProperty(databaseId)
   cardId!: string;
 
+  @ApiProperty({ ...nullableId, description: '发现异常时的到站记录 ID。' })
+  visitId!: string | null;
+
   @ApiProperty(nullableId)
   taskStepId!: string | null;
 
   @ApiProperty(nullableString)
   taskStepName!: string | null;
+
+  @ApiProperty(nullableId)
+  operatorId!: string | null;
+
+  @ApiProperty(nullableString)
+  operatorCode!: string | null;
+
+  @ApiProperty(nullableString)
+  operatorName!: string | null;
 
   @ApiProperty(nullableId)
   relatedTaskStepId!: string | null;

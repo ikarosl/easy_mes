@@ -71,7 +71,7 @@
           ><el-button @click="resetQuery">重置</el-button></el-form-item
         >
       </el-form>
-      <InlineHint>此处扫码仅查询。到站与前站交接在生产工作台办理。</InlineHint>
+      <InlineHint>此处扫码仅查询。到站和确认报工在生产工作台办理。</InlineHint>
     </section>
 
     <section
@@ -151,9 +151,9 @@
             </div>
             <div class="step-metrics">
               <span
-                >在站 <strong>{{ step.currentCardCount }}</strong> 盘</span
+                >待报工 <strong>{{ step.currentCardCount }}</strong> 盘</span
               ><span
-                >已交接 <strong>{{ step.completedCardCount }}</strong> 盘</span
+                >已完成 <strong>{{ step.completedCardCount }}</strong> 盘</span
               ><span
                 >报工 <strong>{{ trackingReportedTotal(step, context.task.unit) }}</strong></span
               >
@@ -279,7 +279,7 @@
         >
         <el-table-column
           prop="personnelName"
-          label="建卡登记人"
+          label="建卡组长"
           min-width="110"
         />
         <el-table-column
@@ -332,11 +332,25 @@
           label="工序"
           min-width="150"
         /><el-table-column
-          prop="personnelName"
-          label="到站登记人"
-          min-width="120"
-        /><el-table-column
-          label="交接量"
+          label="操作工"
+          min-width="135"
+          ><template #default="{ row }">{{
+            trackingPersonnelLabel(row.operatorCode, row.operatorName)
+          }}</template></el-table-column
+        ><el-table-column
+          label="报工组长"
+          min-width="135"
+          ><template #default="{ row }">{{
+            trackingPersonnelLabel(row.reportLeaderCode, row.reportLeaderName)
+          }}</template></el-table-column
+        ><el-table-column
+          label="报工结果"
+          min-width="110"
+          ><template #default="{ row }">{{
+            trackingCompletionLabel(row.completionKind)
+          }}</template></el-table-column
+        ><el-table-column
+          label="报工量"
           width="150"
           align="right"
           ><template #default="{ row }">{{
@@ -349,12 +363,26 @@
             trackingTime(row.arrivedAt)
           }}</template></el-table-column
         ><el-table-column
-          label="交接时间"
+          label="完成时间"
           min-width="180"
           ><template #default="{ row }">{{
             trackingTime(row.completedAt)
           }}</template></el-table-column
         >
+        <el-table-column
+          label="操作"
+          width="132"
+          fixed="right"
+        >
+          <template #default="{ row }">
+            <el-button
+              type="primary"
+              link
+              @click="openOperatorCorrection(row)"
+              >{{ canOperate && row.canCorrectOperator ? '更正操作工' : '查看更正记录' }}</el-button
+            >
+          </template>
+        </el-table-column>
       </el-table>
       <PaginationFooter
         :total="current.total.value"
@@ -380,6 +408,15 @@
       route-name="production-tracking"
       @close="closeDetail"
       @settings="printerSettings = true"
+    />
+    <TrackingOperatorCorrectionDialog
+      v-if="operatorReport"
+      :key="operatorReport.id"
+      :report="operatorReport"
+      :scope="scope"
+      :visible="active"
+      @close="operatorReport = undefined"
+      @saved="operatorReport = undefined"
     />
     <TrackingLabelDialog
       v-if="labelCards"
@@ -423,11 +460,14 @@ import TrackingAbnormalityTags from './TrackingAbnormalityTags.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
 import TrackingLabelDialog from './TrackingLabelDialog.vue';
+import TrackingOperatorCorrectionDialog from './TrackingOperatorCorrectionDialog.vue';
 import {
   abnormalityResolutionLabels,
   canUseTrackingCard,
   trackingActionLabels,
   trackingCardStatus,
+  trackingCompletionLabel,
+  trackingPersonnelLabel,
   trackingQuantity,
   trackingReportedTotal,
   trackingTime,
@@ -438,6 +478,7 @@ import {
   trackingIdPattern,
   useTrackingPageScope,
   type TrackingCardItem,
+  type TrackingReport,
 } from './tracking-requests';
 import { useTrackingRecords } from './use-tracking-records';
 import { useTrackingWorkbench } from './use-tracking-workbench';
@@ -468,6 +509,10 @@ const selectedCards = shallowRef<TrackingCardItem[]>([]);
 const labelCards = shallowRef<Pick<TrackingCardItem, 'id' | 'cardNo'>[]>();
 const printerSettings = ref(false);
 const detail = shallowRef<{ id: string; action?: TrackingCardAction }>();
+const operatorReport = shallowRef<TrackingReport>();
+const dialogOpen = computed(() =>
+  Boolean(detail.value || operatorReport.value || labelCards.value || printerSettings.value),
+);
 
 type Query = Omit<
   NonNullable<Parameters<typeof listProductionTrackingCards>[0]>,
@@ -546,7 +591,10 @@ function refresh(): void {
   void refreshContext();
 }
 function openCard(id: string, action?: TrackingCardAction): void {
-  if (!detail.value && !labelCards.value && !printerSettings.value) detail.value = { id, action };
+  if (!dialogOpen.value) detail.value = { id, action };
+}
+function openOperatorCorrection(report: TrackingReport): void {
+  if (!dialogOpen.value) operatorReport.value = report;
 }
 function closeDetail(): void {
   if (!detail.value) return;
@@ -564,7 +612,7 @@ function closeDetail(): void {
   }
 }
 function showLabels(items: TrackingCardItem[]): void {
-  if (items.length && !detail.value && !labelCards.value && !printerSettings.value)
+  if (items.length && !dialogOpen.value)
     labelCards.value = items.map(({ id, cardNo }) => ({ id, cardNo }));
 }
 function openWorkbench(): void {
@@ -577,10 +625,9 @@ function openWorkbench(): void {
 
 let lastLocation = '';
 watch(
-  [active, () => route.name, () => route.query, detail, labelCards],
+  [active, () => route.name, () => route.query, dialogOpen],
   () => {
-    if (!active.value || route.name !== 'production-tracking' || detail.value || labelCards.value)
-      return;
+    if (!active.value || route.name !== 'production-tracking' || dialogOpen.value) return;
     const query = route.query;
     const id = query.taskId ?? query.batchId;
     const step = query.stepId ?? query.stepRecordId;
@@ -618,13 +665,7 @@ watch(lastTaskChange, (change) => {
   void current.value.refresh();
 });
 useActivePageSerialScan(
-  () =>
-    active.value &&
-    scope.isCurrent() &&
-    view.value === 'cards' &&
-    !detail.value &&
-    !labelCards.value &&
-    !printerSettings.value,
+  () => active.value && scope.isCurrent() && view.value === 'cards' && !dialogOpen.value,
   [taskId, stepId],
   (code) => {
     keyword.value = code;

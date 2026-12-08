@@ -10,6 +10,7 @@ import { formatQuantity } from '../work-orders/work-order-presentation';
 import type {
   TrackingAbnormality,
   TrackingCardItem,
+  TrackingReport,
   TrackingStep,
   TrackingWorkbench,
 } from './tracking-requests';
@@ -29,12 +30,16 @@ const trackingStatusType = {
   voided: 'info',
 } as const satisfies Record<CardStatus, string>;
 
-export function trackingCardStatus(card: Pick<TrackingCardItem, 'status' | 'isAtLastStep'>) {
+export function trackingCardStatus(
+  card: Pick<TrackingCardItem, 'status' | 'isAtLastStep' | 'currentStepCompleted'>,
+) {
+  if (card.isAtLastStep && card.status === 'in_progress')
+    return {
+      label: card.currentStepCompleted ? '末站待产出' : '末站待报工',
+      type: trackingStatusType.in_progress,
+    };
   return {
-    label:
-      card.isAtLastStep && card.status === 'in_progress'
-        ? '末站待确认'
-        : trackingCardStatusLabels[card.status],
+    label: trackingCardStatusLabels[card.status],
     type: trackingStatusType[card.status],
   };
 }
@@ -68,6 +73,17 @@ export function trackingReportedTotal(step: TrackingStep, unit: string): string 
 
 export function trackingQuantity(quantity: number | null, unit?: string | null): string {
   return quantity === null ? '—' : formatQuantity(quantity, unit ?? undefined);
+}
+
+export function trackingPersonnelLabel(
+  code: string | null | undefined,
+  name: string | null | undefined,
+): string {
+  return [code, name].filter(Boolean).join(' / ') || '—';
+}
+
+export function trackingCompletionLabel(kind: TrackingReport['completionKind']): string {
+  return kind === 'scrapped' ? '整盘报废' : '已报工';
 }
 
 export function trackingScrappedMarkCode({

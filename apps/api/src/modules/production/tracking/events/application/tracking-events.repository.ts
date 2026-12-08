@@ -87,8 +87,12 @@ export interface TrackingScrappedItemMarkDetail extends TrackingScrappedItemMark
 export interface TrackingAbnormality extends TrackingEventPersonnel {
   id: string;
   cardId: string;
+  visitId: string | null;
   taskStepId: string | null;
   taskStepName: string | null;
+  operatorId: string | null;
+  operatorCode: string | null;
+  operatorName: string | null;
   relatedTaskStepId: string | null;
   relatedTaskStepName: string | null;
   resolution: TrackingResolution;
@@ -109,6 +113,7 @@ export interface CreateTrackingAbnormalityInput {
 
 export interface CorrectTrackingScrapInput {
   version: number;
+  personnelId: string;
   scrappedItemMarkIds: string[];
   reason: string;
 }

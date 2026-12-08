@@ -6,6 +6,7 @@ import {
 } from '@mes/contracts/production';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { workOrderVersionMax } from '../../../domain/work-order.js';
+import { trackingCompletionKinds } from '../domain/tracking.js';
 import type {
   CreateTrackingCardsResult,
   TrackingCardDetail,
@@ -58,11 +59,18 @@ const visitFields = {
   stepName: isText,
   ...productFields,
   ...personnelFields,
+  operatorId: nullable(isDatabaseId),
+  operatorCode: nullable(isText),
+  operatorName: nullable(isText),
+  reportLeaderId: nullable(isDatabaseId),
+  reportLeaderCode: nullable(isText),
+  reportLeaderName: nullable(isText),
   arrivedAt: isDateTime,
   arrivedBy: isDatabaseId,
   completedAt: nullable(isDateTime),
   completedBy: nullable(isDatabaseId),
-  reportedQuantity: nullable(isInteger(1, workOrderQuantityMax)),
+  completionKind: nullable((value) => trackingCompletionKinds.some((kind) => kind === value)),
+  reportedQuantity: nullable(isInteger(0, workOrderQuantityMax)),
   unit: nullable(isText),
 } satisfies Record<keyof TrackingVisit, Validator>;
 
@@ -80,6 +88,7 @@ const cardFields = {
   status: (value) => trackingCardStatuses.some((status) => status === value),
   currentStepId: nullable(isDatabaseId),
   currentStepName: nullable(isText),
+  currentStepCompleted: isBoolean,
   isAtLastStep: isBoolean,
   abnormalityCount: isInteger(0),
   abnormalityLabels: arrayOf(isText),
@@ -122,19 +131,19 @@ export function decodeTrackingCards(value: unknown): CreateTrackingCardsResult {
 
 export function decodeTrackingScan(value: unknown): TrackingScanResult {
   if (!isRecord(value)) throw new Error('扫码结果格式无效');
-  const { card, duplicate, completedVisitId, createdCard } = value;
+  const { card, duplicate, previousStepPending, createdCard } = value;
   if (
     !isTrackingCardSnapshot(card) ||
     typeof duplicate !== 'boolean' ||
-    (createdCard !== undefined && typeof createdCard !== 'boolean') ||
-    (completedVisitId !== null && !isDatabaseId(completedVisitId))
+    typeof previousStepPending !== 'boolean' ||
+    (createdCard !== undefined && typeof createdCard !== 'boolean')
   ) {
     throw new Error('扫码结果格式无效');
   }
   return {
     card: withVoidBlockedReason(card),
     duplicate,
-    completedVisitId,
+    previousStepPending,
     ...(createdCard === undefined ? {} : { createdCard }),
   };
 }

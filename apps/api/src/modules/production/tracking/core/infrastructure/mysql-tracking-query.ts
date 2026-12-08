@@ -11,9 +11,11 @@ import type {
 } from '../application/tracking.repository.js';
 import {
   trackingCardNotFound,
+  trackingOperatorCorrectionHours,
   trackingTaskNotFound,
   type TrackingCard,
   type TrackingCardDetail,
+  type TrackingCompletionKind,
   type TrackingReport,
   type TrackingReportedQuantity,
   type TrackingTask,
@@ -38,6 +40,7 @@ interface TrackingCardRow extends RowDataPacket {
   status: TrackingCardStatus;
   current_step_id: string | null;
   current_step_name: string | null;
+  current_step_completed: 0 | 1 | '0' | '1';
   at_last_step: 0 | 1 | '0' | '1';
   abnormality_count: string;
   active_item_mark_count: string;
@@ -96,12 +99,24 @@ interface TrackingVisitRow extends RowDataPacket {
   personnel_id: string;
   personnel_code: string;
   personnel_name: string;
+  operator_id: string | null;
+  operator_code: string | null;
+  operator_name: string | null;
+  report_leader_id: string | null;
+  report_leader_code: string | null;
+  report_leader_name: string | null;
   arrived_at: string;
   arrived_by: string;
   completed_at: string | null;
   completed_by: string | null;
+  completion_kind: TrackingCompletionKind | null;
   reported_quantity: number | null;
   reported_unit: string | null;
+}
+
+interface TrackingReportRow extends TrackingVisitRow {
+  card_version: number;
+  can_correct_operator: 0 | 1 | '0' | '1' | null;
 }
 
 interface TrackingSummaryRow extends RowDataPacket {
@@ -132,6 +147,8 @@ const taskKeywordFilter = `(t.task_no LIKE ? ESCAPE '!' OR w.work_order_no LIKE 
 const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_status, t.work_order_id, w.work_order_no,
   t.product_id, t.product_code, t.product_name, t.unit, c.quantity, c.status,
   s.id AS current_step_id, s.step_name AS current_step_name,
+  EXISTS (SELECT 1 FROM production_tracking_visit v WHERE v.card_id = c.id
+    AND v.task_step_id = s.id AND v.completed_at IS NOT NULL) AS current_step_completed,
   (s.id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM production_task_step next_step
     WHERE next_step.task_id = c.task_id AND next_step.step_order > s.step_order
@@ -154,12 +171,15 @@ const cardFrom = `production_tracking_card c
   LEFT JOIN production_task_step s ON s.id = c.current_task_step_id AND s.task_id = c.task_id`;
 const visitColumns = `v.id, v.card_id, c.card_no, c.task_id, t.task_no, v.task_step_id AS step_id,
   s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
-  v.personnel_id, v.personnel_code, v.personnel_name, v.arrived_at, v.arrived_by,
-  v.completed_at, v.completed_by, v.reported_quantity, v.reported_unit`;
+  v.personnel_id, v.personnel_code, v.personnel_name, v.operator_id, v.operator_code, v.operator_name,
+  v.report_leader_id, v.report_leader_code, v.report_leader_name, v.arrived_at, v.arrived_by,
+  v.completed_at, v.completed_by, v.completion_kind, v.reported_quantity, v.reported_unit`;
 const visitFrom = `production_tracking_visit v
   JOIN production_tracking_card c ON c.id = v.card_id
   JOIN production_task t ON t.id = c.task_id
   JOIN production_task_step s ON s.id = v.task_step_id AND s.task_id = c.task_id`;
+export const trackingOperatorCorrectionSql = `v.completion_kind IN ('reported', 'scrapped')
+  AND v.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingOperatorCorrectionHours} HOUR)`;
 
 export async function listTrackingCards(
   db: PoolConnection,
@@ -187,7 +207,7 @@ export async function listTrackingCards(
       values.push(keyword, keyword, keyword, keyword, keyword);
     }
   }
-  const page = await readPage<TrackingCardRow>(
+  const page = await readTrackingPage<TrackingCardRow>(
     db,
     filter,
     cardColumns,
@@ -216,7 +236,7 @@ export async function listTrackingTaskOptions(
     conditions.push(taskKeywordFilter);
     values.push(keyword, keyword, keyword, keyword);
   }
-  const page = await readPage<TrackingTaskRow>(
+  const page = await readTrackingPage<TrackingTaskRow>(
     db,
     filter,
     taskColumns,
@@ -237,10 +257,11 @@ export async function listTrackingReports(
   applyFilter(conditions, values, 'c.task_id = CAST(? AS UNSIGNED)', filter.taskId);
   applyFilter(conditions, values, 'v.task_step_id = CAST(? AS UNSIGNED)', filter.stepId);
   applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
-  const page = await readPage<TrackingVisitRow>(
+  const page = await readTrackingPage<TrackingReportRow>(
     db,
     filter,
-    visitColumns,
+    `${visitColumns}, c.version AS card_version,
+      (${trackingOperatorCorrectionSql}) AS can_correct_operator`,
     visitFrom,
     conditions,
     values,
@@ -311,9 +332,11 @@ export async function readTrackingWorkbench(
   const task = mapTask(taskRow);
   const steps = await readTrackingSteps(db, taskId);
   const [current] = await db.execute<TrackingStepCountRow[]>(
-    `SELECT current_task_step_id AS step_id, COUNT(*) AS card_count
-     FROM production_tracking_card WHERE task_id = CAST(? AS UNSIGNED) AND status = 'in_progress'
-     GROUP BY current_task_step_id`,
+    `SELECT v.task_step_id AS step_id, COUNT(*) AS card_count
+     FROM production_tracking_card c JOIN production_tracking_visit v
+       ON v.card_id = c.id AND v.task_step_id = c.current_task_step_id
+     WHERE c.task_id = CAST(? AS UNSIGNED) AND c.status = 'in_progress' AND v.completed_at IS NULL
+     GROUP BY v.task_step_id`,
     [taskId],
   );
   const [completed] = await db.execute<TrackingReportedQuantityRow[]>(
@@ -331,9 +354,11 @@ export async function readTrackingWorkbench(
     task,
     steps: steps.map((step) => {
       const completedRows = completedByStep.get(step.id) ?? [];
-      const reportedQuantities = completedRows.map(
-        (row): TrackingReportedQuantity => ({ unit: row.unit, quantity: Number(row.quantity) }),
-      );
+      const reportedQuantities = completedRows
+        .map(
+          (row): TrackingReportedQuantity => ({ unit: row.unit, quantity: Number(row.quantity) }),
+        )
+        .filter(({ quantity }) => quantity > 0);
       return {
         id: step.id,
         stepOrder: step.step_order,
@@ -422,6 +447,7 @@ function mapCard(
     status: row.status,
     currentStepId: row.current_step_id,
     currentStepName: row.current_step_name,
+    currentStepCompleted: Number(row.current_step_completed) === 1,
     isAtLastStep: Number(row.at_last_step) === 1,
     abnormalityCount: Number(row.abnormality_count),
     abnormalityLabels: [...(labels.get(row.id) ?? [])],
@@ -458,23 +484,38 @@ function mapVisit(row: TrackingVisitRow): TrackingVisit {
     personnelId: row.personnel_id,
     personnelCode: row.personnel_code,
     personnelName: row.personnel_name,
+    operatorId: row.operator_id,
+    operatorCode: row.operator_code,
+    operatorName: row.operator_name,
+    reportLeaderId: row.report_leader_id,
+    reportLeaderCode: row.report_leader_code,
+    reportLeaderName: row.report_leader_name,
     arrivedAt: beijingWallDateTimeToISOString(row.arrived_at),
     arrivedBy: row.arrived_by,
     completedAt:
       row.completed_at === null ? null : beijingWallDateTimeToISOString(row.completed_at),
     completedBy: row.completed_by,
+    completionKind: row.completion_kind,
     reportedQuantity: row.reported_quantity,
     unit: row.reported_unit,
   };
 }
 
-function mapReport(row: TrackingVisitRow): TrackingReport {
+function mapReport(row: TrackingReportRow): TrackingReport {
   const visit = mapVisit(row);
   const { completedAt, completedBy, reportedQuantity, unit } = visit;
   if (completedAt === null || completedBy === null || reportedQuantity === null || unit === null) {
     throw new Error('已完成的工序报工记录缺少事实快照');
   }
-  return { ...visit, completedAt, completedBy, reportedQuantity, unit };
+  return {
+    ...visit,
+    completedAt,
+    completedBy,
+    reportedQuantity,
+    unit,
+    cardVersion: row.card_version,
+    canCorrectOperator: Number(row.can_correct_operator) === 1,
+  };
 }
 
 function mapTask(row: TrackingTaskRow): TrackingTask {
@@ -524,7 +565,7 @@ function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
   return groups;
 }
 
-async function readPage<Row extends RowDataPacket>(
+export async function readTrackingPage<Row extends RowDataPacket>(
   db: PoolConnection,
   { page, pageSize }: TrackingPagination,
   columns: string,

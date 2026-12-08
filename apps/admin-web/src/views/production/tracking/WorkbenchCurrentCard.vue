@@ -4,6 +4,7 @@
       v-if="card"
       class="current-card"
       aria-live="polite"
+      :aria-busy="savingVisit"
     >
       <div class="current-card-heading">
         <div class="current-status">
@@ -26,6 +27,37 @@
         {{ resultLabel }}
       </p>
       <el-alert
+        v-if="previousStepPending"
+        title="上一道工序尚未完工，请先完成该工序的报工"
+        type="warning"
+        :closable="false"
+        show-icon
+      >
+        <el-button
+          v-if="canOpenPreviousStep"
+          type="primary"
+          link
+          :disabled="disabled"
+          @click="$emit('previous-step')"
+          >去完成上一道工序</el-button
+        >
+      </el-alert>
+      <el-alert
+        v-else-if="canResumeNextStep"
+        title="上一道工序已报工，可以继续办理下一道工序"
+        type="success"
+        :closable="false"
+        show-icon
+      >
+        <el-button
+          type="primary"
+          link
+          :disabled="disabled"
+          @click="$emit('resume-next-step')"
+          >回到下一道工序</el-button
+        >
+      </el-alert>
+      <el-alert
         v-if="attention"
         :title="attention.message"
         :type="attention.type"
@@ -40,10 +72,10 @@
           </div>
         </div>
         <div class="card-detail">
-          <span>当前工作工序 / 登记人</span>
+          <span>本盘当前工序</span>
           <strong
-            >{{ selectedStep?.stepName || '未选择工序' }} /
-            {{ personnelName || '未选择人员' }}</strong
+            >{{ card.currentStepName || '尚未到站'
+            }}{{ card.isAtLastStep ? '（末站）' : '' }}</strong
           >
         </div>
         <div class="card-detail">
@@ -66,6 +98,73 @@
         </div>
       </div>
       <div
+        v-if="currentVisit"
+        class="visit-operator"
+      >
+        <div class="operator-field">
+          <label
+            v-if="canEditOperator"
+            for="workbench-operator"
+            >本工序操作工</label
+          >
+          <span v-else>本工序操作工</span>
+          <TrackingCandidatePicker
+            v-if="canEditOperator"
+            id="workbench-operator"
+            :key="currentVisit.id"
+            :model-value="currentVisit.operatorId ?? null"
+            kind="personnel"
+            category="operator"
+            :scope="scope"
+            :known-label="operatorLabel"
+            :clearable="false"
+            :disabled="disabled"
+            search-placeholder="请选择操作工"
+            @update:model-value="chooseOperator"
+          />
+          <strong v-else>{{ currentVisit.operatorId ? operatorLabel : '未登记' }}</strong>
+        </div>
+        <div
+          v-if="canEditOperator && recentOperators.length"
+          class="recent-operators"
+        >
+          <span>最近使用</span>
+          <el-button
+            v-for="operator in recentOperators"
+            :key="operator.id"
+            size="small"
+            :disabled="disabled || operator.id === currentVisit.operatorId"
+            @click="chooseOperator(operator.id)"
+            >{{ operator.name }} · {{ operator.code }}</el-button
+          >
+        </div>
+        <p
+          v-if="savingVisit"
+          class="visit-summary"
+        >
+          正在保存本工序记录…
+        </p>
+        <p
+          v-if="currentVisit.completedAt"
+          class="visit-summary"
+        >
+          <span v-if="currentVisit.completionKind === 'scrapped'">整盘报废</span>
+          <span v-else
+            >报工 {{ trackingQuantity(currentVisit.reportedQuantity, currentVisit.unit) }}</span
+          >
+          <span v-if="currentVisit.reportLeaderName"
+            >办理组长
+            {{
+              trackingPersonnelLabel(currentVisit.reportLeaderCode, currentVisit.reportLeaderName)
+            }}</span
+          >
+          <time :datetime="currentVisit.completedAt">{{
+            trackingTime(currentVisit.completedAt)
+          }}</time>
+        </p>
+      </div>
+      <slot name="notice" />
+      <div
         class="card-steps"
         aria-label="本盘工序流转"
       >
@@ -75,10 +174,16 @@
           class="card-step"
           :class="stepState(step)"
         >
-          {{ step.stepOrder }}. {{ step.stepName }} · {{ stepLabel(step) }}
+          {{ step.stepOrder }}. {{ step.stepName
+          }}{{ step.id === steps.at(-1)?.id ? '（末站）' : '' }} · {{ stepLabel(step) }}
         </span>
       </div>
-      <p class="flow-hint">{{ flowHint }}</p>
+      <p
+        v-if="flowHint"
+        class="flow-hint"
+      >
+        {{ flowHint }}
+      </p>
       <TrackingItemMarkSummary :card="card" />
     </section>
     <section
@@ -90,20 +195,18 @@
       ></span>
       <strong>{{ trayMode ? '等待扫描烤盘二维码' : '等待识别条形码标签' }}</strong>
       <p v-if="trayMode">首站扫空盘按本盘数量建卡，后续工序扫同一盘号到站。</p>
-      <p v-else>
-        选择任务、当前工序与登记人后扫码到站。<br />首工序可先建卡，后续工序沿用同一个追踪码。
-      </p>
+      <p v-else>选择任务、工作工序与登记组长后扫码到站。首站可先建卡，后续工序沿用同一个追踪码。</p>
     </section>
     <div
       v-if="card"
       class="card-actions"
     >
       <el-button
-        v-if="canReportAbnormality && card.isAtLastStep && card.status === 'in_progress'"
+        v-if="canEditOperator"
         type="primary"
-        disabled
-        title="本盘停在末站，接入终检产出后可确认。"
-        >终检确认产出</el-button
+        :disabled="disabled || !currentVisit?.operatorId"
+        @click="$emit('complete')"
+        >确认本工序报工</el-button
       >
       <el-button
         v-if="canReportAbnormality"
@@ -130,25 +233,55 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { FullScreen } from '@element-plus/icons-vue';
+import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { formatQuantity } from '../work-orders/work-order-presentation';
+import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingItemMarkSummary from './TrackingItemMarkSummary.vue';
-import { trackingActionLabels, trackingCardStatus } from './tracking-presentation';
+import {
+  trackingActionLabels,
+  trackingCardStatus,
+  trackingPersonnelLabel,
+  trackingQuantity,
+  trackingTime,
+} from './tracking-presentation';
 import type { TrackingCard, TrackingStep } from './tracking-requests';
+import type { WorkbenchRecentOperator } from './use-workbench-recent-operators';
 
 const props = defineProps<{
   trayMode: boolean;
   card: TrackingCard | null;
   steps: TrackingStep[];
-  stepId: string;
-  personnelName: string;
+  scope: WorkOrderPageScope;
+  recentOperators: WorkbenchRecentOperator[];
   resultLabel: string;
   readOnlyReason: string;
   disabled: boolean;
+  canEditOperator: boolean;
+  savingVisit: boolean;
+  previousStepPending: boolean;
+  canOpenPreviousStep: boolean;
+  canResumeNextStep: boolean;
   canReportAbnormality: boolean;
   canAdjust: boolean;
 }>();
-defineEmits<{ clear: []; detail: []; abnormality: []; adjust: [] }>();
-const selectedStep = computed(() => props.steps.find((step) => step.id === props.stepId));
+const emit = defineEmits<{
+  clear: [];
+  detail: [];
+  operator: [id: string];
+  complete: [];
+  'previous-step': [];
+  'resume-next-step': [];
+  abnormality: [];
+  adjust: [];
+}>();
+const visits = computed(() => new Map(props.card?.visits.map((visit) => [visit.stepId, visit])));
+const currentVisit = computed(() => visits.value.get(props.card?.currentStepId ?? ''));
+const operatorLabel = computed(() =>
+  trackingPersonnelLabel(currentVisit.value?.operatorCode, currentVisit.value?.operatorName),
+);
+function chooseOperator(id: string | null): void {
+  if (id && !props.disabled && id !== currentVisit.value?.operatorId) emit('operator', id);
+}
 const attention = computed<{ type: 'error' | 'info'; message: string } | null>(() => {
   const card = props.card;
   if (!card) return null;
@@ -160,30 +293,29 @@ const attention = computed<{ type: 'error' | 'info'; message: string } | null>((
 });
 const flowHint = computed(() => {
   const card = props.card;
-  if (!card) return '';
+  if (!card || props.previousStepPending || props.canResumeNextStep) return '';
   if (props.readOnlyReason) return props.readOnlyReason;
   if (card.status === 'voided' || card.status === 'scrapped' || card.status === 'completed')
     return '可打开追踪详情查看到站、报工与异常记录。';
   if (card.status === 'unused') return '追踪卡已生成，实物进入首工序时扫码到站。';
-  if (card.isAtLastStep) return '本盘已到达末站，等待确认。';
-  return '本盘已到站。流转至下一工序后，由下一站扫码完成本站交接。';
+  if (currentVisit.value?.completedAt)
+    return card.isAtLastStep
+      ? '末站已报工，成品由产出流程确认。'
+      : '本工序已报工，可以流转至下一道工序。';
+  if (!currentVisit.value?.operatorId) return '请选择操作工，再核对盘量并确认报工。';
+  return '请核对当前剩余盘量并确认报工。';
 });
-function stepState(step: TrackingStep): 'is-completed' | 'is-current' | '' {
-  const visit = props.card?.visits.find((item) => item.stepId === step.id);
+function stepState(step: TrackingStep): 'is-scrapped' | 'is-completed' | 'is-current' | '' {
+  const visit = visits.value.get(step.id);
+  if (visit?.completionKind === 'scrapped') return 'is-scrapped';
   if (visit?.completedAt) return 'is-completed';
   return visit ? 'is-current' : '';
 }
 function stepLabel(step: TrackingStep): string {
   const state = stepState(step);
-  if (state === 'is-completed') return '已交接';
-  if (
-    state === 'is-current' &&
-    props.card?.isAtLastStep &&
-    props.card.currentStepId === step.id &&
-    props.card.status === 'in_progress'
-  )
-    return '待确认';
-  return state === 'is-current' ? '已到站' : '待到站';
+  if (state === 'is-scrapped') return '整盘报废';
+  if (state === 'is-completed') return '已报工';
+  return state === 'is-current' ? '待报工' : '待到站';
 }
 </script>
 
@@ -284,6 +416,46 @@ function stepLabel(step: TrackingStep): string {
   font-size: 12px;
   font-weight: 400;
 }
+.visit-operator {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--el-border-color-lighter);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.operator-field {
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+}
+.operator-field > label,
+.operator-field > span,
+.recent-operators > span,
+.visit-summary {
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
+.recent-operators,
+.visit-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.recent-operators .el-button {
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  white-space: normal;
+}
+.recent-operators .el-button :deep(span) {
+  overflow-wrap: anywhere;
+}
+.visit-summary {
+  margin: 0;
+  line-height: 1.6;
+}
 .card-steps {
   display: flex;
   flex-wrap: wrap;
@@ -307,6 +479,10 @@ function stepLabel(step: TrackingStep): string {
 .card-step.is-completed {
   background: var(--el-color-success-light-9);
   color: var(--el-color-success);
+}
+.card-step.is-scrapped {
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
 }
 .flow-hint {
   margin: 14px 0 0;

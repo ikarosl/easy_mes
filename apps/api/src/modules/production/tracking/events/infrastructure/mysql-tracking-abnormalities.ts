@@ -1,7 +1,7 @@
 import { trackingScrapCorrectionAuditAction } from '@mes/contracts/production';
 import { DatabaseError } from '@mes/database';
 import { createHash } from 'node:crypto';
-import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 import { trackingStateConflict } from '../../core/domain/tracking.js';
@@ -42,6 +42,9 @@ type AbnormalityRow = RowDataPacket & {
   taskStepId: string | null;
   resolution: TrackingResolution;
   quantity: number;
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
 };
 type ResolveProcessStep = (routeStepId: string) => Promise<string>;
 type ResolvePersonnel = () => Promise<TrackingPersonnelSnapshot>;
@@ -72,7 +75,8 @@ export async function createTrackingAbnormality(
   requirePersonnel: ResolvePersonnel,
   resolveProcessStep: ResolveProcessStep,
 ): Promise<TrackingCardEventResult> {
-  const card = await lockCardForTrackingEvent(connection, cardId, input.version);
+  const { card, task } = await lockCardForTrackingEvent(connection, cardId, input.version);
+  const visitId = await requireAbnormalityVisit(connection, card);
   const { resolution, quantity, relatedTaskStepId } = input;
   requireTrackingAbnormalityQuantity(quantity, card.quantity);
   const processStepId =
@@ -90,11 +94,12 @@ export async function createTrackingAbnormality(
 
   await connection.execute(
     `INSERT INTO production_tracking_abnormality
-       (card_id, task_step_id, related_task_step_id, resolution, quantity,
+       (card_id, visit_id, task_step_id, related_task_step_id, resolution, quantity,
         personnel_id, personnel_code, personnel_name, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       cardId,
+      visitId,
       card.current_task_step_id,
       relatedTaskStepId,
       resolution,
@@ -113,6 +118,7 @@ export async function createTrackingAbnormality(
   );
 
   let currentQuantity = card.quantity;
+  let completedVisitId: string | null = null;
   if (resolution === 'scrap') {
     currentQuantity -= quantity;
     await recordScrappedTrackingMarks(connection, abnormalityId, scrappedMarks);
@@ -124,6 +130,19 @@ export async function createTrackingAbnormality(
       personnel,
       actorId,
     });
+    if (currentQuantity === 0 && visitId !== null) {
+      const [completed] = await connection.execute<ResultSetHeader>(
+        `UPDATE production_tracking_visit v
+         JOIN production_tracking_abnormality a ON a.visit_id = v.id
+         SET v.completed_at = a.created_at, v.completed_by = a.created_by,
+             v.reported_quantity = 0, v.reported_unit = ?, v.completion_kind = 'scrapped',
+             v.report_leader_id = a.personnel_id, v.report_leader_code = a.personnel_code,
+             v.report_leader_name = a.personnel_name
+         WHERE a.id = CAST(? AS UNSIGNED) AND v.completed_at IS NULL`,
+        [task.unit, abnormalityId],
+      );
+      if (completed.affectedRows === 1) completedVisitId = visitId;
+    }
   } else {
     await updateTrackingCardForEvent(connection, card);
   }
@@ -134,6 +153,8 @@ export async function createTrackingAbnormality(
     before: null,
     after: {
       cardId,
+      visitId,
+      completedVisitId,
       taskStepId: card.current_task_step_id,
       relatedTaskStepId,
       resolution,
@@ -152,6 +173,7 @@ export async function correctTrackingScrap(
   abnormalityId: string,
   input: CorrectTrackingScrapInput,
   actorId: string,
+  requirePersonnel: ResolvePersonnel,
 ): Promise<TrackingCardEventResult> {
   const task = await lockTrackingTaskForCard(connection, cardId);
   const card = await lockTrackingCard(connection, cardId, task.id);
@@ -164,7 +186,8 @@ export async function correctTrackingScrap(
   if (blockedReason !== null) throw trackingStateConflict(blockedReason);
 
   const [[scrap]] = await connection.execute<AbnormalityRow[]>(
-    `SELECT task_step_id AS taskStepId, resolution, quantity
+    `SELECT task_step_id AS taskStepId, resolution, quantity, personnel_id AS personnelId,
+            personnel_code AS personnelCode, personnel_name AS personnelName
      FROM production_tracking_abnormality
      WHERE id = CAST(? AS UNSIGNED) AND card_id = CAST(? AS UNSIGNED) FOR SHARE`,
     [abnormalityId, cardId],
@@ -216,6 +239,7 @@ export async function correctTrackingScrap(
   );
   const added = corrected.filter(({ itemMarkId }) => !previousCodes.has(itemMarkId));
   if (removedIds.length === 0 && added.length === 0) invalidInput('请更改所选的报废实物码');
+  const personnel = await requirePersonnel();
 
   for (let offset = 0; offset < removedIds.length; offset += 500) {
     const ids = removedIds.slice(offset, offset + 500);
@@ -231,8 +255,23 @@ export async function correctTrackingScrap(
     actorId,
     action: trackingScrapCorrectionAuditAction,
     targetId: abnormalityId,
-    before: { cardId, quantity: scrap.quantity, scrappedItemMarks: previous },
-    after: { cardId, quantity: scrap.quantity, scrappedItemMarks: corrected, reason: input.reason },
+    before: {
+      cardId,
+      quantity: scrap.quantity,
+      scrappedItemMarks: previous,
+      originalLeaderId: scrap.personnelId,
+      originalLeaderCode: scrap.personnelCode,
+      originalLeaderName: scrap.personnelName,
+    },
+    after: {
+      cardId,
+      quantity: scrap.quantity,
+      scrappedItemMarks: corrected,
+      reason: input.reason,
+      correctionLeaderId: personnel.id,
+      correctionLeaderCode: personnel.code,
+      correctionLeaderName: personnel.name,
+    },
   });
   return {
     id: abnormalityId,
@@ -240,6 +279,25 @@ export async function correctTrackingScrap(
     cardVersion: card.version + 1,
     currentQuantity: card.quantity,
   };
+}
+
+async function requireAbnormalityVisit(
+  connection: PoolConnection,
+  card: LockedTrackingCard,
+): Promise<string | null> {
+  const taskStepId = card.current_task_step_id;
+  if (taskStepId === null && card.status === 'unused') return null;
+
+  const [[visit]] = await connection.execute<
+    (RowDataPacket & { id: string; operatorId: string | null })[]
+  >(
+    `SELECT id, operator_id AS operatorId FROM production_tracking_visit
+     WHERE card_id = CAST(? AS UNSIGNED) AND task_step_id = CAST(? AS UNSIGNED) FOR UPDATE`,
+    [card.id, taskStepId],
+  );
+  if (!visit) throw trackingStateConflict('本工序到站记录不存在，请刷新追踪卡后重试');
+  if (visit.operatorId === null) throw trackingStateConflict('请先选择本工序操作工');
+  return visit.id;
 }
 
 async function requireVisitedRouteStep(

@@ -16,7 +16,7 @@ interface TrackingCardVoidRow extends RowDataPacket {
   current_task_step_id: string | null;
   visit_count: string;
   has_automatic_first_arrival: MysqlFlag;
-  has_report: MysqlFlag;
+  has_completed_visit: MysqlFlag;
   has_abnormality: MysqlFlag;
   has_quantity_adjustment: MysqlFlag;
 }
@@ -30,7 +30,7 @@ export async function readTrackingCardVoidReasons(
     `SELECT c.id, c.status, c.quantity, c.current_task_step_id, t.task_type, t.status AS task_status,
        (SELECT COUNT(*) FROM production_tracking_visit v WHERE v.card_id = c.id) AS visit_count,
        EXISTS (SELECT 1 FROM production_tracking_visit v
-         WHERE v.card_id = c.id AND v.completed_at IS NOT NULL) AS has_report,
+         WHERE v.card_id = c.id AND v.completed_at IS NOT NULL) AS has_completed_visit,
        EXISTS (SELECT 1 FROM production_tracking_abnormality a
          WHERE a.card_id = c.id) AS has_abnormality,
        EXISTS (SELECT 1 FROM production_tracking_quantity_change q
@@ -57,7 +57,7 @@ export async function readTrackingCardVoidReasons(
         currentStepId: row.current_task_step_id,
         visitCount: Number(row.visit_count),
         hasAutomaticFirstArrival: Number(row.has_automatic_first_arrival) === 1,
-        hasReport: Number(row.has_report) === 1,
+        hasCompletedVisit: Number(row.has_completed_visit) === 1,
         hasAbnormality: Number(row.has_abnormality) === 1,
         hasQuantityAdjustment: Number(row.has_quantity_adjustment) === 1,
       }),

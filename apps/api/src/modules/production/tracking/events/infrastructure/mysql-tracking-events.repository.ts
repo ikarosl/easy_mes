@@ -117,7 +117,7 @@ export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
           cardId,
           input,
           context.actorId,
-          () => this.personnel.requireActive(input.personnelId, db),
+          () => this.personnel.requireActive(input.personnelId, db, 'leader'),
           (routeStepId) => this.routeSteps.lookupProcessStepId(routeStepId, db),
         ),
     );
@@ -134,7 +134,10 @@ export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
       { cardId, abnormalityId, ...input },
       context,
       decodeCardEventResult,
-      (db) => correctTrackingScrap(db, cardId, abnormalityId, input, context.actorId),
+      (db) =>
+        correctTrackingScrap(db, cardId, abnormalityId, input, context.actorId, () =>
+          this.personnel.requireActive(input.personnelId, db, 'leader'),
+        ),
     );
   }
 
@@ -157,7 +160,7 @@ export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
       decodeCardEventResult,
       (db) =>
         adjustTrackingQuantity(db, cardId, input, context.actorId, () =>
-          this.personnel.requireActive(input.personnelId, db),
+          this.personnel.requireActive(input.personnelId, db, 'leader'),
         ),
     );
   }

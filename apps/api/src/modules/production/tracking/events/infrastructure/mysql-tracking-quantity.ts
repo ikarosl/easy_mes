@@ -5,6 +5,7 @@ import {
   lockTrackingCard,
   lockTrackingTaskForCard,
   type LockedTrackingCard,
+  type LockedTrackingTask,
 } from '../../core/infrastructure/mysql-tracking-locks.js';
 import type {
   AdjustTrackingQuantityInput,
@@ -22,7 +23,7 @@ export async function lockCardForTrackingEvent(
   connection: PoolConnection,
   cardId: string,
   version: number,
-): Promise<LockedTrackingCard> {
+): Promise<{ card: LockedTrackingCard; task: LockedTrackingTask }> {
   const task = await lockTrackingTaskForCard(connection, cardId);
   const card = await lockTrackingCard(connection, cardId, task.id);
   requireTrackingCardVersion(card.version, version);
@@ -33,7 +34,7 @@ export async function lockCardForTrackingEvent(
   ) {
     throw trackingStateConflict('只有执行中批量任务的未使用或流转中追踪卡可以办理');
   }
-  return card;
+  return { card, task };
 }
 
 export async function adjustTrackingQuantity(
@@ -43,7 +44,7 @@ export async function adjustTrackingQuantity(
   actorId: string,
   requirePersonnel: () => Promise<TrackingPersonnelSnapshot>,
 ): Promise<TrackingCardEventResult> {
-  const card = await lockCardForTrackingEvent(connection, cardId, input.version);
+  const { card } = await lockCardForTrackingEvent(connection, cardId, input.version);
   if (input.quantity === card.quantity) invalidInput('请填写与当前盘量不同的数量');
   const normalCount = (await readOccupiedTrackingMarks(connection, cardId)).filter(
     (mark) => mark.scrapAbnormalityId === null,

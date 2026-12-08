@@ -35,6 +35,7 @@ interface ScrapCorrectionProps {
   visible: boolean;
   scope: WorkOrderPageScope;
   routeName: 'production-tracking' | 'production-workbench';
+  fixedPersonnelId?: string | null;
 }
 
 interface ScrapBasis {
@@ -49,6 +50,8 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
   const loading = ref(false);
   const readError = ref('');
   const stale = ref(false);
+  const personnelId = ref<string | null>(null);
+  const correctionLeaderId = computed(() => props.fixedPersonnelId ?? personnelId.value);
   const reason = ref('');
   const markKeyword = ref('');
   const appliedKeyword = ref('');
@@ -64,7 +67,8 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
       originalMarks.value.some(({ itemMarkId }) => !selectedMarks.has(itemMarkId)),
   );
   const dirty = computed(
-    () => props.target.editable && (Boolean(reason.value.trim()) || changed.value),
+    () =>
+      props.target.editable && (Boolean(personnelId.value || reason.value.trim()) || changed.value),
   );
   const reads = useLatestReadRequest(() => (loading.value = false));
   const mutation = useTrackingSubmission<
@@ -122,7 +126,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     () =>
       props.visible &&
       props.target.editable &&
-      Boolean(basis.value && reason.value.trim()) &&
+      Boolean(basis.value && correctionLeaderId.value && reason.value.trim()) &&
       !locked.value &&
       !blockedReason.value &&
       changed.value &&
@@ -240,7 +244,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     const replace = stale.value || conflict.value || !changed.value;
     if (replace && changed.value) {
       const confirmed = await RouteMessageBox.confirm(
-        '载入最新资料后，将按当前报废登记重新勾选实物码，已填原因会保留。',
+        '载入最新资料后，将按当前报废登记重新勾选实物码，已选组长和已填原因会保留。',
         '重新核对报废登记',
         { type: 'warning', confirmButtonText: '载入最新资料', cancelButtonText: '保留当前输入' },
       ).then(
@@ -271,9 +275,12 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
 
   async function submit(): Promise<void> {
     if (!canSubmit.value || !(await load()) || !canSubmit.value || !basis.value) return;
+    const leaderId = correctionLeaderId.value;
+    if (!leaderId) return;
     const { cardId, abnormalityId } = props.target;
     const body = {
       version: basis.value.card.version,
+      personnelId: leaderId,
       scrappedItemMarkIds: [...selectedMarks.keys()],
       reason: reason.value.trim(),
     };
@@ -304,6 +311,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     readError,
     stale,
     locked,
+    personnelId,
     reason,
     originalMarks,
     selectedMarks,

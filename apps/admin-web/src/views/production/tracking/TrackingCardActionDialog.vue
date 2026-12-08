@@ -34,7 +34,7 @@
     />
     <el-alert
       v-if="!eligible"
-      :title="voidBlockedReason || '本卡的当前状态或工序已变化，请核对详情。'"
+      :title="blockedReason || '本卡的当前状态或工序已变化，请核对详情。'"
       type="warning"
       :closable="false"
       show-icon
@@ -60,20 +60,26 @@
     >
       <el-form-item
         v-if="action !== 'void'"
-        label="登记人员"
+        label="登记组长"
         :error="personnelError"
         required
       >
-        <span v-if="fixedPersonnelId">{{ fixedPersonnelLabel }}</span>
+        <span v-if="fixedPersonnelId">{{ fixedPersonnelLabel || fixedPersonnelId }}</span>
         <TrackingCandidatePicker
           v-else
           v-model="personnelId"
           kind="personnel"
           :scope="scope"
+          category="leader"
           :disabled="locked"
+          search-placeholder="请选择组长"
         />
       </el-form-item>
       <template v-if="action === 'abnormality'">
+        <el-form-item label="发现工序">{{ current.currentStepName || '尚未到站' }}</el-form-item>
+        <el-form-item label="发现工序操作工">
+          {{ trackingPersonnelLabel(discoveryVisit?.operatorCode, discoveryVisit?.operatorName) }}
+        </el-form-item>
         <el-form-item label="关联工序">
           <el-select
             v-model="stepId"
@@ -302,6 +308,7 @@ import {
   abnormalityResolutionLabels,
   canUseTrackingCard,
   trackingActionLabels,
+  trackingPersonnelLabel,
   trackingQuantity,
   type TrackingCardAction,
 } from './tracking-presentation';
@@ -327,6 +334,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [refreshNeeded: boolean]; saved: [] }>();
 const current = shallowRef(props.card);
+const discoveryVisit = computed(() =>
+  current.value.visits.find((visit) => visit.stepId === current.value.currentStepId),
+);
 const personnelId = ref<string | null>(null);
 const defaultQuantityText = computed(() => {
   if (props.action === 'abnormality') return '1';
@@ -347,15 +357,22 @@ const marksError = ref('');
 const personnelError = ref('');
 const personnel = computed(() => props.fixedPersonnelId ?? personnelId.value);
 // 作废资格随详情刷新，提交版本仍由办理人在本弹窗核对。
-const voidBlockedReason = computed(() =>
-  props.action === 'void' ? props.card.voidBlockedReason : null,
-);
+const blockedReason = computed(() => {
+  if (props.action === 'void') return props.card.voidBlockedReason;
+  if (
+    props.action === 'abnormality' &&
+    current.value.currentStepId &&
+    !discoveryVisit.value?.operatorId
+  )
+    return '请先在生产工作台选择发现工序操作工。';
+  return null;
+});
 const eligible = computed(() => {
   const card = props.action === 'void' ? props.card : current.value;
   return (
     canUseTrackingCard(card) &&
     (!props.expectedStepId || card.currentStepId === props.expectedStepId) &&
-    voidBlockedReason.value === null
+    blockedReason.value === null
   );
 });
 const dirty = computed(() =>
@@ -564,7 +581,7 @@ async function save(): Promise<void> {
   }
   const person = personnel.value;
   if (!person) {
-    personnelError.value = '请选择登记人员。';
+    personnelError.value = '请选择登记组长。';
     return;
   }
   const entered = validateQuantity();

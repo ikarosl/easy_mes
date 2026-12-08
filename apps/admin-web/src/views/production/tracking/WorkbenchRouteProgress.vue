@@ -27,7 +27,10 @@
         <div class="route-identity">
           <span>{{ context.task.productName }}</span>
           <span
-            >计划 <strong>{{ formatQuantity(context.task.plannedQuantity) }}</strong></span
+            >计划
+            <strong>{{
+              trackingQuantity(context.task.plannedQuantity, context.task.unit)
+            }}</strong></span
           >
         </div>
         <ol class="route-list">
@@ -40,25 +43,29 @@
               class="step-number"
               :class="{ 'is-current': step.id === stepId }"
             >
-              {{ String(step.stepOrder).padStart(2, '0') }}
+              {{ step.stepOrder }}
             </span>
             <div class="step-content">
               <div class="step-heading">
                 <strong>{{ step.stepName }}</strong>
-                <el-tag
-                  v-if="step.id === stepId"
-                  size="small"
-                  >当前</el-tag
-                >
-                <span
-                  v-else-if="index === context.steps.length - 1"
-                  class="terminal-label"
-                  >末站</span
-                >
+                <div class="step-labels">
+                  <el-tag
+                    v-if="step.id === stepId"
+                    size="small"
+                    >当前工序</el-tag
+                  >
+                  <el-tag
+                    v-if="index === context.steps.length - 1"
+                    size="small"
+                    type="info"
+                    effect="plain"
+                    >末站</el-tag
+                  >
+                </div>
               </div>
               <div class="step-quantity">
                 <span>报工量 {{ trackingReportedTotal(step, context.task.unit) }}</span>
-                <span>{{ completionPercent(step) }}%</span>
+                <span title="按任务当前单位计算的报工进度">{{ completionPercent(step) }}%</span>
               </div>
               <el-progress
                 :percentage="Math.min(100, completionPercent(step))"
@@ -66,8 +73,8 @@
                 :show-text="false"
               />
               <div class="step-meta">
-                <span>在站 {{ step.currentCardCount }} 盘</span>
-                <span>已交接 {{ step.completedCardCount }} 盘</span>
+                <span>待报工 {{ step.currentCardCount }} 盘</span>
+                <span>作业已结束 {{ step.completedCardCount }} 盘</span>
               </div>
               <el-button
                 v-if="canDownloadSop && (step.overrideSopFileId || step.defaultSopFileId)"
@@ -95,8 +102,7 @@
 import { computed } from 'vue';
 import { ArrowRight } from '@element-plus/icons-vue';
 import type { TrackingStep, TrackingWorkbench } from './tracking-requests';
-import { formatQuantity } from '../work-orders/work-order-presentation';
-import { trackingReportedTotal } from './tracking-presentation';
+import { trackingQuantity, trackingReportedTotal } from './tracking-presentation';
 
 const props = defineProps<{
   context: TrackingWorkbench | null;
@@ -236,6 +242,7 @@ function completionPercent(step: TrackingStep): number {
 .step-quantity,
 .step-meta {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
@@ -246,15 +253,15 @@ function completionPercent(step: TrackingStep): number {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.terminal-label,
+.step-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .step-quantity,
 .step-meta {
   color: var(--el-text-color-regular);
   font-size: 12px;
-}
-.step-heading .el-tag,
-.terminal-label {
-  flex-shrink: 0;
 }
 .step-quantity {
   margin: 10px 0 8px;

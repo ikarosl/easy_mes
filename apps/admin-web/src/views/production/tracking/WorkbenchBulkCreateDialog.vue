@@ -7,7 +7,7 @@
     :close-on-press-escape="!busy"
     :before-close="requestClose"
   >
-    <p class="batch-context">{{ task.taskNo }} · 建卡登记人：{{ personnelLabel }}</p>
+    <p class="batch-context">{{ task.taskNo }} · 建卡组长 {{ leaderLabel }}</p>
     <InlineHint>按本次分盘总量生成追踪卡，尚不到站；实物进入首工序时扫码到站。</InlineHint>
     <el-form
       label-position="top"
@@ -195,8 +195,8 @@ import { useCreateTrackingCards } from './use-create-tracking-cards';
 type CardsCreated = Awaited<ReturnType<typeof createProductionTrackingCards>>['data'];
 const props = defineProps<{
   task: TrackingWorkbench['task'];
-  personnelId: string;
-  personnelLabel: string;
+  leaderId: string;
+  leaderLabel: string;
   scope: WorkOrderPageScope;
   visible: boolean;
 }>();
@@ -272,7 +272,7 @@ async function save(print: boolean): Promise<void> {
   const payload = {
     totalQuantity: data.total,
     quantityPerCard: data.perCard,
-    personnelId: props.personnelId,
+    personnelId: props.leaderId,
   };
   accept(
     await perform(

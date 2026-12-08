@@ -14,6 +14,8 @@ import { TrackingPersonnelDirectory } from '../../../../identity/public.js';
 import { releaseNormalMarksForVoid } from '../../events/infrastructure/mysql-tracking-item-marks.js';
 import {
   TrackingRepository,
+  type AssignTrackingOperatorInput,
+  type CorrectTrackingOperatorInput,
   type TrackingCardBulkCreationInput,
   type TrackingCardCreationInput,
   type TrackingCardFilter,
@@ -21,16 +23,22 @@ import {
   type TrackingCardVoidInput,
   type TrackingCommandContext,
   type TrackingPage,
+  type TrackingPagination,
   type TrackingReportFilter,
   type TrackingTaskFilter,
+  type TrackingVisitCommandInput,
 } from '../application/tracking.repository.js';
 import {
+  requireExecutingTrackingTask,
   trackingCardAuditActions,
   trackingCardNotFound,
+  trackingCardVersionConflict,
   trackingStateConflict,
+  trackingVisitAuditActions,
   type CreateTrackingCardsResult,
   type TrackingCard,
   type TrackingCardDetail,
+  type TrackingOperatorCorrection,
   type TrackingPersonnelSnapshot,
   type TrackingReport,
   type TrackingScanResult,
@@ -54,7 +62,13 @@ import {
   readTrackingSteps,
   readTrackingWorkbench,
 } from './mysql-tracking-query.js';
+import {
+  assignTrackingOperator,
+  completeTrackingVisit,
+  correctTrackingOperator,
+} from './mysql-tracking-visit.js';
 import { readTrackingCardVoidReasons } from './queries/mysql-tracking-card-void-query.js';
+import { listTrackingOperatorCorrections } from './queries/mysql-tracking-operator-corrections-query.js';
 import { decodeTrackingCard, decodeTrackingCards, decodeTrackingScan } from './tracking-result.js';
 
 interface CardIdentityRow extends RowDataPacket {
@@ -65,6 +79,10 @@ interface CardIdentityRow extends RowDataPacket {
 interface VisitIdRow extends RowDataPacket {
   id: string;
 }
+
+type TrackingAction =
+  | (typeof trackingCardAuditActions)[keyof typeof trackingCardAuditActions]
+  | (typeof trackingVisitAuditActions)[keyof typeof trackingVisitAuditActions];
 
 @Injectable()
 export class MysqlTrackingRepository extends TrackingRepository {
@@ -92,6 +110,13 @@ export class MysqlTrackingRepository extends TrackingRepository {
     return withTransaction((db) => listTrackingReports(db, filter));
   }
 
+  listOperatorCorrections(
+    visitId: string,
+    pagination: TrackingPagination,
+  ): Promise<TrackingPage<TrackingOperatorCorrection>> {
+    return withTransaction((db) => listTrackingOperatorCorrections(db, visitId, pagination));
+  }
+
   createCard(
     taskId: string,
     input: TrackingCardCreationInput,
@@ -105,7 +130,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
       async (db) => {
         const task = await lockTrackingTask(db, taskId);
         const firstStepId = await requireCreationStep(db, task);
-        const person = await this.requirePersonnel(db, input.personnelId);
+        const person = await this.requireLeader(db, input.personnelId);
         const cardId = await createCardAtFirstStep(
           db,
           task,
@@ -133,7 +158,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
       async (db) => {
         const task = await lockTrackingTask(db, taskId);
         await requireCreationStep(db, task);
-        const person = await this.requirePersonnel(db, input.personnelId);
+        const person = await this.requireLeader(db, input.personnelId);
         const cardNos = await allocateTrackingCardNumbers(
           db,
           taskId,
@@ -204,7 +229,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
                 'VALIDATION_ERROR',
                 '首站扫空盘时请填写本盘数量',
               );
-            const person = await this.requirePersonnel(db, input.personnelId);
+            const person = await this.requireLeader(db, input.personnelId);
             const cardId = await createCardAtFirstStep(
               db,
               task,
@@ -218,7 +243,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
               createdCard: true,
               card: await readTrackingCard(db, cardId),
               duplicate: false,
-              completedVisitId: null,
+              previousStepPending: false,
             };
           }
           [[identity]] = await db.execute<CardIdentityRow[]>(
@@ -247,7 +272,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
         if (card.status === 'voided' || card.status === 'scrapped' || card.quantity === 0) {
           throw trackingStateConflict('这张追踪卡已作废或整盘报废，无法扫码流转');
         }
-        const person = await this.requirePersonnel(db, input.personnelId);
+        const person = await this.requireLeader(db, input.personnelId);
         const [[existing]] = await db.execute<VisitIdRow[]>(
           `SELECT id FROM production_tracking_visit
          WHERE card_id = CAST(? AS UNSIGNED) AND task_step_id = CAST(? AS UNSIGNED)`,
@@ -257,10 +282,10 @@ export class MysqlTrackingRepository extends TrackingRepository {
           return {
             card: await readTrackingCard(db, card.id),
             duplicate: true,
-            completedVisitId: null,
+            previousStepPending: false,
           };
 
-        requireExecutingTrackingTask(task);
+        requireExecutingTrackingTask(task.task_type, task.status);
         requireMutableTrackingCard(card);
         const current = steps.findIndex((step) => step.id === card.current_task_step_id);
         if (
@@ -277,17 +302,23 @@ export class MysqlTrackingRepository extends TrackingRepository {
               : '追踪卡已到达末站，请核对当前位置',
           );
         }
-        const completedVisitId =
-          card.current_task_step_id === null
-            ? null
-            : await completeVisit(
-                db,
-                card.id,
-                card.current_task_step_id,
-                card.quantity,
-                task.unit,
-                context.actorId,
-              );
+        if (card.current_task_step_id !== null) {
+          const [[previous]] = await db.execute<
+            (RowDataPacket & { completed_at: string | null })[]
+          >(
+            `SELECT completed_at FROM production_tracking_visit
+             WHERE card_id = CAST(? AS UNSIGNED) AND task_step_id = CAST(? AS UNSIGNED)`,
+            [card.id, card.current_task_step_id],
+          );
+          if (!previous) throw trackingStateConflict('前站缺少到站记录，请刷新并核对追踪卡');
+          if (previous.completed_at === null) {
+            return {
+              card: await readTrackingCard(db, card.id),
+              duplicate: false,
+              previousStepPending: true,
+            };
+          }
+        }
         await insertVisit(db, card.id, input.stepId, person, context.actorId);
         const [updated] = await db.execute<ResultSetHeader>(
           `UPDATE production_tracking_card SET status = 'in_progress',
@@ -295,7 +326,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
          WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
           [input.stepId, card.id, card.version],
         );
-        if (updated.affectedRows !== 1) throw cardVersionConflict();
+        if (updated.affectedRows !== 1) throw trackingCardVersionConflict();
         await writeTransactionalAudit(db, {
           actorId: context.actorId,
           action: trackingCardAuditActions.scan,
@@ -303,14 +334,59 @@ export class MysqlTrackingRepository extends TrackingRepository {
           before: { stepId: card.current_task_step_id },
           after: {
             stepId: input.stepId,
-            completedVisitId,
             quantity: card.quantity,
             unit: task.unit,
             ...person,
           },
         });
-        return { card: await readTrackingCard(db, card.id), duplicate: false, completedVisitId };
+        return {
+          card: await readTrackingCard(db, card.id),
+          duplicate: false,
+          previousStepPending: false,
+        };
       },
+    );
+  }
+
+  assignOperator(
+    visitId: string,
+    input: AssignTrackingOperatorInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail> {
+    return this.executeOnce(
+      trackingVisitAuditActions.assignOperator,
+      { visitId, ...input },
+      context,
+      decodeTrackingCard,
+      (db) => assignTrackingOperator(db, this.personnel, visitId, input, context.actorId),
+    );
+  }
+
+  completeVisit(
+    visitId: string,
+    input: TrackingVisitCommandInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail> {
+    return this.executeOnce(
+      trackingVisitAuditActions.complete,
+      { visitId, ...input },
+      context,
+      decodeTrackingCard,
+      (db) => completeTrackingVisit(db, this.personnel, visitId, input, context.actorId),
+    );
+  }
+
+  correctOperator(
+    visitId: string,
+    input: CorrectTrackingOperatorInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail> {
+    return this.executeOnce(
+      trackingVisitAuditActions.correctOperator,
+      { visitId, ...input },
+      context,
+      decodeTrackingCard,
+      (db) => correctTrackingOperator(db, this.personnel, visitId, input, context.actorId),
     );
   }
 
@@ -327,7 +403,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
       async (db) => {
         const task = await lockTrackingTaskForCard(db, cardId);
         const card = await lockTrackingCard(db, cardId, task.id);
-        if (card.version !== input.version) throw cardVersionConflict();
+        if (card.version !== input.version) throw trackingCardVersionConflict();
         const blockedReason = (await readTrackingCardVoidReasons(db, [cardId])).get(cardId);
         if (blockedReason === undefined) throw trackingCardNotFound();
         if (blockedReason !== null) throw trackingStateConflict(blockedReason);
@@ -340,7 +416,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
          WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
           [input.reason, context.actorId, card.id, input.version],
         );
-        if (updated.affectedRows !== 1) throw cardVersionConflict();
+        if (updated.affectedRows !== 1) throw trackingCardVersionConflict();
         await writeTransactionalAudit(db, {
           actorId: context.actorId,
           action: trackingCardAuditActions.void,
@@ -353,16 +429,13 @@ export class MysqlTrackingRepository extends TrackingRepository {
     );
   }
 
-  private async requirePersonnel(
-    db: PoolConnection,
-    id: string,
-  ): Promise<TrackingPersonnelSnapshot> {
-    const person = await this.personnel.requireActive(id, db);
+  private async requireLeader(db: PoolConnection, id: string): Promise<TrackingPersonnelSnapshot> {
+    const person = await this.personnel.requireActive(id, db, 'leader');
     return { personnelId: person.id, personnelCode: person.code, personnelName: person.name };
   }
 
   private executeOnce<TResult>(
-    action: (typeof trackingCardAuditActions)[keyof typeof trackingCardAuditActions],
+    action: TrackingAction,
     input: object,
     context: TrackingCommandContext,
     decodeResult: (value: unknown) => TResult,
@@ -412,15 +485,10 @@ async function createCardAtFirstStep(
 }
 
 async function requireCreationStep(db: PoolConnection, task: LockedTrackingTask): Promise<string> {
-  requireExecutingTrackingTask(task);
+  requireExecutingTrackingTask(task.task_type, task.status);
   const [first] = await readTrackingSteps(db, task.id);
   if (!first) throw trackingStateConflict('该任务缺少已下达的工序，请核对工艺路线');
   return first.id;
-}
-
-function requireExecutingTrackingTask(task: LockedTrackingTask): void {
-  if (task.task_type !== 'mass_production') throw trackingStateConflict('批量任务才可办理追踪卡');
-  if (task.status !== 'doing') throw trackingStateConflict('请在任务执行中办理追踪卡');
 }
 
 function requireMutableTrackingCard(card: LockedTrackingCard): void {
@@ -472,37 +540,5 @@ async function insertVisit(
     `INSERT INTO production_tracking_visit (card_id, task_step_id, personnel_id, personnel_code, personnel_name, arrived_by)
      VALUES (CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, CAST(? AS UNSIGNED))`,
     [cardId, stepId, person.personnelId, person.personnelCode, person.personnelName, actorId],
-  );
-}
-
-async function completeVisit(
-  db: PoolConnection,
-  cardId: string,
-  stepId: string,
-  quantity: number,
-  unit: string,
-  actorId: string,
-): Promise<string> {
-  const [[visit]] = await db.execute<VisitIdRow[]>(
-    `SELECT id FROM production_tracking_visit
-     WHERE card_id = CAST(? AS UNSIGNED) AND task_step_id = CAST(? AS UNSIGNED)
-       AND completed_at IS NULL FOR UPDATE`,
-    [cardId, stepId],
-  );
-  if (!visit) throw trackingStateConflict('前站未登记到站或已完成报工，请刷新并核对记录');
-  const [updated] = await db.execute<ResultSetHeader>(
-    `UPDATE production_tracking_visit SET completed_at = NOW(3), completed_by = CAST(? AS UNSIGNED),
-       reported_quantity = ?, reported_unit = ? WHERE id = CAST(? AS UNSIGNED) AND completed_at IS NULL`,
-    [actorId, quantity, unit, visit.id],
-  );
-  if (updated.affectedRows !== 1) throw cardVersionConflict();
-  return visit.id;
-}
-
-function cardVersionConflict(): BusinessRuleError {
-  return new BusinessRuleError(
-    'conflict',
-    'CONCURRENT_MODIFICATION',
-    '追踪卡已更新，请刷新后重新核对',
   );
 }

@@ -125,11 +125,14 @@ export async function readTrackingLabelPage(
 }
 
 const abnormalityFrom = `FROM production_tracking_abnormality a
+  LEFT JOIN production_tracking_visit v ON v.id = a.visit_id
   LEFT JOIN production_task_step current_step ON current_step.id = a.task_step_id
   LEFT JOIN production_task_step related_step ON related_step.id = a.related_task_step_id
   WHERE a.card_id = CAST(? AS UNSIGNED)`;
-const abnormalityColumns = `a.id, a.card_id AS cardId, a.task_step_id AS taskStepId,
-  current_step.step_name AS taskStepName, a.related_task_step_id AS relatedTaskStepId,
+const abnormalityColumns = `a.id, a.card_id AS cardId, a.visit_id AS visitId,
+  a.task_step_id AS taskStepId, current_step.step_name AS taskStepName,
+  v.operator_id AS operatorId, v.operator_code AS operatorCode, v.operator_name AS operatorName,
+  a.related_task_step_id AS relatedTaskStepId,
   related_step.step_name AS relatedTaskStepName, a.resolution, a.quantity,
   a.personnel_id AS personnelId, a.personnel_code AS personnelCode,
   a.personnel_name AS personnelName, a.created_by AS createdBy, a.created_at AS createdAt`;

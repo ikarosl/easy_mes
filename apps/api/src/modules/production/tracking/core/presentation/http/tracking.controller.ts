@@ -33,8 +33,12 @@ import {
 } from '../../../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../../../presentation/http/api-error.dto.js';
 import type { IdentityPrincipal } from '../../../../../identity/public.js';
+import { WorkOrderPageQueryDto } from '../../../../presentation/http/work-order.dto.js';
 import { TrackingService } from '../../application/tracking.service.js';
 import {
+  AssignProductionTrackingOperatorDto,
+  CompleteProductionTrackingVisitDto,
+  CorrectProductionTrackingOperatorDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   ScanProductionTrackingCardDto,
@@ -43,12 +47,14 @@ import {
   TrackingCardPageDto,
   TrackingCardParamDto,
   TrackingCardsCreatedDto,
+  TrackingOperatorCorrectionPageDto,
   TrackingReportPageDto,
   TrackingReportQueryDto,
   TrackingScanResultDto,
   TrackingTaskOptionsQueryDto,
   TrackingTaskPageDto,
   TrackingTaskParamDto,
+  TrackingVisitParamDto,
   TrackingWorkbenchDto,
   TrackingWorkbenchQueryDto,
   VoidProductionTrackingCardDto,
@@ -109,7 +115,10 @@ export class TrackingController {
 
   @Get('tracking-reports')
   @RequirePermission(trackingViewPermissions)
-  @ApiOperation({ operationId: 'listProductionTrackingReports', summary: '查询已完成的工序报工' })
+  @ApiOperation({
+    operationId: 'listProductionTrackingReports',
+    summary: '查询工序报工及整盘报废记录',
+  })
   @ApiOkResponse({ type: TrackingReportPageDto })
   listReports(@Query() query: TrackingReportQueryDto): Promise<TrackingReportPageDto> {
     return this.tracking.listReports({ ...query, ...pagination(query) });
@@ -148,7 +157,7 @@ export class TrackingController {
   @Post('tracking-cards/scan')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(workbenchPermissions.operate)
-  @ApiOperation({ operationId: 'scanProductionTrackingCard', summary: '扫码到站并交接前站报工' })
+  @ApiOperation({ operationId: 'scanProductionTrackingCard', summary: '扫码登记到站' })
   @ApiOkResponse({ type: TrackingScanResultDto })
   @ApiTrackingWrite()
   scanCard(
@@ -161,6 +170,69 @@ export class TrackingController {
       commandContext(actor.userId, request),
       permissionMatches(actor.permissions, trackingPermissions.manage),
     );
+  }
+
+  @Post('tracking-visits/:id/actions/assign-operator')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({ operationId: 'assignProductionTrackingOperator', summary: '选择本工序操作工' })
+  @ApiOkResponse({ type: TrackingCardDetailDto })
+  @ApiTrackingWrite()
+  assignOperator(
+    @Param() { id }: TrackingVisitParamDto,
+    @Body() input: AssignProductionTrackingOperatorDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ): Promise<TrackingCardDetailDto> {
+    return this.tracking.assignOperator(id, input, commandContext(actorId, request));
+  }
+
+  @Post('tracking-visits/:id/actions/complete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({ operationId: 'completeProductionTrackingVisit', summary: '确认本工序报工' })
+  @ApiOkResponse({ type: TrackingCardDetailDto })
+  @ApiTrackingWrite()
+  completeVisit(
+    @Param() { id }: TrackingVisitParamDto,
+    @Body() input: CompleteProductionTrackingVisitDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ): Promise<TrackingCardDetailDto> {
+    return this.tracking.completeVisit(id, input, commandContext(actorId, request));
+  }
+
+  @Post('tracking-visits/:id/actions/correct-operator')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({
+    operationId: 'correctProductionTrackingOperator',
+    summary: '更正已完工工序的操作工',
+  })
+  @ApiOkResponse({ type: TrackingCardDetailDto })
+  @ApiTrackingWrite()
+  correctOperator(
+    @Param() { id }: TrackingVisitParamDto,
+    @Body() input: CorrectProductionTrackingOperatorDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ): Promise<TrackingCardDetailDto> {
+    return this.tracking.correctOperator(id, input, commandContext(actorId, request));
+  }
+
+  @Get('tracking-visits/:id/operator-corrections')
+  @RequirePermission(trackingViewPermissions)
+  @ApiOperation({
+    operationId: 'listProductionTrackingOperatorCorrections',
+    summary: '查询操作工更正记录',
+  })
+  @ApiOkResponse({ type: TrackingOperatorCorrectionPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  listOperatorCorrections(
+    @Param() { id }: TrackingVisitParamDto,
+    @Query() query: WorkOrderPageQueryDto,
+  ): Promise<TrackingOperatorCorrectionPageDto> {
+    return this.tracking.listOperatorCorrections(id, pagination(query));
   }
 
   @Post('tracking-cards/:cardId/actions/void')

@@ -6,6 +6,7 @@ import {
   type CreateTrackingCardsResult,
   type TrackingCard,
   type TrackingCardDetail,
+  type TrackingOperatorCorrection,
   type TrackingReport,
   type TrackingScanResult,
   type TrackingTask,
@@ -13,6 +14,8 @@ import {
 } from '../domain/tracking.js';
 import {
   TrackingRepository,
+  type AssignTrackingOperatorInput,
+  type CorrectTrackingOperatorInput,
   type TrackingCardBulkCreationInput,
   type TrackingCardCreationInput,
   type TrackingCardFilter,
@@ -20,8 +23,10 @@ import {
   type TrackingCardVoidInput,
   type TrackingCommandContext,
   type TrackingPage,
+  type TrackingPagination,
   type TrackingReportFilter,
   type TrackingTaskFilter,
+  type TrackingVisitCommandInput,
 } from './tracking.repository.js';
 
 @Injectable()
@@ -49,6 +54,13 @@ export class TrackingService {
 
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>> {
     return this.repository.listReports(filter);
+  }
+
+  listOperatorCorrections(
+    visitId: string,
+    pagination: TrackingPagination,
+  ): Promise<TrackingPage<TrackingOperatorCorrection>> {
+    return this.repository.listOperatorCorrections(visitId, pagination);
   }
 
   createCard(
@@ -92,6 +104,30 @@ export class TrackingService {
       context,
       mayCreate,
     );
+  }
+
+  assignOperator(
+    visitId: string,
+    input: AssignTrackingOperatorInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail> {
+    return this.repository.assignOperator(visitId, input, context);
+  }
+
+  completeVisit(
+    visitId: string,
+    input: TrackingVisitCommandInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail> {
+    return this.repository.completeVisit(visitId, input, context);
+  }
+
+  correctOperator(
+    visitId: string,
+    input: CorrectTrackingOperatorInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail> {
+    return this.repository.correctOperator(visitId, input, context);
   }
 
   voidCard(

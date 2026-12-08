@@ -3,6 +3,7 @@ import type {
   CreateTrackingCardsResult,
   TrackingCard,
   TrackingCardDetail,
+  TrackingOperatorCorrection,
   TrackingReport,
   TrackingScanResult,
   TrackingTask,
@@ -72,12 +73,29 @@ export interface TrackingCardVoidInput {
   reason: string;
 }
 
+export interface TrackingVisitCommandInput {
+  personnelId: string;
+  version: number;
+}
+
+export interface AssignTrackingOperatorInput extends TrackingVisitCommandInput {
+  operatorId: string;
+}
+
+export interface CorrectTrackingOperatorInput extends AssignTrackingOperatorInput {
+  reason: string;
+}
+
 export abstract class TrackingRepository {
   abstract listCards(filter: TrackingCardFilter): Promise<TrackingPage<TrackingCard>>;
   abstract getCard(cardId: string): Promise<TrackingCardDetail>;
   abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
   abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
   abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>>;
+  abstract listOperatorCorrections(
+    visitId: string,
+    pagination: TrackingPagination,
+  ): Promise<TrackingPage<TrackingOperatorCorrection>>;
 
   abstract createCard(
     taskId: string,
@@ -97,6 +115,24 @@ export abstract class TrackingRepository {
     context: TrackingCommandContext,
     mayCreate: boolean,
   ): Promise<TrackingScanResult>;
+
+  abstract assignOperator(
+    visitId: string,
+    input: AssignTrackingOperatorInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail>;
+
+  abstract completeVisit(
+    visitId: string,
+    input: TrackingVisitCommandInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail>;
+
+  abstract correctOperator(
+    visitId: string,
+    input: CorrectTrackingOperatorInput,
+    context: TrackingCommandContext,
+  ): Promise<TrackingCardDetail>;
 
   abstract voidCard(
     cardId: string,

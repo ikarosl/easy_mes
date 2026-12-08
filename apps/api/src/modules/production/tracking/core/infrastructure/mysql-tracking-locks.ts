@@ -1,6 +1,10 @@
 import type { TaskStatus, TrackingCardStatus, WorkOrderType } from '@mes/contracts/production';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
-import { trackingCardNotFound, trackingTaskNotFound } from '../domain/tracking.js';
+import {
+  trackingCardNotFound,
+  trackingTaskNotFound,
+  trackingVisitNotFound,
+} from '../domain/tracking.js';
 
 export interface LockedTrackingTask extends RowDataPacket {
   id: string;
@@ -45,6 +49,21 @@ export async function lockTrackingTaskForCard(
     [cardId],
   );
   if (!task) throw trackingCardNotFound();
+  return task;
+}
+
+export async function lockTrackingTaskForVisit(
+  db: PoolConnection,
+  visitId: string,
+): Promise<LockedTrackingTask & { card_id: string }> {
+  const [[task]] = await db.execute<(LockedTrackingTask & { card_id: string })[]>(
+    `SELECT ${taskColumns}, c.id AS card_id
+     FROM production_tracking_visit v JOIN production_tracking_card c ON c.id = v.card_id
+     JOIN production_task t ON t.id = c.task_id
+     WHERE v.id = CAST(? AS UNSIGNED) FOR UPDATE OF t`,
+    [visitId],
+  );
+  if (!task) throw trackingVisitNotFound();
   return task;
 }
 

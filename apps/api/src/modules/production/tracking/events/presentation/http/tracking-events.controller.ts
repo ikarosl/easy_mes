@@ -179,6 +179,7 @@ export class TrackingEventsController {
   @ApiOperation({
     operationId: 'listProductionTrackingScrapHistory',
     summary: '查看原报废记录的历次更正',
+    description: '变更前记录原登记组长，变更后记录本次更正组长。',
   })
   @ApiOkResponse({ type: ProductionHistoryPageDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
@@ -195,7 +196,7 @@ export class TrackingEventsController {
   @ApiOperation({
     operationId: 'createProductionTrackingAbnormality',
     summary: '登记当次随盘异常和返修或报废结果',
-    description: '接口核对卡 ID、卡版本和本次登记内容。',
+    description: '由启用组长登记。已到站的卡须先选择本工序操作工，提交时核对卡版本。',
   })
   @ApiOkResponse({ type: TrackingCardEventResultDto })
   @ApiIdempotentTrackingEvent()
@@ -214,7 +215,7 @@ export class TrackingEventsController {
   @ApiOperation({
     operationId: 'correctProductionTrackingScrap',
     summary: '更正异常登记中的报废实物码',
-    description: '接口核对卡 ID、异常登记 ID、卡版本、所选实物码和更正原因。',
+    description: '由启用组长办理。接口核对卡版本、原报废记录、所选实物码和更正原因。',
   })
   @ApiOkResponse({ type: TrackingCardEventResultDto })
   @ApiIdempotentTrackingEvent()
@@ -253,7 +254,7 @@ export class TrackingEventsController {
   @ApiOperation({
     operationId: 'adjustProductionTrackingQuantity',
     summary: '留痕更正当前盘量',
-    description: '接口核对卡 ID、卡版本和本次更正内容。',
+    description: '由启用组长办理，提交时核对卡版本和本次更正内容。',
   })
   @ApiOkResponse({ type: TrackingCardEventResultDto })
   @ApiIdempotentTrackingEvent()

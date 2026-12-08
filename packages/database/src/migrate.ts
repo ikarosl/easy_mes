@@ -90,6 +90,7 @@ const migrationsKeepingInitialTables = new Set([
   '0011_product_specification_files',
   '0022_inventory_purchase_pricing',
   '0028_identity_personnel_category',
+  '0029_production_operator_reporting',
 ]);
 
 // 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。

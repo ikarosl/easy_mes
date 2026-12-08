@@ -15,6 +15,14 @@ export const trackingCardAuditActions = {
   scan: 'production.tracking.card.scan',
   void: 'production.tracking.card.void',
 } as const;
+export const trackingVisitAuditActions = {
+  assignOperator: 'production.tracking.visit.assign_operator',
+  complete: 'production.tracking.visit.complete',
+  correctOperator: 'production.tracking.visit.correct_operator',
+} as const;
+export const trackingCompletionKinds = ['reported', 'scrapped'] as const;
+export type TrackingCompletionKind = (typeof trackingCompletionKinds)[number];
+export const trackingOperatorCorrectionHours = 48;
 export const trackingTaskScopes = ['all', 'active'] as const;
 export type TrackingTaskScope = (typeof trackingTaskScopes)[number];
 
@@ -46,6 +54,7 @@ export interface TrackingCard extends WorkOrderProductSnapshot, TrackingPersonne
   status: TrackingCardStatus;
   currentStepId: string | null;
   currentStepName: string | null;
+  currentStepCompleted: boolean;
   isAtLastStep: boolean;
   abnormalityCount: number;
   abnormalityLabels: string[];
@@ -74,10 +83,17 @@ export interface TrackingVisit extends TrackingPersonnelSnapshot {
   productId: string;
   productCode: string;
   productName: string;
+  operatorId: string | null;
+  operatorCode: string | null;
+  operatorName: string | null;
+  reportLeaderId: string | null;
+  reportLeaderCode: string | null;
+  reportLeaderName: string | null;
   arrivedAt: string;
   arrivedBy: string;
   completedAt: string | null;
   completedBy: string | null;
+  completionKind: TrackingCompletionKind | null;
   reportedQuantity: number | null;
   unit: string | null;
 }
@@ -95,7 +111,7 @@ interface TrackingCardVoidState {
   currentStepId: string | null;
   visitCount: number;
   hasAutomaticFirstArrival: boolean;
-  hasReport: boolean;
+  hasCompletedVisit: boolean;
   hasAbnormality: boolean;
   hasQuantityAdjustment: boolean;
 }
@@ -107,7 +123,7 @@ export function getTrackingCardVoidBlockedReason(state: TrackingCardVoidState): 
   if (state.status === 'scrapped') return '这张追踪卡已整盘报废，不能作废';
   if (state.status === 'completed') return '这张追踪卡已完成，不能作废';
   if (state.quantity < 1) return '只有盘量为正的追踪卡可以作废';
-  if (state.hasReport) return '这张追踪卡已有工序报工记录，不能作废';
+  if (state.hasCompletedVisit) return '这张追踪卡已有工序完工记录，不能作废';
   if (state.hasAbnormality) return '这张追踪卡已有异常记录，不能作废';
   if (state.hasQuantityAdjustment) return '这张追踪卡已有盘量调整记录，不能作废';
 
@@ -122,10 +138,26 @@ export function getTrackingCardVoidBlockedReason(state: TrackingCardVoidState): 
 }
 
 export interface TrackingReport extends TrackingVisit {
+  cardVersion: number;
+  canCorrectOperator: boolean;
   completedAt: string;
   completedBy: string;
   reportedQuantity: number;
   unit: string;
+}
+
+export interface TrackingOperatorCorrection extends TrackingPersonnelSnapshot {
+  id: string;
+  visitId: string;
+  previousOperatorId: string | null;
+  previousOperatorCode: string | null;
+  previousOperatorName: string | null;
+  operatorId: string;
+  operatorCode: string;
+  operatorName: string;
+  reason: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 export interface TrackingStep {
@@ -169,7 +201,7 @@ export interface TrackingScanResult {
   createdCard?: boolean;
   card: TrackingCardDetail;
   duplicate: boolean;
-  completedVisitId: string | null;
+  previousStepPending: boolean;
 }
 
 export interface CreateTrackingCardsResult {
@@ -209,6 +241,19 @@ export function trackingStateConflict(message: string): BusinessRuleError {
   return new BusinessRuleError('conflict', 'PRODUCTION_TRACKING_INVALID_STATE', message);
 }
 
+export function requireExecutingTrackingTask(taskType: WorkOrderType, status: TaskStatus): void {
+  if (taskType !== 'mass_production') throw trackingStateConflict('批量任务才可办理追踪卡');
+  if (status !== 'doing') throw trackingStateConflict('请在任务执行中办理追踪卡');
+}
+
+export function trackingCardVersionConflict(): BusinessRuleError {
+  return new BusinessRuleError(
+    'conflict',
+    'CONCURRENT_MODIFICATION',
+    '追踪卡已更新，请刷新后重新核对',
+  );
+}
+
 export function trackingCardNotFound(): BusinessRuleError {
   return new BusinessRuleError(
     'not-found',
@@ -219,4 +264,12 @@ export function trackingCardNotFound(): BusinessRuleError {
 
 export function trackingTaskNotFound(): BusinessRuleError {
   return new BusinessRuleError('not-found', 'PRODUCTION_TASK_NOT_FOUND', '找不到这张生产任务');
+}
+
+export function trackingVisitNotFound(): BusinessRuleError {
+  return new BusinessRuleError(
+    'not-found',
+    'PRODUCTION_TRACKING_VISIT_NOT_FOUND',
+    '找不到这条工序作业记录',
+  );
 }

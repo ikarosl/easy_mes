@@ -5274,6 +5274,8 @@ export interface TrackingCardDto {
   currentStepId: string | null;
   /** @nullable */
   currentStepName: string | null;
+  /** 当前已到站的工序是否完工。 */
+  currentStepCompleted: boolean;
   isAtLastStep: boolean;
   /** @minimum 0 */
   abnormalityCount: number;
@@ -5316,6 +5318,18 @@ export interface TrackingCardPageDto {
   items: TrackingCardDto[];
 }
 
+/**
+ * @nullable
+ */
+export type TrackingVisitDtoCompletionKind =
+  | (typeof TrackingVisitDtoCompletionKind)[keyof typeof TrackingVisitDtoCompletionKind]
+  | null;
+
+export const TrackingVisitDtoCompletionKind = {
+  reported: 'reported',
+  scrapped: 'scrapped',
+} as const;
+
 export interface TrackingVisitDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId: string;
@@ -5339,6 +5353,24 @@ export interface TrackingVisitDto {
   stepOrder: number;
   stepCode: string;
   stepName: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  operatorId: string | null;
+  /** @nullable */
+  operatorCode: string | null;
+  /** @nullable */
+  operatorName: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  reportLeaderId: string | null;
+  /** @nullable */
+  reportLeaderCode: string | null;
+  /** @nullable */
+  reportLeaderName: string | null;
   arrivedAt: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   arrivedBy: string;
@@ -5349,14 +5381,16 @@ export interface TrackingVisitDto {
    * @pattern ^[1-9][0-9]{0,19}$
    */
   completedBy: string | null;
+  /** @nullable */
+  completionKind: TrackingVisitDtoCompletionKind;
   /**
-   * @minimum 1
+   * @minimum 0
    * @maximum 99999999
    * @nullable
    */
   reportedQuantity: number | null;
   /**
-   * 交接完成时保存的数量单位。已到站但未报工时为空。
+   * 工序完工时保存的数量单位。待完工时为空。
    * @nullable
    */
   unit: string | null;
@@ -5402,6 +5436,8 @@ export interface TrackingCardDetailDto {
   currentStepId: string | null;
   /** @nullable */
   currentStepName: string | null;
+  /** 当前已到站的工序是否完工。 */
+  currentStepCompleted: boolean;
   isAtLastStep: boolean;
   /** @minimum 0 */
   abnormalityCount: number;
@@ -5509,9 +5545,15 @@ export interface TrackingStepDto {
   overrideSopFileId: string | null;
   /** @nullable */
   overrideSopName: string | null;
-  /** @minimum 0 */
+  /**
+   * 已到本站且待完工的卡数。
+   * @minimum 0
+   */
   currentCardCount: number;
-  /** @minimum 0 */
+  /**
+   * 本站已结束的作业数，包含整盘报废。
+   * @minimum 0
+   */
   completedCardCount: number;
   /**
    * 单位与任务当前单位一致的报工量。
@@ -5550,6 +5592,18 @@ export interface TrackingWorkbenchDto {
   summary?: TrackingWorkbenchSummaryDto;
 }
 
+/**
+ * @nullable
+ */
+export type TrackingReportDtoCompletionKind =
+  | (typeof TrackingReportDtoCompletionKind)[keyof typeof TrackingReportDtoCompletionKind]
+  | null;
+
+export const TrackingReportDtoCompletionKind = {
+  reported: 'reported',
+  scrapped: 'scrapped',
+} as const;
+
 export interface TrackingReportDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId: string;
@@ -5573,18 +5627,45 @@ export interface TrackingReportDto {
   stepOrder: number;
   stepCode: string;
   stepName: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  operatorId: string | null;
+  /** @nullable */
+  operatorCode: string | null;
+  /** @nullable */
+  operatorName: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  reportLeaderId: string | null;
+  /** @nullable */
+  reportLeaderCode: string | null;
+  /** @nullable */
+  reportLeaderName: string | null;
   arrivedAt: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   arrivedBy: string;
+  /** @nullable */
+  completionKind: TrackingReportDtoCompletionKind;
+  /**
+   * 追踪卡的当前版本。
+   * @minimum 1
+   */
+  cardVersion: number;
+  /** 该工序已完工且仍在操作工更正期限内。 */
+  canCorrectOperator: boolean;
   completedAt: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   completedBy: string;
   /**
-   * @minimum 1
+   * @minimum 0
    * @maximum 99999999
    */
   reportedQuantity: number;
-  /** 交接完成时保存的数量单位。 */
+  /** 工序完工时保存的数量单位。 */
   unit: string;
 }
 
@@ -5605,7 +5686,10 @@ export interface TrackingReportPageDto {
 }
 
 export interface CreateProductionTrackingCardDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
   personnelId: string;
   /**
    * @maxLength 5000
@@ -5620,7 +5704,10 @@ export interface CreateProductionTrackingCardDto {
 }
 
 export interface CreateProductionTrackingCardsDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
   personnelId: string;
   /**
    * @maxLength 5000
@@ -5654,7 +5741,10 @@ export const ScanProductionTrackingCardDtoScanMode = {
 } as const;
 
 export interface ScanProductionTrackingCardDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
   personnelId: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
@@ -5679,11 +5769,100 @@ export interface TrackingScanResultDto {
   createdCard?: boolean;
   card: TrackingCardDetailDto;
   duplicate: boolean;
+  /** 上站待完工时为 true，card 返回原卡和到站记录。 */
+  previousStepPending: boolean;
+}
+
+export interface AssignProductionTrackingOperatorDto {
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  personnelId: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  operatorId: string;
+}
+
+export interface CompleteProductionTrackingVisitDto {
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  personnelId: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface CorrectProductionTrackingOperatorDto {
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  personnelId: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  operatorId: string;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+}
+
+export interface TrackingOperatorCorrectionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  visitId: string;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */
-  completedVisitId: string | null;
+  previousOperatorId: string | null;
+  /** @nullable */
+  previousOperatorCode: string | null;
+  /** @nullable */
+  previousOperatorName: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  operatorId: string;
+  operatorCode: string;
+  operatorName: string;
+  reason: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface TrackingOperatorCorrectionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingOperatorCorrectionDto[];
 }
 
 export interface VoidProductionTrackingCardDto {
@@ -5976,12 +6155,27 @@ export interface TrackingAbnormalityDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   cardId: string;
   /**
+   * 发现异常时的到站记录 ID。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  visitId: string | null;
+  /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */
   taskStepId: string | null;
   /** @nullable */
   taskStepName: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  operatorId: string | null;
+  /** @nullable */
+  operatorCode: string | null;
+  /** @nullable */
+  operatorName: string | null;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
@@ -6021,7 +6215,10 @@ export interface CreateTrackingAbnormalityDto {
    * @maximum 4294967295
    */
   version: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
+  /**
+   * 本次登记异常的启用组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
   personnelId: string;
   /**
    * 本卡已到站的工序，留空表示无关联。
@@ -6072,6 +6269,11 @@ export interface CorrectTrackingScrapDto {
    * @maximum 4294967295
    */
   version: number;
+  /**
+   * 本次更正报废选码的启用组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  personnelId: string;
   /**
    * @maxItems 99999999
    * @items.pattern ^[1-9][0-9]{0,19}$
@@ -6146,7 +6348,10 @@ export interface AdjustTrackingQuantityDto {
    * @maximum 4294967295
    */
   version: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
+  /**
+   * 本次更正盘量的启用组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
   personnelId: string;
   /**
    * @minimum 1
@@ -7361,10 +7566,23 @@ export type ListProductionTrackingReportsParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   stepId?: string;
   /**
-   * 该工序到站时登记的现场人员。
+   * 该工序到站时登记的组长。
    * @pattern ^[1-9][0-9]{0,19}$
    */
   personnelId?: string;
+};
+
+export type ListProductionTrackingOperatorCorrectionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };
 
 export type ListBakingTraysParams = {

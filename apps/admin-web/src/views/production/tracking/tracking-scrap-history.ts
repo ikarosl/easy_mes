@@ -7,6 +7,7 @@ import {
   text,
   type ChangeHistoryDescription,
 } from '../../../utils/change-history';
+import { trackingPersonnelLabel } from './tracking-presentation';
 
 interface ScrapMarkSnapshot {
   itemMarkId: string;
@@ -19,7 +20,19 @@ const scrapFields = {
   quantity: field(positiveInteger),
   scrappedItemMarks: field((value) => (Array.isArray(value) ? String(value.length) : undefined)),
 };
-const correctedFields = { ...scrapFields, reason: field(text) };
+const originalFields = {
+  ...scrapFields,
+  originalLeaderId: field(id),
+  originalLeaderCode: field(text),
+  originalLeaderName: field(text),
+};
+const correctedFields = {
+  ...scrapFields,
+  reason: field(text),
+  correctionLeaderId: field(id),
+  correctionLeaderCode: field(text),
+  correctionLeaderName: field(text),
+};
 
 function isMarkList(value: unknown): value is ScrapMarkSnapshot[] {
   return Array.isArray(value) && value.every((mark: unknown) => matches(mark, markFields));
@@ -32,7 +45,7 @@ export function describeTrackingScrapChange(
 ): ChangeHistoryDescription | null {
   if (
     action !== trackingScrapCorrectionAuditAction ||
-    !matches(before, scrapFields) ||
+    !matches(before, originalFields) ||
     !matches(after, correctedFields) ||
     before.cardId !== after.cardId ||
     before.quantity !== after.quantity ||
@@ -60,7 +73,23 @@ export function describeTrackingScrapChange(
       .join('、') || '—';
   return {
     title: '更正报废',
-    fields: [{ label: '报废实物码', before: formatMarks(previous), after: formatMarks(corrected) }],
+    fields: [
+      { label: '报废实物码', before: formatMarks(previous), after: formatMarks(corrected) },
+      {
+        label: '原登记组长',
+        after: trackingPersonnelLabel(
+          text(before.originalLeaderCode),
+          text(before.originalLeaderName),
+        ),
+      },
+      {
+        label: '本次更正组长',
+        after: trackingPersonnelLabel(
+          text(after.correctionLeaderCode),
+          text(after.correctionLeaderName),
+        ),
+      },
+    ],
     reason: after.reason,
   };
 }

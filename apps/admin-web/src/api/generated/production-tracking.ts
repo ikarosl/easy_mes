@@ -6,6 +6,9 @@
  */
 import type {
   AdjustTrackingQuantityDto,
+  AssignProductionTrackingOperatorDto,
+  CompleteProductionTrackingVisitDto,
+  CorrectProductionTrackingOperatorDto,
   CorrectTrackingScrapDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
@@ -16,6 +19,7 @@ import type {
   ListProductionTrackingCardsParams,
   ListProductionTrackingItemMarkChangesParams,
   ListProductionTrackingItemMarksParams,
+  ListProductionTrackingOperatorCorrectionsParams,
   ListProductionTrackingQuantityChangesParams,
   ListProductionTrackingReportsParams,
   ListProductionTrackingScrapHistoryParams,
@@ -34,6 +38,7 @@ import type {
   TrackingItemMarkAvailabilityResultDto,
   TrackingItemMarkPageDto,
   TrackingLabelPageDto,
+  TrackingOperatorCorrectionPageDto,
   TrackingQuantityChangePageDto,
   TrackingReportPageDto,
   TrackingScanResultDto,
@@ -100,7 +105,7 @@ export const getProductionTrackingWorkbench = (
   );
 };
 /**
- * @summary 查询已完成的工序报工
+ * @summary 查询工序报工及整盘报废记录
  */
 export const listProductionTrackingReports = (
   params?: ListProductionTrackingReportsParams,
@@ -148,7 +153,7 @@ export const createProductionTrackingCards = (
   );
 };
 /**
- * @summary 扫码到站并交接前站报工
+ * @summary 扫码登记到站
  */
 export const scanProductionTrackingCard = (
   scanProductionTrackingCardDto: ScanProductionTrackingCardDto,
@@ -160,6 +165,77 @@ export const scanProductionTrackingCard = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: scanProductionTrackingCardDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 选择本工序操作工
+ */
+export const assignProductionTrackingOperator = (
+  id: string,
+  assignProductionTrackingOperatorDto: AssignProductionTrackingOperatorDto,
+  options?: SecondParameter<typeof apiRequest<TrackingCardDetailDto>>,
+) => {
+  return apiRequest<TrackingCardDetailDto>(
+    {
+      url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/actions/assign-operator`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: assignProductionTrackingOperatorDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 确认本工序报工
+ */
+export const completeProductionTrackingVisit = (
+  id: string,
+  completeProductionTrackingVisitDto: CompleteProductionTrackingVisitDto,
+  options?: SecondParameter<typeof apiRequest<TrackingCardDetailDto>>,
+) => {
+  return apiRequest<TrackingCardDetailDto>(
+    {
+      url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/actions/complete`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: completeProductionTrackingVisitDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 更正已完工工序的操作工
+ */
+export const correctProductionTrackingOperator = (
+  id: string,
+  correctProductionTrackingOperatorDto: CorrectProductionTrackingOperatorDto,
+  options?: SecondParameter<typeof apiRequest<TrackingCardDetailDto>>,
+) => {
+  return apiRequest<TrackingCardDetailDto>(
+    {
+      url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/actions/correct-operator`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: correctProductionTrackingOperatorDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询操作工更正记录
+ */
+export const listProductionTrackingOperatorCorrections = (
+  id: string,
+  params?: ListProductionTrackingOperatorCorrectionsParams,
+  options?: SecondParameter<typeof apiRequest<TrackingOperatorCorrectionPageDto>>,
+) => {
+  return apiRequest<TrackingOperatorCorrectionPageDto>(
+    {
+      url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/operator-corrections`,
+      method: 'GET',
+      params,
     },
     options,
   );
@@ -278,7 +354,7 @@ export const listProductionTrackingAbnormalities = (
   );
 };
 /**
- * 接口核对卡 ID、卡版本和本次登记内容。
+ * 由启用组长登记。已到站的卡须先选择本工序操作工，提交时核对卡版本。
  * @summary 登记当次随盘异常和返修或报废结果
  */
 export const createProductionTrackingAbnormality = (
@@ -313,6 +389,7 @@ export const getProductionTrackingAbnormality = (
   );
 };
 /**
+ * 变更前记录原登记组长，变更后记录本次更正组长。
  * @summary 查看原报废记录的历次更正
  */
 export const listProductionTrackingScrapHistory = (
@@ -331,7 +408,7 @@ export const listProductionTrackingScrapHistory = (
   );
 };
 /**
- * 接口核对卡 ID、异常登记 ID、卡版本、所选实物码和更正原因。
+ * 由启用组长办理。接口核对卡版本、原报废记录、所选实物码和更正原因。
  * @summary 更正异常登记中的报废实物码
  */
 export const correctProductionTrackingScrap = (
@@ -368,7 +445,7 @@ export const listProductionTrackingQuantityChanges = (
   );
 };
 /**
- * 接口核对卡 ID、卡版本和本次更正内容。
+ * 由启用组长办理，提交时核对卡版本和本次更正内容。
  * @summary 留痕更正当前盘量
  */
 export const adjustProductionTrackingQuantity = (
@@ -414,6 +491,18 @@ export type CreateProductionTrackingCardsResult = NonNullable<
 >;
 export type ScanProductionTrackingCardResult = NonNullable<
   Awaited<ReturnType<typeof scanProductionTrackingCard>>
+>;
+export type AssignProductionTrackingOperatorResult = NonNullable<
+  Awaited<ReturnType<typeof assignProductionTrackingOperator>>
+>;
+export type CompleteProductionTrackingVisitResult = NonNullable<
+  Awaited<ReturnType<typeof completeProductionTrackingVisit>>
+>;
+export type CorrectProductionTrackingOperatorResult = NonNullable<
+  Awaited<ReturnType<typeof correctProductionTrackingOperator>>
+>;
+export type ListProductionTrackingOperatorCorrectionsResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionTrackingOperatorCorrections>>
 >;
 export type VoidProductionTrackingCardResult = NonNullable<
   Awaited<ReturnType<typeof voidProductionTrackingCard>>

@@ -92,24 +92,10 @@
         >
       </el-table-column>
       <el-table-column
-        label="到站登记人"
-        min-width="120"
+        label="操作工"
+        min-width="140"
         ><template #default="{ row }">{{
-          row.visit?.personnelName || '—'
-        }}</template></el-table-column
-      >
-      <el-table-column
-        label="到站时间"
-        min-width="185"
-        ><template #default="{ row }">{{
-          trackingTime(row.visit?.arrivedAt ?? null)
-        }}</template></el-table-column
-      >
-      <el-table-column
-        label="交接时间"
-        min-width="185"
-        ><template #default="{ row }">{{
-          trackingTime(row.visit?.completedAt ?? null)
+          trackingPersonnelLabel(row.visit?.operatorCode, row.visit?.operatorName)
         }}</template></el-table-column
       >
       <el-table-column
@@ -120,6 +106,34 @@
           trackingQuantity(row.visit?.reportedQuantity ?? null, row.visit?.unit)
         }}</template></el-table-column
       >
+      <el-table-column
+        label="到站组长 / 到站时间"
+        min-width="180"
+      >
+        <template #default="{ row }">
+          {{ trackingPersonnelLabel(row.visit?.personnelCode, row.visit?.personnelName) }}
+          <div
+            v-if="row.visit"
+            class="record-meta"
+          >
+            {{ trackingTime(row.visit.arrivedAt) }}
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="报工组长 / 完成时间"
+        min-width="180"
+      >
+        <template #default="{ row }">
+          {{ trackingPersonnelLabel(row.visit?.reportLeaderCode, row.visit?.reportLeaderName) }}
+          <div
+            v-if="row.visit?.completedAt"
+            class="record-meta"
+          >
+            {{ trackingTime(row.visit.completedAt) }}
+          </div>
+        </template>
+      </el-table-column>
     </el-table>
   </section>
   <section class="evidence-section">
@@ -131,11 +145,17 @@
         v-if="canReport"
         type="primary"
         plain
-        :disabled="actionsDisabled"
+        :disabled="actionsDisabled || needsOperator"
         @click="$emit('report')"
         >上报异常</el-button
       >
     </div>
+    <p
+      v-if="canReport && !actionsDisabled && needsOperator"
+      class="record-meta report-hint"
+    >
+      请先在生产工作台选择发现工序操作工。
+    </p>
     <div
       v-loading="abnormalities.loading.value"
       class="abnormality-list"
@@ -180,8 +200,10 @@
           </div>
         </div>
         <div class="record-meta">
-          登记工序 {{ item.taskStepName || '尚未到站' }} · 关联工序
-          {{ item.relatedTaskStepName || '未指定' }} · 登记人 {{ item.personnelName }} ·
+          发现工序 {{ item.taskStepName || '尚未到站' }} · 关联工序
+          {{ item.relatedTaskStepName || '未指定' }} · 发现工序操作工
+          {{ trackingPersonnelLabel(item.operatorCode, item.operatorName) }} · 登记组长
+          {{ trackingPersonnelLabel(item.personnelCode, item.personnelName) }} ·
           {{ trackingTime(item.createdAt) }}
         </div>
         <TrackingAbnormalityTags :labels="item.labels" />
@@ -242,7 +264,7 @@
       />
       <el-table-column
         prop="personnelName"
-        label="登记人"
+        label="登记组长"
         min-width="105"
       />
       <el-table-column
@@ -285,6 +307,8 @@ import TrackingItemMarkHistoryDrawer from './TrackingItemMarkHistoryDrawer.vue';
 import {
   abnormalityResolutionLabels,
   itemMarkStatus,
+  trackingCompletionLabel,
+  trackingPersonnelLabel,
   trackingQuantity,
   trackingScrappedMarkCode,
   trackingTime,
@@ -308,6 +332,12 @@ const props = defineProps<{
   actionsDisabled: boolean;
 }>();
 defineEmits<{ report: []; scrap: [record: TrackingAbnormality, editable: boolean] }>();
+const needsOperator = computed(() => {
+  const { currentStepId, visits } = props.card;
+  return Boolean(
+    currentStepId && !visits.find((visit) => visit.stepId === currentStepId)?.operatorId,
+  );
+});
 const selectedMark = shallowRef<TrackingItemMark>();
 const common = {
   scope: props.scope,
@@ -372,13 +402,16 @@ const flow = computed(() => {
     .sort((a, b) => a.stepOrder - b.stepOrder)
     .map((step) => {
       const visit = visits.get(step.stepId);
-      if (visit?.completedAt) return { ...step, visit, label: '已交接', type: 'success' };
+      if (visit?.completedAt)
+        return {
+          ...step,
+          visit,
+          label: trackingCompletionLabel(visit.completionKind),
+          type: visit.completionKind === 'scrapped' ? 'danger' : 'success',
+        };
       if (!visit) return { ...step, visit, label: '未到站', type: 'info' };
-      const last =
-        props.card.isAtLastStep &&
-        props.card.currentStepId === step.stepId &&
-        props.card.status === 'in_progress';
-      return { ...step, visit, label: last ? '末站待确认' : '已到站', type: 'primary' };
+      if (props.card.status === 'voided') return { ...step, visit, label: '已到站', type: 'info' };
+      return { ...step, visit, label: '待报工', type: 'primary' };
     });
 });
 </script>
@@ -445,6 +478,9 @@ const flow = computed(() => {
   font-size: 12px;
   line-height: 1.8;
   overflow-wrap: anywhere;
+}
+.report-hint {
+  margin: 0 0 12px;
 }
 .affected-quantity {
   color: var(--el-text-color-primary);
