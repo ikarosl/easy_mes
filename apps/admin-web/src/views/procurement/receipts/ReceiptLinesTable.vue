@@ -6,16 +6,23 @@
     empty-text="没有到货明细"
   >
     <el-table-column
-      v-if="!hideLineNumber"
-      prop="lineNo"
-      label="行号"
-      width="68"
+      :prop="showLineId ? 'id' : 'lineNo'"
+      :label="showLineId ? 'ID' : '行号'"
+      :width="showLineId ? 104 : 68"
     />
     <el-table-column
       prop="materialName"
       label="物料名称"
       min-width="150"
-    />
+    >
+      <template #default="{ row }">
+        <slot
+          name="material"
+          :line="row"
+          >{{ row.materialName }}</slot
+        >
+      </template>
+    </el-table-column>
     <el-table-column
       prop="variantCode"
       label="精确版本"
@@ -54,12 +61,15 @@ import type { ReceiptLineDto } from '../../../api/generated/api.schemas';
 
 const props = defineProps<{
   lines: ReceiptLineDto[];
-  hideLineNumber?: boolean;
+  showLineId?: boolean;
   showDetails?: boolean;
   highlightedLineId?: string;
 }>();
 defineEmits<{ detail: [lineId: string] }>();
-defineSlots<{ actions?: (props: { line: ReceiptLineDto }) => unknown }>();
+defineSlots<{
+  material?: (props: { line: ReceiptLineDto }) => unknown;
+  actions?: (props: { line: ReceiptLineDto }) => unknown;
+}>();
 
 function rowClass({ row }: { row: ReceiptLineDto }): string {
   return row.id === props.highlightedLineId ? 'highlighted-line' : '';

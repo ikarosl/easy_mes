@@ -21,14 +21,23 @@
     <ReceiptLinesTable
       v-if="detail"
       :lines="detail.lines"
-      hide-line-number
+      show-line-id
       show-details
-      :highlighted-line-id="
-        highlightedLineId ||
-        detail.lines.find((line) => line.purchaseOrderLineId === highlightedPurchaseLineId)?.id
-      "
+      :highlighted-line-id="locatedLineId"
       @detail="$emit('detail', $event)"
     >
+      <template #material="{ line }">
+        <el-button
+          class="line-focus-button"
+          link
+          type="primary"
+          :aria-label="`定位 ${line.variantCode} · ${line.materialName} · ID ${line.id}`"
+          :aria-pressed="line.id === locatedLineId"
+          @click="$emit('locate', line.id)"
+        >
+          {{ line.materialName }}
+        </el-button>
+      </template>
       <template
         v-if="canViewInbound || (canCreateInbound && !detail.isVoided)"
         #actions="{ line }"
@@ -62,7 +71,7 @@ const props = defineProps<{
   highlightedLineId?: string;
   highlightedPurchaseLineId?: string;
 }>();
-defineEmits<{ detail: [lineId: string] }>();
+defineEmits<{ detail: [lineId: string]; locate: [lineId: string] }>();
 
 const auth = useAuthStore();
 const canViewInbound = computed(() => auth.hasPermission(purchaseInboundPermissions.view));
@@ -70,6 +79,13 @@ const canCreateInbound = computed(() => auth.hasPermission(purchaseInboundPermis
 const loading = ref(false);
 const error = ref('');
 const detail = shallowRef<ReceiptDetailDto>();
+const locatedLineId = computed(
+  () =>
+    props.highlightedLineId ||
+    detail.value?.lines.find((line) => line.purchaseOrderLineId === props.highlightedPurchaseLineId)
+      ?.id ||
+    '',
+);
 let loadedRevision = -1;
 const request = useLatestReadRequest(() => (loading.value = false));
 
@@ -111,5 +127,12 @@ onActivated(checkExpansion);
 <style scoped>
 .worklist-lines {
   min-height: 44px;
+}
+.line-focus-button {
+  max-inline-size: 100%;
+  height: auto;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>
