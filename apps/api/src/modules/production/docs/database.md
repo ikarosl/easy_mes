@@ -139,7 +139,11 @@
 | `completed_at` / `completed_by` | 时间点 / ID，可空 | 首次完成该站的时间和登录账号 |
 | `reported_quantity` / `reported_unit` | INT UNSIGNED / VARCHAR(20)，可空 | 报工时的实际盘量和数量单位，和完成信息一次写入 |
 
-`(card_id, task_step_id)` 唯一，重复扫码只返回已有结果。按报工时间查询使用 `(completed_at,id)`，逐站汇总使用 `(task_step_id,completed_at)`。报工明细沿卡查任务产品；历史报工数字按登记时的单位解释。当前盘量、已经完成的工序数量、最终确认的产出各有来源。到达末站后等待实际产出确认，末站到站行保留未完成。
+拿到追踪卡号后，先按 `production_tracking_card.card_no` 查卡的 `id`。若只知道第几道工序，可用卡的 `task_id` 和工序顺序 `step_order` 查 `production_task_step.id`，对应[任务工序唯一索引](../../../../../../packages/database/migrations/0015_production_tasks.up.sql) `uk_production_task_step_order (task_id, step_order)`。
+
+同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。报工时间索引为 `idx_tracking_visit_completed (completed_at, id)`，逐站汇总索引为 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引的 SQL 见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)。
+
+报工明细沿卡查任务产品，历史报工数字按登记时的单位解释。当前盘量、已经完成的工序数量、最终确认的产出各有来源。到达末站后等待实际产出确认，末站到站行保留未完成。
 
 ### 7. 怎样解绑误绑号码，又能查到历史？
 
