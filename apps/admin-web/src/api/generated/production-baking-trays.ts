@@ -13,7 +13,6 @@ import type {
   EditBakingTrayDto,
   ListBakingTraysParams,
   RegisterBakingTrayBatchDto,
-  UnbindBakingTrayDto,
   WorkOrderVersionDto,
 } from './api.schemas';
 
@@ -109,7 +108,7 @@ export const bindBakingTray = (
  */
 export const unbindBakingTray = (
   id: string,
-  unbindBakingTrayDto: UnbindBakingTrayDto,
+  workOrderVersionDto: WorkOrderVersionDto,
   options?: SecondParameter<typeof apiRequest<BakingTrayResultDto>>,
 ) => {
   return apiRequest<BakingTrayResultDto>(
@@ -117,7 +116,7 @@ export const unbindBakingTray = (
       url: `/api/production/baking-trays/${encodeURIComponent(String(id))}/unbind`,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      data: unbindBakingTrayDto,
+      data: workOrderVersionDto,
     },
     options,
   );

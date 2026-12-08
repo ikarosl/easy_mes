@@ -65,13 +65,6 @@ export async function bindBakingTray(
   });
 }
 
-const manualReleaseReasonSql = `CASE
-  WHEN c.status = 'scrapped' AND c.quantity = 0 THEN 'scrapped'
-  WHEN c.status IN ('in_progress','completed') AND c.current_task_step_id =
-    (SELECT s.id FROM production_task_step s WHERE s.task_id = c.task_id ORDER BY s.step_order DESC, s.id DESC LIMIT 1)
-    THEN 'final_inspection'
-  ELSE NULL END`;
-
 async function releaseTray(db: PoolConnection, tray: TrayRow, reason: string, actorId: string) {
   await db.execute(
     'UPDATE production_baking_tray SET card_id = NULL, version = version + 1 WHERE id = CAST(? AS UNSIGNED)',
@@ -157,7 +150,7 @@ export class MysqlBakingTrays extends BakingTrays {
         params,
       );
       const [items] = await db.query<(RowDataPacket & BakingTray)[]>(
-        `SELECT t.id, CONCAT('p-', t.id) AS trayNo, c.card_no AS cardNo, ${manualReleaseReasonSql} AS releaseReason, t.remark, t.version ${from} ORDER BY (CONCAT('p-', t.id) = ?) DESC, t.id DESC LIMIT ? OFFSET ?`,
+        `SELECT t.id, CONCAT('p-', t.id) AS trayNo, c.card_no AS cardNo, t.remark, t.version ${from} ORDER BY (CONCAT('p-', t.id) = ?) DESC, t.id DESC LIMIT ? OFFSET ?`,
         [...params, search, pageSize, (page - 1) * pageSize],
       );
       return { items, total: Number(count.total), page, pageSize };
@@ -185,8 +178,6 @@ export class MysqlBakingTrays extends BakingTrays {
           }
           const card =
             change.action === 'bind' ? await requireBindableCard(db, change.cardNo) : null;
-          const releaseCard =
-            change.action === 'unbind' ? await lockCardForTrayRelease(db, change.id) : null;
           const tray = await lockBakingTray(db, change.id);
           if (tray.version !== change.version)
             throw new BusinessRuleError(
@@ -204,17 +195,7 @@ export class MysqlBakingTrays extends BakingTrays {
               );
             } else if (change.action === 'unbind') {
               if (!tray.card_id) throw trackingStateConflict('该烤盘已经空闲');
-              if (
-                !releaseCard ||
-                releaseCard.id !== tray.card_id ||
-                releaseCard.reason !== change.reason
-              )
-                throw new BusinessRuleError(
-                  'conflict',
-                  'CONCURRENT_MODIFICATION',
-                  '当前卡的释放条件与提交不符，请刷新后核对终检或报废状态',
-                );
-              await releaseTray(db, tray, change.reason, actorId);
+              await releaseTray(db, tray, 'manual', actorId);
               return { id: tray.id };
             } else if (change.action === 'remove') {
               if (tray.card_id)
@@ -236,21 +217,6 @@ export class MysqlBakingTrays extends BakingTrays {
         }),
     );
   }
-}
-
-async function lockCardForTrayRelease(db: PoolConnection, trayId: string) {
-  const [[binding]] = await db.execute<TrayRow[]>(
-    'SELECT card_id FROM production_baking_tray WHERE id = CAST(? AS UNSIGNED)',
-    [trayId],
-  );
-  if (!binding?.card_id) return null;
-  // 与报废、作废共用任务锁，再锁卡、烤盘。调用方在烤盘锁内复核绑定与版本。
-  await lockTrackingTaskForCard(db, binding.card_id);
-  const [[card]] = await db.execute<RowDataPacket[]>(
-    `SELECT c.id, ${manualReleaseReasonSql} AS reason FROM production_tracking_card c WHERE c.id = CAST(? AS UNSIGNED) FOR UPDATE OF c`,
-    [binding.card_id],
-  );
-  return card;
 }
 
 async function requireBindableCard(db: PoolConnection, code: string) {

@@ -24,7 +24,6 @@ import {
   BakingTrayBatchResultDto,
   RegisterBakingTrayBatchDto,
   BindBakingTrayDto,
-  UnbindBakingTrayDto,
   EditBakingTrayDto,
 } from './baking-trays.dto.js';
 
@@ -110,7 +109,7 @@ export class BakingTraysController {
   @ApiTrackingWrite()
   unbind(
     @Param() { id }: WorkOrderIdParamDto,
-    @Body() body: UnbindBakingTrayDto,
+    @Body() body: WorkOrderVersionDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
   ) {

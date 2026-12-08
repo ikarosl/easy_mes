@@ -103,8 +103,6 @@
             <el-button
               link
               type="primary"
-              :disabled="!!row.cardNo && !row.releaseReason"
-              :title="row.cardNo && !row.releaseReason ? '流转中的烤盘须保持占用' : undefined"
               @click="open(row.cardNo ? 'unbind' : 'bind', row)"
               >{{ row.cardNo ? '解绑' : '绑定' }}</el-button
             >
@@ -184,11 +182,7 @@
             :disabled="locked"
         /></el-form-item>
         <p v-else-if="action === 'unbind'">
-          {{
-            tray?.releaseReason === 'scrapped'
-              ? '请核对整盘已报废且实物已清空。'
-              : '请核对本盘已完成终检。'
-          }}解除与 {{ tray?.cardNo }} 的绑定后，此盘可供下一批使用。
+          解除 {{ tray?.trayNo }} 与追踪卡 {{ tray?.cardNo }} 的绑定？
         </p>
         <p v-else>删除后，此盘号和已打印的标签将无法再使用。</p>
       </el-form>
@@ -232,9 +226,7 @@
             action === 'register' || action === 'edit'
               ? '保存'
               : action === 'unbind'
-                ? tray?.releaseReason === 'scrapped'
-                  ? '确认已清空并解绑'
-                  : '确认终检完成并解绑'
+                ? '确定'
                 : titles[action]
           }}</el-button
         ></template
@@ -352,6 +344,7 @@ const {
 } = useTrackingSubmission<{ id: string } | { ids: string[] }>(scope);
 const locked = computed(() => submitting.value || unconfirmed.value || conflict.value);
 function open(next: Action, row?: BakingTrayDto) {
+  if (locked.value) return;
   reset();
   quantity.value = 1;
   printAfterRegister = false;
@@ -414,7 +407,7 @@ async function refreshTray() {
     if (
       !updated ||
       (action.value === 'bind' && updated.cardNo) ||
-      (action.value === 'unbind' && !updated.releaseReason) ||
+      action.value === 'unbind' ||
       (action.value === 'remove' && updated.cardNo)
     ) {
       ElMessage.warning('烤盘状态已变化，请核对列表后重新选择操作');
@@ -458,10 +451,7 @@ async function save(preparePrint = false) {
       await finish(await submit((opts) => editBakingTray(id, { version, remark: value }, opts)));
       break;
     case 'unbind':
-      if (row.releaseReason) {
-        const reason = row.releaseReason;
-        await finish(await submit((opts) => unbindBakingTray(id, { version, reason }, opts)));
-      }
+      await finish(await submit((opts) => unbindBakingTray(id, { version }, opts)));
       break;
     case 'remove':
       await finish(await submit((opts) => removeBakingTray(id, { version }, opts)));

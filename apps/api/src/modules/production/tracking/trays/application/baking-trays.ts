@@ -4,10 +4,7 @@ import type {
   TrackingPagination,
 } from '../../core/application/tracking.repository.js';
 
-export const manualReleaseReasons = ['final_inspection', 'scrapped'] as const;
-export type TrayReleaseReason = (typeof manualReleaseReasons)[number];
 export interface BakingTray {
-  releaseReason: TrayReleaseReason | null;
   id: string;
   trayNo: string;
   cardNo: string | null;
@@ -22,7 +19,7 @@ export type TrayChange =
   | { action: 'register'; remark: string }
   | { action: 'edit'; id: string; version: number; remark: string }
   | { action: 'bind'; id: string; version: number; cardNo: string }
-  | { action: 'unbind'; id: string; version: number; reason: TrayReleaseReason }
+  | { action: 'unbind'; id: string; version: number }
   | { action: 'remove'; id: string; version: number };
 
 export abstract class BakingTrays {

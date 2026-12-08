@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
-  IsIn,
   IsBoolean,
   IsInt,
   Min,
@@ -22,11 +21,7 @@ import {
   trimString,
 } from '../../../presentation/http/work-order.dto.js';
 import { trackingCardNumberMaxLength } from '../../core/domain/tracking.js';
-import {
-  manualReleaseReasons,
-  type TrayReleaseReason,
-  type BakingTray,
-} from '../application/baking-trays.js';
+import type { BakingTray } from '../application/baking-trays.js';
 export class BakingTrayQueryDto extends WorkOrderSearchQueryDto {
   @ApiPropertyOptional()
   @ValidateIf((_object, value) => value !== undefined)
@@ -61,17 +56,10 @@ export class BindBakingTrayDto extends WorkOrderVersionDto {
   @MaxLength(trackingCardNumberMaxLength)
   cardNo!: string;
 }
-export class UnbindBakingTrayDto extends WorkOrderVersionDto {
-  @ApiProperty({ enum: [...manualReleaseReasons] })
-  @IsIn(manualReleaseReasons)
-  reason!: TrayReleaseReason;
-}
 export class BakingTrayResultDto {
   @ApiProperty(databaseId) id!: string;
 }
 export class BakingTrayDto extends BakingTrayResultDto implements BakingTray {
-  @ApiProperty({ type: String, enum: [...manualReleaseReasons], nullable: true })
-  releaseReason!: TrayReleaseReason | null;
   @ApiProperty() trayNo!: string;
   @ApiProperty(nullableString) cardNo!: string | null;
   @ApiProperty() remark!: string;

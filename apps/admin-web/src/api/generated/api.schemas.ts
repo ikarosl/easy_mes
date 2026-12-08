@@ -5663,23 +5663,9 @@ export interface VoidProductionTrackingCardDto {
   reason: string;
 }
 
-/**
- * @nullable
- */
-export type BakingTrayDtoReleaseReason =
-  | (typeof BakingTrayDtoReleaseReason)[keyof typeof BakingTrayDtoReleaseReason]
-  | null;
-
-export const BakingTrayDtoReleaseReason = {
-  final_inspection: 'final_inspection',
-  scrapped: 'scrapped',
-} as const;
-
 export interface BakingTrayDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
-  /** @nullable */
-  releaseReason: BakingTrayDtoReleaseReason;
   trayNo: string;
   /** @nullable */
   cardNo: string | null;
@@ -5746,23 +5732,6 @@ export interface BindBakingTrayDto {
   version: number;
   /** @maxLength 150 */
   cardNo: string;
-}
-
-export type UnbindBakingTrayDtoReason =
-  (typeof UnbindBakingTrayDtoReason)[keyof typeof UnbindBakingTrayDtoReason];
-
-export const UnbindBakingTrayDtoReason = {
-  final_inspection: 'final_inspection',
-  scrapped: 'scrapped',
-} as const;
-
-export interface UnbindBakingTrayDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  reason: UnbindBakingTrayDtoReason;
 }
 
 export type TrackingItemMarkFilter =
