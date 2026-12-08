@@ -1,6 +1,7 @@
 <template>
   <RouteDialog
     :model-value="active"
+    class="material-allocation-dialog"
     :title="scope.label ? '库存分配 · ' + scope.label : '库存分配'"
     width="min(1240px, calc(100% - 24px))"
     body-class="inline-compact-pagination"
@@ -33,6 +34,13 @@
         >
           <div class="section-header">
             <h3 id="allocation-tasks">生产任务</h3>
+            <el-checkbox
+              v-model="onlyPending"
+              size="small"
+              :disabled="locked"
+              @change="searchTasks"
+              >仅看待分配</el-checkbox
+            >
             <InventoryListRefresh
               label="刷新库存分配"
               :loading="tasks.loading.value || demands.loading.value || records.loading.value"
@@ -47,19 +55,13 @@
             <el-input
               v-model="taskKeyword"
               aria-label="任务号或工单号"
-              placeholder="搜索任务号或工单号"
+              placeholder="任务号或工单号"
               maxlength="200"
               clearable
               @clear="searchTasks"
             />
             <el-button native-type="submit">查询</el-button>
           </el-form>
-          <el-checkbox
-            v-model="onlyPending"
-            :disabled="locked"
-            @change="searchTasks"
-            >仅看待分配</el-checkbox
-          >
           <InlineHint
             v-if="tasks.error.value"
             tone="danger"
@@ -82,9 +84,11 @@
                   @click="selectTask(task.taskId)"
                 >
                   <strong>{{ task.taskNo }}</strong>
-                  <span class="secondary">{{ task.workOrderNo || '独立任务' }}</span>
                   <span>{{ task.productCode }} · {{ task.productName }}</span>
-                  <span class="secondary">待分配需求 {{ task.pendingDemandCount }} 条</span>
+                  <span class="task-meta secondary">
+                    <span>{{ task.workOrderNo || '独立任务' }}</span>
+                    <span>待分配 {{ task.pendingDemandCount }} 条</span>
+                  </span>
                 </button>
               </li>
             </ul>
@@ -119,105 +123,112 @@
             :image-size="84"
           />
           <template v-else>
-            <div class="section-header">
-              <div>
-                <h3>物料需求</h3>
-                <span class="secondary">{{ selectedTaskLabel }}</span>
+            <section
+              class="demand-pane"
+              aria-labelledby="allocation-demands"
+            >
+              <div class="section-header">
+                <div class="detail-heading">
+                  <h3 id="allocation-demands">物料需求</h3>
+                  <span class="secondary">{{ selectedTaskLabel }}</span>
+                </div>
+                <el-button
+                  class="change-task"
+                  @click="showTaskDetail = false"
+                  >更换任务</el-button
+                >
               </div>
-              <el-button
-                class="change-task"
-                @click="showTaskDetail = false"
-                >更换任务</el-button
+              <InlineHint
+                v-if="demands.error.value"
+                tone="danger"
+                >{{ demands.error.value }}</InlineHint
               >
-            </div>
-            <InlineHint
-              v-if="demands.error.value"
-              tone="danger"
-              >{{ demands.error.value }}</InlineHint
-            >
-            <el-table
-              v-loading="demands.loading.value"
-              class="demand-table"
-              :data="demands.result.value?.items ?? []"
-              row-key="demandId"
-              :row-class-name="demandRowClass"
-              :empty-text="demands.error.value ? '需求未加载' : '该任务暂无符合条件的物料需求'"
-              @row-click="selectDemand"
-            >
-              <el-table-column
-                label="精确物料编码 / 名称"
-                min-width="170"
+              <el-table
+                v-loading="demands.loading.value"
+                class="demand-table"
+                max-height="max(96px, 36cqh)"
+                :data="demands.result.value?.items ?? []"
+                row-key="demandId"
+                :row-class-name="demandRowClass"
+                :empty-text="demands.error.value ? '需求未加载' : '该任务暂无符合条件的物料需求'"
+                @row-click="selectDemand"
               >
-                <template #default="{ row }">
-                  <el-button
-                    link
-                    type="primary"
-                    :disabled="locked"
-                    :aria-pressed="selectedDemand?.demandId === row.demandId"
-                    :aria-label="'选择需求 #' + row.demandId + ' ' + row.variantCode"
-                    @click.stop="selectDemand(row)"
-                    >{{ row.variantCode }}</el-button
-                  >
-                  <div class="secondary">{{ row.materialName }}</div>
-                </template>
-              </el-table-column>
-              <el-table-column
-                label="需求编号 / 来源"
-                min-width="104"
-              >
-                <template #default="{ row }: { row: MaterialAllocationDemandDto }">
-                  #{{ row.demandId }}
-                  <div class="secondary">{{ materialRequestKindLabels[row.requestKind] }}</div>
-                </template>
-              </el-table-column>
-              <el-table-column
-                label="需求量"
-                min-width="82"
-                align="right"
-              >
-                <template #default="{ row }">{{
-                  quantityWithUnit(row.requestedQuantity, row.unit)
-                }}</template>
-              </el-table-column>
-              <el-table-column
-                label="已分配"
-                min-width="82"
-                align="right"
-              >
-                <template #default="{ row }">{{
-                  quantityWithUnit(row.reservedQuantity, row.unit)
-                }}</template>
-              </el-table-column>
-              <el-table-column
-                label="待分配"
-                min-width="82"
-                align="right"
-              >
-                <template #default="{ row }">{{
-                  quantityWithUnit(row.availableToAllocateQuantity, row.unit)
-                }}</template>
-              </el-table-column>
-            </el-table>
-            <PaginationFooter
-              v-if="(demands.result.value?.total ?? 0) > demands.pageSize.value"
-              :current-page="demands.page.value"
-              :page-size="demands.pageSize.value"
-              :total="demands.result.value?.total"
-              total-suffix="条需求"
-              :disabled="demands.loading.value || locked"
-              :show-page-size="false"
-              layout="prev, pager, next"
-              compact
-              @page-change="changeDemandPage"
-            />
+                <el-table-column
+                  label="精确物料编码 / 名称"
+                  min-width="170"
+                >
+                  <template #default="{ row }">
+                    <el-button
+                      link
+                      type="primary"
+                      :disabled="locked"
+                      :aria-pressed="selectedDemand?.demandId === row.demandId"
+                      :aria-label="'选择需求 #' + row.demandId + ' ' + row.variantCode"
+                      @click.stop="selectDemand(row)"
+                      >{{ row.variantCode }}</el-button
+                    >
+                    <div class="secondary">{{ row.materialName }}</div>
+                  </template>
+                </el-table-column>
+                <el-table-column
+                  label="需求编号 / 来源"
+                  min-width="104"
+                >
+                  <template #default="{ row }: { row: MaterialAllocationDemandDto }">
+                    #{{ row.demandId }}
+                    <div class="secondary">{{ materialRequestKindLabels[row.requestKind] }}</div>
+                  </template>
+                </el-table-column>
+                <el-table-column
+                  label="需求量"
+                  min-width="82"
+                  align="right"
+                >
+                  <template #default="{ row }">{{
+                    quantityWithUnit(row.requestedQuantity, row.unit)
+                  }}</template>
+                </el-table-column>
+                <el-table-column
+                  label="已分配"
+                  min-width="82"
+                  align="right"
+                >
+                  <template #default="{ row }">{{
+                    quantityWithUnit(row.reservedQuantity, row.unit)
+                  }}</template>
+                </el-table-column>
+                <el-table-column
+                  label="待分配"
+                  min-width="82"
+                  align="right"
+                >
+                  <template #default="{ row }">{{
+                    quantityWithUnit(row.availableToAllocateQuantity, row.unit)
+                  }}</template>
+                </el-table-column>
+              </el-table>
+              <PaginationFooter
+                v-if="(demands.result.value?.total ?? 0) > demands.pageSize.value"
+                :current-page="demands.page.value"
+                :page-size="demands.pageSize.value"
+                :total="demands.result.value?.total"
+                total-suffix="条需求"
+                :disabled="demands.loading.value || locked"
+                :show-page-size="false"
+                layout="prev, pager, next"
+                compact
+                @page-change="changeDemandPage"
+              />
+            </section>
 
             <section
               v-if="selectedDemand"
+              :key="selectedDemand.demandId"
               class="selected-demand"
               aria-labelledby="allocation-records"
             >
               <div class="section-header">
-                <div>
+                <div class="detail-heading">
                   <h3 id="allocation-records">批次分配</h3>
                   <span>{{ selectedDemand.variantCode }} · {{ selectedDemand.materialName }}</span>
                   <span class="demand-id secondary">需求 #{{ selectedDemand.demandId }}</span>
@@ -456,13 +467,6 @@
         </section>
       </div>
     </div>
-    <template #footer>
-      <el-button
-        :disabled="submission.submitting.value"
-        @click="close"
-        >关闭</el-button
-      >
-    </template>
   </RouteDialog>
 </template>
 
@@ -875,24 +879,42 @@ defineExpose({ confirmClose });
 </script>
 
 <style scoped>
+:global(.route-dialog-overlay > .el-overlay-dialog > .el-dialog.material-allocation-dialog) {
+  --el-dialog-padding-primary: 12px;
+  height: calc(100% - 16px);
+  max-height: none;
+}
+:global(.el-dialog.material-allocation-dialog > .el-dialog__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
 .submission-notice {
+  flex-shrink: 0;
   margin-bottom: 12px;
 }
 .allocation-layout {
-  container-type: inline-size;
+  container-type: size;
+  flex: 1;
+  min-height: 0;
 }
 .allocation-columns {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
-  gap: 20px;
-  min-height: 360px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 14px;
+  height: 100%;
 }
 .task-picker,
 .task-detail {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 .task-picker {
-  padding-right: 16px;
+  padding-right: 10px;
   border-right: 1px solid var(--el-border-color-lighter);
 }
 .section-header {
@@ -900,24 +922,36 @@ defineExpose({ confirmClose });
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-  margin-bottom: 8px;
+  min-height: 28px;
+  margin-bottom: 4px;
 }
 .section-header h3 {
-  margin: 0 0 4px;
+  margin: 0;
   color: var(--el-text-color-primary);
   font-size: 15px;
+}
+.detail-heading,
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.detail-heading h3,
+.task-meta > :last-child {
+  white-space: nowrap;
 }
 .task-search {
   display: flex;
   gap: 6px;
+  margin-bottom: 6px;
 }
 .task-search .el-input {
   min-width: 0;
 }
 .task-rows {
-  min-height: 52px;
-  max-height: min(56dvh, 520px);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 .task-rows ul {
@@ -929,14 +963,15 @@ defineExpose({ confirmClose });
 }
 .task-choice {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 5px 8px;
   border: 1px solid transparent;
   border-radius: 4px;
   background: var(--el-fill-color-lighter);
   color: var(--el-text-color-regular);
   font: inherit;
+  line-height: 1.35;
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -953,8 +988,22 @@ defineExpose({ confirmClose });
 .empty-row {
   color: var(--el-text-color-secondary);
 }
+.secondary {
+  font-size: var(--el-font-size-extra-small);
+  line-height: 1.35;
+}
 .empty-row {
   text-align: center;
+}
+.demand-pane {
+  max-height: 50%;
+  overflow-y: auto;
+}
+.demand-table :deep(.el-table__cell) {
+  padding-block: 4px;
+}
+.demand-table :deep(.cell) {
+  line-height: 20px;
 }
 .demand-table :deep(.el-table__row) {
   cursor: pointer;
@@ -963,12 +1012,14 @@ defineExpose({ confirmClose });
   background-color: var(--el-color-primary-light-9);
 }
 .selected-demand {
-  margin-top: 14px;
-  padding-top: 12px;
+  flex: 1;
+  min-height: 0;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--el-border-color-lighter);
+  overflow-y: auto;
 }
 .demand-id {
-  margin-left: 8px;
   white-space: nowrap;
 }
 .batch-allocation-form {
@@ -979,7 +1030,13 @@ defineExpose({ confirmClose });
   gap: 10px;
 }
 .batch-allocation-form > .el-button {
-  margin-top: 30px;
+  margin-top: 26px;
+}
+.batch-allocation-form :deep(.el-form-item__label) {
+  margin-bottom: 4px;
+}
+.batch-allocation-form :deep(.el-form-item:not(.is-error)) {
+  margin-bottom: 8px;
 }
 .batch-quantity {
   display: flex;
@@ -996,7 +1053,7 @@ defineExpose({ confirmClose });
 }
 .allocation-records th,
 .allocation-records td {
-  padding: 8px;
+  padding: 5px 8px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   text-align: left;
   vertical-align: top;
@@ -1039,8 +1096,7 @@ defineExpose({ confirmClose });
 }
 @container (max-width: 760px) {
   .allocation-columns {
-    display: block;
-    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
   .task-picker {
     padding-right: 0;
@@ -1050,7 +1106,9 @@ defineExpose({ confirmClose });
   .show-task-detail .task-picker {
     display: none;
   }
-  .show-task-detail .task-detail,
+  .show-task-detail .task-detail {
+    display: flex;
+  }
   .change-task {
     display: block;
   }
