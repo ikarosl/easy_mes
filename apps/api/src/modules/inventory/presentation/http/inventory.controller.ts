@@ -50,6 +50,7 @@ import {
   CorrectInventoryLineDto,
   CreateInventoryOrderDto,
   InventoryBalanceQueryDto,
+  InventoryBatchOptionQueryDto,
   InventoryBatchQueryDto,
   InventoryDirectionDto,
   InventoryLedgerQueryDto,
@@ -198,7 +199,7 @@ export class InventoryController {
   @RequirePermission([...stockBatchOptionPermissions, materialAllocationPermissions.allocate])
   @ApiOperation({ operationId: 'listInventoryBatchOptions', summary: '制单时按对象查可用批次' })
   @ApiOkResponse({ type: InventoryBatchPageDto })
-  batchOptions(@Query() query: InventoryBatchQueryDto, @Req() request: ApiRequest) {
+  batchOptions(@Query() query: InventoryBatchOptionQueryDto, @Req() request: ApiRequest) {
     if (
       query.kind === 'finished_product' &&
       !permissionMatches(request.principal?.permissions ?? [], stockBatchOptionPermissions)

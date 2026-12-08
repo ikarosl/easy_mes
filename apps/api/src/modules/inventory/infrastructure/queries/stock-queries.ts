@@ -148,6 +148,7 @@ export function listBatches(query: StockSearch & { kind: InventoryKind }) {
     ['b.material_variant_id', query.materialVariantId],
     ['b.product_id', query.productId],
     ['b.id', query.batchId],
+    ['b.batch_code', query.batchCode],
     ['b.batch_status', query.batchStatus],
   ]) {
     if (value) {

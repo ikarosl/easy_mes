@@ -5,7 +5,7 @@ import {
   type MaterialAllocationDisplayStatus,
 } from '@mes/contracts/inventory';
 import { materialRequestKinds, type MaterialRequestKind } from '@mes/contracts/production';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -13,6 +13,7 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
+  IsNotEmpty,
   IsString,
   Max,
   MaxLength,
@@ -23,6 +24,7 @@ import {
 } from 'class-validator';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
+  InventoryBatchCodeQueryDto,
   InventoryPageQueryDto,
   InventoryVersionDto,
 } from '../../presentation/http/inventory.dto.js';
@@ -60,8 +62,23 @@ export class MaterialAllocationTaskQueryDto extends MaterialAllocationScopeDto {
   onlyPending?: boolean;
 }
 
-export class MaterialAllocationDemandQueryDto extends MaterialAllocationScopeDto {
+export class MaterialAllocationDemandQueryDto extends IntersectionType(
+  MaterialAllocationScopeDto,
+  InventoryBatchCodeQueryDto,
+) {
   @ApiProperty(idField) @validId() taskId!: string;
+  @ApiPropertyOptional({
+    type: String,
+    minLength: 1,
+    maxLength: 122,
+    description: '精确匹配完整物料编码',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(122)
+  variantCode?: string;
 }
 
 export class MaterialAllocationQueryDto extends MaterialAllocationDemandQueryDto {

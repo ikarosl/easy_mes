@@ -4,11 +4,12 @@ import type { InventoryPage, StockSearch } from '../../application/stock-queries
 
 export interface MaterialAllocationScope extends Pick<
   StockSearch,
-  'page' | 'pageSize' | 'keyword' | 'materialVariantId' | 'batchId'
+  'page' | 'pageSize' | 'keyword' | 'materialVariantId' | 'batchId' | 'batchCode'
 > {
   taskId?: string;
   workOrderId?: string;
   demandId?: string;
+  variantCode?: string;
 }
 
 export interface MaterialAllocationTaskSearch extends MaterialAllocationScope {

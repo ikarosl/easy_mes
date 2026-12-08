@@ -63,9 +63,8 @@
               type="primary"
               @click="
                 $emit('open-allocations', {
-                  materialVariantId: batch.materialVariantId,
-                  batchId: batch.id,
-                  label: batch.batchCode,
+                  variantCode: batch.code,
+                  batchCode: batch.batchCode,
                 })
               "
               >查看批次分配</el-button
@@ -171,8 +170,7 @@
                 type="primary"
                 @click="
                   $emit('open-allocations', {
-                    materialVariantId: material.materialVariantId,
-                    label: material.code,
+                    variantCode: material.code,
                   })
                 "
                 >查看物料分配</el-button
@@ -379,10 +377,9 @@ function changeMaterialView(value: string | number): void {
 function openTaskAllocations(taskId: string, taskNo: string): void {
   if (!material.value) return;
   emit('open-allocations', {
-    materialVariantId: material.value.materialVariantId,
+    variantCode: material.value.code,
     taskId,
     taskNo,
-    label: `${material.value.code} · ${taskNo}`,
   });
 }
 

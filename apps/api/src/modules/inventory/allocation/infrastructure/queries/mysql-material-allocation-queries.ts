@@ -60,20 +60,33 @@ function demandFilter(query: MaterialAllocationScope, values: string[]) {
       values.push(value);
     }
   }
+  if (query.variantCode) {
+    where += ' AND d.variant_code = ?';
+    values.push(query.variantCode);
+  }
   return where;
 }
 
 function allocationDemandFilter(query: MaterialAllocationScope, values: string[]) {
-  let where = demandFilter(query, values);
-  let allocationBatch = '';
+  const where = demandFilter(query, values);
+  const openDemand = '(d.is_active AND d.outstanding_quantity > 0)';
+  const recordedAllocation =
+    'SELECT 1 FROM inventory_material_allocation a WHERE a.demand_id = d.demand_id';
+  const batchConditions = [];
   if (query.batchId) {
-    where += ` AND EXISTS (SELECT 1 FROM item_batch batch_scope
-      WHERE batch_scope.id = CAST(? AS UNSIGNED) AND batch_scope.material_variant_id = d.material_variant_id)`;
-    allocationBatch = ' AND a.batch_id = CAST(? AS UNSIGNED)';
-    values.push(query.batchId, query.batchId);
+    batchConditions.push('batch_scope.id = CAST(? AS UNSIGNED)');
+    values.push(query.batchId);
   }
-  return `${where} AND ((d.is_active AND d.outstanding_quantity > 0) OR EXISTS (
-    SELECT 1 FROM inventory_material_allocation a WHERE a.demand_id = d.demand_id${allocationBatch}))`;
+  if (query.batchCode) {
+    batchConditions.push('batch_scope.batch_code = ?');
+    values.push(query.batchCode);
+  }
+  if (!batchConditions.length) {
+    return `${where} AND (${openDemand} OR EXISTS (${recordedAllocation}))`;
+  }
+  return `${where} AND EXISTS (SELECT 1 FROM item_batch batch_scope
+    WHERE ${batchConditions.join(' AND ')} AND batch_scope.material_variant_id = d.material_variant_id
+      AND (${openDemand} OR EXISTS (${recordedAllocation} AND a.batch_id = batch_scope.id)))`;
 }
 
 function keywordFilter(keyword: string | undefined, columns: readonly string[], values: string[]) {
@@ -189,6 +202,10 @@ export async function listMaterialAllocationRows(
   if (query.batchId) {
     where += ' AND a.batch_id = CAST(? AS UNSIGNED)';
     values.push(query.batchId);
+  }
+  if (query.batchCode) {
+    where += ' AND b.batch_code = ?';
+    values.push(query.batchCode);
   }
   if (query.allocationId) {
     where += ' AND a.id = CAST(? AS UNSIGNED)';

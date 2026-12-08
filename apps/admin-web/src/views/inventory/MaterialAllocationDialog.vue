@@ -2,13 +2,53 @@
   <RouteDialog
     :model-value="active"
     class="material-allocation-dialog"
-    :title="scope.label ? '库存分配 · ' + scope.label : '库存分配'"
+    title="库存分配"
     width="min(1240px, calc(100% - 24px))"
     body-class="inline-compact-pagination"
     :show-close="!submission.submitting.value"
-    :close-on-press-escape="!submission.submitting.value"
+    :close-on-press-escape="!submission.submitting.value && !editingFilters"
     :before-close="() => void close()"
   >
+    <template #header="{ titleId, titleClass }">
+      <WindowFilterHeader
+        title="库存分配"
+        filter-label="物料筛选"
+        :title-id="titleId"
+        :title-class="titleClass"
+        :filters="activeFilterLabels"
+        :expanded="editingFilters"
+        :disabled="locked"
+        @edit="openFilterEditor"
+        @remove="removeWindowFilter"
+      />
+    </template>
+    <AllocationFilterEditor
+      v-if="editingFilters"
+      :filters="filters"
+      :focus-key="filterFocus"
+      :disabled="locked"
+      @apply="applyFilters"
+      @cancel="cancelFilterEdit"
+    />
+    <InlineHint
+      v-if="materialFilterFailure"
+      class="submission-notice"
+      tone="danger"
+      role="status"
+    >
+      筛选未应用。{{ materialFilterFailure.message }}
+      <el-button
+        link
+        type="primary"
+        @click="applyFilters(materialFilterFailure.filters)"
+        >重试筛选</el-button
+      >
+      <el-button
+        link
+        @click="cancelFilterEdit"
+        >取消</el-button
+      >
+    </InlineHint>
     <SubmissionNotice
       class="submission-notice"
       :message="submission.failure.value"
@@ -35,15 +75,22 @@
           <div class="section-header">
             <h3 id="allocation-tasks">生产任务</h3>
             <el-checkbox
-              v-model="onlyPending"
+              :model-value="filters.onlyPending"
               size="small"
               :disabled="locked"
-              @change="searchTasks"
+              @change="
+                applyTaskFilters({ taskKeyword: filters.taskKeyword, onlyPending: $event === true })
+              "
               >仅看待分配</el-checkbox
             >
             <InventoryListRefresh
               label="刷新库存分配"
-              :loading="tasks.loading.value || demands.loading.value || records.loading.value"
+              :loading="
+                changingFilters === 'task' ||
+                tasks.loading.value ||
+                demands.loading.value ||
+                records.loading.value
+              "
               @refresh="refresh"
             />
           </div>
@@ -63,12 +110,30 @@
             <el-button native-type="submit">查询</el-button>
           </el-form>
           <InlineHint
+            v-if="taskFilterFailure"
+            tone="danger"
+            role="status"
+          >
+            查询未应用。{{ taskFilterFailure.message }}
+            <el-button
+              link
+              type="primary"
+              @click="applyTaskFilters(taskFilterFailure.filters)"
+              >重试查询</el-button
+            >
+            <el-button
+              link
+              @click="cancelTaskQuery"
+              >取消</el-button
+            >
+          </InlineHint>
+          <InlineHint
             v-if="tasks.error.value"
             tone="danger"
             >{{ tasks.error.value }}</InlineHint
           >
           <div
-            v-loading="tasks.loading.value"
+            v-loading="tasks.loading.value || changingFilters === 'task'"
             class="task-rows"
           >
             <ul v-if="tasks.result.value?.items.length">
@@ -81,7 +146,7 @@
                   class="task-choice"
                   :aria-pressed="selectedTaskId === task.taskId"
                   :disabled="locked"
-                  @click="selectTask(task.taskId)"
+                  @click="selectTask(task)"
                 >
                   <strong>{{ task.taskNo }}</strong>
                   <span>{{ task.productCode }} · {{ task.productName }}</span>
@@ -96,7 +161,7 @@
               v-else-if="!tasks.loading.value && !tasks.error.value"
               class="empty-row"
             >
-              {{ onlyPending ? '没有符合条件的待分配任务' : '没有符合条件的任务' }}
+              {{ filters.onlyPending ? '没有符合条件的待分配任务' : '没有符合条件的任务' }}
             </p>
           </div>
           <PaginationFooter
@@ -141,10 +206,18 @@
               <InlineHint
                 v-if="demands.error.value"
                 tone="danger"
-                >{{ demands.error.value }}</InlineHint
               >
+                {{ demands.error.value }}
+                <el-button
+                  link
+                  type="primary"
+                  :disabled="locked"
+                  @click="demands.load()"
+                  >重试需求查询</el-button
+                >
+              </InlineHint>
               <el-table
-                v-loading="demands.loading.value"
+                v-loading="demands.loading.value || changingFilters === 'material'"
                 class="demand-table"
                 max-height="max(96px, 36cqh)"
                 :data="demands.result.value?.items ?? []"
@@ -235,12 +308,22 @@
                 </div>
                 <InventoryListRefresh
                   label="刷新当前需求和分配记录"
-                  :loading="demands.loading.value || records.loading.value || reviewing"
+                  :loading="
+                    changingFilters === 'material' ||
+                    demands.loading.value ||
+                    records.loading.value ||
+                    reviewing
+                  "
                   @refresh="refreshDemand"
                 />
               </div>
               <el-form
-                v-if="canAllocate && selectedDemand.availableToAllocateQuantity > 0"
+                v-if="
+                  canAllocate &&
+                  (selectedDemand.availableToAllocateQuantity > 0 ||
+                    selectedBatch ||
+                    allocationQuantity != null)
+                "
                 class="batch-allocation-form"
                 label-position="top"
                 :disabled="locked || Boolean(releasingId)"
@@ -286,12 +369,7 @@
                   native-type="submit"
                   type="primary"
                   :loading="submission.submitting.value && !releasingId"
-                  :disabled="
-                    locked ||
-                    Boolean(releasingId) ||
-                    demands.loading.value ||
-                    Boolean(demands.error.value)
-                  "
+                  :disabled="locked || Boolean(releasingId) || selectionUnavailable"
                   >分配</el-button
                 >
               </el-form>
@@ -396,6 +474,7 @@
                             :disabled="
                               row.status !== 'allocated' ||
                               locked ||
+                              selectionUnavailable ||
                               records.loading.value ||
                               Boolean(records.error.value) ||
                               releasingId === row.id
@@ -437,6 +516,7 @@
                               :loading="submission.submitting.value"
                               :disabled="
                                 row.status !== 'allocated' ||
+                                selectionUnavailable ||
                                 records.loading.value ||
                                 Boolean(records.error.value)
                               "
@@ -486,6 +566,7 @@ import type {
   InventoryCommandResultDto,
   MaterialAllocationDemandDto,
   MaterialAllocationDto,
+  MaterialAllocationTaskDto,
 } from '../../api/generated/api.schemas';
 import { listInventoryBatchOptions } from '../../api/generated/inventory';
 import {
@@ -499,16 +580,25 @@ import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
+import WindowFilterHeader from '../../components/WindowFilterHeader.vue';
 import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
 import { useIdempotentSubmission } from '../../composables/requests/use-idempotent-submission';
+import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
 import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
 import InventoryListRefresh from './InventoryListRefresh.vue';
+import AllocationFilterEditor from './AllocationFilterEditor.vue';
+import {
+  emptyAllocationFilters,
+  type AllocationFilters,
+  type AllocationMaterialFilters,
+} from './allocation-filters';
+import { readAllocationSelectionPage } from './allocation-selection-page';
 import { inventoryTextLimit } from './inventory-draft';
 import { inventoryRouteNames, type MaterialAllocationScope } from './inventory-navigation';
 import { formatInventoryQuantity, formatInventoryTime } from './inventory-presentation';
-import { useInventoryList } from './use-inventory-list';
+import { inventoryReadError, useInventoryList } from './use-inventory-list';
 
 const props = defineProps<{
   scope: MaterialAllocationScope;
@@ -534,10 +624,35 @@ let disposed = false;
 onActivated(() => (pageActive.value = true));
 onDeactivated(() => (pageActive.value = false));
 
-const taskKeyword = ref(props.scope.taskNo ?? '');
-const onlyPending = ref(false);
-let searchedTask = props.scope.taskNo;
+const filters = shallowRef<AllocationFilters>({
+  ...emptyAllocationFilters(),
+  variantCode: props.scope.variantCode ?? '',
+  batchCode: props.scope.batchCode ?? '',
+  taskKeyword: props.scope.taskNo ?? '',
+});
+const taskKeyword = ref(filters.value.taskKeyword);
+const editingFilters = ref(false);
+const filterFocus = ref<string>();
+type TaskFilters = Pick<AllocationFilters, 'taskKeyword' | 'onlyPending'>;
+const changingFilters = ref<'task' | 'material'>();
+const taskFilterFailure = shallowRef<{ filters: TaskFilters; message: string }>();
+const materialFilterFailure = shallowRef<{ filters: AllocationMaterialFilters; message: string }>();
+const filterReads = useLatestReadRequest(() => (changingFilters.value = undefined));
+const taskReadsActive = computed(() => active.value && changingFilters.value !== 'task');
+const materialReadsActive = computed(() => active.value && changingFilters.value !== 'material');
+watch(active, (showing) => {
+  if (!showing) filterReads.invalidate();
+});
+const activeFilterLabels = computed(() => {
+  const { variantCode, batchCode, demandId } = filters.value;
+  return [
+    { key: 'variantCode', label: '完整物料编码', value: variantCode },
+    { key: 'batchCode', label: '库存批号', value: batchCode },
+    { key: 'demandId', label: '需求编号', value: demandId && '#' + demandId },
+  ].filter((field) => field.value);
+});
 const selectedTaskId = ref(props.scope.taskId);
+const selectedTask = shallowRef<MaterialAllocationTaskDto>();
 const showTaskDetail = ref(Boolean(selectedTaskId.value));
 const selectedDemand = shallowRef<MaterialAllocationDemandDto>();
 const selectedBatch = shallowRef<InventoryBatchDto>();
@@ -563,7 +678,8 @@ const locked = computed(
     submission.submitting.value ||
     submission.unconfirmed.value ||
     submission.conflict.value ||
-    reviewing.value,
+    reviewing.value ||
+    Boolean(changingFilters.value),
 );
 const dirty = computed(() =>
   Boolean(selectedBatch.value || allocationQuantity.value != null || releaseReason.value.trim()),
@@ -593,25 +709,77 @@ onScopeDispose(() => {
   window.removeEventListener('beforeunload', warnBeforeUnload);
 });
 
+type AllocationPageQuery = { page: number; pageSize: number };
+type AllocationReadOptions = { signal: AbortSignal; skipErrorHandling?: boolean };
+
+function windowQuery(scope: AllocationMaterialFilters) {
+  return { variantCode: scope.variantCode || undefined, batchCode: scope.batchCode || undefined };
+}
+
+function readTasks(
+  page: AllocationPageQuery,
+  scope: TaskFilters,
+  options: AllocationReadOptions,
+  retainedId?: string,
+) {
+  const query = {
+    ...page,
+    keyword: scope.taskKeyword || undefined,
+    onlyPending: scope.onlyPending || undefined,
+  };
+  return readAllocationSelectionPage<MaterialAllocationTaskDto>(
+    page.page,
+    async (page) => (await listInventoryMaterialAllocationTasks({ ...query, page }, options)).data,
+    retainedId,
+    (row) => row.taskId,
+  );
+}
+
+function readDemands(
+  taskId: string,
+  page: AllocationPageQuery,
+  scope: AllocationMaterialFilters,
+  options: AllocationReadOptions,
+  retainedId?: string,
+) {
+  const query = { ...page, ...windowQuery(scope), taskId, demandId: scope.demandId || undefined };
+  return readAllocationSelectionPage<MaterialAllocationDemandDto>(
+    page.page,
+    async (page) =>
+      (await listInventoryMaterialAllocationDemands({ ...query, page }, options)).data,
+    retainedId,
+    (row) => row.demandId,
+  );
+}
+
+function readRecords(
+  demand: MaterialAllocationDemandDto,
+  page: AllocationPageQuery,
+  scope: AllocationMaterialFilters,
+  options: AllocationReadOptions,
+  retainedId?: string,
+) {
+  const { taskId, demandId } = demand;
+  const query = { ...page, ...windowQuery(scope), taskId, demandId };
+  return readAllocationSelectionPage<MaterialAllocationDto>(
+    page.page,
+    async (page) => (await listInventoryMaterialAllocations({ ...query, page }, options)).data,
+    retainedId,
+    (row) => row.id,
+  );
+}
+
 const tasks = useInventoryList({
-  enabled: () => active.value,
+  enabled: () => taskReadsActive.value,
   revision: () => props.revision,
-  async fetchPage(page, signal) {
-    const { data } = await listInventoryMaterialAllocationTasks(
-      {
-        ...page,
-        keyword: searchedTask,
-        materialVariantId: props.scope.materialVariantId,
-        batchId: props.scope.batchId,
-        onlyPending: onlyPending.value || undefined,
-      },
-      { signal },
-    );
-    return data;
+  fetchPage(page, signal) {
+    return readTasks(page, filters.value, { signal });
   },
 });
 const selectedTaskLabel = computed(() => {
-  const task = tasks.result.value?.items.find((item) => item.taskId === selectedTaskId.value);
+  const task =
+    tasks.result.value?.items.find((item) => item.taskId === selectedTaskId.value) ??
+    selectedTask.value;
   if (task) return [task.taskNo, task.workOrderNo || '独立任务'].join(' · ');
   if (selectedDemand.value)
     return [selectedDemand.value.taskNo, selectedDemand.value.workOrderNo || '独立任务'].join(
@@ -621,38 +789,46 @@ const selectedTaskLabel = computed(() => {
 });
 
 const demands = useInventoryList({
-  enabled: () => active.value && Boolean(selectedTaskId.value),
+  enabled: () => materialReadsActive.value && Boolean(selectedTaskId.value),
   revision: () => props.revision,
-  async fetchPage(page, signal) {
-    const { data } = await listInventoryMaterialAllocationDemands(
-      {
-        ...page,
-        taskId: selectedTaskId.value!,
-        materialVariantId: props.scope.materialVariantId,
-        batchId: props.scope.batchId,
-      },
-      { signal },
-    );
-    return data;
+  fetchPage(page, signal) {
+    return readDemands(selectedTaskId.value!, page, filters.value, { signal });
   },
 });
 const records = useInventoryList({
-  enabled: () => active.value && Boolean(selectedDemand.value),
+  enabled: () => materialReadsActive.value && Boolean(selectedDemand.value),
   revision: () => props.revision,
-  async fetchPage(page, signal) {
-    const demand = selectedDemand.value!;
-    const { data } = await listInventoryMaterialAllocations(
-      {
-        ...page,
-        taskId: demand.taskId,
-        demandId: demand.demandId,
-        batchId: props.scope.batchId,
-      },
-      { signal },
-    );
-    return data;
+  fetchPage(page, signal) {
+    return readRecords(selectedDemand.value!, page, filters.value, { signal });
   },
 });
+watch(
+  materialReadsActive,
+  (enabled) => {
+    if (!enabled) return;
+    if (
+      selectedTaskId.value &&
+      !demands.result.value &&
+      !demands.loading.value &&
+      !demands.error.value
+    )
+      void demands.load();
+    if (
+      selectedDemand.value &&
+      !records.result.value &&
+      !records.loading.value &&
+      !records.error.value
+    )
+      void records.load();
+  },
+  { flush: 'post' },
+);
+const selectionUnavailable = computed(
+  () =>
+    Boolean(materialFilterFailure.value || demands.error.value) ||
+    demands.loading.value ||
+    !demands.result.value?.items.some((row) => row.demandId === selectedDemand.value?.demandId),
+);
 const batchChoices = usePagedSearchOptions({
   active: () =>
     active.value &&
@@ -664,7 +840,7 @@ const batchChoices = usePagedSearchOptions({
         ...query,
         kind: 'material',
         materialVariantId: selectedDemand.value!.materialVariantId,
-        batchId: props.scope.batchId,
+        batchCode: filters.value.batchCode || undefined,
         positiveAvailableToAllocateOnly: true,
       },
       { signal },
@@ -691,7 +867,7 @@ const allocationQuantityError = computed(() => {
 });
 
 watch(demands.result, (value) => {
-  if (!value) return;
+  if (!value || changingFilters.value === 'material') return;
   const latest = value.items.find((row) => row.demandId === selectedDemand.value?.demandId);
   if (latest || !dirty.value) setDemand(latest ?? value.items[0]);
 });
@@ -710,20 +886,195 @@ function demandRowClass({ row }: { row: MaterialAllocationDemandDto }): string {
   return row.demandId === selectedDemand.value?.demandId ? 'selected-demand-row' : '';
 }
 
-function searchTasks(): void {
-  searchedTask = taskKeyword.value.trim() || undefined;
-  tasks.changePage(1);
+function openFilterEditor(key?: string): void {
+  filterFocus.value = key;
+  editingFilters.value = true;
 }
 
-async function selectTask(taskId: string): Promise<void> {
+function cancelFilterEdit(): void {
+  editingFilters.value = false;
+  materialFilterFailure.value = undefined;
+}
+
+function cancelTaskQuery(): void {
+  taskFilterFailure.value = undefined;
+  taskKeyword.value = filters.value.taskKeyword;
+}
+
+function removeWindowFilter(key: string): void {
+  if (key === 'variantCode' || key === 'batchCode' || key === 'demandId') {
+    const { variantCode, batchCode, demandId } = filters.value;
+    void applyFilters({ variantCode, batchCode, demandId, [key]: '' });
+  }
+}
+
+function searchTasks(): void {
+  void applyTaskFilters({
+    taskKeyword: taskKeyword.value.trim(),
+    onlyPending: filters.value.onlyPending,
+  });
+}
+
+function applyPage<T>(
+  list: ReturnType<typeof useInventoryList<T>>,
+  page: (AllocationPageQuery & { items: T[]; total: number }) | undefined,
+): void {
+  if (!page) return;
+  list.page.value = page.page;
+  list.result.value = page;
+  list.error.value = '';
+}
+
+async function applyTaskFilters(next: TaskFilters): Promise<void> {
+  if (locked.value || !active.value || !filterReads.isActive()) return;
+  const previous = filters.value;
+  const keywordChanged = previous.taskKeyword !== next.taskKeyword;
+  const taskChanged = keywordChanged || previous.onlyPending !== next.onlyPending;
+  taskFilterFailure.value = undefined;
+  if (!taskChanged) {
+    void tasks.load();
+    return;
+  }
+
+  const read = filterReads.begin(() => active.value && auth.sessionGeneration === generation);
+  const taskId = selectedTaskId.value;
+  changingFilters.value = 'task';
+  try {
+    const page = await readTasks(
+      { page: 1, pageSize: tasks.pageSize.value },
+      next,
+      { signal: read.signal, skipErrorHandling: true },
+      taskId,
+    );
+    if (!read.isCurrent()) return;
+    const taskExcluded = taskId && !page.items.some((row) => row.taskId === taskId);
+    if (taskExcluded && dirty.value && !(await submission.confirmDiscard(dirty.value))) {
+      if (read.isCurrent() && keywordChanged) taskKeyword.value = previous.taskKeyword;
+      return;
+    }
+    if (!read.isCurrent()) return;
+
+    filters.value = { ...filters.value, ...next };
+    if (keywordChanged) taskKeyword.value = next.taskKeyword;
+    applyPage(tasks, page);
+    if (taskExcluded) {
+      selectedTaskId.value = undefined;
+      selectedTask.value = undefined;
+      showTaskDetail.value = false;
+      demands.result.value = undefined;
+      demands.error.value = '';
+      setDemand(undefined);
+    }
+  } catch (cause) {
+    if (read.isCurrent()) {
+      const message = inventoryReadError(cause, '查询失败，请重试。');
+      if (message) taskFilterFailure.value = { filters: next, message };
+    }
+  } finally {
+    if (read.isCurrent()) filterReads.invalidate();
+  }
+}
+
+async function applyFilters(next: AllocationMaterialFilters): Promise<void> {
+  if (locked.value || !active.value || !filterReads.isActive()) return;
+  const previous = filters.value;
+  const batchChanged = previous.batchCode !== next.batchCode;
+  const stockScopeChanged = previous.variantCode !== next.variantCode || batchChanged;
+  if (!stockScopeChanged && previous.demandId === next.demandId) {
+    cancelFilterEdit();
+    return;
+  }
+
+  const read = filterReads.begin(() => active.value && auth.sessionGeneration === generation);
+  const options = { signal: read.signal, skipErrorHandling: true };
+  materialFilterFailure.value = undefined;
+  changingFilters.value = 'material';
+  const taskId = selectedTaskId.value;
+  const demand = selectedDemand.value;
+  const releaseId = releasingId.value;
+  try {
+    // 查询成功并确认可以保留或放弃草稿后，再更新当前条件和列表。
+    const demandPage = taskId
+      ? await readDemands(
+          taskId,
+          { page: 1, pageSize: demands.pageSize.value },
+          next,
+          options,
+          demand?.demandId,
+        )
+      : undefined;
+    if (!read.isCurrent()) return;
+
+    const retainedDemand = demandPage?.items.find((row) => row.demandId === demand?.demandId);
+    const checkedBatch =
+      retainedDemand && batchChanged && next.batchCode ? selectedBatch.value : undefined;
+    const [recordPage, batchPage] = await Promise.all([
+      retainedDemand && stockScopeChanged
+        ? readRecords(
+            retainedDemand,
+            { page: 1, pageSize: records.pageSize.value },
+            next,
+            options,
+            releaseId,
+          )
+        : undefined,
+      checkedBatch
+        ? listInventoryBatchOptions(
+            {
+              page: 1,
+              pageSize: 1,
+              kind: 'material',
+              materialVariantId: checkedBatch.materialVariantId ?? undefined,
+              batchId: checkedBatch.id,
+              batchCode: next.batchCode,
+            },
+            options,
+          ).then((result) => result.data)
+        : undefined,
+    ]);
+    if (!read.isCurrent()) return;
+
+    const retainedBatch = batchPage?.items.find((row) => row.id === checkedBatch?.id);
+    const releaseExcluded =
+      releaseId && recordPage && !recordPage.items.some((row) => row.id === releaseId);
+    const actionExcluded = Boolean(
+      (demand && !retainedDemand) || (checkedBatch && !retainedBatch) || releaseExcluded,
+    );
+    if (actionExcluded && dirty.value && !(await submission.confirmDiscard(dirty.value))) return;
+    if (!read.isCurrent()) return;
+
+    changingFilters.value = undefined;
+    filters.value = { ...filters.value, ...next };
+    cancelFilterEdit();
+    applyPage(demands, demandPage);
+    if (batchChanged) batchChoices.items.value = [];
+    if (retainedDemand && actionExcluded) clearAction();
+    if (retainedBatch) selectedBatch.value = retainedBatch;
+    setDemand(retainedDemand ?? demandPage?.items[0]);
+    if (recordPage) {
+      applyPage(records, recordPage);
+      if (batchChanged) void batchChoices.open();
+    }
+  } catch (cause) {
+    if (read.isCurrent()) {
+      const message = inventoryReadError(cause, '查询失败，请重试。');
+      if (message) materialFilterFailure.value = { filters: next, message };
+    }
+  } finally {
+    if (read.isCurrent()) filterReads.invalidate();
+  }
+}
+
+async function selectTask(task: MaterialAllocationTaskDto): Promise<void> {
   if (locked.value) return;
-  if (taskId !== selectedTaskId.value) {
+  if (task.taskId !== selectedTaskId.value) {
     if (!(await submission.confirmDiscard(dirty.value))) return;
     setDemand(undefined);
     demands.result.value = undefined;
-    selectedTaskId.value = taskId;
+    selectedTaskId.value = task.taskId;
     demands.changePage(1);
   }
+  selectedTask.value = task;
   showTaskDetail.value = true;
 }
 
@@ -739,7 +1090,8 @@ function setDemand(demand: MaterialAllocationDemandDto | undefined): void {
 }
 
 async function selectDemand(demand: MaterialAllocationDemandDto): Promise<void> {
-  if (locked.value || selectedDemand.value?.demandId === demand.demandId) return;
+  if (locked.value || demands.loading.value || selectedDemand.value?.demandId === demand.demandId)
+    return;
   if (!(await submission.confirmDiscard(dirty.value))) return;
   setDemand(demand);
 }
@@ -771,6 +1123,7 @@ async function refreshBatches(): Promise<void> {
 }
 
 function refreshDemand(): void {
+  if (changingFilters.value === 'material') return;
   void demands.load();
   void records.load();
   void refreshBatches();
@@ -782,7 +1135,8 @@ function refresh(): void {
 }
 
 async function startRelease(row: MaterialAllocationDto): Promise<void> {
-  if (locked.value || !canRelease.value || row.status !== 'allocated') return;
+  if (locked.value || selectionUnavailable.value || !canRelease.value || row.status !== 'allocated')
+    return;
   if (!(await submission.confirmDiscard(dirty.value))) return;
   clearAction();
   releasingId.value = row.id;
@@ -797,8 +1151,7 @@ async function allocate(): Promise<void> {
     !canAllocate.value ||
     locked.value ||
     releasingId.value ||
-    demands.loading.value ||
-    demands.error.value ||
+    selectionUnavailable.value ||
     !demand ||
     !batch ||
     quantity == null ||
@@ -820,6 +1173,7 @@ async function release(row: MaterialAllocationDto): Promise<void> {
   if (
     !canRelease.value ||
     locked.value ||
+    selectionUnavailable.value ||
     releasingId.value !== row.id ||
     row.status !== 'allocated' ||
     records.loading.value ||
@@ -836,10 +1190,19 @@ async function release(row: MaterialAllocationDto): Promise<void> {
 }
 
 async function review(): Promise<void> {
+  const previousDemandPage = demands.result.value;
+  const previousRecordPage = records.result.value;
   reviewing.value = true;
   await Promise.all([demands.load(), records.load(), refreshBatches()]);
   reviewing.value = false;
-  if (!demands.error.value && !records.error.value) submission.reset();
+  if (
+    active.value &&
+    demands.result.value !== previousDemandPage &&
+    records.result.value !== previousRecordPage &&
+    !selectionUnavailable.value &&
+    !records.error.value
+  )
+    submission.reset();
 }
 
 async function retry(): Promise<void> {

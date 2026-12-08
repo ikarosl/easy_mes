@@ -6430,6 +6430,12 @@ export type ListInventoryBatchOptionsParams = {
   positiveAvailableOnly?: boolean;
   /** 仅列出仍有库存可分配的批次 */
   positiveAvailableToAllocateOnly?: boolean;
+  /**
+   * 精确匹配库存批号
+   * @minLength 1
+   * @maxLength 100
+   */
+  batchCode?: string;
 };
 
 export type ListInventoryBatchOptionsKind =
@@ -6669,8 +6675,20 @@ export type ListInventoryMaterialAllocationDemandsParams = {
   batchId?: string;
   /** @maxLength 200 */
   keyword?: string;
+  /**
+   * 精确匹配库存批号
+   * @minLength 1
+   * @maxLength 100
+   */
+  batchCode?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
+  /**
+   * 精确匹配完整物料编码
+   * @minLength 1
+   * @maxLength 122
+   */
+  variantCode?: string;
 };
 
 export type ListInventoryMaterialAllocationsParams = {
@@ -6691,8 +6709,20 @@ export type ListInventoryMaterialAllocationsParams = {
   batchId?: string;
   /** @maxLength 200 */
   keyword?: string;
+  /**
+   * 精确匹配库存批号
+   * @minLength 1
+   * @maxLength 100
+   */
+  batchCode?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
+  /**
+   * 精确匹配完整物料编码
+   * @minLength 1
+   * @maxLength 122
+   */
+  variantCode?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   allocationId?: string;
 };

@@ -96,11 +96,10 @@ export interface MaterialStockSelection {
 }
 
 export interface MaterialAllocationScope {
-  materialVariantId?: string;
-  batchId?: string;
+  variantCode?: string;
+  batchCode?: string;
   taskId?: string;
   taskNo?: string;
-  label?: string;
 }
 
 export interface OrderLocation {
