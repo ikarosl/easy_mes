@@ -26,6 +26,11 @@ export type TrayChange =
   | { action: 'remove'; id: string; version: number };
 
 export abstract class BakingTrays {
+  abstract registerBatch(
+    quantity: number,
+    remark: string,
+    context: TrackingCommandContext,
+  ): Promise<{ ids: string[] }>;
   abstract list(filter: BakingTrayFilter): Promise<TrackingPage<BakingTray>>;
   abstract change(change: TrayChange, context: TrackingCommandContext): Promise<{ id: string }>;
 }

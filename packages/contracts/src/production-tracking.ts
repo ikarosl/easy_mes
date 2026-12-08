@@ -41,3 +41,4 @@ export const quantityChangeScenarioLabels = {
   quantity_adjustment: '人工调量',
   scrap: '报废扣量',
 } as const;
+export const maxBakingTrayBatchSize = 1_000;

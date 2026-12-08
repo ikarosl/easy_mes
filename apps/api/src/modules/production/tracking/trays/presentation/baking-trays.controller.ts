@@ -21,6 +21,8 @@ import {
   BakingTrayQueryDto,
   BakingTrayRemarkDto,
   BakingTrayResultDto,
+  BakingTrayBatchResultDto,
+  RegisterBakingTrayBatchDto,
   BindBakingTrayDto,
   UnbindBakingTrayDto,
   EditBakingTrayDto,
@@ -50,6 +52,24 @@ export class BakingTraysController {
     @Req() request: ApiRequest,
   ) {
     return this.trays.change({ action: 'register', ...body }, commandContext(actorId, request));
+  }
+
+  @Post('batch')
+  @HttpCode(200)
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({
+    operationId: 'registerBakingTrayBatch',
+    summary: '批量登记烤盘',
+    description: '数量和备注参与请求比对。12 小时内重试原请求，按登记顺序返回首次分配的烤盘 ID 列表。',
+  })
+  @ApiOkResponse({ type: BakingTrayBatchResultDto })
+  @ApiTrackingWrite()
+  registerBatch(
+    @Body() body: RegisterBakingTrayBatchDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ) {
+    return this.trays.registerBatch(body.quantity, body.remark, commandContext(actorId, request));
   }
 
   @Patch(':id')

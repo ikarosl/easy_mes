@@ -5,12 +5,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  BakingTrayBatchResultDto,
   BakingTrayPageDto,
   BakingTrayRemarkDto,
   BakingTrayResultDto,
   BindBakingTrayDto,
   EditBakingTrayDto,
   ListBakingTraysParams,
+  RegisterBakingTrayBatchDto,
   UnbindBakingTrayDto,
   WorkOrderVersionDto,
 } from './api.schemas';
@@ -44,6 +46,24 @@ export const registerBakingTray = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: bakingTrayRemarkDto,
+    },
+    options,
+  );
+};
+/**
+ * 数量和备注参与请求比对。12 小时内重试原请求，按登记顺序返回首次分配的烤盘 ID 列表。
+ * @summary 批量登记烤盘
+ */
+export const registerBakingTrayBatch = (
+  registerBakingTrayBatchDto: RegisterBakingTrayBatchDto,
+  options?: SecondParameter<typeof apiRequest<BakingTrayBatchResultDto>>,
+) => {
+  return apiRequest<BakingTrayBatchResultDto>(
+    {
+      url: `/api/production/baking-trays/batch`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: registerBakingTrayBatchDto,
     },
     options,
   );
@@ -127,6 +147,9 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 export type ListBakingTraysResult = NonNullable<Awaited<ReturnType<typeof listBakingTrays>>>;
 export type RegisterBakingTrayResult = NonNullable<Awaited<ReturnType<typeof registerBakingTray>>>;
+export type RegisterBakingTrayBatchResult = NonNullable<
+  Awaited<ReturnType<typeof registerBakingTrayBatch>>
+>;
 export type EditBakingTrayResult = NonNullable<Awaited<ReturnType<typeof editBakingTray>>>;
 export type BindBakingTrayResult = NonNullable<Awaited<ReturnType<typeof bindBakingTray>>>;
 export type UnbindBakingTrayResult = NonNullable<Awaited<ReturnType<typeof unbindBakingTray>>>;

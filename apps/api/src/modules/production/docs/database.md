@@ -110,6 +110,8 @@
 
 ### 哪只烤盘正在承载哪张卡？
 
+批量登记的请求回执在 `ids` 中按顺序保存本批实际分配的烤盘 ID。每只盘各有一条 `production.baking_tray.register` 操作日志，可按回执中的 ID 核对日志的 `target_id`。
+
 `production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。首站扫空盘时，建卡、首站到站、绑定和审计共用同一事务。手动解绑和作废追踪卡都会将 `card_id` 置空。要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `final_inspection`（终检完成）、`scrapped`（整盘报废后已清空）和 `voided`（作废卡时自动释放）。
 
 | 字段 | 类型和默认值 | 用途 |

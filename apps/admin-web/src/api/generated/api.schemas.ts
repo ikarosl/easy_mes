@@ -5713,6 +5713,21 @@ export interface BakingTrayResultDto {
   id: string;
 }
 
+export interface RegisterBakingTrayBatchDto {
+  /** @maxLength 255 */
+  remark: string;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  quantity: number;
+}
+
+export interface BakingTrayBatchResultDto {
+  /** 按登记顺序返回本次分配的烤盘 ID */
+  ids: string[];
+}
+
 export interface EditBakingTrayDto {
   /**
    * @minimum 1

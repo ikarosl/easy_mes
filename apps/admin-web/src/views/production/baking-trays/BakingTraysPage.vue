@@ -145,8 +145,24 @@
     >
       <el-form
         label-position="top"
-        @submit.prevent="save"
+        @submit.prevent="save()"
       >
+        <el-form-item
+          v-if="action === 'register'"
+          label="登记数量"
+          :error="
+            validQuantity
+              ? ''
+              : `请输入 1 至 ${maxBakingTrayBatchSize.toLocaleString('zh-CN')} 的整数`
+          "
+        >
+          <el-input-number
+            v-model="quantity"
+            :min="1"
+            :max="maxBakingTrayBatchSize"
+            :disabled="locked"
+          />
+        </el-form-item>
         <el-form-item
           v-if="action === 'bind'"
           label="追踪卡号"
@@ -160,7 +176,7 @@
         /></el-form-item>
         <el-form-item
           v-else-if="action === 'edit' || action === 'register'"
-          label="备注"
+          :label="action === 'register' && quantity > 1 ? '整批共用备注' : '备注'"
           ><el-input
             v-model="draft"
             maxlength="255"
@@ -196,11 +212,22 @@
           :disabled="submitting"
           @click="close"
           >取消</el-button
-        ><el-button
+        >
+        <el-button
+          v-if="action === 'register'"
+          :disabled="locked || !validQuantity"
+          @click="save(true)"
+          >保存并打印</el-button
+        >
+        <el-button
           :type="action === 'remove' ? 'danger' : 'primary'"
-          :disabled="locked || (action === 'bind' && !draft.trim())"
+          :disabled="
+            locked ||
+            (action === 'bind' && !draft.trim()) ||
+            (action === 'register' && !validQuantity)
+          "
           :loading="submitting"
-          @click="save"
+          @click="save()"
           >{{
             action === 'register' || action === 'edit'
               ? '保存'
@@ -226,12 +253,13 @@
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
-import { workbenchPermissions } from '@mes/contracts/production';
+import { maxBakingTrayBatchSize, workbenchPermissions } from '@mes/contracts/production';
 import {
   bindBakingTray,
   editBakingTray,
   listBakingTrays,
   registerBakingTray,
+  registerBakingTrayBatch,
   removeBakingTray,
   unbindBakingTray,
 } from '../../../api/generated/production-baking-trays';
@@ -298,6 +326,17 @@ const action = ref<Action>();
 const tray = shallowRef<BakingTrayDto>();
 const draft = ref('');
 const initial = ref('');
+const quantity = ref(1);
+const validQuantity = computed(
+  () =>
+    Number.isInteger(quantity.value) &&
+    quantity.value >= 1 &&
+    quantity.value <= maxBakingTrayBatchSize,
+);
+const dirty = computed(
+  () => draft.value !== initial.value || (action.value === 'register' && quantity.value !== 1),
+);
+let printAfterRegister = false;
 const refreshedRemark = ref(false);
 const bindInput = useTemplateRef<{ focus(): void }>('bindInput');
 const {
@@ -310,10 +349,12 @@ const {
   conflict,
   confirmDiscard,
   reset,
-} = useTrackingSubmission<{ id: string }>(scope);
+} = useTrackingSubmission<{ id: string } | { ids: string[] }>(scope);
 const locked = computed(() => submitting.value || unconfirmed.value || conflict.value);
 function open(next: Action, row?: BakingTrayDto) {
   reset();
+  quantity.value = 1;
+  printAfterRegister = false;
   refreshedRemark.value = false;
   tray.value = row;
   action.value = next;
@@ -338,19 +379,27 @@ useActivePageSerialScan(
 useTrackingCloseGuard('production-baking-trays', () =>
   submitting.value
     ? 'saving'
-    : unconfirmed.value || (action.value && draft.value !== initial.value)
+    : unconfirmed.value || (action.value && dirty.value)
       ? 'dirty'
       : 'clean',
 );
 async function close() {
-  if (await confirmDiscard(draft.value !== initial.value)) {
+  if (await confirmDiscard(dirty.value)) {
     action.value = undefined;
     reset();
   }
 }
-async function finish(result?: { id: string }) {
+async function finish(result?: { id: string } | { ids: string[] }) {
   if (!result) return;
-  if (active.value) ElMessage.success(`p-${result.id} ${titles[action.value!]}已完成`);
+  if (active.value)
+    ElMessage.success(
+      'ids' in result
+        ? `已新增 ${result.ids.length} 个烤盘`
+        : `p-${result.id} ${titles[action.value!]}已完成`,
+    );
+  if (action.value === 'register' && printAfterRegister) {
+    printCodes.value = ('ids' in result ? result.ids : [result.id]).map((id) => `p-${id}`);
+  }
   action.value = undefined;
   table.value?.clearSelection();
   await refresh();
@@ -383,13 +432,21 @@ async function refreshTray() {
 async function recover() {
   await finish(await retry());
 }
-async function save() {
+async function save(preparePrint = false) {
   if (!action.value || locked.value || !canOperate.value) return;
   const value = draft.value.trim(),
     row = tray.value,
     command = action.value;
-  if (command === 'register')
-    return finish(await submit((opts) => registerBakingTray({ remark: value }, opts)));
+  if (command === 'register') {
+    if (!validQuantity.value) return;
+    const count = quantity.value;
+    printAfterRegister = preparePrint;
+    if (count === 1)
+      return finish(await submit((opts) => registerBakingTray({ remark: value }, opts)));
+    return finish(
+      await submit((opts) => registerBakingTrayBatch({ quantity: count, remark: value }, opts)),
+    );
+  }
   if (!row) return;
   const { id, version } = row;
   switch (command) {

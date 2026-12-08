@@ -94,7 +94,52 @@ export async function releaseTrayForVoid(db: PoolConnection, cardId: string, act
   if (tray) await releaseTray(db, tray, 'voided', actorId);
 }
 
+async function registerTray(db: PoolConnection, remark: string, actorId: string): Promise<string> {
+  await db.execute('INSERT INTO production_baking_tray (remark) VALUES (?)', [remark]);
+  const [[row]] = await db.query<RowDataPacket[]>('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
+  const id: string = row.id;
+  await writeTransactionalAudit(db, {
+    actorId,
+    action: 'production.baking_tray.register',
+    targetId: id,
+    before: null,
+    after: { remark },
+  });
+  return id;
+}
+
 export class MysqlBakingTrays extends BakingTrays {
+  registerBatch(quantity: number, remark: string, context: TrackingCommandContext) {
+    return executeIdempotently(
+      {
+        ...context,
+        scope: 'production.baking_tray.register_batch.v1',
+        input: { quantity, remark },
+        decodeResult(value: unknown) {
+          if (
+            !value ||
+            typeof value !== 'object' ||
+            !('ids' in value) ||
+            !Array.isArray(value.ids) ||
+            value.ids.length !== quantity ||
+            !value.ids.every(isDatabaseId)
+          ) {
+            throw new Error('烤盘批量登记结果无效');
+          }
+          return { ids: value.ids };
+        },
+      },
+      () =>
+        withTransaction(async (db) => {
+          const ids: string[] = [];
+          for (let i = 0; i < quantity; i++) {
+            ids.push(await registerTray(db, remark, context.actorId));
+          }
+          return { ids };
+        }),
+    );
+  }
+
   list({ keyword, occupied, page, pageSize }: BakingTrayFilter) {
     return withTransaction(async (db) => {
       const filters: string[] = [];
@@ -136,21 +181,7 @@ export class MysqlBakingTrays extends BakingTrays {
           const actorId = context.actorId;
           const action = `production.baking_tray.${change.action}`;
           if (change.action === 'register') {
-            await db.execute('INSERT INTO production_baking_tray (remark) VALUES (?)', [
-              change.remark,
-            ]);
-            const [[row]] = await db.query<RowDataPacket[]>(
-              'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
-            );
-            const id: string = row.id;
-            await writeTransactionalAudit(db, {
-              actorId,
-              action,
-              targetId: id,
-              before: null,
-              after: { remark: change.remark },
-            });
-            return { id };
+            return { id: await registerTray(db, change.remark, actorId) };
           }
           const card =
             change.action === 'bind' ? await requireBindableCard(db, change.cardNo) : null;

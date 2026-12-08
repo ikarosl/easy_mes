@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsBoolean, IsNotEmpty, IsString, MaxLength, ValidateIf } from 'class-validator';
+import {
+  IsIn,
+  IsBoolean,
+  IsInt,
+  Min,
+  Max,
+  IsNotEmpty,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
+import { maxBakingTrayBatchSize } from '@mes/contracts/production';
 import { toQueryBoolean } from '../../../../../presentation/http/query-transform.js';
 import {
   PageDto,
@@ -31,6 +42,17 @@ export class BakingTrayRemarkDto {
   remark!: string;
 }
 export class EditBakingTrayDto extends IntersectionType(WorkOrderVersionDto, BakingTrayRemarkDto) {}
+export class RegisterBakingTrayBatchDto extends BakingTrayRemarkDto {
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: maxBakingTrayBatchSize })
+  @IsInt()
+  @Min(1)
+  @Max(maxBakingTrayBatchSize)
+  quantity!: number;
+}
+export class BakingTrayBatchResultDto {
+  @ApiProperty({ type: [String], description: '按登记顺序返回本次分配的烤盘 ID' })
+  ids!: string[];
+}
 export class BindBakingTrayDto extends WorkOrderVersionDto {
   @ApiProperty({ maxLength: trackingCardNumberMaxLength })
   @Transform(trimString)
