@@ -1,5 +1,6 @@
 import { DatabaseError } from '@mes/database';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { lockBakingTray } from '../../trays/infrastructure/mysql-baking-trays.js';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 import {
@@ -70,6 +71,16 @@ export async function saveTrackingItemMarks(
   const cardsWithChanges: string[] = [];
   for (const cardId of [...byCard.keys()].sort()) {
     const card = await lockTrackingCard(connection, cardId, taskId);
+    if (input.trayId) {
+      const tray = await lockBakingTray(connection, input.trayId);
+      if (tray.card_id !== card.id) {
+        throw new BusinessRuleError(
+          'conflict',
+          'PRODUCTION_TRAY_BINDING_CHANGED',
+          '烤盘绑定已变化，请重新扫盘查卡。',
+        );
+      }
+    }
     // The immutable card membership lookup starts a snapshot after taking the task lock.
     const marks = await readOccupiedTrackingMarks(connection, card.id, false);
     const byId = new Map(marks.map((mark) => [mark.id, mark]));

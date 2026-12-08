@@ -77,14 +77,24 @@
         @submit.prevent="lookupCard()"
       >
         <div class="field card-input-field">
-          <label for="binding-card">追踪卡号</label>
+          <div class="lookup-label">
+            <label for="binding-card">{{ trayMode ? '烤盘编号' : '追踪卡号' }}</label>
+            <el-checkbox
+              v-model="trayMode"
+              :disabled="locked || locationPending"
+              @change="clearLookup"
+              >扫烤盘</el-checkbox
+            >
+          </div>
           <div class="input-actions">
             <el-input
               id="binding-card"
               ref="cardInput"
               v-model="cardNo"
               :disabled="locked || locationPending || !taskId"
-              placeholder="扫码或输入完整卡号，仅查询追踪卡"
+              :placeholder="
+                trayMode ? '扫描烤盘二维码或输入 p-序号' : '扫码或输入完整卡号，仅查询追踪卡'
+              "
               maxlength="150"
               clearable
               @input="cardInputChanged"
@@ -269,7 +279,13 @@
           >{{ cardBlockedReason }}</InlineHint
         >
       </template>
-      <p class="binding-note">扫码或手填追踪卡号，核对后绑定。</p>
+      <p class="binding-note">
+        {{
+          trayMode
+            ? '扫盘查询当前绑定的追踪卡，核对后绑定刻码。'
+            : '扫码或手填追踪卡号，核对后绑定。'
+        }}
+      </p>
     </section>
     <section class="binding-section">
       <h2>单件刻码记录</h2>
@@ -312,6 +328,7 @@
       :scope="scope"
       :visible="active && batchVisible"
       :personnel-id="batchTarget.personnelId"
+      :tray-id="batchTarget.trayId"
       :personnel-label="personnelLabel"
       @close="closeBatchPreview"
       @saved="batchSaved"
@@ -354,6 +371,7 @@ import {
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { listBakingTrays } from '../../../api/generated/production-baking-trays';
 import {
   checkProductionTrackingItemMarkAvailability,
   getProductionTrackingCard,
@@ -470,6 +488,8 @@ const taskReady = computed(() =>
   ),
 );
 const cardNo = ref('');
+const trayMode = ref(false);
+const matchedTrayId = ref<string>();
 const cardLoading = ref(false);
 const cardError = ref('');
 const composing = ref(false);
@@ -490,7 +510,8 @@ const markCodeIssue = computed(() =>
   normalizedCode.value && !validCode.value ? invalidTrackingItemMarkCode : '',
 );
 const fullCode = computed(() => {
-  const code = currentCard.value?.cardNo || normalizeTrackingCardNo(cardNo.value);
+  const code =
+    currentCard.value?.cardNo || (trayMode.value ? '' : normalizeTrackingCardNo(cardNo.value));
   return code && validCode.value ? `${code}-${normalizedCode.value}` : '—';
 });
 const remaining = computed(() =>
@@ -506,7 +527,9 @@ const eligibleBindingCard = computed(() =>
     !cardError.value &&
     currentCard.value &&
     currentCard.value.taskId === taskId.value &&
-    currentCard.value.cardNo === normalizeTrackingCardNo(cardNo.value) &&
+    (trayMode.value
+      ? cardNo.value === `p-${matchedTrayId.value}`
+      : currentCard.value.cardNo === normalizeTrackingCardNo(cardNo.value)) &&
     canUseTrackingCard(currentCard.value) &&
     remaining.value,
   ),
@@ -518,7 +541,12 @@ const cardBlockedReason = computed(() => {
   if (!remaining.value) return '本卡已绑满，请输入下一张追踪卡。';
   return '';
 });
-const batchTarget = shallowRef<{ card: TrackingCardItem; start: string; personnelId: string }>();
+const batchTarget = shallowRef<{
+  card: TrackingCardItem;
+  start: string;
+  personnelId: string;
+  trayId?: string;
+}>();
 const batchVisible = ref(false);
 const detailId = ref<string>();
 const scrapTarget = shallowRef<TrackingScrapTarget>();
@@ -549,12 +577,14 @@ useTrackingCloseGuard('production-workbench', () =>
 
 const reads = useLatestReadRequest(() => (cardLoading.value = false));
 function normalizeCardNo(): void {
-  if (!bindingBusy.value) cardNo.value = normalizeTrackingCardNo(cardNo.value);
+  if (!bindingBusy.value)
+    cardNo.value = trayMode.value ? cardNo.value.trim() : normalizeTrackingCardNo(cardNo.value);
 }
 function normalizeMarkCode(): void {
   if (!bindingBusy.value) markCode.value = normalizedCode.value;
 }
 function cardInputChanged(): void {
+  matchedTrayId.value = undefined;
   manualCardDraft.value = Boolean(cardNo.value.trim());
   reads.invalidate();
   currentCard.value = undefined;
@@ -563,10 +593,13 @@ function cardInputChanged(): void {
   mutation.reset();
 }
 
-function setTask(id: string | null): void {
-  taskId.value = id;
+function clearLookup(): void {
   cardNo.value = '';
   cardInputChanged();
+}
+function setTask(id: string | null): void {
+  taskId.value = id;
+  clearLookup();
 }
 async function confirmRecordTaskChange(id: string | null): Promise<boolean> {
   const previous = recordTaskId.value;
@@ -607,27 +640,54 @@ async function lookupCard(scanned?: string): Promise<void> {
     !reads.isActive()
   )
     return;
-  const code = normalizeTrackingCardNo(scanned ?? cardNo.value);
+  const input = scanned ?? cardNo.value;
+  const code = trayMode.value ? input.trim() : normalizeTrackingCardNo(input);
   if (!code) return;
   manualCardDraft.value = false;
   cardNo.value = code;
   currentCard.value = undefined;
+  matchedTrayId.value = undefined;
   cardError.value = '';
   resultLabel.value = '';
   const read = reads.begin(() => scope.isCurrent() && taskId.value === id && cardNo.value === code);
   cardLoading.value = true;
   try {
+    const options = { signal: read.signal, skipErrorHandling: true };
+    let targetCardNo = code;
+    let trayId: string | undefined;
+    if (trayMode.value) {
+      if (!/^p-[1-9][0-9]{0,19}$/.test(code)) {
+        cardError.value = '请输入烤盘标签上的完整盘号，如 p-1。';
+        return;
+      }
+      const { data } = await listBakingTrays({ keyword: code, page: 1, pageSize: 1 }, options);
+      if (!read.isCurrent()) return;
+      const tray = data.items[0];
+      if (tray?.trayNo !== code) {
+        cardError.value = '该烤盘未登记。';
+        return;
+      }
+      if (!tray.cardNo) {
+        cardError.value = '该烤盘当前未绑定追踪卡。';
+        return;
+      }
+      trayId = tray.id;
+      targetCardNo = tray.cardNo;
+    }
     const { data } = await listProductionTrackingCards(
-      { taskId: id, keyword: code, page: 1, pageSize: 10 },
-      { signal: read.signal, skipErrorHandling: true },
+      { taskId: id, keyword: targetCardNo, page: 1, pageSize: 10 },
+      options,
     );
     if (!read.isCurrent()) return;
-    const card = data.items.find((item) => item.cardNo === code);
+    const card = data.items.find((item) => item.cardNo === targetCardNo);
     if (!card) {
-      cardError.value = '当前任务没有这张追踪卡，请核对完整卡号。';
+      cardError.value = trayMode.value
+        ? '该烤盘绑定的追踪卡不属于当前任务。'
+        : '当前任务没有这张追踪卡，请核对完整卡号。';
       return;
     }
     currentCard.value = card;
+    matchedTrayId.value = trayId;
     if (canOperate.value && canUseTrackingCard(card)) void nextTick(() => markInput.value?.focus());
   } catch (cause) {
     if (!read.isCurrent()) return;
@@ -672,7 +732,8 @@ function refreshSetup(): void {
     return;
   }
   void refreshContext();
-  void refreshCard();
+  if (trayMode.value && cardNo.value.trim()) void lookupCard();
+  else void refreshCard();
 }
 function choosePersonnel(): void {
   personnelSelect.value?.focus();
@@ -754,7 +815,11 @@ async function bind(retrying = false): Promise<void> {
   const card = currentCard.value;
   if (!id || !person || !card) return;
   if (!retrying) boundCode = normalizedCode.value;
-  const payload = { personnelId: person, changes: [newTrackingMarkChange(card, boundCode)] };
+  const payload = {
+    personnelId: person,
+    trayId: matchedTrayId.value,
+    changes: [newTrackingMarkChange(card, boundCode)],
+  };
   const result = retrying
     ? await mutation.retry()
     : await mutation.submit((options) => saveProductionTrackingItemMarks(id, payload, options));
@@ -772,6 +837,7 @@ function acceptBinding(lastCode: string, count: number, card: TrackingCardItem):
     reads.invalidate();
     currentCard.value = undefined;
     cardNo.value = '';
+    matchedTrayId.value = undefined;
     if (active.value) void nextTick(() => cardInput.value?.focus());
   } else if (active.value) {
     void nextTick(() => markInput.value?.focus());
@@ -799,6 +865,7 @@ function openBatch(): void {
     return;
   normalizeMarkCode();
   batchTarget.value = {
+    trayId: matchedTrayId.value,
     card: currentCard.value,
     start: normalizedCode.value,
     personnelId: personnelId.value,
@@ -867,7 +934,10 @@ watch(
     if (target === handledLocation.value) return;
     if (!id) {
       handledLocation.value = target;
-      if (code) void lookupCard(code);
+      if (code) {
+        trayMode.value = false;
+        void lookupCard(code);
+      }
       return;
     }
 
@@ -909,7 +979,10 @@ watch(
     if (isActiveBatchTask(loaded.task)) {
       if (id !== taskId.value) setTask(id);
       applyContext(loaded);
-      if (code) void lookupCard(code);
+      if (code) {
+        trayMode.value = false;
+        void lookupCard(code);
+      }
     } else {
       if (taskId.value !== null) setTask(null);
       if (code) {
@@ -940,6 +1013,7 @@ watch(active, (value) => {
 useActivePageSerialScan(
   () =>
     active.value &&
+    onBindingRoute.value &&
     scope.isCurrent() &&
     Boolean(taskId.value) &&
     !locationPending.value &&
@@ -947,7 +1021,7 @@ useActivePageSerialScan(
     !cardLoading.value &&
     !composing.value &&
     !manualCardDraft.value,
-  [taskId, personnelId],
+  [taskId, personnelId, trayMode],
   (code) => lookupCard(code),
 );
 </script>
@@ -1008,6 +1082,17 @@ useActivePageSerialScan(
   margin-bottom: 8px;
   font-size: 14px;
   color: var(--el-text-color-regular);
+}
+.lookup-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+}
+.lookup-label .el-checkbox {
+  height: auto;
 }
 .field .el-select {
   width: 100%;

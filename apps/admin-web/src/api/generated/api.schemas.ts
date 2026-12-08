@@ -5868,6 +5868,11 @@ export interface TrackingItemMarkChangeDto {
 }
 
 export interface SaveTrackingItemMarksDto {
+  /**
+   * 扫烤盘绑定刻码时传入，提交时校验该盘仍绑定所选追踪卡。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  trayId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   personnelId: string;
   /**

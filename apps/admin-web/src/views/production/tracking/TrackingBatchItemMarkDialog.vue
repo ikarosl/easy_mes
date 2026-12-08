@@ -245,6 +245,7 @@ const props = defineProps<{
   taskNo: string;
   start: string;
   personnelId: string;
+  trayId?: string;
   personnelLabel: string;
   scope: WorkOrderPageScope;
   visible: boolean;
@@ -302,7 +303,7 @@ function exceedsRequestSize(): boolean {
     lower = next;
   }
   for (const code of excludedInRange.value) digits -= BigInt(code.length);
-  const bodyLength = JSON.stringify({ personnelId: props.personnelId, changes: [] }).length;
+  const bodyLength = JSON.stringify(createPayload()).length;
   const rowLength = JSON.stringify(newTrackingMarkChange(current.value, '')).length;
   return (
     BigInt(bodyLength) + selectedCount.value * BigInt(rowLength + 1) + digits - 1n >
@@ -448,6 +449,9 @@ watch(
 );
 
 let pendingLastCode = '';
+function createPayload(): SaveTrackingItemMarksDto {
+  return { personnelId: props.personnelId, trayId: props.trayId, changes: [] };
+}
 async function save(): Promise<void> {
   if (!canSave.value || !props.visible || !props.scope.isCurrent() || !prepareReads.isActive())
     return;
@@ -455,7 +459,7 @@ async function save(): Promise<void> {
   const read = prepareReads.begin(() => props.visible && props.scope.isCurrent());
   preparing.value = true;
   previewError.value = '';
-  const payload: SaveTrackingItemMarksDto = { personnelId: props.personnelId, changes: [] };
+  const payload = createPayload();
   let chunk: string[] = [];
   try {
     for (let value = rangeStart; value <= rangeEnd.value; value++) {

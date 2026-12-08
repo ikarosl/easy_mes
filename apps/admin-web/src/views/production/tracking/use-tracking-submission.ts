@@ -17,6 +17,7 @@ export function useTrackingSubmission<T>(
     (error) =>
       error.status === 409 &&
       (error.code === 'CONCURRENT_MODIFICATION' ||
-        error.code === 'PRODUCTION_TRACKING_INVALID_STATE'),
+        error.code === 'PRODUCTION_TRACKING_INVALID_STATE' ||
+        error.code === 'PRODUCTION_TRAY_BINDING_CHANGED'),
   );
 }

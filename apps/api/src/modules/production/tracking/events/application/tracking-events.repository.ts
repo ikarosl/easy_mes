@@ -65,6 +65,7 @@ export interface TrackingItemMarkAvailability {
 }
 
 export interface SaveTrackingItemMarksInput {
+  trayId?: string;
   personnelId: string;
   reason: string | null;
   changes: TrackingItemMarkChange[];

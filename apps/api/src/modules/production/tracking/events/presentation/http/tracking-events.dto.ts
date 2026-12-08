@@ -209,6 +209,14 @@ export class TrackingItemMarkChangeDto implements TrackingItemMarkChange {
 }
 
 export class SaveTrackingItemMarksDto {
+  @ApiPropertyOptional({
+    ...databaseId,
+    description: '扫烤盘绑定刻码时传入，提交时校验该盘仍绑定所选追踪卡。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsDatabaseId()
+  trayId?: string;
+
   @ApiProperty(databaseId)
   @IsDatabaseId()
   personnelId!: string;
