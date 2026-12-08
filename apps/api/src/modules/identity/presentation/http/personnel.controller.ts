@@ -43,7 +43,7 @@ export class PersonnelController {
   ])
   @ApiOperation({
     operationId: 'listTrackingPersonnelOptions',
-    summary: '按编号或姓名选择启用的现场人员',
+    summary: '按编号、姓名或类别查询启用的现场人员',
   })
   @ApiOkResponse({ type: PersonnelOptionPageDto })
   options(@Query() query: PersonnelOptionQueryDto) {
@@ -58,7 +58,7 @@ export class PersonnelController {
   }
   @Patch(':id')
   @RequirePermission(personnelPermissions.manage)
-  @ApiOperation({ operationId: 'updatePersonnel', summary: '编辑现场人员姓名和状态' })
+  @ApiOperation({ operationId: 'updatePersonnel', summary: '编辑现场人员姓名、类别和状态' })
   @ApiOkResponse({ type: PersonnelItemDto })
   update(
     @Param() { id }: IdentityUserIdParamDto,

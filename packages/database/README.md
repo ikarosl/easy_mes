@@ -57,6 +57,9 @@ corepack pnpm db:migrate
 
 `0027_production_baking_trays` 建立[烤盘登记与占用表](../../apps/api/src/modules/production/docs/database.md#哪只烤盘正在承载哪张卡)。仅在表为空且从未登记过烤盘时可撤回，以免重建后重复发放旧标签上的盘号。
 
+`0028_identity_personnel_category` 给[现场人员](../../apps/api/src/modules/identity/README.md#现场人员需要登录账号吗)增加类别。已有名册默认为操作工，启用工作台前请在名册中把实际带班人员设为组长。需要退回时，恢复执行 0028 前的备份。
+
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

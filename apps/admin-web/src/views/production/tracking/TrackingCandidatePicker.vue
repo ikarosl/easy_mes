@@ -20,6 +20,7 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
+import type { PersonnelCategory } from '@mes/contracts/personnel';
 import { listTrackingPersonnelOptions } from '../../../api/generated/identity-personnel';
 import { listProductionTrackingTaskOptions } from '../../../api/generated/production-tracking';
 import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
@@ -36,6 +37,7 @@ const props = defineProps<{
   kind: 'task' | 'personnel';
   scope: WorkOrderPageScope;
   disabled?: boolean;
+  category?: PersonnelCategory;
   activeTasksOnly?: boolean;
   knownLabel?: string;
   searchPlaceholder?: string;
@@ -55,7 +57,10 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
     async fetchPage(query, signal) {
       const options = { signal, skipErrorHandling: true };
       if (props.kind === 'personnel') {
-        const { data } = await listTrackingPersonnelOptions(query, options);
+        const { data } = await listTrackingPersonnelOptions(
+          { ...query, category: props.category },
+          options,
+        );
         return {
           ...data,
           items: data.items.map(({ id, code, name }) => ({ id, label: `${code} / ${name}` })),

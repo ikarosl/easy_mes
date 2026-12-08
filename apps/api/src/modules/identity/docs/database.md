@@ -4,14 +4,17 @@
 
 ## `identity_personnel`
 
-一行是一名现场人员。在业务事务内按 ID 核对人员仍启用，再保存该次登记的人员编号、姓名。维护名册的办理账号和时间见公共操作日志。
+一行是一名现场人员，由身份模块维护。业务登记在原事务内按 ID 锁定并核对人员仍启用。业务指定类别时，同时核对类别。维护名册的办理账号和时间见[操作日志](../../../common/audit/docs/database.md)。
 
 | 字段 | 类型及默认值 | 用途 |
 | --- | --- | --- |
 | `id` | BIGINT UNSIGNED，自增主键 | 现场人员身份，与登录账号独立 |
 | `code` / `name` | VARCHAR(64)，必填 | 编号唯一且建档后固定，姓名可编辑 |
+| `category` | VARCHAR(20)，非空，默认 `operator` | `leader` 组长，`operator` 操作工 |
 | `status` | VARCHAR(16)，默认 `active` | `active` 启用，`inactive` 停用 |
 | `version` | INT UNSIGNED，默认 1 | 编辑时校验版本 |
+
+唯一索引 `uk_identity_personnel_code` 保证人员编号不重复。新增和编辑名册时须明确提交类别。
 
 ## 1. `identity_user`：哪些人可以登录？
 

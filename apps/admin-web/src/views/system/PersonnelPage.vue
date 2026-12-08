@@ -13,6 +13,20 @@
             clearable
             placeholder="人员编号 / 姓名"
         /></el-form-item>
+        <el-form-item label="类别">
+          <el-select
+            v-model="query.category"
+            clearable
+            placeholder="全部"
+          >
+            <el-option
+              v-for="item in categoryOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="状态"
           ><el-select
             v-model="query.status"
@@ -33,7 +47,7 @@
           ><el-button @click="reset">重置</el-button></el-form-item
         >
       </el-form>
-      <InlineHint>到站和交接选择现场人员，操作账号单独记录。</InlineHint>
+      <InlineHint>现场人员可以没有登录账号。</InlineHint>
     </section>
     <section class="panel">
       <TableToolbar
@@ -70,6 +84,14 @@
           label="姓名"
           min-width="180"
         />
+        <el-table-column
+          label="类别"
+          width="120"
+        >
+          <template #default="{ row }">
+            {{ personnelCategoryLabels[row.category as PersonnelCategory] }}
+          </template>
+        </el-table-column>
         <el-table-column
           label="状态"
           width="120"
@@ -130,6 +152,21 @@
             maxlength="64"
         /></el-form-item>
         <el-form-item
+          label="类别"
+          required
+          :error="attemptedSave && !form.category ? '请选择人员类别' : ''"
+        >
+          <el-radio-group v-model="form.category">
+            <el-radio
+              v-for="item in categoryOptions"
+              :key="item.value"
+              :value="item.value"
+            >
+              {{ item.label }}
+            </el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item
           label="状态"
           required
           ><el-radio-group v-model="form.status"
@@ -163,9 +200,12 @@ import { computed, onActivated, onScopeDispose, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import {
+  personnelCategories,
+  personnelCategoryLabels,
   personnelStatusLabels,
   personnelStatuses,
   personnelPermissions,
+  type PersonnelCategory,
   type PersonnelStatus,
 } from '@mes/contracts/personnel';
 import {
@@ -187,6 +227,10 @@ import { useTabsStore } from '../../stores/tabs';
 import { RouteMessageBox } from '../../utils/route-message-box';
 
 defineOptions({ name: 'PersonnelPage' });
+const categoryOptions = personnelCategories.map((value) => ({
+  value,
+  label: personnelCategoryLabels[value],
+}));
 const statusOptions = personnelStatuses.map((value) => ({
   value,
   label: personnelStatusLabels[value],
@@ -200,8 +244,9 @@ const items = ref<PersonnelItem[]>([]),
 const loading = ref(false);
 const query = reactive<{
   keyword: string;
+  category: PersonnelCategory | '';
   status: PersonnelStatus | '';
-}>({ keyword: '', status: '' });
+}>({ keyword: '', category: '', status: '' });
 const reads = useLatestReadRequest(() => {
   loading.value = false;
 });
@@ -215,6 +260,7 @@ async function load(): Promise<void> {
         page: page.value,
         pageSize: pageSize.value,
         keyword: query.keyword.trim() || undefined,
+        category: query.category || undefined,
         status: query.status || undefined,
       },
       { signal: read.signal },
@@ -233,7 +279,7 @@ async function search(): Promise<void> {
   await load();
 }
 async function reset(): Promise<void> {
-  Object.assign(query, { keyword: '', status: '' });
+  Object.assign(query, { keyword: '', category: '', status: '' });
   await search();
 }
 async function changePage(value: number): Promise<void> {
@@ -248,9 +294,13 @@ async function changePageSize(value: number): Promise<void> {
 const editorVisible = ref(false),
   saving = ref(false),
   editing = ref<PersonnelItem | null>(null);
-const emptyForm = (): SavePersonnelInput => ({
+const attemptedSave = ref(false);
+const emptyForm = (): Omit<SavePersonnelInput, 'category'> & {
+  category: PersonnelCategory | '';
+} => ({
   code: '',
   name: '',
+  category: '',
   status: 'active',
 });
 const form = reactive(emptyForm());
@@ -260,8 +310,11 @@ function openEditor(item?: PersonnelItem): void {
   editing.value = item ? { ...item } : null;
   Object.assign(
     form,
-    item ? { code: item.code, name: item.name, status: item.status } : emptyForm(),
+    item
+      ? { code: item.code, name: item.name, category: item.category, status: item.status }
+      : emptyForm(),
   );
+  attemptedSave.value = false;
   initialSignature = JSON.stringify(form);
   editorVisible.value = true;
 }
@@ -290,16 +343,20 @@ async function beforeClose(done: () => void): Promise<void> {
 }
 async function save(): Promise<void> {
   if (saving.value) return;
+  attemptedSave.value = true;
   if (!form.code.trim() || !form.name.trim()) {
     ElMessage.warning('请填写人员编号和姓名');
     return;
   }
+  const { category } = form;
+  if (!category) return;
   saving.value = true;
   try {
-    const data = { ...form, code: form.code.trim(), name: form.name.trim() };
+    const data = { ...form, code: form.code.trim(), name: form.name.trim(), category };
     if (editing.value)
       await updatePersonnel(editing.value.id, {
         name: data.name,
+        category: data.category,
         status: data.status,
         version: editing.value.version,
       });

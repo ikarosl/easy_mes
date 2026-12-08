@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { personnelCategoryLabels, type PersonnelCategory } from '@mes/contracts/personnel';
 import { DatabaseError, withTransaction } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
@@ -13,17 +14,21 @@ import {
 
 type PersonnelRow = RowDataPacket & PersonnelItem;
 const selectPersonnel =
-  'SELECT CAST(id AS CHAR) id, code, name, status, version FROM identity_personnel';
+  'SELECT CAST(id AS CHAR) id, code, name, category, status, version FROM identity_personnel';
 
 @Injectable()
 export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory {
-  list({ page = 1, pageSize = 10, keyword, status }: PersonnelQuery) {
+  list({ page = 1, pageSize = 10, keyword, category, status }: PersonnelQuery) {
     const conditions: string[] = [],
       params: string[] = [];
     if (keyword) {
       const pattern = '%' + keyword.replace(/[!_%]/g, '!$&') + '%';
       conditions.push("(code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!')");
       params.push(pattern, pattern);
+    }
+    if (category) {
+      conditions.push('category=?');
+      params.push(category);
     }
     if (status) {
       conditions.push('status=?');
@@ -48,29 +53,37 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
   }
   async options(query: Omit<PersonnelQuery, 'status'>) {
     const page = await this.list({ ...query, status: 'active' });
-    return { ...page, items: page.items.map(({ id, code, name }) => ({ id, code, name })) };
+    return {
+      ...page,
+      items: page.items.map(({ id, code, name, category }) => ({ id, code, name, category })),
+    };
   }
-  async requireActive(id: string, db: PoolConnection): Promise<PersonnelOption> {
+  async requireActive(
+    id: string,
+    db: PoolConnection,
+    category?: PersonnelCategory,
+  ): Promise<PersonnelOption> {
     const [[row]] = await db.execute<PersonnelRow[]>(
       selectPersonnel + ' WHERE id=CAST(? AS UNSIGNED) FOR SHARE',
       [id],
     );
-    if (row?.status !== 'active')
+    if (row?.status !== 'active' || (category !== undefined && row.category !== category))
       throw new BusinessRuleError(
         'invalid-input',
         'PERSONNEL_UNAVAILABLE',
-        '登记人员已停用或不存在，请重新选择',
+        category === undefined
+          ? '登记人员已停用或不存在，请重新选择'
+          : `请选择启用的${personnelCategoryLabels[category]}`,
       );
-    return { id: row.id, code: row.code, name: row.name };
+    return { id: row.id, code: row.code, name: row.name, category: row.category };
   }
   create(input: PersonnelInput, actorId: string) {
     return withTransaction(async (db) => {
       try {
-        await db.execute('INSERT INTO identity_personnel (code,name,status) VALUES (?,?,?)', [
-          input.code,
-          input.name,
-          input.status,
-        ]);
+        await db.execute(
+          'INSERT INTO identity_personnel (code,name,category,status) VALUES (?,?,?,?)',
+          [input.code, input.name, input.category, input.status],
+        );
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'ER_DUP_ENTRY')
           throw new BusinessRuleError('conflict', 'PERSONNEL_CODE_TAKEN', '人员编号已存在');
@@ -91,7 +104,7 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
   }
   update(
     id: string,
-    input: Pick<PersonnelInput, 'name' | 'status'> & { version: number },
+    input: Pick<PersonnelInput, 'name' | 'category' | 'status'> & { version: number },
     actorId: string,
   ) {
     return withTransaction(async (db) => {
@@ -108,12 +121,13 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
           '现场人员资料已变更，请刷新后重试',
         );
       await db.execute(
-        'UPDATE identity_personnel SET name=?,status=?,version=version+1 WHERE id=CAST(? AS UNSIGNED)',
-        [input.name, input.status, id],
+        'UPDATE identity_personnel SET name=?,category=?,status=?,version=version+1 WHERE id=CAST(? AS UNSIGNED)',
+        [input.name, input.category, input.status, id],
       );
       const after = {
         ...before,
         name: input.name,
+        category: input.category,
         status: input.status,
         version: input.version + 1,
       };

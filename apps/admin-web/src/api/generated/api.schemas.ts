@@ -333,6 +333,14 @@ export interface SetIdentityRolePermissionsDto {
   permissionCodes: string[];
 }
 
+export type PersonnelItemDtoCategory =
+  (typeof PersonnelItemDtoCategory)[keyof typeof PersonnelItemDtoCategory];
+
+export const PersonnelItemDtoCategory = {
+  leader: 'leader',
+  operator: 'operator',
+} as const;
+
 export type PersonnelItemDtoStatus =
   (typeof PersonnelItemDtoStatus)[keyof typeof PersonnelItemDtoStatus];
 
@@ -345,6 +353,7 @@ export interface PersonnelItemDto {
   id: string;
   code: string;
   name: string;
+  category: PersonnelItemDtoCategory;
   status: PersonnelItemDtoStatus;
   version: number;
 }
@@ -356,10 +365,19 @@ export interface PersonnelPageDto {
   items: PersonnelItemDto[];
 }
 
+export type PersonnelOptionDtoCategory =
+  (typeof PersonnelOptionDtoCategory)[keyof typeof PersonnelOptionDtoCategory];
+
+export const PersonnelOptionDtoCategory = {
+  leader: 'leader',
+  operator: 'operator',
+} as const;
+
 export interface PersonnelOptionDto {
   id: string;
   code: string;
   name: string;
+  category: PersonnelOptionDtoCategory;
 }
 
 export interface PersonnelOptionPageDto {
@@ -368,6 +386,14 @@ export interface PersonnelOptionPageDto {
   page: number;
   pageSize: number;
 }
+
+export type SavePersonnelDtoCategory =
+  (typeof SavePersonnelDtoCategory)[keyof typeof SavePersonnelDtoCategory];
+
+export const SavePersonnelDtoCategory = {
+  leader: 'leader',
+  operator: 'operator',
+} as const;
 
 export type SavePersonnelDtoStatus =
   (typeof SavePersonnelDtoStatus)[keyof typeof SavePersonnelDtoStatus];
@@ -382,8 +408,17 @@ export interface SavePersonnelDto {
   code: string;
   /** @maxLength 64 */
   name: string;
+  category: SavePersonnelDtoCategory;
   status: SavePersonnelDtoStatus;
 }
+
+export type UpdatePersonnelDtoCategory =
+  (typeof UpdatePersonnelDtoCategory)[keyof typeof UpdatePersonnelDtoCategory];
+
+export const UpdatePersonnelDtoCategory = {
+  leader: 'leader',
+  operator: 'operator',
+} as const;
 
 export type UpdatePersonnelDtoStatus =
   (typeof UpdatePersonnelDtoStatus)[keyof typeof UpdatePersonnelDtoStatus];
@@ -396,6 +431,7 @@ export const UpdatePersonnelDtoStatus = {
 export interface UpdatePersonnelDto {
   /** @maxLength 64 */
   name: string;
+  category: UpdatePersonnelDtoCategory;
   status: UpdatePersonnelDtoStatus;
   /** @minimum 1 */
   version: number;
@@ -6203,8 +6239,17 @@ export type ListPersonnelParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+  category?: ListPersonnelCategory;
   status?: ListPersonnelStatus;
 };
+
+export type ListPersonnelCategory =
+  (typeof ListPersonnelCategory)[keyof typeof ListPersonnelCategory];
+
+export const ListPersonnelCategory = {
+  leader: 'leader',
+  operator: 'operator',
+} as const;
 
 export type ListPersonnelStatus = (typeof ListPersonnelStatus)[keyof typeof ListPersonnelStatus];
 
@@ -6226,7 +6271,16 @@ export type ListTrackingPersonnelOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+  category?: ListTrackingPersonnelOptionsCategory;
 };
+
+export type ListTrackingPersonnelOptionsCategory =
+  (typeof ListTrackingPersonnelOptionsCategory)[keyof typeof ListTrackingPersonnelOptionsCategory];
+
+export const ListTrackingPersonnelOptionsCategory = {
+  leader: 'leader',
+  operator: 'operator',
+} as const;
 
 export type ListAttachmentsParams = {
   /**

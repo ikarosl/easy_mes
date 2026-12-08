@@ -10,7 +10,12 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { personnelStatuses, type PersonnelStatus } from '@mes/contracts/personnel';
+import {
+  personnelCategories,
+  personnelStatuses,
+  type PersonnelCategory,
+  type PersonnelStatus,
+} from '@mes/contracts/personnel';
 import type {
   PersonnelInput,
   PersonnelItem,
@@ -29,6 +34,11 @@ export class PersonnelOptionQueryDto extends PickType(ListIdentityUsersQueryDto,
   @IsString()
   @MaxLength(100)
   keyword?: string;
+
+  @ApiPropertyOptional({ enum: personnelCategories })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(personnelCategories)
+  category?: PersonnelCategory;
 }
 export class PersonnelListQueryDto extends PersonnelOptionQueryDto {
   @ApiPropertyOptional({ enum: personnelStatuses })
@@ -49,6 +59,9 @@ export class SavePersonnelDto implements PersonnelInput {
   @IsNotEmpty()
   @MaxLength(64)
   name!: string;
+  @ApiProperty({ enum: personnelCategories })
+  @IsIn(personnelCategories)
+  category!: PersonnelCategory;
   @ApiProperty({ enum: personnelStatuses }) @IsIn(personnelStatuses) status!: PersonnelStatus;
 }
 export class UpdatePersonnelDto extends OmitType(SavePersonnelDto, ['code']) {
@@ -58,6 +71,7 @@ export class PersonnelOptionDto implements PersonnelOption {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: String }) code!: string;
   @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ enum: personnelCategories }) category!: PersonnelCategory;
 }
 export class PersonnelItemDto extends PersonnelOptionDto implements PersonnelItem {
   @ApiProperty({ enum: personnelStatuses }) status!: PersonnelStatus;
