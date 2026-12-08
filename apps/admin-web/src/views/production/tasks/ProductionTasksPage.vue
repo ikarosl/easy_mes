@@ -199,7 +199,7 @@
           </el-table-column>
           <el-table-column
             label="操作"
-            :width="canUpdate || canTransition ? 282 : 156"
+            :width="actionColumnWidth"
             fixed="right"
           >
             <template #default="{ row }">
@@ -243,6 +243,11 @@
                         v-if="canUpdate && canOpenTaskEditor(row)"
                         @click="openEditor(row)"
                         >编辑</el-dropdown-item
+                      >
+                      <el-dropdown-item
+                        v-if="canViewAllocations && row.status !== 'draft'"
+                        @click="openAllocations(row)"
+                        >库存分配</el-dropdown-item
                       >
                       <el-dropdown-item
                         v-if="canTransition && row.status === 'pending'"
@@ -340,6 +345,7 @@
 
 <script setup lang="ts">
 import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
+import { materialAllocationPermissions } from '@mes/contracts/inventory';
 import {
   taskFinishModeLabels,
   taskPermissions,
@@ -368,6 +374,7 @@ import TableToolbar from '../../../components/TableToolbar.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../../stores/auth';
 import { useTabsStore } from '../../../stores/tabs';
+import { materialAllocationLocation } from '../../inventory/inventory-navigation';
 import { useProductionHistory } from '../history/use-production-history';
 import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
@@ -415,6 +422,15 @@ const canUpdate = computed(() => auth.hasPermission(taskPermissions.update));
 const canTransition = computed(() => auth.hasPermission(taskPermissions.transition));
 const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));
 const canViewTracking = computed(() => auth.hasPermission(trackingPermissions.view));
+const canViewAllocations = computed(
+  () =>
+    auth.hasPermission(taskPermissions.view) &&
+    auth.hasPermission(materialAllocationPermissions.view),
+);
+const actionColumnWidth = computed(() => {
+  if (canUpdate.value || canTransition.value) return 282;
+  return canViewAllocations.value ? 192 : 156;
+});
 
 const {
   query,
@@ -471,6 +487,7 @@ function canCancel(task: ProductionTaskItem): boolean {
 }
 function hasMoreActions(task: ProductionTaskItem): boolean {
   return (
+    (canViewAllocations.value && task.status !== 'draft') ||
     (canUpdate.value && canOpenTaskEditor(task)) ||
     (canTransition.value && (canCancel(task) || canReopen(task)))
   );
@@ -524,6 +541,10 @@ function openWorkOrder(id: string): void {
 
 function openTracking(taskId: string): void {
   if (canViewTracking.value) void router.push({ name: 'production-tracking', query: { taskId } });
+}
+
+function openAllocations(task: ProductionTaskItem): void {
+  if (canViewAllocations.value) void router.push(materialAllocationLocation(task.id, task.taskNo));
 }
 
 function openOutput(task: ProductionTaskItem): void {

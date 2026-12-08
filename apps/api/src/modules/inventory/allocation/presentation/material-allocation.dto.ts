@@ -1,13 +1,19 @@
-import { inventoryMaxLines, inventoryMaxQuantity } from '@mes/contracts/inventory';
+import {
+  inventoryMaxLines,
+  inventoryMaxQuantity,
+  materialAllocationDisplayStatuses,
+  type MaterialAllocationDisplayStatus,
+} from '@mes/contracts/inventory';
 import { materialRequestKinds, type MaterialRequestKind } from '@mes/contracts/production';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsInt,
-  IsOptional,
+  IsNotEmpty,
   IsString,
   Max,
   MaxLength,
@@ -18,9 +24,11 @@ import {
 } from 'class-validator';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
+  InventoryBatchCodeQueryDto,
   InventoryPageQueryDto,
   InventoryVersionDto,
 } from '../../presentation/http/inventory.dto.js';
+import type { MaterialAllocationIssueOrder } from '../application/material-allocation.repository.js';
 
 const idField = { type: String, pattern: databaseIdPattern.source };
 const quantityField = { type: Number, minimum: 1, maximum: inventoryMaxQuantity };
@@ -28,11 +36,11 @@ const validId = () => ValidateBy({ name: 'databaseId', validator: { validate: is
 const optional = () => ValidateIf((_object: unknown, value: unknown) => value !== undefined);
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-export class MaterialAllocationDemandQueryDto extends InventoryPageQueryDto {
-  @ApiPropertyOptional(idField) @optional() @validId() taskId?: string;
+class MaterialAllocationScopeDto extends InventoryPageQueryDto {
   @ApiPropertyOptional(idField) @optional() @validId() workOrderId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() demandId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() materialVariantId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
   @ApiPropertyOptional({ type: String, maxLength: 200 })
   @optional()
   @Transform(trim)
@@ -41,8 +49,40 @@ export class MaterialAllocationDemandQueryDto extends InventoryPageQueryDto {
   keyword?: string;
 }
 
+export class MaterialAllocationTaskQueryDto extends MaterialAllocationScopeDto {
+  @ApiPropertyOptional(idField) @optional() @validId() taskId?: string;
+  @ApiPropertyOptional({ type: Boolean, default: false, description: '仅列出仍有待分配需求的任务' })
+  @optional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return value;
+  })
+  @IsBoolean()
+  onlyPending?: boolean;
+}
+
+export class MaterialAllocationDemandQueryDto extends IntersectionType(
+  MaterialAllocationScopeDto,
+  InventoryBatchCodeQueryDto,
+) {
+  @ApiProperty(idField) @validId() taskId!: string;
+  @ApiPropertyOptional({
+    type: String,
+    minLength: 1,
+    maxLength: 122,
+    description: '精确匹配完整物料编码',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(122)
+  variantCode?: string;
+}
+
 export class MaterialAllocationQueryDto extends MaterialAllocationDemandQueryDto {
-  @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() allocationId?: string;
 }
 
 export class MaterialAllocationIdDto {
@@ -70,13 +110,22 @@ export class AllocateMaterialDto extends MaterialAllocationDemandVersionDto {
 }
 
 export class ReleaseMaterialAllocationDto extends MaterialAllocationDemandVersionDto {
-  @ApiProperty(quantityField) @IsInt() @Min(1) @Max(inventoryMaxQuantity) quantity!: number;
   @ApiPropertyOptional({ type: String, maxLength: 2000 })
-  @IsOptional()
+  @optional()
   @Transform(trim)
   @IsString()
   @MaxLength(2000)
   reason?: string;
+}
+
+class MaterialAllocationTaskDto {
+  @ApiProperty() taskId!: string;
+  @ApiProperty() taskNo!: string;
+  @ApiProperty({ type: String, nullable: true }) workOrderId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) workOrderNo!: string | null;
+  @ApiProperty() productCode!: string;
+  @ApiProperty() productName!: string;
+  @ApiProperty() pendingDemandCount!: number;
 }
 
 class MaterialAllocationDemandDto {
@@ -99,6 +148,13 @@ class MaterialAllocationDemandDto {
   @ApiProperty() availableToAllocateQuantity!: number;
 }
 
+class MaterialAllocationIssueOrderDto implements MaterialAllocationIssueOrder {
+  @ApiProperty() id!: string;
+  @ApiProperty() orderNo!: string;
+  @ApiProperty({ enum: ['pending_picking', 'completed'] })
+  status!: MaterialAllocationIssueOrder['status'];
+}
+
 class MaterialAllocationDto {
   @ApiProperty() id!: string;
   @ApiProperty() demandId!: string;
@@ -111,13 +167,14 @@ class MaterialAllocationDto {
   @ApiProperty() batchCode!: string;
   @ApiProperty() allocatedQuantity!: number;
   @ApiProperty() issuedQuantity!: number;
-  @ApiProperty() releasedQuantity!: number;
-  @ApiProperty() reservedQuantity!: number;
-  @ApiProperty() pendingQuantity!: number;
-  @ApiProperty() availableToReleaseQuantity!: number;
-  @ApiProperty() createdBy!: string;
+  @ApiProperty({
+    enum: [...materialAllocationDisplayStatuses],
+    enumName: 'MaterialAllocationDisplayStatus',
+  })
+  status!: MaterialAllocationDisplayStatus;
+  @ApiProperty({ type: MaterialAllocationIssueOrderDto, nullable: true })
+  issueOrder!: MaterialAllocationIssueOrderDto | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ type: String, nullable: true }) releasedBy!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) releasedAt!: string | null;
   @ApiProperty() version!: number;
 }
@@ -126,6 +183,10 @@ class MaterialAllocationPageDto {
   @ApiProperty() total!: number;
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
+}
+
+export class MaterialAllocationTaskPageDto extends MaterialAllocationPageDto {
+  @ApiProperty({ type: [MaterialAllocationTaskDto] }) items!: MaterialAllocationTaskDto[];
 }
 
 export class MaterialAllocationDemandPageDto extends MaterialAllocationPageDto {

@@ -1,50 +1,74 @@
 <template>
   <section class="receipt-page">
-    <div class="receipt-panel receipt-query">
-      <el-form
-        inline
-        aria-label="到货筛选"
-        @submit.prevent="search"
+    <CompactFilterPanel
+      label="到货筛选"
+      layout="page"
+      :loading="loading"
+      :disabled="modalOpen"
+      @apply="search"
+      @clear="reset"
+    >
+      <el-form-item
+        label="关键词"
+        class="receipt-keyword-filter"
       >
-        <el-form-item label="到货 / 采购 / 供应商 / 物料">
-          <el-input
-            v-model="searchInput"
-            clearable
-            maxlength="100"
-            placeholder="搜索单号、供应商、物料或版本"
+        <el-input
+          v-model="filterInput.keyword"
+          clearable
+          maxlength="100"
+          placeholder="单号、供应商、物料或版本"
+        />
+      </el-form-item>
+      <el-form-item label="完整到货单号">
+        <el-input
+          v-model="filterInput.receiptNo"
+          clearable
+          maxlength="100"
+          placeholder="输入完整到货单号"
+          @clear="clearReceiptNo"
+        />
+      </el-form-item>
+      <el-form-item
+        label="采购行编号"
+        :error="sourceFilterError"
+      >
+        <el-input
+          v-model="filterInput.purchaseOrderLineId"
+          clearable
+          inputmode="numeric"
+          maxlength="20"
+          placeholder="输入来源采购行编号"
+          @input="sourceFilterError = ''"
+          @clear="clearPurchaseLine"
+        />
+        <span
+          v-if="sourceSummary"
+          class="source-summary"
+          :title="sourceSummary"
+        >
+          {{ sourceSummary }}
+        </span>
+      </el-form-item>
+      <el-form-item
+        label="状态"
+        class="receipt-status-filter"
+      >
+        <el-select v-model="filterInput.status">
+          <el-option
+            value="all"
+            label="全部"
           />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select
-            v-model="statusInput"
-            class="status-filter"
-            aria-label="到货状态"
-          >
-            <el-option
-              value="all"
-              label="全部"
-            />
-            <el-option
-              value="active"
-              label="有效"
-            />
-            <el-option
-              value="voided"
-              label="已作废"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button
-            type="primary"
-            native-type="submit"
-            :loading="loading"
-            >查询</el-button
-          >
-          <el-button @click="reset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </div>
+          <el-option
+            value="active"
+            label="有效"
+          />
+          <el-option
+            value="voided"
+            label="已作废"
+          />
+        </el-select>
+      </el-form-item>
+    </CompactFilterPanel>
 
     <div class="receipt-panel">
       <TableToolbar>
@@ -128,10 +152,18 @@
             :expanded="isExpanded"
             :revision="revision"
             :scope="scope"
-            :highlighted-purchase-line-id="purchaseLineId"
-            :highlighted-line-id="
-              receipt.id === focusedReceiptId ? focusedReceiptLineId : undefined
+            :highlighted-purchase-line-id="
+              receipt.receiptNo === focus?.receiptNo ? focus.purchaseOrderLineId : undefined
             "
+            :highlighted-line-id="
+              focus === undefined
+                ? receipt.matchedLine?.receiptLineId
+                : receipt.receiptNo === focus?.receiptNo
+                  ? focus.lineId
+                  : undefined
+            "
+            @locate="locateLine(receipt.receiptNo, $event)"
+            @clear-location="clearLineFocus"
             @detail="openDetail(receipt.id, $event)"
           />
         </template>
@@ -182,6 +214,7 @@ import {
   onActivated,
   onMounted,
   onScopeDispose,
+  reactive,
   ref,
   shallowRef,
   useTemplateRef,
@@ -193,6 +226,7 @@ import {
   getReceiptLineLocation,
   listPurchaseReceipts,
 } from '../../api/generated/procurement-receipts';
+import CompactFilterPanel from '../../components/CompactFilterPanel.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
@@ -206,6 +240,19 @@ import ReceiptWorklistLines from './receipts/ReceiptWorklistLines.vue';
 
 defineOptions({ name: 'PurchaseReceiptsPage' });
 type StatusFilter = 'all' | 'active' | 'voided';
+interface ReceiptFilters {
+  keyword: string;
+  receiptNo: string;
+  purchaseOrderLineId: string;
+  status: StatusFilter;
+}
+
+interface ReceiptFocus {
+  receiptNo: string;
+  lineId: string;
+  purchaseOrderLineId: string;
+}
+
 interface ReceiptDialogState {
   visible: boolean;
   dirty: boolean;
@@ -219,14 +266,16 @@ const auth = useAuthStore();
 const canRegister = computed(() => auth.hasPermission(receiptPermissions.confirm));
 const canVoid = computed(() => auth.hasPermission(receiptPermissions.void));
 const canHandle = computed(() => auth.hasPermission(receiptPermissions.handle));
-const searchInput = ref('');
-const statusInput = ref<StatusFilter>('all');
-const keyword = ref('');
-const exactReceiptNo = ref('');
-const purchaseLineId = ref('');
-const focusedReceiptId = ref('');
-const focusedReceiptLineId = ref('');
-const status = ref<StatusFilter>('all');
+const emptyFilters: ReceiptFilters = {
+  keyword: '',
+  receiptNo: '',
+  purchaseOrderLineId: '',
+  status: 'all',
+};
+const filterInput = reactive({ ...emptyFilters });
+const filters = shallowRef<ReceiptFilters>(emptyFilters);
+// undefined 沿用查询命中的采购行，null 表示用户已清除这处高亮。
+const focus = shallowRef<ReceiptFocus | null>();
 const page = ref(1);
 const pageSize = ref(10);
 const revision = ref(0);
@@ -235,6 +284,7 @@ const expanded = ref(new Set<string>());
 const loading = ref(false);
 const listError = ref('');
 const locationError = ref('');
+const sourceFilterError = ref('');
 const editor = useTemplateRef<ReceiptDialogState & { open(orderId?: string): boolean }>('editor');
 const detail = useTemplateRef<
   ReceiptDialogState & {
@@ -247,32 +297,49 @@ const listRead = useLatestReadRequest(() => (loading.value = false));
 const locationRead = useLatestReadRequest(() => undefined);
 let pendingList = false;
 let lastQuery = '';
+let lastListPath = '';
 let appliedLocation = '';
 let savedId = '';
 
-const location = computed(() => ({
-  receiptId: typeof route.query.receiptId === 'string' ? route.query.receiptId : '',
-  receiptLineId: typeof route.query.receiptLineId === 'string' ? route.query.receiptLineId : '',
-  purchaseOrderId:
-    typeof route.query.purchaseOrderId === 'string' ? route.query.purchaseOrderId : '',
-  purchaseOrderLineId:
-    typeof route.query.purchaseOrderLineId === 'string' ? route.query.purchaseOrderLineId : '',
-  receiptNo: typeof route.query.receiptNo === 'string' ? route.query.receiptNo : '',
-  focusLineId: typeof route.query.focusLineId === 'string' ? route.query.focusLineId : '',
+const dialogLocation = computed(() => ({
+  receiptId: queryText('receiptId'),
+  receiptLineId: queryText('receiptLineId'),
+  purchaseOrderId: queryText('purchaseOrderId'),
 }));
-const locationKey = computed(() =>
-  route.name === receiptRouteName ? JSON.stringify(location.value) : '',
+const locationKey = computed(() => {
+  const target = dialogLocation.value;
+  return route.name === receiptRouteName &&
+    (target.receiptId || target.receiptLineId || target.purchaseOrderId)
+    ? JSON.stringify(target)
+    : '';
+});
+const sourceSummary = computed(() => {
+  const source = receiptPage.value?.source;
+  if (source && filterInput.purchaseOrderLineId === filters.value.purchaseOrderLineId)
+    return `${source.purchaseNo} · ${source.materialName}`;
+  return '';
+});
+const focusedReceipt = computed(() =>
+  receiptPage.value?.items.find((item) => item.receiptNo === focus.value?.receiptNo),
 );
 const emptyText = computed(() => {
   if (listError.value) return '到货列表未加载';
   if (loading.value && !receiptPage.value) return '正在读取到货记录…';
-  if (purchaseLineId.value && !exactReceiptNo.value && receiptPage.value) {
+  const { receiptNo, purchaseOrderLineId, keyword, status } = filters.value;
+  if (purchaseOrderLineId && receiptPage.value?.source === null) return '找不到这个采购行。';
+  if (
+    purchaseOrderLineId &&
+    !receiptNo &&
+    !keyword &&
+    status === 'all' &&
+    receiptPage.value?.total === 0
+  ) {
     const source = receiptPage.value.source;
-    return source
-      ? `采购单 ${source.purchaseNo} 的${source.materialName}暂无到货记录。`
-      : '找不到这个采购行。';
+    if (source) return `采购单 ${source.purchaseNo} 的${source.materialName}暂无到货记录。`;
   }
-  return keyword.value || status.value !== 'all' ? '当前筛选下没有到货单。' : '当前页没有到货单。';
+  return receiptNo || purchaseOrderLineId || keyword || status !== 'all'
+    ? '当前筛选下没有到货单。'
+    : '当前页没有到货单。';
 });
 const closeState = computed(() => {
   if (editor.value?.busy || detail.value?.busy) return 'saving';
@@ -282,16 +349,18 @@ const unregisterClose = useTabsStore().registerCloseGuard(receiptRouteName, () =
 
 async function load(): Promise<void> {
   if (!listRead.isActive() || !scope.isCurrent()) return;
+  const { receiptNo, purchaseOrderLineId, keyword, status } = filters.value;
   const query = {
     page: page.value,
     pageSize: pageSize.value,
-    receiptNo: exactReceiptNo.value || undefined,
-    purchaseOrderLineId: !exactReceiptNo.value ? purchaseLineId.value || undefined : undefined,
-    keyword: exactReceiptNo.value ? undefined : keyword.value || undefined,
-    voided: status.value === 'all' ? undefined : status.value === 'voided',
+    receiptNo: receiptNo || undefined,
+    purchaseOrderLineId: purchaseOrderLineId || undefined,
+    keyword: keyword || undefined,
+    voided: status === 'all' ? undefined : status === 'voided',
   };
   const key = JSON.stringify(query);
-  if (key !== lastQuery) {
+  const changed = key !== lastQuery;
+  if (changed) {
     receiptPage.value = undefined;
     expanded.value.clear();
   }
@@ -307,17 +376,11 @@ async function load(): Promise<void> {
     });
     if (!current.isCurrent()) return;
     receiptPage.value = data;
-    if (focusedReceiptLineId.value || purchaseLineId.value) {
-      const target = exactReceiptNo.value
-        ? data.items.find((item) => item.receiptNo === exactReceiptNo.value)
-        : data.total === 1
-          ? data.items[0]
-          : undefined;
-      if (target) {
-        focusedReceiptId.value = target.id;
-        expanded.value.add(target.id);
-      }
+    const [onlyReceipt] = data.items;
+    if (changed && (receiptNo || purchaseOrderLineId) && data.total === 1 && onlyReceipt) {
+      expanded.value.add(onlyReceipt.id);
     }
+    revealFocus();
     revision.value++;
   } catch (cause) {
     if (current.isCurrent())
@@ -330,35 +393,89 @@ async function load(): Promise<void> {
   }
 }
 
-function clearReceiptFocus(): void {
-  purchaseLineId.value = '';
-  exactReceiptNo.value = '';
-  focusedReceiptId.value = '';
-  focusedReceiptLineId.value = '';
+function queryText(key: string): string {
+  const value = route.query[key];
+  return typeof value === 'string' ? value : '';
 }
 
-function submitSearch(): void {
-  keyword.value = searchInput.value.trim();
-  status.value = statusInput.value;
+function revealFocus(): void {
+  const target = focusedReceipt.value;
+  if (target) expanded.value.add(target.id);
+}
+
+function replaceListLocation(): void {
+  if (route.name !== receiptRouteName) return;
+  const { keyword, receiptNo, purchaseOrderLineId, status } = filters.value;
+  void router.replace({
+    hash: route.hash,
+    query: {
+      ...route.query,
+      keyword: keyword || undefined,
+      receiptNo: receiptNo || undefined,
+      sourcePurchaseOrderLineId: purchaseOrderLineId || undefined,
+      status: status === 'all' ? undefined : status,
+      focusReceiptNo: focus.value?.receiptNo === receiptNo ? undefined : focus.value?.receiptNo,
+      focusLineId: focus.value?.lineId || undefined,
+      focusPurchaseOrderLineId: focus.value?.purchaseOrderLineId || undefined,
+      clearSourceFocus: focus.value === null ? '1' : undefined,
+      purchaseOrderLineId: undefined,
+      locate: undefined,
+    },
+  });
+}
+
+function setFilters(next: ReceiptFilters): void {
+  sourceFilterError.value = '';
+  if (!next.purchaseOrderLineId && focus.value === null) focus.value = undefined;
+  filters.value = next;
   changePage(1);
 }
 
 function search(): void {
-  clearReceiptFocus();
-  if (location.value.receiptNo || location.value.purchaseOrderLineId) {
-    const { receiptNo, focusLineId, purchaseOrderLineId, locate, ...query } = route.query;
-    appliedLocation = '';
-    locationRead.invalidate();
-    locationError.value = '';
-    void router.replace({ query });
+  filterInput.keyword = filterInput.keyword.trim();
+  filterInput.receiptNo = filterInput.receiptNo.trim();
+  filterInput.purchaseOrderLineId = filterInput.purchaseOrderLineId.trim();
+  const id = filterInput.purchaseOrderLineId;
+  if (id && (!/^[1-9]\d{0,19}$/u.test(id) || (id.length === 20 && id > '18446744073709551615'))) {
+    sourceFilterError.value = '请输入有效的采购行编号。';
+    return;
   }
-  submitSearch();
+  if (
+    focus.value &&
+    filterInput.receiptNo &&
+    filterInput.receiptNo.toUpperCase() !== focus.value.receiptNo.toUpperCase()
+  ) {
+    focus.value = undefined;
+  }
+  setFilters({ ...filterInput });
+  replaceListLocation();
 }
 
 function reset(): void {
-  searchInput.value = '';
-  statusInput.value = 'all';
+  Object.assign(filterInput, emptyFilters);
   search();
+}
+
+function clearReceiptNo(): void {
+  if (!filters.value.receiptNo) return;
+  setFilters({ ...filters.value, receiptNo: '' });
+  replaceListLocation();
+}
+
+function clearPurchaseLine(): void {
+  if (!filters.value.purchaseOrderLineId) return;
+  setFilters({ ...filters.value, purchaseOrderLineId: '' });
+  replaceListLocation();
+}
+
+function locateLine(receiptNo: string, lineId: string): void {
+  focus.value = { receiptNo, lineId, purchaseOrderLineId: '' };
+  replaceListLocation();
+}
+
+function clearLineFocus(): void {
+  focus.value = filters.value.purchaseOrderLineId ? null : undefined;
+  replaceListLocation();
 }
 
 function changePage(next: number): void {
@@ -395,38 +512,81 @@ function openDetail(id: string, lineId?: string): void {
   detail.value?.open(id, lineId);
 }
 
+function applyListLocation(): void {
+  if (
+    route.name !== receiptRouteName ||
+    route.fullPath === lastListPath ||
+    !scope.isActive() ||
+    !scope.isCurrent() ||
+    modalOpen.value
+  )
+    return;
+  lastListPath = route.fullPath;
+  const receiptNo = queryText('receiptNo').trim();
+  const purchaseOrderLineId = queryText('purchaseOrderLineId');
+  const keyword = queryText('keyword').trim();
+  const routeStatus = queryText('status');
+  const status = routeStatus === 'active' || routeStatus === 'voided' ? routeStatus : 'all';
+  const sourceLineId =
+    queryText('sourcePurchaseOrderLineId') || (receiptNo ? '' : purchaseOrderLineId);
+  const lineId = queryText('focusLineId');
+  const focusedPurchaseLineId =
+    queryText('focusPurchaseOrderLineId') || (receiptNo ? purchaseOrderLineId : '');
+  const focusedReceiptNo = queryText('focusReceiptNo') || receiptNo;
+  const explicit = route.query.locate === '1';
+  if (
+    locationKey.value &&
+    !receiptNo &&
+    !keyword &&
+    !sourceLineId &&
+    !focusedReceiptNo &&
+    status === 'all'
+  ) {
+    if (!lastQuery) void load();
+    return;
+  }
+
+  if (focusedReceiptNo && (lineId || focusedPurchaseLineId)) {
+    focus.value = {
+      receiptNo: focusedReceiptNo,
+      lineId,
+      purchaseOrderLineId: focusedPurchaseLineId,
+    };
+  } else {
+    focus.value = sourceLineId && route.query.clearSourceFocus === '1' ? null : undefined;
+  }
+  const next: ReceiptFilters = { keyword, receiptNo, purchaseOrderLineId: sourceLineId, status };
+  const changed =
+    next.keyword !== filters.value.keyword ||
+    next.receiptNo !== filters.value.receiptNo ||
+    next.purchaseOrderLineId !== filters.value.purchaseOrderLineId ||
+    next.status !== filters.value.status;
+  if (changed || explicit) {
+    Object.assign(filterInput, next);
+    setFilters(next);
+  } else if (!lastQuery) {
+    void load();
+  } else {
+    revealFocus();
+  }
+  if (explicit || purchaseOrderLineId) replaceListLocation();
+}
+
 async function applyLocation(): Promise<void> {
   const key = locationKey.value;
-  const explicit = route.query.locate === '1';
-  if (!key || (key === appliedLocation && !explicit) || !scope.isActive() || !scope.isCurrent())
-    return;
+  if (!key || key === appliedLocation || !scope.isActive() || !scope.isCurrent()) return;
   if (modalOpen.value) {
-    if (detail.value?.matches(location.value.receiptId, location.value.receiptLineId))
+    if (detail.value?.matches(dialogLocation.value.receiptId, dialogLocation.value.receiptLineId))
       appliedLocation = key;
     return;
   }
-  const { receiptId, receiptLineId, purchaseOrderId, purchaseOrderLineId, receiptNo, focusLineId } =
-    location.value;
-  if (!(receiptId || receiptLineId || purchaseOrderId || purchaseOrderLineId || receiptNo)) return;
+  const { receiptId, receiptLineId, purchaseOrderId } = dialogLocation.value;
   const current = locationRead.begin(
     () => key === locationKey.value && !modalOpen.value && scope.isCurrent(),
   );
   locationError.value = '';
   try {
-    if (!receiptId && !receiptLineId && (receiptNo || purchaseOrderLineId)) {
-      clearReceiptFocus();
-      purchaseLineId.value = purchaseOrderLineId;
-      exactReceiptNo.value = searchInput.value = receiptNo;
-      focusedReceiptLineId.value = focusLineId;
-      statusInput.value = 'all';
-      expanded.value.clear();
-      appliedLocation = key;
-      submitSearch();
-      if (explicit) {
-        const { locate, ...query } = route.query;
-        void router.replace({ query });
-      }
-    } else if (receiptLineId) {
+    if (receiptLineId) {
       const { data } = await getReceiptLineLocation(receiptLineId, {
         signal: current.signal,
         skipErrorHandling: true,
@@ -446,31 +606,29 @@ async function applyLocation(): Promise<void> {
 }
 
 function locateReceiptDetail(receipt: ReceiptDetailDto): void {
-  const target = location.value;
+  const target = dialogLocation.value;
   if (!scope.isCurrent() || (!target.receiptLineId && !target.receiptId)) return;
   if (target.receiptId && target.receiptId !== receipt.id) return;
   if (target.receiptLineId && !receipt.lines.some((line) => line.id === target.receiptLineId))
     return;
-  if (focusedReceiptId.value === receipt.id && focusedReceiptLineId.value === target.receiptLineId)
+  if (filters.value.receiptNo === receipt.receiptNo && focus.value?.lineId === target.receiptLineId)
     return;
-  purchaseLineId.value = '';
-  focusedReceiptId.value = receipt.id;
-  focusedReceiptLineId.value = target.receiptLineId;
-  exactReceiptNo.value = receipt.receiptNo;
-  searchInput.value = receipt.receiptNo;
-  statusInput.value = 'all';
-  submitSearch();
+  focus.value = target.receiptLineId
+    ? { receiptNo: receipt.receiptNo, lineId: target.receiptLineId, purchaseOrderLineId: '' }
+    : undefined;
+  const next = { ...emptyFilters, receiptNo: receipt.receiptNo };
+  Object.assign(filterInput, next);
+  setFilters(next);
+  replaceListLocation();
 }
 
 function clearAppliedLocation(): void {
-  if (
-    (location.value.receiptId || location.value.receiptLineId || location.value.purchaseOrderId) &&
-    locationKey.value === appliedLocation
-  ) {
+  if (locationKey.value && locationKey.value === appliedLocation) {
     const { receiptId, receiptLineId, purchaseOrderId, ...query } = route.query;
     appliedLocation = '';
-    void router.replace({ query });
+    void router.replace({ query, hash: route.hash });
   } else {
+    applyListLocation();
     void applyLocation();
   }
 }
@@ -496,8 +654,11 @@ function warnBeforeUnload(event: BeforeUnloadEvent): void {
   event.returnValue = '';
 }
 
+watch(() => (route.name === receiptRouteName ? route.fullPath : ''), applyListLocation, {
+  flush: 'post',
+});
 watch(
-  [locationKey, () => route.query.locate],
+  locationKey,
   () => {
     locationRead.invalidate();
     locationError.value = '';
@@ -510,10 +671,11 @@ watch(closeState, (state) => {
   else window.addEventListener('beforeunload', warnBeforeUnload);
 });
 onMounted(() => {
-  if (!location.value.receiptNo && !location.value.purchaseOrderLineId) void load();
+  applyListLocation();
   void applyLocation();
 });
 onActivated(() => {
+  applyListLocation();
   if (pendingList && !loading.value) void load();
   openSaved();
   void applyLocation();
@@ -525,6 +687,12 @@ onScopeDispose(() => {
 </script>
 
 <style scoped>
+.receipt-keyword-filter {
+  --filter-field-width: 11rem;
+}
+.receipt-status-filter {
+  --filter-field-width: 7rem;
+}
 .receipt-page {
   display: grid;
   gap: 16px;
@@ -539,17 +707,16 @@ onScopeDispose(() => {
   background: var(--el-bg-color);
 }
 
-.receipt-query {
-  padding: 16px 20px 0;
-}
-.receipt-query :deep(.el-input) {
-  width: min(300px, 55vw);
-}
-.status-filter {
-  width: 105px;
-}
 .list-notice {
   width: auto;
   margin: 6px 16px 12px;
+}
+.source-summary {
+  max-inline-size: 100%;
+  overflow: hidden;
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

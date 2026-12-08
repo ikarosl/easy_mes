@@ -89,10 +89,13 @@
 | 字段 | 类型和默认值 | 用途 |
 | --- | --- | --- |
 | `id`、`demand_id`、`batch_id` | ID，必填 | 自增主键、正式任务需求行、实际库存批次 |
-| `allocated_quantity`、`released_quantity` | INT UNSIGNED，必填，释放量默认 0 | 原分配数量和累计主动释放量。已领数量按该分配对应的已确认领料行有效数量合计。 |
+| `allocated_quantity` | INT UNSIGNED，必填 | 本笔分配的原数量，也是首次确认领料的数量。实领数量以关联领料行的有效数量为准。 |
+| `status` | VARCHAR(16)，必填，默认 `allocated` | `allocated` 整笔占料，`issued` 已确认领料，`released` 已整笔释放。后两种状态均结束本笔占料。 |
 | `created_by`、`created_at` | ID、DATETIME(3)，必填，时间默认当前时间 | 谁在何时确认分配 |
-| `released_by`、`released_at` | ID、DATETIME(3)，可空，默认 NULL | 最近一次释放的办理人和时间，每次释放经过查操作日志 |
-| `version` | INT UNSIGNED，默认 1 | 多人办理释放时核对所看到的分配版本 |
+| `released_by`、`released_at` | ID、DATETIME(3)，可空，默认 NULL | 释放时写入办理人和时间，原因选填，保存在操作日志 |
+| `version` | INT UNSIGNED，默认 1 | 整笔释放或确认领料时递增 |
+
+待确认领料沿 `outbound_detail.material_allocation_id` 查对应主单，期间分配保持 `allocated`。同一时刻一笔分配最多关联一张待确认或已确认的领料单。取消单保留原明细，原分配可以重新制单。确认后在同一事务中记库存流水、更新余额和分配状态。原领料数量更正为零或实物全退后仍可追查原单，分配保持 `issued`。
 
 ## 怎样从退料追到当时领用的任务和批次？
 

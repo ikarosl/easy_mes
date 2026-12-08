@@ -17,6 +17,7 @@ export interface StockSearch {
   materialVariantId?: string;
   productId?: string;
   batchId?: string;
+  batchCode?: string;
   transactionId?: string;
   procurementReceiptLineId?: string;
   batchStatus?: string;

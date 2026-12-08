@@ -91,6 +91,7 @@ const migrationsKeepingInitialTables = new Set([
   '0022_inventory_purchase_pricing',
   '0028_identity_personnel_category',
   '0029_production_operator_reporting',
+  '0030_inventory_allocation_status',
 ]);
 
 // 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。
@@ -338,6 +339,14 @@ async function applyMigration(
     );
     if (legacyStock.length > 0) {
       throw new MigrationError('目标库已有入账的出入库明细或旧数量更正记录，请使用新的开发库执行 0026。');
+    }
+  }
+  if (migration.name === '0030_inventory_allocation_status' && state !== 'applying') {
+    const [allocations] = await connection.query<RowDataPacket[]>(
+      'SELECT 1 FROM inventory_material_allocation LIMIT 1',
+    );
+    if (allocations.length) {
+      throw new MigrationError('目标库已有旧分配记录，请使用新的开发库执行 0030。');
     }
   }
   const firstUserId =

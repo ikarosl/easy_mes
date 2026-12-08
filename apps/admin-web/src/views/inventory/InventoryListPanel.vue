@@ -13,7 +13,7 @@
         <el-input
           v-model="keyword"
           clearable
-          maxlength="100"
+          maxlength="120"
           :placeholder="placeholder"
         />
       </el-form-item>

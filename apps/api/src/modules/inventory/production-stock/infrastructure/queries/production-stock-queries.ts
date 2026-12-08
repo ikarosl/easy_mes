@@ -1,10 +1,7 @@
 import { withTransaction } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { stockMaterialDemandsQuery } from '../../../../production/public.js';
-import {
-  materialAllocationPendingQuantitySql,
-  materialAllocationsQuery,
-} from '../../../allocation/infrastructure/mysql-material-allocation-facts.js';
+import { materialAllocationsQuery } from '../../../allocation/infrastructure/mysql-material-allocation-facts.js';
 import type { InventoryPage } from '../../../application/stock-queries.js';
 import { sortedStockIds } from '../../../infrastructure/stock-write-shared.js';
 import type {
@@ -46,12 +43,10 @@ function pageOf<T>(
 }
 
 function issueSourcesSql(filter = '') {
-  const pending = materialAllocationPendingQuantitySql('a');
   return `SELECT a.id AS allocation_id, a.demand_id, demand.task_id,
            b.id AS batch_id, b.batch_code, demand.material_variant_id,
            b.item_code_snapshot AS code, m.material_name AS name, b.unit_snapshot AS unit,
-           LEAST(a.reserved_quantity - (${pending}),
-                 demand.outstanding_quantity, COALESCE(balance.current_quantity, 0)) AS available_quantity
+           a.allocated_quantity AS available_quantity
       FROM (${materialAllocationsQuery()}) a
       JOIN (${stockMaterialDemandsQuery()}) demand ON demand.demand_id = a.demand_id
       JOIN item_batch b ON b.id = a.batch_id AND b.material_variant_id = demand.material_variant_id
@@ -59,7 +54,9 @@ function issueSourcesSql(filter = '') {
       JOIN materials m ON m.id = variant.material_id AND m.status = 1
       JOIN item_categories category ON category.id = m.category_id AND category.status = 1 AND category.item_kind = 'material'
       LEFT JOIN inventory_batch_balance balance ON balance.batch_id = b.id AND balance.stock_status = 'available'
-      WHERE b.batch_status = 'available'${filter}`;
+      WHERE b.batch_status = 'available' AND a.status = 'allocated' AND a.pending_order_id IS NULL
+        AND a.allocated_quantity <= demand.outstanding_quantity
+        AND a.allocated_quantity <= COALESCE(balance.current_quantity, 0)${filter}`;
 }
 
 const originalIssueFrom = `FROM outbound_detail issue_line

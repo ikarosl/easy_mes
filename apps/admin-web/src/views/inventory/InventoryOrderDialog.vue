@@ -56,7 +56,7 @@
       </template>
       <template v-if="productionDraft && draftSource">
         <InlineHint v-if="draftSource === 'production_issue'">
-          按任务选择已分配批次，可按实领数量分次办理。确认出库后扣减库存。
+          按任务勾选整笔分配。确认出库后扣减库存。
         </InlineHint>
         <InlineHint v-else>
           请逐行选择已确认领料的来源。确认后实退数量记入原批次，补料可在任务中追加需求。
@@ -363,7 +363,7 @@ const confirmHint = computed(() => {
 const cancelHint = computed(() => {
   if (isProductionDocument.value) {
     return props.direction === 'outbound'
-      ? '本单占用的制单数量可再次用于领料。'
+      ? '本单占用的分配可重新制单或释放。'
       : '本单占用的可退数量将释放。';
   }
   return '库存余额保持原数。';

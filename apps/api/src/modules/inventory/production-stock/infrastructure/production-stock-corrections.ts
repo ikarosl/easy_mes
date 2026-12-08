@@ -4,7 +4,7 @@ import {
   lockTaskMaterialDemandsForStock,
   recordTaskMaterialIssue,
 } from '../../../production/public.js';
-import { assertUnreservedStock, readMaterialAllocationsForIssue } from '../../allocation/public.js';
+import { readMaterialDemandAllocations } from '../../allocation/public.js';
 import { invalidStockDraft, type StockLineRow } from '../../infrastructure/stock-write-shared.js';
 import { lockProductionStockBatches } from './queries/production-issue-sources.js';
 import {
@@ -95,16 +95,34 @@ export async function prepareProductionStockCorrection(
     }
 
     if (!issue) return;
+    const allocations = await readMaterialDemandAllocations(db, [source.demandId]);
+    const allocation = allocations.get(source.allocationId);
+    if (
+      !allocation ||
+      allocation.status !== 'issued' ||
+      allocation.issuedQuantity + quantityChange < 0 ||
+      allocation.issuedQuantity + quantityChange > allocation.allocatedQuantity
+    ) {
+      throw new BusinessRuleError(
+        'conflict',
+        'PRODUCTION_ISSUE_QUANTITY_EXCEEDED',
+        '更正后的领料数量须在零和原分配数量之间。',
+      );
+    }
+
     const demand = task.demands.get(source.demandId)!;
     const issuedQuantity = demand.issuedQuantity + quantityChange;
-    if (issuedQuantity < 0 || issuedQuantity > demand.requestedQuantity) {
+    const reservedQuantity = [...allocations.values()].reduce(
+      (total, row) => total + row.reservedQuantity,
+      0,
+    );
+    if (issuedQuantity < 0 || issuedQuantity + reservedQuantity > demand.requestedQuantity) {
       throw new BusinessRuleError(
         'conflict',
         'TASK_MATERIAL_ISSUE_LIMIT',
-        '更正后领料数量超过任务需求范围，请核对数量。',
+        '更正后的领料数量与现有预留合计超过任务需求，请核对数量。',
       );
     }
-    await validateIssueCorrectionAllocation(db, source, quantityChange);
 
     return async (actorId) => {
       await recordTaskMaterialIssue(source.taskId, source.demandId, quantityChange, actorId, {
@@ -112,30 +130,4 @@ export async function prepareProductionStockCorrection(
       });
     };
   };
-}
-
-async function validateIssueCorrectionAllocation(
-  db: PoolConnection,
-  source: CorrectionSource,
-  quantityChange: number,
-) {
-  const allocations = await readMaterialAllocationsForIssue(db, [source.allocationId]);
-  const allocation = allocations.get(source.allocationId);
-  if (!allocation || allocation.issuedQuantity + quantityChange < 0) issueCorrectionExceeded();
-  if (quantityChange <= 0) return;
-
-  const closed = allocation.demandStatus === 'closed';
-  const remaining = closed
-    ? allocation.allocatedQuantity - allocation.releasedQuantity - allocation.issuedQuantity
-    : allocation.reservedQuantity;
-  if (quantityChange + allocation.pendingQuantity > remaining) issueCorrectionExceeded();
-  if (closed) await assertUnreservedStock(db, source.batchId, quantityChange);
-}
-
-function issueCorrectionExceeded(): never {
-  throw new BusinessRuleError(
-    'conflict',
-    'PRODUCTION_ISSUE_QUANTITY_EXCEEDED',
-    '更正数量超过原分配剩余可记账量，请核对该笔分配及待确认领料单。',
-  );
 }

@@ -1,6 +1,6 @@
 import { inventoryMaxLines, inventoryMaxQuantity } from '@mes/contracts/inventory';
 import { withTransaction } from '@mes/database';
-import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../../common/idempotency/mysql-idempotency.js';
@@ -143,8 +143,8 @@ export function allocateMaterial(input: AllocateMaterial, context: MaterialAlloc
         }
         for (const batchId of batchIds) {
           const balance = BigInt(await readCurrentAvailableStock(db, batchId));
-          const pending = await readCurrentBatchReservedQuantity(db, batchId);
-          if (BigInt(quantities.get(batchId)!) > balance - pending) {
+          const reserved = await readCurrentBatchReservedQuantity(db, batchId);
+          if (BigInt(quantities.get(batchId)!) > balance - reserved) {
             throw new BusinessRuleError(
               'conflict',
               'INSUFFICIENT_UNRESERVED_STOCK',
@@ -156,8 +156,9 @@ export function allocateMaterial(input: AllocateMaterial, context: MaterialAlloc
         const ids: string[] = [];
         for (const { batchId, quantity } of lines) {
           await db.execute(
-            `INSERT INTO inventory_material_allocation (demand_id, batch_id, allocated_quantity, created_by)
-           VALUES (CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED))`,
+            `INSERT INTO inventory_material_allocation
+               (demand_id, batch_id, allocated_quantity, status, created_by)
+             VALUES (CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, 'allocated', CAST(? AS UNSIGNED))`,
             [demandId, batchId, quantity, context.actorId],
           );
           const id = await lastStockInsertId(db);
@@ -167,7 +168,7 @@ export function allocateMaterial(input: AllocateMaterial, context: MaterialAlloc
             action: 'inventory.material-allocation.allocate',
             targetId: id,
             before: null,
-            after: { taskId, demandId, batchId, allocatedQuantity: quantity },
+            after: { taskId, demandId, batchId, status: 'allocated', allocatedQuantity: quantity },
           });
         }
         return { ids };
@@ -193,7 +194,6 @@ export function releaseMaterialAllocation(
     },
     () =>
       withTransaction(async (db) => {
-        requireQuantity(input.quantity);
         const reason = input.reason?.trim() || null;
         await lockTaskMaterialDemandsForStock(input.taskId, [input.demandId]);
         const [[source]] = await db.execute<(RowDataPacket & { batchId: string })[]>(
@@ -210,20 +210,28 @@ export function releaseMaterialAllocation(
         await lockBatch(db, source.batchId);
         const row = (await readMaterialAllocationsForIssue(db, [allocationId])).get(allocationId)!;
         if (row.version !== input.version) versionConflict('分配记录');
-        if (input.quantity > row.reservedQuantity - row.pendingQuantity) {
+        if (row.status !== 'allocated') {
           throw new BusinessRuleError(
             'conflict',
-            'MATERIAL_ALLOCATION_RELEASE_LIMIT',
-            '释放数量超过未领且未制单的预留量，请核对待确认领料。',
+            'MATERIAL_ALLOCATION_RELEASE_UNAVAILABLE',
+            '只能释放仍有效的库存分配，请刷新后核对该笔状态。',
           );
         }
-        const releasedQuantity = row.releasedQuantity + input.quantity;
-        await db.execute(
+        if (row.pendingOrderId !== null) {
+          throw new BusinessRuleError(
+            'conflict',
+            'MATERIAL_ALLOCATION_ISSUE_PENDING',
+            `领料单 ${row.pendingOrderNo} 仍待确认，请先确认或取消。`,
+          );
+        }
+        const [updated] = await db.execute<ResultSetHeader>(
           `UPDATE inventory_material_allocation
-            SET released_quantity = ?, released_by = CAST(? AS UNSIGNED), released_at = CURRENT_TIMESTAMP(3),
-                version = version + 1 WHERE id = CAST(? AS UNSIGNED)`,
-          [releasedQuantity, context.actorId, allocationId],
+            SET status = 'released', released_by = CAST(? AS UNSIGNED), released_at = CURRENT_TIMESTAMP(3),
+                version = version + 1
+            WHERE id = CAST(? AS UNSIGNED) AND version = ? AND status = 'allocated'`,
+          [context.actorId, allocationId, row.version],
         );
+        if (updated.affectedRows !== 1) versionConflict('分配记录');
         await writeTransactionalAudit(db, {
           actorId: context.actorId,
           action: 'inventory.material-allocation.release',
@@ -231,17 +239,28 @@ export function releaseMaterialAllocation(
           before: {
             demandId: row.demandId,
             batchId: row.batchId,
-            releasedQuantity: row.releasedQuantity,
+            status: row.status,
           },
           after: {
             demandId: row.demandId,
             batchId: row.batchId,
-            releasedQuantity,
-            quantity: input.quantity,
+            status: 'released',
+            quantity: row.allocatedQuantity,
             reason,
           },
         });
         return { id: allocationId };
       }),
   );
+}
+
+/** 领料单入账时已持有任务、批次锁，并已核对同一张待确认单。 */
+export async function markMaterialAllocationsIssued(db: PoolConnection, ids: readonly string[]) {
+  const placeholders = ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+  const [updated] = await db.execute<ResultSetHeader>(
+    `UPDATE inventory_material_allocation SET status = 'issued', version = version + 1
+     WHERE status = 'allocated' AND id IN (${placeholders})`,
+    [...ids],
+  );
+  if (updated.affectedRows !== ids.length) versionConflict('分配记录');
 }

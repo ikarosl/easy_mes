@@ -61,6 +61,8 @@ corepack pnpm db:migrate
 
 `0029_production_operator_reporting` 增加[本站操作工、完工组长及异常与作业的关联](../../apps/api/src/modules/production/docs/database.md#6-怎样按卡和工序查一次报工)。升级前停止新的现场办理，仍显示“核对建卡”或“核对扫码”的工位先用原版本核对结果，再切换版本。已有记录上的新增字段为空。需要退回时，恢复执行 0029 前的备份。
 
+`0030_inventory_allocation_status` 修改[物料分配表](../../apps/api/src/modules/inventory/docs/database.md#哪条需求占用了哪批料)。目标库已有分配记录时，使用新的开发库执行迁移。需要降级时恢复升级前备份。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

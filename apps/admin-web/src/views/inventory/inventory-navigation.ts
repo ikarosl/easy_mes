@@ -96,10 +96,10 @@ export interface MaterialStockSelection {
 }
 
 export interface MaterialAllocationScope {
-  materialVariantId?: string;
-  batchId?: string;
+  variantCode?: string;
+  batchCode?: string;
   taskId?: string;
-  label?: string;
+  taskNo?: string;
 }
 
 export interface OrderLocation {
@@ -126,6 +126,13 @@ export function inventoryLocation(
     name: inventoryRouteNames[kind],
     query: { tab: tab === defaultTab ? undefined : tab, ...query },
   };
+}
+
+export function materialAllocationLocation(taskId: string, taskNo: string): RouteLocationNamedRaw {
+  return inventoryLocation('material', 'summary', {
+    allocationTaskId: taskId,
+    allocationTaskNo: taskNo,
+  });
 }
 
 export function inventoryOrderLocation(

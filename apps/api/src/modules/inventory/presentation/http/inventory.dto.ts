@@ -109,6 +109,24 @@ export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
   @IsBoolean()
   positiveAvailableToAllocateOnly?: boolean;
 }
+export class InventoryBatchCodeQueryDto {
+  @ApiPropertyOptional({
+    type: String,
+    minLength: 1,
+    maxLength: 100,
+    description: '精确匹配库存批号',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  batchCode?: string;
+}
+export class InventoryBatchOptionQueryDto extends IntersectionType(
+  InventoryBatchQueryDto,
+  InventoryBatchCodeQueryDto,
+) {}
 export class InventoryLedgerQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() batchId!: string;
   @ApiPropertyOptional(idField) @optional() @validId() transactionId?: string;

@@ -3,7 +3,7 @@
     v-model:keyword="keyword"
     :label="`${directionLabel}单`"
     :keyword-label="canView ? '关键字' : undefined"
-    placeholder="搜索单号、对象编码、名称或批号"
+    placeholder="单号、对象编码、名称或批号"
     :loading="loading"
     :error="error"
     :page="page"
@@ -263,6 +263,7 @@ const emit = defineEmits<{
   'open-batch': [id: string, transactionId?: string];
   'close-location': [];
   'changed-balance': [];
+  'changed-allocations': [];
   'created-purchase-inbound': [location: OrderLocation];
   'clear-receipt-filter': [];
 }>();
@@ -420,6 +421,8 @@ function closeDialog(): void {
 function completeAction({ mode, id, sourceType }: OrderCompletion): void {
   revision.value += 1;
   if (mode === 'confirm') emit('changed-balance');
+  if (sourceType === 'production_issue' && (mode === 'create' || mode === 'cancel'))
+    emit('changed-allocations');
   localIntent.value = undefined;
   if (mode === 'create' && sourceType === 'purchase') {
     if (props.createFromReceiptLineId) {

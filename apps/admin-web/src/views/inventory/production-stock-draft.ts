@@ -9,7 +9,6 @@ export interface ProductionStockCandidate {
   name: string;
   unit: string;
   availableQuantity: string;
-  demandId?: string;
   originalIssue?: {
     orderNo: string;
     lineNo: number;
@@ -35,7 +34,7 @@ export function newProductionStockDraft(): ProductionStockDraft {
   return { taskId: null, taskLabel: '', remark: '', lines: [] };
 }
 
-export function productionStockQuantityLimit(candidate: ProductionStockCandidate): number {
+function productionStockQuantityLimit(candidate: ProductionStockCandidate): number {
   return Math.min(inventoryMaxQuantity, Number(candidate.availableQuantity));
 }
 
@@ -45,18 +44,32 @@ export function productionStockQuantityError(line: ProductionStockDraftLine): st
     return '请填写大于零的整数。';
   }
   if (quantity > productionStockQuantityLimit(candidate)) {
-    return candidate.originalIssue ? '本次数量超过可退数量。' : '本次数量超过可领数量。';
+    return '本次数量超过可退数量。';
   }
   return '';
 }
 
-export function productionStockDraftBody(draft: ProductionStockDraft) {
+export function productionStockDraftBody(
+  draft: ProductionStockDraft,
+  sourceType: ProductionStockSourceType,
+) {
   const { taskId, lines } = draft;
   if (!taskId || !lines.length || lines.length > inventoryMaxLines) return;
+  const remark = draft.remark.trim() || undefined;
+  if (sourceType === 'production_issue') {
+    return {
+      sourceType,
+      head: { taskId, remark },
+      lines: lines.map(({ candidate }) => ({ allocationId: candidate.id })),
+    };
+  }
   if (lines.some(productionStockQuantityError)) return;
   return {
-    taskId,
-    remark: draft.remark.trim() || undefined,
-    lines: lines.map(({ candidate, quantity }) => ({ id: candidate.id, quantity: quantity! })),
+    sourceType,
+    head: { taskId, remark },
+    lines: lines.map(({ candidate, quantity }) => ({
+      originalIssueDetailId: candidate.id,
+      quantity: quantity!,
+    })),
   };
 }

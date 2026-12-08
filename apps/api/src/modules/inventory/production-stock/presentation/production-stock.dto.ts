@@ -34,11 +34,10 @@ export class ProductionStockCandidateSearchDto extends ProductionStockSearchDto 
   @ApiProperty(idField) @validId() taskId!: string;
 }
 
-class ProductionStockLineDto extends PickType(InventoryDraftLineDto, ['quantity', 'remark']) {}
-class ProductionIssueLineDto extends ProductionStockLineDto {
+class ProductionIssueLineDto extends PickType(InventoryDraftLineDto, ['remark']) {
   @ApiProperty(idField) @validId() allocationId!: string;
 }
-class ProductionReturnLineDto extends ProductionStockLineDto {
+class ProductionReturnLineDto extends PickType(InventoryDraftLineDto, ['quantity', 'remark']) {
   @ApiProperty(idField) @validId() originalIssueDetailId!: string;
 }
 

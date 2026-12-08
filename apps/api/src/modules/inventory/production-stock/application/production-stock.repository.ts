@@ -53,7 +53,6 @@ export interface ProductionReturnCandidate extends ProductionStockCandidate {
 
 export interface ProductionIssueLineInput {
   allocationId: string;
-  quantity: number;
   remark?: string | null;
 }
 

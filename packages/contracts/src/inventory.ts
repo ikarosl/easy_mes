@@ -8,6 +8,20 @@ export const materialAllocationPermissions = {
   release: 'warehouse:material-allocations:release',
 } as const;
 
+export const materialAllocationStatuses = ['allocated', 'issued', 'released'] as const;
+export type MaterialAllocationStatus = (typeof materialAllocationStatuses)[number];
+export const materialAllocationDisplayStatuses = [
+  ...materialAllocationStatuses,
+  'pending',
+] as const;
+export type MaterialAllocationDisplayStatus = (typeof materialAllocationDisplayStatuses)[number];
+export const materialAllocationStatusLabels = {
+  allocated: '已分配',
+  pending: '领料待确认',
+  issued: '已出库',
+  released: '已释放',
+} as const;
+
 export const productionIssuePermissions = {
   view: 'warehouse:production-issues:view',
   create: 'warehouse:production-issues:create',

@@ -20,7 +20,11 @@
       v-if="showAllocations"
       #actions
     >
-      <el-button @click="$emit('open-allocations')">库存分配</el-button>
+      <el-button
+        type="primary"
+        @click="$emit('open-allocations')"
+        >库存分配</el-button
+      >
     </template>
     <el-table
       v-loading="loading"
