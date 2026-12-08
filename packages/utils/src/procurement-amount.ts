@@ -1,6 +1,6 @@
 import { Decimal } from 'decimal.js';
 
-const PURCHASE_ORDER_AMOUNT_TEXT_MAX_LENGTH = 100;
+export const PURCHASE_ORDER_AMOUNT_TEXT_MAX_LENGTH = 100;
 export const PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT = '13';
 const PURCHASE_ORDER_MAX_QUANTITY = 99_999_999;
 const PURCHASE_ORDER_TAX_RATE_MAX_DECIMAL_PLACES = 4;
@@ -64,6 +64,28 @@ function taxedUnitAmount(
   return taxExclusiveAmount === null
     ? null
     : new MoneyDecimal(taxExclusiveAmount).times(taxRatePercent.div('100').plus('1'));
+}
+
+export function normalizeManualBatchUnitPrice(input: string | null): string | null {
+  return decimalText(input, '手动单价');
+}
+
+export function calculatePurchaseStockAmounts(
+  inboundQuantity: string,
+  billableQuantity: string | null,
+  quote: Pick<PurchaseLineAmountResult, 'taxExclusiveAmount' | 'taxRatePercent'>,
+): {
+  taxInclusiveUnitPrice: string | null;
+  accruedPurchaseAmount: string | null;
+  purchaseUnitPrice: string | null;
+} {
+  const quoted = taxedUnitAmount(quote.taxExclusiveAmount, new MoneyDecimal(quote.taxRatePercent));
+  const accrued = billableQuantity === null ? null : quoted?.times(billableQuantity);
+  return {
+    taxInclusiveUnitPrice: quoted?.toFixed() ?? null,
+    accruedPurchaseAmount: accrued ? roundedMoneyText(accrued) : null,
+    purchaseUnitPrice: accrued?.div(inboundQuantity).toFixed() ?? null,
+  };
 }
 
 /** 到货累计按已校验的报价和计价数量计算。计价数量可为零或超过单行计划数量上限。 */

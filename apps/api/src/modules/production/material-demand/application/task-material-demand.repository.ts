@@ -1,0 +1,65 @@
+import type {
+  TaskCommandContext,
+  TaskPage,
+  TaskPagination,
+} from '../../tasks/application/production-task.repository.js';
+import type { TaskRecord } from '../../tasks/domain/production-task.js';
+import type {
+  AddTaskMaterials,
+  CloseTaskMaterial,
+  ConfirmTaskMaterials,
+  RetainedWorkOrderMaterial,
+  TaskMaterialCloseResult,
+  TaskMaterialDemandLine,
+  TaskMaterialRequestResult,
+} from '../domain/task-material-demand.js';
+
+export type TaskMaterialTask = Pick<
+  TaskRecord,
+  'id' | 'status' | 'productId' | 'workOrderId' | 'plannedQuantity' | 'version'
+>;
+
+export type StoredTaskMaterialDemand = Omit<
+  TaskMaterialDemandLine,
+  'materialId' | 'materialCode' | 'materialName'
+>;
+
+export type CreateTaskMaterialRequest =
+  | ({ kind: 'initial' } & ConfirmTaskMaterials)
+  | ({ kind: 'manual_addition' } & AddTaskMaterials);
+
+export interface PreparedTaskMaterialLine {
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  quantityPerUnit: number | null;
+  requestedQuantity: number;
+}
+
+export abstract class TaskMaterialDemandRepository {
+  abstract read<T>(
+    taskId: string,
+    project: (task: TaskMaterialTask, initialConfirmed: boolean) => Promise<T>,
+  ): Promise<T>;
+  abstract checkTask(taskId: string): Promise<void>;
+  abstract list(taskId: string, page: TaskPagination): Promise<TaskPage<StoredTaskMaterialDemand>>;
+  abstract listRetainedForWorkOrder(
+    workOrderId: string,
+    page: TaskPagination,
+  ): Promise<TaskPage<RetainedWorkOrderMaterial>>;
+  abstract create(
+    taskId: string,
+    input: CreateTaskMaterialRequest,
+    context: TaskCommandContext,
+    prepare: (
+      task: TaskMaterialTask,
+      initialConfirmed: boolean,
+    ) => Promise<PreparedTaskMaterialLine[]>,
+  ): Promise<TaskMaterialRequestResult>;
+  abstract close(
+    taskId: string,
+    demandId: string,
+    input: CloseTaskMaterial,
+    context: TaskCommandContext,
+  ): Promise<TaskMaterialCloseResult>;
+}

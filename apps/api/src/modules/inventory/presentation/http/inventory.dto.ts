@@ -1,0 +1,265 @@
+import {
+  inventoryBatchStatuses,
+  inventoryDirections,
+  inventoryItemKinds,
+  inventoryMaxLines,
+  inventoryMaxQuantity,
+  inventoryOrderStatuses,
+  inventorySourceTypes,
+  inventoryTargetModes,
+  type InventorySourceType,
+  type InventoryTargetMode,
+} from '@mes/contracts/inventory';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateBy,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { isDatabaseId, databaseIdPattern } from '../../../../common/persistence/database-id.js';
+import type { InventoryDirection, InventoryKind } from '../../application/stock-queries.js';
+
+const idField = { type: String, pattern: databaseIdPattern.source };
+const validId = () => ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } });
+const optional = () => ValidateIf((_object: unknown, value: unknown) => value !== undefined);
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const queryNumber = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && /^[0-9]+$/.test(value) ? Number(value) : value;
+
+export class InventoryPageQueryDto {
+  @ApiPropertyOptional({ type: Number, minimum: 1, default: 1 })
+  @IsOptional()
+  @Transform(queryNumber)
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  page?: number;
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 100, default: 10 })
+  @IsOptional()
+  @Transform(queryNumber)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
+}
+class SearchDto extends InventoryPageQueryDto {
+  @ApiPropertyOptional({ maxLength: 200 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  keyword?: string;
+}
+export class InventoryKindDto {
+  @ApiProperty({ enum: inventoryItemKinds }) @IsIn(inventoryItemKinds) kind!: InventoryKind;
+}
+export class InventoryOptionQueryDto extends IntersectionType(SearchDto, InventoryKindDto) {}
+export class InventoryBalanceQueryDto extends SearchDto {
+  @ApiPropertyOptional(idField) @optional() @validId() materialVariantId?: string;
+}
+export class InventoryMaterialVariantParamDto {
+  @ApiProperty(idField) @validId() materialVariantId!: string;
+}
+export class InventoryMaterialDemandQueryDto extends InventoryPageQueryDto {
+  @ApiPropertyOptional({
+    ...idField,
+    description: '选定工单时列该工单下的任务。省略时列工单汇总和独立任务。',
+  })
+  @optional()
+  @validId()
+  workOrderId?: string;
+}
+export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
+  @ApiPropertyOptional(idField) @optional() @validId() materialVariantId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() productId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
+  @ApiPropertyOptional({ enum: inventoryBatchStatuses })
+  @optional()
+  @IsIn(inventoryBatchStatuses)
+  batchStatus?: string;
+  @ApiPropertyOptional({ type: Boolean, description: '仅列出可用库存大于零的批次' })
+  @optional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return value;
+  })
+  @IsBoolean()
+  positiveAvailableOnly?: boolean;
+  @ApiPropertyOptional({ type: Boolean, description: '仅列出仍有库存可分配的批次' })
+  @optional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return value;
+  })
+  @IsBoolean()
+  positiveAvailableToAllocateOnly?: boolean;
+}
+export class InventoryLedgerQueryDto extends InventoryPageQueryDto {
+  @ApiProperty(idField) @validId() batchId!: string;
+  @ApiPropertyOptional(idField) @optional() @validId() transactionId?: string;
+}
+export class InventoryOrderSourceQueryDto {
+  @ApiPropertyOptional({ enum: inventorySourceTypes })
+  @optional()
+  @IsIn(inventorySourceTypes)
+  sourceType?: InventorySourceType;
+}
+export class InventoryOrderQueryDto extends IntersectionType(
+  InventoryOptionQueryDto,
+  InventoryOrderSourceQueryDto,
+) {
+  @ApiPropertyOptional({ enum: inventoryOrderStatuses })
+  @optional()
+  @IsIn(inventoryOrderStatuses)
+  status?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() procurementReceiptLineId?: string;
+}
+export class PurchaseInboundSourceQueryDto extends SearchDto {
+  @ApiPropertyOptional(idField) @optional() @validId() receiptId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() receiptLineId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() purchaseOrderLineId?: string;
+}
+export class InventoryDirectionDto {
+  @ApiProperty({ enum: inventoryDirections })
+  @IsIn(inventoryDirections)
+  direction!: InventoryDirection;
+}
+export class InventoryOrderIdDto {
+  @ApiProperty(idField) @validId() id!: string;
+}
+export class InventoryOrderParamDto extends IntersectionType(
+  InventoryDirectionDto,
+  InventoryOrderIdDto,
+) {}
+export class InventoryDraftLineDto {
+  @ApiPropertyOptional(idField) @optional() @validId() id?: string;
+  @ApiPropertyOptional({ ...idField, nullable: true }) @IsOptional() @validId() materialVariantId?:
+    | string
+    | null;
+  @ApiPropertyOptional({ ...idField, nullable: true }) @IsOptional() @validId() productId?:
+    | string
+    | null;
+  @ApiProperty({ type: Number, minimum: 1, maximum: inventoryMaxQuantity })
+  @IsInt()
+  @Min(1)
+  @Max(inventoryMaxQuantity)
+  quantity!: number;
+  @ApiPropertyOptional({ ...idField, nullable: true }) @IsOptional() @validId() batchId?:
+    | string
+    | null;
+  @ApiPropertyOptional({ enum: inventoryTargetModes })
+  @optional()
+  @IsIn(inventoryTargetModes)
+  targetMode?: InventoryTargetMode;
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 100 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  newBatchKey?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 2000 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  remark?: string | null;
+}
+class InventoryDraftDto {
+  @ApiProperty({ minLength: 1, maxLength: 2000 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  reason!: string;
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 2000 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  remark?: string | null;
+  @ApiProperty({ type: [InventoryDraftLineDto], minItems: 1, maxItems: inventoryMaxLines })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(inventoryMaxLines)
+  @ValidateNested({ each: true })
+  @Type(() => InventoryDraftLineDto)
+  lines!: InventoryDraftLineDto[];
+}
+export class InventoryVersionDto {
+  @ApiProperty({ type: Number, minimum: 1, maximum: 4294967295 })
+  @IsInt()
+  @Min(1)
+  @Max(4294967295)
+  version!: number;
+}
+export class CreateInventoryOrderDto extends IntersectionType(
+  InventoryKindDto,
+  InventoryDraftDto,
+) {}
+export class UpdateInventoryOrderDto extends IntersectionType(
+  InventoryVersionDto,
+  InventoryDraftDto,
+) {}
+class PurchaseInboundLineDto extends PickType(InventoryDraftLineDto, ['id', 'quantity', 'remark']) {
+  @ApiProperty(idField) @validId() procurementReceiptLineId!: string;
+}
+export class PurchaseInboundDraftDto extends PickType(InventoryDraftDto, ['remark']) {
+  @ApiProperty({ type: [PurchaseInboundLineDto], minItems: 1, maxItems: inventoryMaxLines })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(inventoryMaxLines)
+  @ValidateNested({ each: true })
+  @Type(() => PurchaseInboundLineDto)
+  lines!: PurchaseInboundLineDto[];
+}
+export class PurchaseInboundUpdateDto extends IntersectionType(
+  InventoryVersionDto,
+  PurchaseInboundDraftDto,
+) {}
+export class CancelInventoryOrderDto extends InventoryVersionDto {
+  @ApiProperty({ minLength: 1, maxLength: 2000 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  reason!: string;
+}
+
+export class InventoryOrderLineParamDto extends InventoryOrderParamDto {
+  @ApiProperty(idField) @validId() lineId!: string;
+}
+
+export class CorrectInventoryLineDto extends CancelInventoryOrderDto {
+  @ApiProperty({ type: Number, minimum: 0, maximum: inventoryMaxQuantity })
+  @IsInt()
+  @Min(0)
+  @Max(inventoryMaxQuantity)
+  expectedEffectiveQuantity!: number;
+
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    maximum: inventoryMaxQuantity,
+    description: '更正后的有效数量',
+  })
+  @IsInt()
+  @Min(0)
+  @Max(inventoryMaxQuantity)
+  quantity!: number;
+}

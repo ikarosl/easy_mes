@@ -5,6 +5,8 @@ import type {
   WorkOrderType,
 } from '@mes/contracts/production';
 import type {
+  DemandDisposition,
+  TaskMaterialStatus,
   TaskDraft,
   TaskPlan,
   TaskProductSnapshot,
@@ -49,6 +51,7 @@ export type TaskWorkOrderOption = Omit<TaskWorkOrder, 'status' | 'productId'> &
   };
 
 export interface TaskWithOrder extends TaskRecord {
+  materialStatus: TaskMaterialStatus;
   workOrderNo: string | null;
   workOrderStatus: WorkOrderStatus | null;
 }
@@ -60,7 +63,6 @@ export interface TaskItem extends TaskWithOrder {
   startedByName: string | null;
   completedByName: string | null;
   cancelledByName: string | null;
-  materialStatus: 'unconfigured';
 }
 
 export interface TaskDetail extends TaskItem {
@@ -82,9 +84,19 @@ export interface TaskCommandContext {
 }
 
 export type TaskChange =
-  | { type: 'update'; plan: TaskPlan; product: TaskProductSnapshot; workOrderId: string | null }
+  | {
+      type: 'update';
+      plan: TaskPlan;
+      product: TaskProductSnapshot;
+      workOrderId: string | null;
+      materialDispositions?: DemandDisposition[];
+    }
   | { type: 'assign-work-order'; workOrderId: string | null }
-  | { type: 'correct-product'; product: TaskProductSnapshot }
+  | {
+      type: 'correct-product';
+      product: TaskProductSnapshot;
+      materialDispositions?: DemandDisposition[];
+    }
   | { type: 'release'; routeCode: string | null; steps: TaskStepDraft[] }
   | (Extract<TaskAction, { type: 'reopen' }> & { status: 'pending' | 'doing' })
   | Exclude<TaskAction, { type: 'release' | 'reopen' }>;

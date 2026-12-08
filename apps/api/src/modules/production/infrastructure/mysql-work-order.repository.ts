@@ -186,7 +186,7 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
   ): Promise<WorkOrderDetail> {
     return withTransaction(async (connection) => {
       const before = await readWorkOrder(connection, id, true);
-      if (before.version !== version) throw versionConflict();
+      if (before.version !== version) throw workOrderVersionConflict();
 
       // 任务写入先取得所属工单的锁。取得工单锁后再建立一致性读视图，不锁任务行。
       const tasks = await readWorkOrderTasks(connection, id);
@@ -197,7 +197,7 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
          WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
         [...values, id, version],
       );
-      if (result.affectedRows !== 1) throw versionConflict();
+      if (result.affectedRows !== 1) throw workOrderVersionConflict();
 
       const after = await readWorkOrder(connection, id);
       await writeTransactionalAudit(connection, {
@@ -285,7 +285,7 @@ function productValues({
   return [productId, productCode, productName, unit];
 }
 
-async function readWorkOrder(
+export async function readWorkOrder(
   executor: Pick<PoolConnection, 'execute'>,
   id: string,
   lock = false,
@@ -319,7 +319,7 @@ async function readWorkOrderTasks(
   }));
 }
 
-function versionConflict(): BusinessRuleError {
+export function workOrderVersionConflict(): BusinessRuleError {
   return new BusinessRuleError(
     'conflict',
     workOrderErrorCodes.concurrentModification,

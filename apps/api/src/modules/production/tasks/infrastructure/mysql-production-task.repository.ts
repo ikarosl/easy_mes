@@ -6,7 +6,9 @@ import { writeTransactionalAudit } from '../../../../common/audit/transactional-
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../../common/idempotency/mysql-idempotency.js';
 import { allocateBusinessNumber } from '../../../../common/numbering/mysql-business-number.js';
+import { assertNoProductionIssueForWorkOrder } from '../../../inventory/allocation/public.js';
 import { displayWorkOrderStatus } from '../../domain/work-order.js';
+import { closeTaskMaterials } from '../../material-demand/infrastructure/task-material-changes.js';
 import {
   ProductionTaskRepository,
   type TaskChange,
@@ -118,6 +120,27 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       if (before.version !== version) throw versionConflict();
       const orders = await lockTaskWorkOrders(db, [before.workOrderId, targetOrderId]);
       const change = await prepare(before, orders);
+      if (
+        (change.type === 'assign-work-order' || change.type === 'update') &&
+        change.workOrderId !== before.workOrderId
+      ) {
+        await assertNoProductionIssueForWorkOrder(db, id, before.workOrderId);
+      }
+      if (
+        (change.type === 'correct-product' || change.type === 'update') &&
+        change.product.productId !== before.productId
+      ) {
+        await closeTaskMaterials(
+          db,
+          before,
+          actorId,
+          '更正成品',
+          change.materialDispositions ?? [],
+        );
+      }
+      if (change.type === 'finish' || change.type === 'cancel') {
+        await closeTaskMaterials(db, before, actorId, change.reason, change.reviewedDemands ?? []);
+      }
       const { assignments, values } = changeSql(change, actorId);
       const [result] = await db.execute<ResultSetHeader>(
         `UPDATE production_task SET ${assignments}, version = version + 1
@@ -244,11 +267,12 @@ function productValues(product: TaskProductSnapshot): SqlValue[] {
 }
 
 function taskAudit({
+  materialStatus: _materialStatus,
   steps: _steps,
   workOrderAllocation: _allocation,
   workOrderType: _orderType,
   ...task
-}: TaskStoredDetail): TaskWithOrder {
+}: TaskStoredDetail): Omit<TaskWithOrder, 'materialStatus'> {
   return task;
 }
 

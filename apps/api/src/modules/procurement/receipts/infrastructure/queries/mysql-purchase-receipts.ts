@@ -2,6 +2,8 @@ import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type {
+  PurchaseInboundReceiptQuery,
+  PurchaseInboundReceiptSource,
   PurchaseReceiptPage,
   ReceiptDetail,
   ReceiptHandling,
@@ -52,6 +54,85 @@ const receiptLineJoin = `FROM procurement_receipt_line l
 const receiptLineColumns = `CAST(l.id AS CHAR) AS id, CAST(l.receipt_id AS CHAR) AS receiptId,
     CAST(l.purchase_order_line_id AS CHAR) AS purchaseOrderLineId, l.line_no AS lineNo,
     ${materialColumns}, l.received_quantity AS receivedQuantity, l.version`;
+
+type PurchaseInboundReceiptRow = RowDataPacket &
+  Omit<PurchaseInboundReceiptSource, 'isVoided'> & { isVoided: number };
+const inboundReceiptColumns = `CAST(r.id AS CHAR) AS receiptId, r.receipt_no AS receiptNo,
+    CAST(l.id AS CHAR) AS receiptLineId, CAST(o.id AS CHAR) AS purchaseOrderId,
+    CAST(p.id AS CHAR) AS purchaseOrderLineId, o.purchase_no AS purchaseNo,
+    s.supplier_name AS supplierName, r.received_at AS receivedAt, r.is_voided AS isVoided,
+    CAST(p.material_variant_id AS CHAR) AS materialVariantId, p.variant_code_snapshot AS code,
+    ${materialName} AS name, p.unit_snapshot AS unit, l.received_quantity AS receivedQuantity`;
+const inboundReceiptJoin = `${receiptOrderJoin}
+    JOIN procurement_receipt_line l ON l.receipt_id = r.id
+    JOIN procurement_order_line p ON p.id = l.purchase_order_line_id AND p.purchase_order_id = o.id
+    ${materialJoin}`;
+
+export function listPurchaseInboundReceiptSources(
+  query: PurchaseInboundReceiptQuery,
+): Promise<ReceiptPage<PurchaseInboundReceiptSource>> {
+  const params: string[] = [];
+  let where = ' WHERE r.is_voided = 0';
+  for (const [column, value] of [
+    ['r.id', query.receiptId],
+    ['l.id', query.receiptLineId],
+    ['p.id', query.purchaseOrderLineId],
+  ] as const) {
+    if (!value) continue;
+    where += ` AND ${column} = CAST(? AS UNSIGNED)`;
+    params.push(value);
+  }
+  if (query.keyword) {
+    const keyword = likePattern(query.keyword);
+    const columns = [
+      'r.receipt_no',
+      'o.purchase_no',
+      's.supplier_name',
+      materialName,
+      'p.material_code_snapshot',
+      'p.variant_code_snapshot',
+    ];
+    where += ` AND (${columns.map((column) => `${column} LIKE ? ESCAPE '!'`).join(' OR ')})`;
+    params.push(...columns.map(() => keyword));
+  }
+  return withTransaction(async (db) => {
+    const page = await readPage<PurchaseInboundReceiptRow>(
+      db,
+      inboundReceiptColumns,
+      inboundReceiptJoin + where,
+      'r.received_at DESC, l.id DESC',
+      params,
+      query,
+    );
+    return { ...page, items: page.items.map(mapPurchaseInboundReceiptSource) };
+  });
+}
+
+export function readPurchaseInboundReceiptSources(
+  receiptLineIds: readonly string[],
+): Promise<Map<string, PurchaseInboundReceiptSource>> {
+  if (!receiptLineIds.length) return Promise.resolve(new Map());
+  return withActiveConnection(getPool(), async (db) => {
+    const ids = [...new Set(receiptLineIds)];
+    const placeholders = ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+    const [rows] = await db.execute<PurchaseInboundReceiptRow[]>(
+      `SELECT ${inboundReceiptColumns} ${inboundReceiptJoin}
+       WHERE l.id IN (${placeholders})`,
+      ids,
+    );
+    return new Map(rows.map((row) => [row.receiptLineId, mapPurchaseInboundReceiptSource(row)]));
+  });
+}
+
+function mapPurchaseInboundReceiptSource(
+  row: PurchaseInboundReceiptRow,
+): PurchaseInboundReceiptSource {
+  return {
+    ...row,
+    receivedAt: beijingWallDateTimeToISOString(row.receivedAt),
+    isVoided: Number(row.isVoided) === 1,
+  };
+}
 
 export function listPurchaseReceipts(query: ReceiptQuery): Promise<PurchaseReceiptPage> {
   const conditions: string[] = [];

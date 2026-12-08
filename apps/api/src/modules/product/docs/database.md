@@ -25,6 +25,8 @@
 
 ## `products` 怎样记录成品？
 
+[库存查询](../../inventory/infrastructure/queries/stock-queries.ts)按成品 ID 读取当前名称、编码和单位。新建批次的候选可读 products.status、products.category_id 和 item_categories 的 id、item_kind、status，以核对成品及其直属分类。产品模块负责在单据事务中核对使用资格。
+
 每行是一条成品资料。同名成品各用自己的 ID、编码和分类。业务在创建引用时通过产品模块校验资格。工单如何保存引用及历史产品信息见[生产数据库](../../production/docs/database.md)。
 
 | 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
@@ -48,3 +50,18 @@
 唯一索引 `uk_products_item_code` 按 `utf8mb4_0900_ai_ci` 比较成品编码。`idx_products_category` 用于按分类筛选成品。成品新增和编辑时，应用锁定并校验直属分类。工单选择成品时，产品模块在工单事务内加共享锁，并核对成品及其直属分类的资格。分类与办理人使用 ID 关联，由应用核对。
 
 规格书 ID 保存在成品行上，每个 ID 由[附件模块](../../attachment/README.md)检查绑定资格。成品记录、对应的 `product/specification` 保留引用和新增或编辑审计在同一事务内保存。启停成品时保留当前规格书关联。关联规则见[怎样关联规格书](../README.md#成品怎样关联规格书)。
+
+## 成品 BOM 怎样保存基础物料和单耗？
+
+产品模块维护每个成品的 BOM。`product_bom_line` 的一行表示该成品采用的一种基础物料。
+
+| 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | 否 | 自增 | 主键 |
+| `product_id` | `BIGINT UNSIGNED` | 否 | 保存时提供 | 所属 `products.id` |
+| `material_id` | `BIGINT UNSIGNED` | 否 | 保存时提供 | 基础物料的 `materials.id`，单位取建档后固定的基本单位 |
+| `quantity_per_unit` | `INT UNSIGNED` | 否 | 保存时提供 | 每生产一件成品所需的物料数量 |
+
+`uk_product_bom_material` 由成品和基础物料组成，支持按成品读取整份清单并保证同一基础物料只占一行。成品和物料使用 ID 关联，由应用在保存事务中锁定并核对。保存时校验 `products.version`，递增该版本并一起保存明细和操作日志。同一账号使用原 `Idempotency-Key`、成品 ID 和完整请求体重试，12 小时内可重获首次保存结果。
+
+工单保存自己采用的单耗与默认版本，见[生产表设计](../../production/docs/database.md#工单怎样保存默认的物料版本)。

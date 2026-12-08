@@ -101,158 +101,172 @@
           </el-tooltip>
         </template>
       </TableToolbar>
-      <el-table
-        v-loading="loading"
-        :data="result?.items ?? []"
-        :empty-text="failed ? '任务列表未加载' : '暂无生产任务'"
-        row-key="id"
-        class="tasks-table"
+      <TableStickyScrollbar
+        :table="taskTable"
+        aria-label="生产任务列表横向滚动"
       >
-        <el-table-column
-          label="任务 / 工单"
-          min-width="175"
+        <el-table
+          ref="taskTable"
+          v-loading="loading"
+          :data="result?.items ?? []"
+          :empty-text="failed ? '任务列表未加载' : '暂无生产任务'"
+          row-key="id"
+          class="tasks-table"
         >
-          <template #default="{ row }">
-            <strong class="task-no">{{ row.taskNo }}</strong>
-            <div class="sub-text">{{ row.workOrderNo || '未关联工单' }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="产品"
-          min-width="186"
-        >
-          <template #default="{ row }">
-            <strong class="product-name">{{ row.productName }}</strong>
-            <div class="product-meta">
-              <span class="sub-text">{{ row.productCode }}</span>
-              <el-tag
-                :type="typeOfTask(row.taskType).type"
-                size="small"
-                >{{ typeOfTask(row.taskType).label }}</el-tag
-              >
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="计划数量"
-          min-width="120"
-          align="right"
-        >
-          <template #default="{ row }">{{
-            formatQuantity(row.plannedQuantity, row.unit)
-          }}</template>
-        </el-table-column>
-        <el-table-column
-          label="终检产出"
-          min-width="110"
-          align="right"
-        >
-          <template #default><span class="sub-text">—</span></template>
-        </el-table-column>
-        <el-table-column
-          label="已入库 / 待入库"
-          min-width="145"
-          align="right"
-        >
-          <template #default><span class="sub-text">— / —</span></template>
-        </el-table-column>
-        <el-table-column
-          label="状态"
-          min-width="132"
-        >
-          <template #default="{ row }">
-            <el-tag :type="taskStatusMeta(row.status).type">{{
-              taskStatusMeta(row.status).label
-            }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="用料情况"
-          min-width="126"
-        >
-          <template #default="{ row }">{{ taskMaterialLabel(row.materialStatus) }}</template>
-        </el-table-column>
-        <el-table-column
-          label="计划交期"
-          width="115"
-        >
-          <template #default="{ row }">{{ row.planEndDate || '未设置' }}</template>
-        </el-table-column>
-        <el-table-column
-          label="负责人"
-          min-width="120"
-        >
-          <template #default="{ row }">{{ taskOwnerName(row) }}</template>
-        </el-table-column>
-        <el-table-column
-          label="操作"
-          :width="canUpdate || canTransition ? 282 : 156"
-          fixed="right"
-        >
-          <template #default="{ row }">
-            <div class="task-actions">
+          <el-table-column
+            label="任务 / 工单"
+            min-width="175"
+          >
+            <template #default="{ row }">
+              <strong class="task-no">{{ row.taskNo }}</strong>
+              <div class="sub-text">{{ row.workOrderNo || '未关联工单' }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="产品"
+            min-width="186"
+          >
+            <template #default="{ row }">
+              <strong class="product-name">{{ row.productName }}</strong>
+              <div class="product-meta">
+                <span class="sub-text">{{ row.productCode }}</span>
+                <el-tag
+                  :type="typeOfTask(row.taskType).type"
+                  size="small"
+                  >{{ typeOfTask(row.taskType).label }}</el-tag
+                >
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="计划数量"
+            min-width="120"
+            align="right"
+          >
+            <template #default="{ row }">{{
+              formatQuantity(row.plannedQuantity, row.unit)
+            }}</template>
+          </el-table-column>
+          <el-table-column
+            label="终检产出"
+            min-width="110"
+            align="right"
+          >
+            <template #default><span class="sub-text">—</span></template>
+          </el-table-column>
+          <el-table-column
+            label="已入库 / 待入库"
+            min-width="145"
+            align="right"
+          >
+            <template #default><span class="sub-text">— / —</span></template>
+          </el-table-column>
+          <el-table-column
+            label="状态"
+            min-width="132"
+          >
+            <template #default="{ row }">
+              <el-tag :type="taskStatusMeta(row.status).type">{{
+                taskStatusMeta(row.status).label
+              }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="用料情况"
+            min-width="126"
+          >
+            <template #default="{ row }">
               <el-button
                 link
                 type="primary"
-                @click="openDetail(row.id)"
-                >详情</el-button
+                :aria-label="`查看 ${row.taskNo} 用料需求`"
+                @click="openMaterials(row)"
+                >{{ taskMaterialLabel(row.materialStatus) }}</el-button
               >
-              <el-button
-                v-if="row.status !== 'draft'"
-                link
-                type="primary"
-                @click="openOutput(row)"
-                >产出与入库</el-button
-              >
-              <el-button
-                v-if="canTransition && mainAction(row)"
-                link
-                type="primary"
-                :loading="actionLoadingId === row.id"
-                :disabled="Boolean(mutation)"
-                @click="openPrimaryAction(row)"
-                >{{ mainAction(row)?.label }}</el-button
-              >
-              <el-dropdown
-                v-if="hasMoreActions(row)"
-                trigger="click"
-                :disabled="Boolean(mutation)"
-              >
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="计划交期"
+            width="115"
+          >
+            <template #default="{ row }">{{ row.planEndDate || '未设置' }}</template>
+          </el-table-column>
+          <el-table-column
+            label="负责人"
+            min-width="120"
+          >
+            <template #default="{ row }">{{ taskOwnerName(row) }}</template>
+          </el-table-column>
+          <el-table-column
+            label="操作"
+            :width="canUpdate || canTransition ? 282 : 156"
+            fixed="right"
+          >
+            <template #default="{ row }">
+              <div class="task-actions">
                 <el-button
                   link
                   type="primary"
+                  @click="openDetail(row.id)"
+                  >详情</el-button
+                >
+                <el-button
+                  v-if="row.status !== 'draft'"
+                  link
+                  type="primary"
+                  @click="openOutput(row)"
+                  >产出与入库</el-button
+                >
+                <el-button
+                  v-if="canTransition && mainAction(row)"
+                  link
+                  type="primary"
+                  :loading="actionLoadingId === row.id"
                   :disabled="Boolean(mutation)"
-                  >更多<el-icon><ArrowDown /></el-icon
-                ></el-button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item
-                      v-if="canUpdate && canOpenTaskEditor(row)"
-                      @click="openEditor(row)"
-                      >编辑</el-dropdown-item
-                    >
-                    <el-dropdown-item
-                      v-if="canTransition && row.status === 'pending'"
-                      @click="openCommand(row, 'finish')"
-                      >{{ taskFinishModeLabels.early }}任务</el-dropdown-item
-                    >
-                    <el-dropdown-item
-                      v-if="canTransition && canReopen(row)"
-                      @click="openCommand(row, 'reopen')"
-                      >重新打开任务</el-dropdown-item
-                    >
-                    <el-dropdown-item
-                      v-if="canTransition && canCancel(row)"
-                      @click="openCommand(row, 'cancel')"
-                      >取消任务</el-dropdown-item
-                    >
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+                  @click="openPrimaryAction(row)"
+                  >{{ mainAction(row)?.label }}</el-button
+                >
+                <el-dropdown
+                  v-if="hasMoreActions(row)"
+                  trigger="click"
+                  :disabled="Boolean(mutation)"
+                >
+                  <el-button
+                    link
+                    type="primary"
+                    :disabled="Boolean(mutation)"
+                    >更多<el-icon><ArrowDown /></el-icon
+                  ></el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item
+                        v-if="canUpdate && canOpenTaskEditor(row)"
+                        @click="openEditor(row)"
+                        >编辑</el-dropdown-item
+                      >
+                      <el-dropdown-item
+                        v-if="canTransition && row.status === 'pending'"
+                        @click="openCommand(row, 'finish')"
+                        >{{ taskFinishModeLabels.early }}任务</el-dropdown-item
+                      >
+                      <el-dropdown-item
+                        v-if="canTransition && canReopen(row)"
+                        @click="openCommand(row, 'reopen')"
+                        >重新打开任务</el-dropdown-item
+                      >
+                      <el-dropdown-item
+                        v-if="canTransition && canCancel(row)"
+                        @click="openCommand(row, 'cancel')"
+                        >取消任务</el-dropdown-item
+                      >
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </TableStickyScrollbar>
       <PaginationFooter
         :total="result?.total ?? 0"
         :current-page="currentPage"
@@ -265,7 +279,7 @@
 
     <TaskDetailDialog
       v-if="detailId"
-      :visible="pageActive && !mutation && !outputTask"
+      :visible="pageActive && !mutation && !outputTask && !materialTask"
       :task="selectedTask"
       :history="detailHistory"
       :loading="detailLoading"
@@ -279,6 +293,7 @@
       @edit="openEditor"
       @command="openCommand"
       @outputs="openOutput"
+      @materials="openMaterials"
       @open-work-order="openWorkOrder"
       @open-tracking="openTracking"
     />
@@ -309,6 +324,17 @@
       :scope="scope"
       @close="outputTask = undefined"
     />
+    <TaskMaterialDemandsDialog
+      v-if="materialTask"
+      :key="materialTask.id"
+      ref="materialsDialog"
+      :visible="pageActive"
+      :task="materialTask"
+      :can-update="canUpdate"
+      :scope="scope"
+      @close="materialTask = undefined"
+      @changed="refreshAfterMaterialChange"
+    />
   </div>
 </template>
 
@@ -323,7 +349,7 @@ import {
   workOrderPermissions,
   workOrderTypes,
 } from '@mes/contracts/production';
-import { ElMessage } from 'element-plus';
+import { ElMessage, type TableInstance } from 'element-plus';
 import {
   computed,
   onActivated,
@@ -337,6 +363,7 @@ import {
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
+import TableStickyScrollbar from '../../../components/TableStickyScrollbar.vue';
 import TableToolbar from '../../../components/TableToolbar.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../../stores/auth';
@@ -348,6 +375,7 @@ import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskDetailDialog from './TaskDetailDialog.vue';
 import TaskFormDialog from './TaskFormDialog.vue';
 import TaskLifecycleDialog from './TaskLifecycleDialog.vue';
+import TaskMaterialDemandsDialog from './TaskMaterialDemandsDialog.vue';
 import TaskOutputDialog from './TaskOutputDialog.vue';
 import { publishTaskChange } from './task-changes';
 import {
@@ -406,11 +434,14 @@ const detailHistory = useProductionHistory('task', detailId, scope);
 const detailLoading = ref(false);
 const detailFailed = ref(false);
 const selectedTask = shallowRef<ProductionTask>();
+const taskTable = ref<TableInstance>();
 const outputTask = shallowRef<ProductionTaskItem>();
+const materialTask = shallowRef<ProductionTaskItem>();
 const detailReads = useLatestReadRequest(() => (detailLoading.value = false));
 const actionLoadingId = ref<string>();
 const actionReads = useLatestReadRequest(() => (actionLoadingId.value = undefined));
 let needsListRefresh = false;
+let needsMaterialDetailRefresh = false;
 
 type Mutation =
   | { type: 'form'; task?: ProductionTask }
@@ -419,7 +450,10 @@ const mutation = shallowRef<Mutation>();
 type MutationDialog = { submitting: boolean; dirty: boolean };
 const formDialog = useTemplateRef<MutationDialog>('formDialog');
 const commandDialog = useTemplateRef<MutationDialog>('commandDialog');
-const activeMutation = computed(() => formDialog.value ?? commandDialog.value);
+const materialsDialog = useTemplateRef<MutationDialog>('materialsDialog');
+const activeMutation = computed(
+  () => formDialog.value ?? commandDialog.value ?? materialsDialog.value,
+);
 const unregisterCloseGuard = useTabsStore().registerCloseGuard('production-tasks', () => {
   if (activeMutation.value?.submitting) return 'saving';
   return activeMutation.value?.dirty ? 'dirty' : 'clean';
@@ -443,7 +477,7 @@ function hasMoreActions(task: ProductionTaskItem): boolean {
 }
 
 function openDetail(id: string): void {
-  if (mutation.value || outputTask.value) return;
+  if (mutation.value || outputTask.value || materialTask.value) return;
   actionReads.invalidate();
   if (detailId.value !== id) selectedTask.value = undefined;
   detailId.value = id;
@@ -493,18 +527,43 @@ function openTracking(taskId: string): void {
 }
 
 function openOutput(task: ProductionTaskItem): void {
-  if (mutation.value || outputTask.value) return;
+  if (mutation.value || outputTask.value || materialTask.value) return;
   actionReads.invalidate();
   outputTask.value = task;
+}
+
+function openMaterials(task: ProductionTaskItem): void {
+  if (mutation.value || outputTask.value || materialTask.value || !scope.isCurrent()) return;
+  actionReads.invalidate();
+  materialTask.value = task;
+}
+
+function refreshAfterMaterialChange(): void {
+  refreshListAfterChange();
+  if (detailId.value !== materialTask.value?.id) return;
+  if (pageActive.value) refreshDetailAndHistory();
+  else needsMaterialDetailRefresh = true;
 }
 
 async function prepareMutation(
   row: ProductionTaskItem,
   create: (task: ProductionTask) => Mutation | undefined,
 ): Promise<void> {
-  if (mutation.value || outputTask.value || !scope.isCurrent() || !pageActive.value) return;
+  if (
+    mutation.value ||
+    outputTask.value ||
+    materialTask.value ||
+    !scope.isCurrent() ||
+    !pageActive.value
+  )
+    return;
   const read = actionReads.begin(
-    () => scope.isCurrent() && pageActive.value && !mutation.value && !outputTask.value,
+    () =>
+      scope.isCurrent() &&
+      pageActive.value &&
+      !mutation.value &&
+      !outputTask.value &&
+      !materialTask.value,
   );
   actionLoadingId.value = row.id;
   try {
@@ -569,7 +628,8 @@ function locateTask(): void {
     typeof id !== 'string' ||
     detailId.value === id ||
     mutation.value ||
-    outputTask.value
+    outputTask.value ||
+    materialTask.value
   )
     return;
   if (/^[1-9][0-9]{0,19}$/u.test(id)) openDetail(id);
@@ -588,9 +648,13 @@ watch(
   },
 );
 
-watch([() => route.name, () => route.query.taskId, pageActive, mutation, outputTask], locateTask, {
-  immediate: true,
-});
+watch(
+  [() => route.name, () => route.query.taskId, pageActive, mutation, outputTask, materialTask],
+  locateTask,
+  {
+    immediate: true,
+  },
+);
 onMounted(loadTasks);
 onActivated(() => {
   pageActive.value = true;
@@ -598,8 +662,12 @@ onActivated(() => {
     needsListRefresh = false;
     void loadTasks();
   }
-  if (detailId.value && !selectedTask.value && !detailFailed.value && !detailLoading.value)
+  if (needsMaterialDetailRefresh) {
+    needsMaterialDetailRefresh = false;
+    refreshDetailAndHistory();
+  } else if (detailId.value && !selectedTask.value && !detailFailed.value && !detailLoading.value) {
     void refreshDetail();
+  }
 });
 onDeactivated(() => (pageActive.value = false));
 onScopeDispose(() => {
@@ -642,7 +710,7 @@ onScopeDispose(() => {
   margin-left: auto;
 }
 .table-panel {
-  overflow: hidden;
+  overflow: clip;
 }
 .table-toolbar {
   align-items: center;

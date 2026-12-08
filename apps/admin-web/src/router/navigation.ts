@@ -1,6 +1,7 @@
 import type { RouteMeta, Router } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import type { ViewTab } from '../stores/tabs';
+import { inventoryRouteNames } from '../views/inventory/inventory-navigation';
 
 interface NavigationItem {
   path: string;
@@ -71,8 +72,14 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
   }
 
   const receipts = resolveItem('procurement-receipts');
+  const warehouseItems = [
+    receipts,
+    resolveItem(inventoryRouteNames.material),
+    resolveItem(inventoryRouteNames.finished_product),
+  ].filter((item) => item !== undefined);
   const inspections = resolveItem('quality-inbound-inspections');
   if (inspections) groups.push({ key: 'quality', title: '质量管理', items: [inspections] });
-  if (receipts) groups.push({ key: 'warehouse', title: '仓储管理', items: [receipts] });
+  if (warehouseItems.length)
+    groups.push({ key: 'warehouse', title: '仓储管理', items: warehouseItems });
   return { home: resolveItem('home'), groups };
 }

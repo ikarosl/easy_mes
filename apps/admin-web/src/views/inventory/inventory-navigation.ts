@@ -1,0 +1,168 @@
+import {
+  inventoryPermissions,
+  materialAllocationPermissions,
+  otherInboundPermissions,
+  otherOutboundPermissions,
+  productionIssuePermissions,
+  productionReturnPermissions,
+  purchaseInboundPermissions,
+  type InventoryDirection,
+  type InventoryItemKind,
+  type InventorySourceType,
+} from '@mes/contracts/inventory';
+import type { LocationQueryRaw, RouteLocationNamedRaw } from 'vue-router';
+
+export const inventoryRouteNames = {
+  material: 'inventory-materials',
+  finished_product: 'inventory-finished-products',
+} as const;
+
+export const inventoryPagePermissions = [
+  inventoryPermissions.view,
+  otherInboundPermissions.view,
+  otherOutboundPermissions.view,
+] as const;
+
+export const materialInventoryPagePermissions = [
+  ...inventoryPagePermissions,
+  purchaseInboundPermissions.view,
+  purchaseInboundPermissions.create,
+  materialAllocationPermissions.view,
+  productionIssuePermissions.view,
+  productionIssuePermissions.create,
+  productionReturnPermissions.view,
+  productionReturnPermissions.create,
+] as const;
+
+export const orderPermissions = {
+  inbound: otherInboundPermissions,
+  outbound: otherOutboundPermissions,
+} as const;
+
+interface InventoryOrderPermissions {
+  view: string;
+  create: string;
+  update?: string;
+  confirm: string;
+  cancel: string;
+}
+
+export function inventoryOrderPermissions(
+  direction: InventoryDirection,
+  sourceType?: string,
+): InventoryOrderPermissions {
+  if (sourceType === 'purchase') return purchaseInboundPermissions;
+  if (sourceType === 'production_issue') return productionIssuePermissions;
+  if (sourceType === 'production_return') return productionReturnPermissions;
+  return orderPermissions[direction];
+}
+
+export function inventoryOrderSources(
+  kind: InventoryItemKind,
+  direction: InventoryDirection,
+): InventorySourceType[] {
+  if (kind === 'finished_product') return ['other'];
+  return direction === 'inbound'
+    ? ['other', 'purchase', 'production_return']
+    : ['other', 'production_issue'];
+}
+
+export function canCorrectInventoryMovement(
+  direction: InventoryDirection,
+  sourceType: InventorySourceType,
+  hasPermission: (permission: string) => boolean,
+): boolean {
+  const permissions = inventoryOrderPermissions(direction, sourceType);
+  return hasPermission(permissions.create) && hasPermission(permissions.confirm);
+}
+
+export const inventoryTabLabels = {
+  summary: '库存汇总',
+  batches: '库存批次',
+  inbound: '入库单',
+  outbound: '出库单',
+} as const;
+
+export type InventoryTab = keyof typeof inventoryTabLabels;
+export type MaterialStockView = 'available' | 'demand';
+
+export function isMaterialStockView(value: unknown): value is MaterialStockView {
+  return value === 'available' || value === 'demand';
+}
+
+export interface MaterialStockSelection {
+  materialVariantId: string;
+  materialView: MaterialStockView;
+}
+
+export interface MaterialAllocationScope {
+  materialVariantId?: string;
+  batchId?: string;
+  taskId?: string;
+  label?: string;
+}
+
+export interface OrderLocation {
+  id: string;
+  lineId?: string;
+  sourceType?: InventorySourceType;
+  showCorrections?: boolean;
+}
+
+export interface StockLocation {
+  materialVariantId?: string;
+  materialView: MaterialStockView;
+  batchId?: string;
+  transactionId?: string;
+}
+
+export function inventoryLocation(
+  kind: InventoryItemKind,
+  tab?: InventoryTab,
+  query?: LocationQueryRaw,
+): RouteLocationNamedRaw {
+  const defaultTab = kind === 'material' ? 'summary' : 'batches';
+  return {
+    name: inventoryRouteNames[kind],
+    query: { tab: tab === defaultTab ? undefined : tab, ...query },
+  };
+}
+
+export function inventoryOrderLocation(
+  kind: InventoryItemKind,
+  direction: InventoryDirection,
+  order: OrderLocation,
+): RouteLocationNamedRaw {
+  return inventoryLocation(kind, direction, {
+    orderId: order.id,
+    lineId: order.lineId,
+    sourceType: order.sourceType === 'other' ? undefined : order.sourceType,
+    corrections: order.showCorrections ? '1' : undefined,
+  });
+}
+
+export function purchaseInboundLocation(
+  receiptLineId: string,
+  mode: 'create' | 'list',
+  receiptNo?: string,
+): RouteLocationNamedRaw {
+  return inventoryLocation(
+    'material',
+    'inbound',
+    mode === 'create' ? { createFromReceiptLineId: receiptLineId } : { receiptLineId, receiptNo },
+  );
+}
+
+export function materialStockLocation(
+  materialVariantId: string,
+  view: MaterialStockView = 'available',
+): RouteLocationNamedRaw {
+  return inventoryLocation('material', 'summary', {
+    materialVariantId,
+    materialView: view === 'available' ? undefined : view,
+  });
+}
+
+export function inventoryId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[1-9]\d{0,19}$/u.test(value) ? value : undefined;
+}

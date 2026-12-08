@@ -28,15 +28,29 @@
         detail.lines.find((line) => line.purchaseOrderLineId === highlightedPurchaseLineId)?.id
       "
       @detail="$emit('detail', $event)"
-    />
+    >
+      <template
+        v-if="canViewInbound || (canCreateInbound && !detail.isVoided)"
+        #actions="{ line }"
+      >
+        <ReceiptInboundActions
+          :receipt-line-id="line.id"
+          :receipt-no="detail.receiptNo"
+          :voided="detail.isVoided"
+        />
+      </template>
+    </ReceiptLinesTable>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onActivated, ref, shallowRef, watch } from 'vue';
+import { purchaseInboundPermissions } from '@mes/contracts/inventory';
+import { computed, onActivated, ref, shallowRef, watch } from 'vue';
 import type { ReceiptDetailDto, ReceiptListItemDto } from '../../../api/generated/api.schemas';
 import { getPurchaseReceipt } from '../../../api/generated/procurement-receipts';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { useAuthStore } from '../../../stores/auth';
+import ReceiptInboundActions from './ReceiptInboundActions.vue';
 import ReceiptLinesTable from './ReceiptLinesTable.vue';
 import type { ReceiptPageScope } from './receipt-page-scope';
 
@@ -50,6 +64,9 @@ const props = defineProps<{
 }>();
 defineEmits<{ detail: [lineId: string] }>();
 
+const auth = useAuthStore();
+const canViewInbound = computed(() => auth.hasPermission(purchaseInboundPermissions.view));
+const canCreateInbound = computed(() => auth.hasPermission(purchaseInboundPermissions.create));
 const loading = ref(false);
 const error = ref('');
 const detail = shallowRef<ReceiptDetailDto>();

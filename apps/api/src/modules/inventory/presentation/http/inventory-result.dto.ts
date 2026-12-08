@@ -1,0 +1,302 @@
+import { inventorySourceTypes, type InventorySourceType } from '@mes/contracts/inventory';
+import { ApiProperty } from '@nestjs/swagger';
+import type { OutstandingMaterialDemand } from '../../../production/public.js';
+import type {
+  InventoryBalance,
+  InventoryKind,
+  InventoryDirection,
+} from '../../application/stock-queries.js';
+
+export class InventoryBalanceDto implements InventoryBalance {
+  @ApiProperty({ type: String })
+  materialVariantId!: string;
+  @ApiProperty({ type: String })
+  code!: string;
+  @ApiProperty({ type: String })
+  name!: string;
+  @ApiProperty({ type: String })
+  unit!: string;
+  @ApiProperty({ type: String })
+  availableQuantity!: string;
+  @ApiProperty({ type: Boolean, description: '该版本、基础物料及直属物料分类均已启用。' })
+  issuable!: boolean;
+  @ApiProperty({ type: String, description: '可供生产领用的账面数量。' })
+  issuableQuantity!: string;
+  @ApiProperty({ type: String, description: '已分配且尚未领用或释放的数量，含冻结或停用批次。' })
+  reservedQuantity!: string;
+  @ApiProperty({ type: String, description: '精确版本下各可用批次尚可分配的数量合计。' })
+  availableToAllocateQuantity!: string;
+  @ApiProperty({ type: String, description: '各任务对此精确版本的有效未领取量合计。' })
+  outstandingQuantity!: string;
+  @ApiProperty({ type: String, description: '未完成需求减可领用账面量，最小为零。' })
+  shortageQuantity!: string;
+}
+
+export class InventoryMaterialDemandDto implements OutstandingMaterialDemand {
+  @ApiProperty({ type: String, nullable: true })
+  workOrderId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  workOrderNo!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  taskId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  taskNo!: string | null;
+  @ApiProperty({ type: String })
+  outstandingQuantity!: string;
+}
+
+export class InventoryBatchDto {
+  @ApiProperty({ type: String })
+  id!: string;
+  @ApiProperty({ type: String })
+  batchCode!: string;
+  @ApiProperty({ type: String, enum: ['material', 'finished_product'] })
+  kind!: InventoryKind;
+  @ApiProperty({ type: String, nullable: true })
+  materialVariantId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  productId!: string | null;
+  @ApiProperty({ type: String })
+  code!: string;
+  @ApiProperty({ type: String })
+  name!: string;
+  @ApiProperty({ type: String })
+  unit!: string;
+  @ApiProperty({ type: String })
+  batchStatus!: string;
+  @ApiProperty({ type: String })
+  availableQuantity!: string;
+  @ApiProperty({ type: String, description: '本批可领用账面量扣除生产预留后的数量。' })
+  availableToAllocateQuantity!: string;
+}
+
+export class InventoryTransactionDto {
+  @ApiProperty({ type: String })
+  id!: string;
+  @ApiProperty({ type: String })
+  batchId!: string;
+  @ApiProperty({ type: String })
+  batchCode!: string;
+  @ApiProperty({ type: String })
+  orderId!: string;
+  @ApiProperty({ type: String })
+  orderNo!: string;
+  @ApiProperty({ type: String })
+  lineId!: string;
+  @ApiProperty({ type: Number })
+  lineNo!: number;
+  @ApiProperty({ type: String, enum: ['inbound', 'outbound'] })
+  direction!: InventoryDirection;
+  @ApiProperty({ enum: inventorySourceTypes })
+  sourceType!: InventorySourceType;
+  @ApiProperty({ type: Number })
+  quantityChange!: number;
+  @ApiProperty({ type: String })
+  stockStatus!: string;
+  @ApiProperty({ type: String, format: 'date-time' })
+  postedAt!: string;
+  @ApiProperty({ type: String, nullable: true })
+  correctionId!: string | null;
+}
+
+export class InventoryOrderDto {
+  @ApiProperty({ type: String })
+  id!: string;
+  @ApiProperty({ type: String })
+  orderNo!: string;
+  @ApiProperty({ type: String, enum: ['material', 'finished_product'] })
+  kind!: InventoryKind;
+  @ApiProperty({ type: String, enum: ['inbound', 'outbound'] })
+  direction!: InventoryDirection;
+  @ApiProperty({ enum: inventorySourceTypes })
+  sourceType!: InventorySourceType;
+  @ApiProperty({ type: String })
+  status!: string;
+  @ApiProperty({ type: Number })
+  version!: number;
+  @ApiProperty({ type: Number })
+  lineCount!: number;
+  @ApiProperty({ type: String, nullable: true })
+  reason!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  remark!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: string;
+  @ApiProperty({ type: String })
+  createdBy!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  confirmedAt!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  confirmedBy!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  cancelledAt!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  cancelledBy!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  cancelReason!: string | null;
+}
+
+export class PurchaseInboundSourceDto {
+  @ApiProperty({ type: String })
+  receiptId!: string;
+  @ApiProperty({ type: String })
+  receiptNo!: string;
+  @ApiProperty({ type: String })
+  receiptLineId!: string;
+  @ApiProperty({ type: String })
+  purchaseOrderId!: string;
+  @ApiProperty({ type: String })
+  purchaseOrderLineId!: string;
+  @ApiProperty({ type: String })
+  purchaseNo!: string;
+  @ApiProperty({ type: String })
+  supplierName!: string;
+  @ApiProperty({ type: String, format: 'date-time' })
+  receivedAt!: string;
+  @ApiProperty({ type: String })
+  materialVariantId!: string;
+  @ApiProperty({ type: String })
+  code!: string;
+  @ApiProperty({ type: String })
+  name!: string;
+  @ApiProperty({ type: String })
+  unit!: string;
+  @ApiProperty({ type: Number })
+  receivedQuantity!: number;
+  @ApiProperty({ type: String })
+  inboundQuantity!: string;
+  @ApiProperty({ type: Boolean })
+  isVoided!: boolean;
+}
+
+export class ProductionStockLineSourceDto {
+  @ApiProperty() taskId!: string;
+  @ApiProperty() taskNo!: string;
+  @ApiProperty({ type: String, nullable: true }) workOrderId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) workOrderNo!: string | null;
+  @ApiProperty() productId!: string;
+  @ApiProperty() allocationId!: string;
+  @ApiProperty() issueDetailId!: string;
+  @ApiProperty() issueOrderId!: string;
+  @ApiProperty() issueOrderNo!: string;
+  @ApiProperty() issueLineNo!: number;
+  @ApiProperty({ type: String, nullable: true }) issuedQuantity!: string | null;
+  @ApiProperty({ type: String, nullable: true }) returnedQuantity!: string | null;
+  @ApiProperty({ type: String, nullable: true }) netIssuedQuantity!: string | null;
+}
+
+export class InventoryLineDto {
+  @ApiProperty({ type: String })
+  id!: string;
+  @ApiProperty({ type: Number })
+  lineNo!: number;
+  @ApiProperty({ type: String, nullable: true })
+  materialVariantId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  productId!: string | null;
+  @ApiProperty({ type: String })
+  code!: string;
+  @ApiProperty({ type: String })
+  name!: string;
+  @ApiProperty({ type: String })
+  unit!: string;
+  @ApiProperty({ type: String, nullable: true })
+  batchId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  batchCode!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  targetMode!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  newBatchKey!: string | null;
+  @ApiProperty({ type: Number })
+  quantity!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  effectiveQuantity!: number | null;
+  @ApiProperty({ type: String, nullable: true })
+  remark!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  transactionId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  purchaseOrderLineId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  procurementReceiptLineId!: string | null;
+  @ApiProperty({ type: PurchaseInboundSourceDto, nullable: true })
+  source!: PurchaseInboundSourceDto | null;
+  @ApiProperty({ type: ProductionStockLineSourceDto, nullable: true })
+  productionSource!: ProductionStockLineSourceDto | null;
+}
+
+export class InventoryItemOptionDto {
+  @ApiProperty({ type: String })
+  id!: string;
+  @ApiProperty({ type: String })
+  code!: string;
+  @ApiProperty({ type: String })
+  name!: string;
+  @ApiProperty({ type: String })
+  unit!: string;
+}
+
+export class InventoryOrderDetailDto extends InventoryOrderDto {
+  @ApiProperty({ type: [InventoryLineDto] })
+  lines!: InventoryLineDto[];
+}
+
+class StockPageMetaDto {
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty() total!: number;
+}
+
+export class InventoryBalancePageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryBalanceDto] })
+  items!: InventoryBalanceDto[];
+}
+
+export class InventoryMaterialDemandPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryMaterialDemandDto] })
+  items!: InventoryMaterialDemandDto[];
+}
+
+export class InventoryBatchPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryBatchDto] })
+  items!: InventoryBatchDto[];
+}
+
+export class InventoryTransactionPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryTransactionDto] })
+  items!: InventoryTransactionDto[];
+}
+
+export class InventoryOrderPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryOrderDto] })
+  items!: InventoryOrderDto[];
+}
+
+export class InventoryLineCorrectionDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() beforeQuantity!: number;
+  @ApiProperty() afterQuantity!: number;
+  @ApiProperty() reason!: string;
+  @ApiProperty() createdBy!: string;
+  @ApiProperty({ type: String, nullable: true }) createdByName!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+}
+
+export class InventoryLineCorrectionPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryLineCorrectionDto] }) items!: InventoryLineCorrectionDto[];
+}
+
+export class PurchaseInboundSourcePageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [PurchaseInboundSourceDto] })
+  items!: PurchaseInboundSourceDto[];
+}
+
+export class InventoryItemOptionPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryItemOptionDto] })
+  items!: InventoryItemOptionDto[];
+}
+
+export class InventoryCommandResultDto {
+  @ApiProperty() id!: string;
+}

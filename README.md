@@ -60,7 +60,9 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 怎样初始化管理员、登录、管理用户和角色？ | [身份与权限](apps/api/src/modules/identity/README.md) |
 | 怎样登记来料检查、修订报告或重印历史版？ | [来料质检](apps/api/src/modules/quality/README.md) |
 | 怎样登记分批到货、免费补发或作废一次交接？ | [采购到货](apps/api/src/modules/procurement/receipts/README.md) |
+| 库存页面怎样查数量、查来源和办单，仓库分几步接入？ | [库存页面与迁移方案](apps/api/src/modules/inventory/README.md) |
 | 怎样维护供应商、下采购单、确认报价和免收费件数？ | [采购模块](apps/api/src/modules/procurement/README.md) |
+| 库存批次怎样取价，每只合格品分摊多少材料费？ | [材料单价核算方案](apps/api/src/modules/procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算) |
 | 怎样建成品档案、维护分类，哪些成品能开工单？ | [产品资料](apps/api/src/modules/product/README.md) |
 | 怎样给物料建码、加版本或补规格书？ | [物料和版本](apps/api/src/modules/product/materials/README.md) |
 | 怎样维护标准工序和默认 SOP？ | [标准工序](apps/api/src/modules/product/processes/README.md) |
@@ -69,6 +71,7 @@ docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
 | 本地怎样加载演示成品、物料、工单、路线和任务？ | [演示数据初始化](packages/database/README.md#怎样加载演示数据) |
 | 怎样建工单、关联任务或确认工单完工？ | [生产管理](apps/api/src/modules/production/README.md) |
 | 怎样独立建任务、选路线、下达和开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
+| 工单怎样选 BOM 版本供采购备料，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/README.md#一盘实物怎样报工) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |

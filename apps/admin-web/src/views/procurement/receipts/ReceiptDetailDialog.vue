@@ -108,6 +108,13 @@
             <strong v-if="!filteredLines.some((line) => line.id === selectedLineId)">
               {{ selectedLine.materialName }} · {{ selectedLine.variantCode }}
             </strong>
+            <div class="inbound-actions">
+              <ReceiptInboundActions
+                :receipt-line-id="selectedLine.id"
+                :receipt-no="detail.receiptNo"
+                :voided="detail.isVoided"
+              />
+            </div>
             <ReceiptInspectionSummary
               :line="selectedLine"
               :receipt-no="detail.receiptNo"
@@ -256,6 +263,7 @@ import SubmissionNotice from '../../../components/requests/SubmissionNotice.vue'
 import { useIdempotentSubmission } from '../../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import ReceiptInspectionSummary from '../../quality/components/ReceiptInspectionSummary.vue';
+import ReceiptInboundActions from './ReceiptInboundActions.vue';
 import ReceiptVoidDialog from './ReceiptVoidDialog.vue';
 import type { ReceiptPageScope } from './receipt-page-scope';
 
@@ -487,6 +495,9 @@ defineExpose({ open, matches, visible, dirty, busy });
 .receipt-note {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.inbound-actions:has(a) {
+  margin-bottom: 12px;
 }
 .muted {
   color: var(--el-text-color-secondary);

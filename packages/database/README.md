@@ -1,6 +1,6 @@
 # @mes/database
 
-这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)、[到货与事项](../../apps/api/src/modules/procurement/receipts/docs/database.md)、[来料报告](../../apps/api/src/modules/quality/docs/database.md)、[产品资料](../../apps/api/src/modules/product/docs/database.md)、[附件管理](../../apps/api/src/modules/attachment/docs/database.md)和[工单与生产任务](../../apps/api/src/modules/production/docs/database.md)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
+这个包负责 MySQL 8.4 的连接、事务和迁移。业务表定义见[身份与权限](../../apps/api/src/modules/identity/docs/database.md)、[采购](../../apps/api/src/modules/procurement/docs/database.md)、[到货与事项](../../apps/api/src/modules/procurement/receipts/docs/database.md)、[来料报告](../../apps/api/src/modules/quality/docs/database.md)、[仓库](../../apps/api/src/modules/inventory/docs/database.md)、[产品资料](../../apps/api/src/modules/product/docs/database.md)、[附件管理](../../apps/api/src/modules/attachment/docs/database.md)和[工单与生产任务](../../apps/api/src/modules/production/docs/database.md)。公共表定义见[操作审计](../../apps/api/src/common/audit/docs/database.md)、[业务编号](../../apps/api/src/common/numbering/docs/database.md)和[请求去重](../../apps/api/src/common/idempotency/docs/database.md)。
 
 ## 怎样连接数据库？
 
@@ -42,6 +42,18 @@ corepack pnpm db:migrate
 `0015_production_tasks` 建立[生产任务和任务工序](../../apps/api/src/modules/production/docs/database.md)两张空表，保留已有工单。任一张新表已有数据时，迁移命令会拒绝撤回。
 
 现场人员名册通过 `0016_identity_personnel` 建立。追踪卡、工序交接、刻码、异常及盘量记录通过 `0017_production_tracking` 一起建立。对应迁移新增的表均为空时才能撤回。字段见[身份与权限](../../apps/api/src/modules/identity/docs/database.md#identity_personnel)和[生产管理](../../apps/api/src/modules/production/docs/database.md)。
+
+`0022_inventory_purchase_pricing` 调整[入库明细和批次](../../apps/api/src/modules/inventory/docs/database.md)，保留原库存流水与余额。升级前备份数据库。降级会丢失批次取价来源和手动价格，需从升级前备份恢复。
+
+`0023_product_and_work_order_bom` 新建[成品 BOM 行](../../apps/api/src/modules/product/docs/database.md#成品-bom-怎样保存基础物料和单耗)和[工单选版行](../../apps/api/src/modules/production/docs/database.md#工单怎样保存默认的物料版本)。降级会删除这两张表及其清单。
+
+`0024_task_material_demands` 新建[任务提料记录和精确版本需求行](../../apps/api/src/modules/production/docs/database.md#从哪里查一次初始确认或人工追加)。降级会删除这些需求及其关闭记录。
+
+一次迁移既新建表又修改已有表时，在 `mixedMigrationTables` 登记需要核对的新增表。中断后按该迁移的恢复说明处理。
+
+`0025_inventory_production_material` 建立[物料分配表、领料和退料的明细来源](../../apps/api/src/modules/inventory/docs/database.md#哪条需求占用了哪批料)，允许生产领料单的原因留空。执行中断或需要降级时保持停写，恢复升级前备份，再核对迁移状态。
+
+`0026_inventory_quantity_correction` 建立[库存数量更正表](../../apps/api/src/modules/inventory/docs/database.md#数量更正)并修改出入库明细。目标库已有入账的出入库明细或旧数量更正记录时，使用新的开发库应用迁移。执行中断或需要降级时保持停写，恢复升级前备份，再核对迁移状态。
 
 ## 怎样加载演示数据？
 

@@ -1,0 +1,457 @@
+<template>
+  <el-drawer
+    :model-value="Boolean(location) && (active || keepOpenOnTabSwitch)"
+    :title="title"
+    size="min(860px, 100%)"
+    append-to="body"
+    :append-to-body="false"
+    :lock-scroll="false"
+    :close-on-click-modal="false"
+    :close-on-press-escape="active"
+    :before-close="close"
+    modal-class="route-dialog-overlay"
+    class="inventory-drawer"
+  >
+    <div
+      v-loading="loading"
+      class="inventory-drawer-content"
+    >
+      <el-alert
+        v-if="error"
+        :title="error"
+        type="error"
+        :closable="false"
+      >
+        <el-button
+          link
+          type="primary"
+          @click="load"
+          >重试</el-button
+        >
+      </el-alert>
+      <template v-if="batch && batch.id === contentLocation?.batchId">
+        <el-descriptions
+          :column="2"
+          border
+        >
+          <el-descriptions-item label="库存批号">{{ batch.batchCode }}</el-descriptions-item>
+          <el-descriptions-item label="批次状态">
+            <el-tag :type="batchStatusMeta(batch.batchStatus).type">{{
+              batchStatusMeta(batch.batchStatus).label
+            }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item :label="inventoryItemKindLabels[kind]"
+            >{{ batch.code }} · {{ batch.name }}</el-descriptions-item
+          >
+          <el-descriptions-item label="基本单位">{{ batch.unit }}</el-descriptions-item>
+          <el-descriptions-item label="可用库存"
+            >{{ formatInventoryQuantity(batch.availableQuantity) }}
+            {{ batch.unit }}</el-descriptions-item
+          >
+          <el-descriptions-item
+            v-if="kind === 'material'"
+            label="可分配"
+          >
+            {{ formatInventoryQuantity(batch.availableToAllocateQuantity) }} {{ batch.unit }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            v-if="showAllocations && batch.materialVariantId"
+            label="库存分配"
+          >
+            <el-button
+              link
+              type="primary"
+              @click="
+                $emit('open-allocations', {
+                  materialVariantId: batch.materialVariantId,
+                  batchId: batch.id,
+                  label: batch.batchCode,
+                })
+              "
+              >查看批次分配</el-button
+            >
+          </el-descriptions-item>
+        </el-descriptions>
+        <BatchPricingPanel
+          v-if="kind === 'material' && canViewPricing"
+          :key="batch.id"
+          ref="batchPricing"
+          :batch-id="batch.id"
+          :unit="batch.unit"
+          :enabled="visible"
+          show-reconciliation
+        />
+        <InventoryTransactions
+          :key="[batch.id, contentLocation.transactionId].join('/')"
+          :batch-id="batch.id"
+          :unit="batch.unit"
+          :transaction-id="contentLocation.transactionId"
+          :enabled="visible"
+          :revision="revision"
+          @open-order="openOrder"
+          @clear-trace="$emit('clear-trace')"
+        />
+      </template>
+      <div
+        v-if="material && material.materialVariantId === contentLocation?.materialVariantId"
+        v-show="!contentLocation.batchId"
+        class="material-detail inline-compact-pagination"
+      >
+        <dl
+          class="material-overview"
+          aria-label="物料资料与库存"
+        >
+          <div>
+            <dt>完整物料编码</dt>
+            <dd>{{ material.code }}</dd>
+          </div>
+          <div>
+            <dt>物料名称</dt>
+            <dd>{{ material.name }}</dd>
+          </div>
+          <div>
+            <dt>可用库存</dt>
+            <dd>
+              <el-button
+                link
+                type="primary"
+                @click="$emit('change-material-view', 'available')"
+              >
+                {{ formatInventoryQuantity(material.availableQuantity) }} {{ material.unit }}
+              </el-button>
+              <span
+                v-if="!material.issuable"
+                class="issuance-state"
+              >
+                当前不可领用（可领用账面量 {{ formatInventoryQuantity(material.issuableQuantity) }}
+                {{ material.unit }}）
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>已分配</dt>
+            <dd>{{ formatInventoryQuantity(material.reservedQuantity) }} {{ material.unit }}</dd>
+          </div>
+          <div>
+            <dt>可分配</dt>
+            <dd>
+              {{ formatInventoryQuantity(material.availableToAllocateQuantity) }}
+              {{ material.unit }}
+            </dd>
+          </div>
+          <div>
+            <dt>未完成需求</dt>
+            <dd>
+              <el-button
+                link
+                type="primary"
+                @click="$emit('change-material-view', 'demand')"
+              >
+                {{ formatInventoryQuantity(material.outstandingQuantity) }} {{ material.unit }}
+              </el-button>
+            </dd>
+          </div>
+          <div>
+            <dt>库存缺口</dt>
+            <dd>
+              <el-button
+                link
+                :type="material.shortageQuantity === '0' ? 'primary' : 'danger'"
+                @click="$emit('change-material-view', 'demand')"
+              >
+                {{ formatInventoryQuantity(material.shortageQuantity) }} {{ material.unit }}
+              </el-button>
+            </dd>
+          </div>
+          <div v-if="showAllocations">
+            <dt>库存分配</dt>
+            <dd>
+              <el-button
+                link
+                type="primary"
+                @click="
+                  $emit('open-allocations', {
+                    materialVariantId: material.materialVariantId,
+                    label: material.code,
+                  })
+                "
+                >查看物料分配</el-button
+              >
+            </dd>
+          </div>
+        </dl>
+        <el-tabs
+          :model-value="contentLocation.materialView"
+          @tab-change="changeMaterialView"
+        >
+          <el-tab-pane
+            label="可用批次"
+            name="available"
+            lazy
+          >
+            <InventoryBatchesPanel
+              :key="material.materialVariantId"
+              kind="material"
+              :material-variant-id="material.materialVariantId"
+              :enabled="
+                visible && !contentLocation.batchId && contentLocation.materialView === 'available'
+              "
+              :revision="revision"
+              @open-batch="$emit('open-batch', $event)"
+              @refresh="load"
+            />
+          </el-tab-pane>
+          <el-tab-pane
+            label="需求来源"
+            name="demand"
+            lazy
+          >
+            <InventoryMaterialDemandPanel
+              :key="material.materialVariantId"
+              :material-variant-id="material.materialVariantId"
+              :unit="material.unit"
+              :enabled="
+                visible && !contentLocation.batchId && contentLocation.materialView === 'demand'
+              "
+              :revision="revision"
+              :show-allocations="showAllocations"
+              @open-allocations="openTaskAllocations"
+              @refresh="load"
+            />
+          </el-tab-pane>
+        </el-tabs>
+      </div>
+    </div>
+  </el-drawer>
+</template>
+
+<script setup lang="ts">
+import {
+  batchPricingPermissions,
+  inventoryItemKindLabels,
+  type InventoryDirection,
+  type InventoryItemKind,
+} from '@mes/contracts/inventory';
+import {
+  computed,
+  nextTick,
+  onActivated,
+  onDeactivated,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
+import type { InventoryBalanceDto, InventoryBatchDto } from '../../api/generated/api.schemas';
+import { listInventoryBalances, listInventoryBatches } from '../../api/generated/inventory';
+import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
+import { useAuthStore } from '../../stores/auth';
+import BatchPricingPanel from './BatchPricingPanel.vue';
+import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
+import InventoryMaterialDemandPanel from './InventoryMaterialDemandPanel.vue';
+import InventoryTransactions from './InventoryTransactions.vue';
+import {
+  isMaterialStockView,
+  type MaterialAllocationScope,
+  type MaterialStockView,
+  type OrderLocation,
+  type StockLocation,
+} from './inventory-navigation';
+import { batchStatusMeta, formatInventoryQuantity } from './inventory-presentation';
+import { inventoryReadError } from './use-inventory-list';
+
+const props = defineProps<{
+  kind: InventoryItemKind;
+  location?: StockLocation;
+  revision: number;
+  showAllocations?: boolean;
+  keepOpenOnTabSwitch?: boolean;
+}>();
+const emit = defineEmits<{
+  'open-batch': [id: string];
+  'open-order': [direction: InventoryDirection, location: OrderLocation];
+  'open-allocations': [scope: MaterialAllocationScope];
+  'change-material-view': [view: MaterialStockView];
+  'clear-trace': [];
+  close: [];
+}>();
+const auth = useAuthStore();
+const canViewPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
+const batchPricing = useTemplateRef('batchPricing');
+const generation = auth.sessionGeneration;
+const active = ref(true);
+const visible = computed(() => active.value && Boolean(props.location));
+const loading = ref(false);
+const error = ref('');
+const contentLocation = shallowRef<StockLocation>();
+const material = shallowRef<InventoryBalanceDto>();
+const batch = shallowRef<InventoryBatchDto>();
+const reads = useLatestReadRequest(() => (loading.value = false));
+const targetKey = computed(() => contentKey(props.location));
+const title = computed(() => (contentLocation.value?.batchId ? '库存批次详情' : '物料库存明细'));
+let loadedBatchRevision: number | undefined;
+let loadedMaterialRevision: number | undefined;
+
+watch(
+  () => props.location,
+  (location) => {
+    if (location) {
+      if (targetKey.value !== contentKey(contentLocation.value)) error.value = '';
+      contentLocation.value = location;
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  [targetKey, visible, () => props.revision],
+  ([target, open], previous) => {
+    if (!target || !open) {
+      reads.invalidate();
+    } else if (!hasCurrentTarget()) {
+      void load();
+    } else if (target !== previous?.[0]) {
+      reads.invalidate();
+    }
+  },
+  { immediate: true },
+);
+
+onActivated(() => void nextTick(() => (active.value = reads.isActive())));
+onDeactivated(() => (active.value = false));
+
+function contentKey(location?: StockLocation): string {
+  if (location?.batchId) return `batch:${location.batchId}`;
+  return location?.materialVariantId ? `material:${location.materialVariantId}` : '';
+}
+
+function hasCurrentTarget(): boolean {
+  const location = props.location;
+  if (!location) return false;
+  return location.batchId
+    ? batch.value?.id === location.batchId && loadedBatchRevision === props.revision
+    : material.value?.materialVariantId === location.materialVariantId &&
+        loadedMaterialRevision === props.revision;
+}
+
+async function load(): Promise<void> {
+  const location = props.location;
+  if (!location || !visible.value || !reads.isActive()) return;
+  const { batchId, materialVariantId } = location;
+  const key = targetKey.value;
+  const revision = props.revision;
+  const read = reads.begin(
+    () => auth.sessionGeneration === generation && visible.value && targetKey.value === key,
+  );
+  loading.value = true;
+  error.value = '';
+  try {
+    if (batchId) {
+      const { data } = await listInventoryBatches(
+        { kind: props.kind, batchId, materialVariantId, page: 1, pageSize: 1 },
+        { signal: read.signal },
+      );
+      if (!read.isCurrent()) return;
+      batch.value = data.items[0];
+      loadedBatchRevision = revision;
+      if (!batch.value) error.value = '找不到该库存批次。';
+    } else if (materialVariantId) {
+      const { data } = await listInventoryBalances(
+        { materialVariantId, page: 1, pageSize: 1 },
+        { signal: read.signal },
+      );
+      if (!read.isCurrent()) return;
+      material.value = data.items[0];
+      loadedMaterialRevision = revision;
+      if (!material.value) error.value = '找不到该物料版本。';
+    }
+  } catch (cause) {
+    if (read.isCurrent()) error.value = inventoryReadError(cause, '库存明细未加载，请重试。');
+  } finally {
+    if (read.isCurrent()) loading.value = false;
+  }
+}
+
+function changeMaterialView(value: string | number): void {
+  if (isMaterialStockView(value)) emit('change-material-view', value);
+}
+
+function openTaskAllocations(taskId: string, taskNo: string): void {
+  if (!material.value) return;
+  emit('open-allocations', {
+    materialVariantId: material.value.materialVariantId,
+    taskId,
+    label: `${material.value.code} · ${taskNo}`,
+  });
+}
+
+async function close(): Promise<void> {
+  if ((await batchPricing.value?.discard()) === false) return;
+  emit('close');
+}
+
+async function openOrder(direction: InventoryDirection, order: OrderLocation): Promise<void> {
+  if ((await batchPricing.value?.discard()) === false) return;
+  emit('open-order', direction, order);
+}
+</script>
+
+<style scoped>
+:global(.inventory-drawer.el-drawer) {
+  --el-drawer-padding-primary: clamp(12px, 3vw, 20px);
+}
+:global(.inventory-drawer .el-drawer__header) {
+  margin-bottom: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--el-border-color-light);
+}
+.inventory-drawer-content {
+  min-height: 52px;
+}
+.inventory-drawer-content :deep(.el-descriptions) {
+  margin-bottom: 16px;
+}
+.issuance-state {
+  color: var(--el-text-color-secondary);
+}
+.material-detail {
+  container-type: inline-size;
+}
+.material-overview {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
+}
+.material-overview > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 6px 10px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.material-overview dt {
+  color: var(--el-text-color-secondary);
+}
+.material-overview dd {
+  min-width: 0;
+  margin: 0;
+}
+.material-overview :deep(.el-button) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+@container (max-width: 620px) {
+  .material-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

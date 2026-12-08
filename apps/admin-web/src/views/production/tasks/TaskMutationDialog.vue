@@ -32,7 +32,7 @@
           >重试原请求</el-button
         >
         <el-button
-          v-else
+          v-else-if="confirmLabel"
           :type="danger ? 'danger' : 'primary'"
           :loading="submitting"
           :disabled="disabled"
@@ -51,7 +51,7 @@ import { RouteMessageBox } from '../../../utils/route-message-box';
 const props = defineProps<{
   visible: boolean;
   title: string;
-  confirmLabel: string;
+  confirmLabel?: string;
   width?: string;
   disabled?: boolean;
   danger?: boolean;

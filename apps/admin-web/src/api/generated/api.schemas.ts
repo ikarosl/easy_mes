@@ -1406,6 +1406,970 @@ export interface RecordReceiptHandlingDto {
   note: string;
 }
 
+export interface InventoryBalanceDto {
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  availableQuantity: string;
+  /** 该版本、基础物料及直属物料分类均已启用。 */
+  issuable: boolean;
+  /** 可供生产领用的账面数量。 */
+  issuableQuantity: string;
+  /** 已分配且尚未领用或释放的数量，含冻结或停用批次。 */
+  reservedQuantity: string;
+  /** 精确版本下各可用批次尚可分配的数量合计。 */
+  availableToAllocateQuantity: string;
+  /** 各任务对此精确版本的有效未领取量合计。 */
+  outstandingQuantity: string;
+  /** 未完成需求减可领用账面量，最小为零。 */
+  shortageQuantity: string;
+}
+
+export interface InventoryBalancePageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryBalanceDto[];
+}
+
+export interface InventoryMaterialDemandDto {
+  /** @nullable */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  /** @nullable */
+  taskId: string | null;
+  /** @nullable */
+  taskNo: string | null;
+  outstandingQuantity: string;
+}
+
+export interface InventoryMaterialDemandPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryMaterialDemandDto[];
+}
+
+export type InventoryBatchDtoKind =
+  (typeof InventoryBatchDtoKind)[keyof typeof InventoryBatchDtoKind];
+
+export const InventoryBatchDtoKind = {
+  material: 'material',
+  finished_product: 'finished_product',
+} as const;
+
+export interface InventoryBatchDto {
+  id: string;
+  batchCode: string;
+  kind: InventoryBatchDtoKind;
+  /** @nullable */
+  materialVariantId: string | null;
+  /** @nullable */
+  productId: string | null;
+  code: string;
+  name: string;
+  unit: string;
+  batchStatus: string;
+  availableQuantity: string;
+  /** 本批可领用账面量扣除生产预留后的数量。 */
+  availableToAllocateQuantity: string;
+}
+
+export interface InventoryBatchPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryBatchDto[];
+}
+
+export type InventoryTransactionDtoDirection =
+  (typeof InventoryTransactionDtoDirection)[keyof typeof InventoryTransactionDtoDirection];
+
+export const InventoryTransactionDtoDirection = {
+  inbound: 'inbound',
+  outbound: 'outbound',
+} as const;
+
+export type InventoryTransactionDtoSourceType =
+  (typeof InventoryTransactionDtoSourceType)[keyof typeof InventoryTransactionDtoSourceType];
+
+export const InventoryTransactionDtoSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export interface InventoryTransactionDto {
+  id: string;
+  batchId: string;
+  batchCode: string;
+  orderId: string;
+  orderNo: string;
+  lineId: string;
+  lineNo: number;
+  direction: InventoryTransactionDtoDirection;
+  sourceType: InventoryTransactionDtoSourceType;
+  quantityChange: number;
+  stockStatus: string;
+  postedAt: string;
+  /** @nullable */
+  correctionId: string | null;
+}
+
+export interface InventoryTransactionPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryTransactionDto[];
+}
+
+export interface InventoryItemOptionDto {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+}
+
+export interface InventoryItemOptionPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryItemOptionDto[];
+}
+
+export type InventoryOrderDtoKind =
+  (typeof InventoryOrderDtoKind)[keyof typeof InventoryOrderDtoKind];
+
+export const InventoryOrderDtoKind = {
+  material: 'material',
+  finished_product: 'finished_product',
+} as const;
+
+export type InventoryOrderDtoDirection =
+  (typeof InventoryOrderDtoDirection)[keyof typeof InventoryOrderDtoDirection];
+
+export const InventoryOrderDtoDirection = {
+  inbound: 'inbound',
+  outbound: 'outbound',
+} as const;
+
+export type InventoryOrderDtoSourceType =
+  (typeof InventoryOrderDtoSourceType)[keyof typeof InventoryOrderDtoSourceType];
+
+export const InventoryOrderDtoSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export interface InventoryOrderDto {
+  id: string;
+  orderNo: string;
+  kind: InventoryOrderDtoKind;
+  direction: InventoryOrderDtoDirection;
+  sourceType: InventoryOrderDtoSourceType;
+  status: string;
+  version: number;
+  lineCount: number;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  remark: string | null;
+  createdAt: string;
+  createdBy: string;
+  /** @nullable */
+  confirmedAt: string | null;
+  /** @nullable */
+  confirmedBy: string | null;
+  /** @nullable */
+  cancelledAt: string | null;
+  /** @nullable */
+  cancelledBy: string | null;
+  /** @nullable */
+  cancelReason: string | null;
+}
+
+export interface InventoryOrderPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryOrderDto[];
+}
+
+export interface PurchaseInboundSourceDto {
+  receiptId: string;
+  receiptNo: string;
+  receiptLineId: string;
+  purchaseOrderId: string;
+  purchaseOrderLineId: string;
+  purchaseNo: string;
+  supplierName: string;
+  receivedAt: string;
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  receivedQuantity: number;
+  inboundQuantity: string;
+  isVoided: boolean;
+}
+
+export interface ProductionStockLineSourceDto {
+  taskId: string;
+  taskNo: string;
+  /** @nullable */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  productId: string;
+  allocationId: string;
+  issueDetailId: string;
+  issueOrderId: string;
+  issueOrderNo: string;
+  issueLineNo: number;
+  /** @nullable */
+  issuedQuantity: string | null;
+  /** @nullable */
+  returnedQuantity: string | null;
+  /** @nullable */
+  netIssuedQuantity: string | null;
+}
+
+export interface InventoryLineDto {
+  id: string;
+  lineNo: number;
+  /** @nullable */
+  materialVariantId: string | null;
+  /** @nullable */
+  productId: string | null;
+  code: string;
+  name: string;
+  unit: string;
+  /** @nullable */
+  batchId: string | null;
+  /** @nullable */
+  batchCode: string | null;
+  /** @nullable */
+  targetMode: string | null;
+  /** @nullable */
+  newBatchKey: string | null;
+  quantity: number;
+  /** @nullable */
+  effectiveQuantity: number | null;
+  /** @nullable */
+  remark: string | null;
+  /** @nullable */
+  transactionId: string | null;
+  /** @nullable */
+  purchaseOrderLineId: string | null;
+  /** @nullable */
+  procurementReceiptLineId: string | null;
+  source: PurchaseInboundSourceDto | null;
+  productionSource: ProductionStockLineSourceDto | null;
+}
+
+export type InventoryOrderDetailDtoKind =
+  (typeof InventoryOrderDetailDtoKind)[keyof typeof InventoryOrderDetailDtoKind];
+
+export const InventoryOrderDetailDtoKind = {
+  material: 'material',
+  finished_product: 'finished_product',
+} as const;
+
+export type InventoryOrderDetailDtoDirection =
+  (typeof InventoryOrderDetailDtoDirection)[keyof typeof InventoryOrderDetailDtoDirection];
+
+export const InventoryOrderDetailDtoDirection = {
+  inbound: 'inbound',
+  outbound: 'outbound',
+} as const;
+
+export type InventoryOrderDetailDtoSourceType =
+  (typeof InventoryOrderDetailDtoSourceType)[keyof typeof InventoryOrderDetailDtoSourceType];
+
+export const InventoryOrderDetailDtoSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export interface InventoryOrderDetailDto {
+  id: string;
+  orderNo: string;
+  kind: InventoryOrderDetailDtoKind;
+  direction: InventoryOrderDetailDtoDirection;
+  sourceType: InventoryOrderDetailDtoSourceType;
+  status: string;
+  version: number;
+  lineCount: number;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  remark: string | null;
+  createdAt: string;
+  createdBy: string;
+  /** @nullable */
+  confirmedAt: string | null;
+  /** @nullable */
+  confirmedBy: string | null;
+  /** @nullable */
+  cancelledAt: string | null;
+  /** @nullable */
+  cancelledBy: string | null;
+  /** @nullable */
+  cancelReason: string | null;
+  lines: InventoryLineDto[];
+}
+
+export interface InventoryLineCorrectionDto {
+  id: string;
+  beforeQuantity: number;
+  afterQuantity: number;
+  reason: string;
+  createdBy: string;
+  /** @nullable */
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface InventoryLineCorrectionPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryLineCorrectionDto[];
+}
+
+export interface CorrectInventoryLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  expectedEffectiveQuantity: number;
+  /**
+   * 更正后的有效数量
+   * @minimum 0
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+export interface InventoryCommandResultDto {
+  id: string;
+}
+
+export interface PurchaseInboundSourcePageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: PurchaseInboundSourceDto[];
+}
+
+export interface PurchaseInboundLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id?: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  procurementReceiptLineId: string;
+}
+
+export interface PurchaseInboundDraftDto {
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: PurchaseInboundLineDto[];
+}
+
+export interface PurchaseInboundUpdateDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: PurchaseInboundLineDto[];
+}
+
+export type InventoryDraftLineDtoTargetMode =
+  (typeof InventoryDraftLineDtoTargetMode)[keyof typeof InventoryDraftLineDtoTargetMode];
+
+export const InventoryDraftLineDtoTargetMode = {
+  new: 'new',
+  existing: 'existing',
+} as const;
+
+export interface InventoryDraftLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id?: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  materialVariantId?: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  productId?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  batchId?: string | null;
+  targetMode?: InventoryDraftLineDtoTargetMode;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  newBatchKey?: string | null;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+}
+
+export type CreateInventoryOrderDtoKind =
+  (typeof CreateInventoryOrderDtoKind)[keyof typeof CreateInventoryOrderDtoKind];
+
+export const CreateInventoryOrderDtoKind = {
+  material: 'material',
+  finished_product: 'finished_product',
+} as const;
+
+export interface CreateInventoryOrderDto {
+  kind: CreateInventoryOrderDtoKind;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: InventoryDraftLineDto[];
+}
+
+export interface UpdateInventoryOrderDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: InventoryDraftLineDto[];
+}
+
+export interface InventoryVersionDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
+export interface CancelInventoryOrderDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+}
+
+export type MaterialRequestKind = (typeof MaterialRequestKind)[keyof typeof MaterialRequestKind];
+
+export const MaterialRequestKind = {
+  initial: 'initial',
+  manual_addition: 'manual_addition',
+} as const;
+
+export interface MaterialAllocationDemandDto {
+  demandId: string;
+  requestKind: MaterialRequestKind;
+  taskId: string;
+  taskNo: string;
+  /** @nullable */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  materialVariantId: string;
+  variantCode: string;
+  materialName: string;
+  unit: string;
+  version: number;
+  requestedQuantity: number;
+  issuedQuantity: number;
+  outstandingQuantity: number;
+  reservedQuantity: number;
+  availableToAllocateQuantity: number;
+}
+
+export interface MaterialAllocationDemandPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: MaterialAllocationDemandDto[];
+}
+
+export interface MaterialAllocationDto {
+  id: string;
+  demandId: string;
+  taskId: string;
+  taskNo: string;
+  /** @nullable */
+  workOrderNo: string | null;
+  variantCode: string;
+  unit: string;
+  batchId: string;
+  batchCode: string;
+  allocatedQuantity: number;
+  issuedQuantity: number;
+  releasedQuantity: number;
+  reservedQuantity: number;
+  pendingQuantity: number;
+  availableToReleaseQuantity: number;
+  createdBy: string;
+  createdAt: string;
+  /** @nullable */
+  releasedBy: string | null;
+  /** @nullable */
+  releasedAt: string | null;
+  version: number;
+}
+
+export interface MaterialAllocationRowsPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: MaterialAllocationDto[];
+}
+
+export interface AllocateMaterialLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+export interface AllocateMaterialDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: AllocateMaterialLineDto[];
+}
+
+export interface AllocateMaterialResultDto {
+  ids: string[];
+}
+
+export interface ReleaseMaterialAllocationDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /** @maxLength 2000 */
+  reason?: string;
+}
+
+export interface ProductionStockTaskOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+}
+
+export interface ProductionStockTaskOptionPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ProductionStockTaskOptionDto[];
+}
+
+export interface ProductionIssueCandidateDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  batchCode: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  availableQuantity: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  allocationId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+}
+
+export interface ProductionIssueCandidatePageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ProductionIssueCandidateDto[];
+}
+
+export interface ProductionReturnCandidateDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  batchCode: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  availableQuantity: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  originalIssueDetailId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  originalIssueOrderId: string;
+  originalIssueOrderNo: string;
+  originalIssueLineNo: number;
+  issuedQuantity: string;
+  returnedQuantity: string;
+  pendingReturnQuantity: string;
+}
+
+export interface ProductionReturnCandidatePageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ProductionReturnCandidateDto[];
+}
+
+export interface ProductionIssueLineDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  allocationId: string;
+}
+
+export interface ProductionIssueDto {
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: ProductionIssueLineDto[];
+}
+
+export interface ProductionReturnLineDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  originalIssueDetailId: string;
+}
+
+export interface ProductionReturnDto {
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: ProductionReturnLineDto[];
+}
+
+export type PurchaseStockPriceDtoPricingStatus =
+  (typeof PurchaseStockPriceDtoPricingStatus)[keyof typeof PurchaseStockPriceDtoPricingStatus];
+
+export const PurchaseStockPriceDtoPricingStatus = {
+  standard: 'standard',
+  pending: 'pending',
+  confirmed: 'confirmed',
+} as const;
+
+export type PurchaseStockPriceDtoPurchasePriceStatus =
+  (typeof PurchaseStockPriceDtoPurchasePriceStatus)[keyof typeof PurchaseStockPriceDtoPurchasePriceStatus];
+
+export const PurchaseStockPriceDtoPurchasePriceStatus = {
+  calculated: 'calculated',
+  no_inbound: 'no_inbound',
+  quantity_mismatch: 'quantity_mismatch',
+  pending: 'pending',
+  unpriced: 'unpriced',
+} as const;
+
+export interface PurchaseStockPriceDto {
+  purchaseOrderLineId: string;
+  purchaseOrderId: string;
+  purchaseNo: string;
+  supplierName: string;
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  /** @nullable */
+  taxExclusiveAmount: string | null;
+  taxRatePercent: string;
+  giftQuantity: string;
+  pricingStatus: PurchaseStockPriceDtoPricingStatus;
+  cumulativeInboundQuantity: string;
+  /** @nullable */
+  billableQuantity: string | null;
+  /** @nullable */
+  taxInclusiveUnitPrice: string | null;
+  /** @nullable */
+  accruedPurchaseAmount: string | null;
+  /** @nullable */
+  purchaseUnitPrice: string | null;
+  purchasePriceStatus: PurchaseStockPriceDtoPurchasePriceStatus;
+}
+
+/**
+ * @nullable
+ */
+export type InventoryBatchPricingDtoPriceSource =
+  | (typeof InventoryBatchPricingDtoPriceSource)[keyof typeof InventoryBatchPricingDtoPriceSource]
+  | null;
+
+export const InventoryBatchPricingDtoPriceSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface InventoryBatchPricingDto {
+  batchId: string;
+  version: number;
+  materialVariantId: string;
+  /** @nullable */
+  physicalPurchaseOrderLineId: string | null;
+  /** @nullable */
+  purchaseOrderLineId: string | null;
+  /** @nullable */
+  manualUnitPrice: string | null;
+  /** @nullable */
+  priceSource: InventoryBatchPricingDtoPriceSource;
+  purchasePrice: PurchaseStockPriceDto | null;
+  /** @nullable */
+  selectedUnitPrice: string | null;
+}
+
+export interface PurchaseStockPricePageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: PurchaseStockPriceDto[];
+}
+
+/**
+ * @nullable
+ */
+export type UpdateInventoryBatchPricingDtoPriceSource =
+  | (typeof UpdateInventoryBatchPricingDtoPriceSource)[keyof typeof UpdateInventoryBatchPricingDtoPriceSource]
+  | null;
+
+export const UpdateInventoryBatchPricingDtoPriceSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface UpdateInventoryBatchPricingDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * 省略保留采购行，空值解除历史批次的取价关联。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  purchaseOrderLineId?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   * @pattern ^\d+(?:\.\d+)?$
+   */
+  manualUnitPrice?: string | null;
+  /** @nullable */
+  priceSource?: UpdateInventoryBatchPricingDtoPriceSource;
+}
+
+export interface BatchPricingUpdateResultDto {
+  id: string;
+  version: number;
+}
+
+export type ReconciliationBatchDtoBatchStatus =
+  (typeof ReconciliationBatchDtoBatchStatus)[keyof typeof ReconciliationBatchDtoBatchStatus];
+
+export const ReconciliationBatchDtoBatchStatus = {
+  available: 'available',
+  frozen: 'frozen',
+  disabled: 'disabled',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ReconciliationBatchDtoPriceSource =
+  | (typeof ReconciliationBatchDtoPriceSource)[keyof typeof ReconciliationBatchDtoPriceSource]
+  | null;
+
+export const ReconciliationBatchDtoPriceSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface ReconciliationBatchDto {
+  batchId: string;
+  batchCode: string;
+  version: number;
+  batchStatus: ReconciliationBatchDtoBatchStatus;
+  unit: string;
+  /** @nullable */
+  physicalPurchaseOrderLineId: string | null;
+  /** @nullable */
+  purchaseOrderLineId: string | null;
+  batchInboundQuantity: string;
+  purchaseInboundQuantity: string;
+  otherInboundQuantity: string;
+  /** @nullable */
+  priceSource: ReconciliationBatchDtoPriceSource;
+  /** @nullable */
+  manualUnitPrice: string | null;
+}
+
+export interface ReconciliationBatchPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ReconciliationBatchDto[];
+}
+
+export interface PurchaseLineInventoryReconciliationDto {
+  purchasePrice: PurchaseStockPriceDto;
+  linkedBatchInboundQuantity: string;
+  cumulativeInboundQuantity: string;
+  quantityDifference: string;
+  batches: ReconciliationBatchPageDto;
+}
+
 export interface InspectionReceiptDto {
   receiptId: string;
   receiptNo: string;
@@ -1870,6 +2834,78 @@ export interface ProductPageDto {
    */
   pageSize: number;
   items: ProductDto[];
+}
+
+export interface ProductBomMaterialOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+}
+
+export interface ProductBomMaterialOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductBomMaterialOptionDto[];
+}
+
+export interface ProductBomLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerUnit: number;
+  /** 基础物料及其直属物料分类均已启用 */
+  selectable: boolean;
+}
+
+export interface ProductBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  lines: ProductBomLineDto[];
+}
+
+export interface ProductBomLineInputDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerUnit: number;
+}
+
+export interface UpdateProductBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @maxItems 200 */
+  lines: ProductBomLineInputDto[];
 }
 
 export interface CreateProductDto {
@@ -3175,6 +4211,420 @@ export interface WorkOrderCloseDto {
   reason?: string | null;
 }
 
+export interface WorkOrderBomLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerUnit: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  materialVariantId: string | null;
+  /** @nullable */
+  variantCode: string | null;
+  /** 物料可选，或已保存的默认版本仍可选。 */
+  selectable: boolean;
+  /** 用字符串返回工单计划量与单耗的乘积。 */
+  referenceQuantity: string;
+  /**
+   * 选定版本的可用库存。未选版或没有库存查看权限时为 null。
+   * @nullable
+   */
+  availableQuantity: string | null;
+}
+
+export interface WorkOrderBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId: string;
+  /**
+   * 第一次保存选版时须提交读取到的成品 BOM 版本。
+   * @minimum 1
+   * @maximum 4294967295
+   * @nullable
+   */
+  productBomVersion: number | null;
+  /** 工单已经保存默认版本。 */
+  saved: boolean;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  lines: WorkOrderBomLineDto[];
+}
+
+export interface WorkOrderBomVariantOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  variantCode: string;
+  selectable: boolean;
+}
+
+export interface WorkOrderBomVariantOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: WorkOrderBomVariantOptionDto[];
+}
+
+export interface WorkOrderBomChoiceDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+}
+
+export interface UpdateWorkOrderBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * 第一次保存选版时须提交读取到的成品 BOM 版本。
+   * @minimum 1
+   * @maximum 4294967295
+   * @nullable
+   */
+  productBomVersion?: number | null;
+  /** @minItems 1 */
+  lines: WorkOrderBomChoiceDto[];
+}
+
+export interface WorkOrderBomUpdateResultDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId: string;
+}
+
+export type MaterialDemandStatus = (typeof MaterialDemandStatus)[keyof typeof MaterialDemandStatus];
+
+export const MaterialDemandStatus = {
+  open: 'open',
+  fulfilled: 'fulfilled',
+  closed: 'closed',
+} as const;
+
+export interface TaskMaterialDemandLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  requestId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  requestKind: MaterialRequestKind;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   * @nullable
+   */
+  plannedQuantity: number | null;
+  /** @nullable */
+  reason: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   * @nullable
+   */
+  quantityPerUnit: number | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  requestedQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  issuedQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  outstandingQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  closedQuantity: number;
+  status: MaterialDemandStatus;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  retainedForWorkOrderId: string | null;
+}
+
+export interface TaskMaterialDemandPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TaskMaterialDemandLineDto[];
+}
+
+export type TaskMaterialSource = (typeof TaskMaterialSource)[keyof typeof TaskMaterialSource];
+
+export const TaskMaterialSource = {
+  work_order: 'work_order',
+  product: 'product',
+  none: 'none',
+} as const;
+
+export interface TaskMaterialBasisLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantityPerUnit: number;
+  /** @pattern ^[1-9][0-9]*$ */
+  requiredQuantity: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  defaultVariantId: string | null;
+  /** @nullable */
+  defaultVariantCode: string | null;
+  defaultVariantSelectable: boolean;
+}
+
+export interface TaskMaterialPreviewDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  status: ProductionTaskStatus;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+  initialConfirmed: boolean;
+  source: TaskMaterialSource;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @nullable
+   */
+  sourceVersion: number | null;
+  lines: TaskMaterialBasisLineDto[];
+}
+
+export interface TaskMaterialVariantOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  selectable: boolean;
+}
+
+export interface TaskMaterialVariantOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TaskMaterialVariantOptionDto[];
+}
+
+export interface TaskMaterialEntryDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+export type ConfirmTaskInitialMaterialsDtoSource =
+  (typeof ConfirmTaskInitialMaterialsDtoSource)[keyof typeof ConfirmTaskInitialMaterialsDtoSource];
+
+export const ConfirmTaskInitialMaterialsDtoSource = {
+  work_order: 'work_order',
+  product: 'product',
+} as const;
+
+export interface ConfirmTaskInitialMaterialsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  source: ConfirmTaskInitialMaterialsDtoSource;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  sourceVersion: number;
+  /** @minItems 1 */
+  lines: TaskMaterialEntryDto[];
+}
+
+export interface TaskMaterialRequestResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  requestId: string;
+}
+
+export interface AddTaskMaterialDemandsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+  /** @minItems 1 */
+  lines: TaskMaterialEntryDto[];
+}
+
+export interface CloseTaskMaterialDemandDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+}
+
+export interface TaskMaterialCloseResultDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+}
+
+export interface RetainedWorkOrderMaterialDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  retainedQuantity: number;
+}
+
+export interface RetainedWorkOrderMaterialPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: RetainedWorkOrderMaterialDto[];
+}
+
 export type ProductionTaskType = (typeof ProductionTaskType)[keyof typeof ProductionTaskType];
 
 export const ProductionTaskType = {
@@ -3210,6 +4660,8 @@ export type ProductionTaskItemDtoMaterialStatus =
 
 export const ProductionTaskItemDtoMaterialStatus = {
   unconfigured: 'unconfigured',
+  requested: 'requested',
+  closed: 'closed',
 } as const;
 
 export interface ProductionTaskItemDto {
@@ -3436,6 +4888,8 @@ export type ProductionTaskDetailDtoMaterialStatus =
 
 export const ProductionTaskDetailDtoMaterialStatus = {
   unconfigured: 'unconfigured',
+  requested: 'requested',
+  closed: 'closed',
 } as const;
 
 /**
@@ -3596,6 +5050,25 @@ export interface CreateProductionTaskDto {
   remark?: string | null;
 }
 
+export type TaskMaterialDispositionDtoDisposition =
+  (typeof TaskMaterialDispositionDtoDisposition)[keyof typeof TaskMaterialDispositionDtoDisposition];
+
+export const TaskMaterialDispositionDtoDisposition = {
+  withdraw: 'withdraw',
+  retain: 'retain',
+} as const;
+
+export interface TaskMaterialDispositionDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  disposition: TaskMaterialDispositionDtoDisposition;
+}
+
 export interface UpdateProductionTaskDto {
   /**
    * 省略时保留原工单。传空值解除关联。
@@ -3636,6 +5109,8 @@ export interface UpdateProductionTaskDto {
    * @maximum 4294967295
    */
   version: number;
+  /** 更正成品时，逐行撤回未领需求或保留给原工单备料。 */
+  materialDispositions?: TaskMaterialDispositionDto[];
 }
 
 export interface ProductionTaskSopOverrideDto {
@@ -3655,6 +5130,16 @@ export interface ReleaseProductionTaskDto {
   stepOverrides?: ProductionTaskSopOverrideDto[];
 }
 
+export interface ReviewedTaskDemandDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+}
+
 export interface FinishProductionTaskDto {
   /**
    * @minimum 1
@@ -3666,7 +5151,24 @@ export interface FinishProductionTaskDto {
    * @maxLength 5000
    */
   reason: string;
+  /** 办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。 */
+  reviewedDemands?: ReviewedTaskDemandDto[];
   mode: ProductionTaskFinishMode;
+}
+
+export interface CloseTaskWithMaterialsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+  /** 办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。 */
+  reviewedDemands?: ReviewedTaskDemandDto[];
 }
 
 export type TrackingCardStatus = (typeof TrackingCardStatus)[keyof typeof TrackingCardStatus];
@@ -4808,6 +6310,425 @@ export type ListReceiptPurchaseOrderOptionsParams = {
   keyword?: string;
 };
 
+export type ListInventoryBalancesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId?: string;
+};
+
+export type ListInventoryMaterialDemandsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * 选定工单时列该工单下的任务。省略时列工单汇总和独立任务。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId?: string;
+};
+
+export type ListInventoryBatchesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  kind: ListInventoryBatchesKind;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId?: string;
+  batchStatus?: ListInventoryBatchesBatchStatus;
+  /** 仅列出可用库存大于零的批次 */
+  positiveAvailableOnly?: boolean;
+  /** 仅列出仍有库存可分配的批次 */
+  positiveAvailableToAllocateOnly?: boolean;
+};
+
+export type ListInventoryBatchesKind =
+  (typeof ListInventoryBatchesKind)[keyof typeof ListInventoryBatchesKind];
+
+export const ListInventoryBatchesKind = {
+  material: 'material',
+  finished_product: 'finished_product',
+} as const;
+
+export type ListInventoryBatchesBatchStatus =
+  (typeof ListInventoryBatchesBatchStatus)[keyof typeof ListInventoryBatchesBatchStatus];
+
+export const ListInventoryBatchesBatchStatus = {
+  available: 'available',
+  frozen: 'frozen',
+  disabled: 'disabled',
+} as const;
+
+export type ListInventoryBatchOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  kind: ListInventoryBatchOptionsKind;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId?: string;
+  batchStatus?: ListInventoryBatchOptionsBatchStatus;
+  /** 仅列出可用库存大于零的批次 */
+  positiveAvailableOnly?: boolean;
+  /** 仅列出仍有库存可分配的批次 */
+  positiveAvailableToAllocateOnly?: boolean;
+};
+
+export type ListInventoryBatchOptionsKind =
+  (typeof ListInventoryBatchOptionsKind)[keyof typeof ListInventoryBatchOptionsKind];
+
+export const ListInventoryBatchOptionsKind = {
+  material: 'material',
+  finished_product: 'finished_product',
+} as const;
+
+export type ListInventoryBatchOptionsBatchStatus =
+  (typeof ListInventoryBatchOptionsBatchStatus)[keyof typeof ListInventoryBatchOptionsBatchStatus];
+
+export const ListInventoryBatchOptionsBatchStatus = {
+  available: 'available',
+  frozen: 'frozen',
+  disabled: 'disabled',
+} as const;
+
+export type ListInventoryTransactionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  transactionId?: string;
+};
+
+export type ListInventoryItemOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  kind: ListInventoryItemOptionsKind;
+};
+
+export type ListInventoryItemOptionsKind =
+  (typeof ListInventoryItemOptionsKind)[keyof typeof ListInventoryItemOptionsKind];
+
+export const ListInventoryItemOptionsKind = {
+  material: 'material',
+  finished_product: 'finished_product',
+} as const;
+
+export type ListInventoryOrdersParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  kind: ListInventoryOrdersKind;
+  sourceType?: ListInventoryOrdersSourceType;
+  status?: ListInventoryOrdersStatus;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  procurementReceiptLineId?: string;
+};
+
+export type ListInventoryOrdersKind =
+  (typeof ListInventoryOrdersKind)[keyof typeof ListInventoryOrdersKind];
+
+export const ListInventoryOrdersKind = {
+  material: 'material',
+  finished_product: 'finished_product',
+} as const;
+
+export type ListInventoryOrdersSourceType =
+  (typeof ListInventoryOrdersSourceType)[keyof typeof ListInventoryOrdersSourceType];
+
+export const ListInventoryOrdersSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export type ListInventoryOrdersStatus =
+  (typeof ListInventoryOrdersStatus)[keyof typeof ListInventoryOrdersStatus];
+
+export const ListInventoryOrdersStatus = {
+  pending: 'pending',
+  pending_picking: 'pending_picking',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type CreateInventoryOrderParams = {
+  sourceType?: CreateInventoryOrderSourceType;
+};
+
+export type CreateInventoryOrderSourceType =
+  (typeof CreateInventoryOrderSourceType)[keyof typeof CreateInventoryOrderSourceType];
+
+export const CreateInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export type UpdateInventoryOrderParams = {
+  sourceType?: UpdateInventoryOrderSourceType;
+};
+
+export type UpdateInventoryOrderSourceType =
+  (typeof UpdateInventoryOrderSourceType)[keyof typeof UpdateInventoryOrderSourceType];
+
+export const UpdateInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export type ListInventoryLineCorrectionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type CorrectInventoryLineParams = {
+  sourceType?: CorrectInventoryLineSourceType;
+};
+
+export type CorrectInventoryLineSourceType =
+  (typeof CorrectInventoryLineSourceType)[keyof typeof CorrectInventoryLineSourceType];
+
+export const CorrectInventoryLineSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export type ListPurchaseInboundSourcesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  receiptLineId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId?: string;
+};
+
+export type ConfirmInventoryOrderParams = {
+  sourceType?: ConfirmInventoryOrderSourceType;
+};
+
+export type ConfirmInventoryOrderSourceType =
+  (typeof ConfirmInventoryOrderSourceType)[keyof typeof ConfirmInventoryOrderSourceType];
+
+export const ConfirmInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export type CancelInventoryOrderParams = {
+  sourceType?: CancelInventoryOrderSourceType;
+};
+
+export type CancelInventoryOrderSourceType =
+  (typeof CancelInventoryOrderSourceType)[keyof typeof CancelInventoryOrderSourceType];
+
+export const CancelInventoryOrderSourceType = {
+  other: 'other',
+  purchase: 'purchase',
+  production_issue: 'production_issue',
+  production_return: 'production_return',
+} as const;
+
+export type ListInventoryMaterialAllocationDemandsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId?: string;
+  /** @maxLength 200 */
+  keyword?: string;
+};
+
+export type ListInventoryMaterialAllocationsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId?: string;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId?: string;
+};
+
+export type ListProductionIssueTaskOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+};
+
+export type ListProductionReturnTaskOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+};
+
+export type ListProductionIssueCandidatesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+};
+
+export type ListProductionReturnCandidatesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+};
+
+export type ListInventoryBatchPurchaseLineOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialVariantId: string;
+};
+
+export type GetPurchaseLineInventoryReconciliationParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListPurchaseLineInventoryBatchOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+};
+
 export type ListInspectionReceiptsParams = {
   /**
    * @minimum 1
@@ -4896,6 +6817,21 @@ export type ListProductsParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId?: string;
   acquireMethod?: ProductAcquireMethod;
+};
+
+export type ListBomMaterialOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 255 */
+  keyword?: string;
 };
 
 export type ListTechnicalFilesParams = {
@@ -5047,6 +6983,66 @@ export type ListWorkOrderHistoryParams = {
 };
 
 export type ListWorkOrderOutputsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListWorkOrderBomVariantOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /** @maxLength 100 */
+  keyword?: string;
+};
+
+export type ListTaskMaterialDemandsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListTaskMaterialVariantOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId?: string;
+};
+
+export type ListWorkOrderRetainedMaterialDemandsParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991

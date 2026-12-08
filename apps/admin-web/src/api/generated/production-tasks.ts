@@ -5,6 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AddTaskMaterialDemandsDto,
+  CloseTaskMaterialDemandDto,
+  CloseTaskWithMaterialsDto,
+  ConfirmTaskInitialMaterialsDto,
   CreateProductionTaskDto,
   FinishProductionTaskDto,
   ListProductionTaskHistoryParams,
@@ -13,12 +17,19 @@ import type {
   ListProductionTaskProductOptionsParams,
   ListProductionTaskWorkOrderOptionsParams,
   ListProductionTasksParams,
+  ListTaskMaterialDemandsParams,
+  ListTaskMaterialVariantOptionsParams,
   ProcessRouteOptionDto,
   ProductionHistoryPageDto,
   ProductionTaskDetailDto,
   ProductionTaskPageDto,
   ProductionTaskWorkOrderOptionPageDto,
   ReleaseProductionTaskDto,
+  TaskMaterialCloseResultDto,
+  TaskMaterialDemandPageDto,
+  TaskMaterialPreviewDto,
+  TaskMaterialRequestResultDto,
+  TaskMaterialVariantOptionPageDto,
   UpdateProductionTaskDto,
   WorkOrderOutputPageDto,
   WorkOrderOwnerOptionPageDto,
@@ -31,6 +42,110 @@ import { apiRequest } from '../http';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+/**
+ * @summary 查询任务的用料需求
+ */
+export const listTaskMaterialDemands = (
+  id: string,
+  params?: ListTaskMaterialDemandsParams,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialDemandPageDto>>,
+) => {
+  return apiRequest<TaskMaterialDemandPageDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 预览任务初始用料
+ */
+export const previewTaskInitialMaterials = (
+  id: string,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialPreviewDto>>,
+) => {
+  return apiRequest<TaskMaterialPreviewDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/initial-preview`,
+      method: 'GET',
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询任务用料的启用版本候选
+ */
+export const listTaskMaterialVariantOptions = (
+  id: string,
+  params?: ListTaskMaterialVariantOptionsParams,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialVariantOptionPageDto>>,
+) => {
+  return apiRequest<TaskMaterialVariantOptionPageDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/variant-options`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 确认任务的初始需求
+ */
+export const confirmTaskInitialMaterials = (
+  id: string,
+  confirmTaskInitialMaterialsDto: ConfirmTaskInitialMaterialsDto,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialRequestResultDto>>,
+) => {
+  return apiRequest<TaskMaterialRequestResultDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/actions/confirm-initial`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: confirmTaskInitialMaterialsDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 人工追加任务用料需求
+ */
+export const addTaskMaterialDemands = (
+  id: string,
+  addTaskMaterialDemandsDto: AddTaskMaterialDemandsDto,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialRequestResultDto>>,
+) => {
+  return apiRequest<TaskMaterialRequestResultDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/actions/add-manual`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: addTaskMaterialDemandsDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 关闭一行任务用料的剩余需求
+ */
+export const closeTaskMaterialDemand = (
+  id: string,
+  demandId: string,
+  closeTaskMaterialDemandDto: CloseTaskMaterialDemandDto,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialCloseResultDto>>,
+) => {
+  return apiRequest<TaskMaterialCloseResultDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/${encodeURIComponent(String(demandId))}/actions/close`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: closeTaskMaterialDemandDto,
+    },
+    options,
+  );
+};
 /**
  * @summary 查询生产任务
  */
@@ -249,7 +364,7 @@ export const finishProductionTask = (
  */
 export const cancelProductionTask = (
   id: string,
-  workOrderReasonDto: WorkOrderReasonDto,
+  closeTaskWithMaterialsDto: CloseTaskWithMaterialsDto,
   options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
 ) => {
   return apiRequest<ProductionTaskDetailDto>(
@@ -257,7 +372,7 @@ export const cancelProductionTask = (
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/cancel`,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      data: workOrderReasonDto,
+      data: closeTaskWithMaterialsDto,
     },
     options,
   );
@@ -285,6 +400,24 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
+export type ListTaskMaterialDemandsResult = NonNullable<
+  Awaited<ReturnType<typeof listTaskMaterialDemands>>
+>;
+export type PreviewTaskInitialMaterialsResult = NonNullable<
+  Awaited<ReturnType<typeof previewTaskInitialMaterials>>
+>;
+export type ListTaskMaterialVariantOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listTaskMaterialVariantOptions>>
+>;
+export type ConfirmTaskInitialMaterialsResult = NonNullable<
+  Awaited<ReturnType<typeof confirmTaskInitialMaterials>>
+>;
+export type AddTaskMaterialDemandsResult = NonNullable<
+  Awaited<ReturnType<typeof addTaskMaterialDemands>>
+>;
+export type CloseTaskMaterialDemandResult = NonNullable<
+  Awaited<ReturnType<typeof closeTaskMaterialDemand>>
+>;
 export type ListProductionTasksResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTasks>>
 >;

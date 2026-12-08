@@ -299,35 +299,45 @@
                 下达
               </el-button>
               <el-dropdown
-                v-if="canTransition"
                 trigger="click"
-                :disabled="!hasMoreActions(row) || Boolean(draft)"
+                :disabled="Boolean(draft)"
               >
                 <el-button
                   link
                   type="primary"
-                  :disabled="!hasMoreActions(row) || Boolean(draft)"
+                  :disabled="Boolean(draft)"
                   >更多</el-button
                 >
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item
-                      v-if="row.status === 'released'"
+                      v-if="canConfigureBom(row)"
+                      @click="openBom(row, 'configure')"
+                      >配置 BOM</el-dropdown-item
+                    >
+                    <el-dropdown-item @click="openBom(row, 'reference')">
+                      查看备料参考
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="canTransition && row.status === 'released'"
+                      divided
                       @click="openTransition(row, 'complete')"
                       >确认工单完工</el-dropdown-item
                     >
                     <el-dropdown-item
-                      v-if="row.status === 'released'"
+                      v-if="canTransition && row.status === 'released'"
                       @click="openTransition(row, 'early-close')"
                       >提前关闭工单</el-dropdown-item
                     >
                     <el-dropdown-item
-                      v-if="row.status === 'draft'"
+                      v-if="canTransition && row.status === 'draft'"
+                      divided
                       @click="openTransition(row, 'cancel')"
                       >取消工单</el-dropdown-item
                     >
                     <el-dropdown-item
-                      v-if="row.status === 'completed'"
+                      v-if="canTransition && row.status === 'completed'"
+                      divided
                       @click="openTransition(row, 'archive')"
                       >归档完工工单</el-dropdown-item
                     >
@@ -370,7 +380,7 @@
     />
     <WorkOrderDetailDialog
       v-if="detailId"
-      :visible="pageActive"
+      :visible="pageActive && !bomTarget"
       :order="activeOrder"
       :history="detailHistory"
       :loading="detailLoading"
@@ -378,9 +388,21 @@
       :output-failed="outputFailed"
       :output-total="outputTotal"
       :can-view-task="canViewTask"
+      :can-configure-bom="Boolean(activeOrder && canConfigureBom(activeOrder))"
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
       @open-task="openTask"
+      @open-bom="openDetailBom"
+    />
+    <WorkOrderBomDialog
+      v-if="bomTarget"
+      :key="bomTarget.order.id"
+      :order="bomTarget.order"
+      :mode="bomTarget.mode"
+      :visible="pageActive"
+      :current="scope.isCurrent"
+      @close="bomTarget = undefined"
+      @saved="onBomSaved"
     />
     <WorkOrderTransitionDialog
       v-if="transition"
@@ -424,6 +446,7 @@ import { useTabsStore } from '../../../stores/tabs';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import { useProductionHistory } from '../history/use-production-history';
 import { lastTaskChange } from '../tasks/task-changes';
+import WorkOrderBomDialog from './WorkOrderBomDialog.vue';
 import WorkOrderDetailDialog from './WorkOrderDetailDialog.vue';
 import WorkOrderFormDialog from './WorkOrderFormDialog.vue';
 import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
@@ -453,6 +476,8 @@ import {
 
 defineOptions({ name: 'ProductionOrdersPage' });
 
+type BomMode = 'configure' | 'reference';
+
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
@@ -471,7 +496,7 @@ const canUpdate = computed(() => auth.hasPermission(workOrderPermissions.update)
 const canTransition = computed(() => auth.hasPermission(workOrderPermissions.transition));
 const canViewTask = computed(() => auth.hasPermission(taskPermissions.view));
 const actionColumnWidth = computed(
-  () => 86 + (canUpdate.value ? 44 : 0) + (canTransition.value ? 94 : 0),
+  () => 130 + (canUpdate.value ? 44 : 0) + (canTransition.value ? 50 : 0),
 );
 
 const {
@@ -491,6 +516,7 @@ const {
 const detailId = ref<string>();
 const detailHistory = useProductionHistory('work-order', detailId, scope);
 const activeOrder = shallowRef<WorkOrderDetailDto>();
+const bomTarget = shallowRef<{ order: WorkOrderItemDto; mode: BomMode }>();
 const detailLoading = ref(false);
 const detailFailed = ref(false);
 const outputFailed = ref(false);
@@ -541,8 +567,27 @@ function orderRowClass({ row }: { row: WorkOrderItemDto }): string {
   return orderDeadline(row).tone === 'overdue' ? 'deadline-overdue-row' : '';
 }
 
-function hasMoreActions(row: WorkOrderItemDto): boolean {
-  return ['draft', 'released', 'completed'].includes(row.status);
+function canConfigureBom(row: WorkOrderItemDto): boolean {
+  return canUpdate.value && row.status === 'released' && row.productId !== null;
+}
+
+function openBom(order: WorkOrderItemDto, mode: BomMode): void {
+  if (!scope.isCurrent() || draft.value || transition.value || bomTarget.value) return;
+  if (mode === 'configure' && !canConfigureBom(order)) return;
+  stopEditRead();
+  bomTarget.value = { order, mode };
+}
+
+function openDetailBom(mode: BomMode): void {
+  if (activeOrder.value) openBom(activeOrder.value, mode);
+}
+
+function onBomSaved(): void {
+  const id = bomTarget.value?.order.id;
+  bomTarget.value = undefined;
+  if (pageActive.value) ElMessage.success('工单 BOM 选版已保存。');
+  if (detailId.value === id) refreshDetailAndHistory();
+  void loadOrders();
 }
 
 function applySavedOrder(order: WorkOrderDetailDto): void {
@@ -732,14 +777,15 @@ function locateWorkOrder(): void {
     typeof id !== 'string' ||
     detailId.value === id ||
     draft.value ||
-    transition.value
+    transition.value ||
+    bomTarget.value
   )
     return;
   if (/^[1-9][0-9]{0,19}$/u.test(id)) showOrderDetail(id);
 }
 
 watch(
-  [() => route.name, () => route.query.workOrderId, pageActive, draft, transition],
+  [() => route.name, () => route.query.workOrderId, pageActive, draft, transition, bomTarget],
   locateWorkOrder,
   { immediate: true },
 );

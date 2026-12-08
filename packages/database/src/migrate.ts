@@ -33,9 +33,24 @@ const identityTables = [
 ];
 const maxUnsignedBigint = 18_446_744_073_709_551_615n;
 const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0023_product_and_work_order_bom', ['product_bom_line', 'production_work_order_bom_line']],
+  ['0024_task_material_demands', ['production_material_request', 'production_material_demand']],
   ['0018_procurement_orders', ['procurement_order', 'procurement_order_line']],
   ['0019_procurement_receipts', ['procurement_receipt', 'procurement_receipt_line', 'procurement_receipt_handling']],
   ['0020_quality_incoming_reports', ['quality_incoming_inspection_report']],
+  [
+    '0021_inventory',
+    [
+      'inbound_order',
+      'inbound_detail',
+      'outbound_order',
+      'outbound_detail',
+      'item_batch',
+      'inventory_transaction',
+      'inventory_batch_balance',
+      'inventory_material_variant_balance',
+    ],
+  ],
   ['0001_procurement_supplier', ['procurement_supplier']],
   ['0002_operation_log', ['operation_log']],
   [identityMigration, identityTables],
@@ -72,6 +87,13 @@ const migrationsKeepingInitialTables = new Set([
   '0006_identity_role_management',
   '0007_identity_administrator_full_access',
   '0011_product_specification_files',
+  '0022_inventory_purchase_pricing',
+]);
+
+// 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。
+const mixedMigrationTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0025_inventory_production_material', ['inventory_material_allocation']],
+  ['0026_inventory_quantity_correction', ['inventory_quantity_correction']],
 ]);
 
 class MigrationError extends Error {}
@@ -167,11 +189,12 @@ async function readHistory(
 
   // Subsequent migrations can legitimately rename or remove bootstrap tables.
   const hasLaterSchemaChanges = records.some(
-    ({ name, state }) => state !== 'reverted' && !initialTables.has(name) && !migrationsKeepingInitialTables.has(name),
+    ({ name, state }) => state !== 'reverted' && !initialTables.has(name) &&
+      !mixedMigrationTables.has(name) && !migrationsKeepingInitialTables.has(name),
   );
   if (!hasLaterSchemaChanges) {
     for (const [index, migration] of migrations.entries()) {
-      const { tableNames } = migration;
+      const tableNames = mixedMigrationTables.get(migration.name) ?? migration.tableNames;
       if (tableNames.length === 0) continue;
       const state = records[index]?.state;
       const existing = tableNames.filter((table) => tables.has(table));
@@ -219,6 +242,16 @@ async function readFirstIdentityUserId(connection: PoolConnection): Promise<bigi
 
 function normalizeCreateTable(sql: string): string {
   return sql
+    // SHOW CREATE quotes plain identifiers and lowercases column types.
+    .replace(/^( +)(\w+) (BIGINT|INT|VARCHAR|DATETIME|TEXT)(\([\d,]+\))?( UNSIGNED)?\b/gm,
+      (_match: string, spaces: string, name: string, type: string, size = '', unsigned = '') =>
+        spaces + '`' + name + '` ' + type.toLowerCase() + size + unsigned.toLowerCase(),
+    )
+    .replace(/^( +)((?:UNIQUE )?KEY) (\w+) \(/gm, '$1$2 `$3` (')
+    .replace(/^( +(?:PRIMARY KEY|(?:UNIQUE )?KEY `\w+`) \()([\w, ]+)(\),?$)/gm,
+      (_match: string, prefix: string, columns: string, end: string) =>
+        prefix + columns.split(',').map((name) => '`' + name.trim() + '`').join(',') + end,
+    )
     // MySQL quotes numeric defaults in SHOW CREATE and pads DECIMAL to its column scale.
     .replace(
       /^([ \t]*`\w+` (?:tinyint|int|bigint|decimal\(\d+,\d+\))(?: unsigned)? NOT NULL DEFAULT )('?)(\d+)(?:\.(\d+))?\2(?=,?$)/gim,
@@ -288,6 +321,21 @@ async function applyMigration(
        WHERE actor_id = 0 AND action = 'identity.admin.initialize'`,
     );
     if (Number(initial.role_count) > 1) throw new MigrationError('初始化记录对应多个管理员角色，请先核对。');
+  }
+  if (migration.name === '0026_inventory_quantity_correction' && state !== 'applying') {
+    const [legacyStock] = await connection.query<RowDataPacket[]>(
+      `SELECT 1 FROM inbound_order h JOIN inbound_detail d ON d.inbound_id = h.id
+        WHERE h.status = 'completed' AND d.is_removed = 0
+       UNION ALL
+       SELECT 1 FROM outbound_order h JOIN outbound_detail d ON d.outbound_id = h.id
+        WHERE h.status = 'completed' AND d.is_removed = 0
+       UNION ALL SELECT 1 FROM inbound_detail WHERE corrects_transaction_id IS NOT NULL
+       UNION ALL SELECT 1 FROM outbound_detail WHERE corrects_transaction_id IS NOT NULL
+       LIMIT 1`,
+    );
+    if (legacyStock.length > 0) {
+      throw new MigrationError('目标库已有入账的出入库明细或旧数量更正记录，请使用新的开发库执行 0026。');
+    }
   }
   const firstUserId =
     migration.name === identityMigration ? await readFirstIdentityUserId(connection) : undefined;

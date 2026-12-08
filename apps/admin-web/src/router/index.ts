@@ -21,6 +21,11 @@ import { useAuthStore } from '../stores/auth';
 import { useTabsStore } from '../stores/tabs';
 import { RouteMessageBox } from '../utils/route-message-box';
 import HomeView from '../views/HomeView.vue';
+import {
+  inventoryPagePermissions,
+  inventoryRouteNames,
+  materialInventoryPagePermissions,
+} from '../views/inventory/inventory-navigation';
 import { canOpenPage } from './navigation';
 
 declare module 'vue-router' {
@@ -52,6 +57,26 @@ const pages: RouteRecordRaw[] = [
       title: '采购到货',
       keepAliveName: 'PurchaseReceiptsPage',
       permission: receiptPermissions.view,
+    },
+  },
+  {
+    path: 'inventory/materials',
+    name: inventoryRouteNames.material,
+    component: () => import('../views/inventory/MaterialInventoryPage.vue'),
+    meta: {
+      title: '物料库存',
+      keepAliveName: 'MaterialInventoryPage',
+      permission: materialInventoryPagePermissions,
+    },
+  },
+  {
+    path: 'inventory/finished-products',
+    name: inventoryRouteNames.finished_product,
+    component: () => import('../views/inventory/FinishedInventoryPage.vue'),
+    meta: {
+      title: '成品库存',
+      keepAliveName: 'FinishedInventoryPage',
+      permission: inventoryPagePermissions,
     },
   },
   {

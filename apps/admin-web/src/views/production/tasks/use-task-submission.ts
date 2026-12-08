@@ -34,7 +34,7 @@ function newKey(): string {
 
 export function useTaskSubmission(scope: WorkOrderPageScope) {
   const submitting = ref(false);
-  const failure = ref<{ kind: FailureKind; message: string }>();
+  const failure = ref<{ kind: FailureKind; message: string; code?: string }>();
   const retryable = ref(false);
   let current: Submission | undefined;
 
@@ -108,6 +108,7 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
       } else {
         failure.value = {
           kind: 'rejected',
+          code: error.code,
           message: error.status === 403 ? '当前账号没有办理此任务操作的权限。' : error.message,
         };
         retryable.value = false;

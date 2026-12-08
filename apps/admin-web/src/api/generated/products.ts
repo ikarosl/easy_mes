@@ -6,10 +6,14 @@
  */
 import type {
   CreateProductDto,
+  ListBomMaterialOptionsParams,
   ListProductsParams,
+  ProductBomDto,
+  ProductBomMaterialOptionPageDto,
   ProductDto,
   ProductPageDto,
   ProductStatusUpdateDto,
+  UpdateProductBomDto,
   UpdateProductDto,
 } from './api.schemas';
 
@@ -47,6 +51,18 @@ export const createProduct = (
   );
 };
 /**
+ * @summary 查询 BOM 基础物料候选
+ */
+export const listBomMaterialOptions = (
+  params?: ListBomMaterialOptionsParams,
+  options?: SecondParameter<typeof apiRequest<ProductBomMaterialOptionPageDto>>,
+) => {
+  return apiRequest<ProductBomMaterialOptionPageDto>(
+    { url: `/api/product/products/bom-material-options`, method: 'GET', params },
+    options,
+  );
+};
+/**
  * @summary 查询成品详情
  */
 export const getProduct = (
@@ -77,6 +93,36 @@ export const updateProduct = (
   );
 };
 /**
+ * @summary 查看成品 BOM
+ */
+export const getProductBom = (
+  id: string,
+  options?: SecondParameter<typeof apiRequest<ProductBomDto>>,
+) => {
+  return apiRequest<ProductBomDto>(
+    { url: `/api/product/products/${encodeURIComponent(String(id))}/bom`, method: 'GET' },
+    options,
+  );
+};
+/**
+ * @summary 保存整份成品 BOM
+ */
+export const updateProductBom = (
+  id: string,
+  updateProductBomDto: UpdateProductBomDto,
+  options?: SecondParameter<typeof apiRequest<ProductBomDto>>,
+) => {
+  return apiRequest<ProductBomDto>(
+    {
+      url: `/api/product/products/${encodeURIComponent(String(id))}/bom`,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      data: updateProductBomDto,
+    },
+    options,
+  );
+};
+/**
  * @summary 启用或停用成品
  */
 export const setProductStatus = (
@@ -101,6 +147,11 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 export type ListProductsResult = NonNullable<Awaited<ReturnType<typeof listProducts>>>;
 export type CreateProductResult = NonNullable<Awaited<ReturnType<typeof createProduct>>>;
+export type ListBomMaterialOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listBomMaterialOptions>>
+>;
 export type GetProductResult = NonNullable<Awaited<ReturnType<typeof getProduct>>>;
 export type UpdateProductResult = NonNullable<Awaited<ReturnType<typeof updateProduct>>>;
+export type GetProductBomResult = NonNullable<Awaited<ReturnType<typeof getProductBom>>>;
+export type UpdateProductBomResult = NonNullable<Awaited<ReturnType<typeof updateProductBom>>>;
 export type SetProductStatusResult = NonNullable<Awaited<ReturnType<typeof setProductStatus>>>;

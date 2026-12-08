@@ -4,3 +4,14 @@ export {
   seedDemoWorkOrders,
   seedDemoTask,
 } from './infrastructure/mysql-seed-demo-work-orders.js';
+export {
+  listOutstandingMaterialDemands,
+  outstandingMaterialTotalsQuery,
+  stockMaterialDemandsQuery,
+  type OutstandingMaterialDemand,
+} from './material-demand/infrastructure/task-material-outstanding.js';
+export {
+  lockTaskMaterialDemandsForStock,
+  recordTaskMaterialIssue,
+  type StockTaskMaterialDemand,
+} from './material-demand/infrastructure/task-material-execution.js';

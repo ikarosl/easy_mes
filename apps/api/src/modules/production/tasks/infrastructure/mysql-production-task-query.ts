@@ -55,6 +55,7 @@ interface TaskRow extends RowDataPacket {
 }
 
 interface TaskWithOrderRow extends TaskRow {
+  material_status: TaskWithOrder['materialStatus'];
   work_order_no: string | null;
   work_order_status: TaskWorkOrder['status'] | null;
 }
@@ -102,7 +103,13 @@ const taskColumns = `t.id, t.task_no, t.task_type, t.work_order_id, t.product_id
   t.route_id, t.route_code, t.status, t.remark, t.released_at, t.released_by, t.started_at,
   t.started_by, t.completed_at, t.completed_by, t.finish_mode, t.finish_reason, t.cancelled_at,
   t.cancelled_by, t.cancel_reason, t.created_by, t.created_at, t.updated_at, t.version`;
-const taskWithOrderColumns = `${taskColumns}, w.work_order_no, w.status AS work_order_status`;
+const taskWithOrderColumns = `${taskColumns}, w.work_order_no, w.status AS work_order_status,
+  CASE WHEN EXISTS (
+    SELECT 1 FROM production_material_request r JOIN production_material_demand d ON d.request_id = r.id
+    WHERE r.task_id = t.id AND d.status = 'open'
+  ) THEN 'requested' WHEN EXISTS (
+    SELECT 1 FROM production_material_request r WHERE r.task_id = t.id AND r.product_id = t.product_id
+  ) THEN 'closed' ELSE 'unconfigured' END AS material_status`;
 const taskWithOrderFrom =
   'production_task t LEFT JOIN production_work_order w ON w.id = t.work_order_id';
 const workOrderColumns = `w.id, w.work_order_no, w.order_type, w.product_id,
@@ -326,6 +333,7 @@ function mapTask(row: TaskRow): TaskRecord {
 function mapTaskWithOrder(row: TaskWithOrderRow): TaskWithOrder {
   return {
     ...mapTask(row),
+    materialStatus: row.material_status,
     workOrderNo: row.work_order_no,
     workOrderStatus:
       row.work_order_status === null ? null : displayWorkOrderStatus(row.work_order_status),

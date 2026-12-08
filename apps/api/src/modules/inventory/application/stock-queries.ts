@@ -1,0 +1,167 @@
+import type {
+  InventoryItemKind as InventoryKind,
+  InventoryDirection,
+  InventorySourceType,
+} from '@mes/contracts/inventory';
+import type {
+  PurchaseInboundReceiptQuery,
+  PurchaseInboundReceiptSource,
+} from '../../procurement/receipts/public.js';
+export type { InventoryKind, InventoryDirection };
+
+export interface StockSearch {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+  kind?: InventoryKind;
+  materialVariantId?: string;
+  productId?: string;
+  batchId?: string;
+  transactionId?: string;
+  procurementReceiptLineId?: string;
+  batchStatus?: string;
+  positiveAvailableOnly?: boolean;
+  positiveAvailableToAllocateOnly?: boolean;
+  status?: string;
+}
+
+export interface InventoryPage<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface InventoryBalance {
+  materialVariantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  availableQuantity: string;
+  issuable: boolean;
+  issuableQuantity: string;
+  reservedQuantity: string;
+  availableToAllocateQuantity: string;
+  outstandingQuantity: string;
+  shortageQuantity: string;
+}
+
+export interface InventoryMaterialDemandSearch {
+  page?: number;
+  pageSize?: number;
+  workOrderId?: string;
+}
+
+export interface InventoryBatch {
+  id: string;
+  batchCode: string;
+  kind: InventoryKind;
+  materialVariantId: string | null;
+  productId: string | null;
+  code: string;
+  name: string;
+  unit: string;
+  batchStatus: string;
+  availableQuantity: string;
+  availableToAllocateQuantity: string;
+}
+
+export interface InventoryTransaction {
+  id: string;
+  batchId: string;
+  batchCode: string;
+  orderId: string;
+  orderNo: string;
+  lineId: string;
+  lineNo: number;
+  direction: InventoryDirection;
+  sourceType: InventorySourceType;
+  quantityChange: number;
+  stockStatus: string;
+  postedAt: string;
+  correctionId: string | null;
+}
+
+export interface InventoryOrder {
+  id: string;
+  orderNo: string;
+  kind: InventoryKind;
+  direction: InventoryDirection;
+  sourceType: InventorySourceType;
+  status: string;
+  version: number;
+  lineCount: number;
+  reason: string | null;
+  remark: string | null;
+  createdAt: string;
+  createdBy: string;
+  confirmedAt: string | null;
+  confirmedBy: string | null;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+  cancelReason: string | null;
+}
+
+export interface InventoryLine {
+  id: string;
+  lineNo: number;
+  materialVariantId: string | null;
+  productId: string | null;
+  code: string;
+  name: string;
+  unit: string;
+  batchId: string | null;
+  batchCode: string | null;
+  targetMode: string | null;
+  newBatchKey: string | null;
+  quantity: number;
+  effectiveQuantity: number | null;
+  remark: string | null;
+  transactionId: string | null;
+  purchaseOrderLineId: string | null;
+  procurementReceiptLineId: string | null;
+  source: PurchaseInboundSource | null;
+  productionSource: ProductionStockLineSource | null;
+}
+
+export interface InventoryLineCorrection {
+  id: string;
+  beforeQuantity: number;
+  afterQuantity: number;
+  reason: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface ProductionStockLineSource {
+  taskId: string;
+  taskNo: string;
+  workOrderId: string | null;
+  workOrderNo: string | null;
+  productId: string;
+  allocationId: string;
+  issueDetailId: string;
+  issueOrderId: string;
+  issueOrderNo: string;
+  issueLineNo: number;
+  issuedQuantity: string | null;
+  returnedQuantity: string | null;
+  netIssuedQuantity: string | null;
+}
+
+export type PurchaseInboundSourceQuery = PurchaseInboundReceiptQuery;
+
+export interface PurchaseInboundSource extends PurchaseInboundReceiptSource {
+  inboundQuantity: string;
+}
+
+export interface InventoryItemOption {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+}
+
+export interface InventoryOrderDetail extends InventoryOrder {
+  lines: InventoryLine[];
+}

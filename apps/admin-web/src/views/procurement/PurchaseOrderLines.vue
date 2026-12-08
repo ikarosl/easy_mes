@@ -13,7 +13,23 @@
     >
       <template #default="{ row }">
         <strong :id="lineAnchor(row.id)">{{ row.materialName || row.materialCode }}</strong>
-        <div>{{ row.variantCode }}</div>
+        <div>
+          <span v-if="!canViewStock">{{ row.variantCode }}</span>
+          <RouterLink
+            v-else-if="inDialog"
+            :to="stockLocationFromDetail(row.materialVariantId)"
+            class="receipt-history-link"
+            >{{ row.variantCode }}</RouterLink
+          >
+          <el-button
+            v-else
+            link
+            type="primary"
+            :aria-label="`查看 ${row.variantCode} 的库存`"
+            @click="stock = { materialVariantId: row.materialVariantId, materialView: 'available' }"
+            >{{ row.variantCode }}</el-button
+          >
+        </div>
       </template>
     </el-table-column>
     <el-table-column
@@ -131,6 +147,13 @@
             >变更记录</el-button
           >
           <el-button
+            v-if="canViewBatchPricing && row.status !== 'draft'"
+            type="primary"
+            link
+            @click="emit('batches', row)"
+            >批次与取价</el-button
+          >
+          <el-button
             v-if="canClose && row.status === 'open'"
             type="primary"
             link
@@ -158,14 +181,24 @@
       </template>
     </el-table-column>
   </el-table>
+  <MaterialStockDrawer
+    v-if="stock"
+    v-model:location="stock"
+  />
 </template>
 
 <script setup lang="ts">
 import { purchaseLineStatusLabels, receiptPermissions } from '@mes/contracts/procurement';
+import { batchPricingPermissions, inventoryPermissions } from '@mes/contracts/inventory';
 import { formatBeijingDateTime } from '@mes/utils';
 import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
-import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
+import { computed, ref } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import MaterialStockDrawer from '../inventory/MaterialStockDrawer.vue';
+import {
+  materialStockLocation,
+  type MaterialStockSelection,
+} from '../inventory/inventory-navigation';
 import RelatedRecordsPopover from '../../components/RelatedRecordsPopover.vue';
 import { listPurchaseReceipts } from '../../api/generated/procurement-receipts';
 import type {
@@ -182,14 +215,27 @@ const props = defineProps<{
   focusLineId?: string;
   anchorPrefix: string;
   pinActions?: boolean;
+  inDialog?: boolean;
 }>();
 
 const emit = defineEmits<{
   history: [line: PurchaseLineDto];
+  batches: [line: PurchaseLineDto];
   action: [action: 'close-line' | 'reopen-line' | 'update-pricing', line: PurchaseLineDto];
 }>();
 const auth = useAuthStore();
+const route = useRoute();
+const stock = ref<MaterialStockSelection>();
+const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
 const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
+const canViewBatchPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
+
+function stockLocationFromDetail(materialVariantId: string) {
+  return {
+    ...materialStockLocation(materialVariantId),
+    state: { inventoryParent: route.fullPath },
+  };
+}
 
 async function loadReceipts(
   purchaseOrderLineId: string,

@@ -1,0 +1,1 @@
+DROP TABLE production_material_demand, production_material_request;
