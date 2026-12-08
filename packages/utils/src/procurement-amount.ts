@@ -70,6 +70,11 @@ export function normalizeManualBatchUnitPrice(input: string | null): string | nu
   return decimalText(input, '手动单价');
 }
 
+export function roundPurchasePriceForDisplay(value: string, decimalPlaces: number): string {
+  const price = new MoneyDecimal(value);
+  return price.decimalPlaces() <= decimalPlaces ? value : price.toFixed(decimalPlaces);
+}
+
 export function calculatePurchaseStockAmounts(
   inboundQuantity: string,
   billableQuantity: string | null,

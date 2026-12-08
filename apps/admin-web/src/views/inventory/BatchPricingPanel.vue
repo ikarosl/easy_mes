@@ -60,7 +60,11 @@
       >
         <span v-if="pricing.priceSource">
           {{ batchPriceSourceLabels[pricing.priceSource] }} ·
-          {{ batchUnitPriceLabel(pricing.selectedUnitPrice, unit, '待定') }}
+          {{
+            pricing.priceSource === 'purchase'
+              ? purchaseStockPriceLabel(pricing.purchasePrice)
+              : batchUnitPriceLabel(pricing.selectedUnitPrice, unit, '待定')
+          }}
         </span>
         <span v-else>未选择</span>
       </el-descriptions-item>
