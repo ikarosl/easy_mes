@@ -6,7 +6,7 @@
     width="min(580px, 95%)"
   >
     <el-form label-position="top">
-      <el-form-item label="烤盘碳带打印机">
+      <el-form-item label="烤盘碳带打印机（ZPL）">
         <TrayPrinterSelect
           v-model="printer"
           :busy="busy"

@@ -8,6 +8,7 @@ import {
 import { getLodop } from './lodop-funcs.js';
 import type { LodopApi, LodopReturnHandler } from './lodop-types.js';
 import { LodopPrintError } from './print-error.js';
+import { buildTrayZpl, trayDotsPerMm } from './tray-zpl.js';
 
 export interface LodopPrinters {
   printers: string[];
@@ -103,9 +104,9 @@ function readPrinterDpi(client: LodopApi, index: number): number {
   return DEFAULT_LABEL_DPI;
 }
 
-function configurePrinter(client: LodopApi, settings: LabelPrintSettings): number {
+function selectPrinter(client: LodopApi, printerName: string): number {
   ensureClientAvailable(client);
-  const printerIndex = findPrinterIndex(client, settings.printerName);
+  const printerIndex = findPrinterIndex(client, printerName);
   // An empty task name prevents previously remembered maintenance settings overriding this job.
   if (!client.PRINT_INIT('')) {
     throw new LodopPrintError('INITIALIZATION_FAILED', '本机打印任务初始化失败');
@@ -117,6 +118,11 @@ function configurePrinter(client: LodopApi, settings: LabelPrintSettings): numbe
       '所选标签打印机无法使用，请重新检测并选择打印机',
     );
   }
+  return printerIndex;
+}
+
+function configurePrinter(client: LodopApi, settings: LabelPrintSettings): number {
+  const printerIndex = selectPrinter(client, settings.printerName);
   client.SET_PRINT_MODE('CATCH_PRINT_STATUS', false);
   client.SET_PRINT_MODE('TRYLINKPRINTER_NOALERT', true);
   client.SET_PRINT_MODE('POS_BASEON_PAPER', true);
@@ -127,7 +133,7 @@ function configurePrinter(client: LodopApi, settings: LabelPrintSettings): numbe
   return printerIndex;
 }
 
-function submitPrint(client: LodopApi): Promise<void> {
+function submitPrint(client: LodopApi, send: () => unknown): Promise<void> {
   ensureClientAvailable(client);
   return new Promise((resolve, reject) => {
     const previousHandler = client.On_Return;
@@ -195,7 +201,7 @@ function submitPrint(client: LodopApi): Promise<void> {
     // The vendor clears On_Return after ANY callback by default, even an unrelated TaskID.
     client.On_Return_Remain = true;
     try {
-      const returnedId = client.PRINT();
+      const returnedId = send();
       hasReturned = true;
       if (
         (typeof returnedId !== 'string' && typeof returnedId !== 'number') ||
@@ -293,18 +299,32 @@ async function printPages<T extends object>(
     } catch (error) {
       mapPreparationError(error);
     }
-    await submitPrint(client);
+    await submitPrint(client, () => client.PRINT());
   });
 }
 
-const trayPaper = { widthMm: 47, heightMm: 11, copies: 1 } as const;
+function prepareTrayPrinter(client: LodopApi, printerName: string) {
+  try {
+    const index = selectPrinter(client, printerName);
+    if (typeof client.SEND_PRINT_RAWDATA !== 'function') {
+      throw new LodopPrintError('CLIENT_UNSUPPORTED', '本机 C-Lodop 不支持发送 ZPL 打印指令');
+    }
+    return {
+      dotsPerMm: trayDotsPerMm(client.GET_PRINTER_NAME(`${index}:PrintQuality`)),
+      sendRaw: client.SEND_PRINT_RAWDATA.bind(client),
+    };
+  } catch (error) {
+    return mapPreparationError(error);
+  }
+}
 
 export function checkTrayPrinter(printerName: string): Promise<void> {
-  return checkLabelPrinter({ ...trayPaper, printerName });
+  return serializeOperation(async () => {
+    prepareTrayPrinter(await getLodop(), printerName);
+  });
 }
 
 export function printTrayLabels(trayNos: readonly string[], printerName: string): Promise<void> {
-  const settings = validateSettings({ ...trayPaper, printerName });
   const codes = [...trayNos];
   if (
     !codes.length ||
@@ -315,30 +335,9 @@ export function printTrayLabels(trayNos: readonly string[], printerName: string)
     throw new LodopPrintError('INVALID_LABELS', '请选择 1 至 1000 个不同的烤盘号');
   return serializeOperation(async () => {
     const client = await getLodop();
-    try {
-      configurePrinter(client, settings);
-      if (typeof client.ADD_PRINT_BARCODE !== 'function')
-        throw new LodopPrintError(
-          'CLIENT_UNSUPPORTED',
-          '本机打印服务不支持二维码，请检查 C-Lodop 版本',
-        );
-      // 10 mm 圆标内居中放置 6.8 mm 正方形，四角位于圆内。每列步距 12 mm。
-      codes.forEach((code, index) => {
-        const column = index % 4;
-        if (index > 0 && column === 0) client.NEWPAGE();
-        client.ADD_PRINT_BARCODE(
-          '2.1mm',
-          `${column * 12 + 1.6}mm`,
-          '6.8mm',
-          '6.8mm',
-          'QRCode',
-          code,
-        );
-      });
-    } catch (error) {
-      mapPreparationError(error);
-    }
-    await submitPrint(client);
+    const { dotsPerMm, sendRaw } = prepareTrayPrinter(client, printerName);
+    const zpl = buildTrayZpl(codes, dotsPerMm);
+    await submitPrint(client, () => sendRaw(zpl));
   });
 }
 
