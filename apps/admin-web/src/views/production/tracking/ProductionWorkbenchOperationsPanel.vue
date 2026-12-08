@@ -98,6 +98,15 @@
           <div>
             <h2>
               <el-icon><FullScreen /></el-icon> 扫码到站
+              <el-checkbox
+                v-model="trayMode"
+                :disabled="setupLocked"
+                @change="
+                  scanText = '';
+                  cardInputChanged();
+                "
+                >扫烤盘</el-checkbox
+              >
             </h2>
           </div>
           <el-tag
@@ -133,7 +142,7 @@
               <label
                 class="field-label"
                 for="workbench-code"
-                >工序追踪卡编号</label
+                >{{ trayMode ? '烤盘编号' : '工序追踪卡编号' }}</label
               >
               <div class="input-group">
                 <el-input
@@ -142,7 +151,7 @@
                   v-model="scanText"
                   size="large"
                   :disabled="!canScan || setupLocked"
-                  placeholder="扫描追踪卡或输入追踪码"
+                  :placeholder="trayMode ? '扫描烤盘二维码或输入 p-序号' : '扫描追踪卡或输入追踪码'"
                   maxlength="150"
                   clearable
                   @input="cardInputChanged"
@@ -263,7 +272,7 @@
                   type="primary"
                   plain
                   :loading="creating"
-                  :disabled="setupLocked || printer.busy.value || !canCreate"
+                  :disabled="trayMode || setupLocked || printer.busy.value || !canCreate"
                 >
                   生成并到站
                 </el-button>
@@ -288,7 +297,7 @@
             </div>
             <el-button
               v-if="canManage"
-              :disabled="!taskReady || !personnelId || setupLocked"
+              :disabled="trayMode || !taskReady || !personnelId || setupLocked"
               @click="bulkOpen = true"
               >批量预生成</el-button
             >
@@ -301,6 +310,7 @@
             ></el-button>
           </div>
           <WorkbenchCurrentCard
+            :tray-mode="trayMode"
             :card="currentCard ?? null"
             :steps="context?.steps ?? []"
             :step-id="stepId"
@@ -518,6 +528,7 @@ const {
   (result) => !!result.card?.id && Array.isArray(result.card.visits),
   'global',
 );
+const trayMode = ref(false);
 const scanText = ref('');
 const scanResult = ref('');
 const scanInput = useTemplateRef<{ focus: () => void }>('scanInput');
@@ -671,6 +682,7 @@ const taskDraft = () =>
   Boolean(scanText.value.trim() || createQuantity.value !== createBaseline.value);
 
 function setTask(id: string | null): void {
+  trayMode.value = false;
   taskId.value = id;
   stepId.value = '';
   scanText.value = '';
@@ -708,16 +720,32 @@ async function scan(code?: string, retrying = false): Promise<void> {
   const id = taskId.value;
   const person = personnelId.value;
   if (!id || !person) return;
-  const cardNo = normalizeTrackingCardNo(code ?? scanText.value);
+  const text = (code ?? scanText.value).trim();
+  const cardNo = trayMode.value ? text : normalizeTrackingCardNo(text);
   if (!retrying && !cardNo) return;
   if (!retrying) scanText.value = cardNo;
-  const payload = { taskId: id, stepId: stepId.value, personnelId: person, cardNo };
+  const quantity =
+    trayMode.value && canCreate.value ? parseProductionQuantity(createQuantity.value) : undefined;
+  if (!retrying && quantity === null) {
+    createError.value = invalidProductionQuantityMessage;
+    return;
+  }
+  createError.value = '';
+  const payload = {
+    taskId: id,
+    stepId: stepId.value,
+    personnelId: person,
+    cardNo,
+    ...(trayMode.value ? { scanMode: 'tray' as const, quantity: quantity ?? undefined } : {}),
+  };
   const result = retrying
     ? await retryScan()
     : await submitScan((options) => scanProductionTrackingCard(payload, options));
   if (!result) return;
   currentRead.invalidate();
   currentCard.value = result.card;
+  if (result.createdCard)
+    createQuantity.value = createBaseline.value = String(result.card.quantity);
   scanText.value = '';
   scanResult.value = result.duplicate
     ? result.card.currentStepId === payload.stepId
@@ -726,6 +754,9 @@ async function scan(code?: string, retrying = false): Promise<void> {
     : result.card.isAtLastStep
       ? '已到达末站。'
       : '已登记到站。';
+  if (trayMode.value) {
+    scanResult.value = `${cardNo} · ${result.card.cardNo}　${scanResult.value}`;
+  }
   if (!result.duplicate) lastTrackingChange.value = { taskId: id, cardId: result.card.id };
   if (active.value) void nextTick(() => scanInput.value?.focus());
 }
@@ -759,7 +790,14 @@ function acceptCreated(card: TrackingCard | undefined): void {
   lastTrackingChange.value = { taskId: card.taskId, cardId: card.id };
 }
 async function createOne(print: boolean): Promise<void> {
-  if (!canCreate.value || setupLocked.value || !taskId.value || !personnelId.value || !active.value)
+  if (
+    (print && trayMode.value) ||
+    !canCreate.value ||
+    setupLocked.value ||
+    !taskId.value ||
+    !personnelId.value ||
+    !active.value
+  )
     return;
   const quantity = parseProductionQuantity(createQuantity.value);
   createError.value = quantity === null ? invalidProductionQuantityMessage : '';
@@ -874,7 +912,7 @@ useActivePageSerialScan(
     !setupLocked.value &&
     !scanText.value.trim() &&
     !composing.value,
-  [taskId, stepId, personnelId],
+  [taskId, stepId, personnelId, trayMode],
   (code) => scan(code),
 );
 </script>

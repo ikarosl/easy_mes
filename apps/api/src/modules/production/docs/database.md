@@ -106,7 +106,18 @@
 | `voided_at` / `voided_by` | 时间点 / ID，可空 | 作废时间和办理账号 |
 | `version` | INT UNSIGNED，默认 1 | 防止并发办理同一张卡时覆盖盘量、位置或状态 |
 
-卡号唯一，以 `(task_id, id)` 列出任务的卡。生产接口负责核对目标工序与卡属同一任务。打印和补打读取已有卡。作废误建卡与释放正常绑定在同一事务提交。
+卡号唯一，以 `(task_id, id)` 列出任务的卡。生产接口负责核对目标工序与卡属同一任务。打印和补打读取已有卡。作废误建卡与释放正常单件实物码绑定在同一事务提交。烤盘占用按[烤盘解绑规则](../README.md#烤盘怎样登记和周转)处理。
+
+### 哪只烤盘正在承载哪张卡？
+
+`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。首站扫空盘时，建卡、首站到站、绑定和审计共用同一事务。手动解绑和作废追踪卡都会将 `card_id` 置空。要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `final_inspection`（终检完成）、`scrapped`（整盘报废后已清空）和 `voided`（作废卡时自动释放）。
+
+| 字段 | 类型和默认值 | 用途 |
+| --- | --- | --- |
+| `id` | BIGINT UNSIGNED，自增主键，必填 | 在其十进制值前加 `p-` 即为永久盘号，编辑备注或补打沿用原号 |
+| `card_id` | BIGINT UNSIGNED，可空，默认 NULL | 占用此盘的 `production_tracking_card.id`。唯一索引允许多个空盘，阻止一张卡同时绑定多盘 |
+| `remark` | VARCHAR(255)，必填，默认空串 | 盘的登记备注 |
+| `version` | INT UNSIGNED，必填，默认 1 | 编辑、绑定和解绑后递增，人工修改和删除须核对当前版本 |
 
 ### 5. 同一任务同时建卡怎样取号？
 

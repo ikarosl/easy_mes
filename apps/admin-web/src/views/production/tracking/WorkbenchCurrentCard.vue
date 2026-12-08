@@ -88,8 +88,11 @@
       <span class="scan-illustration"
         ><el-icon><FullScreen /></el-icon
       ></span>
-      <strong>等待识别条形码标签</strong>
-      <p>选择任务、当前工序与登记人后扫码到站。<br />首工序可先建卡，后续工序沿用同一个追踪码。</p>
+      <strong>{{ trayMode ? '等待扫描烤盘二维码' : '等待识别条形码标签' }}</strong>
+      <p v-if="trayMode">首站扫空盘按本盘数量建卡，后续工序扫同一盘号到站。</p>
+      <p v-else>
+        选择任务、当前工序与登记人后扫码到站。<br />首工序可先建卡，后续工序沿用同一个追踪码。
+      </p>
     </section>
     <div
       v-if="card"
@@ -133,6 +136,7 @@ import { trackingActionLabels, trackingCardStatus } from './tracking-presentatio
 import type { TrackingCard, TrackingStep } from './tracking-requests';
 
 const props = defineProps<{
+  trayMode: boolean;
   card: TrackingCard | null;
   steps: TrackingStep[];
   stepId: string;

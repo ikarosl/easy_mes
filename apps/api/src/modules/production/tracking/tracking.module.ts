@@ -6,9 +6,17 @@ import { MysqlTrackingRepository } from './core/infrastructure/mysql-tracking.re
 import { TrackingController } from './core/presentation/http/tracking.controller.js';
 import { TrackingEventsModule } from './events/tracking-events.module.js';
 
+import { BakingTrays } from './trays/application/baking-trays.js';
+import { MysqlBakingTrays } from './trays/infrastructure/mysql-baking-trays.js';
+import { BakingTraysController } from './trays/presentation/baking-trays.controller.js';
+
 @Module({
   imports: [IdentityModule, TrackingEventsModule],
-  controllers: [TrackingController],
-  providers: [TrackingService, { provide: TrackingRepository, useClass: MysqlTrackingRepository }],
+  controllers: [TrackingController, BakingTraysController],
+  providers: [
+    { provide: BakingTrays, useClass: MysqlBakingTrays },
+    TrackingService,
+    { provide: TrackingRepository, useClass: MysqlTrackingRepository },
+  ],
 })
 export class TrackingModule {}

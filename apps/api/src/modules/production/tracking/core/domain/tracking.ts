@@ -166,6 +166,7 @@ export interface TrackingWorkbench {
 }
 
 export interface TrackingScanResult {
+  createdCard?: boolean;
   card: TrackingCardDetail;
   duplicate: boolean;
   completedVisitId: string | null;

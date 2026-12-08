@@ -25,6 +25,14 @@ export interface LodopApi {
   ): void;
   SET_PRINT_COPIES(copies: number): boolean;
   SET_PRINT_MODE(mode: string, value: boolean | string | number): void;
+  ADD_PRINT_BARCODE(
+    top: string,
+    left: string,
+    width: string,
+    height: string,
+    type: 'QRCode',
+    value: string,
+  ): void;
   ADD_PRINT_IMAGE(top: number, left: number, width: string, height: string, image: string): void;
   SET_PRINT_STYLEA(item: number, style: string, value: string | number): void;
   NEWPAGE(): void;

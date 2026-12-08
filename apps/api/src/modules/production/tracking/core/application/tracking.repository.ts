@@ -59,6 +59,8 @@ export interface TrackingCardBulkCreationInput {
 }
 
 export interface TrackingCardScanInput {
+  scanMode?: 'tray';
+  quantity?: number;
   taskId: string;
   cardNo: string;
   stepId: string;
@@ -93,6 +95,7 @@ export abstract class TrackingRepository {
   abstract scanCard(
     input: TrackingCardScanInput,
     context: TrackingCommandContext,
+    mayCreate: boolean,
   ): Promise<TrackingScanResult>;
 
   abstract voidCard(

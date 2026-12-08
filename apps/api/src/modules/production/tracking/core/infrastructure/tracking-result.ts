@@ -122,15 +122,21 @@ export function decodeTrackingCards(value: unknown): CreateTrackingCardsResult {
 
 export function decodeTrackingScan(value: unknown): TrackingScanResult {
   if (!isRecord(value)) throw new Error('扫码结果格式无效');
-  const { card, duplicate, completedVisitId } = value;
+  const { card, duplicate, completedVisitId, createdCard } = value;
   if (
     !isTrackingCardSnapshot(card) ||
     typeof duplicate !== 'boolean' ||
+    (createdCard !== undefined && typeof createdCard !== 'boolean') ||
     (completedVisitId !== null && !isDatabaseId(completedVisitId))
   ) {
     throw new Error('扫码结果格式无效');
   }
-  return { card: withVoidBlockedReason(card), duplicate, completedVisitId };
+  return {
+    card: withVoidBlockedReason(card),
+    duplicate,
+    completedVisitId,
+    ...(createdCard === undefined ? {} : { createdCard }),
+  };
 }
 
 function withVoidBlockedReason(card: TrackingCardSnapshot): TrackingCardDetail {

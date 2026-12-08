@@ -81,10 +81,16 @@ export class TrackingService {
   scanCard(
     input: TrackingCardScanInput,
     context: TrackingCommandContext,
+    mayCreate: boolean,
   ): Promise<TrackingScanResult> {
     return this.repository.scanCard(
-      { ...input, cardNo: normalizeTrackingCardNo(input.cardNo) },
+      {
+        ...input,
+        cardNo:
+          input.scanMode === 'tray' ? input.cardNo.trim() : normalizeTrackingCardNo(input.cardNo),
+      },
       context,
+      mayCreate,
     );
   }
 

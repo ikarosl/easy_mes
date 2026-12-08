@@ -5607,6 +5607,16 @@ export interface TrackingCardsCreatedDto {
   cards: TrackingCardDetailDto[];
 }
 
+/**
+ * tray 表示输入为烤盘二维码。首站空盘用 quantity 建卡。
+ */
+export type ScanProductionTrackingCardDtoScanMode =
+  (typeof ScanProductionTrackingCardDtoScanMode)[keyof typeof ScanProductionTrackingCardDtoScanMode];
+
+export const ScanProductionTrackingCardDtoScanMode = {
+  tray: 'tray',
+} as const;
+
 export interface ScanProductionTrackingCardDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   personnelId: string;
@@ -5617,11 +5627,20 @@ export interface ScanProductionTrackingCardDto {
    * @maxLength 150
    */
   cardNo: string;
+  /** tray 表示输入为烤盘二维码。首站空盘用 quantity 建卡。 */
+  scanMode?: ScanProductionTrackingCardDtoScanMode;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity?: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   stepId: string;
 }
 
 export interface TrackingScanResultDto {
+  /** 本次扫空盘时新建了追踪卡 */
+  createdCard?: boolean;
   card: TrackingCardDetailDto;
   duplicate: boolean;
   /**
@@ -5642,6 +5661,93 @@ export interface VoidProductionTrackingCardDto {
    * @maxLength 5000
    */
   reason: string;
+}
+
+/**
+ * @nullable
+ */
+export type BakingTrayDtoReleaseReason =
+  | (typeof BakingTrayDtoReleaseReason)[keyof typeof BakingTrayDtoReleaseReason]
+  | null;
+
+export const BakingTrayDtoReleaseReason = {
+  final_inspection: 'final_inspection',
+  scrapped: 'scrapped',
+} as const;
+
+export interface BakingTrayDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @nullable */
+  releaseReason: BakingTrayDtoReleaseReason;
+  trayNo: string;
+  /** @nullable */
+  cardNo: string | null;
+  remark: string;
+  version: number;
+}
+
+export interface BakingTrayPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: BakingTrayDto[];
+}
+
+export interface BakingTrayRemarkDto {
+  /** @maxLength 255 */
+  remark: string;
+}
+
+export interface BakingTrayResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+}
+
+export interface EditBakingTrayDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @maxLength 255 */
+  remark: string;
+}
+
+export interface BindBakingTrayDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @maxLength 150 */
+  cardNo: string;
+}
+
+export type UnbindBakingTrayDtoReason =
+  (typeof UnbindBakingTrayDtoReason)[keyof typeof UnbindBakingTrayDtoReason];
+
+export const UnbindBakingTrayDtoReason = {
+  final_inspection: 'final_inspection',
+  scrapped: 'scrapped',
+} as const;
+
+export interface UnbindBakingTrayDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  reason: UnbindBakingTrayDtoReason;
 }
 
 export type TrackingItemMarkFilter =
@@ -7216,6 +7322,22 @@ export type ListProductionTrackingReportsParams = {
    * @pattern ^[1-9][0-9]{0,19}$
    */
   personnelId?: string;
+};
+
+export type ListBakingTraysParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  occupied?: boolean;
 };
 
 export type ListProductionTrackingItemMarksParams = {

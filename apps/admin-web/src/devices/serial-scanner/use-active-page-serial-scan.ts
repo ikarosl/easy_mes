@@ -13,13 +13,14 @@ export function useActivePageSerialScan(
   active: () => boolean,
   context: WatchSource[],
   onScan: (code: string) => void | Promise<void>,
+  canReceive: () => boolean = canReceivePageScan,
 ): void {
   const scanner = useSerialScanner();
   watch(
     active,
     (isActive, _, onCleanup) => {
       if (!isActive) return;
-      const subscription = scanner.subscribe({ canReceive: canReceivePageScan, onScan });
+      const subscription = scanner.subscribe({ canReceive, onScan });
       const stopWatchingContext = watch(context, subscription.invalidate, { flush: 'sync' });
       onCleanup(() => {
         subscription.unsubscribe();

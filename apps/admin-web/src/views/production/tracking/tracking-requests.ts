@@ -34,7 +34,7 @@ export type TrackingItemMark = Awaited<
   ReturnType<typeof listProductionTrackingItemMarks>
 >['data']['items'][number];
 
-type TrackingPage = 'production-tracking' | 'production-workbench';
+type TrackingPage = 'production-tracking' | 'production-workbench' | 'production-baking-trays';
 
 export function useTrackingPageScope(name: TrackingPage, permission: string) {
   const auth = useAuthStore();

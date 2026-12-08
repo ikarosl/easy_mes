@@ -1,3 +1,9 @@
+import {
+  bindBakingTray,
+  lockBakingTray,
+  releaseTrayForVoid,
+} from '../../trays/infrastructure/mysql-baking-trays.js';
+import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { withTransaction } from '@mes/database';
 import { Injectable } from '@nestjs/common';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
@@ -100,32 +106,14 @@ export class MysqlTrackingRepository extends TrackingRepository {
         const task = await lockTrackingTask(db, taskId);
         const firstStepId = await requireCreationStep(db, task);
         const person = await this.requirePersonnel(db, input.personnelId);
-        const [cardNo] = await allocateTrackingCardNumbers(db, taskId, task.task_no, 1);
-        const cardId = await insertCard(
+        const cardId = await createCardAtFirstStep(
           db,
-          taskId,
-          cardNo,
-          input.quantity,
+          task,
           firstStepId,
-          input.remark ?? null,
+          input,
           person,
           context.actorId,
         );
-        await insertVisit(db, cardId, firstStepId, person, context.actorId);
-        await writeTransactionalAudit(db, {
-          actorId: context.actorId,
-          action: trackingCardAuditActions.create,
-          targetId: cardId,
-          before: null,
-          after: {
-            taskId,
-            cardNo,
-            firstStepId,
-            quantity: input.quantity,
-            remark: input.remark,
-            ...person,
-          },
-        });
         return readTrackingCard(db, cardId);
       },
     );
@@ -181,6 +169,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
   scanCard(
     input: TrackingCardScanInput,
     context: TrackingCommandContext,
+    mayCreate: boolean,
   ): Promise<TrackingScanResult> {
     return this.executeOnce(
       trackingCardAuditActions.scan,
@@ -189,10 +178,59 @@ export class MysqlTrackingRepository extends TrackingRepository {
       decodeTrackingScan,
       async (db) => {
         const task = await lockTrackingTask(db, input.taskId);
-        const [[identity]] = await db.execute<CardIdentityRow[]>(
-          'SELECT id, task_id FROM production_tracking_card WHERE card_no = ?',
-          [input.cardNo],
-        );
+        let identity: CardIdentityRow | undefined;
+        if (input.scanMode === 'tray') {
+          const trayId = input.cardNo.slice(2);
+          if (!input.cardNo.startsWith('p-') || !isDatabaseId(trayId))
+            throw new BusinessRuleError(
+              'invalid-input',
+              'VALIDATION_ERROR',
+              '请输入烤盘标签上的盘号，如 p-1',
+            );
+          const tray = await lockBakingTray(db, trayId);
+          if (tray.card_id === null) {
+            const firstStepId = await requireCreationStep(db, task);
+            if (input.stepId !== firstStepId)
+              throw trackingStateConflict('该烤盘空闲，请在首站扫码建卡或先手动绑定已有追踪卡');
+            if (!mayCreate)
+              throw new BusinessRuleError(
+                'forbidden',
+                'FORBIDDEN',
+                '首站扫空盘建卡还需要办理追踪卡权限',
+              );
+            if (input.quantity === undefined)
+              throw new BusinessRuleError(
+                'invalid-input',
+                'VALIDATION_ERROR',
+                '首站扫空盘时请填写本盘数量',
+              );
+            const person = await this.requirePersonnel(db, input.personnelId);
+            const cardId = await createCardAtFirstStep(
+              db,
+              task,
+              firstStepId,
+              { quantity: input.quantity, personnelId: input.personnelId },
+              person,
+              context.actorId,
+            );
+            await bindBakingTray(db, tray, cardId, context.actorId);
+            return {
+              createdCard: true,
+              card: await readTrackingCard(db, cardId),
+              duplicate: false,
+              completedVisitId: null,
+            };
+          }
+          [[identity]] = await db.execute<CardIdentityRow[]>(
+            'SELECT id, task_id FROM production_tracking_card WHERE id = CAST(? AS UNSIGNED)',
+            [tray.card_id],
+          );
+        } else {
+          [[identity]] = await db.execute<CardIdentityRow[]>(
+            'SELECT id, task_id FROM production_tracking_card WHERE card_no = ?',
+            [input.cardNo],
+          );
+        }
         if (!identity) throw trackingCardNotFound();
         if (identity.task_id !== task.id)
           throw trackingStateConflict('追踪卡属于其他任务，请先在工作台切换任务');
@@ -293,6 +331,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
         const blockedReason = (await readTrackingCardVoidReasons(db, [cardId])).get(cardId);
         if (blockedReason === undefined) throw trackingCardNotFound();
         if (blockedReason !== null) throw trackingStateConflict(blockedReason);
+        await releaseTrayForVoid(db, card.id, context.actorId);
         await releaseNormalMarksForVoid(db, cardId, input.reason, context.actorId);
         const [updated] = await db.execute<ResultSetHeader>(
           `UPDATE production_tracking_card
@@ -333,6 +372,43 @@ export class MysqlTrackingRepository extends TrackingRepository {
       withTransaction(write),
     );
   }
+}
+
+async function createCardAtFirstStep(
+  db: PoolConnection,
+  task: LockedTrackingTask,
+  firstStepId: string,
+  input: TrackingCardCreationInput,
+  person: TrackingPersonnelSnapshot,
+  actorId: string,
+): Promise<string> {
+  const [cardNo] = await allocateTrackingCardNumbers(db, task.id, task.task_no, 1);
+  const cardId = await insertCard(
+    db,
+    task.id,
+    cardNo,
+    input.quantity,
+    firstStepId,
+    input.remark ?? null,
+    person,
+    actorId,
+  );
+  await insertVisit(db, cardId, firstStepId, person, actorId);
+  await writeTransactionalAudit(db, {
+    actorId: actorId,
+    action: trackingCardAuditActions.create,
+    targetId: cardId,
+    before: null,
+    after: {
+      taskId: task.id,
+      cardNo,
+      firstStepId,
+      quantity: input.quantity,
+      remark: input.remark,
+      ...person,
+    },
+  });
+  return cardId;
 }
 
 async function requireCreationStep(db: PoolConnection, task: LockedTrackingTask): Promise<string> {

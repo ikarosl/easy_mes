@@ -1,5 +1,7 @@
 export {
   checkLabelPrinter,
+  checkTrayPrinter,
+  printTrayLabels,
   getLabelPrinterDpi,
   getLodopPrinters,
   printBarcodeLabels,

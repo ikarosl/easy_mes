@@ -33,6 +33,7 @@ const identityTables = [
 ];
 const maxUnsignedBigint = 18_446_744_073_709_551_615n;
 const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0027_production_baking_trays', ['production_baking_tray']],
   ['0023_product_and_work_order_bom', ['product_bom_line', 'production_work_order_bom_line']],
   ['0024_task_material_demands', ['production_material_request', 'production_material_demand']],
   ['0018_procurement_orders', ['procurement_order', 'procurement_order_line']],
@@ -387,8 +388,16 @@ async function revertMigration(
   if (existingTables.length > 0) {
     // Hold all target locks while checking the group and executing its atomic DROP.
     const lockTables = [...existingTables, historyTable];
+    const checkTrayNumbers = migration.name === '0027_production_baking_trays';
+    if (checkTrayNumbers) lockTables.push('operation_log');
     const lockSql = lockTables.map(() => '?? WRITE').join(', ');
     await connection.query(`LOCK TABLES ${lockSql}`, lockTables);
+    if (checkTrayNumbers) {
+      const [numbers] = await connection.query<RowDataPacket[]>(
+        "SELECT 1 FROM operation_log WHERE action = 'production.baking_tray.register' LIMIT 1",
+      );
+      if (numbers.length) throw new MigrationError('已经发放过烤盘号，不能撤回烤盘表。');
+    }
     if (state === 'reverting' && migration.tableNames.length > 1) {
       await verifyInterruptedTables(connection, migration, existingTables);
     }

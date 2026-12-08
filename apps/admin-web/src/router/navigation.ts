@@ -66,7 +66,13 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
   const tasks = resolveItem('production-tasks');
   const workbench = resolveItem('production-workbench');
   const tracking = resolveItem('production-tracking');
-  const productionItems = [orders, tasks, workbench, tracking].filter((item) => item !== undefined);
+  const productionItems = [
+    orders,
+    tasks,
+    workbench,
+    resolveItem('production-baking-trays'),
+    tracking,
+  ].filter((item) => item !== undefined);
   if (productionItems.length) {
     groups.push({ key: 'production', title: '生产管理', items: productionItems });
   }

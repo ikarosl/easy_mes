@@ -208,6 +208,21 @@ export class ScanProductionTrackingCardDto
   @MaxLength(trackingCardNumberMaxLength)
   cardNo!: string;
 
+  @ApiPropertyOptional({
+    enum: ['tray'],
+    description: 'tray 表示输入为烤盘二维码。首站空盘用 quantity 建卡。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['tray'])
+  scanMode?: 'tray';
+
+  @ApiPropertyOptional(quantityInput)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(workOrderQuantityMax)
+  quantity?: number;
+
   @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   stepId!: string;
@@ -519,6 +534,9 @@ export class TrackingWorkbenchDto implements TrackingWorkbench {
 }
 
 export class TrackingScanResultDto implements TrackingScanResult {
+  @ApiPropertyOptional({ description: '本次扫空盘时新建了追踪卡' })
+  createdCard?: boolean;
+
   @ApiProperty({ type: TrackingCardDetailDto })
   card!: TrackingCardDetailDto;
 

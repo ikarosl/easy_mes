@@ -1,7 +1,7 @@
+import { ApiTrackingWrite, commandContext, pagination } from './tracking-command.js';
 import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
 import { permissionMatches } from '@mes/utils';
 import {
-  applyDecorators,
   Body,
   Controller,
   ForbiddenException,
@@ -16,21 +16,16 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
-  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
-  ApiHeader,
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { randomUUID } from 'node:crypto';
 import type { ApiRequest } from '../../../../../../common/http/request-context.middleware.js';
-import { readIdempotencyKey } from '../../../../../../common/idempotency/idempotency-key.js';
 import {
   CurrentActor,
   CurrentActorId,
@@ -38,8 +33,6 @@ import {
 } from '../../../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../../../presentation/http/api-error.dto.js';
 import type { IdentityPrincipal } from '../../../../../identity/public.js';
-import { workOrderPageDefaults } from '../../../../application/work-order.service.js';
-import type { TrackingCommandContext } from '../../application/tracking.repository.js';
 import { TrackingService } from '../../application/tracking.service.js';
 import {
   CreateProductionTrackingCardDto,
@@ -160,10 +153,14 @@ export class TrackingController {
   @ApiTrackingWrite()
   scanCard(
     @Body() input: ScanProductionTrackingCardDto,
-    @CurrentActorId() actorId: string,
+    @CurrentActor() actor: IdentityPrincipal,
     @Req() request: ApiRequest,
   ): Promise<TrackingScanResultDto> {
-    return this.tracking.scanCard(input, commandContext(actorId, request));
+    return this.tracking.scanCard(
+      input,
+      commandContext(actor.userId, request),
+      permissionMatches(actor.permissions, trackingPermissions.manage),
+    );
   }
 
   @Post('tracking-cards/:cardId/actions/void')
@@ -180,38 +177,4 @@ export class TrackingController {
   ): Promise<TrackingCardDetailDto> {
     return this.tracking.voidCard(cardId, input, commandContext(actorId, request));
   }
-}
-
-function ApiTrackingWrite() {
-  return applyDecorators(
-    ApiHeader({
-      name: 'Idempotency-Key',
-      required: true,
-      schema: { type: 'string', minLength: 1, maxLength: 150 },
-      description:
-        '同一登录账号至少 12 小时内可用原标识、原路径和原请求内容重试，返回首次成功结果。',
-    }),
-    ApiNotFoundResponse({ type: ApiErrorDto }),
-    ApiConflictResponse({ type: ApiErrorDto }),
-    ApiServiceUnavailableResponse({ type: ApiErrorDto }),
-  );
-}
-
-function commandContext(actorId: string, request: ApiRequest): TrackingCommandContext {
-  return {
-    actorId,
-    key: readIdempotencyKey(
-      request.headersDistinct['idempotency-key']?.length === 1
-        ? request.headersDistinct['idempotency-key'][0]
-        : undefined,
-    ),
-    requestId: request.requestId ?? randomUUID(),
-  };
-}
-
-function pagination(query: { page?: number; pageSize?: number }) {
-  return {
-    page: query.page ?? workOrderPageDefaults.page,
-    pageSize: query.pageSize ?? workOrderPageDefaults.pageSize,
-  };
 }

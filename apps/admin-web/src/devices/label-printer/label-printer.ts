@@ -297,6 +297,51 @@ async function printPages<T extends object>(
   });
 }
 
+const trayPaper = { widthMm: 47, heightMm: 11, copies: 1 } as const;
+
+export function checkTrayPrinter(printerName: string): Promise<void> {
+  return checkLabelPrinter({ ...trayPaper, printerName });
+}
+
+export function printTrayLabels(trayNos: readonly string[], printerName: string): Promise<void> {
+  const settings = validateSettings({ ...trayPaper, printerName });
+  const codes = [...trayNos];
+  if (
+    !codes.length ||
+    codes.length > MAX_LABELS_PER_JOB ||
+    codes.some((code) => !/^p-[1-9][0-9]{0,19}$/.test(code)) ||
+    new Set(codes).size !== codes.length
+  )
+    throw new LodopPrintError('INVALID_LABELS', '请选择 1 至 1000 个不同的烤盘号');
+  return serializeOperation(async () => {
+    const client = await getLodop();
+    try {
+      configurePrinter(client, settings);
+      if (typeof client.ADD_PRINT_BARCODE !== 'function')
+        throw new LodopPrintError(
+          'CLIENT_UNSUPPORTED',
+          '本机打印服务不支持二维码，请检查 C-Lodop 版本',
+        );
+      // 10 mm 圆标内居中放置 6.8 mm 正方形，四角位于圆内。每列步距 12 mm。
+      codes.forEach((code, index) => {
+        const column = index % 4;
+        if (index > 0 && column === 0) client.NEWPAGE();
+        client.ADD_PRINT_BARCODE(
+          '2.1mm',
+          `${column * 12 + 1.6}mm`,
+          '6.8mm',
+          '6.8mm',
+          'QRCode',
+          code,
+        );
+      });
+    } catch (error) {
+      mapPreparationError(error);
+    }
+    await submitPrint(client);
+  });
+}
+
 /** Submit the exact full-page PNGs displayed by the preview. */
 export function printLabelImages(
   images: readonly RenderedLabelImage[],

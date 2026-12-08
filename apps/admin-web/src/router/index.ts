@@ -180,6 +180,16 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'production/baking-trays',
+    name: 'production-baking-trays',
+    component: () => import('../views/production/baking-trays/BakingTraysPage.vue'),
+    meta: {
+      title: '烤盘绑定',
+      keepAliveName: 'BakingTraysPage',
+      permission: workbenchPermissions.view,
+    },
+  },
+  {
     path: 'production/tracking',
     name: 'production-tracking',
     component: () => import('../views/production/tracking/ProductionTrackingPage.vue'),
