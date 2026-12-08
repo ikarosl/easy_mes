@@ -33,7 +33,8 @@
           type="primary"
           :aria-label="`定位 ${line.variantCode} · ${line.materialName} · ID ${line.id}`"
           :aria-pressed="line.id === locatedLineId"
-          @click="$emit('locate', line.id)"
+          :title="line.id === locatedLineId ? '取消此行定位' : '定位此行'"
+          @click="line.id === locatedLineId ? $emit('clear-location') : $emit('locate', line.id)"
         >
           {{ line.materialName }}
         </el-button>
@@ -71,7 +72,7 @@ const props = defineProps<{
   highlightedLineId?: string;
   highlightedPurchaseLineId?: string;
 }>();
-defineEmits<{ detail: [lineId: string]; locate: [lineId: string] }>();
+defineEmits<{ detail: [lineId: string]; locate: [lineId: string]; 'clear-location': [] }>();
 
 const auth = useAuthStore();
 const canViewInbound = computed(() => auth.hasPermission(purchaseInboundPermissions.view));

@@ -3,7 +3,7 @@
     v-model:keyword="keyword"
     :label="`${directionLabel}单`"
     :keyword-label="canView ? '关键字' : undefined"
-    placeholder="搜索单号、对象编码、名称或批号"
+    placeholder="单号、对象编码、名称或批号"
     :loading="loading"
     :error="error"
     :page="page"

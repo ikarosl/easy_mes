@@ -16,7 +16,7 @@
           v-model="filterInput.keyword"
           clearable
           maxlength="100"
-          placeholder="搜索单号、供应商、物料或版本"
+          placeholder="单号、供应商、物料或版本"
         />
       </el-form-item>
       <el-form-item label="完整到货单号">
@@ -137,18 +137,6 @@
           >重试定位</el-button
         >
       </el-alert>
-      <div
-        v-if="focus || sourceFocusVisible"
-        class="receipt-focus"
-      >
-        <span>明细定位 · {{ focus?.receiptNo || '来源采购行' }}</span>
-        <el-button
-          link
-          type="primary"
-          @click="clearLineFocus"
-          >清除行定位</el-button
-        >
-      </div>
       <ReceiptListTable
         v-loading="loading"
         :receipts="receiptPage?.items ?? []"
@@ -175,6 +163,7 @@
                   : undefined
             "
             @locate="locateLine(receipt.receiptNo, $event)"
+            @clear-location="clearLineFocus"
             @detail="openDetail(receipt.id, $event)"
           />
         </template>
@@ -333,11 +322,6 @@ const sourceSummary = computed(() => {
 const focusedReceipt = computed(() =>
   receiptPage.value?.items.find((item) => item.receiptNo === focus.value?.receiptNo),
 );
-const sourceFocusVisible = computed(
-  () =>
-    focus.value === undefined &&
-    receiptPage.value?.items.some((item) => item.matchedLine && expanded.value.has(item.id)),
-);
 const emptyText = computed(() => {
   if (listError.value) return '到货列表未加载';
   if (loading.value && !receiptPage.value) return '正在读取到货记录…';
@@ -455,6 +439,13 @@ function search(): void {
   if (id && (!/^[1-9]\d{0,19}$/u.test(id) || (id.length === 20 && id > '18446744073709551615'))) {
     sourceFilterError.value = '请输入有效的采购行编号。';
     return;
+  }
+  if (
+    focus.value &&
+    filterInput.receiptNo &&
+    filterInput.receiptNo.toUpperCase() !== focus.value.receiptNo.toUpperCase()
+  ) {
+    focus.value = undefined;
   }
   setFilters({ ...filterInput });
   replaceListLocation();
@@ -727,14 +718,5 @@ onScopeDispose(() => {
   font-size: var(--el-font-size-small);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.receipt-focus {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin: 0 16px 8px;
-  color: var(--el-text-color-secondary);
-  font-size: var(--el-font-size-small);
 }
 </style>
