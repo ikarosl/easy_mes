@@ -5,13 +5,14 @@ interface IssueAllocationReference {
   allocationId: string;
   demandId: string;
   batchId: string;
+  allocatedQuantity: number;
 }
 
 export async function readIssueAllocationReferences(db: PoolConnection, ids: readonly string[]) {
   const placeholders = ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
   const [rows] = await db.execute<(RowDataPacket & IssueAllocationReference)[]>(
     `SELECT CAST(id AS CHAR) AS allocationId, CAST(demand_id AS CHAR) AS demandId,
-            CAST(batch_id AS CHAR) AS batchId
+            CAST(batch_id AS CHAR) AS batchId, allocated_quantity AS allocatedQuantity
        FROM inventory_material_allocation WHERE id IN (${placeholders})`,
     [...ids],
   );

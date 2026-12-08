@@ -7,10 +7,12 @@ import {
 import {
   listMaterialAllocationDemands,
   listMaterialAllocationRows,
+  listMaterialAllocationTasks,
 } from './infrastructure/queries/mysql-material-allocation-queries.js';
 import { MaterialAllocationController } from './presentation/material-allocation.controller.js';
 
 const allocations = {
+  listTasks: listMaterialAllocationTasks,
   listDemands: listMaterialAllocationDemands,
   listAllocations: listMaterialAllocationRows,
   allocate: allocateMaterial,

@@ -1,10 +1,36 @@
+import type { MaterialAllocationDisplayStatus } from '@mes/contracts/inventory';
 import type { MaterialRequestKind } from '@mes/contracts/production';
 import type { InventoryPage, StockSearch } from '../../application/stock-queries.js';
 
-export interface MaterialAllocationSearch extends StockSearch {
+export interface MaterialAllocationScope extends Pick<
+  StockSearch,
+  'page' | 'pageSize' | 'keyword' | 'materialVariantId' | 'batchId'
+> {
   taskId?: string;
   workOrderId?: string;
   demandId?: string;
+}
+
+export interface MaterialAllocationTaskSearch extends MaterialAllocationScope {
+  onlyPending?: boolean;
+}
+
+export interface MaterialAllocationDemandSearch extends MaterialAllocationScope {
+  taskId: string;
+}
+
+export interface MaterialAllocationSearch extends MaterialAllocationDemandSearch {
+  allocationId?: string;
+}
+
+export interface MaterialAllocationTask {
+  taskId: string;
+  taskNo: string;
+  workOrderId: string | null;
+  workOrderNo: string | null;
+  productCode: string;
+  productName: string;
+  pendingDemandCount: number;
 }
 
 export interface MaterialAllocationDemand {
@@ -26,6 +52,12 @@ export interface MaterialAllocationDemand {
   availableToAllocateQuantity: number;
 }
 
+export interface MaterialAllocationIssueOrder {
+  id: string;
+  orderNo: string;
+  status: 'pending_picking' | 'completed';
+}
+
 export interface MaterialAllocation {
   id: string;
   demandId: string;
@@ -38,13 +70,9 @@ export interface MaterialAllocation {
   batchCode: string;
   allocatedQuantity: number;
   issuedQuantity: number;
-  releasedQuantity: number;
-  reservedQuantity: number;
-  pendingQuantity: number;
-  availableToReleaseQuantity: number;
-  createdBy: string;
+  status: MaterialAllocationDisplayStatus;
+  issueOrder: MaterialAllocationIssueOrder | null;
   createdAt: string;
-  releasedBy: string | null;
   releasedAt: string | null;
   version: number;
 }
@@ -60,7 +88,6 @@ export interface ReleaseMaterialAllocation {
   taskId: string;
   demandId: string;
   version: number;
-  quantity: number;
   reason?: string;
 }
 
@@ -71,8 +98,11 @@ export interface MaterialAllocationContext {
 }
 
 export abstract class MaterialAllocationRepository {
+  abstract listTasks(
+    query: MaterialAllocationTaskSearch,
+  ): Promise<InventoryPage<MaterialAllocationTask>>;
   abstract listDemands(
-    query: MaterialAllocationSearch,
+    query: MaterialAllocationDemandSearch,
   ): Promise<InventoryPage<MaterialAllocationDemand>>;
   abstract listAllocations(
     query: MaterialAllocationSearch,

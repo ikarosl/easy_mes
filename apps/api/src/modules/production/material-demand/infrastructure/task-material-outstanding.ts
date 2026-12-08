@@ -30,12 +30,12 @@ const remaining =
   'GREATEST(CAST(d.requested_quantity AS SIGNED) - COALESCE(issued.issued_quantity, 0), 0)';
 const sumRemaining = `SUM(${remaining})`;
 
-/** 仓库按当前任务归属显示可分配的正式需求行。 */
+/** 仓库按当前任务归属查询正式需求，查分配记录时可包含历史需求。 */
 export function stockMaterialDemandsQuery({ includeClosed = false } = {}): string {
   return `SELECT d.id AS demand_id, r.request_kind, d.version, d.material_variant_id, d.variant_code, d.unit,
       d.requested_quantity, COALESCE(issued.issued_quantity, 0) AS issued_quantity,
-      ${remaining} AS outstanding_quantity,
-      t.id AS task_id, t.task_no, t.work_order_id, w.work_order_no, t.product_id
+      ${remaining} AS outstanding_quantity, (${activeDemand}) AS is_active,
+      t.id AS task_id, t.task_no, t.work_order_id, w.work_order_no, t.product_id, t.product_code, t.product_name
     ${demandFrom()} LEFT JOIN production_work_order w ON w.id = t.work_order_id
     ${includeClosed ? '' : `WHERE ${activeDemand} AND ${remaining} > 0`}`;
 }

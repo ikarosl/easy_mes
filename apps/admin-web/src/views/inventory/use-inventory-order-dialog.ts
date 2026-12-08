@@ -331,22 +331,21 @@ export function useInventoryOrderDialog(options: {
     let result: InventoryCommandResultDto | undefined;
     const sourceType = entry?.sourceType ?? target.sourceType;
     const params = sourceType ? { sourceType } : undefined;
-    if (productionDraft.value && target.mode === 'create') {
-      const body = productionStockDraftBody(productionDraft.value);
+    if (
+      productionDraft.value &&
+      target.mode === 'create' &&
+      sourceType &&
+      isProductionStockSource(sourceType)
+    ) {
+      const body = productionStockDraftBody(productionDraft.value, sourceType);
       if (!body) return;
-      const { lines, ...head } = body;
-      if (sourceType === 'production_issue') {
-        const issueLines = lines.map(({ id, quantity }) => ({ allocationId: id, quantity }));
+      if (body.sourceType === 'production_issue') {
         result = await submission.submit((request) =>
-          createProductionIssue({ ...head, lines: issueLines }, request),
+          createProductionIssue({ ...body.head, lines: body.lines }, request),
         );
-      } else if (sourceType === 'production_return') {
-        const returnLines = lines.map(({ id, quantity }) => ({
-          originalIssueDetailId: id,
-          quantity,
-        }));
+      } else {
         result = await submission.submit((request) =>
-          createProductionReturn({ ...head, lines: returnLines }, request),
+          createProductionReturn({ ...body.head, lines: body.lines }, request),
         );
       }
     } else if (purchaseDraft.value) {

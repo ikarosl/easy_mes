@@ -1,6 +1,7 @@
 <template>
   <section class="inventory-page">
     <el-tabs
+      v-if="visibleTabs.length"
       :model-value="tab"
       @tab-change="changeTab"
     >
@@ -14,6 +15,7 @@
     <el-button
       v-if="!canViewStock && canOpenAllocations"
       class="inventory-allocation-button"
+      type="primary"
       @click="openAllocations({})"
       >库存分配</el-button
     >
@@ -47,6 +49,7 @@
         @open-batch="openBatch"
         @close-location="closeLocation"
         @changed-balance="balanceRevision += 1"
+        @changed-allocations="issueDraftRevision += 1"
         @created-purchase-inbound="finishPurchaseInbound"
         @clear-receipt-filter="clearReceiptFilter"
       />
@@ -66,10 +69,14 @@
     />
     <MaterialAllocationDialog
       v-if="allocationScope && canOpenAllocations"
+      :key="allocationOpening"
+      ref="allocationDialog"
       :scope="allocationScope"
-      :revision="balanceRevision"
+      :revision="balanceRevision + issueDraftRevision"
+      :visible="!orderLocation"
       @close="allocationScope = undefined"
       @changed="balanceRevision += 1"
+      @open-order="openOrder('outbound', { id: $event, sourceType: 'production_issue' })"
     />
   </section>
 </template>
@@ -82,7 +89,7 @@ import {
   type InventoryDirection,
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
-import { computed, nextTick, shallowRef, watch } from 'vue';
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationNamedRaw } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
@@ -113,7 +120,11 @@ const route = useRoute();
 const routeName = inventoryRouteNames[props.kind];
 const query = shallowRef(route.query);
 const balanceRevision = shallowRef(0);
+const issueDraftRevision = shallowRef(0);
 const allocationScope = shallowRef<MaterialAllocationScope>();
+const allocationOpening = shallowRef(0);
+const allocationDialog =
+  useTemplateRef<InstanceType<typeof MaterialAllocationDialog>>('allocationDialog');
 const tabScroll = new Map<InventoryTab, number>();
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
 const canOpenAllocations = computed(
@@ -144,8 +155,12 @@ const tab = computed(
 watch(
   () => [route.name, route.query] as const,
   ([name, value]) => {
-    if (name === routeName) query.value = value;
+    if (name !== routeName) return;
+    query.value = value;
+    const taskId = inventoryId(value.allocationTaskId);
+    if (taskId && canOpenAllocations.value) void openTaskAllocations(taskId);
   },
+  { immediate: true },
 );
 
 watch(
@@ -262,7 +277,26 @@ function openMaterial(id: string, view: MaterialStockView): void {
 }
 
 function openAllocations(scope: MaterialAllocationScope): void {
-  if (canOpenAllocations.value) allocationScope.value = scope;
+  if (!canOpenAllocations.value) return;
+  allocationOpening.value += 1;
+  allocationScope.value = scope;
+}
+
+async function openTaskAllocations(taskId: string): Promise<void> {
+  const targetQuery = route.query;
+  const isTarget = () => route.name === routeName && route.query === targetQuery;
+  if (allocationScope.value) await nextTick();
+  if (!isTarget()) return;
+  const canReplace = !allocationDialog.value || (await allocationDialog.value.confirmClose());
+  if (!isTarget()) return;
+  if (canReplace) {
+    const taskNo = targetQuery.allocationTaskNo;
+    openAllocations({ taskId, taskNo: typeof taskNo === 'string' ? taskNo : undefined });
+  }
+  void router.replace({
+    name: routeName,
+    query: { ...targetQuery, allocationTaskId: undefined, allocationTaskNo: undefined },
+  });
 }
 
 function openBatch(id: string, transactionId?: string): void {

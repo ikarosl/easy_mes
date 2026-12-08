@@ -9,9 +9,11 @@ import type {
   AllocateMaterialResultDto,
   InventoryCommandResultDto,
   ListInventoryMaterialAllocationDemandsParams,
+  ListInventoryMaterialAllocationTasksParams,
   ListInventoryMaterialAllocationsParams,
   MaterialAllocationDemandPageDto,
   MaterialAllocationRowsPageDto,
+  MaterialAllocationTaskPageDto,
   ReleaseMaterialAllocationDto,
 } from './api.schemas';
 
@@ -20,10 +22,22 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 查询任务的未完成物料需求
+ * @summary 按任务查询库存分配和待分配需求
+ */
+export const listInventoryMaterialAllocationTasks = (
+  params?: ListInventoryMaterialAllocationTasksParams,
+  options?: SecondParameter<typeof apiRequest<MaterialAllocationTaskPageDto>>,
+) => {
+  return apiRequest<MaterialAllocationTaskPageDto>(
+    { url: `/api/inventory/material-allocations/tasks`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查询所选任务的待领和已分配物料需求
  */
 export const listInventoryMaterialAllocationDemands = (
-  params?: ListInventoryMaterialAllocationDemandsParams,
+  params: ListInventoryMaterialAllocationDemandsParams,
   options?: SecondParameter<typeof apiRequest<MaterialAllocationDemandPageDto>>,
 ) => {
   return apiRequest<MaterialAllocationDemandPageDto>(
@@ -32,10 +46,10 @@ export const listInventoryMaterialAllocationDemands = (
   );
 };
 /**
- * @summary 查询物料分配、释放和待领数量
+ * @summary 查询所选任务的物料分配及关联领料单
  */
 export const listInventoryMaterialAllocations = (
-  params?: ListInventoryMaterialAllocationsParams,
+  params: ListInventoryMaterialAllocationsParams,
   options?: SecondParameter<typeof apiRequest<MaterialAllocationRowsPageDto>>,
 ) => {
   return apiRequest<MaterialAllocationRowsPageDto>(
@@ -61,7 +75,7 @@ export const allocateInventoryMaterial = (
   );
 };
 /**
- * @summary 释放分配中未领且未制单的物料
+ * @summary 整笔释放尚未制领料单的分配
  */
 export const releaseInventoryMaterialAllocation = (
   id: string,
@@ -83,6 +97,9 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
+export type ListInventoryMaterialAllocationTasksResult = NonNullable<
+  Awaited<ReturnType<typeof listInventoryMaterialAllocationTasks>>
+>;
 export type ListInventoryMaterialAllocationDemandsResult = NonNullable<
   Awaited<ReturnType<typeof listInventoryMaterialAllocationDemands>>
 >;

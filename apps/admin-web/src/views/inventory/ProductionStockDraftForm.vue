@@ -93,10 +93,10 @@
           {{ row.name }}
           <div class="secondary-cell">{{ row.code }}</div>
           <div
-            v-if="row.demandId"
+            v-if="!isReturn"
             class="secondary-cell"
           >
-            需求 #{{ row.demandId }}
+            分配 #{{ row.id }}
           </div>
         </template>
       </el-table-column>
@@ -141,7 +141,7 @@
         </template>
       </el-table-column>
       <el-table-column
-        :label="isReturn ? '剩余可退' : '可领数量'"
+        :label="isReturn ? '剩余可退' : '整笔领料数量'"
         min-width="102"
         align="right"
       >
@@ -150,7 +150,8 @@
         </template>
       </el-table-column>
       <el-table-column
-        :label="isReturn ? '本次退料' : '本次领料'"
+        v-if="isReturn"
+        label="本次退料"
         min-width="156"
       >
         <template #default="{ row }">
@@ -161,7 +162,7 @@
               :step="1"
               :max="inventoryMaxQuantity"
               :disabled="disabled"
-              :aria-label="`${isReturn ? '本次退料数量' : '本次领料数量'} ${row.batchCode}`"
+              :aria-label="`本次退料数量 ${row.batchCode}`"
               @update:model-value="setQuantity(row.id, $event ?? undefined)"
             />
             <div
@@ -300,7 +301,8 @@ watch(result, (value) => {
 watch(
   () => props.showErrors,
   (show) => {
-    if (show && model.value.lines.some(productionStockQuantityError)) selectedOnly.value = true;
+    if (show && isReturn.value && model.value.lines.some(productionStockQuantityError))
+      selectedOnly.value = true;
   },
 );
 
@@ -349,7 +351,7 @@ function toggleLine(candidate: ProductionStockCandidate, chosen: boolean): void 
 
 function setQuantity(id: string, quantity: number | undefined): void {
   const line = selectedLines.value.get(id);
-  if (line && !props.disabled) line.quantity = quantity;
+  if (line && isReturn.value && !props.disabled) line.quantity = quantity;
 }
 
 function search(): void {

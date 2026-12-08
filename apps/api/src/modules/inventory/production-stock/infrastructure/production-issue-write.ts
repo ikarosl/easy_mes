@@ -4,7 +4,10 @@ import {
   lockTaskMaterialDemandsForStock,
   recordTaskMaterialIssue,
 } from '../../../production/public.js';
-import { readMaterialAllocationsForIssue } from '../../allocation/public.js';
+import {
+  markMaterialAllocationsIssued,
+  readMaterialAllocationsForIssue,
+} from '../../allocation/public.js';
 import type {
   StockCancelInput,
   StockVersionInput,
@@ -36,7 +39,10 @@ const direction = 'outbound';
 
 type IssueTask = Awaited<ReturnType<typeof lockTaskMaterialDemandsForStock>>;
 type IssueAllocations = Awaited<ReturnType<typeof readIssueAllocationReferences>>;
-type IssueLine = Pick<ProductionIssueInput['lines'][number], 'allocationId' | 'quantity'>;
+interface IssueLine {
+  allocationId: string;
+  quantity: number;
+}
 
 export function createProductionIssue(
   input: ProductionIssueInput,
@@ -52,24 +58,26 @@ export function createProductionIssue(
       validateProductionDraftIds(input.taskId, ids, '分配');
       const references = await readAllocationReferences(db, ids);
       const task = await lockIssueDemands(input.taskId, references);
+      const requestedLines = input.lines.map(({ allocationId, remark }) => {
+        const reference = references.get(allocationId)!;
+        return {
+          allocationId,
+          materialVariantId: task.demands.get(reference.demandId)!.materialVariantId,
+          batchId: reference.batchId,
+          quantity: reference.allocatedQuantity,
+          remark,
+        };
+      });
       const lines = await prepareStockLines(
         db,
         direction,
         'material',
-        input.lines.map((line) => {
-          const reference = references.get(line.allocationId)!;
-          return {
-            materialVariantId: task.demands.get(reference.demandId)!.materialVariantId,
-            batchId: reference.batchId,
-            quantity: line.quantity,
-            remark: line.remark,
-          };
-        }),
+        requestedLines,
         [],
         sourceType,
       );
       const quantities = await readMaterialAllocationsForIssue(db, ids);
-      verifyIssueQuantities(input.lines, task, references, quantities, 'create');
+      verifyIssueQuantities(requestedLines, task, references, quantities, null);
       const id = await insertStockDraft(
         db,
         direction,
@@ -136,8 +144,9 @@ export function confirmProductionIssue(
         [...references.values()].map((row) => row.batchId),
       );
       const quantities = await readMaterialAllocationsForIssue(db, ids);
-      const totals = verifyIssueQuantities(lines, task, references, quantities, 'confirm');
+      const totals = verifyIssueQuantities(lines, task, references, quantities, id);
       const postings = await postStockDraft(db, direction, before, context.actorId);
+      await markMaterialAllocationsIssued(db, ids);
       for (const [demandId, quantity] of totals) {
         await recordTaskMaterialIssue(task.taskId, demandId, quantity, context.actorId);
       }
@@ -216,20 +225,26 @@ function verifyIssueQuantities(
   task: IssueTask,
   references: IssueAllocations,
   quantities: Awaited<ReturnType<typeof readMaterialAllocationsForIssue>>,
-  action: 'create' | 'confirm',
+  pendingOrderId: string | null,
 ) {
   const totals = new Map<string, number>();
   for (const line of lines) {
     const reference = references.get(line.allocationId)!;
     const allocation = quantities.get(line.allocationId);
-    if (!allocation) issueSourceUnavailable();
-    const ownPending = action === 'confirm' ? line.quantity : 0;
-    const otherPending = allocation.pendingQuantity - ownPending;
-    if (otherPending < 0 || line.quantity + otherPending > allocation.reservedQuantity) {
+    if (!allocation || allocation.status !== 'allocated') issueSourceUnavailable();
+    if (pendingOrderId === null && allocation.pendingOrderId !== null) {
       throw new BusinessRuleError(
         'conflict',
-        'PRODUCTION_ISSUE_QUANTITY_EXCEEDED',
-        '领料数量超过分配剩余可领量，请刷新后核对已领和待确认领料。',
+        'PRODUCTION_ISSUE_ALLOCATION_PENDING',
+        `该笔分配已列入领料单 ${allocation.pendingOrderNo}，请先确认或取消。`,
+      );
+    }
+    if (allocation.pendingOrderId !== pendingOrderId) issueSourceUnavailable();
+    if (line.quantity !== allocation.allocatedQuantity) {
+      throw new BusinessRuleError(
+        'conflict',
+        'PRODUCTION_ISSUE_QUANTITY_MUST_MATCH_ALLOCATION',
+        '领料数量须等于整笔分配数量，请刷新后核对。',
       );
     }
     const demandTotal = (totals.get(reference.demandId) ?? 0) + line.quantity;

@@ -37,6 +37,8 @@ import {
   MaterialAllocationIdDto,
   MaterialAllocationQueryDto,
   MaterialAllocationRowsPageDto,
+  MaterialAllocationTaskPageDto,
+  MaterialAllocationTaskQueryDto,
   ReleaseMaterialAllocationDto,
 } from './material-allocation.dto.js';
 
@@ -65,11 +67,22 @@ function commandContext(actorId: string, request: ApiRequest) {
 export class MaterialAllocationController {
   constructor(private readonly allocations: MaterialAllocationRepository) {}
 
+  @Get('tasks')
+  @RequirePermission(materialAllocationPermissions.view)
+  @ApiOperation({
+    operationId: 'listInventoryMaterialAllocationTasks',
+    summary: '按任务查询库存分配和待分配需求',
+  })
+  @ApiOkResponse({ type: MaterialAllocationTaskPageDto })
+  listTasks(@Query() query: MaterialAllocationTaskQueryDto) {
+    return this.allocations.listTasks(query);
+  }
+
   @Get('demands')
   @RequirePermission(materialAllocationPermissions.view)
   @ApiOperation({
     operationId: 'listInventoryMaterialAllocationDemands',
-    summary: '查询任务的未完成物料需求',
+    summary: '查询所选任务的待领和已分配物料需求',
   })
   @ApiOkResponse({ type: MaterialAllocationDemandPageDto })
   listDemands(@Query() query: MaterialAllocationDemandQueryDto) {
@@ -80,7 +93,7 @@ export class MaterialAllocationController {
   @RequirePermission(materialAllocationPermissions.view)
   @ApiOperation({
     operationId: 'listInventoryMaterialAllocations',
-    summary: '查询物料分配、释放和待领数量',
+    summary: '查询所选任务的物料分配及关联领料单',
   })
   @ApiOkResponse({ type: MaterialAllocationRowsPageDto })
   listAllocations(@Query() query: MaterialAllocationQueryDto) {
@@ -110,7 +123,7 @@ export class MaterialAllocationController {
   @RequirePermission(materialAllocationPermissions.release)
   @ApiOperation({
     operationId: 'releaseInventoryMaterialAllocation',
-    summary: '释放分配中未领且未制单的物料',
+    summary: '整笔释放尚未制领料单的分配',
   })
   @ApiOkResponse({ type: InventoryCommandResultDto })
   @ApiHeader(idempotencyHeader)

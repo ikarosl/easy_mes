@@ -110,7 +110,7 @@ export function correctStockLine(
           quantityChange: stockChange,
         },
       ],
-      stockChange < 0 && order.kind === 'material' && sourceType !== 'production_issue',
+      stockChange < 0 && order.kind === 'material',
     );
 
     const { order: orderTable, detail } = stockTables[direction];

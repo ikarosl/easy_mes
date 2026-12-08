@@ -263,6 +263,7 @@ const emit = defineEmits<{
   'open-batch': [id: string, transactionId?: string];
   'close-location': [];
   'changed-balance': [];
+  'changed-allocations': [];
   'created-purchase-inbound': [location: OrderLocation];
   'clear-receipt-filter': [];
 }>();
@@ -420,6 +421,8 @@ function closeDialog(): void {
 function completeAction({ mode, id, sourceType }: OrderCompletion): void {
   revision.value += 1;
   if (mode === 'confirm') emit('changed-balance');
+  if (sourceType === 'production_issue' && (mode === 'create' || mode === 'cancel'))
+    emit('changed-allocations');
   localIntent.value = undefined;
   if (mode === 'create' && sourceType === 'purchase') {
     if (props.createFromReceiptLineId) {

@@ -381,6 +381,7 @@ function openTaskAllocations(taskId: string, taskNo: string): void {
   emit('open-allocations', {
     materialVariantId: material.value.materialVariantId,
     taskId,
+    taskNo,
     label: `${material.value.code} · ${taskNo}`,
   });
 }
