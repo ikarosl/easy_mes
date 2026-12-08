@@ -46,24 +46,6 @@
           />
         </el-select>
       </div>
-      <div class="context-field">
-        <label
-          class="field-label"
-          for="workbench-leader"
-          >登记组长</label
-        >
-        <TrackingCandidatePicker
-          id="workbench-leader"
-          v-model="leaderId"
-          kind="personnel"
-          category="leader"
-          :scope="scope"
-          :known-label="leaderLabel"
-          search-placeholder="请选择组长"
-          :disabled="setupLocked || (!canOperate && !canManage)"
-          @selected="leaderLabel = $event?.label ?? ''"
-        />
-      </div>
       <div class="context-plan">
         <div>
           <span>任务计划数量</span>
@@ -111,23 +93,10 @@
     />
 
     <div class="work-grid">
-      <section class="scan-card">
-        <header class="card-heading">
-          <div>
-            <h2>
-              <el-icon><FullScreen /></el-icon> 扫码到站
-              <el-checkbox
-                v-model="trayMode"
-                :disabled="setupLocked"
-                @change="
-                  scanText = '';
-                  cardInputChanged();
-                "
-                >扫烤盘</el-checkbox
-              >
-            </h2>
-          </div>
-        </header>
+      <section
+        class="scan-card"
+        aria-label="扫码到站"
+      >
         <div class="scan-body">
           <form
             class="scan-form"
@@ -136,9 +105,41 @@
             <div class="scan-field">
               <label
                 class="field-label"
-                for="workbench-code"
-                >{{ trayMode ? '烤盘编号' : '工序追踪卡编号' }}</label
+                for="workbench-leader"
+                >登记组长</label
               >
+              <TrackingCandidatePicker
+                id="workbench-leader"
+                v-model="leaderId"
+                kind="personnel"
+                category="leader"
+                size="large"
+                :title="leaderLabel || undefined"
+                :scope="scope"
+                :known-label="leaderLabel"
+                search-placeholder="请选择组长"
+                :disabled="setupLocked || (!canOperate && !canManage)"
+                @selected="leaderLabel = $event?.label ?? ''"
+              />
+            </div>
+            <div class="scan-field">
+              <div class="scan-mode">
+                <label
+                  class="field-label"
+                  for="workbench-code"
+                  >{{ trayMode ? '烤盘编号' : '工序追踪卡编号' }}</label
+                >
+                <el-checkbox
+                  v-model="trayMode"
+                  size="small"
+                  :disabled="setupLocked"
+                  @change="
+                    scanText = '';
+                    cardInputChanged();
+                  "
+                  >扫烤盘</el-checkbox
+                >
+              </div>
               <div class="input-group">
                 <el-input
                   id="workbench-code"
@@ -1122,7 +1123,7 @@ useActivePageSerialScan(
 }
 .context-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.9fr);
   align-items: end;
   gap: 24px;
   padding: 18px 20px;
@@ -1182,40 +1183,35 @@ useActivePageSerialScan(
   gap: 20px;
 }
 .scan-card {
+  container-type: inline-size;
   min-width: 0;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
   background: var(--el-bg-color);
 }
-.card-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.card-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--el-text-color-primary);
-  font-size: 16px;
-  font-weight: 600;
-}
-.card-heading h2 .el-icon {
-  color: var(--el-color-primary);
-  font-size: 18px;
-}
-.card-heading p {
-  margin: 6px 0 0;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-  line-height: 1.7;
-}
 .scan-body {
   padding: 20px;
+}
+.scan-form {
+  display: grid;
+  grid-template-columns: clamp(200px, 30%, 260px) minmax(0, 1fr);
+  align-items: end;
+  gap: 10px 16px;
+}
+@container (max-width: 560px) {
+  .scan-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.scan-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+.scan-mode .field-label {
+  margin: 0;
 }
 .scan-field {
   min-width: 0;
@@ -1245,7 +1241,6 @@ useActivePageSerialScan(
 }
 @media (max-width: 1100px) {
   .context-bar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
   }
   .context-plan {

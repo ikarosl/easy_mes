@@ -78,90 +78,92 @@
             }}{{ card.isAtLastStep ? '（末站）' : '' }}</strong
           >
         </div>
-        <div class="card-detail">
-          <span>当前剩余盘量</span>
-          <strong class="card-quantity"
-            >{{ formatQuantity(card.quantity) }}<small>{{ card.unit }}</small></strong
-          >
-        </div>
-        <div class="card-detail">
-          <span>随盘异常</span>
-          <el-button
-            v-if="card.abnormalityCount"
-            link
-            type="primary"
-            @click="$emit('detail')"
-          >
-            {{ card.abnormalityCount }} 条 · 查看异常
-          </el-button>
-          <strong v-else>无随盘异常</strong>
-        </div>
-      </div>
-      <div
-        v-if="currentVisit"
-        class="visit-operator"
-      >
-        <div class="operator-field">
-          <label
-            v-if="canEditOperator"
-            for="workbench-operator"
-            >本工序操作工</label
-          >
-          <span v-else>本工序操作工</span>
-          <TrackingCandidatePicker
-            v-if="canEditOperator"
-            id="workbench-operator"
-            :key="currentVisit.id"
-            :model-value="currentVisit.operatorId ?? null"
-            kind="personnel"
-            category="operator"
-            :scope="scope"
-            :known-label="operatorLabel"
-            :clearable="false"
-            :disabled="disabled"
-            search-placeholder="请选择操作工"
-            @update:model-value="chooseOperator"
-          />
-          <strong v-else>{{ currentVisit.operatorId ? operatorLabel : '未登记' }}</strong>
+        <div class="card-facts">
+          <div class="card-detail">
+            <span>当前剩余盘量</span>
+            <strong class="card-quantity"
+              >{{ formatQuantity(card.quantity) }}<small>{{ card.unit }}</small></strong
+            >
+          </div>
+          <div class="card-detail">
+            <span>随盘异常</span>
+            <el-button
+              v-if="card.abnormalityCount"
+              link
+              type="primary"
+              @click="$emit('detail')"
+            >
+              {{ card.abnormalityCount }} 条 · 查看异常
+            </el-button>
+            <strong v-else>无随盘异常</strong>
+          </div>
         </div>
         <div
-          v-if="canEditOperator && recentOperators.length"
-          class="recent-operators"
+          v-if="currentVisit"
+          class="visit-operator"
         >
-          <span>最近使用</span>
-          <el-button
-            v-for="operator in recentOperators"
-            :key="operator.id"
-            size="small"
-            :disabled="disabled || operator.id === currentVisit.operatorId"
-            @click="chooseOperator(operator.id)"
-            >{{ operator.name }} · {{ operator.code }}</el-button
+          <div class="operator-field">
+            <label
+              v-if="canEditOperator"
+              for="workbench-operator"
+              >本工序操作工</label
+            >
+            <span v-else>本工序操作工</span>
+            <TrackingCandidatePicker
+              v-if="canEditOperator"
+              id="workbench-operator"
+              :key="currentVisit.id"
+              :model-value="currentVisit.operatorId ?? null"
+              kind="personnel"
+              category="operator"
+              :scope="scope"
+              :known-label="operatorLabel"
+              :clearable="false"
+              :disabled="disabled"
+              search-placeholder="请选择操作工"
+              @update:model-value="chooseOperator"
+            />
+            <strong v-else>{{ currentVisit.operatorId ? operatorLabel : '未登记' }}</strong>
+          </div>
+          <div
+            v-if="canEditOperator && recentOperators.length"
+            class="recent-operators"
           >
+            <span>最近使用</span>
+            <el-button
+              v-for="operator in recentOperators"
+              :key="operator.id"
+              size="small"
+              :disabled="disabled || operator.id === currentVisit.operatorId"
+              @click="chooseOperator(operator.id)"
+              >{{ operator.name }} · {{ operator.code }}</el-button
+            >
+          </div>
+          <p
+            v-if="savingVisit"
+            class="visit-summary"
+          >
+            正在保存本工序记录…
+          </p>
+          <p
+            v-if="currentVisit.completedAt"
+            class="visit-summary"
+          >
+            <span v-if="currentVisit.completionKind === 'scrapped'">整盘报废</span>
+            <span v-else
+              >报工 {{ trackingQuantity(currentVisit.reportedQuantity, currentVisit.unit) }}</span
+            >
+            <span v-if="currentVisit.reportLeaderName"
+              >办理组长
+              {{
+                trackingPersonnelLabel(currentVisit.reportLeaderCode, currentVisit.reportLeaderName)
+              }}</span
+            >
+            <time :datetime="currentVisit.completedAt">{{
+              trackingTime(currentVisit.completedAt)
+            }}</time>
+          </p>
         </div>
-        <p
-          v-if="savingVisit"
-          class="visit-summary"
-        >
-          正在保存本工序记录…
-        </p>
-        <p
-          v-if="currentVisit.completedAt"
-          class="visit-summary"
-        >
-          <span v-if="currentVisit.completionKind === 'scrapped'">整盘报废</span>
-          <span v-else
-            >报工 {{ trackingQuantity(currentVisit.reportedQuantity, currentVisit.unit) }}</span
-          >
-          <span v-if="currentVisit.reportLeaderName"
-            >办理组长
-            {{
-              trackingPersonnelLabel(currentVisit.reportLeaderCode, currentVisit.reportLeaderName)
-            }}</span
-          >
-          <time :datetime="currentVisit.completedAt">{{
-            trackingTime(currentVisit.completedAt)
-          }}</time>
-        </p>
       </div>
       <slot name="notice" />
       <div
@@ -377,10 +379,16 @@ function stepLabel(step: TrackingStep): string {
   gap: 18px 24px;
   margin-top: 14px;
 }
-@container (max-width: 380px) {
+@container (max-width: 420px) {
   .card-details {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 28px;
 }
 .card-detail {
   display: flex;
@@ -417,17 +425,28 @@ function stepLabel(step: TrackingStep): string {
   font-weight: 400;
 }
 .visit-operator {
-  display: grid;
-  gap: 10px;
-  margin-top: 18px;
-  padding: 14px 0;
-  border-top: 1px solid var(--el-border-color-lighter);
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 .operator-field {
-  display: grid;
-  gap: 6px;
-  max-width: 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+}
+.operator-field .remote-search-select {
+  flex: 1 1 128px;
+  min-width: 0;
+  max-width: 200px;
+}
+.operator-field strong {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 .operator-field > label,
 .operator-field > span,
