@@ -68,6 +68,7 @@ body {
 
 .topbar-heading {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -75,8 +76,25 @@ body {
 
 .topbar h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+@media (max-width: 780px) {
+  .topbar {
+    flex-basis: auto;
+    flex-wrap: wrap;
+    row-gap: 0;
+    min-height: 60px;
+    padding-block: 4px;
+  }
+
+  .topbar-actions,
+  .topbar-devices {
+    flex-wrap: wrap;
+  }
 }
 
 .sidebar-toggle.el-button {
