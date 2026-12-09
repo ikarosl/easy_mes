@@ -88,7 +88,15 @@ export function calculatePurchaseStockAmounts(
   };
 }
 
-/** 到货累计按已校验的报价和计价数量计算。计价数量可为零或超过单行计划数量上限。 */
+export function purchaseBillableQuantity(
+  inboundQuantity: string,
+  giftQuantity: string,
+): string | null {
+  const quantity = BigInt(inboundQuantity) - BigInt(giftQuantity);
+  return quantity < 0n ? null : quantity.toString();
+}
+
+/** 入库累计按已校验的报价和计价数量计算。计价数量可为零或超过单行计划数量上限。 */
 export function calculateAccruedPurchaseAmount(
   quantity: string,
   quote: Pick<PurchaseLineAmountResult, 'taxExclusiveAmount' | 'taxRatePercent'>,

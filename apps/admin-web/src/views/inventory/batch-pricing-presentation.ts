@@ -10,7 +10,6 @@ const priceStatusLabels = {
   calculated: '待定',
   no_inbound: '尚无已入账实收',
   quantity_mismatch: '免收费数超过实收，请核对',
-  pending: '计价约定待确认',
   unpriced: '采购报价待定',
 } as const satisfies Record<PurchaseStockPriceDto['purchasePriceStatus'], string>;
 

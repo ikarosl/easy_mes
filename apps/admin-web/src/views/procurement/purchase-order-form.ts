@@ -4,6 +4,17 @@ import {
 } from '@mes/utils/procurement-amount';
 import type { PurchaseDraftLineDto, PurchaseLineDto } from '../../api/generated/api.schemas';
 
+export function giftQuantityWarning(
+  plannedQuantity: number,
+  giftQuantity: string,
+  billableQuantity: string | null,
+): string {
+  if (billableQuantity === null) return '免收费数量超过已入库数量，请核对。';
+  if (BigInt(giftQuantity) > 0n && BigInt(billableQuantity) < BigInt(plannedQuantity))
+    return '扣除免收费数量后，计价数量低于计划采购量，请核对。';
+  return '';
+}
+
 export interface PurchaseOption {
   id: string;
   label: string;

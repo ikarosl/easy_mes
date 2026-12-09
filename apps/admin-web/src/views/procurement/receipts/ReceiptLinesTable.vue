@@ -30,9 +30,15 @@
     />
     <el-table-column
       label="本次到货数量"
-      min-width="145"
+      min-width="122"
     >
       <template #default="{ row }">{{ row.receivedQuantity }} {{ row.unit }}</template>
+    </el-table-column>
+    <el-table-column
+      label="累计入库"
+      min-width="105"
+    >
+      <template #default="{ row }">{{ row.cumulativeInboundQuantity }} {{ row.unit }}</template>
     </el-table-column>
     <el-table-column
       v-if="showDetails"

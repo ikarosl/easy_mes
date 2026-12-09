@@ -112,31 +112,9 @@
       >
         <template v-if="action === 'update-pricing' && target.line">
           <p>
-            累计到货 {{ target.line.receivedQuantity }} {{ target.line.unit }}， 已登记免收费
-            {{ target.line.giftQuantity }} {{ target.line.unit }}。
+            累计到货 {{ target.line.receivedQuantity }} {{ target.line.unit }} · 已入库
+            {{ target.line.cumulativeInboundQuantity }} {{ target.line.unit }}
           </p>
-          <el-form-item
-            label="计价约定"
-            required
-          >
-            <el-select
-              v-model="pricingStatus"
-              aria-label="计价约定"
-            >
-              <el-option
-                label="按普通单价"
-                value="standard"
-              />
-              <el-option
-                label="待协商"
-                value="pending"
-              />
-              <el-option
-                label="已确认商业约定"
-                value="confirmed"
-              />
-            </el-select>
-          </el-form-item>
           <el-form-item
             label="累计免收费数量"
             required
@@ -150,6 +128,19 @@
               :max-length="20"
             />
           </el-form-item>
+          <template v-if="preview">
+            <p>
+              计价数量
+              {{ preview.quantity === null ? '—' : preview.quantity + ' ' + target.line.unit }} ·
+              累计货款 {{ preview.amount }}
+            </p>
+            <el-alert
+              v-if="preview.warning"
+              type="warning"
+              :title="preview.warning"
+              :closable="false"
+            />
+          </template>
         </template>
         <template v-if="action === 'correct-amounts'">
           <el-table
@@ -205,8 +196,8 @@
         <el-form-item
           v-if="action !== 'place'"
           class="reason"
-          label="原因"
-          required
+          :label="action === 'update-pricing' ? '备注（选填）' : '原因'"
+          :required="action !== 'update-pricing'"
         >
           <el-input
             v-model="reason"
@@ -231,19 +222,19 @@
         :loading="submitting"
         :disabled="unconfirmed || conflict"
       >
-        {{ actionLabel }}
+        {{ action === 'update-pricing' ? '保存' : actionLabel }}
       </el-button>
     </template>
   </RouteDialog>
 </template>
 
 <script setup lang="ts">
+import { purchaseLineStatusLabels, purchaseOrderStatusLabels } from '@mes/contracts/procurement';
 import {
-  purchaseLineStatusLabels,
-  purchaseOrderStatusLabels,
-  type PricingStatus,
-} from '@mes/contracts/procurement';
-import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
+  calculateAccruedPurchaseAmount,
+  calculatePurchaseLineAmount,
+  purchaseBillableQuantity,
+} from '@mes/utils/procurement-amount';
 import { computed, ref, shallowRef } from 'vue';
 import type {
   CorrectPurchaseLineDto,
@@ -271,6 +262,7 @@ import { useLatestReadRequest } from '../../composables/requests/use-latest-read
 import PurchaseNumberInput from './PurchaseNumberInput.vue';
 import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
+  giftQuantityWarning,
   purchaseQuote,
   purchaseQuoteFields,
   type PurchaseAction,
@@ -287,14 +279,28 @@ const labels = {
   'close-line': '结束采购行',
   'reopen-line': '恢复采购行',
   'correct-amounts': '更正金额',
-  'update-pricing': '保存计价约定',
+  'update-pricing': '登记免收费',
 } satisfies Record<PurchaseAction, string>;
 
 const target = shallowRef<{ order: PurchaseDetailDto; line?: PurchaseLineDto }>();
 const action = ref<PurchaseAction>('place');
 const reason = ref('');
 const giftQuantity = ref('0');
-const pricingStatus = ref<PricingStatus>('standard');
+const preview = computed(() => {
+  const line = target.value?.line;
+  const gift = giftQuantity.value.trim();
+  if (action.value !== 'update-pricing' || !line || !validGiftQuantity(gift)) return null;
+  const quantity = purchaseBillableQuantity(line.cumulativeInboundQuantity, gift);
+  return {
+    quantity,
+    amount: quantity === null ? '—' : (calculateAccruedPurchaseAmount(quantity, line) ?? '待定'),
+    warning: giftQuantityWarning(line.plannedQuantity, gift, quantity),
+  };
+});
+
+function validGiftQuantity(value: string): boolean {
+  return /^(0|[1-9][0-9]{0,19})$/.test(value) && BigInt(value) <= giftQuantityMax;
+}
 const quotes = ref<Array<PurchaseLineDto & { quote: PurchaseQuoteFields }>>([]);
 const formError = ref('');
 const refreshMessage = ref('');
@@ -323,9 +329,8 @@ const checkedLines = computed(
 const dirty = computed(() => {
   const line = target.value?.line;
   return Boolean(
-    reason.value ||
-    (line &&
-      (line.giftQuantity !== giftQuantity.value || line.pricingStatus !== pricingStatus.value)) ||
+    reason.value !== (action.value === 'update-pricing' ? (line?.pricingNote ?? '') : '') ||
+    (line && line.giftQuantity !== giftQuantity.value) ||
     quotes.value.some(
       (entry) => JSON.stringify(entry.quote) !== JSON.stringify(purchaseQuote(entry)),
     ),
@@ -366,7 +371,7 @@ function open(type: PurchaseAction, order: PurchaseDetailDto, line?: PurchaseLin
   action.value = type;
   target.value = { order, line };
   giftQuantity.value = line?.giftQuantity ?? '0';
-  pricingStatus.value = line?.pricingStatus ?? 'standard';
+  reason.value = type === 'update-pricing' ? (line?.pricingNote ?? '') : '';
   quotes.value =
     type === 'correct-amounts'
       ? order.lines.map((entry) => ({ ...entry, quote: purchaseQuote(entry) }))
@@ -423,19 +428,15 @@ async function save(): Promise<void> {
   const { order, line } = current;
   const note = reason.value.trim();
   formError.value = '';
-  if (type !== 'place' && !note) {
+  if (type !== 'place' && type !== 'update-pricing' && !note) {
     formError.value = '请填写办理原因。';
     return;
   }
-  const received = giftQuantity.value.trim();
-  const pricing = pricingStatus.value;
+  const gift = giftQuantity.value.trim();
   let amounts: CorrectPurchaseLineDto[] = [];
   try {
     if (type === 'correct-amounts') amounts = correctionLines();
-    if (
-      type === 'update-pricing' &&
-      (!/^(0|[1-9][0-9]{0,19})$/.test(received) || BigInt(received) > giftQuantityMax)
-    ) {
+    if (type === 'update-pricing' && !validGiftQuantity(gift)) {
       throw new Error('累计免收费数量须为有效的非负整数。');
     }
   } catch (cause) {
@@ -462,9 +463,8 @@ async function save(): Promise<void> {
           line!.id,
           {
             version: line!.version,
-            reason: note,
-            pricingStatus: pricing,
-            giftQuantity: received,
+            remark: note || null,
+            giftQuantity: gift,
           },
           options,
         );
@@ -521,8 +521,8 @@ async function checkLatest(): Promise<void> {
     }
     if (line && current.line) {
       if (giftQuantity.value === current.line.giftQuantity) giftQuantity.value = line.giftQuantity;
-      if (pricingStatus.value === current.line.pricingStatus)
-        pricingStatus.value = line.pricingStatus;
+      if (action.value === 'update-pricing' && reason.value === (current.line.pricingNote ?? ''))
+        reason.value = line.pricingNote ?? '';
     }
     checking.value = false;
     target.value = { order, line };

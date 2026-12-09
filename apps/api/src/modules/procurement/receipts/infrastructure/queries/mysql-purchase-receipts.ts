@@ -1,5 +1,6 @@
 import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
+import { readPurchaseInboundQuantities } from '../../../../inventory/public.js';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type {
   PurchaseInboundReceiptQuery,
@@ -193,7 +194,19 @@ export function listPurchaseReceipts(query: ReceiptQuery): Promise<PurchaseRecei
 export function getPurchaseReceipt(id: string): Promise<ReceiptDetail> {
   return withTransaction(async (db) => {
     const header = await readReceiptHeader(db, id);
-    return { ...header, lines: await readReceiptLines(db, id) };
+    const lines = await readReceiptLines(db, id);
+    const inbound = await readPurchaseInboundQuantities(
+      db,
+      lines.map((line) => line.id),
+      'receiptLineId',
+    );
+    return {
+      ...header,
+      lines: lines.map((line) => ({
+        ...line,
+        cumulativeInboundQuantity: inbound.get(line.id) ?? '0',
+      })),
+    };
   });
 }
 

@@ -236,7 +236,7 @@ export const correctPurchaseOrderAmounts = (
   );
 };
 /**
- * @summary 登记采购行计价约定
+ * @summary 登记采购行累计免收费数量
  */
 export const updatePurchaseOrderLinePricing = (
   id: string,

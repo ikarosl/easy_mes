@@ -57,13 +57,13 @@
       <template #default="{ row }">{{ row.totalAmount ?? '待定' }}</template>
     </el-table-column>
     <el-table-column
-      label="累计到货 / 免收费"
+      label="累计到货"
       min-width="130"
       align="right"
     >
       <template #default="{ row }">
         <template v-if="row.status === 'open' || row.status === 'closed'">
-          <div>{{ row.receivedQuantity }} / {{ row.giftQuantity }} {{ row.unit }}</div>
+          <div>{{ row.receivedQuantity }} {{ row.unit }}</div>
           <span
             v-if="canViewReceipts && row.receiptCount === 0"
             class="muted"
@@ -101,25 +101,42 @@
       </template>
     </el-table-column>
     <el-table-column
-      label="计价量 / 累计货款"
-      min-width="140"
+      label="免收费 / 已入库"
+      min-width="135"
       align="right"
     >
       <template #default="{ row }">
         <template v-if="row.status === 'open' || row.status === 'closed'">
-          <div>{{ row.billableQuantity ?? '—' }} / {{ billingLabel(row) }}</div>
-          <div
-            v-if="row.pricingStatus === 'confirmed'"
-            class="muted"
+          <div>{{ row.giftQuantity }} / {{ row.cumulativeInboundQuantity }} {{ row.unit }}</div>
+          <el-tooltip
+            v-if="giftWarning(row)"
+            :content="giftWarning(row)"
           >
-            计价约定已确认
-          </div>
+            <el-text
+              type="warning"
+              size="small"
+              >请核对免收费数量</el-text
+            >
+          </el-tooltip>
           <div
             v-if="row.pricingNote"
             class="muted"
           >
             {{ row.pricingNote }}
           </div>
+        </template>
+        <template v-else>—</template>
+      </template>
+    </el-table-column>
+    <el-table-column
+      label="计价量 / 累计货款"
+      min-width="140"
+      align="right"
+    >
+      <template #default="{ row }">
+        <template v-if="row.status === 'open' || row.status === 'closed'">
+          {{ row.billableQuantity ?? '—' }} /
+          {{ row.billableAmount ?? (row.billingStatus === 'unpriced' ? '待定' : '—') }}
         </template>
         <template v-else>—</template>
       </template>
@@ -175,7 +192,7 @@
             link
             @click="emit('action', 'update-pricing', row)"
           >
-            计价约定
+            登记免收费
           </el-button>
         </div>
       </template>
@@ -206,6 +223,7 @@ import type {
   PurchaseLineDto,
   ReceiptListItemDto,
 } from '../../api/generated/api.schemas';
+import { giftQuantityWarning } from './purchase-order-form';
 import { useAuthStore } from '../../stores/auth';
 
 const props = defineProps<{
@@ -277,17 +295,8 @@ function lineAnchor(id: string): string {
   return `${props.anchorPrefix}-purchase-line-${id}`;
 }
 
-function billingLabel(row: PurchaseLineDto): string {
-  switch (row.billingStatus) {
-    case 'calculated':
-      return row.billableAmount ?? '—';
-    case 'quantity_mismatch':
-      return '免收费数超过到货，请核对';
-    case 'pending':
-      return '待确认';
-    case 'unpriced':
-      return '待定';
-  }
+function giftWarning(row: PurchaseLineDto): string {
+  return giftQuantityWarning(row.plannedQuantity, row.giftQuantity, row.billableQuantity);
 }
 </script>
 

@@ -1,12 +1,10 @@
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
-import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
   normalizePurchaseAmounts,
   purchaseLineNotFound,
   purchaseOrderNotFound,
-  requirePurchaseLineState,
   type PurchaseOrderLine,
   type PurchaseOrderSummary,
 } from '../domain/purchase-order.js';
@@ -25,7 +23,7 @@ export const purchaseLineColumns = `CAST(l.id AS CHAR) AS id, CAST(l.purchase_or
   l.line_no AS lineNo, CAST(l.material_variant_id AS CHAR) AS materialVariantId,
   l.material_code_snapshot AS materialCode, NULL AS materialName, l.variant_code_snapshot AS variantCode,
   l.unit_snapshot AS unit, l.planned_quantity AS plannedQuantity, CAST(l.gift_quantity AS CHAR) AS giftQuantity,
-  l.pricing_status AS pricingStatus, l.pricing_note AS pricingNote,
+  l.pricing_note AS pricingNote,
   l.tax_exclusive_amount AS taxExclusiveAmount, CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent,
   l.status, l.version`;
 
@@ -86,46 +84,4 @@ export async function lockPurchaseOrderLines(
     [orderId],
   );
   return lines.map(mapPurchaseLine);
-}
-
-/** 免费补发已核对主单和采购行后，在同一事务内挂起这些行的计价。 */
-export async function markPurchaseLinesPricingPending(
-  db: PoolConnection,
-  orderId: string,
-  lineIds: readonly string[],
-  { actorId, receiptNo }: { actorId: string; receiptNo: string },
-): Promise<void> {
-  if (lineIds.length === 0) return;
-  const lines = await lockPurchaseOrderLines(db, orderId);
-  const before = [...new Set(lineIds)].map(
-    (id) => lines.find((line) => line.id === id) ?? purchaseLineNotFound(),
-  );
-  const reason = `到货单 ${receiptNo} 登记免费补发，需核对累计免收费数量`;
-  for (const line of before) {
-    requirePurchaseLineState(line.status, 'closed');
-    await db.execute(
-      `UPDATE procurement_order_line SET pricing_status = 'pending', pricing_note = ?, version = version + 1
-       WHERE id = CAST(? AS UNSIGNED)`,
-      [reason, line.id],
-    );
-  }
-  await db.execute(
-    'UPDATE procurement_order SET version = version + 1 WHERE id = CAST(? AS UNSIGNED)',
-    [orderId],
-  );
-  await writeTransactionalAudit(db, {
-    actorId,
-    action: 'purchase-order.pricing-pending',
-    targetId: orderId,
-    before: { lines: before },
-    after: {
-      reason,
-      lines: before.map((line) => ({
-        ...line,
-        pricingStatus: 'pending',
-        pricingNote: reason,
-        version: line.version + 1,
-      })),
-    },
-  });
 }

@@ -231,6 +231,8 @@ class ReceiptListItemDto extends ReceiptSummaryDto implements ReceiptListItem {
 }
 
 export class ReceiptLineDto extends ReceiptVersionDto implements ReceiptLine {
+  @ApiProperty({ type: String })
+  cumulativeInboundQuantity!: string;
   @ApiProperty(idSchema)
   id!: string;
   @ApiProperty(idSchema)

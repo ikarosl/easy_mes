@@ -269,7 +269,10 @@ export class PurchaseOrderController {
   @Post('purchase-order-lines/:id/actions/pricing')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(purchaseOrderPermissions.price)
-  @ApiOperation({ operationId: 'updatePurchaseOrderLinePricing', summary: '登记采购行计价约定' })
+  @ApiOperation({
+    operationId: 'updatePurchaseOrderLinePricing',
+    summary: '登记采购行累计免收费数量',
+  })
   @PurchaseCommandResponses()
   @ApiOkResponse({ type: DocumentResultDto })
   updatePricing(

@@ -166,9 +166,7 @@
           :maxlength="purchaseReceiptMaxTextLength"
         />
       </el-form-item>
-      <p class="receipt-help">
-        勾选本次交接的采购行并填写数量。已结束的采购行可登记免费补发，登记后该行计价待确认。
-      </p>
+      <p class="receipt-help">勾选本次交接的采购行并填写数量。已结束的采购行可登记免费补发。</p>
       <el-table
         :data="rows"
         :row-key="(row: DraftRow) => row.line.id"

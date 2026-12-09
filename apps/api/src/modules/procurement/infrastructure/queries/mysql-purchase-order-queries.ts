@@ -1,5 +1,6 @@
 import { withTransaction } from '@mes/database';
 import type { RowDataPacket } from 'mysql2/promise';
+import { readPurchaseInboundQuantities } from '../../../inventory/public.js';
 import { purchaseMaterialNames } from '../../../product/public.js';
 import type {
   PurchaseListQuery,
@@ -107,6 +108,10 @@ export function getPurchaseOrder(
        WHERE l.purchase_order_id = CAST(? AS UNSIGNED) ORDER BY l.line_no, l.id`,
       [id],
     );
+    const inbound = await readPurchaseInboundQuantities(
+      db,
+      lines.map((line) => line.id),
+    );
     const receipts = await listPurchaseLineReceiptFacts(db, id);
     const canCancel = mayCancelPurchase(order.status) && !(await hasPurchaseReceiptHistory(db, id));
     const names = await purchaseMaterialNames(lines.map((line) => line.materialVariantId));
@@ -119,7 +124,7 @@ export function getPurchaseOrder(
         return {
           ...line,
           materialName: names.get(line.materialVariantId) ?? null,
-          ...purchaseBilling(line, facts?.quantity ?? '0'),
+          ...purchaseBilling(line, facts?.quantity ?? '0', inbound.get(line.id) ?? '0'),
           ...(includeReceiptHistory && (line.status === 'open' || line.status === 'closed')
             ? {
                 receiptCount: facts?.receiptCount ?? 0,

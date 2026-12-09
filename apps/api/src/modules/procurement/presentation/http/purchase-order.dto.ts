@@ -1,9 +1,7 @@
 import {
-  pricingStatuses,
   purchaseLineStatusLabels,
   purchaseOrderHistoryActions,
   purchaseOrderStatuses,
-  type PricingStatus,
   type PurchaseOrderHistoryAction,
 } from '@mes/contracts/procurement';
 import { PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT } from '@mes/utils/procurement-amount';
@@ -161,14 +159,17 @@ export class DocumentReasonDto extends DocumentVersionDto {
   reason!: string;
 }
 
-export class PurchasePriceDto extends DocumentReasonDto {
+export class PurchasePriceDto extends DocumentVersionDto {
   @ApiProperty({ type: String, pattern: giftQuantityPattern.source, example: '0' })
   @Matches(giftQuantityPattern)
   giftQuantity!: string;
 
-  @ApiProperty({ enum: pricingStatuses })
-  @IsIn(pricingStatuses)
-  pricingStatus!: PricingStatus;
+  @ApiPropertyOptional({ type: String, maxLength: purchaseTextMax, nullable: true })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(purchaseTextMax)
+  remark?: string | null;
 }
 
 export class CorrectPurchaseLineDto extends PurchaseAmountsDto {
@@ -267,9 +268,6 @@ export class PurchaseLineDto extends DocumentResultDto implements PurchaseLineDe
   @ApiProperty({ type: String })
   giftQuantity!: string;
 
-  @ApiProperty({ enum: pricingStatuses })
-  pricingStatus!: PricingStatus;
-
   @ApiProperty(nullableText)
   pricingNote!: string | null;
 
@@ -290,6 +288,9 @@ export class PurchaseLineDto extends DocumentResultDto implements PurchaseLineDe
 
   @ApiProperty({ type: String })
   receivedQuantity!: string;
+
+  @ApiProperty({ type: String })
+  cumulativeInboundQuantity!: string;
 
   @ApiProperty(nullableText)
   billableQuantity!: string | null;

@@ -150,7 +150,7 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   {
     parentGroup: '采购管理',
     group: '采购单',
-    name: '更正金额和确认计价',
+    name: '更正金额和登记免收费',
     code: purchaseOrderPermissions.price,
   },
   {

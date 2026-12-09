@@ -1,5 +1,4 @@
 import {
-  pricingStatuses,
   purchaseLineStatusLabels,
   purchaseOrderStatuses,
   type PurchaseOrderHistoryAction,
@@ -45,7 +44,6 @@ const lineFields = {
       ? String(value)
       : undefined,
   giftQuantity: (value: unknown) => (value === '0' || isDatabaseId(value) ? value : undefined),
-  pricingStatus: knownCode(pricingStatuses),
   pricingNote: nullableText,
   taxExclusiveAmount: nullableAmount,
   taxRatePercent: (value: unknown) =>
@@ -96,8 +94,6 @@ const actionsWithReason = new Set<PurchaseOrderHistoryAction>([
   'purchase-order.close-line',
   'purchase-order.reopen-line',
   'purchase-order.correct-amounts',
-  'purchase-order.update-pricing',
-  'purchase-order.pricing-pending',
 ]);
 
 function asSnapshot(value: unknown): Snapshot | undefined {
