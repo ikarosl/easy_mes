@@ -224,6 +224,7 @@ async function writeTaskSteps(
   const values = steps.flatMap((step) => [
     taskId,
     step.routeStepId,
+    step.processStepId,
     step.stepOrder,
     step.stepCode,
     step.stepName,
@@ -238,11 +239,11 @@ async function writeTaskSteps(
   ]);
   const placeholders = steps.map(
     () =>
-      '(CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, CAST(? AS UNSIGNED), ?, ?, ?)',
+      '(CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, CAST(? AS UNSIGNED), ?, ?, ?)',
   );
   await db.execute(
     `INSERT INTO production_task_step (
-       task_id, route_step_id, step_order, step_code, step_name, description,
+       task_id, route_step_id, process_step_id, step_order, step_code, step_name, description,
        default_sop_file_id, default_sop_name, default_sop_object_key,
        override_sop_file_id, override_sop_name, override_sop_object_key, remark
      ) VALUES ${placeholders.join(', ')}`,

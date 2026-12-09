@@ -363,7 +363,7 @@
         v-else
         v-loading="loading"
         :data="reports.rows.value"
-        :row-key="reportKey"
+        row-key="id"
       >
         <el-table-column
           :label="auxiliaryOnly ? '生产任务' : '生产任务 / 追踪卡'"
@@ -567,9 +567,6 @@ const status = ref<(typeof trackingCardStatuses)[number] | ''>('');
 const resolution = ref<keyof typeof abnormalityResolutionLabels | ''>('');
 const keyword = ref('');
 const view = ref<'cards' | 'history'>('cards');
-function reportKey(row: ProductionReport) {
-  return row.reportType + '-' + row.id;
-}
 type ReportQuery = NonNullable<Parameters<typeof listProductionTrackingReports>[0]>;
 const reportFilter = ref<ReportQuery>({});
 const reportDates = ref<[string, string] | null>(null);

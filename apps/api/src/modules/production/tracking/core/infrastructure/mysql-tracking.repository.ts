@@ -134,10 +134,10 @@ export class MysqlTrackingRepository extends TrackingRepository {
         const leader = await this.requireLeader(db, input.personnelId);
         const operator = await this.personnel.requireActive(input.operatorId, db);
         await db.execute(
-          `INSERT INTO production_auxiliary_report
-          (task_id, process_step_id, step_code, step_name, operator_id, operator_code, operator_name,
+          `INSERT INTO production_work_report
+          (report_type, task_id, process_step_id, step_code, step_name, operator_id, operator_code, operator_name,
            report_leader_id, report_leader_code, report_leader_name, reported_quantity, completed_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES ('auxiliary', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             task.id,
             step.id,

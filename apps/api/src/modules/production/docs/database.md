@@ -6,25 +6,31 @@
 | --- | --- | --- |
 | 工单 → 任务 | 用任务上的 `work_order_id` 查所属任务和已分配计划量 | 首次补挂和改挂都只改同一处归属 |
 | 卡 → 任务 | 任务当前选定的成品及单位 | 同一任务可以集中纠正产品，现场不用更新每张卡 |
-| 卡 → 到站记录 → 任务工序 | 按任务下达时的顺序，查谁登记到站、谁做工、谁确认和报了多少 | 后续任务改用其他路线，仍能查到这张卡走过的工序 |
+| 卡 → 到站记录 → 任务工序 | 按任务下达时的顺序查到站组长和操作员，按作业 ID 关联报工明细 | 后续任务改用其他路线，仍能查到这张卡走过的工序 |
 | 实物码 → 有效绑定 → 卡 | 当前归属的卡，以及曾经发生的解绑和改号 | 正常编码释放后可重新绑定，仍能查到原办理记录 |
 
-## 怎样核对一笔辅助报工？
+## 怎样汇总追踪卡和辅助报工？
 
-生产模块在 `production_auxiliary_report` 中为组长每次确认的[辅助报工](workbench-reporting.md#开工前做的备料怎样报工)新增一行。同一任务和工序可以有多笔。任务改挂、取消或结束后仍按原任务 ID 查询。工序和人员资料取登记时的值。
+生产模块在 `production_work_report` 中为每笔[报工](workbench-reporting.md)保存一行。追踪卡确认本站报工或待报工时整盘报废，结束作业和写入报工在同一事务完成。辅助报工直接关联任务，同一任务和工序可登记多次。任务改挂、取消或结束后仍按原任务 ID 查询。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| `id` | BIGINT UNSIGNED | 自增主键，与追踪卡作业编号分别编号 |
-| `task_id` / `process_step_id` | ID | 生产任务和标准辅助工序的 ID |
-| `step_code` / `step_name` | VARCHAR(100) | 工序编码和名称 |
-| `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100) | 实际操作员的名册 ID、编号和姓名 |
-| `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100) | 登记组长的名册 ID、编号和姓名 |
-| `reported_quantity` | INT UNSIGNED | 本次报工数量 |
+| `id` | BIGINT UNSIGNED | 报工明细自增主键 |
+| `report_type` | VARCHAR(20) | `tracking` 追踪卡报工，`auxiliary` 辅助报工 |
+| `task_id` / `process_step_id` | ID | 生产任务和标准工序 ID |
+| `visit_id` | ID，可空 | 追踪卡到站作业 ID，辅助报工留空 |
+| `step_code` / `step_name` | VARCHAR(100) | 追踪卡取任务下达时的工序编码和名称，辅助报工取登记时的值 |
+| `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 实际操作员的名册 ID、编号和姓名，更正时同步更新 |
+| `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 确认报工或办理整盘报废的组长及当时编号、姓名 |
+| `reported_quantity` | INT UNSIGNED | 辅助报工填登记数量，追踪卡取确认时剩余盘量，待报工时整盘报废记 0 |
 | `completed_by` | ID | 提交报工的登录账号 ID |
-| `completed_at` | DATETIME(3) | 报工时间，默认 CURRENT_TIMESTAMP(3) |
+| `completed_at` | DATETIME(3) | 追踪卡取本站完成时间，辅助报工默认 CURRENT_TIMESTAMP(3) |
 
-所有字段必填。按任务查最近记录用 `idx_auxiliary_report_task (task_id, completed_at, id)`，跨任务查询用 `idx_auxiliary_report_completed (completed_at, id)`。合并两种报工时用报工方式和记录 ID 区分每笔。见[建表迁移](../../../../../../packages/database/migrations/0033_production_auxiliary_reports.up.sql)。
+报工列表的 `id` 对应明细主键。追踪卡报工的 `visitId` 对应到站作业主键，更正操作员和查询更正历史都使用 `visitId`。
+
+新报工必填操作员和组长，早期未登记的人员资料留空。唯一索引 `uk_work_report_visit (visit_id)` 保证同一次到站最多报工一次。按任务查最近记录用 `idx_work_report_task (task_id, completed_at, id)`，跨任务查询用 `idx_work_report_completed (completed_at, id)`。见[统一报工迁移](../../../../../../packages/database/migrations/0034_production_work_report.up.sql)。
+
+按员工和标准工序汇总时，按 `operator_id, process_step_id` 分组求和 `reported_quantity`。查路线进度时只取追踪卡报工，按 `visit_id` 关联[到站作业](#6-怎样按卡和工序查一次报工)，按 `task_step_id` 分组，同一工序在不同站点分别计量。
 
 ## 字段表怎么看？
 
@@ -96,6 +102,7 @@
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
 | `id` / `task_id` / `route_step_id` | ID | 本行、所属任务和来源路线步骤 |
+| `process_step_id` | ID | 下达时路线步骤对应的标准工序，报工按此 ID 跨任务汇总 |
 | `step_order` | INT UNSIGNED | 在本任务中的工序顺序 |
 | `step_code` / `step_name` | VARCHAR(100) | 下达时的工序编码和名称 |
 | `description` | VARCHAR(255)，可空 | 下达时该步骤保存的标准工序说明 |
@@ -154,16 +161,14 @@
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 本次到站的登记组长及当时编号、姓名 |
 | `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 本站操作员及选定时的编号、姓名，到站时可待选。报工和本站异常共用这份归属 |
 | `arrived_at` / `arrived_by` | 时间点 / ID，时间默认当前时间 | 首次到站时间和登录账号 |
-| `completed_at` / `completed_by` | 时间点 / ID，可空 | 首次完成本站的时间和登录账号。操作员更正期限以此时间为准 |
-| `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 确认本站完工或办理整盘报废的组长及当时编号、姓名 |
+| `completed_at` | 时间点，可空 | 首次完成本站的时间，操作员更正期限以此为准 |
 | `completion_kind` | VARCHAR(20)，可空 | `reported` 表示组长确认报工，`scrapped` 表示待报工时整盘报废结束本站 |
-| `reported_quantity` | INT UNSIGNED，可空 | 确认报工时的剩余盘量。待报工时整盘报废记 0 |
 
 拿到追踪卡号后，先按 `production_tracking_card.card_no` 查卡的 `id`。若只知道第几道工序，可用卡的 `task_id` 和工序顺序 `step_order` 查 `production_task_step.id`，对应[任务工序唯一索引](../../../../../../packages/database/migrations/0015_production_tasks.up.sql) `uk_production_task_step_order (task_id, step_order)`。
 
-同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。报工时间索引为 `idx_tracking_visit_completed (completed_at, id)`，逐站汇总索引为 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)、[本站人员和完工字段](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)及[移除报工单位](../../../../../../packages/database/migrations/0031_production_report_quantity.up.sql)。
+同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。按作业完成时间查询用 `idx_tracking_visit_completed (completed_at, id)`，按任务工序和完成时间查询用 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)、[本站人员和完工字段](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)、[移除报工单位](../../../../../../packages/database/migrations/0031_production_report_quantity.up.sql)及[统一报工明细](../../../../../../packages/database/migrations/0034_production_work_report.up.sql)。
 
-报工明细沿卡查任务产品，按任务工序汇总已完成作业的报工量。更正操作员时，生产模块按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。已完成的工序数量和最终产出各自记录。
+按本站作业 ID 查[报工明细](#怎样汇总追踪卡和辅助报工)中的数量、办理组长和登录账号。更正操作员时，生产模块在同一事务中更新作业和报工明细，按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。已完成的工序数量和最终产出各自记录。
 
 查 0029 以前的建卡、到站和报工记录时，`personnel_*` 只表明当时登记了谁。旧记录没有单独登记组长或操作员。
 

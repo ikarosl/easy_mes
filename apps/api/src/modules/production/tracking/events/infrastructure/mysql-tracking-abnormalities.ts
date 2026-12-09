@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
+import { recordTrackingReport } from '../../core/infrastructure/mysql-tracking-visit.js';
 import { trackingStateConflict } from '../../core/domain/tracking.js';
 import {
   lockTrackingCard,
@@ -134,14 +135,14 @@ export async function createTrackingAbnormality(
       const [completed] = await connection.execute<ResultSetHeader>(
         `UPDATE production_tracking_visit v
          JOIN production_tracking_abnormality a ON a.visit_id = v.id
-         SET v.completed_at = a.created_at, v.completed_by = a.created_by,
-             v.reported_quantity = 0, v.completion_kind = 'scrapped',
-             v.report_leader_id = a.personnel_id, v.report_leader_code = a.personnel_code,
-             v.report_leader_name = a.personnel_name
+         SET v.completed_at = a.created_at, v.completion_kind = 'scrapped'
          WHERE a.id = CAST(? AS UNSIGNED) AND v.completed_at IS NULL`,
         [abnormalityId],
       );
-      if (completed.affectedRows === 1) completedVisitId = visitId;
+      if (completed.affectedRows === 1) {
+        await recordTrackingReport(connection, visitId, 0, personnel, actorId);
+        completedVisitId = visitId;
+      }
     }
   } else {
     await updateTrackingCardForEvent(connection, card);

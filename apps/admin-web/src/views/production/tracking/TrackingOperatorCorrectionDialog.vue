@@ -235,7 +235,7 @@ const mutation = useTrackingSubmission<TrackingCard>(props.scope, (card) =>
     card.id === current.value.cardId &&
     card.version > current.value.cardVersion &&
     card.visits?.some(
-      (visit) => visit.id === current.value.id && visit.operatorId === operatorId.value,
+      (visit) => visit.id === current.value.visitId && visit.operatorId === operatorId.value,
     ),
   ),
 );
@@ -254,7 +254,7 @@ useTrackingCloseGuard(
 );
 
 const history = useChangeHistory(
-  computed(() => props.report.id),
+  computed(() => props.report.visitId),
   { isCurrent: props.scope.isCurrent, isActive: () => props.visible && props.scope.isActive() },
   async (id, pagination, signal) =>
     (
@@ -298,7 +298,7 @@ async function reloadReport(): Promise<void> {
       skipErrorHandling: true,
     });
     if (!read.isCurrent()) return;
-    const visit = card.visits.find((item) => item.id === report.id);
+    const visit = card.visits.find((item) => item.id === report.visitId);
     if (!visit?.completedAt) {
       readError.value = '未查到这笔报工，请刷新报工历史。';
       return;
@@ -363,7 +363,9 @@ async function save(): Promise<void> {
     reason: comment,
   };
   accept(
-    await mutation.submit((options) => correctProductionTrackingOperator(report.id, body, options)),
+    await mutation.submit((options) =>
+      correctProductionTrackingOperator(report.visitId, body, options),
+    ),
   );
 }
 </script>

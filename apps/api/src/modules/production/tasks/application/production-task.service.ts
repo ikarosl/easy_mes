@@ -351,6 +351,7 @@ export class ProductionTaskService {
       const overrideSop = overrideId === undefined ? undefined : filesById.get(overrideId);
       return {
         routeStepId: step.id,
+        processStepId: step.processStepId,
         stepOrder: step.stepOrder,
         stepCode: step.stepCode,
         stepName: step.stepName,

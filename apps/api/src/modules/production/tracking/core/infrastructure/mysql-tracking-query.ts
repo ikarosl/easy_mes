@@ -117,9 +117,9 @@ interface TrackingVisitRow extends RowDataPacket {
 interface AuxiliaryReportRow extends RowDataPacket {
   report_type: 'auxiliary';
   id: string;
+  process_step_id: string;
   task_id: string;
   task_no: string;
-  step_id: string;
   step_code: string;
   step_name: string;
   operator_id: string;
@@ -135,6 +135,8 @@ interface AuxiliaryReportRow extends RowDataPacket {
 
 interface TrackingReportRow extends TrackingVisitRow {
   report_type: 'tracking';
+  visit_id: string;
+  process_step_id: string;
   card_version: number;
   can_correct_operator: 0 | 1 | '0' | '1' | null;
 }
@@ -191,12 +193,13 @@ const cardFrom = `production_tracking_card c
 const visitColumns = `v.id, v.card_id, c.card_no, c.task_id, t.task_no, v.task_step_id AS step_id,
   s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
   v.personnel_id, v.personnel_code, v.personnel_name, v.operator_id, v.operator_code, v.operator_name,
-  v.report_leader_id, v.report_leader_code, v.report_leader_name, v.arrived_at, v.arrived_by,
-  v.completed_at, v.completed_by, v.completion_kind, v.reported_quantity`;
+  r.report_leader_id, r.report_leader_code, r.report_leader_name, v.arrived_at, v.arrived_by,
+  v.completed_at, r.completed_by, v.completion_kind, r.reported_quantity`;
 const visitFrom = `production_tracking_visit v
   JOIN production_tracking_card c ON c.id = v.card_id
   JOIN production_task t ON t.id = c.task_id
-  JOIN production_task_step s ON s.id = v.task_step_id AND s.task_id = c.task_id`;
+  JOIN production_task_step s ON s.id = v.task_step_id AND s.task_id = c.task_id
+  LEFT JOIN production_work_report r ON r.visit_id = v.id`;
 export const trackingOperatorCorrectionSql = `v.completion_kind IN ('reported', 'scrapped')
   AND v.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingOperatorCorrectionHours} HOUR)`;
 
@@ -268,17 +271,18 @@ export async function listTrackingTaskOptions(
   return { ...page, items: page.items.map(mapTask) };
 }
 
-const cardReports = `SELECT 'tracking' AS report_type, ${visitColumns}, c.version AS card_version,
-  (${trackingOperatorCorrectionSql}) AS can_correct_operator
-  FROM ${visitFrom} WHERE v.completed_at IS NOT NULL`;
-
-const auxiliaryReports = `SELECT 'auxiliary' AS report_type, a.id, NULL AS card_id, NULL AS card_no,
-  a.task_id, t.task_no, a.process_step_id AS step_id, NULL AS step_order, a.step_code, a.step_name,
-  t.product_id, t.product_code, t.product_name, NULL AS personnel_id, NULL AS personnel_code, NULL AS personnel_name,
-  a.operator_id, a.operator_code, a.operator_name, a.report_leader_id, a.report_leader_code, a.report_leader_name,
-  NULL AS arrived_at, NULL AS arrived_by, a.completed_at, a.completed_by, NULL AS completion_kind,
-  a.reported_quantity, NULL AS card_version, 0 AS can_correct_operator
-  FROM production_auxiliary_report a JOIN production_task t ON t.id = a.task_id`;
+const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
+  r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
+  r.report_leader_id, r.report_leader_code, r.report_leader_name,
+  r.completed_at, r.completed_by, r.reported_quantity,
+  t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.version AS card_version,
+  v.task_step_id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
+  v.arrived_at, v.arrived_by, v.completion_kind, (${trackingOperatorCorrectionSql}) AS can_correct_operator`;
+const reportFrom = `production_work_report r
+  JOIN production_task t ON t.id = r.task_id
+  LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
+  LEFT JOIN production_tracking_card c ON c.id = v.card_id
+  LEFT JOIN production_task_step s ON s.id = v.task_step_id`;
 
 export async function listTrackingReports(
   db: PoolConnection,
@@ -286,40 +290,30 @@ export async function listTrackingReports(
 ): Promise<TrackingPage<ProductionReport>> {
   const conditions: string[] = [];
   const values: string[] = [];
-  const source =
-    filter.reportType === 'tracking'
-      ? cardReports
-      : filter.reportType === 'auxiliary'
-        ? auxiliaryReports
-        : `${cardReports} UNION ALL ${auxiliaryReports}`;
-  applyFilter(conditions, values, 'task_id = CAST(? AS UNSIGNED)', filter.taskId);
-  applyFilter(
-    conditions,
-    values,
-    "report_type = 'tracking' AND step_id = CAST(? AS UNSIGNED)",
-    filter.stepId,
-  );
-  applyFilter(conditions, values, 'personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
-  applyFilter(conditions, values, 'completed_at >= ?', filter.startDate);
-  applyFilter(conditions, values, "completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
+  applyFilter(conditions, values, 'r.report_type = ?', filter.reportType);
+  applyFilter(conditions, values, 'r.task_id = CAST(? AS UNSIGNED)', filter.taskId);
+  applyFilter(conditions, values, 'v.task_step_id = CAST(? AS UNSIGNED)', filter.stepId);
+  applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
+  applyFilter(conditions, values, 'r.completed_at >= ?', filter.startDate);
+  applyFilter(conditions, values, "r.completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
   for (const [prefix, keyword] of [
     ['step', filter.stepKeyword],
     ['operator', filter.operatorKeyword],
     ['report_leader', filter.leaderKeyword],
   ] as const) {
     if (!keyword) continue;
-    conditions.push(`(${prefix}_code LIKE ? ESCAPE '!' OR ${prefix}_name LIKE ? ESCAPE '!')`);
+    conditions.push(`(r.${prefix}_code LIKE ? ESCAPE '!' OR r.${prefix}_name LIKE ? ESCAPE '!')`);
     const pattern = searchPattern(keyword);
     values.push(pattern, pattern);
   }
   const page = await readTrackingPage<TrackingReportRow | AuxiliaryReportRow>(
     db,
     filter,
-    '*',
-    `(${source}) reports`,
+    reportColumns,
+    reportFrom,
     conditions,
     values,
-    'completed_at DESC, report_type, id DESC',
+    'r.completed_at DESC, r.id DESC',
   );
   return {
     ...page,
@@ -335,7 +329,7 @@ function mapAuxiliaryReport(row: AuxiliaryReportRow): AuxiliaryReport {
     id: row.id,
     taskId: row.task_id,
     taskNo: row.task_no,
-    processStepId: row.step_id,
+    processStepId: row.process_step_id,
     stepCode: row.step_code,
     stepName: row.step_name,
     operatorId: row.operator_id,
@@ -420,9 +414,9 @@ export async function readTrackingWorkbench(
     [taskId],
   );
   const [completed] = await db.execute<TrackingReportedQuantityRow[]>(
-    `SELECT v.task_step_id AS step_id, COUNT(*) AS card_count, SUM(v.reported_quantity) AS quantity
-     FROM production_tracking_visit v JOIN production_tracking_card c ON c.id = v.card_id
-     WHERE c.task_id = CAST(? AS UNSIGNED) AND v.completed_at IS NOT NULL
+    `SELECT v.task_step_id AS step_id, COUNT(*) AS card_count, SUM(r.reported_quantity) AS quantity
+     FROM production_work_report r JOIN production_tracking_visit v ON v.id = r.visit_id
+     WHERE r.task_id = CAST(? AS UNSIGNED) AND r.report_type = 'tracking'
      GROUP BY v.task_step_id`,
     [taskId],
   );
@@ -580,6 +574,8 @@ function mapReport(row: TrackingReportRow): TrackingReport {
   return {
     ...visit,
     reportType: 'tracking',
+    visitId: row.visit_id,
+    processStepId: row.process_step_id,
     completedAt,
     completedBy,
     reportedQuantity,

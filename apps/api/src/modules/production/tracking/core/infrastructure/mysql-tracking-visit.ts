@@ -86,13 +86,12 @@ export async function completeTrackingVisit(
   if (visit.operator_id === null) throw trackingStateConflict('请先选择本工序操作员');
 
   const [updated] = await db.execute<ResultSetHeader>(
-    `UPDATE production_tracking_visit SET completed_at = NOW(3), completed_by = CAST(? AS UNSIGNED),
-       completion_kind = 'reported', reported_quantity = ?,
-       report_leader_id = CAST(? AS UNSIGNED), report_leader_code = ?, report_leader_name = ?
+    `UPDATE production_tracking_visit SET completed_at = NOW(3), completion_kind = 'reported'
      WHERE id = CAST(? AS UNSIGNED) AND completed_at IS NULL`,
-    [actorId, card.quantity, leader.id, leader.code, leader.name, visitId],
+    [visitId],
   );
   if (updated.affectedRows !== 1) throw trackingCardVersionConflict();
+  await recordTrackingReport(db, visitId, card.quantity, leader, actorId);
   await bumpCardVersion(db, card);
   await writeTransactionalAudit(db, {
     actorId,
@@ -110,6 +109,28 @@ export async function completeTrackingVisit(
     },
   });
   return readTrackingCard(db, card.id);
+}
+
+export async function recordTrackingReport(
+  db: PoolConnection,
+  visitId: string,
+  quantity: number,
+  leader: { id: string; code: string; name: string },
+  actorId: string,
+): Promise<void> {
+  const [inserted] = await db.execute<ResultSetHeader>(
+    `INSERT INTO production_work_report (
+       report_type, task_id, visit_id, process_step_id, step_code, step_name,
+       operator_id, operator_code, operator_name, report_leader_id, report_leader_code, report_leader_name,
+       reported_quantity, completed_by, completed_at
+     )
+     SELECT 'tracking', s.task_id, v.id, s.process_step_id, s.step_code, s.step_name,
+            v.operator_id, v.operator_code, v.operator_name, ?, ?, ?, ?, ?, v.completed_at
+     FROM production_tracking_visit v JOIN production_task_step s ON s.id = v.task_step_id
+     WHERE v.id = CAST(? AS UNSIGNED) AND v.completed_at IS NOT NULL`,
+    [leader.id, leader.code, leader.name, quantity, actorId, visitId],
+  );
+  if (inserted.affectedRows !== 1) throw trackingStateConflict('找不到已完成的工序作业');
 }
 
 export async function correctTrackingOperator(
@@ -130,11 +151,13 @@ export async function correctTrackingOperator(
   const operator = await personnel.requireActive(input.operatorId, db);
 
   const [updated] = await db.execute<ResultSetHeader>(
-    `UPDATE production_tracking_visit v SET operator_id = CAST(? AS UNSIGNED), operator_code = ?, operator_name = ?
+    `UPDATE production_tracking_visit v JOIN production_work_report r ON r.visit_id = v.id
+     SET v.operator_id = CAST(? AS UNSIGNED), v.operator_code = ?, v.operator_name = ?,
+         r.operator_id = CAST(? AS UNSIGNED), r.operator_code = ?, r.operator_name = ?
      WHERE v.id = CAST(? AS UNSIGNED) AND ${trackingOperatorCorrectionSql}`,
-    [operator.id, operator.code, operator.name, visitId],
+    [operator.id, operator.code, operator.name, operator.id, operator.code, operator.name, visitId],
   );
-  if (updated.affectedRows !== 1) {
+  if (updated.affectedRows !== 2) {
     throw trackingStateConflict(
       `该工序已完工满 ${trackingOperatorCorrectionHours} 小时，只能查看记录`,
     );

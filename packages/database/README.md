@@ -67,7 +67,9 @@ corepack pnpm db:migrate
 
 `0032_process_step_type` 为[标准工序](../../apps/api/src/modules/product/processes/README.md)增加工序类型，已有工序默认是常规工序。退回时恢复升级前备份。
 
-`0033_production_auxiliary_reports` 建立[辅助报工表](../../apps/api/src/modules/production/docs/database.md#怎样核对一笔辅助报工)。仅在表为空时可以撤回。
+`0033_production_auxiliary_reports` 建立辅助报工表。仅在表为空时可以撤回。
+
+`0034_production_work_report` 将辅助报工表改为[统一报工明细表](../../apps/api/src/modules/production/docs/database.md#怎样汇总追踪卡和辅助报工)，保留辅助报工 ID。按来源路线步骤为任务工序登记标准工序 ID，将已完成的追踪卡作业转入明细表，再移除作业表的报工量、报工组长和完工账号列。升级前暂停现场办理，核对待确认的任务和报工请求，停止 API 和其他写入进程并备份。配套发布 API 和管理端，按报工方式核对笔数和数量。恢复办理前，在浏览器中重新加载所有已打开的管理端页面，避免旧页面把报工编号当作作业编号提交更正。执行中断或需要降级时保持停写，恢复升级前备份。
 
 ## 怎样加载演示数据？
 

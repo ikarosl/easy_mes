@@ -158,6 +158,8 @@ export interface AuxiliaryReport {
 export type ProductionReport = TrackingReport | AuxiliaryReport;
 
 export interface TrackingReport extends TrackingVisit {
+  visitId: string;
+  processStepId: string;
   reportType: 'tracking';
   cardVersion: number;
   canCorrectOperator: boolean;

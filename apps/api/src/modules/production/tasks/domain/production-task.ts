@@ -100,12 +100,16 @@ export interface TaskStep extends TaskStepFields {
   id: string;
 }
 
-export interface TaskStepDraft extends TaskStepFields {
+interface TaskStepWithFiles extends TaskStepFields {
   defaultSopObjectKey: string | null;
   overrideSopObjectKey: string | null;
 }
 
-export interface StoredTaskStep extends TaskStepDraft {
+export interface TaskStepDraft extends TaskStepWithFiles {
+  processStepId: string;
+}
+
+export interface StoredTaskStep extends TaskStepWithFiles {
   id: string;
 }
 

@@ -5723,6 +5723,13 @@ export interface TrackingReportDto {
   completionKind: TrackingReportDtoCompletionKind;
   reportType: TrackingReportDtoReportType;
   /**
+   * 到站作业 ID，用于查询和更正操作员。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  visitId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  processStepId: string;
+  /**
    * 追踪卡的当前版本。
    * @minimum 1
    */

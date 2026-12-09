@@ -101,6 +101,7 @@ const migrationsKeepingInitialTables = new Set([
 const mixedMigrationTables: ReadonlyMap<string, readonly string[]> = new Map([
   ['0025_inventory_production_material', ['inventory_material_allocation']],
   ['0026_inventory_quantity_correction', ['inventory_quantity_correction']],
+  ['0034_production_work_report', ['production_work_report']],
 ]);
 
 class MigrationError extends Error {}
@@ -200,7 +201,13 @@ async function readHistory(
       !mixedMigrationTables.has(name) && !migrationsKeepingInitialTables.has(name),
   );
   if (!hasLaterSchemaChanges) {
+    const workReport = records.find(({ name }) => name === '0034_production_work_report');
+    if (workReport?.state === 'applied' && tables.has('production_auxiliary_report')) {
+      throw new MigrationError('0034 已执行，目标库仍有旧辅助报工表，请核对备份和目标库。');
+    }
     for (const [index, migration] of migrations.entries()) {
+      if (migration.name === '0033_production_auxiliary_reports' &&
+          (workReport?.state === 'applied' || workReport?.state === 'applying')) continue;
       const tableNames = mixedMigrationTables.get(migration.name) ?? migration.tableNames;
       if (tableNames.length === 0) continue;
       const state = records[index]?.state;

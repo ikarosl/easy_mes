@@ -531,6 +531,12 @@ export class TrackingReportDto
   @ApiProperty({ enum: ['tracking'] })
   reportType!: 'tracking';
 
+  @ApiProperty({ ...databaseId, description: '到站作业 ID，用于查询和更正操作员。' })
+  visitId!: string;
+
+  @ApiProperty(databaseId)
+  processStepId!: string;
+
   @ApiProperty({ type: 'integer', minimum: 1, description: '追踪卡的当前版本。' })
   cardVersion!: number;
 
