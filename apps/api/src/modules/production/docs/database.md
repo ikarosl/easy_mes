@@ -140,13 +140,13 @@
 | `completed_at` / `completed_by` | 时间点 / ID，可空 | 首次完成本站的时间和登录账号。操作员更正期限以此时间为准 |
 | `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 确认本站完工或办理整盘报废的组长及当时编号、姓名 |
 | `completion_kind` | VARCHAR(20)，可空 | `reported` 表示组长确认报工，`scrapped` 表示待报工时整盘报废结束本站 |
-| `reported_quantity` / `reported_unit` | INT UNSIGNED / VARCHAR(20)，可空 | 确认报工时的剩余盘量和单位。待报工时整盘报废记 0 件 |
+| `reported_quantity` | INT UNSIGNED，可空 | 确认报工时的剩余盘量。待报工时整盘报废记 0 |
 
 拿到追踪卡号后，先按 `production_tracking_card.card_no` 查卡的 `id`。若只知道第几道工序，可用卡的 `task_id` 和工序顺序 `step_order` 查 `production_task_step.id`，对应[任务工序唯一索引](../../../../../../packages/database/migrations/0015_production_tasks.up.sql) `uk_production_task_step_order (task_id, step_order)`。
 
-同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。报工时间索引为 `idx_tracking_visit_completed (completed_at, id)`，逐站汇总索引为 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引的 SQL 见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)。
+同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。报工时间索引为 `idx_tracking_visit_completed (completed_at, id)`，逐站汇总索引为 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)、[本站人员和完工字段](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)及[移除报工单位](../../../../../../packages/database/migrations/0031_production_report_quantity.up.sql)。
 
-报工明细沿卡查任务产品，按当时单位读取完成量。更正操作员时，生产模块按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。已完成的工序数量和最终产出各自记录。本站人员与完工字段见[报工迁移](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)。
+报工明细沿卡查任务产品，按任务工序汇总已完成作业的报工量。更正操作员时，生产模块按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。已完成的工序数量和最终产出各自记录。
 
 查 0029 以前的建卡、到站和报工记录时，`personnel_*` 只表明当时登记了谁。旧记录没有单独登记组长或操作员。
 
@@ -205,7 +205,7 @@
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 登记时的现场人员、编号、姓名 |
 | `created_by` / `created_at` | ID / 时间点，默认当前时间 | 办理账号和记录时间 |
 
-变动影响以后确认报工的盘量，历史报工按本站已保存的数量和单位查询。
+变动影响以后确认报工的盘量，历史报工按本站已保存的数量查询。
 
 ## 工单怎样保存默认的物料版本？
 

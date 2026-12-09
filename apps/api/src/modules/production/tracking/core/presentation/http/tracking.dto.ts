@@ -66,7 +66,6 @@ import {
   type TrackingOperatorCorrection,
   type TrackingPersonnelSnapshot,
   type TrackingReport,
-  type TrackingReportedQuantity,
   type TrackingScanResult,
   type TrackingStep,
   type TrackingTask,
@@ -465,16 +464,10 @@ export class TrackingVisitDto
 
   @ApiProperty({ ...reportedQuantityRange, nullable: true })
   reportedQuantity!: number | null;
-
-  @ApiProperty({
-    ...nullableString,
-    description: '工序完工时保存的数量单位。待完工时为空。',
-  })
-  unit!: string | null;
 }
 
 export class TrackingReportDto
-  extends OmitType(TrackingVisitDto, ['completedAt', 'completedBy', 'reportedQuantity', 'unit'])
+  extends OmitType(TrackingVisitDto, ['completedAt', 'completedBy', 'reportedQuantity'])
   implements TrackingReport
 {
   @ApiProperty({ type: 'integer', minimum: 1, description: '追踪卡的当前版本。' })
@@ -491,9 +484,6 @@ export class TrackingReportDto
 
   @ApiProperty(reportedQuantityRange)
   reportedQuantity!: number;
-
-  @ApiProperty({ description: '工序完工时保存的数量单位。' })
-  unit!: string;
 }
 
 export class TrackingOperatorCorrectionDto
@@ -562,14 +552,6 @@ export class TrackingOperatorCorrectionPageDto extends PageDto {
   items!: TrackingOperatorCorrectionDto[];
 }
 
-export class TrackingReportedQuantityDto implements TrackingReportedQuantity {
-  @ApiProperty()
-  unit!: string;
-
-  @ApiProperty(nonnegativeInteger)
-  quantity!: number;
-}
-
 export class TrackingStepDto implements TrackingStep {
   @ApiProperty(databaseId)
   id!: string;
@@ -601,11 +583,8 @@ export class TrackingStepDto implements TrackingStep {
   @ApiProperty({ ...nonnegativeInteger, description: '本站已结束的作业数，包含整盘报废。' })
   completedCardCount!: number;
 
-  @ApiProperty({ ...nonnegativeInteger, description: '单位与任务当前单位一致的报工量。' })
+  @ApiProperty({ ...nonnegativeInteger, description: '本站累计报工量。' })
   reportedQuantity!: number;
-
-  @ApiProperty({ type: [TrackingReportedQuantityDto], description: '按报工发生时的单位汇总。' })
-  reportedQuantities!: TrackingReportedQuantityDto[];
 }
 
 export class TrackingWorkbenchSummaryDto implements TrackingWorkbenchSummary {

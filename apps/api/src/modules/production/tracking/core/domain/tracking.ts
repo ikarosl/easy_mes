@@ -95,7 +95,6 @@ export interface TrackingVisit extends TrackingPersonnelSnapshot {
   completedBy: string | null;
   completionKind: TrackingCompletionKind | null;
   reportedQuantity: number | null;
-  unit: string | null;
 }
 
 export interface TrackingCardDetail extends TrackingCard {
@@ -143,7 +142,6 @@ export interface TrackingReport extends TrackingVisit {
   completedAt: string;
   completedBy: string;
   reportedQuantity: number;
-  unit: string;
 }
 
 export interface TrackingOperatorCorrection extends TrackingPersonnelSnapshot {
@@ -172,12 +170,6 @@ export interface TrackingStep {
   currentCardCount: number;
   completedCardCount: number;
   reportedQuantity: number;
-  reportedQuantities: TrackingReportedQuantity[];
-}
-
-export interface TrackingReportedQuantity {
-  unit: string;
-  quantity: number;
 }
 
 export interface TrackingWorkbenchSummary {

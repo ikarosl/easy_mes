@@ -87,10 +87,10 @@ export async function completeTrackingVisit(
 
   const [updated] = await db.execute<ResultSetHeader>(
     `UPDATE production_tracking_visit SET completed_at = NOW(3), completed_by = CAST(? AS UNSIGNED),
-       completion_kind = 'reported', reported_quantity = ?, reported_unit = ?,
+       completion_kind = 'reported', reported_quantity = ?,
        report_leader_id = CAST(? AS UNSIGNED), report_leader_code = ?, report_leader_name = ?
      WHERE id = CAST(? AS UNSIGNED) AND completed_at IS NULL`,
-    [actorId, card.quantity, task.unit, leader.id, leader.code, leader.name, visitId],
+    [actorId, card.quantity, leader.id, leader.code, leader.name, visitId],
   );
   if (updated.affectedRows !== 1) throw trackingCardVersionConflict();
   await bumpCardVersion(db, card);
@@ -104,7 +104,6 @@ export async function completeTrackingVisit(
       ...visitOperator(visit),
       completionKind: 'reported',
       reportedQuantity: card.quantity,
-      unit: task.unit,
       reportLeaderId: leader.id,
       reportLeaderCode: leader.code,
       reportLeaderName: leader.name,

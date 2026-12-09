@@ -71,7 +71,6 @@ const visitFields = {
   completedBy: nullable(isDatabaseId),
   completionKind: nullable((value) => trackingCompletionKinds.some((kind) => kind === value)),
   reportedQuantity: nullable(isInteger(0, workOrderQuantityMax)),
-  unit: nullable(isText),
 } satisfies Record<keyof TrackingVisit, Validator>;
 
 const cardFields = {

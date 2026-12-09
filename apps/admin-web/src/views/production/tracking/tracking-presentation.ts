@@ -11,7 +11,6 @@ import type {
   TrackingAbnormality,
   TrackingCardItem,
   TrackingReport,
-  TrackingStep,
   TrackingWorkbench,
 } from './tracking-requests';
 
@@ -61,14 +60,6 @@ export function canCorrectTrackingScrap(
     card.taskStatus === 'doing' &&
     (card.status === 'unused' || card.status === 'in_progress' || card.status === 'scrapped')
   );
-}
-
-export function trackingReportedTotal(step: TrackingStep, unit: string): string {
-  return step.reportedQuantities.length
-    ? step.reportedQuantities
-        .map((report) => formatQuantity(report.quantity, report.unit))
-        .join(' / ')
-    : formatQuantity(0, unit);
 }
 
 export function trackingQuantity(quantity: number | null, unit?: string | null): string {

@@ -25,7 +25,7 @@
             {{ trackingCompletionLabel(report.completionKind) }}
           </el-descriptions-item>
           <el-descriptions-item label="报工量">
-            {{ trackingQuantity(report.reportedQuantity, report.unit) }}
+            {{ trackingQuantity(report.reportedQuantity) }}
           </el-descriptions-item>
           <el-descriptions-item label="报工组长">
             {{ trackingPersonnelLabel(report.reportLeaderCode, report.reportLeaderName) }}

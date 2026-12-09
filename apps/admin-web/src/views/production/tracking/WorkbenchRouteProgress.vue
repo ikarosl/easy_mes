@@ -64,8 +64,8 @@
                 </div>
               </div>
               <div class="step-quantity">
-                <span>报工量 {{ trackingReportedTotal(step, context.task.unit) }}</span>
-                <span title="按任务当前单位计算的报工进度">{{ completionPercent(step) }}%</span>
+                <span>报工量 {{ trackingQuantity(step.reportedQuantity) }}</span>
+                <span>{{ completionPercent(step) }}%</span>
               </div>
               <el-progress
                 :percentage="Math.min(100, completionPercent(step))"
@@ -102,7 +102,7 @@
 import { computed } from 'vue';
 import { ArrowRight } from '@element-plus/icons-vue';
 import type { TrackingStep, TrackingWorkbench } from './tracking-requests';
-import { trackingQuantity, trackingReportedTotal } from './tracking-presentation';
+import { trackingQuantity } from './tracking-presentation';
 
 const props = defineProps<{
   context: TrackingWorkbench | null;

@@ -5417,11 +5417,6 @@ export interface TrackingVisitDto {
    * @nullable
    */
   reportedQuantity: number | null;
-  /**
-   * 工序完工时保存的数量单位。待完工时为空。
-   * @nullable
-   */
-  unit: string | null;
 }
 
 export interface TrackingCardDetailDto {
@@ -5546,12 +5541,6 @@ export interface TrackingTaskPageDto {
   items: TrackingTaskDto[];
 }
 
-export interface TrackingReportedQuantityDto {
-  unit: string;
-  /** @minimum 0 */
-  quantity: number;
-}
-
 export interface TrackingStepDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
@@ -5584,12 +5573,10 @@ export interface TrackingStepDto {
    */
   completedCardCount: number;
   /**
-   * 单位与任务当前单位一致的报工量。
+   * 本站累计报工量。
    * @minimum 0
    */
   reportedQuantity: number;
-  /** 按报工发生时的单位汇总。 */
-  reportedQuantities: TrackingReportedQuantityDto[];
 }
 
 export interface TrackingWorkbenchSummaryDto {
@@ -5693,8 +5680,6 @@ export interface TrackingReportDto {
    * @maximum 99999999
    */
   reportedQuantity: number;
-  /** 工序完工时保存的数量单位。 */
-  unit: string;
 }
 
 export interface TrackingReportPageDto {

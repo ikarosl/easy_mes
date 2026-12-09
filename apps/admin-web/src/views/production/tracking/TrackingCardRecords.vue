@@ -103,7 +103,7 @@
         min-width="115"
         align="right"
         ><template #default="{ row }">{{
-          trackingQuantity(row.visit?.reportedQuantity ?? null, row.visit?.unit)
+          trackingQuantity(row.visit?.reportedQuantity ?? null)
         }}</template></el-table-column
       >
       <el-table-column

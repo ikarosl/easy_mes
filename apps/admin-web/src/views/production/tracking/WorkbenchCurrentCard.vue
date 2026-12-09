@@ -150,7 +150,7 @@
           >
             <span v-if="currentVisit.completionKind === 'scrapped'">整盘报废</span>
             <span v-else
-              >报工 {{ trackingQuantity(currentVisit.reportedQuantity, currentVisit.unit) }}</span
+              >报工 {{ trackingQuantity(currentVisit.reportedQuantity) }}</span
             >
             <span v-if="currentVisit.reportLeaderName"
               >办理组长

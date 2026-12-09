@@ -71,7 +71,7 @@
         min-width="125"
         align="right"
         ><template #default="{ row }"
-          ><strong>{{ trackingQuantity(row.reportedQuantity, row.unit) }}</strong></template
+          ><strong>{{ trackingQuantity(row.reportedQuantity) }}</strong></template
         ></el-table-column
       >
       <el-table-column

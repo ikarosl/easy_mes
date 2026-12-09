@@ -155,7 +155,7 @@
               ><span
                 >已完成 <strong>{{ step.completedCardCount }}</strong> 盘</span
               ><span
-                >报工 <strong>{{ trackingReportedTotal(step, context.task.unit) }}</strong></span
+                >报工 <strong>{{ trackingQuantity(step.reportedQuantity) }}</strong></span
               >
             </div>
           </button>
@@ -354,7 +354,7 @@
           width="150"
           align="right"
           ><template #default="{ row }">{{
-            trackingQuantity(row.reportedQuantity, row.unit)
+            trackingQuantity(row.reportedQuantity)
           }}</template></el-table-column
         ><el-table-column
           label="到站时间"
@@ -469,7 +469,6 @@ import {
   trackingCompletionLabel,
   trackingPersonnelLabel,
   trackingQuantity,
-  trackingReportedTotal,
   trackingTime,
   type TrackingCardAction,
 } from './tracking-presentation';

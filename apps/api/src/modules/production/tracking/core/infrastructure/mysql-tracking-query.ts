@@ -17,7 +17,6 @@ import {
   type TrackingCardDetail,
   type TrackingCompletionKind,
   type TrackingReport,
-  type TrackingReportedQuantity,
   type TrackingTask,
   type TrackingVisit,
   type TrackingWorkbench,
@@ -111,7 +110,6 @@ interface TrackingVisitRow extends RowDataPacket {
   completed_by: string | null;
   completion_kind: TrackingCompletionKind | null;
   reported_quantity: number | null;
-  reported_unit: string | null;
 }
 
 interface TrackingReportRow extends TrackingVisitRow {
@@ -135,7 +133,6 @@ interface TrackingStepCountRow extends RowDataPacket {
 }
 
 interface TrackingReportedQuantityRow extends TrackingStepCountRow {
-  unit: string;
   quantity: string;
 }
 
@@ -173,7 +170,7 @@ const visitColumns = `v.id, v.card_id, c.card_no, c.task_id, t.task_no, v.task_s
   s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
   v.personnel_id, v.personnel_code, v.personnel_name, v.operator_id, v.operator_code, v.operator_name,
   v.report_leader_id, v.report_leader_code, v.report_leader_name, v.arrived_at, v.arrived_by,
-  v.completed_at, v.completed_by, v.completion_kind, v.reported_quantity, v.reported_unit`;
+  v.completed_at, v.completed_by, v.completion_kind, v.reported_quantity`;
 const visitFrom = `production_tracking_visit v
   JOIN production_tracking_card c ON c.id = v.card_id
   JOIN production_task t ON t.id = c.task_id
@@ -340,25 +337,18 @@ export async function readTrackingWorkbench(
     [taskId],
   );
   const [completed] = await db.execute<TrackingReportedQuantityRow[]>(
-    `SELECT v.task_step_id AS step_id, MIN(v.reported_unit) AS unit,
-       COUNT(*) AS card_count, SUM(v.reported_quantity) AS quantity
+    `SELECT v.task_step_id AS step_id, COUNT(*) AS card_count, SUM(v.reported_quantity) AS quantity
      FROM production_tracking_visit v JOIN production_tracking_card c ON c.id = v.card_id
      WHERE c.task_id = CAST(? AS UNSIGNED) AND v.completed_at IS NOT NULL
-     GROUP BY v.task_step_id, CAST(v.reported_unit AS BINARY)
-     ORDER BY v.task_step_id, unit`,
+     GROUP BY v.task_step_id`,
     [taskId],
   );
   const currentCounts = new Map(current.map((row) => [row.step_id, Number(row.card_count)]));
-  const completedByStep = groupBy(completed, (row) => row.step_id);
+  const completedByStep = new Map(completed.map((row) => [row.step_id, row]));
   const workbench: TrackingWorkbench = {
     task,
     steps: steps.map((step) => {
-      const completedRows = completedByStep.get(step.id) ?? [];
-      const reportedQuantities = completedRows
-        .map(
-          (row): TrackingReportedQuantity => ({ unit: row.unit, quantity: Number(row.quantity) }),
-        )
-        .filter(({ quantity }) => quantity > 0);
+      const totals = completedByStep.get(step.id);
       return {
         id: step.id,
         stepOrder: step.step_order,
@@ -369,10 +359,8 @@ export async function readTrackingWorkbench(
         overrideSopFileId: step.override_sop_file_id,
         overrideSopName: step.override_sop_name,
         currentCardCount: currentCounts.get(step.id) ?? 0,
-        completedCardCount: completedRows.reduce((count, row) => count + Number(row.card_count), 0),
-        reportedQuantity:
-          reportedQuantities.find((report) => report.unit === task.unit)?.quantity ?? 0,
-        reportedQuantities,
+        completedCardCount: Number(totals?.card_count ?? 0),
+        reportedQuantity: Number(totals?.quantity ?? 0),
       };
     }),
   };
@@ -497,14 +485,13 @@ function mapVisit(row: TrackingVisitRow): TrackingVisit {
     completedBy: row.completed_by,
     completionKind: row.completion_kind,
     reportedQuantity: row.reported_quantity,
-    unit: row.reported_unit,
   };
 }
 
 function mapReport(row: TrackingReportRow): TrackingReport {
   const visit = mapVisit(row);
-  const { completedAt, completedBy, reportedQuantity, unit } = visit;
-  if (completedAt === null || completedBy === null || reportedQuantity === null || unit === null) {
+  const { completedAt, completedBy, reportedQuantity } = visit;
+  if (completedAt === null || completedBy === null || reportedQuantity === null) {
     throw new Error('已完成的工序报工记录缺少事实快照');
   }
   return {
@@ -512,7 +499,6 @@ function mapReport(row: TrackingReportRow): TrackingReport {
     completedAt,
     completedBy,
     reportedQuantity,
-    unit,
     cardVersion: row.card_version,
     canCorrectOperator: Number(row.can_correct_operator) === 1,
   };

@@ -75,7 +75,7 @@ export async function createTrackingAbnormality(
   requirePersonnel: ResolvePersonnel,
   resolveProcessStep: ResolveProcessStep,
 ): Promise<TrackingCardEventResult> {
-  const { card, task } = await lockCardForTrackingEvent(connection, cardId, input.version);
+  const { card } = await lockCardForTrackingEvent(connection, cardId, input.version);
   const visitId = await requireAbnormalityVisit(connection, card);
   const { resolution, quantity, relatedTaskStepId } = input;
   requireTrackingAbnormalityQuantity(quantity, card.quantity);
@@ -135,11 +135,11 @@ export async function createTrackingAbnormality(
         `UPDATE production_tracking_visit v
          JOIN production_tracking_abnormality a ON a.visit_id = v.id
          SET v.completed_at = a.created_at, v.completed_by = a.created_by,
-             v.reported_quantity = 0, v.reported_unit = ?, v.completion_kind = 'scrapped',
+             v.reported_quantity = 0, v.completion_kind = 'scrapped',
              v.report_leader_id = a.personnel_id, v.report_leader_code = a.personnel_code,
              v.report_leader_name = a.personnel_name
          WHERE a.id = CAST(? AS UNSIGNED) AND v.completed_at IS NULL`,
-        [task.unit, abnormalityId],
+        [abnormalityId],
       );
       if (completed.affectedRows === 1) completedVisitId = visitId;
     }
