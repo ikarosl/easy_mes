@@ -15,6 +15,7 @@ import {
 import { ProcessStepService, type ProcessStepRouteDefinition } from '../../processes/public.js';
 import {
   ProcessRouteRepository,
+  type CreateProcessRoute,
   type ProcessRouteFilter,
   type ReplaceProcessRouteSteps,
   type SetProcessRouteStatus,
@@ -26,7 +27,6 @@ import {
   requireDraftRoute,
   requireRouteStatusTransition,
   type ProcessRoute,
-  type ProcessRouteFields,
   type ProcessRouteListItem,
   type ProcessRouteOption,
   type ProcessRouteStatus,
@@ -152,7 +152,7 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
     }));
   }
 
-  create(input: ProcessRouteFields, actorId: string): Promise<ProcessRouteListItem> {
+  create(input: CreateProcessRoute, actorId: string): Promise<ProcessRouteListItem> {
     return writeCatalog(async (connection) => {
       await connection.execute(
         `INSERT INTO process_routes (route_code, route_name, remark, created_by, updated_by)
@@ -161,14 +161,20 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
       );
       const [[{ id }]] = await connection.execute<RouteIdRow[]>('SELECT LAST_INSERT_ID() AS id');
       const after = await readRoute(connection, id);
+      const steps = input.items
+        ? await this.saveSteps(connection, id, [], input.items, actorId)
+        : [];
       await writeTransactionalAudit(connection, {
         actorId,
         action: 'route.create',
         targetId: id,
         before: null,
-        after,
+        after: input.items ? { ...after, items: steps } : after,
       });
-      return withStepSummary(after, []);
+      return withStepSummary(
+        after,
+        steps.map((step) => step.stepName),
+      );
     }, routeCodeTaken);
   }
 
@@ -275,13 +281,7 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
       const route = await lockRoute(connection, id, version);
       requireDraftRoute(route.status);
       const before = await readRouteSteps(connection, id);
-      const snapshots = await this.snapshotSteps(items);
-      await softDeleteRouteSteps(connection, id, actorId, snapshots.length);
-      for (const snapshot of snapshots) {
-        await writeRouteStep(connection, id, snapshot, actorId);
-      }
-      const after = await readRouteSteps(connection, id);
-      await this.setStepReferences(before, after, actorId);
+      const after = await this.saveSteps(connection, id, before, items, actorId);
 
       const [result] = await connection.execute<ResultSetHeader>(
         `UPDATE process_routes SET ${routeVersionUpdate} WHERE ${versionedRoute}`,
@@ -298,6 +298,23 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
       });
       return response;
     });
+  }
+
+  private async saveSteps(
+    connection: PoolConnection,
+    id: string,
+    before: ProcessRouteStep[],
+    items: ProcessRouteStepInput[],
+    actorId: string,
+  ): Promise<ProcessRouteStep[]> {
+    const snapshots = await this.snapshotSteps(items);
+    if (before.length) await softDeleteRouteSteps(connection, id, actorId, snapshots.length);
+    for (const snapshot of snapshots) {
+      await writeRouteStep(connection, id, snapshot, actorId);
+    }
+    const after = await readRouteSteps(connection, id);
+    await this.setStepReferences(before, after, actorId);
+    return after;
   }
 
   private async snapshotSteps(items: ProcessRouteStepInput[]): Promise<ProcessRouteStepSnapshot[]> {

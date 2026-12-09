@@ -38,7 +38,8 @@ export function useProcessRouteEditor(
   const auth = useAuthStore();
   const canManageSteps = computed(() => auth.hasPermission('product:routes:manage-steps'));
   const pageActive = computed(() => scope.active.value && scope.isCurrent());
-  const stepsTarget = shallowRef<ProcessRouteListItemDto>();
+  const canUseTemplate = computed(() => scope.canCreate.value && canManageSteps.value);
+  const stepsTarget = shallowRef<{ row: ProcessRouteListItemDto; asTemplate: boolean }>();
   const loadingSteps = ref(false);
   const stepsFailed = ref(false);
   const reads = useLatestReadRequest(() => (loadingSteps.value = false));
@@ -61,16 +62,18 @@ export function useProcessRouteEditor(
         steps: row?.savedSteps?.map(routeStepFields) ?? null,
       };
     },
-    validate(fields) {
-      if (fields.steps) {
-        if (!fields.steps.length) return { steps: '请至少添加一道工序。' };
-        if (fields.steps.length > maxRouteSteps)
-          return { steps: `最多配置 ${maxRouteSteps} 道工序。` };
-        const missing = fields.steps.findIndex((step) => !step.processStepId);
-        if (missing >= 0) return { steps: `请选择第 ${missing + 1} 道步骤的工序。` };
-        return {};
-      }
+    validate(fields, row) {
       const errors: Partial<Record<keyof RouteFields, string>> = {};
+      if (fields.steps) {
+        if (!fields.steps.length) errors.steps = '请至少添加一道工序。';
+        else if (fields.steps.length > maxRouteSteps)
+          errors.steps = `最多配置 ${maxRouteSteps} 道工序。`;
+        else {
+          const missing = fields.steps.findIndex((step) => !step.processStepId);
+          if (missing >= 0) errors.steps = `请选择第 ${missing + 1} 道步骤的工序。`;
+        }
+        if (row) return errors;
+      }
       const code = checkCatalogText(fields.routeCode, '路线编号', routeTextLengths.routeCode);
       const name = checkCatalogText(fields.routeName, '路线名称', routeTextLengths.routeName);
       if (code) errors.routeCode = code;
@@ -86,19 +89,17 @@ export function useProcessRouteEditor(
       }
     },
     async save(fields, row, options) {
-      if (fields.steps && row) {
+      const items = fields.steps?.map((step, index) => ({
+        processStepId: step.processStepId!,
+        stepOrder: index + 1,
+        sopFileId: step.sopFileId,
+        status: step.status,
+        remark: step.remark.trim() || null,
+      }));
+      if (items && row) {
         const { data } = await replaceProcessRouteSteps(
           row.id,
-          {
-            version: row.version,
-            items: fields.steps.map((step, index) => ({
-              processStepId: step.processStepId!,
-              stepOrder: index + 1,
-              sopFileId: step.sopFileId,
-              status: step.status,
-              remark: step.remark.trim() || null,
-            })),
-          },
+          { version: row.version, items },
           options,
         );
         if (
@@ -117,22 +118,23 @@ export function useProcessRouteEditor(
       };
       return row
         ? updateProcessRoute(row.id, { ...payload, version: row.version }, options)
-        : createProcessRoute(payload, options);
+        : createProcessRoute({ ...payload, items }, options);
     },
     refreshList,
   });
 
-  function loadStepsFor(row: ProcessRouteListItemDto): void {
+  function loadStepsFor(row: ProcessRouteListItemDto, asTemplate = false): void {
     if (
       !pageActive.value ||
       stepsTarget.value ||
       editor.draft.value ||
       editor.busy.value ||
-      row.status !== 'draft' ||
-      !canManageSteps.value
+      (asTemplate
+        ? !canUseTemplate.value || !row.stepCount
+        : row.status !== 'draft' || !canManageSteps.value)
     )
       return;
-    stepsTarget.value = row;
+    stepsTarget.value = { row, asTemplate };
     void requestSteps();
   }
 
@@ -143,9 +145,12 @@ export function useProcessRouteEditor(
   }
 
   async function requestSteps(): Promise<void> {
-    const row = stepsTarget.value;
-    if (!row || !pageActive.value || !reads.isActive() || loadingSteps.value) return;
-    const { isCurrent, signal } = reads.begin(() => pageActive.value && stepsTarget.value === row);
+    const target = stepsTarget.value;
+    if (!target || !pageActive.value || !reads.isActive() || loadingSteps.value) return;
+    const { row, asTemplate } = target;
+    const { isCurrent, signal } = reads.begin(
+      () => pageActive.value && stepsTarget.value === target,
+    );
     loadingSteps.value = true;
     stepsFailed.value = false;
     try {
@@ -156,14 +161,21 @@ export function useProcessRouteEditor(
       }
       closeStepsRead();
       if (data.version !== row.version) {
-        ElMessage.warning('路线资料已更新，请核对列表后重新打开工序配置。');
+        ElMessage.warning('路线资料已更新，请核对列表后重试。');
         void refreshList();
         return;
       }
-      editor.openDraft({
-        ...row,
-        savedSteps: [...data.items].sort((a, b) => a.stepOrder - b.stepOrder),
-      });
+      const savedSteps = [...data.items].sort((a, b) => a.stepOrder - b.stepOrder);
+      if (asTemplate) {
+        editor.openDraft(undefined, {
+          routeCode: '',
+          routeName: row.routeName,
+          remark: row.remark ?? '',
+          steps: savedSteps.map(routeStepFields),
+        });
+      } else {
+        editor.openDraft({ ...row, savedSteps });
+      }
     } catch {
       if (isCurrent()) stepsFailed.value = true;
     } finally {
@@ -179,6 +191,7 @@ export function useProcessRouteEditor(
   return {
     ...editor,
     canManageSteps,
+    canUseTemplate,
     stepsTarget,
     loadingSteps,
     stepsFailed,

@@ -15,6 +15,8 @@ export interface ProcessRouteFilter extends CatalogPageFilter {
   status?: ProcessRouteStatus;
 }
 
+export type CreateProcessRoute = ProcessRouteFields & { items?: ProcessRouteStepInput[] };
+
 export type UpdateProcessRoute = Partial<ProcessRouteFields> & { version: number };
 
 export type TaskRouteDefinition = Pick<ProcessRouteOption, 'id' | 'routeCode' | 'routeName'> & {
@@ -36,7 +38,7 @@ export abstract class ProcessRouteRepository {
   abstract listOptions(): Promise<ProcessRouteOption[]>;
   abstract readEnabledForTask(id: string): Promise<TaskRouteDefinition>;
   abstract findTaskRouteCodes(ids: readonly string[]): Promise<Map<string, string>>;
-  abstract create(input: ProcessRouteFields, actorId: string): Promise<ProcessRouteListItem>;
+  abstract create(input: CreateProcessRoute, actorId: string): Promise<ProcessRouteListItem>;
   abstract update(
     id: string,
     input: UpdateProcessRoute,

@@ -34,7 +34,7 @@ export const listProcessRoutes = (
   );
 };
 /**
- * @summary 新增草稿工艺路线
+ * @summary 新增草稿工艺路线，随附工序时还需要配置工序权限
  */
 export const createProcessRoute = (
   createProcessRouteDto: CreateProcessRouteDto,

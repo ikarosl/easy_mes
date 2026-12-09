@@ -162,6 +162,15 @@
                 配置工序
               </el-button>
               <el-button
+                v-if="canUseTemplate && row.stepCount"
+                link
+                type="primary"
+                :disabled="busy || hasDialog"
+                @click="loadStepsFor(row, true)"
+              >
+                用作模板
+              </el-button>
+              <el-button
                 v-if="row.status !== 'archived' && canChangeStatus"
                 link
                 :type="row.status === 'enabled' ? 'danger' : 'success'"
@@ -197,7 +206,15 @@
     <CatalogFormDialog
       v-if="draft"
       :visible="pageActive && !reviewingList"
-      :title="draft.fields.steps ? '配置工序顺序' : draft.row ? '编辑工艺路线' : '新增工艺路线'"
+      :title="
+        draft.fields.steps
+          ? draft.row
+            ? '配置工序顺序'
+            : '从模板新增工艺路线'
+          : draft.row
+            ? '编辑工艺路线'
+            : '新增工艺路线'
+      "
       :width="
         draft.fields.steps ? 'min(1060px, calc(100% - 32px))' : 'min(560px, calc(100% - 32px))'
       "
@@ -209,6 +226,43 @@
       @save="saveDraft"
       @review="reviewList"
     >
+      <template v-if="!draft.row || !draft.fields.steps">
+        <div :class="{ 'template-fields': draft.fields.steps }">
+          <el-form-item
+            label="路线编号"
+            :error="fieldErrors.routeCode"
+            required
+          >
+            <el-input
+              v-model="draft.fields.routeCode"
+              :maxlength="routeTextLengths.routeCode"
+              placeholder="例如 ROUTE-CIR-STD"
+              @input="clearFieldError('routeCode')"
+            />
+          </el-form-item>
+          <el-form-item
+            label="路线名称"
+            :error="fieldErrors.routeName"
+            required
+          >
+            <el-input
+              v-model="draft.fields.routeName"
+              :maxlength="routeTextLengths.routeName"
+              placeholder="例如 电路板标准生产路线"
+              @input="clearFieldError('routeName')"
+            />
+          </el-form-item>
+        </div>
+        <el-form-item label="备注">
+          <el-input
+            v-model="draft.fields.remark"
+            type="textarea"
+            :rows="draft.fields.steps ? 1 : 3"
+            :maxlength="routeTextLengths.remark"
+            placeholder="可填写路线说明"
+          />
+        </el-form-item>
+      </template>
       <RouteStepEditor
         v-if="draft.fields.steps"
         v-model="draft.fields.steps"
@@ -217,47 +271,12 @@
         :error="fieldErrors.steps"
         @change="clearFieldError('steps')"
       />
-      <template v-else>
-        <el-form-item
-          label="路线编号"
-          :error="fieldErrors.routeCode"
-          required
-        >
-          <el-input
-            v-model="draft.fields.routeCode"
-            :maxlength="routeTextLengths.routeCode"
-            placeholder="例如 ROUTE-CIR-STD"
-            @input="clearFieldError('routeCode')"
-          />
-        </el-form-item>
-        <el-form-item
-          label="路线名称"
-          :error="fieldErrors.routeName"
-          required
-        >
-          <el-input
-            v-model="draft.fields.routeName"
-            :maxlength="routeTextLengths.routeName"
-            placeholder="例如 电路板标准生产路线"
-            @input="clearFieldError('routeName')"
-          />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
-            v-model="draft.fields.remark"
-            type="textarea"
-            :rows="3"
-            :maxlength="routeTextLengths.remark"
-            placeholder="可填写路线说明"
-          />
-        </el-form-item>
-      </template>
     </CatalogFormDialog>
 
     <RouteDialog
       v-if="stepsTarget"
       :model-value="pageActive"
-      title="配置工序顺序"
+      :title="stepsTarget.asTemplate ? '从模板新增工艺路线' : '配置工序顺序'"
       width="min(1060px, calc(100% - 32px))"
       :before-close="closeStepsRead"
     >
@@ -364,6 +383,7 @@ const {
   reviewList,
   returnToDraft,
   canManageSteps,
+  canUseTemplate,
   stepsTarget,
   loadingSteps,
   stepsFailed,
@@ -372,14 +392,18 @@ const {
   requestSteps,
 } = useProcessRouteEditor(scope, loadPage, () => pendingId.value !== undefined);
 const hasDialog = computed(() => Boolean(draft.value || stepsTarget.value || detail.value));
-const actionColumnWidth = computed(
-  () =>
-    68 +
-    (canUpdate.value ? 44 : 0) +
-    (canManageSteps.value ? 74 : 0) +
-    (canChangeStatus.value ? 44 : 0) +
-    (canDelete.value ? 44 : 0),
-);
+const actionColumnWidth = computed(() => {
+  const draftActions =
+    (canUpdate.value ? 44 : 0) + (canManageSteps.value ? 74 : 0) + (canDelete.value ? 44 : 0);
+  const widths = items.value.map(
+    (row) =>
+      68 +
+      (row.status === 'draft' ? draftActions : 0) +
+      (canUseTemplate.value && row.stepCount ? 74 : 0) +
+      (canChangeStatus.value && row.status !== 'archived' ? 44 : 0),
+  );
+  return Math.max(68, ...widths);
+});
 
 function resetQuery(): void {
   query.keyword = '';
@@ -389,3 +413,9 @@ function resetQuery(): void {
 </script>
 
 <style scoped src="./catalog.css"></style>
+<style scoped>
+.template-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+</style>

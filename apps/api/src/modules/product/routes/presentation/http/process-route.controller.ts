@@ -27,6 +27,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import {
+  CurrentActor,
   CurrentActorId,
   RequirePermission,
 } from '../../../../../common/security/auth.decorators.js';
@@ -37,7 +38,7 @@ import {
 } from '../../../../production/public-permissions.js';
 import { CatalogIdParamDto } from '../../../presentation/http/catalog.dto.js';
 import { ProcessRouteService } from '../../application/process-route.service.js';
-import type { CatalogPage } from '../../../application/ports/product.repository.js';
+import type { CatalogPage, ProductEditor } from '../../../application/ports/product.repository.js';
 import { processRoutePermissions } from '../../public-permissions.js';
 import {
   CreateProcessRouteDto,
@@ -85,14 +86,17 @@ export class ProcessRouteController {
 
   @Post()
   @RequirePermission(processRoutePermissions.create)
-  @ApiOperation({ operationId: 'createProcessRoute', summary: '新增草稿工艺路线' })
+  @ApiOperation({
+    operationId: 'createProcessRoute',
+    summary: '新增草稿工艺路线，随附工序时还需要配置工序权限',
+  })
   @ApiCreatedResponse({ type: ProcessRouteListItemDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   create(
     @Body() body: CreateProcessRouteDto,
-    @CurrentActorId() actorId: string,
+    @CurrentActor() actor: ProductEditor,
   ): Promise<ProcessRouteListItemDto> {
-    return this.routes.create(body, actorId);
+    return this.routes.create(body, actor);
   }
 
   @Patch(':id')

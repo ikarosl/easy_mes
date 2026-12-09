@@ -3589,6 +3589,28 @@ export interface ProcessRouteOptionDto {
   status: ProcessRouteOptionDtoStatus;
 }
 
+export interface ProcessRouteStepInputDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  processStepId: string;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  stepOrder: number;
+  /**
+   * 省略或传空值时，沿用标准工序当前的默认 SOP。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  sopFileId?: string | null;
+  status?: ProductStatus;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  remark?: string | null;
+}
+
 export interface CreateProcessRouteDto {
   /**
    * @minLength 1
@@ -3605,6 +3627,11 @@ export interface CreateProcessRouteDto {
    * @nullable
    */
   remark?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  items?: ProcessRouteStepInputDto[];
 }
 
 export interface UpdateProcessRouteDto {
@@ -3689,28 +3716,6 @@ export interface ProcessRouteStepsDto {
    */
   version: number;
   items: ProcessRouteStepDto[];
-}
-
-export interface ProcessRouteStepInputDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  processStepId: string;
-  /**
-   * @minimum 1
-   * @maximum 200
-   */
-  stepOrder: number;
-  /**
-   * 省略或传空值时，沿用标准工序当前的默认 SOP。
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  sopFileId?: string | null;
-  status?: ProductStatus;
-  /**
-   * @maxLength 255
-   * @nullable
-   */
-  remark?: string | null;
 }
 
 export interface ReplaceProcessRouteStepsDto {

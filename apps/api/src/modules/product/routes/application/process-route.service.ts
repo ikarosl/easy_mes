@@ -1,15 +1,19 @@
+import { permissionMatches } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
+import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { processRoutePermissions } from '../public-permissions.js';
 import { catalogPageFilter, normalizeOptionalRemark } from '../../application/catalog-input.js';
-import type { CatalogPage } from '../../application/ports/product.repository.js';
+import type { CatalogPage, ProductEditor } from '../../application/ports/product.repository.js';
 import {
   orderRouteSteps,
-  type ProcessRouteFields,
+  type ProcessRouteStepInput,
   type ProcessRouteListItem,
   type ProcessRouteOption,
   type ProcessRouteSteps,
 } from '../domain/process-route.js';
 import {
   ProcessRouteRepository,
+  type CreateProcessRoute,
   type ProcessRouteFilter,
   type ReplaceProcessRouteSteps,
   type SetProcessRouteStatus,
@@ -42,16 +46,20 @@ export class ProcessRouteService {
   }
 
   create(
-    input: Omit<ProcessRouteFields, 'remark'> & { remark?: string | null },
-    actorId: string,
+    input: Omit<CreateProcessRoute, 'remark'> & { remark?: string | null },
+    actor: ProductEditor,
   ): Promise<ProcessRouteListItem> {
+    if (input.items && !permissionMatches(actor.permissions, processRoutePermissions.manageSteps)) {
+      throw new BusinessRuleError('forbidden', 'FORBIDDEN', '新增路线时带入工序需要配置工序权限');
+    }
     return this.routes.create(
       {
         routeCode: input.routeCode.trim(),
         routeName: input.routeName.trim(),
         remark: normalizeOptionalRemark(input.remark) ?? null,
+        items: input.items && normalizeSteps(input.items),
       },
-      actorId,
+      actor.userId,
     );
   }
 
@@ -89,10 +97,17 @@ export class ProcessRouteService {
     input: ReplaceProcessRouteSteps,
     actorId: string,
   ): Promise<ProcessRouteSteps> {
-    const items = orderRouteSteps(input.items).map((item) => ({
-      ...item,
-      remark: normalizeOptionalRemark(item.remark) ?? null,
-    }));
-    return this.routes.replaceSteps(id, { version: input.version, items }, actorId);
+    return this.routes.replaceSteps(
+      id,
+      { version: input.version, items: normalizeSteps(input.items) },
+      actorId,
+    );
   }
+}
+
+function normalizeSteps(items: ProcessRouteStepInput[]): ProcessRouteStepInput[] {
+  return orderRouteSteps(items).map((item) => ({
+    ...item,
+    remark: normalizeOptionalRemark(item.remark) ?? null,
+  }));
 }

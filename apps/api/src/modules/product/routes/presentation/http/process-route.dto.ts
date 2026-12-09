@@ -81,7 +81,7 @@ export class ProcessRouteListQueryDto extends PickType(CatalogStatusQueryDto, [
   status?: ProcessRouteStatus;
 }
 
-export class CreateProcessRouteDto {
+class ProcessRouteFieldsDto {
   @ApiProperty(routeCode)
   @Transform(trimString)
   @IsString()
@@ -106,7 +106,7 @@ export class CreateProcessRouteDto {
 
 export class UpdateProcessRouteDto
   extends IntersectionType(
-    PartialType(CreateProcessRouteDto, { skipNullProperties: false }),
+    PartialType(ProcessRouteFieldsDto, { skipNullProperties: false }),
     ProductVersionDto,
   )
   implements UpdateProcessRoute {}
@@ -218,6 +218,11 @@ export class ReplaceProcessRouteStepsDto
   @Type(() => ProcessRouteStepInputDto)
   items!: ProcessRouteStepInputDto[];
 }
+
+export class CreateProcessRouteDto extends IntersectionType(
+  ProcessRouteFieldsDto,
+  PartialType(PickType(ReplaceProcessRouteStepsDto, ['items']), { skipNullProperties: false }),
+) {}
 
 export class ProcessRouteStepDto implements ProcessRouteStep {
   @ApiProperty(catalogDatabaseId)

@@ -81,9 +81,9 @@ export function useCatalogDraft<Row extends CatalogDraftRow, Fields extends obje
     window.removeEventListener('beforeunload', warnBeforeUnload);
   });
 
-  function openDraft(row?: Row): void {
+  function openDraft(row?: Row, initialFields?: Fields): void {
     if (!currentPage() || draft.value || busy.value || !actions.canWrite(row)) return;
-    const fields = actions.makeFields(row);
+    const fields = initialFields ?? actions.makeFields(row);
     draft.value = { row, fields: reactive(fields) as Fields, baseline: JSON.stringify(fields) };
   }
 
