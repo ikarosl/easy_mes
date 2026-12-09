@@ -24,6 +24,7 @@ import {
 interface WorkOrderDraft {
   order?: WorkOrderDetailDto;
   fields: WorkOrderFields;
+  suggestedNumber?: string;
 }
 
 export type WorkOrderSaveFailure = {
@@ -69,7 +70,10 @@ export function useWorkOrderEditor(
       (saveFailure.value?.kind === 'unconfirmed' ||
         saveFailure.value?.kind === 'blocked' ||
         saveFailure.value?.kind === 'expired' ||
-        Object.keys(changedWorkOrderFields(editing.fields, workOrderFields(editing.order))).length),
+        Object.keys(changedWorkOrderFields(editing.fields, workOrderFields(editing.order))).some(
+          (field) =>
+            field !== 'workOrderNo' || editing.fields.workOrderNo !== editing.suggestedNumber,
+        )),
     );
   });
 
@@ -115,7 +119,7 @@ export function useWorkOrderEditor(
       return;
     }
 
-    const { payload, errors } = validateWorkOrderFields(editing.fields);
+    const { payload, errors } = validateWorkOrderFields(editing.fields, !editing.order);
     if (!recovering) fieldErrors.value = errors;
     const body = recovering ? recovering.payload : payload;
     if (!body) return;
@@ -156,7 +160,11 @@ export function useWorkOrderEditor(
     } catch (cause) {
       if (!scope.isCurrent()) return;
       const error = getRequestError(cause);
-      if (order && error.code === 'CONCURRENT_MODIFICATION') {
+      if (error.code === 'NUMBER_ALREADY_USED') {
+        createIntent = undefined;
+        saveFailure.value = undefined;
+        fieldErrors.value.workOrderNo = error.message;
+      } else if (order && error.code === 'CONCURRENT_MODIFICATION') {
         setFailure({ kind: 'conflict', message: '工单已有更新。请刷新最新工单，核对后再保存。' });
       } else if (
         error.code === 'IDEMPOTENCY_CONFLICT' ||

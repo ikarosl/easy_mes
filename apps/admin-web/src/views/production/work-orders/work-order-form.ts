@@ -1,9 +1,10 @@
 import {
   defaultWorkOrderType,
+  parseProductionNumber,
   workOrderMaxLength,
   workOrderTypeLabels,
 } from '@mes/contracts/production';
-import { normalizeDateOnly } from '@mes/utils';
+import { normalizeDateOnly, toBeijingDateString } from '@mes/utils';
 import type {
   CreateWorkOrderDto,
   UpdateWorkOrderDto,
@@ -16,6 +17,7 @@ const textFields = ['customerName', 'qualityLevel', 'externalOrderNo', 'remark']
 
 export function workOrderFields(order?: WorkOrderDetailDto) {
   return {
+    workOrderNo: order?.workOrderNo ?? '',
     orderType: order?.orderType ?? defaultWorkOrderType,
     productId: order?.productId ?? null,
     plannedQuantity: String(order?.plannedQuantity ?? 1),
@@ -34,6 +36,7 @@ export type WorkOrderField = keyof WorkOrderFields;
 export type WorkOrderFieldErrors = Partial<Record<WorkOrderField, string>>;
 
 const fieldLabels: Record<WorkOrderField, string> = {
+  workOrderNo: '工单号',
   orderType: '工单类型',
   productId: '成品',
   plannedQuantity: '计划数量',
@@ -83,13 +86,24 @@ function optionalText(value: string): string | null {
   return value.trim() || null;
 }
 
-export function validateWorkOrderFields(fields: WorkOrderFields): {
+export function validateWorkOrderFields(
+  fields: WorkOrderFields,
+  creating: boolean,
+): {
   errors: WorkOrderFieldErrors;
   payload?: CreateWorkOrderDto;
 } {
   const errors: WorkOrderFieldErrors = {};
   const { productId, planStartDate, planEndDate } = fields;
   const plannedQuantity = parseProductionQuantity(fields.plannedQuantity);
+  if (creating) {
+    const { error } = parseProductionNumber(
+      'work_order',
+      fields.workOrderNo,
+      toBeijingDateString(new Date()),
+    );
+    if (error) errors.workOrderNo = error;
+  }
   if (!productId) errors.productId = '请选择成品。';
 
   for (const field of textFields) {
@@ -114,6 +128,7 @@ export function validateWorkOrderFields(fields: WorkOrderFields): {
   return {
     errors,
     payload: {
+      workOrderNo: fields.workOrderNo,
       orderType: fields.orderType,
       productId,
       plannedQuantity,
@@ -133,7 +148,8 @@ export function workOrderUpdate(
   order: WorkOrderDetailDto,
 ): UpdateWorkOrderDto {
   const changes = Object.entries(payload).filter(
-    ([field, value]) => value !== order[field as keyof CreateWorkOrderDto],
+    ([field, value]) =>
+      field !== 'workOrderNo' && value !== order[field as keyof CreateWorkOrderDto],
   );
   return { ...Object.fromEntries(changes), version: order.version };
 }

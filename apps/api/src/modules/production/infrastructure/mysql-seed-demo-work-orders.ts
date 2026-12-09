@@ -196,6 +196,7 @@ async function initializeDemoOrders(
         remark: null,
       },
       actorId,
+      await allocateBusinessNumber(connection, 'work_order'),
     );
     await writeTransactionalAudit(connection, {
       actorId: '0',

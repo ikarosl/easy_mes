@@ -1,4 +1,5 @@
 export * from './production-tracking.js';
+export * from './production-number.js';
 
 export const processStepTypes = ['regular', 'auxiliary'] as const;
 export type ProcessStepType = (typeof processStepTypes)[number];

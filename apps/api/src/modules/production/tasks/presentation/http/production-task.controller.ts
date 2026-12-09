@@ -44,6 +44,7 @@ import { ProcessRouteOptionDto } from '../../../../product/public.js';
 import { ProductionHistoryService } from '../../../application/production-history.service.js';
 import { ProductionHistoryPageDto } from '../../../presentation/http/production-history.dto.js';
 import {
+  ProductionNumberSuggestionDto,
   WorkOrderIdParamDto,
   WorkOrderOutputPageDto,
   WorkOrderOwnerOptionPageDto,
@@ -96,6 +97,14 @@ export class ProductionTaskController {
   @ApiOkResponse({ type: ProductionTaskPageDto })
   list(@Query() query: ProductionTaskListQueryDto): Promise<ProductionTaskPageDto> {
     return this.tasks.list(query);
+  }
+
+  @Get('number-suggestion')
+  @RequirePermission(taskPermissions.create)
+  @ApiOperation({ operationId: 'suggestProductionTaskNumber', summary: '获取建议任务号，不占号' })
+  @ApiOkResponse({ type: ProductionNumberSuggestionDto })
+  async suggestNumber(): Promise<ProductionNumberSuggestionDto> {
+    return { number: await this.tasks.suggestNumber() };
   }
 
   @Get('owner-options')

@@ -71,6 +71,7 @@ export type WorkOrderChange =
   | { type: 'update'; draft: WorkOrderDraft };
 
 export abstract class WorkOrderRepository {
+  abstract suggestNumber(): Promise<string>;
   abstract list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderWithTaskTotals>>;
 
   abstract find(id: string): Promise<WorkOrderRecord>;
@@ -79,11 +80,15 @@ export abstract class WorkOrderRepository {
 
   abstract createOnce(
     context: WorkOrderCreateContext,
-    order: WorkOrderDraftInput,
+    order: WorkOrderDraftInput & { workOrderNo: string },
     work: () => Promise<WorkOrderDetail>,
   ): Promise<WorkOrderDetail>;
 
-  abstract create(order: WorkOrderDraft, actorId: string): Promise<WorkOrderRecord>;
+  abstract create(
+    order: WorkOrderDraft,
+    actorId: string,
+    workOrderNo: string,
+  ): Promise<WorkOrderRecord>;
 
   abstract change(
     id: string,

@@ -14,6 +14,7 @@ import type {
   ListWorkOrderRetainedMaterialDemandsParams,
   ListWorkOrdersParams,
   ProductionHistoryPageDto,
+  ProductionNumberSuggestionDto,
   RetainedWorkOrderMaterialPageDto,
   UpdateWorkOrderBomDto,
   UpdateWorkOrderDto,
@@ -61,6 +62,17 @@ export const createWorkOrder = (
       headers: { 'Content-Type': 'application/json' },
       data: createWorkOrderDto,
     },
+    options,
+  );
+};
+/**
+ * @summary 获取建议工单号，不占号
+ */
+export const suggestWorkOrderNumber = (
+  options?: SecondParameter<typeof apiRequest<ProductionNumberSuggestionDto>>,
+) => {
+  return apiRequest<ProductionNumberSuggestionDto>(
+    { url: `/api/production/work-orders/number-suggestion`, method: 'GET' },
     options,
   );
 };
@@ -297,6 +309,9 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 export type ListWorkOrdersResult = NonNullable<Awaited<ReturnType<typeof listWorkOrders>>>;
 export type CreateWorkOrderResult = NonNullable<Awaited<ReturnType<typeof createWorkOrder>>>;
+export type SuggestWorkOrderNumberResult = NonNullable<
+  Awaited<ReturnType<typeof suggestWorkOrderNumber>>
+>;
 export type ListWorkOrderOwnerOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listWorkOrderOwnerOptions>>
 >;

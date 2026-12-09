@@ -88,7 +88,10 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
       const error = getRequestError(cause);
       if (!canShowRequestError(error)) return;
 
-      if (error.code === 'CONCURRENT_MODIFICATION') {
+      if (error.code === 'NUMBER_ALREADY_USED') {
+        clearFailure();
+        failure.value = { kind: 'rejected', code: error.code, message: error.message };
+      } else if (error.code === 'CONCURRENT_MODIFICATION') {
         failure.value = { kind: 'conflict', message: '任务已有更新。请刷新记录并核对当前内容。' };
         retryable.value = false;
       } else if (

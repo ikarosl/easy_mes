@@ -10,7 +10,13 @@ import {
   type ReviewedTaskDemand,
   type WorkOrderType,
 } from '@mes/contracts/production';
-import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  PartialType,
+  OmitType,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -97,6 +103,11 @@ export class ProductionTaskListQueryDto extends ProductionTaskSearchQueryDto {
 }
 
 export class CreateProductionTaskDto implements CreateTaskInput {
+  @ApiProperty({ example: 'SC20261201-1', description: '按提交的任务号保存，重复时返回 409。' })
+  @IsString()
+  @MaxLength(31)
+  taskNo!: string;
+
   @ApiPropertyOptional(nullableId)
   @IsOptional()
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
@@ -159,7 +170,9 @@ export class TaskMaterialDispositionDto extends ReviewedTaskDemandDto implements
 
 export class UpdateProductionTaskDto
   extends IntersectionType(
-    PartialType(CreateProductionTaskDto, { skipNullProperties: false }),
+    PartialType(OmitType(CreateProductionTaskDto, ['taskNo'] as const), {
+      skipNullProperties: false,
+    }),
     WorkOrderVersionDto,
   )
   implements UpdateTaskInput
@@ -206,7 +219,10 @@ export class ReleaseProductionTaskDto extends WorkOrderVersionDto {
 }
 
 export class CloseTaskWithMaterialsDto extends WorkOrderReasonDto {
-  @ApiPropertyOptional({ type: [ReviewedTaskDemandDto], description: '办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。' })
+  @ApiPropertyOptional({
+    type: [ReviewedTaskDemandDto],
+    description: '办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。',
+  })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @IsObject({ each: true })

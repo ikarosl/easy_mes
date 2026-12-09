@@ -102,6 +102,7 @@ export type TaskChange =
   | Exclude<TaskAction, { type: 'release' | 'reopen' }>;
 
 export abstract class ProductionTaskRepository {
+  abstract suggestNumber(): Promise<string>;
   abstract list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>>;
   abstract listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>>;
   abstract find(id: string): Promise<TaskStoredDetail>;
@@ -116,6 +117,7 @@ export abstract class ProductionTaskRepository {
   abstract create(
     actorId: string,
     workOrderId: string | null,
+    taskNo: string,
     prepare: (order?: TaskWorkOrder) => Promise<TaskDraft>,
   ): Promise<TaskStoredDetail>;
 

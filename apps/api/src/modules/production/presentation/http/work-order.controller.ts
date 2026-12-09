@@ -41,6 +41,7 @@ import {
   UpdateWorkOrderDto,
   WorkOrderCloseDto,
   WorkOrderDetailDto,
+  ProductionNumberSuggestionDto,
   WorkOrderIdParamDto,
   WorkOrderListQueryDto,
   WorkOrderOutputPageDto,
@@ -75,6 +76,14 @@ export class WorkOrderController {
   @ApiOkResponse({ type: WorkOrderPageDto })
   list(@Query() query: WorkOrderListQueryDto): Promise<WorkOrderPageDto> {
     return this.service.list(query);
+  }
+
+  @Get('number-suggestion')
+  @RequirePermission(workOrderPermissions.create)
+  @ApiOperation({ operationId: 'suggestWorkOrderNumber', summary: '获取建议工单号，不占号' })
+  @ApiOkResponse({ type: ProductionNumberSuggestionDto })
+  async suggestNumber(): Promise<ProductionNumberSuggestionDto> {
+    return { number: await this.service.suggestNumber() };
   }
 
   @Get('owner-options')
@@ -149,7 +158,10 @@ export class WorkOrderController {
     schema: { type: 'string', minLength: 1, maxLength: 150 },
   })
   @ApiCreatedResponse({ type: WorkOrderDetailDto })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'IDEMPOTENCY_CONFLICT' })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description: 'NUMBER_ALREADY_USED 或 IDEMPOTENCY_CONFLICT',
+  })
   @ApiServiceUnavailableResponse({
     type: ApiErrorDto,
     description: 'IDEMPOTENCY_STORAGE_RETRYABLE',

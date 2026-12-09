@@ -1,4 +1,12 @@
+import {
+  maxProductionSequence,
+  parseProductionNumber,
+  productionNumberPrefixes,
+  type ProductionNumberKind,
+} from '@mes/contracts/production';
+import { DatabaseError, getPool, withActiveConnection } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { BusinessRuleError } from '../business-rule-error.js';
 
 const businessNumberPrefix = {
   purchase_order: 'CG',
@@ -9,11 +17,60 @@ const businessNumberPrefix = {
   inbound_order: 'RK',
   outbound_order: 'CK',
   inventory_batch: 'KC',
-  work_order: 'GD',
-  production_batch: 'SC',
+  ...productionNumberPrefixes,
 } as const;
 
 type BusinessNumberKind = keyof typeof businessNumberPrefix;
+
+export async function suggestProductionNumber(kind: ProductionNumberKind): Promise<string> {
+  return withActiveConnection(getPool(), async (db) => {
+    const [[row]] = await db.execute<(RowDataPacket & { day: string; last: string })[]>(
+      `SELECT DATE_FORMAT(CURRENT_DATE(), '%Y%m%d') AS day,
+        COALESCE((SELECT CAST(last_sequence AS CHAR) FROM business_number_daily_sequence
+          WHERE number_kind = ? AND number_date = CURRENT_DATE()), '0') AS last`,
+      [kind],
+    );
+    const next = BigInt(row.last) + 1n;
+    if (next > maxProductionSequence) {
+      throw new BusinessRuleError(
+        'conflict',
+        'NUMBER_EXHAUSTED',
+        '当日序号已用完，请手填可用单号。',
+      );
+    }
+    return productionNumberPrefixes[kind] + row.day + '-' + next;
+  });
+}
+
+/** 建单事务只登记用户提交的号码。补录较小序号时保留原最大值。 */
+export async function registerProductionNumber(
+  db: PoolConnection,
+  kind: ProductionNumberKind,
+  value: string,
+): Promise<void> {
+  const [[clock]] = await db.query<(RowDataPacket & { today: string })[]>(
+    "SELECT DATE_FORMAT(CURRENT_DATE(), '%Y-%m-%d') AS today",
+  );
+  const parsed = parseProductionNumber(kind, value, clock.today);
+  if (parsed.error !== undefined)
+    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', parsed.error);
+  await db.execute(
+    `INSERT INTO business_number_daily_sequence (number_kind, number_date, last_sequence)
+     VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE last_sequence = GREATEST(last_sequence, CAST(? AS UNSIGNED))`,
+    [kind, parsed.date, parsed.sequence, parsed.sequence],
+  );
+}
+
+export function handleNumberConflict(error: unknown): never {
+  if (error instanceof DatabaseError && error.code === 'ER_DUP_ENTRY') {
+    throw new BusinessRuleError(
+      'conflict',
+      'NUMBER_ALREADY_USED',
+      '该单号已被他人使用，请重新生成或修改单号。',
+    );
+  }
+  throw error;
+}
 
 /** 由建单事务调用，计数和业务记录一起提交。 */
 export async function allocateBusinessNumber(

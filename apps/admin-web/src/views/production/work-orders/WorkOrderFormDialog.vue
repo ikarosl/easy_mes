@@ -52,9 +52,21 @@
       @submit.prevent="requestSave"
     >
       <div class="form-grid">
-        <el-form-item label="工单号">
-          <span>{{ order?.workOrderNo || '保存时自动生成' }}</span>
+        <el-form-item
+          v-if="order"
+          label="工单号"
+        >
+          <span>{{ order.workOrderNo }}</span>
         </el-form-item>
+        <ProductionNumberInput
+          v-else
+          v-model="fields.workOrderNo"
+          v-model:loading="numberLoading"
+          kind="work_order"
+          :error="fieldErrors.workOrderNo"
+          @suggested="$emit('suggested', $event)"
+          @update:model-value="$emit('field-change', 'workOrderNo')"
+        />
         <el-form-item
           label="工单类型"
           required
@@ -236,6 +248,7 @@
         <el-button
           v-else
           form="work-order-editor"
+          :disabled="numberLoading"
           native-type="submit"
           type="primary"
           :loading="submitting"
@@ -249,7 +262,7 @@
 
 <script setup lang="ts">
 import { workOrderMaxLength, workOrderTypeLabels, workOrderTypes } from '@mes/contracts/production';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import WorkOrderOwnerPicker from './WorkOrderOwnerPicker.vue';
@@ -260,6 +273,7 @@ import {
   type WorkOrderFieldErrors,
   type WorkOrderFields,
 } from './work-order-form';
+import ProductionNumberInput from '../ProductionNumberInput.vue';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { orderStatusMeta } from './work-order-presentation';
 import type { WorkOrderPageScope } from './work-order-requests';
@@ -276,6 +290,7 @@ const props = defineProps<{
   scope: WorkOrderPageScope;
 }>();
 const fields = defineModel<WorkOrderFields>('fields', { required: true });
+const numberLoading = ref(false);
 const emit = defineEmits<{
   close: [];
   save: [];
@@ -284,6 +299,7 @@ const emit = defineEmits<{
   'refresh-latest': [];
   'use-latest': [];
   'field-change': [field: WorkOrderField];
+  suggested: [number: string];
 }>();
 
 const createRecovery = computed(
@@ -317,7 +333,8 @@ const latestChanges = computed(() =>
 );
 
 function requestSave(): void {
-  if (!props.submitting && !createRecovery.value && !editRecovery.value) emit('save');
+  if (!numberLoading.value && !props.submitting && !createRecovery.value && !editRecovery.value)
+    emit('save');
 }
 
 function requestClose(): void {

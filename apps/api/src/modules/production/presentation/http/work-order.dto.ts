@@ -159,7 +159,17 @@ export class WorkOrderIdParamDto {
   id!: string;
 }
 
+export class ProductionNumberSuggestionDto {
+  @ApiProperty()
+  number!: string;
+}
+
 export class CreateWorkOrderDto implements CreateWorkOrderInput {
+  @ApiProperty({ example: 'GD20261201-1', description: '按提交的工单号保存，重复时返回 409。' })
+  @IsString()
+  @MaxLength(31)
+  workOrderNo!: string;
+
   @ApiPropertyOptional(workOrderTypeEnum)
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(workOrderTypes)
@@ -227,7 +237,9 @@ export class WorkOrderVersionDto {
 
 export class UpdateWorkOrderDto
   extends IntersectionType(
-    PartialType(CreateWorkOrderDto, { skipNullProperties: false }),
+    PartialType(OmitType(CreateWorkOrderDto, ['workOrderNo'] as const), {
+      skipNullProperties: false,
+    }),
     WorkOrderVersionDto,
   )
   implements UpdateWorkOrderInput {}
@@ -310,6 +322,7 @@ export class WorkOrderTaskSummaryDto implements WorkOrderTaskSummary {
 
 export class WorkOrderItemDto
   extends OmitType(CreateWorkOrderDto, [
+    'workOrderNo',
     'orderType',
     'productId',
     'workOrderOwnerId',

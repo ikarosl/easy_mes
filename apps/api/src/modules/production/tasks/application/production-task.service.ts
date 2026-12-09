@@ -122,6 +122,10 @@ export class ProductionTaskService {
     return this.attachments.readHistoricalSnapshot({ fileId, objectKey });
   }
 
+  suggestNumber(): Promise<string> {
+    return this.repository.suggestNumber();
+  }
+
   create(input: CreateTaskInput, context: TaskCommandContext): Promise<TaskDetail> {
     const workOrderId = input.workOrderId ?? null;
     const request = {
@@ -133,32 +137,40 @@ export class ProductionTaskService {
       remark: input.remark?.trim() || null,
     };
     return this.repository.executeOnce(context, 'create', request, async () => {
-      const task = await this.repository.create(context.actorId, workOrderId, async (candidate) => {
-        const order = workOrderId === null ? undefined : requireOpenTaskWorkOrder(candidate);
-        const plan = createTaskPlan({ ...request, taskType: request.taskType ?? order?.orderType });
-        const productId = request.productId ?? order?.productId;
-        if (!productId) {
-          throw new BusinessRuleError(
-            'invalid-input',
-            taskErrorCodes.productRequired,
-            '请选择成品',
-          );
-        }
-        if (order) assertTaskMatchesWorkOrder(plan.taskType, productId, order);
-        await this.requireEnabledOwner(plan.ownerId);
-        const selectedProduct = await this.requireProduct(productId);
-        const product =
-          order === undefined
-            ? selectedProduct
-            : {
-                productId,
-                productCode: order.productCode ?? selectedProduct.productCode,
-                productName: order.productName,
-                unit: order.unit,
-              };
-        if (plan.routeId) await this.routes.readEnabledForTask(plan.routeId);
-        return { ...plan, ...product, workOrderId };
-      });
+      const task = await this.repository.create(
+        context.actorId,
+        workOrderId,
+        input.taskNo,
+        async (candidate) => {
+          const order = workOrderId === null ? undefined : requireOpenTaskWorkOrder(candidate);
+          const plan = createTaskPlan({
+            ...request,
+            taskType: request.taskType ?? order?.orderType,
+          });
+          const productId = request.productId ?? order?.productId;
+          if (!productId) {
+            throw new BusinessRuleError(
+              'invalid-input',
+              taskErrorCodes.productRequired,
+              '请选择成品',
+            );
+          }
+          if (order) assertTaskMatchesWorkOrder(plan.taskType, productId, order);
+          await this.requireEnabledOwner(plan.ownerId);
+          const selectedProduct = await this.requireProduct(productId);
+          const product =
+            order === undefined
+              ? selectedProduct
+              : {
+                  productId,
+                  productCode: order.productCode ?? selectedProduct.productCode,
+                  productName: order.productName,
+                  unit: order.unit,
+                };
+          if (plan.routeId) await this.routes.readEnabledForTask(plan.routeId);
+          return { ...plan, ...product, workOrderId };
+        },
+      );
       return this.displayDetail(task);
     });
   }

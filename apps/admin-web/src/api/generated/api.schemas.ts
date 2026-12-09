@@ -3913,6 +3913,10 @@ export interface WorkOrderPageDto {
   items: WorkOrderItemDto[];
 }
 
+export interface ProductionNumberSuggestionDto {
+  number: string;
+}
+
 export interface WorkOrderOwnerOptionDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
@@ -4170,6 +4174,8 @@ export interface WorkOrderOutputPageDto {
 }
 
 export interface CreateWorkOrderDto {
+  /** 按提交的工单号保存，重复时返回 409。 */
+  workOrderNo: string;
   orderType?: WorkOrderType;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId: string;
@@ -5089,6 +5095,8 @@ export interface ProductionTaskDetailDto {
 }
 
 export interface CreateProductionTaskDto {
+  /** 按提交的任务号保存，重复时返回 409。 */
+  taskNo: string;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$

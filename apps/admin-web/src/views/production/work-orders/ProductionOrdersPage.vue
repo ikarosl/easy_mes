@@ -362,6 +362,7 @@
     <WorkOrderFormDialog
       v-if="draft"
       v-model:fields="draft.fields"
+      @suggested="draft.suggestedNumber = $event"
       :visible="pageActive && !reviewingList"
       :order="draft.order"
       :submitting="submitting"

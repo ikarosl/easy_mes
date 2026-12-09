@@ -7,7 +7,12 @@
     :failure="failure"
     :retryable="retryable"
     :dirty="dirty"
-    :disabled="locked || Boolean(workOrderTypeError) || (correctingTask && !materials.loaded.value)"
+    :disabled="
+      locked ||
+      numberLoading ||
+      Boolean(workOrderTypeError) ||
+      (correctingTask && !materials.loaded.value)
+    "
     @close="$emit('close')"
     @confirm="save"
     @retry="retrySave"
@@ -43,6 +48,15 @@
       :disabled="locked"
       @submit.prevent="save"
     >
+      <ProductionNumberInput
+        v-if="!baseTask"
+        v-model="fields.taskNo"
+        v-model:loading="numberLoading"
+        kind="production_batch"
+        :error="errors.taskNo"
+        @suggested="suggestedNumber = $event"
+        @update:model-value="clearNumberError"
+      />
       <el-form-item
         label="所属工单"
         :error="workOrderTypeError"
@@ -309,9 +323,11 @@
 import {
   defaultWorkOrderType,
   taskTextLimit,
+  parseProductionNumber,
   taskTypeLabels,
   workOrderTypes,
 } from '@mes/contracts/production';
+import { toBeijingDateString } from '@mes/utils';
 import { ElMessage } from 'element-plus';
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type {
@@ -326,6 +342,7 @@ import {
 } from '../../../api/generated/production-tasks';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import InlineHint from '../../../components/InlineHint.vue';
+import ProductionNumberInput from '../ProductionNumberInput.vue';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
 import WorkOrderOwnerPicker from '../work-orders/WorkOrderOwnerPicker.vue';
@@ -370,8 +387,16 @@ const { submitting, failure, retryable, submit, retry, clearFailure } = useTaskS
   props.scope,
 );
 
+const suggestedNumber = ref('');
+const numberLoading = ref(false);
+
+function clearNumberError(): void {
+  delete errors.taskNo;
+}
+
 function initialFields(task?: ProductionTask) {
   return {
+    taskNo: task?.taskNo ?? suggestedNumber.value,
     workOrderId: task?.workOrderId ?? null,
     productId: task?.productId ?? null,
     ownerId: task?.ownerId ?? null,
@@ -536,7 +561,7 @@ function chooseDisposition(row: TaskMaterialDemandLineDto, disposition: unknown)
 }
 
 async function save(): Promise<void> {
-  if (locked.value || !props.visible || workOrderTypeError.value) return;
+  if (locked.value || numberLoading.value || !props.visible || workOrderTypeError.value) return;
   clearErrors();
   const task = baseTask.value;
   const { productId, workOrderId, ownerId, taskType, routeId } = fields;
@@ -545,6 +570,14 @@ async function save(): Promise<void> {
   const planEndDate = fields.planEndDate || null;
   const remark = fields.remark.trim() || null;
   const edited = changedFields.value;
+  if (!task) {
+    const { error } = parseProductionNumber(
+      'production_batch',
+      fields.taskNo,
+      toBeijingDateString(new Date()),
+    );
+    if (error) errors.taskNo = error;
+  }
   if (!productId) errors.productId = '请选择成品。';
   if ((!task || edited.includes('ownerId')) && !ownerId) errors.ownerId = '请选择任务负责人。';
   if ((!task || edited.includes('plannedQuantity')) && plannedQuantity === null)
@@ -564,6 +597,7 @@ async function save(): Promise<void> {
   if (!task) {
     if (!ownerId || plannedQuantity === null) return;
     const body = {
+      taskNo: fields.taskNo,
       workOrderId,
       productId,
       ownerId,
@@ -623,6 +657,11 @@ function changedValue<T>(previous: T, next: T): T | undefined {
 }
 
 function applySaved(task?: ProductionTask): void {
+  if (failure.value?.code === 'NUMBER_ALREADY_USED') {
+    errors.taskNo = failure.value.message;
+    clearFailure();
+    return;
+  }
   if (!task) return;
   if (props.scope.isActive())
     ElMessage.success(`任务 ${task.taskNo} ${baseTask.value ? '已保存' : '已新增'}。`);

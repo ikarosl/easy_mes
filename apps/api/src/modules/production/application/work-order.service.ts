@@ -83,14 +83,26 @@ export class WorkOrderService {
     return { ...resolvePagination(query), items: [], total: 0 };
   }
 
+  suggestNumber(): Promise<string> {
+    return this.repository.suggestNumber();
+  }
+
   create(input: CreateWorkOrderInput, context: WorkOrderCreateContext): Promise<WorkOrderDetail> {
     const draft = { ...prepareWorkOrderPlan(input), productId: input.productId };
-    return this.repository.createOnce(context, draft, async () => {
-      if (draft.workOrderOwnerId !== null) await this.requireEnabledOwner(draft.workOrderOwnerId);
-      const product = await this.requireProduct(draft.productId);
-      const order = await this.repository.create({ ...draft, ...product }, context.actorId);
-      return this.displayDetail({ order, tasks: [] });
-    });
+    return this.repository.createOnce(
+      context,
+      { ...draft, workOrderNo: input.workOrderNo },
+      async () => {
+        if (draft.workOrderOwnerId !== null) await this.requireEnabledOwner(draft.workOrderOwnerId);
+        const product = await this.requireProduct(draft.productId);
+        const order = await this.repository.create(
+          { ...draft, ...product },
+          context.actorId,
+          input.workOrderNo,
+        );
+        return this.displayDetail({ order, tasks: [] });
+      },
+    );
   }
 
   update(id: string, input: UpdateWorkOrderInput, actorId: string): Promise<WorkOrderDetail> {

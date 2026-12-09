@@ -6,7 +6,11 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../common/idempotency/mysql-idempotency.js';
-import { allocateBusinessNumber } from '../../../common/numbering/mysql-business-number.js';
+import {
+  handleNumberConflict,
+  registerProductionNumber,
+  suggestProductionNumber,
+} from '../../../common/numbering/mysql-business-number.js';
 import {
   WorkOrderRepository,
   type WorkOrderChange,
@@ -91,6 +95,10 @@ const transitionUpdates = {
 
 @Injectable()
 export class MysqlWorkOrderRepository extends WorkOrderRepository {
+  suggestNumber(): Promise<string> {
+    return suggestProductionNumber('work_order');
+  }
+
   list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderWithTaskTotals>> {
     const { page, pageSize, keyword, status, productId, hasRunningTasks } = filter;
     const conditions: string[] = [];
@@ -159,7 +167,7 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
 
   createOnce(
     context: WorkOrderCreateContext,
-    order: WorkOrderDraftInput,
+    order: WorkOrderDraftInput & { workOrderNo: string },
     work: () => Promise<WorkOrderDetail>,
   ): Promise<WorkOrderDetail> {
     return executeIdempotently(
@@ -173,8 +181,11 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
     );
   }
 
-  create(order: WorkOrderDraft, actorId: string): Promise<WorkOrderRecord> {
-    return withTransaction((connection) => createWorkOrder(connection, order, actorId));
+  create(order: WorkOrderDraft, actorId: string, workOrderNo: string): Promise<WorkOrderRecord> {
+    return withTransaction(async (connection) => {
+      await registerProductionNumber(connection, 'work_order', workOrderNo);
+      return createWorkOrder(connection, order, actorId, workOrderNo);
+    });
   }
 
   change(
@@ -216,15 +227,17 @@ export async function createWorkOrder(
   connection: PoolConnection,
   order: WorkOrderDraft,
   actorId: string,
+  workOrderNo: string,
 ): Promise<WorkOrderRecord> {
-  const workOrderNo = await allocateBusinessNumber(connection, 'work_order');
-  await connection.execute<ResultSetHeader>(
-    `INSERT INTO production_work_order (
+  await connection
+    .execute<ResultSetHeader>(
+      `INSERT INTO production_work_order (
        work_order_no, order_type, product_id, product_code, product_name, unit, planned_quantity, owner_id,
        customer_name, external_order_no, quality_level, plan_start_date, plan_end_date, remark, created_by
      ) VALUES (?, ?, CAST(? AS UNSIGNED), ?, ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, CAST(? AS UNSIGNED))`,
-    [workOrderNo, ...draftValues(order), actorId],
-  );
+      [workOrderNo, ...draftValues(order), actorId],
+    )
+    .catch(handleNumberConflict);
   const [[row]] = await connection.execute<WorkOrderRow[]>(
     `${selectOrders} WHERE id = LAST_INSERT_ID()`,
   );

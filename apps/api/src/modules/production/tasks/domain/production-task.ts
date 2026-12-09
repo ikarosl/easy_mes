@@ -45,6 +45,7 @@ export interface TaskDraft extends TaskPlan, TaskProductSnapshot {
 
 export type CreateTaskInput = Partial<TaskPlan> &
   Pick<TaskPlan, 'ownerId' | 'plannedQuantity'> & {
+    taskNo: string;
     workOrderId?: string | null;
     productId?: string;
   };
@@ -56,7 +57,7 @@ export interface DemandDisposition extends ReviewedTaskDemand {
 export const taskMaterialStatuses = ['unconfigured', 'requested', 'closed'] as const;
 export type TaskMaterialStatus = (typeof taskMaterialStatuses)[number];
 
-export type UpdateTaskInput = Partial<CreateTaskInput> & {
+export type UpdateTaskInput = Partial<Omit<CreateTaskInput, 'taskNo'>> & {
   version: number;
   materialDispositions?: DemandDisposition[];
 };

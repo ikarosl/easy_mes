@@ -5,7 +5,11 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { writeTransactionalAudit } from '../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../../common/idempotency/mysql-idempotency.js';
-import { allocateBusinessNumber } from '../../../../common/numbering/mysql-business-number.js';
+import {
+  handleNumberConflict,
+  registerProductionNumber,
+  suggestProductionNumber,
+} from '../../../../common/numbering/mysql-business-number.js';
 import { assertNoProductionIssueForWorkOrder } from '../../../inventory/allocation/public.js';
 import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import { closeTaskMaterials } from '../../material-demand/infrastructure/task-material-changes.js';
@@ -47,6 +51,10 @@ const productAssignments =
 
 @Injectable()
 export class MysqlProductionTaskRepository extends ProductionTaskRepository {
+  suggestNumber(): Promise<string> {
+    return suggestProductionNumber('production_batch');
+  }
+
   list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>> {
     return withTransaction((db) => listTasks(db, filter));
   }
@@ -74,20 +82,23 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
   create(
     actorId: string,
     workOrderId: string | null,
+    taskNo: string,
     prepare: (order?: TaskWorkOrder) => Promise<TaskDraft>,
   ): Promise<TaskStoredDetail> {
     return withTransaction(async (db) => {
       const orders = await lockTaskWorkOrders(db, [workOrderId]);
       const draft = await prepare(workOrderId === null ? undefined : orders.get(workOrderId));
-      const taskNo = await allocateBusinessNumber(db, 'production_batch');
-      await db.execute<ResultSetHeader>(
-        `INSERT INTO production_task (
+      await registerProductionNumber(db, 'production_batch', taskNo);
+      await db
+        .execute<ResultSetHeader>(
+          `INSERT INTO production_task (
            task_no, work_order_id, task_type, owner_id, planned_quantity, route_id,
            plan_start_date, plan_end_date, remark, product_id, product_code, product_name, unit, created_by
          ) VALUES (?, CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED),
            ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, ?, CAST(? AS UNSIGNED))`,
-        [taskNo, draft.workOrderId, ...planValues(draft), ...productValues(draft), actorId],
-      );
+          [taskNo, draft.workOrderId, ...planValues(draft), ...productValues(draft), actorId],
+        )
+        .catch(handleNumberConflict);
       const [[{ id }]] = await db.execute<(RowDataPacket & { id: string })[]>(
         'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
       );

@@ -21,6 +21,7 @@ import type {
   ListTaskMaterialVariantOptionsParams,
   ProcessRouteOptionDto,
   ProductionHistoryPageDto,
+  ProductionNumberSuggestionDto,
   ProductionTaskDetailDto,
   ProductionTaskPageDto,
   ProductionTaskWorkOrderOptionPageDto,
@@ -173,6 +174,17 @@ export const createProductionTask = (
       headers: { 'Content-Type': 'application/json' },
       data: createProductionTaskDto,
     },
+    options,
+  );
+};
+/**
+ * @summary 获取建议任务号，不占号
+ */
+export const suggestProductionTaskNumber = (
+  options?: SecondParameter<typeof apiRequest<ProductionNumberSuggestionDto>>,
+) => {
+  return apiRequest<ProductionNumberSuggestionDto>(
+    { url: `/api/production/tasks/number-suggestion`, method: 'GET' },
     options,
   );
 };
@@ -423,6 +435,9 @@ export type ListProductionTasksResult = NonNullable<
 >;
 export type CreateProductionTaskResult = NonNullable<
   Awaited<ReturnType<typeof createProductionTask>>
+>;
+export type SuggestProductionTaskNumberResult = NonNullable<
+  Awaited<ReturnType<typeof suggestProductionTaskNumber>>
 >;
 export type ListProductionTaskOwnerOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskOwnerOptions>>

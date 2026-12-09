@@ -44,7 +44,7 @@ export interface WorkOrderDraftInput extends WorkOrderPlan {
 
 export interface WorkOrderDraft extends WorkOrderPlan, WorkOrderProductSnapshot {}
 
-export type CreateWorkOrderInput = Partial<WorkOrderPlan> &
+export type CreateWorkOrderInput = { workOrderNo: string } & Partial<WorkOrderPlan> &
   Pick<WorkOrderDraftInput, 'productId' | 'plannedQuantity' | 'planStartDate' | 'planEndDate'>;
 
 export type UpdateWorkOrderInput = Partial<WorkOrderDraftInput> & { version: number };
