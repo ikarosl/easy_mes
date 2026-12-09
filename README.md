@@ -24,7 +24,7 @@ API 和管理端的端口可在 `.env` 中通过 `APP_PORT` 和 `WEB_PORT` 调�
 
 ## 怎样启动本机开发容器？
 
-安装 Docker 并启动 Docker 引擎。将 [.env.example](.env.example) 复制为根目录的 `.env`，填好 MySQL、MinIO 和初始管理员凭据以及 `JWT_SECRET`。使用已有 `.env` 时，先确认 `DB_HOST=127.0.0.1`，`DB_PORT` 是本机 MySQL 容器映射的端口。将 `S3_ENDPOINT` 留空，或设为 `http://127.0.0.1:<MINIO_API_PORT>`，让建桶命令也连接本机。进程环境变量会覆盖文件中的同名设置。将本机使用的 MinIO AIStor 许可放在 `infra/compose/secrets/minio.license`。
+安装 Docker 并启动 Docker 引擎。将 [.env.example](.env.example) 复制为根目录的 `.env`，填好 MySQL、MinIO 和初始管理员凭据以及 `JWT_SECRET`。使用已有 `.env` 时，先确认 `DB_HOST=127.0.0.1`，`DB_PORT` 是本机 MySQL 容器映射的端口。将 `S3_ENDPOINT` 留空，或设为 `http://127.0.0.1:<MINIO_API_PORT>`，让建桶命令也连接本机。进程环境变量会覆盖文件中的同名设置。将本机使用的 [MinIO AIStor 许可](infra/compose/secrets/README.md)放在 `infra/compose/secrets/minio.license`。
 
 在仓库根目录运行 `corepack pnpm infra:init`。它启动 MySQL 和 MinIO、创建存储桶，再执行数据库迁移并初始化管理员。只启动基础设施和准备存储桶可用 `corepack pnpm infra:up`。重复初始化会保留已有数据和管理员密码。
 
@@ -43,19 +43,20 @@ corepack pnpm build
 
 ## 镜像与 Coolify
 
-从仓库根目录构建应用镜像。
+启动 Docker，在 Git 仓库根目录分别构建 API 和管理端的本地镜像。
 
 ```powershell
-docker build -f infra/docker/api.Dockerfile -t easy-mes-api .
-docker build -f infra/docker/web.Dockerfile -t easy-mes-web .
+corepack pnpm image:build:api
+corepack pnpm image:build:web
 ```
 
-[API](infra/compose/coolify/api.yml)、[Web](infra/compose/coolify/web.yml)、[MySQL](infra/compose/coolify/mysql.yml) 和 [MinIO](infra/compose/coolify/minio.yml) 各自使用独立的 Coolify Compose 配置。部署需准备相应镜像、共享变量、`mes-app` 网络及模板中引用的挂载。
+设置镜像名、核对版本和推送到 Docker Hub 见[镜像交付](infra/runbooks/api-image-release.md)。服务器上的 MySQL、MinIO、API 和 Web 按[单机 Coolify 部署](infra/runbooks/coolify-single-server.md)配置。首次部署时，在启动 API 前完成[数据库和附件桶初始化](infra/runbooks/database-initialization.md)。
 
 ## 文档索引
 
 | 要找的问题 | 文档 |
 | --- | --- |
+| 怎样构建镜像、部署服务、续期证书和恢复数据？ | [镜像构建与部署运维](infra/README.md) |
 | 管理端如何保存登录、刷新令牌和退出？ | [登录客户端](packages/auth-client/README.md) |
 | 怎样初始化管理员、登录、管理用户和角色？ | [身份与权限](apps/api/src/modules/identity/README.md) |
 | 怎样登记来料检查、修订报告或重印历史版？ | [来料质检](apps/api/src/modules/quality/README.md) |
