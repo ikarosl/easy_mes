@@ -5657,6 +5657,76 @@ export interface TrackingVisitParamDto {
   id: string;
 }
 
+export interface CorrectAuxiliaryReportDto {
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  personnelId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  operatorId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  processStepId: string;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  latestCorrectionId: string | null;
+}
+
+export interface AuxiliaryCorrectionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  personnelId: string;
+  personnelCode: string;
+  personnelName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  reason: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  previousOperator: string;
+  operator: string;
+  previousStep: string;
+  step: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  previousQuantity: number;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+export interface AuxiliaryCorrectionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: AuxiliaryCorrectionDto[];
+}
+
 export type ReportType = (typeof ReportType)[keyof typeof ReportType];
 
 export const ReportType = {
@@ -5773,6 +5843,12 @@ export interface AuxiliaryReportDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   completedBy: string;
   reportType: AuxiliaryReportDtoReportType;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  latestCorrectionId: string | null;
+  canCorrect: boolean;
   /**
    * @minimum 1
    * @maximum 99999999
@@ -7728,6 +7804,19 @@ export type ListProductionTrackingTaskOptionsParams = {
 export type GetProductionTrackingWorkbenchParams = {
   /** 默认返回任务汇总。设为 false 时返回任务资料和工序进度。 */
   includeSummary?: boolean;
+};
+
+export type ListAuxiliaryCorrectionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };
 
 export type ListProductionTrackingReportsParams = {

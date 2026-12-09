@@ -53,6 +53,7 @@ import {
 } from '../../../../presentation/http/work-order.dto.js';
 import type {
   AuxiliaryReportInput,
+  CorrectAuxiliaryReportInput,
   AssignTrackingOperatorInput,
   CorrectTrackingOperatorInput,
   TrackingCardBulkCreationInput,
@@ -72,6 +73,7 @@ import {
   type TrackingOperatorCorrection,
   type TrackingPersonnelSnapshot,
   type AuxiliaryReport,
+  type AuxiliaryCorrection,
   type TrackingReport,
   type TrackingScanResult,
   type TrackingStep,
@@ -252,6 +254,19 @@ export class AuxiliaryReportInputDto
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   processStepId!: string;
 }
+export class CorrectAuxiliaryReportDto
+  extends IntersectionType(
+    OmitType(AuxiliaryReportInputDto, ['taskId']),
+    PickType(WorkOrderReasonDto, ['reason']),
+  )
+  implements CorrectAuxiliaryReportInput
+{
+  @ApiProperty(nullableId)
+  @ValidateIf((_object, value) => value !== null)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  latestCorrectionId!: string | null;
+}
+
 export class CreateProductionTrackingCardsDto
   extends TrackingCreationDto
   implements TrackingCardBulkCreationInput
@@ -630,6 +645,12 @@ export class AuxiliaryReportDto
   @ApiProperty({ enum: ['auxiliary'] })
   reportType!: 'auxiliary';
 
+  @ApiProperty(nullableId)
+  latestCorrectionId!: string | null;
+
+  @ApiProperty()
+  canCorrect!: boolean;
+
   @ApiProperty(quantityInput)
   reportedQuantity!: number;
 
@@ -667,6 +688,42 @@ export class TrackingReportPageDto extends PageDto {
     },
   })
   items!: (TrackingReportDto | AuxiliaryReportDto)[];
+}
+
+export class AuxiliaryCorrectionDto
+  extends PickType(TrackingOperatorCorrectionDto, [
+    'id',
+    'createdAt',
+    'createdBy',
+    'personnelId',
+    'personnelCode',
+    'personnelName',
+    'reason',
+  ])
+  implements AuxiliaryCorrection
+{
+  @ApiProperty()
+  previousOperator!: string;
+
+  @ApiProperty()
+  operator!: string;
+
+  @ApiProperty()
+  previousStep!: string;
+
+  @ApiProperty()
+  step!: string;
+
+  @ApiProperty(quantityInput)
+  previousQuantity!: number;
+
+  @ApiProperty(quantityInput)
+  quantity!: number;
+}
+
+export class AuxiliaryCorrectionPageDto extends PageDto {
+  @ApiProperty({ type: [AuxiliaryCorrectionDto] })
+  items!: AuxiliaryCorrectionDto[];
 }
 
 export class TrackingOperatorCorrectionPageDto extends PageDto {

@@ -16,6 +16,7 @@ import { releaseNormalMarksForVoid } from '../../events/infrastructure/mysql-tra
 import {
   TrackingRepository,
   type AuxiliaryReportInput,
+  type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingOperatorInput,
   type TrackingCardBulkCreationInput,
@@ -32,6 +33,7 @@ import {
 } from '../application/tracking.repository.js';
 import {
   requireExecutingTrackingTask,
+  auxiliaryCorrectionAction,
   trackingCardAuditActions,
   trackingCardNotFound,
   trackingCardVersionConflict,
@@ -57,6 +59,8 @@ import {
 import { allocateTrackingCardNumbers } from './mysql-tracking-number.js';
 import {
   listTrackingCards,
+  auxiliaryCorrectionWindowSql,
+  latestAuxiliaryCorrectionSql,
   listTrackingReports,
   listTrackingTaskOptions,
   readTrackingCard,
@@ -70,6 +74,10 @@ import {
   correctTrackingOperator,
 } from './mysql-tracking-visit.js';
 import { readTrackingCardVoidReasons } from './queries/mysql-tracking-card-void-query.js';
+import {
+  auxiliaryReportNotFound,
+  listAuxiliaryCorrections,
+} from './queries/mysql-auxiliary-corrections-query.js';
 import { listTrackingOperatorCorrections } from './queries/mysql-tracking-operator-corrections-query.js';
 import { decodeTrackingCard, decodeTrackingCards, decodeTrackingScan } from './tracking-result.js';
 
@@ -82,9 +90,15 @@ interface VisitIdRow extends RowDataPacket {
   id: string;
 }
 
+function decodeAuxiliaryId(id: unknown) {
+  if (!isDatabaseId(id)) throw new Error('辅助报工记录编号无效');
+  return id;
+}
+
 const auxiliaryAction = 'production.auxiliary.report';
 type TrackingAction =
   | typeof auxiliaryAction
+  | typeof auxiliaryCorrectionAction
   | (typeof trackingCardAuditActions)[keyof typeof trackingCardAuditActions]
   | (typeof trackingVisitAuditActions)[keyof typeof trackingVisitAuditActions];
 
@@ -122,10 +136,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
       auxiliaryAction,
       { ...input },
       context,
-      (id) => {
-        if (!isDatabaseId(id)) throw new Error('辅助报工记录编号无效');
-        return id;
-      },
+      decodeAuxiliaryId,
       async (db) => {
         const task = await lockTrackingTask(db, input.taskId);
         if (task.status !== 'pending' && task.status !== 'doing')
@@ -164,6 +175,114 @@ export class MysqlTrackingRepository extends TrackingRepository {
           after: { ...input },
         });
         return row.id;
+      },
+    );
+  }
+
+  listAuxiliaryCorrections(id: string, pagination: TrackingPagination) {
+    return withTransaction((db) => listAuxiliaryCorrections(db, id, pagination));
+  }
+
+  correctAuxiliaryReport(
+    id: string,
+    input: CorrectAuxiliaryReportInput,
+    context: TrackingCommandContext,
+  ) {
+    return this.executeOnce(
+      auxiliaryCorrectionAction,
+      { id, ...input },
+      context,
+      decodeAuxiliaryId,
+      async (db) => {
+        const [[current]] = await db.execute<
+          (RowDataPacket & {
+            processStepId: string;
+            stepCode: string;
+            stepName: string;
+            operatorId: string;
+            operatorCode: string;
+            operatorName: string;
+            quantity: number;
+          })[]
+        >(
+          `SELECT process_step_id AS processStepId, step_code AS stepCode, step_name AS stepName,
+                operator_id AS operatorId, operator_code AS operatorCode, operator_name AS operatorName,
+                reported_quantity AS quantity
+         FROM production_work_report
+         WHERE id = CAST(? AS UNSIGNED) AND report_type = 'auxiliary' FOR UPDATE`,
+          [id],
+        );
+        if (!current) throw auxiliaryReportNotFound();
+
+        // 拿到明细行锁后再读最近的日志，确保包含刚提交的更正。
+        const [[version]] = await db.execute<RowDataPacket[]>(
+          `SELECT (${latestAuxiliaryCorrectionSql}) AS latestId FROM production_work_report r WHERE r.id = CAST(? AS UNSIGNED)`,
+          [id],
+        );
+        if (version.latestId !== input.latestCorrectionId) {
+          throw new BusinessRuleError(
+            'conflict',
+            'CONCURRENT_MODIFICATION',
+            '辅助报工已更正，请刷新后核对',
+          );
+        }
+        if (
+          current.operatorId === input.operatorId &&
+          current.processStepId === input.processStepId &&
+          current.quantity === input.quantity
+        ) {
+          throw new BusinessRuleError(
+            'invalid-input',
+            'VALIDATION_ERROR',
+            '请修改操作员、辅助工序或报工数量',
+          );
+        }
+
+        const leader = await this.requireLeader(db, input.personnelId);
+        const step =
+          current.processStepId === input.processStepId
+            ? current
+            : await this.steps.requireAuxiliaryStep(input.processStepId);
+        const operator =
+          current.operatorId === input.operatorId
+            ? { code: current.operatorCode, name: current.operatorName }
+            : await this.personnel.requireActive(input.operatorId, db);
+        const [updated] = await db.execute<ResultSetHeader>(
+          `UPDATE production_work_report r
+         SET process_step_id = ?, step_code = ?, step_name = ?, operator_id = ?,
+             operator_code = ?, operator_name = ?, reported_quantity = ?
+         WHERE r.id = CAST(? AS UNSIGNED) AND r.report_type = 'auxiliary' AND ${auxiliaryCorrectionWindowSql}`,
+          [
+            input.processStepId,
+            step.stepCode,
+            step.stepName,
+            input.operatorId,
+            operator.code,
+            operator.name,
+            input.quantity,
+            id,
+          ],
+        );
+        if (updated.affectedRows !== 1)
+          throw trackingStateConflict('该辅助报工已满 48 小时，只能查看记录');
+        await writeTransactionalAudit(db, {
+          actorId: context.actorId,
+          targetId: id,
+          action: auxiliaryCorrectionAction,
+          before: { ...current },
+          after: {
+            processStepId: input.processStepId,
+            stepCode: step.stepCode,
+            stepName: step.stepName,
+            operatorId: input.operatorId,
+            operatorCode: operator.code,
+            operatorName: operator.name,
+            quantity: input.quantity,
+            ...leader,
+            reason: input.reason,
+          },
+        });
+        return id;
       },
     );
   }

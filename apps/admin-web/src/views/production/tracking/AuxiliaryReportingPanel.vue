@@ -27,24 +27,12 @@
           />
         </el-form-item>
         <el-form-item label="辅助工序">
-          <el-select
+          <AuxiliaryStepSelect
             v-model="stepId"
-            filterable
-            clearable
-            placeholder="请选择辅助工序"
+            :scope="scope"
             :disabled="readonly"
-            :loading="loadingSteps"
-            :no-data-text="stepsFailed ? '加载失败，请重新打开' : '暂无启用的辅助工序'"
-            @visible-change="loadSteps"
             @change="resetEntry"
-          >
-            <el-option
-              v-for="step in steps"
-              :key="step.id"
-              :value="step.id"
-              :label="step.stepCode + ' / ' + step.stepName"
-            />
-          </el-select>
+          />
         </el-form-item>
         <el-form-item label="操作员">
           <TrackingCandidatePicker
@@ -121,12 +109,8 @@
 <script setup lang="ts">
 import { workbenchPermissions } from '@mes/contracts/production';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { AuxiliaryStepOptionDto } from '../../../api/generated/api.schemas';
-import {
-  createAuxiliaryReport,
-  listAuxiliarySteps,
-} from '../../../api/generated/production-tracking';
-import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { createAuxiliaryReport } from '../../../api/generated/production-tracking';
+import AuxiliaryStepSelect from './AuxiliaryStepSelect.vue';
 import { useAuthStore } from '../../../stores/auth';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { parseProductionQuantity, invalidProductionQuantityMessage } from '../production-quantity';
@@ -165,10 +149,6 @@ const { recentOperators, rememberOperator } = useWorkbenchRecentOperators(
   () => auth.user?.id,
   () => active.value && scope.isCurrent() && canOperate.value && Boolean(leaderId.value),
 );
-const steps = shallowRef<AuxiliaryStepOptionDto[]>([]);
-const loadingSteps = ref(false);
-const stepsFailed = ref(false);
-const reads = useLatestReadRequest(() => (loadingSteps.value = false));
 const submission = useTrackingSubmission<{ id: string }>(scope, (data) =>
   trackingIdPattern.test(data.id),
 );
@@ -193,23 +173,6 @@ useTrackingCloseGuard('production-workbench', () =>
 );
 watch(quantity, () => (quantityError.value = ''));
 
-async function loadSteps(open: boolean) {
-  if (!open) return;
-  const read = reads.begin(scope.isCurrent);
-  loadingSteps.value = true;
-  stepsFailed.value = false;
-  try {
-    const { data } = await listAuxiliarySteps({ signal: read.signal, skipErrorHandling: true });
-    if (read.isCurrent()) steps.value = data;
-  } catch (error) {
-    if (!read.isCurrent()) return;
-    stepsFailed.value = true;
-    steps.value = [];
-    scope.showReadError(error);
-  } finally {
-    if (read.isCurrent()) loadingSteps.value = false;
-  }
-}
 function selectOperator(candidate?: { person?: WorkbenchRecentOperator }) {
   selectedOperator.value = candidate?.person;
 }

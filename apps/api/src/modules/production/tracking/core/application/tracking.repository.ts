@@ -4,6 +4,7 @@ import type {
   TrackingCard,
   TrackingCardDetail,
   TrackingOperatorCorrection,
+  AuxiliaryCorrection,
   ProductionReport,
   TrackingScanResult,
   TrackingTask,
@@ -40,6 +41,11 @@ export interface AuxiliaryReportInput {
   personnelId: string;
   operatorId: string;
   quantity: number;
+}
+
+export interface CorrectAuxiliaryReportInput extends Omit<AuxiliaryReportInput, 'taskId'> {
+  latestCorrectionId: string | null;
+  reason: string;
 }
 
 export interface TrackingReportFilter extends TrackingPagination {
@@ -110,6 +116,15 @@ export abstract class TrackingRepository {
     input: AuxiliaryReportInput,
     context: TrackingCommandContext,
   ): Promise<string>;
+  abstract correctAuxiliaryReport(
+    id: string,
+    input: CorrectAuxiliaryReportInput,
+    context: TrackingCommandContext,
+  ): Promise<string>;
+  abstract listAuxiliaryCorrections(
+    id: string,
+    pagination: TrackingPagination,
+  ): Promise<TrackingPage<AuxiliaryCorrection>>;
   abstract listOperatorCorrections(
     visitId: string,
     pagination: TrackingPagination,

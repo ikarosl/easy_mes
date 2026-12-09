@@ -136,7 +136,24 @@ export function getTrackingCardVoidBlockedReason(state: TrackingCardVoidState): 
   return '这张追踪卡的状态与到站记录不符，请刷新后核对';
 }
 
+export const auxiliaryCorrectionAction = 'production.auxiliary.correct';
+
+export interface AuxiliaryCorrection extends TrackingPersonnelSnapshot {
+  id: string;
+  createdAt: string;
+  createdBy: string;
+  previousOperator: string;
+  operator: string;
+  previousStep: string;
+  step: string;
+  previousQuantity: number;
+  quantity: number;
+  reason: string;
+}
+
 export interface AuxiliaryReport {
+  latestCorrectionId: string | null;
+  canCorrect: boolean;
   reportType: 'auxiliary';
   id: string;
   taskId: string;

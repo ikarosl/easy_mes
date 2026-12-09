@@ -22,6 +22,7 @@ export type TrackingCardItem = Awaited<
 export type ProductionReport = Awaited<
   ReturnType<typeof listProductionTrackingReports>
 >['data']['items'][number];
+export type AuxiliaryReport = Extract<ProductionReport, { reportType: 'auxiliary' }>;
 export type TrackingReport = Extract<ProductionReport, { reportType: 'tracking' }>;
 export type TrackingWorkbench = Awaited<ReturnType<typeof getProductionTrackingWorkbench>>['data'];
 export type TrackingStep = TrackingWorkbench['steps'][number];
@@ -93,6 +94,33 @@ export function useTrackingCloseGuard(
     unregister();
     window.removeEventListener('beforeunload', warnBeforeUnload);
   });
+}
+
+export function useAuxiliaryCorrectionWindow(rows: () => readonly ProductionReport[]) {
+  const now = ref(Date.now());
+  function deadline(report: ProductionReport) {
+    return report.reportType === 'auxiliary' && report.canCorrect
+      ? Date.parse(report.completedAt) + 48 * 60 * 60 * 1000
+      : 0;
+  }
+
+  watch(
+    rows,
+    (items, _previous, cleanup) => {
+      const deadlines = items.map(deadline);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      function schedule() {
+        now.value = Date.now();
+        const next = Math.min(...deadlines.filter((time) => time > now.value));
+        if (Number.isFinite(next)) timer = setTimeout(schedule, next - now.value);
+      }
+      schedule();
+      cleanup(() => clearTimeout(timer));
+    },
+    { immediate: true },
+  );
+
+  return (report: ProductionReport) => deadline(report) > now.value;
 }
 
 export const lastTrackingChange = shallowRef<{ taskId: string; cardId?: string }>();

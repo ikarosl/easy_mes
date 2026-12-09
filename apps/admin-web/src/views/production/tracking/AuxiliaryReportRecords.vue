@@ -74,7 +74,29 @@
           trackingTime(row.completedAt)
         }}</template></el-table-column
       >
+      <el-table-column
+        v-if="recent"
+        label="操作"
+        fixed="right"
+        width="132"
+      >
+        <template #default="{ row }">
+          <el-button
+            type="primary"
+            link
+            @click="correction = row"
+            >{{ canOperate && canCorrectAuxiliary(row) ? '更正报工' : '查看更正记录' }}</el-button
+          >
+        </template>
+      </el-table-column>
     </el-table>
+    <AuxiliaryCorrectionDialog
+      v-if="correction"
+      :report="correction"
+      :scope="scope"
+      :visible="visible"
+      @close="correction = undefined"
+    />
     <el-pagination
       v-if="!recent && total && total > pageSize"
       :current-page="page"
@@ -89,14 +111,19 @@
 </template>
 <script setup lang="ts">
 import { Refresh, ArrowRight } from '@element-plus/icons-vue';
-import { trackingPermissions } from '@mes/contracts/production';
-import { watch } from 'vue';
+import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
+import { computed, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { listProductionTrackingReports } from '../../../api/generated/production-tracking';
 import { useAuthStore } from '../../../stores/auth';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { trackingQuantity, trackingPersonnelLabel, trackingTime } from './tracking-presentation';
-import { lastTrackingChange } from './tracking-requests';
+import AuxiliaryCorrectionDialog from './AuxiliaryCorrectionDialog.vue';
+import {
+  lastTrackingChange,
+  useAuxiliaryCorrectionWindow,
+  type AuxiliaryReport,
+} from './tracking-requests';
 import { useTrackingRecords } from './use-tracking-records';
 const props = defineProps<{
   scope: WorkOrderPageScope;
@@ -107,6 +134,8 @@ const props = defineProps<{
 }>();
 const router = useRouter();
 const auth = useAuthStore();
+const correction = shallowRef<AuxiliaryReport>();
+const canOperate = computed(() => auth.hasPermission(workbenchPermissions.operate));
 const { loading, failed, rows, total, page, pageSize, changePage, refresh } = useTrackingRecords({
   scope: props.scope,
   visible: () => props.visible,
@@ -123,6 +152,7 @@ const { loading, failed, rows, total, page, pageSize, changePage, refresh } = us
       { signal, skipErrorHandling: true },
     ),
 });
+const canCorrectAuxiliary = useAuxiliaryCorrectionWindow(() => rows.value);
 watch(lastTrackingChange, (change) => {
   if (change && change.taskId === props.taskId && !change.cardId) void refresh();
 });

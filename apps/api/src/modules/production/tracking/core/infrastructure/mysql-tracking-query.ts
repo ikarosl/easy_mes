@@ -12,6 +12,7 @@ import type {
 import {
   trackingCardNotFound,
   trackingOperatorCorrectionHours,
+  auxiliaryCorrectionAction,
   trackingTaskNotFound,
   type TrackingCard,
   type TrackingCardDetail,
@@ -115,6 +116,8 @@ interface TrackingVisitRow extends RowDataPacket {
 }
 
 interface AuxiliaryReportRow extends RowDataPacket {
+  latest_correction_id: string | null;
+  can_correct: number;
   report_type: 'auxiliary';
   id: string;
   process_step_id: string;
@@ -271,12 +274,18 @@ export async function listTrackingTaskOptions(
   return { ...page, items: page.items.map(mapTask) };
 }
 
+export const auxiliaryCorrectionWindowSql = `r.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingOperatorCorrectionHours} HOUR)`;
+export const latestAuxiliaryCorrectionSql = `SELECT MAX(l.id) FROM operation_log l
+  WHERE l.target_id = r.id AND l.action = '${auxiliaryCorrectionAction}'`;
+
 const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
   r.report_leader_id, r.report_leader_code, r.report_leader_name,
   r.completed_at, r.completed_by, r.reported_quantity,
   t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.version AS card_version,
   v.task_step_id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
+  (${auxiliaryCorrectionWindowSql}) AS can_correct,
+  IF(r.report_type = 'auxiliary', (${latestAuxiliaryCorrectionSql}), NULL) AS latest_correction_id,
   v.arrived_at, v.arrived_by, v.completion_kind, (${trackingOperatorCorrectionSql}) AS can_correct_operator`;
 const reportFrom = `production_work_report r
   JOIN production_task t ON t.id = r.task_id
@@ -326,6 +335,8 @@ export async function listTrackingReports(
 function mapAuxiliaryReport(row: AuxiliaryReportRow): AuxiliaryReport {
   return {
     reportType: 'auxiliary',
+    latestCorrectionId: row.latest_correction_id,
+    canCorrect: Number(row.can_correct) === 1,
     id: row.id,
     taskId: row.task_id,
     taskNo: row.task_no,

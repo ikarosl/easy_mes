@@ -7,15 +7,18 @@
 import type {
   AdjustTrackingQuantityDto,
   AssignProductionTrackingOperatorDto,
+  AuxiliaryCorrectionPageDto,
   AuxiliaryReportInputDto,
   AuxiliaryStepOptionDto,
   CompleteProductionTrackingVisitDto,
+  CorrectAuxiliaryReportDto,
   CorrectProductionTrackingOperatorDto,
   CorrectTrackingScrapDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   CreateTrackingAbnormalityDto,
   GetProductionTrackingWorkbenchParams,
+  ListAuxiliaryCorrectionsParams,
   ListProductionTrackingAbnormalitiesParams,
   ListProductionTrackingAbnormalityLabelsParams,
   ListProductionTrackingCardsParams,
@@ -131,6 +134,41 @@ export const createAuxiliaryReport = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: auxiliaryReportInputDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 更正辅助报工
+ */
+export const correctAuxiliaryReport = (
+  id: string,
+  correctAuxiliaryReportDto: CorrectAuxiliaryReportDto,
+  options?: SecondParameter<typeof apiRequest<TrackingVisitParamDto>>,
+) => {
+  return apiRequest<TrackingVisitParamDto>(
+    {
+      url: `/api/production/auxiliary-reports/${encodeURIComponent(String(id))}/actions/correct`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: correctAuxiliaryReportDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询辅助报工更正记录
+ */
+export const listAuxiliaryCorrections = (
+  id: string,
+  params?: ListAuxiliaryCorrectionsParams,
+  options?: SecondParameter<typeof apiRequest<AuxiliaryCorrectionPageDto>>,
+) => {
+  return apiRequest<AuxiliaryCorrectionPageDto>(
+    {
+      url: `/api/production/auxiliary-reports/${encodeURIComponent(String(id))}/corrections`,
+      method: 'GET',
+      params,
     },
     options,
   );
@@ -514,6 +552,12 @@ export type GetProductionTrackingWorkbenchResult = NonNullable<
 export type ListAuxiliaryStepsResult = NonNullable<Awaited<ReturnType<typeof listAuxiliarySteps>>>;
 export type CreateAuxiliaryReportResult = NonNullable<
   Awaited<ReturnType<typeof createAuxiliaryReport>>
+>;
+export type CorrectAuxiliaryReportResult = NonNullable<
+  Awaited<ReturnType<typeof correctAuxiliaryReport>>
+>;
+export type ListAuxiliaryCorrectionsResult = NonNullable<
+  Awaited<ReturnType<typeof listAuxiliaryCorrections>>
 >;
 export type ListProductionTrackingReportsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTrackingReports>>

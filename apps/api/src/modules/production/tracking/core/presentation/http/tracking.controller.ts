@@ -41,6 +41,8 @@ import { WorkOrderPageQueryDto } from '../../../../presentation/http/work-order.
 import { TrackingService } from '../../application/tracking.service.js';
 import {
   AuxiliaryReportInputDto,
+  AuxiliaryCorrectionPageDto,
+  CorrectAuxiliaryReportDto,
   AuxiliaryStepOptionDto,
   AssignProductionTrackingOperatorDto,
   CompleteProductionTrackingVisitDto,
@@ -120,7 +122,7 @@ export class TrackingController {
   }
 
   @Get('tracking-workbench/auxiliary-steps')
-  @RequirePermission(workbenchPermissions.view)
+  @RequirePermission([workbenchPermissions.view, workbenchPermissions.operate])
   @ApiOperation({ operationId: 'listAuxiliarySteps', summary: '查询全部启用的辅助工序' })
   @ApiOkResponse({ type: [AuxiliaryStepOptionDto] })
   listAuxiliarySteps(): Promise<AuxiliaryStepOptionDto[]> {
@@ -138,6 +140,33 @@ export class TrackingController {
     @Req() request: ApiRequest,
   ) {
     return this.tracking.reportAuxiliary(input, commandContext(actorId, request));
+  }
+
+  @Post('auxiliary-reports/:id/actions/correct')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({ operationId: 'correctAuxiliaryReport', summary: '更正辅助报工' })
+  @ApiOkResponse({ type: TrackingVisitParamDto })
+  @ApiTrackingWrite()
+  correctAuxiliaryReport(
+    @Param() { id }: TrackingVisitParamDto,
+    @Body() input: CorrectAuxiliaryReportDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ) {
+    return this.tracking.correctAuxiliaryReport(id, input, commandContext(actorId, request));
+  }
+
+  @Get('auxiliary-reports/:id/corrections')
+  @RequirePermission(trackingViewPermissions)
+  @ApiOperation({ operationId: 'listAuxiliaryCorrections', summary: '查询辅助报工更正记录' })
+  @ApiOkResponse({ type: AuxiliaryCorrectionPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  listAuxiliaryCorrections(
+    @Param() { id }: TrackingVisitParamDto,
+    @Query() query: WorkOrderPageQueryDto,
+  ): Promise<AuxiliaryCorrectionPageDto> {
+    return this.tracking.listAuxiliaryCorrections(id, pagination(query));
   }
 
   @Get('tracking-reports')

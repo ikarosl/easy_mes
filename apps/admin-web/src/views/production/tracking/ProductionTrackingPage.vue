@@ -436,7 +436,6 @@
           }}</template></el-table-column
         >
         <el-table-column
-          v-if="!auxiliaryOnly"
           label="操作"
           width="132"
           fixed="right"
@@ -448,6 +447,13 @@
               v-if="row.reportType === 'tracking'"
               @click="openOperatorCorrection(row)"
               >{{ canOperate && row.canCorrectOperator ? '更正操作员' : '查看更正记录' }}</el-button
+            >
+            <el-button
+              v-else
+              type="primary"
+              link
+              @click="auxiliaryReport = row"
+              >{{ canOperate && canCorrectAuxiliary(row) ? '更正报工' : '查看更正记录' }}</el-button
             >
           </template>
         </el-table-column>
@@ -476,6 +482,13 @@
       route-name="production-tracking"
       @close="closeDetail"
       @settings="printerSettings = true"
+    />
+    <AuxiliaryCorrectionDialog
+      v-if="auxiliaryReport"
+      :report="auxiliaryReport"
+      :scope="scope"
+      :visible="active"
+      @close="auxiliaryReport = undefined"
     />
     <TrackingOperatorCorrectionDialog
       v-if="operatorReport"
@@ -530,6 +543,7 @@ import TrackingAbnormalityTags from './TrackingAbnormalityTags.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
 import TrackingLabelDialog from './TrackingLabelDialog.vue';
+import AuxiliaryCorrectionDialog from './AuxiliaryCorrectionDialog.vue';
 import TrackingOperatorCorrectionDialog from './TrackingOperatorCorrectionDialog.vue';
 import {
   abnormalityResolutionLabels,
@@ -547,6 +561,8 @@ import {
   trackingIdPattern,
   useTrackingPageScope,
   type TrackingCardItem,
+  useAuxiliaryCorrectionWindow,
+  type AuxiliaryReport,
   type TrackingReport,
   type ProductionReport,
 } from './tracking-requests';
@@ -584,9 +600,16 @@ const selectedCards = shallowRef<TrackingCardItem[]>([]);
 const labelCards = shallowRef<Pick<TrackingCardItem, 'id' | 'cardNo'>[]>();
 const printerSettings = ref(false);
 const detail = shallowRef<{ id: string; action?: TrackingCardAction }>();
+const auxiliaryReport = shallowRef<AuxiliaryReport>();
 const operatorReport = shallowRef<TrackingReport>();
 const dialogOpen = computed(() =>
-  Boolean(detail.value || operatorReport.value || labelCards.value || printerSettings.value),
+  Boolean(
+    detail.value ||
+    auxiliaryReport.value ||
+    operatorReport.value ||
+    labelCards.value ||
+    printerSettings.value,
+  ),
 );
 
 type Query = Omit<
@@ -617,6 +640,7 @@ const reports = useTrackingRecords({
       { signal, skipErrorHandling: true },
     ),
 });
+const canCorrectAuxiliary = useAuxiliaryCorrectionWindow(() => reports.rows.value);
 const current = computed(() => (view.value === 'cards' ? cards : reports));
 const loading = computed(() => current.value.loading.value);
 const failed = computed(() => current.value.failed.value);

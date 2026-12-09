@@ -17,6 +17,7 @@ import {
 import {
   TrackingRepository,
   type AuxiliaryReportInput,
+  type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingOperatorInput,
   type TrackingCardBulkCreationInput,
@@ -68,6 +69,19 @@ export class TrackingService {
   ): Promise<{ id: string }> {
     assertTrackingQuantity(input.quantity);
     return { id: await this.repository.reportAuxiliary(input, context) };
+  }
+
+  async correctAuxiliaryReport(
+    id: string,
+    input: CorrectAuxiliaryReportInput,
+    context: TrackingCommandContext,
+  ): Promise<{ id: string }> {
+    assertTrackingQuantity(input.quantity);
+    return { id: await this.repository.correctAuxiliaryReport(id, input, context) };
+  }
+
+  listAuxiliaryCorrections(id: string, pagination: TrackingPagination) {
+    return this.repository.listAuxiliaryCorrections(id, pagination);
   }
 
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>> {
