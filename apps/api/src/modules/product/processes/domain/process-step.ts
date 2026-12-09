@@ -1,3 +1,4 @@
+import type { ProcessStepType } from '@mes/contracts/production';
 import { permissionMatches } from '@mes/utils';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import type { ProductStatus } from '../../domain/product.js';
@@ -24,6 +25,7 @@ export const processStepMaxLength = {
 };
 
 export interface ProcessStepFields {
+  stepType: ProcessStepType;
   stepCode: string;
   stepName: string;
   description: string | null;

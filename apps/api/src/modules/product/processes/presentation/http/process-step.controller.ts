@@ -80,7 +80,7 @@ export class ProcessStepController {
 
   @Get('options')
   @RequirePermission([processStepPermissions.view, processRoutePermissions.view])
-  @ApiOperation({ operationId: 'listProcessStepOptions', summary: '查询全部已启用的标准工序选项' })
+  @ApiOperation({ operationId: 'listProcessStepOptions', summary: '查询全部已启用的常规工序选项' })
   @ApiOkResponse({ type: [ProcessStepOptionDto] })
   listOptions(): Promise<ProcessStepOptionDto[]> {
     return this.steps.listOptions();

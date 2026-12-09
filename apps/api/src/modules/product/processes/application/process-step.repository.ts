@@ -12,6 +12,7 @@ import type {
 } from '../domain/process-step.js';
 
 export interface ProcessStepFilter extends CatalogPageFilter {
+  stepType?: ProcessStepFields['stepType'];
   keyword?: string;
   status?: ProductStatus;
 }

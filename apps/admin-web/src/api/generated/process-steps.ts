@@ -50,7 +50,7 @@ export const createProcessStep = (
   );
 };
 /**
- * @summary 查询全部已启用的标准工序选项
+ * @summary 查询全部已启用的常规工序选项
  */
 export const listProcessStepOptions = (
   options?: SecondParameter<typeof apiRequest<ProcessStepOptionDto[]>>,

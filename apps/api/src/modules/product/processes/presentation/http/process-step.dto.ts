@@ -1,3 +1,4 @@
+import { processStepTypes, type ProcessStepType } from '@mes/contracts/production';
 import {
   ApiProperty,
   ApiPropertyOptional,
@@ -7,7 +8,7 @@ import {
   PickType,
 } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsString, MaxLength, ValidateBy, ValidateIf } from 'class-validator';
+import { IsIn, IsNotEmpty, IsString, MaxLength, ValidateBy, ValidateIf } from 'class-validator';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import type { CatalogPage } from '../../../application/ports/product.repository.js';
 import { productMaxLength } from '../../../domain/product.js';
@@ -32,6 +33,11 @@ import {
 } from '../../domain/process-step.js';
 
 export class ProcessStepQueryDto extends CatalogStatusQueryDto {
+  @ApiPropertyOptional({ enum: processStepTypes, enumName: 'ProcessStepType' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(processStepTypes)
+  stepType?: ProcessStepType;
+
   @ApiPropertyOptional({ type: String, maxLength: productMaxLength.keyword })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
@@ -57,6 +63,10 @@ class ProcessStepFieldsDto
   @IsNotEmpty()
   @MaxLength(processStepMaxLength.name)
   stepName!: string;
+
+  @ApiProperty({ enum: processStepTypes, enumName: 'ProcessStepType' })
+  @IsIn(processStepTypes)
+  stepType!: ProcessStepType;
 
   @ApiProperty({ type: String, nullable: true, maxLength: processStepMaxLength.description })
   @Transform(trimString)
@@ -84,8 +94,10 @@ class ProcessStepFieldsDto
 }
 
 export class CreateProcessStepDto extends IntersectionType(
-  OmitType(ProcessStepFieldsDto, ['description', 'remark']),
-  PartialType(PickType(ProcessStepFieldsDto, ['description', 'remark'])),
+  OmitType(ProcessStepFieldsDto, ['description', 'remark', 'stepType']),
+  PartialType(PickType(ProcessStepFieldsDto, ['description', 'remark', 'stepType']), {
+    skipNullProperties: false,
+  }),
 ) {}
 
 export class UpdateProcessStepDto
@@ -134,7 +146,10 @@ export class ProcessStepOptionDto
 export class ProcessStepDto
   extends IntersectionType(
     ProcessStepOptionDto,
-    IntersectionType(PickType(ProcessStepFieldsDto, ['remark']), ProductStatusUpdateDto),
+    IntersectionType(
+      PickType(ProcessStepFieldsDto, ['remark', 'stepType']),
+      ProductStatusUpdateDto,
+    ),
   )
   implements ProcessStepWithSop
 {

@@ -1,5 +1,12 @@
 export * from './production-tracking.js';
 
+export const processStepTypes = ['regular', 'auxiliary'] as const;
+export type ProcessStepType = (typeof processStepTypes)[number];
+export const processStepTypeLabels = {
+  regular: '常规工序',
+  auxiliary: '辅助工序',
+} as const satisfies Record<ProcessStepType, string>;
+
 export const workOrderTypes = ['mass_production', 'research'] as const;
 export type WorkOrderType = (typeof workOrderTypes)[number];
 export const defaultWorkOrderType = 'mass_production' satisfies WorkOrderType;

@@ -18,6 +18,20 @@
             clearable
           />
         </el-form-item>
+        <el-form-item label="工序类型">
+          <el-select
+            v-model="query.stepType"
+            placeholder="全部"
+            clearable
+          >
+            <el-option
+              v-for="type in processStepTypes"
+              :key="type"
+              :label="processStepTypeLabels[type]"
+              :value="type"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="状态">
           <el-select
             v-model="query.status"
@@ -106,6 +120,14 @@
           label="工序名称"
           min-width="140"
         />
+        <el-table-column
+          label="工序类型"
+          width="110"
+        >
+          <template #default="{ row }: { row: ProcessStepDto }">{{
+            processStepTypeLabels[row.stepType]
+          }}</template>
+        </el-table-column>
         <el-table-column
           prop="description"
           label="工序说明"
@@ -231,6 +253,19 @@
         />
       </el-form-item>
       <el-form-item
+        label="工序类型"
+        required
+      >
+        <el-radio-group v-model="draft.fields.stepType">
+          <el-radio
+            v-for="type in processStepTypes"
+            :key="type"
+            :value="type"
+            >{{ processStepTypeLabels[type] }}</el-radio
+          >
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item
         label="状态"
         :error="fieldErrors.enabled"
       >
@@ -288,6 +323,11 @@
       >
         <el-descriptions-item label="工序编码">{{ detail.stepCode }}</el-descriptions-item>
         <el-descriptions-item label="工序名称">{{ detail.stepName }}</el-descriptions-item>
+        <el-descriptions-item
+          label="工序类型"
+          :span="2"
+          >{{ processStepTypeLabels[detail.stepType] }}</el-descriptions-item
+        >
         <el-descriptions-item label="状态">{{
           catalogStatusLabel(detail.status)
         }}</el-descriptions-item>
@@ -321,6 +361,11 @@
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
+import {
+  processStepTypes,
+  processStepTypeLabels,
+  type ProcessStepType,
+} from '@mes/contracts/production';
 import { computed, reactive, shallowRef } from 'vue';
 import type { ListProcessStepsParams, ProcessStepDto } from '../../api/generated/api.schemas';
 import {
@@ -344,6 +389,7 @@ import { useCatalogList, useCatalogPageScope } from './use-catalog-list';
 defineOptions({ name: 'ProcessesPage' });
 
 interface ProcessFields {
+  stepType: ProcessStepType;
   stepCode: string;
   stepName: string;
   description: string;
@@ -364,7 +410,10 @@ const actionColumnWidth = computed(
     (canUploadSop.value ? 74 : 0) +
     (canChangeStatus.value ? 54 : 0),
 );
-const query = reactive<{ keyword: string; status: '' | 0 | 1 }>({ keyword: '', status: '' });
+const query = reactive<{ keyword: string; status: '' | 0 | 1; stepType?: ProcessStepType }>({
+  keyword: '',
+  status: '',
+});
 const detail = shallowRef<ProcessStepDto>();
 const uploadStep = shallowRef<ProcessStepDto>();
 const {
@@ -383,6 +432,7 @@ const {
   '工序',
   () => ({
     keyword: query.keyword.trim() || undefined,
+    stepType: query.stepType || undefined,
     status: query.status === '' ? undefined : query.status,
   }),
   listProcessSteps,
@@ -406,11 +456,12 @@ const {
   toggleStatus,
 } = useCatalogActions<ProcessStepDto, ProcessFields>(scope, {
   label: '工序',
-  disableDescription: '停用后，配置路线时将无法新选此工序。可重新启用。',
+  disableDescription: '停用后将无法新选此工序。可重新启用。',
   recordLabel: (row) => `工序「${row.stepName}（${row.stepCode}）」`,
   makeFields(row) {
     return {
       stepCode: row?.stepCode ?? '',
+      stepType: row?.stepType ?? 'regular',
       stepName: row?.stepName ?? '',
       description: row?.description ?? '',
       enabled: row ? row.status === 1 : true,
@@ -439,6 +490,7 @@ const {
   save(fields, row, options) {
     const payload = {
       stepCode: fields.stepCode.trim(),
+      stepType: fields.stepType,
       stepName: fields.stepName.trim(),
       description: fields.description.trim() || null,
       status: fields.enabled ? (1 as const) : (0 as const),
@@ -461,6 +513,7 @@ function sopFiles(row: ProcessStepDto): TechnicalFile[] {
 
 function resetQuery(): void {
   query.keyword = '';
+  query.stepType = undefined;
   query.status = '';
   search();
 }

@@ -65,6 +65,8 @@ corepack pnpm db:migrate
 
 `0031_production_report_quantity` 删除[工序作业](../../apps/api/src/modules/production/docs/database.md#6-怎样按卡和工序查一次报工)的报工单位列，保留每笔报工量。升级前先核对工作台待确认的请求，暂停 API 和其他写入进程并备份数据库。需要恢复历史单位或退回旧版时，恢复升级前的备份。
 
+`0032_process_step_type` 为[标准工序](../../apps/api/src/modules/product/processes/README.md)增加工序类型，已有工序默认是常规工序。退回时恢复升级前备份。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

@@ -3337,6 +3337,13 @@ export interface UpdateMaterialVariantSpecificationDto {
   version: number;
 }
 
+export type ProcessStepType = (typeof ProcessStepType)[keyof typeof ProcessStepType];
+
+export const ProcessStepType = {
+  regular: 'regular',
+  auxiliary: 'auxiliary',
+} as const;
+
 export interface ProcessStepDto {
   /**
    * @minLength 1
@@ -3364,6 +3371,7 @@ export interface ProcessStepDto {
   sopFileName: string | null;
   /** @nullable */
   sopFileVersionNo: string | null;
+  stepType: ProcessStepType;
   /**
    * 按 UTF-8 编码计算，最多 65535 字节。
    * @nullable
@@ -3436,6 +3444,7 @@ export interface CreateProcessStepDto {
    * @maxLength 100
    */
   stepName: string;
+  stepType?: ProcessStepType;
   /**
    * @maxLength 255
    * @nullable
@@ -3460,6 +3469,7 @@ export interface UpdateProcessStepDto {
    * @maxLength 100
    */
   stepName?: string;
+  stepType?: ProcessStepType;
   /**
    * @maxLength 255
    * @nullable
@@ -7314,6 +7324,7 @@ export type ListProcessStepsParams = {
    */
   pageSize?: number;
   status?: ProductStatus;
+  stepType?: ProcessStepType;
   /** @maxLength 255 */
   keyword?: string;
 };

@@ -9,6 +9,7 @@
 | `id` | `BIGINT UNSIGNED` | 否 | 自增 | 工序 ID，主键 |
 | `step_code` | `VARCHAR(100)` | 否 | 建档时提供 | 唯一工序编码，可以编辑 |
 | `step_name` | `VARCHAR(100)` | 否 | 建档时提供 | 工序名称，可以重复 |
+| `step_type` | `VARCHAR(20)` | 否 | `regular` | `regular` 常规工序，`auxiliary` 辅助工序 |
 | `description` | `VARCHAR(255)` | 是 | `NULL` | 工序说明 |
 | `default_sop_file_id` | `BIGINT UNSIGNED` | 是 | `NULL` | 当前默认 SOP 的 `attachments.id` |
 | `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，由应用校验 |
