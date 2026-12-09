@@ -24,16 +24,10 @@ const fieldLabels: Record<string, string> = {
   unit: '单位',
   plannedQuantity: '计划量',
   giftQuantity: '累计免收费数量',
-  pricingStatus: '计价状态',
-  pricingNote: '计价说明',
+  pricingNote: '免收费备注',
   taxExclusiveAmount: '无税单价',
   taxRatePercent: '税率',
   totalAmount: '计划含税总额',
-};
-const pricingLabels: Record<string, string> = {
-  standard: '按正常报价',
-  pending: '待核对',
-  confirmed: '已确认',
 };
 
 function displayValue(field: string, value: string | null, unit?: string): string {
@@ -43,7 +37,6 @@ function displayValue(field: string, value: string | null, unit?: string): strin
       unit === undefined ? purchaseOrderStatusLabels : purchaseLineStatusLabels;
     return labels[value] ?? value;
   }
-  if (field === 'pricingStatus') return pricingLabels[value] ?? value;
   if (field === 'orderedAt') return formatBeijingDateTime(value);
   if (field === 'taxRatePercent') return `${Number(value)}%`;
   if ((field === 'plannedQuantity' || field === 'giftQuantity') && unit) return `${value} ${unit}`;

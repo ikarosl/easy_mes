@@ -41,7 +41,8 @@
 | material_code_snapshot / variant_code_snapshot / unit_snapshot | VARCHAR(100) / VARCHAR(122) / VARCHAR(20) | 必填 | 基础编码、完整版本编码和单位，下单后固定 |
 | planned_quantity | INT UNSIGNED | 必填 | 计划量，下单后固定 |
 | gift_quantity | BIGINT UNSIGNED | 默认 0 | 已确认的累计免收费件数，含赠送和免费补发 |
-| pricing_status / pricing_note | VARCHAR(24) / TEXT | 默认 standard / 可空 | standard 按正常报价、pending 待核对、confirmed 已确认；文字记录计价依据 |
+| pricing_status | VARCHAR(24) | 默认 standard | 保留列，业务停用 |
+| pricing_note | TEXT | 可空 | 登记免收费时填写的备注 |
 | tax_exclusive_amount | VARCHAR(100) | 可空 | 无税单价，空值表示尚未报价 |
 | tax_inclusive_amount | VARCHAR(100) | 可空 | 当前业务未使用 |
 | tax_rate_percent | DECIMAL(7,4) | 默认 13 | 行税率百分数 |
@@ -50,4 +51,4 @@
 | origin_order_line_id | BIGINT UNSIGNED | 可空 | 当前业务未使用 |
 | version | INT UNSIGNED | 默认 1 | 本行计价和状态变更的并发校验版本 |
 
-采购行的免收费数由采购员确认，按整行累计计价。计划价款和按有效到货推算的货款分别展示。金额或计价更正的原因及变更前后值保存在[操作日志](../../../common/audit/docs/database.md)。
+采购行的免收费数由采购员确认，按整行累计计价。计划价款和按已确认入库明细的有效数量推算的货款分别展示。金额更正原因、免收费备注及变更前后值保存在[操作日志](../../../common/audit/docs/database.md)。

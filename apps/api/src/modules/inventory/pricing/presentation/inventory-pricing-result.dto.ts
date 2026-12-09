@@ -4,7 +4,6 @@ import {
   type BatchPriceSource,
   type InventoryBatchStatus,
 } from '@mes/contracts/inventory';
-import { pricingStatuses, type PricingStatus } from '@mes/contracts/procurement';
 import { ApiProperty } from '@nestjs/swagger';
 import type { InventoryPage } from '../../application/stock-queries.js';
 import {
@@ -32,7 +31,6 @@ export class PurchaseStockPriceDto implements PurchaseStockPrice {
   @ApiProperty(nullableText) taxExclusiveAmount!: string | null;
   @ApiProperty(text) taxRatePercent!: string;
   @ApiProperty(text) giftQuantity!: string;
-  @ApiProperty({ type: String, enum: pricingStatuses }) pricingStatus!: PricingStatus;
   @ApiProperty(text) cumulativeInboundQuantity!: string;
   @ApiProperty(nullableText) billableQuantity!: string | null;
   @ApiProperty(nullableText) taxInclusiveUnitPrice!: string | null;

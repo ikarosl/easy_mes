@@ -790,15 +790,6 @@ export interface PurchaseMaterialPageDto {
   items: PurchaseMaterialOptionDto[];
 }
 
-export type PurchaseLineDtoPricingStatus =
-  (typeof PurchaseLineDtoPricingStatus)[keyof typeof PurchaseLineDtoPricingStatus];
-
-export const PurchaseLineDtoPricingStatus = {
-  standard: 'standard',
-  pending: 'pending',
-  confirmed: 'confirmed',
-} as const;
-
 export type PurchaseLineDtoStatus =
   (typeof PurchaseLineDtoStatus)[keyof typeof PurchaseLineDtoStatus];
 
@@ -814,7 +805,6 @@ export type PurchaseLineDtoBillingStatus =
 
 export const PurchaseLineDtoBillingStatus = {
   calculated: 'calculated',
-  pending: 'pending',
   quantity_mismatch: 'quantity_mismatch',
   unpriced: 'unpriced',
 } as const;
@@ -845,7 +835,6 @@ export interface PurchaseLineDto {
    */
   plannedQuantity: number;
   giftQuantity: string;
-  pricingStatus: PurchaseLineDtoPricingStatus;
   /** @nullable */
   pricingNote: string | null;
   /**
@@ -866,6 +855,7 @@ export interface PurchaseLineDto {
    */
   version: number;
   receivedQuantity: string;
+  cumulativeInboundQuantity: string;
   /** @nullable */
   billableQuantity: string | null;
   /** @nullable */
@@ -920,7 +910,6 @@ export const PurchaseHistoryFieldChangeDtoField = {
   unit: 'unit',
   plannedQuantity: 'plannedQuantity',
   giftQuantity: 'giftQuantity',
-  pricingStatus: 'pricingStatus',
   pricingNote: 'pricingNote',
   taxExclusiveAmount: 'taxExclusiveAmount',
   taxRatePercent: 'taxRatePercent',
@@ -967,7 +956,6 @@ export const PurchaseOrderHistoryItemDtoAction = {
   'purchase-orderreopen-line': 'purchase-order.reopen-line',
   'purchase-ordercorrect-amounts': 'purchase-order.correct-amounts',
   'purchase-orderupdate-pricing': 'purchase-order.update-pricing',
-  'purchase-orderpricing-pending': 'purchase-order.pricing-pending',
 } as const;
 
 export interface PurchaseOrderHistoryItemDto {
@@ -1121,29 +1109,19 @@ export interface CorrectPurchaseAmountsDto {
   lines: CorrectPurchaseLineDto[];
 }
 
-export type PurchasePriceDtoPricingStatus =
-  (typeof PurchasePriceDtoPricingStatus)[keyof typeof PurchasePriceDtoPricingStatus];
-
-export const PurchasePriceDtoPricingStatus = {
-  standard: 'standard',
-  pending: 'pending',
-  confirmed: 'confirmed',
-} as const;
-
 export interface PurchasePriceDto {
   /**
    * @minimum 1
    * @maximum 4294967295
    */
   version: number;
-  /**
-   * @minLength 1
-   * @maxLength 2000
-   */
-  reason: string;
   /** @pattern ^(0|[1-9][0-9]{0,19})$ */
   giftQuantity: string;
-  pricingStatus: PurchasePriceDtoPricingStatus;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
 }
 
 export interface ReceiptMatchedLineDto {
@@ -1194,6 +1172,7 @@ export interface ReceiptLineDto {
    * @maximum 4294967295
    */
   version: number;
+  cumulativeInboundQuantity: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -2259,15 +2238,6 @@ export interface ProductionReturnDto {
   lines: ProductionReturnLineDto[];
 }
 
-export type PurchaseStockPriceDtoPricingStatus =
-  (typeof PurchaseStockPriceDtoPricingStatus)[keyof typeof PurchaseStockPriceDtoPricingStatus];
-
-export const PurchaseStockPriceDtoPricingStatus = {
-  standard: 'standard',
-  pending: 'pending',
-  confirmed: 'confirmed',
-} as const;
-
 export type PurchaseStockPriceDtoPurchasePriceStatus =
   (typeof PurchaseStockPriceDtoPurchasePriceStatus)[keyof typeof PurchaseStockPriceDtoPurchasePriceStatus];
 
@@ -2275,7 +2245,6 @@ export const PurchaseStockPriceDtoPurchasePriceStatus = {
   calculated: 'calculated',
   no_inbound: 'no_inbound',
   quantity_mismatch: 'quantity_mismatch',
-  pending: 'pending',
   unpriced: 'unpriced',
 } as const;
 
@@ -2291,7 +2260,6 @@ export interface PurchaseStockPriceDto {
   taxExclusiveAmount: string | null;
   taxRatePercent: string;
   giftQuantity: string;
-  pricingStatus: PurchaseStockPriceDtoPricingStatus;
   cumulativeInboundQuantity: string;
   /** @nullable */
   billableQuantity: string | null;

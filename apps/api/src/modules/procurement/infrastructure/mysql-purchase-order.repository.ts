@@ -280,13 +280,13 @@ async function executeLineCommand(
   requirePurchaseState(order.status, ['ordered', 'completed']);
 
   if (command.type === 'update-pricing') {
-    const { pricingStatus, reason, giftQuantity } = command.body;
+    const { remark, giftQuantity } = command.body;
     if (BigInt(giftQuantity) > 18_446_744_073_709_551_615n)
       invalidDocument('累计免收费数量超过允许范围');
     const [saved] = await db.execute<ResultSetHeader>(
-      `UPDATE procurement_order_line SET pricing_status = ?, pricing_note = ?, gift_quantity = ?, version = version + 1
+      `UPDATE procurement_order_line SET pricing_note = ?, gift_quantity = ?, version = version + 1
        WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
-      [pricingStatus, reason, giftQuantity, line.id, line.version],
+      [remark || null, giftQuantity, line.id, line.version],
     );
     requireVersion(saved.affectedRows, 1);
     await advanceOrderVersion(db, order, order.status);

@@ -21,8 +21,6 @@ export const purchaseLineStatusLabels = {
   closed: '已结束',
   cancelled: '已取消',
 } as const;
-export const pricingStatuses = ['standard', 'pending', 'confirmed'] as const;
-export type PricingStatus = (typeof pricingStatuses)[number];
 
 export const purchaseOrderHistoryActions = {
   'purchase-order.create': '创建采购草稿',
@@ -33,8 +31,7 @@ export const purchaseOrderHistoryActions = {
   'purchase-order.close-line': '结束采购行',
   'purchase-order.reopen-line': '恢复采购行',
   'purchase-order.correct-amounts': '更正金额',
-  'purchase-order.update-pricing': '登记计价约定',
-  'purchase-order.pricing-pending': '计价待核对',
+  'purchase-order.update-pricing': '登记免收费',
 } as const;
 export type PurchaseOrderHistoryAction = keyof typeof purchaseOrderHistoryActions;
 

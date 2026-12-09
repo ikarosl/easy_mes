@@ -13,7 +13,6 @@ import {
 import {
   lockPurchaseOrder,
   lockPurchaseOrderLines,
-  markPurchaseLinesPricingPending,
   requirePurchaseSupplier,
 } from '../../infrastructure/mysql-purchase-order-locks.js';
 import type { ConfirmReceiptInput, VoidReceiptInput } from '../application/purchase-receipt.js';
@@ -99,14 +98,14 @@ async function confirmReceipt(
   );
   await requirePurchaseSupplier(db, order.supplierId);
 
-  const closedIds: string[] = [];
   for (const item of lines) {
     const line = availableLines.get(item.purchaseOrderLineId);
     if (!line) invalidDocument('所选采购行不属于本单。');
     requireVersion(line.version, item.version);
-    if (line.status === 'closed' && item.freeReplacement) {
-      closedIds.push(line.id);
-    } else if (order.status !== 'ordered' || line.status !== 'open' || item.freeReplacement) {
+    const allowed = item.freeReplacement
+      ? line.status === 'closed'
+      : order.status === 'ordered' && line.status === 'open';
+    if (!allowed) {
       receiptStateError('普通到货请选择进行中的采购行。已结束的采购行只可登记免费补发。');
     }
     await requirePurchaseMaterial(line.materialVariantId);
@@ -134,9 +133,6 @@ async function confirmReceipt(
        VALUES (CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED), ?)`,
       [receiptId, index + 1, line.purchaseOrderLineId, line.receivedQuantity],
     );
-  }
-  if (closedIds.length) {
-    await markPurchaseLinesPricingPending(db, order.id, closedIds, { actorId, receiptNo });
   }
   await writeTransactionalAudit(db, {
     actorId,

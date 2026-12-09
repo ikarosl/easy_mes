@@ -7,8 +7,7 @@ const quoteColumns = `CAST(l.id AS CHAR) AS purchaseOrderLineId,
   CAST(o.id AS CHAR) AS purchaseOrderId, o.purchase_no AS purchaseNo, s.supplier_name AS supplierName,
   CAST(l.material_variant_id AS CHAR) AS materialVariantId, l.variant_code_snapshot AS variantCode,
   l.unit_snapshot AS unit, l.tax_exclusive_amount AS taxExclusiveAmount,
-  CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent, CAST(l.gift_quantity AS CHAR) AS giftQuantity,
-  l.pricing_status AS pricingStatus`;
+  CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent, CAST(l.gift_quantity AS CHAR) AS giftQuantity`;
 const quoteTables = `FROM procurement_order_line l JOIN procurement_order o ON o.id = l.purchase_order_id
   JOIN procurement_supplier s ON s.id = o.supplier_id`;
 const eligible = `o.status IN ('ordered', 'completed') AND l.status IN ('open', 'closed')`;

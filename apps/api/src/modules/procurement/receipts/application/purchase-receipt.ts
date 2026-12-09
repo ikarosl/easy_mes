@@ -73,7 +73,7 @@ export interface ReceiptDetail extends ReceiptSummary {
   voidedBy: string | null;
   voidedAt: string | null;
   version: number;
-  lines: ReceiptLine[];
+  lines: (ReceiptLine & { cumulativeInboundQuantity: string })[];
 }
 
 export interface ReceiptLineLocation {

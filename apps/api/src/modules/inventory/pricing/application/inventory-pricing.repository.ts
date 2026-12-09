@@ -6,7 +6,6 @@ export const purchasePriceStatuses = [
   'calculated',
   'no_inbound',
   'quantity_mismatch',
-  'pending',
   'unpriced',
 ] as const;
 export type PurchasePriceStatus = (typeof purchasePriceStatuses)[number];

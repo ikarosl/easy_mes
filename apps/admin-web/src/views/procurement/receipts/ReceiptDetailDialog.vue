@@ -91,7 +91,8 @@
             >
               <strong>{{ line.materialName }}</strong>
               <span class="receipt-index-quantity"
-                >本次到货 {{ line.receivedQuantity }} {{ line.unit }}</span
+                >本次到货 {{ line.receivedQuantity }} {{ line.unit }} · 累计入库
+                {{ line.cumulativeInboundQuantity }} {{ line.unit }}</span
               >
               <span class="muted">{{ line.materialCode }} · {{ line.variantCode }}</span>
             </button>

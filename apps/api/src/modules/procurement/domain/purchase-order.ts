@@ -1,10 +1,7 @@
-import {
-  type PricingStatus,
-  purchaseLineStatusLabels,
-  purchaseOrderStatuses,
-} from '@mes/contracts/procurement';
+import { purchaseLineStatusLabels, purchaseOrderStatuses } from '@mes/contracts/procurement';
 import {
   calculateAccruedPurchaseAmount,
+  purchaseBillableQuantity,
   calculatePurchaseLineAmount,
   type PurchaseLineAmountInput,
   type PurchaseLineAmountResult,
@@ -15,12 +12,7 @@ export const purchaseLineLimit = 100;
 export const purchaseQuantityMax = 99_999_999;
 export const purchaseTextMax = 2000;
 export const purchaseVersionMax = 4_294_967_295;
-export const purchaseBillingStatuses = [
-  'calculated',
-  'pending',
-  'quantity_mismatch',
-  'unpriced',
-] as const;
+export const purchaseBillingStatuses = ['calculated', 'quantity_mismatch', 'unpriced'] as const;
 
 export type PurchaseOrderStatus = (typeof purchaseOrderStatuses)[number];
 export type PurchaseLineStatus = keyof typeof purchaseLineStatusLabels;
@@ -66,7 +58,6 @@ export interface PurchaseOrderLine {
   unit: string;
   plannedQuantity: number;
   giftQuantity: string;
-  pricingStatus: PricingStatus;
   pricingNote: string | null;
   taxExclusiveAmount: string | null;
   taxRatePercent: string;
@@ -77,6 +68,7 @@ export interface PurchaseOrderLine {
 
 export interface PurchaseBilling {
   receivedQuantity: string;
+  cumulativeInboundQuantity: string;
   billableQuantity: string | null;
   billableAmount: string | null;
   billingStatus: (typeof purchaseBillingStatuses)[number];
@@ -144,30 +136,21 @@ export function normalizePurchaseAmounts(input: PurchaseLineAmountInput): Purcha
 export function purchaseBilling(
   line: PurchaseOrderLine,
   receivedQuantity: string,
+  cumulativeInboundQuantity: string,
 ): PurchaseBilling {
-  const billable = BigInt(receivedQuantity) - BigInt(line.giftQuantity);
-  if (billable < 0n) {
-    return {
-      receivedQuantity,
-      billableQuantity: null,
-      billableAmount: null,
-      billingStatus: 'quantity_mismatch',
-    };
-  }
-  if (line.pricingStatus === 'pending') {
-    return {
-      receivedQuantity,
-      billableQuantity: null,
-      billableAmount: null,
-      billingStatus: 'pending',
-    };
-  }
-  const billableQuantity = billable.toString();
-  const billableAmount = calculateAccruedPurchaseAmount(billableQuantity, line);
+  const billableQuantity = purchaseBillableQuantity(cumulativeInboundQuantity, line.giftQuantity);
+  const billableAmount =
+    billableQuantity === null ? null : calculateAccruedPurchaseAmount(billableQuantity, line);
   return {
     receivedQuantity,
+    cumulativeInboundQuantity,
     billableQuantity,
     billableAmount,
-    billingStatus: billableAmount === null ? 'unpriced' : 'calculated',
+    billingStatus:
+      billableQuantity === null
+        ? 'quantity_mismatch'
+        : billableAmount === null
+          ? 'unpriced'
+          : 'calculated',
   };
 }

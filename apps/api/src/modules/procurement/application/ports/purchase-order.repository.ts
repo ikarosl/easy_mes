@@ -1,4 +1,3 @@
-import type { PricingStatus } from '@mes/contracts/procurement';
 import type { PurchaseOrderHistoryRecord } from '../../domain/purchase-order-history.js';
 import type {
   PurchaseAmountsCorrection,
@@ -76,7 +75,7 @@ export type PurchaseOrderCommand =
   | {
       type: 'update-pricing';
       id: string;
-      body: PurchaseReason & { giftQuantity: string; pricingStatus: PricingStatus };
+      body: PurchaseVersion & { giftQuantity: string; remark?: string | null };
     };
 
 export abstract class PurchaseOrderRepository {
