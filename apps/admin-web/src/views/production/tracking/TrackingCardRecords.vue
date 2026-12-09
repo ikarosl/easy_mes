@@ -92,7 +92,7 @@
         >
       </el-table-column>
       <el-table-column
-        label="操作工"
+        label="操作员"
         min-width="140"
         ><template #default="{ row }">{{
           trackingPersonnelLabel(row.visit?.operatorCode, row.visit?.operatorName)
@@ -154,7 +154,7 @@
       v-if="canReport && !actionsDisabled && needsOperator"
       class="record-meta report-hint"
     >
-      请先在生产工作台选择发现工序操作工。
+      请先在生产工作台选择发现工序操作员。
     </p>
     <div
       v-loading="abnormalities.loading.value"
@@ -201,7 +201,7 @@
         </div>
         <div class="record-meta">
           发现工序 {{ item.taskStepName || '尚未到站' }} · 关联工序
-          {{ item.relatedTaskStepName || '未指定' }} · 发现工序操作工
+          {{ item.relatedTaskStepName || '未指定' }} · 发现工序操作员
           {{ trackingPersonnelLabel(item.operatorCode, item.operatorName) }} · 登记组长
           {{ trackingPersonnelLabel(item.personnelCode, item.personnelName) }} ·
           {{ trackingTime(item.createdAt) }}

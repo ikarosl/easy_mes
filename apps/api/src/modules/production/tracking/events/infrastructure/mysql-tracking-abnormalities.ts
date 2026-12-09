@@ -296,7 +296,7 @@ async function requireAbnormalityVisit(
     [card.id, taskStepId],
   );
   if (!visit) throw trackingStateConflict('本工序到站记录不存在，请刷新追踪卡后重试');
-  if (visit.operatorId === null) throw trackingStateConflict('请先选择本工序操作工');
+  if (visit.operatorId === null) throw trackingStateConflict('请先选择本工序操作员');
   return visit.id;
 }
 

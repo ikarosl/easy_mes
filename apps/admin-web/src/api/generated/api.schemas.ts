@@ -5683,7 +5683,7 @@ export interface TrackingReportDto {
    * @minimum 1
    */
   cardVersion: number;
-  /** 该工序已完工且仍在操作工更正期限内。 */
+  /** 该工序已完工且仍在操作员更正期限内。 */
   canCorrectOperator: boolean;
   completedAt: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */

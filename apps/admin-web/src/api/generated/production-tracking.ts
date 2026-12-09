@@ -170,7 +170,7 @@ export const scanProductionTrackingCard = (
   );
 };
 /**
- * @summary 选择本工序操作工
+ * @summary 选择本工序操作员
  */
 export const assignProductionTrackingOperator = (
   id: string,
@@ -206,7 +206,7 @@ export const completeProductionTrackingVisit = (
   );
 };
 /**
- * @summary 更正已完工工序的操作工
+ * @summary 更正已完工工序的操作员
  */
 export const correctProductionTrackingOperator = (
   id: string,
@@ -224,7 +224,7 @@ export const correctProductionTrackingOperator = (
   );
 };
 /**
- * @summary 查询操作工更正记录
+ * @summary 查询操作员更正记录
  */
 export const listProductionTrackingOperatorCorrections = (
   id: string,
@@ -354,7 +354,7 @@ export const listProductionTrackingAbnormalities = (
   );
 };
 /**
- * 由启用组长登记。已到站的卡须先选择本工序操作工，提交时核对卡版本。
+ * 由启用组长登记。已到站的卡须先选择本工序操作员，提交时核对卡版本。
  * @summary 登记当次随盘异常和返修或报废结果
  */
 export const createProductionTrackingAbnormality = (

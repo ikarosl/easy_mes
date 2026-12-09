@@ -129,15 +129,15 @@
 
 ### 6. 怎样按卡和工序查一次报工？
 
-`production_tracking_visit` 每行对应一张卡在一道任务工序的作业。首次到站时建记录，之后选定操作工、确认本站报工都更新同一行。读者可按[工作台报工](workbench-reporting.md)区分到站、完工和产出。
+`production_tracking_visit` 每行对应一张卡在一道任务工序的作业。首次到站时建记录，之后选定操作员、确认本站报工都更新同一行。读者可按[工作台报工](workbench-reporting.md)区分到站、完工和产出。
 
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
 | `id` / `card_id` / `task_step_id` | ID | 本次到站、卡、下达时冻结的工序 |
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 本次到站的登记组长及当时编号、姓名 |
-| `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 本站操作工及选定时的编号、姓名，到站时可待选。报工和本站异常共用这份归属 |
+| `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 本站操作员及选定时的编号、姓名，到站时可待选。报工和本站异常共用这份归属 |
 | `arrived_at` / `arrived_by` | 时间点 / ID，时间默认当前时间 | 首次到站时间和登录账号 |
-| `completed_at` / `completed_by` | 时间点 / ID，可空 | 首次完成本站的时间和登录账号。操作工更正期限以此时间为准 |
+| `completed_at` / `completed_by` | 时间点 / ID，可空 | 首次完成本站的时间和登录账号。操作员更正期限以此时间为准 |
 | `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 确认本站完工或办理整盘报废的组长及当时编号、姓名 |
 | `completion_kind` | VARCHAR(20)，可空 | `reported` 表示组长确认报工，`scrapped` 表示待报工时整盘报废结束本站 |
 | `reported_quantity` / `reported_unit` | INT UNSIGNED / VARCHAR(20)，可空 | 确认报工时的剩余盘量和单位。待报工时整盘报废记 0 件 |
@@ -146,9 +146,9 @@
 
 同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。报工时间索引为 `idx_tracking_visit_completed (completed_at, id)`，逐站汇总索引为 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引的 SQL 见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)。
 
-报工明细沿卡查任务产品，按当时单位读取完成量。更正操作工时，生产模块按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作工、新操作工、原因、办理组长、登录账号和时间。已完成的工序数量和最终产出各自记录。本站人员与完工字段见[报工迁移](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)。
+报工明细沿卡查任务产品，按当时单位读取完成量。更正操作员时，生产模块按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。已完成的工序数量和最终产出各自记录。本站人员与完工字段见[报工迁移](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)。
 
-查 0029 以前的建卡、到站和报工记录时，`personnel_*` 只表明当时登记了谁。旧记录没有单独登记组长或操作工。
+查 0029 以前的建卡、到站和报工记录时，`personnel_*` 只表明当时登记了谁。旧记录没有单独登记组长或操作员。
 
 ### 7. 怎样解绑误绑号码，又能查到历史？
 
@@ -174,7 +174,7 @@
 | 字段 | 类型及默认值 | 用途 |
 | --- | --- | --- |
 | `id` / `card_id` | ID | 异常及所属卡 |
-| `visit_id` | ID，可空 | 发现异常时的本站作业，供查询操作工。未到站的预制卡留空，后来到站也保留原样 |
+| `visit_id` | ID，可空 | 发现异常时的本站作业，供查询操作员。未到站的预制卡留空，后来到站也保留原样 |
 | `task_step_id` / `related_task_step_id` | ID，可空 | 登记时卡所在的任务工序，以及现场另选的已到过工序；预制卡可以尚未到站 |
 | `resolution` / `quantity` | VARCHAR(20) / INT UNSIGNED | `repair` 返修或 `scrap` 报废，本次处理的件数 |
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 本次异常登记组长及当时编号、姓名 |

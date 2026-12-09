@@ -51,7 +51,7 @@
         ></el-table-column
       >
       <el-table-column
-        label="操作工"
+        label="操作员"
         min-width="125"
       >
         <template #default="{ row }">
@@ -103,7 +103,7 @@
             type="primary"
             :disabled="correctionDisabled || loading || Boolean(error)"
             @click="$emit('correct', row)"
-            >{{ canCorrect && row.canCorrectOperator ? '更正操作工' : '查看更正记录' }}</el-button
+            >{{ canCorrect && row.canCorrectOperator ? '更正操作员' : '查看更正记录' }}</el-button
           >
         </template>
       </el-table-column>

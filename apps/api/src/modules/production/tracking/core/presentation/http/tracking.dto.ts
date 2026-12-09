@@ -480,7 +480,7 @@ export class TrackingReportDto
   @ApiProperty({ type: 'integer', minimum: 1, description: '追踪卡的当前版本。' })
   cardVersion!: number;
 
-  @ApiProperty({ description: '该工序已完工且仍在操作工更正期限内。' })
+  @ApiProperty({ description: '该工序已完工且仍在操作员更正期限内。' })
   canCorrectOperator!: boolean;
 
   @ApiProperty(dateTime)

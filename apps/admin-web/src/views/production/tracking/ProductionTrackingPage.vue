@@ -332,7 +332,7 @@
           label="工序"
           min-width="150"
         /><el-table-column
-          label="操作工"
+          label="操作员"
           min-width="135"
           ><template #default="{ row }">{{
             trackingPersonnelLabel(row.operatorCode, row.operatorName)
@@ -379,7 +379,7 @@
               type="primary"
               link
               @click="openOperatorCorrection(row)"
-              >{{ canOperate && row.canCorrectOperator ? '更正操作工' : '查看更正记录' }}</el-button
+              >{{ canOperate && row.canCorrectOperator ? '更正操作员' : '查看更正记录' }}</el-button
             >
           </template>
         </el-table-column>

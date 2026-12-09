@@ -57,9 +57,9 @@ corepack pnpm db:migrate
 
 `0027_production_baking_trays` 建立[烤盘登记与占用表](../../apps/api/src/modules/production/docs/database.md#哪只烤盘正在承载哪张卡)。仅在表为空且从未登记过烤盘时可撤回，以免重建后重复发放旧标签上的盘号。
 
-`0028_identity_personnel_category` 给[现场人员](../../apps/api/src/modules/identity/README.md#现场人员需要登录账号吗)增加类别。已有名册默认为操作工，启用工作台前请在名册中把实际带班人员设为组长。需要退回时，恢复执行 0028 前的备份。
+`0028_identity_personnel_category` 给[现场人员](../../apps/api/src/modules/identity/README.md#现场人员需要登录账号吗)增加类别。已有名册默认为操作员，启用工作台前请在名册中把实际带班人员设为组长。需要退回时，恢复执行 0028 前的备份。
 
-`0029_production_operator_reporting` 增加[本站操作工、完工组长及异常与作业的关联](../../apps/api/src/modules/production/docs/database.md#6-怎样按卡和工序查一次报工)。升级前停止新的现场办理，仍显示“核对建卡”或“核对扫码”的工位先用原版本核对结果，再切换版本。已有记录上的新增字段为空。需要退回时，恢复执行 0029 前的备份。
+`0029_production_operator_reporting` 增加[本站操作员、完工组长及异常与作业的关联](../../apps/api/src/modules/production/docs/database.md#6-怎样按卡和工序查一次报工)。升级前停止新的现场办理，仍显示“核对建卡”或“核对扫码”的工位先用原版本核对结果，再切换版本。已有记录上的新增字段为空。需要退回时，恢复执行 0029 前的备份。
 
 `0030_inventory_allocation_status` 修改[物料分配表](../../apps/api/src/modules/inventory/docs/database.md#哪条需求占用了哪批料)。目标库已有分配记录时，使用新的开发库执行迁移。需要降级时恢复升级前备份。
 

@@ -106,21 +106,20 @@
             <label
               v-if="canEditOperator"
               for="workbench-operator"
-              >本工序操作工</label
+              >本工序操作员</label
             >
-            <span v-else>本工序操作工</span>
+            <span v-else>本工序操作员</span>
             <TrackingCandidatePicker
               v-if="canEditOperator"
               id="workbench-operator"
               :key="currentVisit.id"
               :model-value="currentVisit.operatorId ?? null"
               kind="personnel"
-              category="operator"
               :scope="scope"
               :known-label="operatorLabel"
               :clearable="false"
               :disabled="disabled"
-              search-placeholder="请选择操作工"
+              search-placeholder="请选择操作员"
               @update:model-value="chooseOperator"
             />
             <strong v-else>{{ currentVisit.operatorId ? operatorLabel : '未登记' }}</strong>
@@ -304,7 +303,7 @@ const flowHint = computed(() => {
     return card.isAtLastStep
       ? '末站已报工，成品由产出流程确认。'
       : '本工序已报工，可以流转至下一道工序。';
-  if (!currentVisit.value?.operatorId) return '请选择操作工，再核对盘量并确认报工。';
+  if (!currentVisit.value?.operatorId) return '请选择操作员，再核对盘量并确认报工。';
   return '请核对当前剩余盘量并确认报工。';
 });
 function stepState(step: TrackingStep): 'is-scrapped' | 'is-completed' | 'is-current' | '' {

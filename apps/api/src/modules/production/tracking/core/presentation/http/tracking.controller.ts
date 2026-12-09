@@ -175,7 +175,7 @@ export class TrackingController {
   @Post('tracking-visits/:id/actions/assign-operator')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(workbenchPermissions.operate)
-  @ApiOperation({ operationId: 'assignProductionTrackingOperator', summary: '选择本工序操作工' })
+  @ApiOperation({ operationId: 'assignProductionTrackingOperator', summary: '选择本工序操作员' })
   @ApiOkResponse({ type: TrackingCardDetailDto })
   @ApiTrackingWrite()
   assignOperator(
@@ -207,7 +207,7 @@ export class TrackingController {
   @RequirePermission(workbenchPermissions.operate)
   @ApiOperation({
     operationId: 'correctProductionTrackingOperator',
-    summary: '更正已完工工序的操作工',
+    summary: '更正已完工工序的操作员',
   })
   @ApiOkResponse({ type: TrackingCardDetailDto })
   @ApiTrackingWrite()
@@ -224,7 +224,7 @@ export class TrackingController {
   @RequirePermission(trackingViewPermissions)
   @ApiOperation({
     operationId: 'listProductionTrackingOperatorCorrections',
-    summary: '查询操作工更正记录',
+    summary: '查询操作员更正记录',
   })
   @ApiOkResponse({ type: TrackingOperatorCorrectionPageDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })

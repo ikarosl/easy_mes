@@ -44,7 +44,7 @@ export async function assignTrackingOperator(
   const { task, card, visit } = await lockVisitCommand(db, visitId, input.version);
   requirePendingVisit(task, card, visit);
   const leader = await personnel.requireActive(input.personnelId, db, 'leader');
-  const operator = await personnel.requireActive(input.operatorId, db, 'operator');
+  const operator = await personnel.requireActive(input.operatorId, db);
   if (visit.operator_id === operator.id) return readTrackingCard(db, card.id);
 
   const [updated] = await db.execute<ResultSetHeader>(
@@ -83,7 +83,7 @@ export async function completeTrackingVisit(
   const leader = await personnel.requireActive(input.personnelId, db, 'leader');
   if (visit.completion_kind === 'reported') return readTrackingCard(db, card.id);
   requirePendingVisit(task, card, visit);
-  if (visit.operator_id === null) throw trackingStateConflict('请先选择本工序操作工');
+  if (visit.operator_id === null) throw trackingStateConflict('请先选择本工序操作员');
 
   const [updated] = await db.execute<ResultSetHeader>(
     `UPDATE production_tracking_visit SET completed_at = NOW(3), completed_by = CAST(? AS UNSIGNED),
@@ -122,13 +122,13 @@ export async function correctTrackingOperator(
 ): Promise<TrackingCardDetail> {
   const { card, visit } = await lockVisitCommand(db, visitId, input.version);
   if (visit.completed_at === null || visit.completion_kind === null) {
-    throw trackingStateConflict('只有已完工的工序作业可以更正操作工');
+    throw trackingStateConflict('只有已完工的工序作业可以更正操作员');
   }
   if (visit.operator_id === input.operatorId) {
-    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请选择不同的操作工');
+    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请选择不同的操作员');
   }
   const leader = await personnel.requireActive(input.personnelId, db, 'leader');
-  const operator = await personnel.requireActive(input.operatorId, db, 'operator');
+  const operator = await personnel.requireActive(input.operatorId, db);
 
   const [updated] = await db.execute<ResultSetHeader>(
     `UPDATE production_tracking_visit v SET operator_id = CAST(? AS UNSIGNED), operator_code = ?, operator_name = ?
@@ -182,7 +182,7 @@ function requirePendingVisit(
 ): void {
   requireExecutingTrackingTask(task.task_type, task.status);
   if (visit.completed_at !== null) {
-    throw trackingStateConflict('本工序已结束，请从报工记录更正操作工');
+    throw trackingStateConflict('本工序已结束，请从报工记录更正操作员');
   }
   if (
     card.status !== 'in_progress' ||

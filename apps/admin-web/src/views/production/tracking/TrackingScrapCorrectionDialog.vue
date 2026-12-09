@@ -32,7 +32,7 @@
             <el-descriptions-item label="发现工序">
               {{ basis.record.taskStepName || '尚未到站' }}
             </el-descriptions-item>
-            <el-descriptions-item label="发现工序操作工">
+            <el-descriptions-item label="发现工序操作员">
               {{ trackingPersonnelLabel(basis.record.operatorCode, basis.record.operatorName) }}
             </el-descriptions-item>
             <el-descriptions-item

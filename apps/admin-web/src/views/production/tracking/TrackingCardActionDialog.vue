@@ -77,7 +77,7 @@
       </el-form-item>
       <template v-if="action === 'abnormality'">
         <el-form-item label="发现工序">{{ current.currentStepName || '尚未到站' }}</el-form-item>
-        <el-form-item label="发现工序操作工">
+        <el-form-item label="发现工序操作员">
           {{ trackingPersonnelLabel(discoveryVisit?.operatorCode, discoveryVisit?.operatorName) }}
         </el-form-item>
         <el-form-item label="关联工序">
@@ -364,7 +364,7 @@ const blockedReason = computed(() => {
     current.value.currentStepId &&
     !discoveryVisit.value?.operatorId
   )
-    return '请先在生产工作台选择发现工序操作工。';
+    return '请先在生产工作台选择发现工序操作员。';
   return null;
 });
 const eligible = computed(() => {

@@ -43,7 +43,7 @@ async function findEnabledOperator(
   try {
     for (let page = 1; ; page += 1) {
       const { data } = await listTrackingPersonnelOptions(
-        { keyword: operator.code, category: 'operator', page, pageSize },
+        { keyword: operator.code, page, pageSize },
         { signal, skipErrorHandling: true },
       );
       const match = data.items.find(
@@ -52,7 +52,7 @@ async function findEnabledOperator(
       if (match || page * pageSize >= data.total) return match;
     }
   } catch {
-    // 便捷选项查询失败时，操作工仍可通过选择器搜索。
+    // 便捷选项查询失败时，操作员仍可通过选择器搜索。
     return undefined;
   }
 }

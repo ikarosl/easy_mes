@@ -196,7 +196,7 @@ export class TrackingEventsController {
   @ApiOperation({
     operationId: 'createProductionTrackingAbnormality',
     summary: '登记当次随盘异常和返修或报废结果',
-    description: '由启用组长登记。已到站的卡须先选择本工序操作工，提交时核对卡版本。',
+    description: '由启用组长登记。已到站的卡须先选择本工序操作员，提交时核对卡版本。',
   })
   @ApiOkResponse({ type: TrackingCardEventResultDto })
   @ApiIdempotentTrackingEvent()

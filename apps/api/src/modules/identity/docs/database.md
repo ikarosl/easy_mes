@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `id` | BIGINT UNSIGNED，自增主键 | 现场人员身份，与登录账号独立 |
 | `code` / `name` | VARCHAR(64)，必填 | 编号唯一且建档后固定，姓名可编辑 |
-| `category` | VARCHAR(20)，非空，默认 `operator` | `leader` 组长，`operator` 操作工 |
+| `category` | VARCHAR(20)，非空，默认 `operator` | `leader` 组长，`operator` 操作员 |
 | `status` | VARCHAR(16)，默认 `active` | `active` 启用，`inactive` 停用 |
 | `version` | INT UNSIGNED，默认 1 | 编辑时校验版本 |
 

@@ -1,7 +1,7 @@
 <template>
   <RouteDialog
     :model-value="visible"
-    :title="canEdit ? '更正操作工' : '查看操作工更正记录'"
+    :title="canEdit ? '更正操作员' : '查看操作员更正记录'"
     width="min(1000px, calc(100% - 32px))"
     body-class="detail-aside-dialog-body"
     :before-close="requestClose"
@@ -34,7 +34,7 @@
             {{ trackingTime(report.completedAt) }}
           </el-descriptions-item>
           <el-descriptions-item
-            :label="canEdit ? '原操作工' : '操作工'"
+            :label="canEdit ? '原操作员' : '操作员'"
             :span="2"
           >
             {{ trackingPersonnelLabel(current.operatorCode, current.operatorName) }}
@@ -97,17 +97,16 @@
             />
           </el-form-item>
           <el-form-item
-            label="更正后操作工"
+            label="更正后操作员"
             :error="operatorError"
             required
           >
             <TrackingCandidatePicker
               v-model="operatorId"
               kind="personnel"
-              category="operator"
               :scope="scope"
               :disabled="locked"
-              search-placeholder="请选择操作工"
+              search-placeholder="请选择操作员"
               @selected="operatorError = ''"
             />
           </el-form-item>
@@ -271,10 +270,10 @@ const history = useChangeHistory(
       actorName: null,
       createdAt: row.createdAt,
     }),
-    title: '更正操作工',
+    title: '更正操作员',
     fields: [
       {
-        label: '操作工',
+        label: '操作员',
         before: trackingPersonnelLabel(row.previousOperatorCode, row.previousOperatorName),
         after: trackingPersonnelLabel(row.operatorCode, row.operatorName),
       },
@@ -337,7 +336,7 @@ async function requestClose(): Promise<void> {
 function accept(card: TrackingCard | undefined): void {
   if (!card) return;
   lastTrackingChange.value = { taskId: card.taskId, cardId: card.id };
-  if (props.visible) ElMessage.success('操作工已更正');
+  if (props.visible) ElMessage.success('操作员已更正');
   emit('saved');
 }
 async function retryCommand(): Promise<void> {
@@ -351,9 +350,9 @@ async function save(): Promise<void> {
   const comment = reason.value.trim();
   personnelError.value = leader ? '' : '请选择本次更正组长。';
   operatorError.value = !operator
-    ? '请选择更正后操作工。'
+    ? '请选择更正后操作员。'
     : operator === report.operatorId
-      ? '请选择与原操作工不同的人员。'
+      ? '请选择与原操作员不同的人员。'
       : '';
   reasonError.value = comment ? '' : '请填写更正原因。';
   if (!leader || !operator || operatorError.value || !comment) return;
