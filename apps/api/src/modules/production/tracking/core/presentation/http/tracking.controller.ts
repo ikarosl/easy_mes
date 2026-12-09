@@ -1,5 +1,9 @@
 import { ApiTrackingWrite, commandContext, pagination } from './tracking-command.js';
-import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
+import {
+  taskPermissions,
+  trackingPermissions,
+  workbenchPermissions,
+} from '@mes/contracts/production';
 import { permissionMatches } from '@mes/utils';
 import {
   Body,
@@ -36,6 +40,8 @@ import type { IdentityPrincipal } from '../../../../../identity/public.js';
 import { WorkOrderPageQueryDto } from '../../../../presentation/http/work-order.dto.js';
 import { TrackingService } from '../../application/tracking.service.js';
 import {
+  AuxiliaryReportInputDto,
+  AuxiliaryStepOptionDto,
   AssignProductionTrackingOperatorDto,
   CompleteProductionTrackingVisitDto,
   CorrectProductionTrackingOperatorDto,
@@ -113,14 +119,45 @@ export class TrackingController {
     return this.tracking.getWorkbench(taskId, includeSummary);
   }
 
+  @Get('tracking-workbench/auxiliary-steps')
+  @RequirePermission(workbenchPermissions.view)
+  @ApiOperation({ operationId: 'listAuxiliarySteps', summary: '查询全部启用的辅助工序' })
+  @ApiOkResponse({ type: [AuxiliaryStepOptionDto] })
+  listAuxiliarySteps(): Promise<AuxiliaryStepOptionDto[]> {
+    return this.tracking.listAuxiliarySteps();
+  }
+
+  @Post('auxiliary-reports')
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({ operationId: 'createAuxiliaryReport', summary: '登记一笔辅助报工' })
+  @ApiCreatedResponse({ type: TrackingVisitParamDto })
+  @ApiTrackingWrite()
+  reportAuxiliary(
+    @Body() input: AuxiliaryReportInputDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ) {
+    return this.tracking.reportAuxiliary(input, commandContext(actorId, request));
+  }
+
   @Get('tracking-reports')
-  @RequirePermission(trackingViewPermissions)
+  @RequirePermission([...trackingViewPermissions, taskPermissions.view])
   @ApiOperation({
     operationId: 'listProductionTrackingReports',
-    summary: '查询工序报工及整盘报废记录',
+    summary: '查询追踪卡报工、整盘报废和辅助报工记录',
   })
   @ApiOkResponse({ type: TrackingReportPageDto })
-  listReports(@Query() query: TrackingReportQueryDto): Promise<TrackingReportPageDto> {
+  listReports(
+    @Query() query: TrackingReportQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<TrackingReportPageDto> {
+    if (
+      !trackingViewPermissions.some((permission) =>
+        permissionMatches(actor.permissions, permission),
+      ) &&
+      !(query.taskId && query.reportType === 'auxiliary')
+    )
+      throw new ForbiddenException();
     return this.tracking.listReports({ ...query, ...pagination(query) });
   }
 

@@ -1,6 +1,14 @@
 <template>
   <div class="tracking-page">
     <section class="panel query-panel">
+      <el-radio-group
+        v-model="view"
+        class="view-switch"
+        @change="resetFilters"
+      >
+        <el-radio-button value="cards">追踪卡管理</el-radio-button>
+        <el-radio-button value="history">报工历史</el-radio-button>
+      </el-radio-group>
       <el-form
         :inline="true"
         class="query-form"
@@ -14,7 +22,55 @@
             :known-label="taskLabel"
             @selected="selectTask"
         /></el-form-item>
-        <el-form-item label="站点"
+        <template v-if="view === 'history'">
+          <el-form-item label="报工方式">
+            <el-select
+              v-model="reportFilter.reportType"
+              clearable
+              placeholder="全部"
+              @change="stepId = ''"
+            >
+              <el-option
+                v-for="kind in reportTypes"
+                :key="kind"
+                :value="kind"
+                :label="reportTypeLabels[kind]"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="工序"
+            ><el-input
+              v-model="reportFilter.stepKeyword"
+              clearable
+              placeholder="编码或名称"
+              maxlength="100"
+          /></el-form-item>
+          <el-form-item label="操作员"
+            ><el-input
+              v-model="reportFilter.operatorKeyword"
+              clearable
+              placeholder="编号或姓名"
+              maxlength="100"
+          /></el-form-item>
+          <el-form-item label="报工组长"
+            ><el-input
+              v-model="reportFilter.leaderKeyword"
+              clearable
+              placeholder="编号或姓名"
+              maxlength="100"
+          /></el-form-item>
+          <el-form-item label="报工日期"
+            ><el-date-picker
+              v-model="reportDates"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+          /></el-form-item>
+        </template>
+        <el-form-item
+          v-if="view === 'cards' || reportFilter.reportType === 'tracking' || stepId"
+          label="站点"
           ><el-select
             v-model="stepId"
             clearable
@@ -71,11 +127,13 @@
           ><el-button @click="resetQuery">重置</el-button></el-form-item
         >
       </el-form>
-      <InlineHint>此处扫码仅查询。到站和确认报工在生产工作台办理。</InlineHint>
+      <InlineHint v-if="view === 'cards'"
+        >此处扫码仅查询。到站和确认报工在生产工作台办理。</InlineHint
+      >
     </section>
 
     <section
-      v-if="taskId"
+      v-if="taskId && view === 'cards'"
       v-loading="contextLoading"
       class="panel overview-panel"
     >
@@ -164,15 +222,7 @@
     </section>
 
     <section class="panel list-panel">
-      <TableToolbar
-        ><template #actions
-          ><el-radio-group
-            v-model="view"
-            @change="search"
-            ><el-radio-button value="cards">追踪卡管理</el-radio-button
-            ><el-radio-button value="history">报工历史</el-radio-button></el-radio-group
-          >
-        </template>
+      <TableToolbar>
         <template #tools>
           <el-button
             v-if="view === 'cards'"
@@ -313,63 +363,80 @@
         v-else
         v-loading="loading"
         :data="reports.rows.value"
-        row-key="id"
+        :row-key="reportKey"
       >
         <el-table-column
-          label="追踪卡 / 任务"
-          min-width="220"
-          ><template #default="{ row }"
-            ><el-button
+          :label="auxiliaryOnly ? '生产任务' : '生产任务 / 追踪卡'"
+          min-width="156"
+        >
+          <template #default="{ row }">
+            <div>{{ row.taskNo }}</div>
+            <el-button
+              v-if="row.reportType === 'tracking'"
               link
               type="primary"
               @click="openCard(row.cardId)"
               >{{ row.cardNo }}</el-button
             >
-            <div class="secondary">{{ row.taskNo }}</div></template
-          ></el-table-column
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="报工方式"
+          width="98"
+        >
+          <template #default="{ row }: { row: ProductionReport }">{{
+            reportTypeLabels[row.reportType]
+          }}</template> </el-table-column
         ><el-table-column
-          prop="stepName"
           label="工序"
-          min-width="150"
-        /><el-table-column
+          min-width="126"
+        >
+          <template #default="{ row }">
+            {{ row.stepName }}
+            <div class="secondary">{{ row.stepCode }}</div>
+          </template> </el-table-column
+        ><el-table-column
           label="操作员"
           min-width="135"
           ><template #default="{ row }">{{
             trackingPersonnelLabel(row.operatorCode, row.operatorName)
           }}</template></el-table-column
         ><el-table-column
+          label="报工量"
+          width="110"
+          align="right"
+        >
+          <template #default="{ row }">{{ trackingQuantity(row.reportedQuantity) }}</template>
+        </el-table-column>
+        <el-table-column
           label="报工组长"
           min-width="135"
           ><template #default="{ row }">{{
             trackingPersonnelLabel(row.reportLeaderCode, row.reportLeaderName)
           }}</template></el-table-column
         ><el-table-column
+          v-if="!auxiliaryOnly"
           label="报工结果"
           min-width="110"
           ><template #default="{ row }">{{
             trackingCompletionLabel(row.completionKind)
           }}</template></el-table-column
         ><el-table-column
-          label="报工量"
-          width="150"
-          align="right"
-          ><template #default="{ row }">{{
-            trackingQuantity(row.reportedQuantity)
-          }}</template></el-table-column
-        ><el-table-column
+          v-if="!auxiliaryOnly"
           label="到站时间"
           min-width="180"
           ><template #default="{ row }">{{
-            trackingTime(row.arrivedAt)
+            row.reportType === 'tracking' ? trackingTime(row.arrivedAt) : '—'
           }}</template></el-table-column
         ><el-table-column
-          label="完成时间"
+          label="报工时间"
           min-width="180"
           ><template #default="{ row }">{{
             trackingTime(row.completedAt)
           }}</template></el-table-column
         >
         <el-table-column
+          v-if="!auxiliaryOnly"
           label="操作"
           width="132"
           fixed="right"
@@ -378,6 +445,7 @@
             <el-button
               type="primary"
               link
+              v-if="row.reportType === 'tracking'"
               @click="openOperatorCorrection(row)"
               >{{ canOperate && row.canCorrectOperator ? '更正操作员' : '查看更正记录' }}</el-button
             >
@@ -437,6 +505,8 @@
 import { Refresh } from '@element-plus/icons-vue';
 import {
   trackingCardStatuses,
+  reportTypes,
+  reportTypeLabels,
   trackingCardStatusLabels,
   trackingPermissions,
   workbenchPermissions,
@@ -478,6 +548,7 @@ import {
   useTrackingPageScope,
   type TrackingCardItem,
   type TrackingReport,
+  type ProductionReport,
 } from './tracking-requests';
 import { useTrackingRecords } from './use-tracking-records';
 import { useTrackingWorkbench } from './use-tracking-workbench';
@@ -496,6 +567,14 @@ const status = ref<(typeof trackingCardStatuses)[number] | ''>('');
 const resolution = ref<keyof typeof abnormalityResolutionLabels | ''>('');
 const keyword = ref('');
 const view = ref<'cards' | 'history'>('cards');
+function reportKey(row: ProductionReport) {
+  return row.reportType + '-' + row.id;
+}
+type ReportQuery = NonNullable<Parameters<typeof listProductionTrackingReports>[0]>;
+const reportFilter = ref<ReportQuery>({});
+const reportDates = ref<[string, string] | null>(null);
+const appliedReports = shallowRef<ReportQuery>({});
+const auxiliaryOnly = computed(() => appliedReports.value.reportType === 'auxiliary');
 const {
   context,
   loading: contextLoading,
@@ -537,7 +616,7 @@ const reports = useTrackingRecords({
   sourceKey: () => (view.value === 'history' ? 'history' : undefined),
   fetchPage: (page, pageSize, signal) =>
     listProductionTrackingReports(
-      { taskId: applied.value.taskId, stepId: applied.value.stepId, page, pageSize },
+      { ...appliedReports.value, page, pageSize },
       { signal, skipErrorHandling: true },
     ),
 });
@@ -561,6 +640,22 @@ function changePageSize(size: number): void {
   current.value.changePageSize(size);
 }
 function search(): void {
+  applyFilters();
+  const query =
+    view.value === 'history' ? { view: 'history', ...appliedReports.value } : applied.value;
+  const target = { name: 'production-tracking', query };
+  lastLocation = router.resolve(target).fullPath;
+  if (route.fullPath !== lastLocation) void router.replace(target);
+}
+function applyFilters(): void {
+  appliedReports.value = {
+    ...reportFilter.value,
+    reportType: reportFilter.value.reportType || undefined,
+    taskId: taskId.value ?? undefined,
+    startDate: reportDates.value?.[0],
+    endDate: reportDates.value?.[1],
+    stepId: stepId.value || undefined,
+  };
   normalizeKeyword();
   applied.value = {
     taskId: taskId.value ?? undefined,
@@ -581,6 +676,11 @@ function selectStep(id: string): void {
 }
 function resetQuery(): void {
   taskId.value = null;
+  resetFilters();
+}
+function resetFilters() {
+  reportFilter.value = {};
+  reportDates.value = null;
   stepId.value = status.value = resolution.value = keyword.value = '';
   search();
 }
@@ -631,25 +731,34 @@ watch(
     const id = query.taskId ?? query.batchId;
     const step = query.stepId ?? query.stepRecordId;
     const card = query.cardId;
-    const location = JSON.stringify([
-      id,
-      step,
-      card,
-      query.view,
-      query.action,
-      query.quantityCorrection,
-    ]);
-    if (location === lastLocation) return;
-    lastLocation = location;
-    if (!id && !card && !query.view) return;
-    if (typeof id === 'string' && trackingIdPattern.test(id)) taskId.value = id;
+    if (route.fullPath === lastLocation) return;
+    lastLocation = route.fullPath;
+    taskId.value = typeof id === 'string' && trackingIdPattern.test(id) ? id : null;
     stepId.value = typeof step === 'string' && trackingIdPattern.test(step) ? step : '';
     view.value = query.view === 'history' ? 'history' : 'cards';
-    if (typeof card !== 'string' || !trackingIdPattern.test(card)) {
-      search();
-      return;
-    }
-    if (id) search();
+    keyword.value = typeof query.keyword === 'string' ? query.keyword : '';
+    status.value = trackingCardStatuses.find((item) => item === query.status) ?? '';
+    resolution.value =
+      typeof query.abnormalityResolution === 'string' &&
+      Object.hasOwn(abnormalityResolutionLabels, query.abnormalityResolution)
+        ? (query.abnormalityResolution as keyof typeof abnormalityResolutionLabels)
+        : '';
+    reportFilter.value = {
+      stepKeyword: typeof query.stepKeyword === 'string' ? query.stepKeyword : undefined,
+      operatorKeyword:
+        typeof query.operatorKeyword === 'string' ? query.operatorKeyword : undefined,
+      leaderKeyword: typeof query.leaderKeyword === 'string' ? query.leaderKeyword : undefined,
+      reportType:
+        query.reportType === 'auxiliary' || query.reportType === 'tracking'
+          ? query.reportType
+          : undefined,
+    };
+    reportDates.value =
+      typeof query.startDate === 'string' && typeof query.endDate === 'string'
+        ? [query.startDate, query.endDate]
+        : null;
+    applyFilters();
+    if (typeof card !== 'string' || !trackingIdPattern.test(card)) return;
     openCard(card, query.action === 'adjust' || query.quantityCorrection ? 'adjust' : undefined);
   },
   { immediate: true },
@@ -677,6 +786,9 @@ useActivePageSerialScan(
 .tracking-page {
   display: grid;
   gap: 16px;
+}
+.view-switch {
+  margin-bottom: 16px;
 }
 .panel {
   min-width: 0;

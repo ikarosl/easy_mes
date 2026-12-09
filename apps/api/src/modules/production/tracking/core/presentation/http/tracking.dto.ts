@@ -1,4 +1,6 @@
 import {
+  reportTypes,
+  type ReportType,
   taskStatuses,
   trackingCardStatuses,
   trackingResolutions,
@@ -10,6 +12,8 @@ import {
   type WorkOrderType,
 } from '@mes/contracts/production';
 import {
+  ApiExtraModels,
+  getSchemaPath,
   ApiProperty,
   ApiPropertyOptional,
   IntersectionType,
@@ -30,6 +34,7 @@ import {
   ValidateBy,
   ValidateIf,
 } from 'class-validator';
+import { isWorkOrderDate } from '../../../../domain/work-order.js';
 import { isDatabaseId } from '../../../../../../common/persistence/database-id.js';
 import { toQueryBoolean } from '../../../../../../presentation/http/query-transform.js';
 import {
@@ -47,6 +52,7 @@ import {
   WorkOrderVersionDto,
 } from '../../../../presentation/http/work-order.dto.js';
 import type {
+  AuxiliaryReportInput,
   AssignTrackingOperatorInput,
   CorrectTrackingOperatorInput,
   TrackingCardBulkCreationInput,
@@ -65,6 +71,7 @@ import {
   type TrackingCompletionKind,
   type TrackingOperatorCorrection,
   type TrackingPersonnelSnapshot,
+  type AuxiliaryReport,
   type TrackingReport,
   type TrackingScanResult,
   type TrackingStep,
@@ -133,7 +140,7 @@ export class TrackingTaskOptionsQueryDto extends WorkOrderSearchQueryDto {
     enum: [...trackingTaskScopes],
     enumName: 'TrackingTaskScope',
     default: 'all',
-    description: 'active 仅返回执行中的批量任务，包含没有所属工单的任务。',
+    description: 'active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的任务。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(trackingTaskScopes)
@@ -152,6 +159,42 @@ export class TrackingWorkbenchQueryDto {
 }
 
 export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({ enum: reportTypes, enumName: 'ReportType' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(reportTypes)
+  reportType?: ReportType;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  stepKeyword?: string;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  operatorKeyword?: string;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  leaderKeyword?: string;
+
+  @ApiPropertyOptional({ format: 'date' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
+  startDate?: string;
+
+  @ApiPropertyOptional({ format: 'date' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
+  endDate?: string;
+
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
@@ -194,6 +237,21 @@ export class CreateProductionTrackingCardDto
   quantity!: number;
 }
 
+export class AuxiliaryReportInputDto
+  extends IntersectionType(
+    TrackingTaskParamDto,
+    PickType(CreateProductionTrackingCardDto, ['personnelId', 'quantity']),
+  )
+  implements AuxiliaryReportInput
+{
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  operatorId!: string;
+
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  processStepId!: string;
+}
 export class CreateProductionTrackingCardsDto
   extends TrackingCreationDto
   implements TrackingCardBulkCreationInput
@@ -470,6 +528,9 @@ export class TrackingReportDto
   extends OmitType(TrackingVisitDto, ['completedAt', 'completedBy', 'reportedQuantity'])
   implements TrackingReport
 {
+  @ApiProperty({ enum: ['tracking'] })
+  reportType!: 'tracking';
+
   @ApiProperty({ type: 'integer', minimum: 1, description: '追踪卡的当前版本。' })
   cardVersion!: number;
 
@@ -542,9 +603,64 @@ export class TrackingTaskPageDto extends PageDto {
   items!: TrackingTaskDto[];
 }
 
+export class AuxiliaryStepOptionDto extends PickType(TrackingVisitDto, [
+  'id',
+  'stepCode',
+  'stepName',
+]) {}
+
+export class AuxiliaryReportDto
+  extends PickType(TrackingReportDto, [
+    'id',
+    'taskId',
+    'taskNo',
+    'stepCode',
+    'stepName',
+    'completedAt',
+    'completedBy',
+  ])
+  implements AuxiliaryReport
+{
+  @ApiProperty({ enum: ['auxiliary'] })
+  reportType!: 'auxiliary';
+
+  @ApiProperty(quantityInput)
+  reportedQuantity!: number;
+
+  @ApiProperty(databaseId)
+  processStepId!: string;
+
+  @ApiProperty(databaseId)
+  operatorId!: string;
+
+  @ApiProperty()
+  operatorCode!: string;
+
+  @ApiProperty()
+  operatorName!: string;
+
+  @ApiProperty(databaseId)
+  reportLeaderId!: string;
+
+  @ApiProperty()
+  reportLeaderCode!: string;
+
+  @ApiProperty()
+  reportLeaderName!: string;
+}
+
+@ApiExtraModels(TrackingReportDto, AuxiliaryReportDto)
 export class TrackingReportPageDto extends PageDto {
-  @ApiProperty({ type: [TrackingReportDto] })
-  items!: TrackingReportDto[];
+  @ApiProperty({
+    type: 'array',
+    items: {
+      oneOf: [
+        { $ref: getSchemaPath(TrackingReportDto) },
+        { $ref: getSchemaPath(AuxiliaryReportDto) },
+      ],
+    },
+  })
+  items!: (TrackingReportDto | AuxiliaryReportDto)[];
 }
 
 export class TrackingOperatorCorrectionPageDto extends PageDto {

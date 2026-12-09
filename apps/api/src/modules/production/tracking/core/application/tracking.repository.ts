@@ -1,10 +1,10 @@
-import type { TrackingCardStatus, TrackingResolution } from '@mes/contracts/production';
+import type { ReportType, TrackingCardStatus, TrackingResolution } from '@mes/contracts/production';
 import type {
   CreateTrackingCardsResult,
   TrackingCard,
   TrackingCardDetail,
   TrackingOperatorCorrection,
-  TrackingReport,
+  ProductionReport,
   TrackingScanResult,
   TrackingTask,
   TrackingTaskScope,
@@ -34,7 +34,21 @@ export interface TrackingTaskFilter extends TrackingPagination {
   keyword?: string;
 }
 
+export interface AuxiliaryReportInput {
+  taskId: string;
+  processStepId: string;
+  personnelId: string;
+  operatorId: string;
+  quantity: number;
+}
+
 export interface TrackingReportFilter extends TrackingPagination {
+  reportType?: ReportType;
+  stepKeyword?: string;
+  operatorKeyword?: string;
+  leaderKeyword?: string;
+  startDate?: string;
+  endDate?: string;
   taskId?: string;
   stepId?: string;
   personnelId?: string;
@@ -91,7 +105,11 @@ export abstract class TrackingRepository {
   abstract getCard(cardId: string): Promise<TrackingCardDetail>;
   abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
   abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
-  abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>>;
+  abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>>;
+  abstract reportAuxiliary(
+    input: AuxiliaryReportInput,
+    context: TrackingCommandContext,
+  ): Promise<string>;
   abstract listOperatorCorrections(
     visitId: string,
     pagination: TrackingPagination,

@@ -287,6 +287,7 @@
       :visible="pageActive && !mutation && !outputTask && !materialTask"
       :task="selectedTask"
       :history="detailHistory"
+      :scope="scope"
       :loading="detailLoading"
       :failed="detailFailed"
       :can-update="canUpdate"

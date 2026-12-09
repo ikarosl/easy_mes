@@ -19,9 +19,10 @@ export type TrackingCard = Awaited<ReturnType<typeof getProductionTrackingCard>>
 export type TrackingCardItem = Awaited<
   ReturnType<typeof listProductionTrackingCards>
 >['data']['items'][number];
-export type TrackingReport = Awaited<
+export type ProductionReport = Awaited<
   ReturnType<typeof listProductionTrackingReports>
 >['data']['items'][number];
+export type TrackingReport = Extract<ProductionReport, { reportType: 'tracking' }>;
 export type TrackingWorkbench = Awaited<ReturnType<typeof getProductionTrackingWorkbench>>['data'];
 export type TrackingStep = TrackingWorkbench['steps'][number];
 export type TrackingAbnormality = Awaited<

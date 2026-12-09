@@ -66,6 +66,7 @@ const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
   ['0014_process_routes', ['process_routes', 'process_route_steps']],
   ['0015_production_tasks', ['production_task', 'production_task_step']],
   ['0016_identity_personnel', ['identity_personnel']],
+  ['0033_production_auxiliary_reports', ['production_auxiliary_report']],
   [
     '0017_production_tracking',
     [

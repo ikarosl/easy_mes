@@ -1,3 +1,4 @@
+import { ProcessStepModule } from '../../product/processes/public.js';
 import { Module } from '@nestjs/common';
 import { IdentityModule } from '../../identity/public.js';
 import { TrackingRepository } from './core/application/tracking.repository.js';
@@ -11,7 +12,7 @@ import { MysqlBakingTrays } from './trays/infrastructure/mysql-baking-trays.js';
 import { BakingTraysController } from './trays/presentation/baking-trays.controller.js';
 
 @Module({
-  imports: [IdentityModule, TrackingEventsModule],
+  imports: [IdentityModule, TrackingEventsModule, ProcessStepModule],
   controllers: [TrackingController, BakingTraysController],
   providers: [
     { provide: BakingTrays, useClass: MysqlBakingTrays },

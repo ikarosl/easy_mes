@@ -1,4 +1,6 @@
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
+import { ProcessStepService } from '../../../../product/processes/public.js';
 import { Injectable } from '@nestjs/common';
 import {
   assertTrackingQuantity,
@@ -7,13 +9,14 @@ import {
   type TrackingCard,
   type TrackingCardDetail,
   type TrackingOperatorCorrection,
-  type TrackingReport,
+  type ProductionReport,
   type TrackingScanResult,
   type TrackingTask,
   type TrackingWorkbench,
 } from '../domain/tracking.js';
 import {
   TrackingRepository,
+  type AuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingOperatorInput,
   type TrackingCardBulkCreationInput,
@@ -31,7 +34,10 @@ import {
 
 @Injectable()
 export class TrackingService {
-  constructor(private readonly repository: TrackingRepository) {}
+  constructor(
+    private readonly repository: TrackingRepository,
+    private readonly steps: ProcessStepService,
+  ) {}
 
   listCards(filter: TrackingCardFilter): Promise<TrackingPage<TrackingCard>> {
     return this.repository.listCards({
@@ -52,7 +58,21 @@ export class TrackingService {
     return this.repository.getWorkbench(taskId, includeSummary);
   }
 
-  listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>> {
+  listAuxiliarySteps() {
+    return this.steps.listAuxiliarySteps();
+  }
+
+  async reportAuxiliary(
+    input: AuxiliaryReportInput,
+    context: TrackingCommandContext,
+  ): Promise<{ id: string }> {
+    assertTrackingQuantity(input.quantity);
+    return { id: await this.repository.reportAuxiliary(input, context) };
+  }
+
+  listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>> {
+    if (filter.startDate && filter.endDate && filter.startDate > filter.endDate)
+      throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '开始日期不能晚于结束日期');
     return this.repository.listReports(filter);
   }
 

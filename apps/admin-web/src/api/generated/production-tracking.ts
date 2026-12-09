@@ -7,6 +7,8 @@
 import type {
   AdjustTrackingQuantityDto,
   AssignProductionTrackingOperatorDto,
+  AuxiliaryReportInputDto,
+  AuxiliaryStepOptionDto,
   CompleteProductionTrackingVisitDto,
   CorrectProductionTrackingOperatorDto,
   CorrectTrackingScrapDto,
@@ -43,6 +45,7 @@ import type {
   TrackingReportPageDto,
   TrackingScanResultDto,
   TrackingTaskPageDto,
+  TrackingVisitParamDto,
   TrackingWorkbenchDto,
   VoidProductionTrackingCardDto,
 } from './api.schemas';
@@ -105,7 +108,35 @@ export const getProductionTrackingWorkbench = (
   );
 };
 /**
- * @summary 查询工序报工及整盘报废记录
+ * @summary 查询全部启用的辅助工序
+ */
+export const listAuxiliarySteps = (
+  options?: SecondParameter<typeof apiRequest<AuxiliaryStepOptionDto[]>>,
+) => {
+  return apiRequest<AuxiliaryStepOptionDto[]>(
+    { url: `/api/production/tracking-workbench/auxiliary-steps`, method: 'GET' },
+    options,
+  );
+};
+/**
+ * @summary 登记一笔辅助报工
+ */
+export const createAuxiliaryReport = (
+  auxiliaryReportInputDto: AuxiliaryReportInputDto,
+  options?: SecondParameter<typeof apiRequest<TrackingVisitParamDto>>,
+) => {
+  return apiRequest<TrackingVisitParamDto>(
+    {
+      url: `/api/production/auxiliary-reports`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: auxiliaryReportInputDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询追踪卡报工、整盘报废和辅助报工记录
  */
 export const listProductionTrackingReports = (
   params?: ListProductionTrackingReportsParams,
@@ -479,6 +510,10 @@ export type ListProductionTrackingTaskOptionsResult = NonNullable<
 >;
 export type GetProductionTrackingWorkbenchResult = NonNullable<
   Awaited<ReturnType<typeof getProductionTrackingWorkbench>>
+>;
+export type ListAuxiliaryStepsResult = NonNullable<Awaited<ReturnType<typeof listAuxiliarySteps>>>;
+export type CreateAuxiliaryReportResult = NonNullable<
+  Awaited<ReturnType<typeof createAuxiliaryReport>>
 >;
 export type ListProductionTrackingReportsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTrackingReports>>

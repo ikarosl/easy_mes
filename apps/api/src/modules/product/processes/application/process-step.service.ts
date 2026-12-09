@@ -96,6 +96,14 @@ export class ProcessStepService {
   }
 
   requireEnabledForRoute(id: string): Promise<ProcessStepRouteDefinition> {
-    return this.steps.requireEnabledForRoute(id);
+    return this.steps.requireEnabled(id, 'regular');
+  }
+
+  requireAuxiliaryStep(id: string): Promise<ProcessStepRouteDefinition> {
+    return this.steps.requireEnabled(id, 'auxiliary');
+  }
+
+  listAuxiliarySteps() {
+    return this.steps.listAuxiliarySteps();
   }
 }

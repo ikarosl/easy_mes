@@ -167,13 +167,13 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   },
   {
     parentGroup: '生产管理',
-    group: '追踪卡管理',
+    group: '生产追踪与报工',
     name: '查看追踪卡和报工',
     code: trackingPermissions.view,
   },
   {
     parentGroup: '生产管理',
-    group: '追踪卡管理',
+    group: '生产追踪与报工',
     name: '办理追踪卡',
     code: trackingPermissions.manage,
   },
@@ -186,7 +186,7 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   {
     parentGroup: '生产管理',
     group: '生产工作台',
-    name: '办理工序作业和绑码',
+    name: '办理工序作业、辅助报工和绑码',
     code: workbenchPermissions.operate,
   },
   {

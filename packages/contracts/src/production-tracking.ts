@@ -1,3 +1,10 @@
+export const reportTypes = ['tracking', 'auxiliary'] as const;
+export type ReportType = (typeof reportTypes)[number];
+export const reportTypeLabels = {
+  tracking: '追踪卡报工',
+  auxiliary: '辅助报工',
+} as const satisfies Record<ReportType, string>;
+
 export const trackingPermissions = {
   view: 'production:tracking:view',
   manage: 'production:tracking:manage',

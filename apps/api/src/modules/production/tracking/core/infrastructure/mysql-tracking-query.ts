@@ -17,6 +17,8 @@ import {
   type TrackingCardDetail,
   type TrackingCompletionKind,
   type TrackingReport,
+  type ProductionReport,
+  type AuxiliaryReport,
   type TrackingTask,
   type TrackingVisit,
   type TrackingWorkbench,
@@ -112,7 +114,27 @@ interface TrackingVisitRow extends RowDataPacket {
   reported_quantity: number | null;
 }
 
+interface AuxiliaryReportRow extends RowDataPacket {
+  report_type: 'auxiliary';
+  id: string;
+  task_id: string;
+  task_no: string;
+  step_id: string;
+  step_code: string;
+  step_name: string;
+  operator_id: string;
+  operator_code: string;
+  operator_name: string;
+  report_leader_id: string;
+  report_leader_code: string;
+  report_leader_name: string;
+  completed_at: string;
+  completed_by: string;
+  reported_quantity: number;
+}
+
 interface TrackingReportRow extends TrackingVisitRow {
+  report_type: 'tracking';
   card_version: number;
   can_correct_operator: 0 | 1 | '0' | '1' | null;
 }
@@ -226,6 +248,7 @@ export async function listTrackingTaskOptions(
 ): Promise<TrackingPage<TrackingTask>> {
   const conditions: string[] = [];
   const values: string[] = [];
+  if (filter.scope === 'auxiliary') conditions.push("t.status IN ('pending','doing')");
   if (filter.scope === 'active')
     conditions.push("t.status = 'doing' AND t.task_type = 'mass_production'");
   if (filter.keyword) {
@@ -245,26 +268,86 @@ export async function listTrackingTaskOptions(
   return { ...page, items: page.items.map(mapTask) };
 }
 
+const cardReports = `SELECT 'tracking' AS report_type, ${visitColumns}, c.version AS card_version,
+  (${trackingOperatorCorrectionSql}) AS can_correct_operator
+  FROM ${visitFrom} WHERE v.completed_at IS NOT NULL`;
+
+const auxiliaryReports = `SELECT 'auxiliary' AS report_type, a.id, NULL AS card_id, NULL AS card_no,
+  a.task_id, t.task_no, a.process_step_id AS step_id, NULL AS step_order, a.step_code, a.step_name,
+  t.product_id, t.product_code, t.product_name, NULL AS personnel_id, NULL AS personnel_code, NULL AS personnel_name,
+  a.operator_id, a.operator_code, a.operator_name, a.report_leader_id, a.report_leader_code, a.report_leader_name,
+  NULL AS arrived_at, NULL AS arrived_by, a.completed_at, a.completed_by, NULL AS completion_kind,
+  a.reported_quantity, NULL AS card_version, 0 AS can_correct_operator
+  FROM production_auxiliary_report a JOIN production_task t ON t.id = a.task_id`;
+
 export async function listTrackingReports(
   db: PoolConnection,
   filter: TrackingReportFilter,
-): Promise<TrackingPage<TrackingReport>> {
-  const conditions = ['v.completed_at IS NOT NULL'];
+): Promise<TrackingPage<ProductionReport>> {
+  const conditions: string[] = [];
   const values: string[] = [];
-  applyFilter(conditions, values, 'c.task_id = CAST(? AS UNSIGNED)', filter.taskId);
-  applyFilter(conditions, values, 'v.task_step_id = CAST(? AS UNSIGNED)', filter.stepId);
-  applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
-  const page = await readTrackingPage<TrackingReportRow>(
-    db,
-    filter,
-    `${visitColumns}, c.version AS card_version,
-      (${trackingOperatorCorrectionSql}) AS can_correct_operator`,
-    visitFrom,
+  const source =
+    filter.reportType === 'tracking'
+      ? cardReports
+      : filter.reportType === 'auxiliary'
+        ? auxiliaryReports
+        : `${cardReports} UNION ALL ${auxiliaryReports}`;
+  applyFilter(conditions, values, 'task_id = CAST(? AS UNSIGNED)', filter.taskId);
+  applyFilter(
     conditions,
     values,
-    'v.completed_at DESC, v.id DESC',
+    "report_type = 'tracking' AND step_id = CAST(? AS UNSIGNED)",
+    filter.stepId,
   );
-  return { ...page, items: page.items.map(mapReport) };
+  applyFilter(conditions, values, 'personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
+  applyFilter(conditions, values, 'completed_at >= ?', filter.startDate);
+  applyFilter(conditions, values, "completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
+  for (const [prefix, keyword] of [
+    ['step', filter.stepKeyword],
+    ['operator', filter.operatorKeyword],
+    ['report_leader', filter.leaderKeyword],
+  ] as const) {
+    if (!keyword) continue;
+    conditions.push(`(${prefix}_code LIKE ? ESCAPE '!' OR ${prefix}_name LIKE ? ESCAPE '!')`);
+    const pattern = searchPattern(keyword);
+    values.push(pattern, pattern);
+  }
+  const page = await readTrackingPage<TrackingReportRow | AuxiliaryReportRow>(
+    db,
+    filter,
+    '*',
+    `(${source}) reports`,
+    conditions,
+    values,
+    'completed_at DESC, report_type, id DESC',
+  );
+  return {
+    ...page,
+    items: page.items.map((row) =>
+      row.report_type === 'tracking' ? mapReport(row) : mapAuxiliaryReport(row),
+    ),
+  };
+}
+
+function mapAuxiliaryReport(row: AuxiliaryReportRow): AuxiliaryReport {
+  return {
+    reportType: 'auxiliary',
+    id: row.id,
+    taskId: row.task_id,
+    taskNo: row.task_no,
+    processStepId: row.step_id,
+    stepCode: row.step_code,
+    stepName: row.step_name,
+    operatorId: row.operator_id,
+    operatorCode: row.operator_code,
+    operatorName: row.operator_name,
+    reportLeaderId: row.report_leader_id,
+    reportLeaderCode: row.report_leader_code,
+    reportLeaderName: row.report_leader_name,
+    reportedQuantity: row.reported_quantity,
+    completedBy: row.completed_by,
+    completedAt: beijingWallDateTimeToISOString(row.completed_at),
+  };
 }
 
 export async function readTrackingCard(
@@ -496,6 +579,7 @@ function mapReport(row: TrackingReportRow): TrackingReport {
   }
   return {
     ...visit,
+    reportType: 'tracking',
     completedAt,
     completedBy,
     reportedQuantity,

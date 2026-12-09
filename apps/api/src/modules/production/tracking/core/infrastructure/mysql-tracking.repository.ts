@@ -10,10 +10,12 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../../../common/idempotency/mysql-idempotency.js';
+import { ProcessStepService } from '../../../../product/processes/public.js';
 import { TrackingPersonnelDirectory } from '../../../../identity/public.js';
 import { releaseNormalMarksForVoid } from '../../events/infrastructure/mysql-tracking-item-marks.js';
 import {
   TrackingRepository,
+  type AuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingOperatorInput,
   type TrackingCardBulkCreationInput,
@@ -40,7 +42,7 @@ import {
   type TrackingCardDetail,
   type TrackingOperatorCorrection,
   type TrackingPersonnelSnapshot,
-  type TrackingReport,
+  type ProductionReport,
   type TrackingScanResult,
   type TrackingTask,
   type TrackingWorkbench,
@@ -80,13 +82,18 @@ interface VisitIdRow extends RowDataPacket {
   id: string;
 }
 
+const auxiliaryAction = 'production.auxiliary.report';
 type TrackingAction =
+  | typeof auxiliaryAction
   | (typeof trackingCardAuditActions)[keyof typeof trackingCardAuditActions]
   | (typeof trackingVisitAuditActions)[keyof typeof trackingVisitAuditActions];
 
 @Injectable()
 export class MysqlTrackingRepository extends TrackingRepository {
-  constructor(private readonly personnel: TrackingPersonnelDirectory) {
+  constructor(
+    private readonly personnel: TrackingPersonnelDirectory,
+    private readonly steps: ProcessStepService,
+  ) {
     super();
   }
 
@@ -106,8 +113,59 @@ export class MysqlTrackingRepository extends TrackingRepository {
     return withTransaction((db) => readTrackingWorkbench(db, taskId, includeSummary));
   }
 
-  listReports(filter: TrackingReportFilter): Promise<TrackingPage<TrackingReport>> {
+  listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>> {
     return withTransaction((db) => listTrackingReports(db, filter));
+  }
+
+  reportAuxiliary(input: AuxiliaryReportInput, context: TrackingCommandContext): Promise<string> {
+    return this.executeOnce(
+      auxiliaryAction,
+      { ...input },
+      context,
+      (id) => {
+        if (!isDatabaseId(id)) throw new Error('辅助报工记录编号无效');
+        return id;
+      },
+      async (db) => {
+        const task = await lockTrackingTask(db, input.taskId);
+        if (task.status !== 'pending' && task.status !== 'doing')
+          throw trackingStateConflict('只有已下达或执行中的任务可以辅助报工，请重新选择任务');
+        const step = await this.steps.requireAuxiliaryStep(input.processStepId);
+        const leader = await this.requireLeader(db, input.personnelId);
+        const operator = await this.personnel.requireActive(input.operatorId, db);
+        await db.execute(
+          `INSERT INTO production_auxiliary_report
+          (task_id, process_step_id, step_code, step_name, operator_id, operator_code, operator_name,
+           report_leader_id, report_leader_code, report_leader_name, reported_quantity, completed_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            task.id,
+            step.id,
+            step.stepCode,
+            step.stepName,
+            operator.id,
+            operator.code,
+            operator.name,
+            leader.personnelId,
+            leader.personnelCode,
+            leader.personnelName,
+            input.quantity,
+            context.actorId,
+          ],
+        );
+        const [[row]] = await db.execute<VisitIdRow[]>(
+          'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
+        );
+        await writeTransactionalAudit(db, {
+          actorId: context.actorId,
+          action: auxiliaryAction,
+          targetId: row.id,
+          before: null,
+          after: { ...input },
+        });
+        return row.id;
+      },
+    );
   }
 
   listOperatorCorrections(

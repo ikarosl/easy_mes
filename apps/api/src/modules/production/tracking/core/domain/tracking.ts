@@ -23,7 +23,7 @@ export const trackingVisitAuditActions = {
 export const trackingCompletionKinds = ['reported', 'scrapped'] as const;
 export type TrackingCompletionKind = (typeof trackingCompletionKinds)[number];
 export const trackingOperatorCorrectionHours = 48;
-export const trackingTaskScopes = ['all', 'active'] as const;
+export const trackingTaskScopes = ['all', 'active', 'auxiliary'] as const;
 export type TrackingTaskScope = (typeof trackingTaskScopes)[number];
 
 export interface TrackingPersonnelSnapshot {
@@ -136,7 +136,29 @@ export function getTrackingCardVoidBlockedReason(state: TrackingCardVoidState): 
   return '这张追踪卡的状态与到站记录不符，请刷新后核对';
 }
 
+export interface AuxiliaryReport {
+  reportType: 'auxiliary';
+  id: string;
+  taskId: string;
+  taskNo: string;
+  processStepId: string;
+  stepCode: string;
+  stepName: string;
+  operatorId: string;
+  operatorCode: string;
+  operatorName: string;
+  reportLeaderId: string;
+  reportLeaderCode: string;
+  reportLeaderName: string;
+  reportedQuantity: number;
+  completedAt: string;
+  completedBy: string;
+}
+
+export type ProductionReport = TrackingReport | AuxiliaryReport;
+
 export interface TrackingReport extends TrackingVisit {
+  reportType: 'tracking';
   cardVersion: number;
   canCorrectOperator: boolean;
   completedAt: string;
@@ -205,7 +227,7 @@ export function assertTrackingQuantity(quantity: number): void {
     throw new BusinessRuleError(
       'invalid-input',
       'VALIDATION_ERROR',
-      '建卡数量须为 1 至 99,999,999 的整数',
+      '数量须为 1 至 99,999,999 的整数',
     );
   }
 }

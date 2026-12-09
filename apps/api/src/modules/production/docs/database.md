@@ -9,6 +9,23 @@
 | 卡 → 到站记录 → 任务工序 | 按任务下达时的顺序，查谁登记到站、谁做工、谁确认和报了多少 | 后续任务改用其他路线，仍能查到这张卡走过的工序 |
 | 实物码 → 有效绑定 → 卡 | 当前归属的卡，以及曾经发生的解绑和改号 | 正常编码释放后可重新绑定，仍能查到原办理记录 |
 
+## 怎样核对一笔辅助报工？
+
+生产模块在 `production_auxiliary_report` 中为组长每次确认的[辅助报工](workbench-reporting.md#开工前做的备料怎样报工)新增一行。同一任务和工序可以有多笔。任务改挂、取消或结束后仍按原任务 ID 查询。工序和人员资料取登记时的值。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `id` | BIGINT UNSIGNED | 自增主键，与追踪卡作业编号分别编号 |
+| `task_id` / `process_step_id` | ID | 生产任务和标准辅助工序的 ID |
+| `step_code` / `step_name` | VARCHAR(100) | 工序编码和名称 |
+| `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100) | 实际操作员的名册 ID、编号和姓名 |
+| `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100) | 登记组长的名册 ID、编号和姓名 |
+| `reported_quantity` | INT UNSIGNED | 本次报工数量 |
+| `completed_by` | ID | 提交报工的登录账号 ID |
+| `completed_at` | DATETIME(3) | 报工时间，默认 CURRENT_TIMESTAMP(3) |
+
+所有字段必填。按任务查最近记录用 `idx_auxiliary_report_task (task_id, completed_at, id)`，跨任务查询用 `idx_auxiliary_report_completed (completed_at, id)`。合并两种报工时用报工方式和记录 ID 区分每笔。见[建表迁移](../../../../../../packages/database/migrations/0033_production_auxiliary_reports.up.sql)。
+
 ## 字段表怎么看？
 
 除逐项注明外，字段均必填、无数据库默认值，由写入命令提供。标为“可空”的字段默认 `NULL`。所有 ID 和引用 ID 均为 `BIGINT UNSIGNED`；各表 `id` 均为自增主键。业务数量、北京时间和事务遵守[数据库约定](../../../../../../docs/database-conventions.md)。时间点为 `DATETIME(3)`，计划日期为 `DATE`。各表单独列出写入和追溯需要的键，状态转换由后端检查。

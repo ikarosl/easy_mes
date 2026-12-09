@@ -5508,6 +5508,7 @@ export type TrackingTaskScope = (typeof TrackingTaskScope)[keyof typeof Tracking
 export const TrackingTaskScope = {
   all: 'all',
   active: 'active',
+  auxiliary: 'auxiliary',
 } as const;
 
 export interface TrackingTaskDto {
@@ -5617,6 +5618,44 @@ export interface TrackingWorkbenchDto {
   summary?: TrackingWorkbenchSummaryDto;
 }
 
+export interface AuxiliaryStepOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  stepCode: string;
+  stepName: string;
+}
+
+export interface AuxiliaryReportInputDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  personnelId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  operatorId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  processStepId: string;
+}
+
+export interface TrackingVisitParamDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+}
+
+export type ReportType = (typeof ReportType)[keyof typeof ReportType];
+
+export const ReportType = {
+  tracking: 'tracking',
+  auxiliary: 'auxiliary',
+} as const;
+
 /**
  * @nullable
  */
@@ -5627,6 +5666,13 @@ export type TrackingReportDtoCompletionKind =
 export const TrackingReportDtoCompletionKind = {
   reported: 'reported',
   scrapped: 'scrapped',
+} as const;
+
+export type TrackingReportDtoReportType =
+  (typeof TrackingReportDtoReportType)[keyof typeof TrackingReportDtoReportType];
+
+export const TrackingReportDtoReportType = {
+  tracking: 'tracking',
 } as const;
 
 export interface TrackingReportDto {
@@ -5675,6 +5721,7 @@ export interface TrackingReportDto {
   arrivedBy: string;
   /** @nullable */
   completionKind: TrackingReportDtoCompletionKind;
+  reportType: TrackingReportDtoReportType;
   /**
    * 追踪卡的当前版本。
    * @minimum 1
@@ -5692,6 +5739,42 @@ export interface TrackingReportDto {
   reportedQuantity: number;
 }
 
+export type AuxiliaryReportDtoReportType =
+  (typeof AuxiliaryReportDtoReportType)[keyof typeof AuxiliaryReportDtoReportType];
+
+export const AuxiliaryReportDtoReportType = {
+  auxiliary: 'auxiliary',
+} as const;
+
+export interface AuxiliaryReportDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  stepCode: string;
+  stepName: string;
+  completedAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  completedBy: string;
+  reportType: AuxiliaryReportDtoReportType;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  reportedQuantity: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  processStepId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  operatorId: string;
+  operatorCode: string;
+  operatorName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  reportLeaderId: string;
+  reportLeaderCode: string;
+  reportLeaderName: string;
+}
+
 export interface TrackingReportPageDto {
   /** @minimum 0 */
   total: number;
@@ -5705,7 +5788,7 @@ export interface TrackingReportPageDto {
    * @maximum 100
    */
   pageSize: number;
-  items: TrackingReportDto[];
+  items: (TrackingReportDto | AuxiliaryReportDto)[];
 }
 
 export interface CreateProductionTrackingCardDto {
@@ -7623,7 +7706,7 @@ export type ListProductionTrackingTaskOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
-  /** active 仅返回执行中的批量任务，包含没有所属工单的任务。 */
+  /** active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的任务。 */
   scope?: TrackingTaskScope;
 };
 
@@ -7643,6 +7726,15 @@ export type ListProductionTrackingReportsParams = {
    * @maximum 100
    */
   pageSize?: number;
+  reportType?: ReportType;
+  /** @maxLength 100 */
+  stepKeyword?: string;
+  /** @maxLength 100 */
+  operatorKeyword?: string;
+  /** @maxLength 100 */
+  leaderKeyword?: string;
+  startDate?: string;
+  endDate?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */

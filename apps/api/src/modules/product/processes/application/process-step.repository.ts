@@ -46,5 +46,11 @@ export abstract class ProcessStepRepository {
     actorId: string,
     action: 'process-step.upload-sop' | 'process-step.default-sop',
   ): Promise<ProcessStepWithSop>;
-  abstract requireEnabledForRoute(id: string): Promise<ProcessStepRouteDefinition>;
+  abstract requireEnabled(
+    id: string,
+    type: ProcessStepFields['stepType'],
+  ): Promise<ProcessStepRouteDefinition>;
+  abstract listAuxiliarySteps(): Promise<
+    Pick<ProcessStepRouteDefinition, 'id' | 'stepCode' | 'stepName'>[]
+  >;
 }

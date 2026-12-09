@@ -245,6 +245,12 @@
           </template>
         </el-descriptions>
       </section>
+      <AuxiliaryReportRecords
+        v-if="task.status !== 'draft'"
+        :scope="scope"
+        :task-id="task.id"
+        :visible="visible"
+      />
       <template #aside>
         <ChangeHistoryTimeline
           :state="history.state.value"
@@ -274,6 +280,8 @@ import InlineHint from '../../../components/InlineHint.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { useTechnicalFileActions } from '../../../composables/use-technical-file-actions';
 import { canPreviewFile } from '../../../utils/file-preview';
+import AuxiliaryReportRecords from '../tracking/AuxiliaryReportRecords.vue';
+import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import type { ProductionHistory } from '../history/use-production-history';
 import { formatOrderTime, formatQuantity } from '../work-orders/work-order-presentation';
 import {
@@ -292,6 +300,7 @@ const props = defineProps<{
   visible: boolean;
   task?: ProductionTask;
   history: ProductionHistory;
+  scope: WorkOrderPageScope;
   loading: boolean;
   failed: boolean;
   canUpdate: boolean;

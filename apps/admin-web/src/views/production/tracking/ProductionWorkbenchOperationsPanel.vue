@@ -361,7 +361,7 @@
     <WorkbenchRecentReports
       :task-no="context?.task.taskNo || ''"
       :task-selected="Boolean(taskId)"
-      :items="reports.rows.value"
+      :items="reports.rows.value.filter((row) => row.reportType === 'tracking')"
       :loading="reports.loading.value"
       :error="reports.failed.value ? '最近报工未加载，请刷新重试。' : ''"
       :total="reports.total.value ?? null"
@@ -526,7 +526,7 @@ const reports = useTrackingRecords({
   sourceKey: () => taskId.value ?? undefined,
   fetchPage: (page, pageSize, signal) =>
     listProductionTrackingReports(
-      { taskId: taskId.value ?? undefined, page, pageSize },
+      { taskId: taskId.value ?? undefined, reportType: 'tracking', page, pageSize },
       { signal, skipErrorHandling: true },
     ),
 });
@@ -1036,7 +1036,10 @@ async function discardVisit(): Promise<void> {
 
 function openTracking(view?: 'history'): void {
   if (canOpenTracking.value && taskId.value)
-    void router.push({ name: 'production-tracking', query: { taskId: taskId.value, view } });
+    void router.push({
+      name: 'production-tracking',
+      query: { taskId: taskId.value, view, reportType: view ? 'tracking' : undefined },
+    });
 }
 
 const sop = shallowRef<TechnicalFile & { taskId: string }>();
@@ -1064,7 +1067,8 @@ watch(
       !active.value ||
       setupLocked.value ||
       route.name !== 'production-workbench' ||
-      route.params.panel === 'code-binding'
+      route.params.panel === 'code-binding' ||
+      route.params.panel === 'auxiliary'
     )
       return;
     const id = route.query.taskId ?? route.query.batchId;

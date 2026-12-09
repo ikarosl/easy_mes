@@ -75,7 +75,7 @@ corepack pnpm image:build:web
 | 工单怎样选 BOM 版本供采购备料，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
 | 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/README.md#烤盘怎样登记和周转) |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/README.md#一盘实物怎样报工) |
-| 组长怎样代操作员报工、改正报错的人？ | [工作台报工](apps/api/src/modules/production/docs/workbench-reporting.md) |
+| 组长怎样按卡报工、登记开工前的辅助工作、改正追踪卡报错的人？ | [工作台报工](apps/api/src/modules/production/docs/workbench-reporting.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |
 | 哪些 TypeScript 类型需要前后端共用，放在哪里？ | [共享业务类型](docs/architecture.md#前后端共用的-typescript-类型放在哪里) |

@@ -170,7 +170,7 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
-    path: 'production/workbench/:panel(operations|code-binding)?',
+    path: 'production/workbench/:panel(operations|auxiliary|code-binding)?',
     name: 'production-workbench',
     component: () => import('../views/production/tracking/ProductionWorkbenchPage.vue'),
     meta: {
@@ -194,7 +194,7 @@ const pages: RouteRecordRaw[] = [
     name: 'production-tracking',
     component: () => import('../views/production/tracking/ProductionTrackingPage.vue'),
     meta: {
-      title: '生产追踪卡管理',
+      title: '生产追踪与报工',
       keepAliveName: 'ProductionTrackingPage',
       permission: trackingPermissions.view,
     },

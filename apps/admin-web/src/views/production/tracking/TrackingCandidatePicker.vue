@@ -20,6 +20,7 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
+import { taskStatusLabels } from '@mes/contracts/production';
 import type { PersonnelCategory } from '@mes/contracts/personnel';
 import { listTrackingPersonnelOptions } from '../../../api/generated/identity-personnel';
 import { listProductionTrackingTaskOptions } from '../../../api/generated/production-tracking';
@@ -30,6 +31,7 @@ import { trackingTaskLabel } from './tracking-presentation';
 import { showTrackingReadError } from './tracking-requests';
 
 interface Candidate {
+  person?: { id: string; name: string; code: string };
   id: string;
   label: string;
 }
@@ -39,6 +41,7 @@ const props = defineProps<{
   disabled?: boolean;
   category?: PersonnelCategory;
   activeTasksOnly?: boolean;
+  auxiliaryTasksOnly?: boolean;
   knownLabel?: string;
   searchPlaceholder?: string;
 }>();
@@ -63,18 +66,27 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
         );
         return {
           ...data,
-          items: data.items.map(({ id, code, name }) => ({ id, label: `${code} / ${name}` })),
+          items: data.items.map(({ id, code, name }) => ({
+            id,
+            label: `${code} / ${name}`,
+            person: { id, code, name },
+          })),
         };
       }
       const { data } = await listProductionTrackingTaskOptions(
-        { ...query, scope: props.activeTasksOnly ? 'active' : 'all' },
+        {
+          ...query,
+          scope: props.auxiliaryTasksOnly ? 'auxiliary' : props.activeTasksOnly ? 'active' : 'all',
+        },
         options,
       );
       return {
         ...data,
         items: data.items.map((task) => ({
           id: task.id,
-          label: trackingTaskLabel(task),
+          label: props.auxiliaryTasksOnly
+            ? [task.taskNo, task.productName, taskStatusLabels[task.status]].join(' / ')
+            : trackingTaskLabel(task),
         })),
       };
     },

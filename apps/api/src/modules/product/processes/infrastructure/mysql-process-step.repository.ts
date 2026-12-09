@@ -223,20 +223,33 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
     });
   }
 
-  requireEnabledForRoute(id: string): Promise<ProcessStepRouteDefinition> {
+  async listAuxiliarySteps() {
+    const [rows] = await getPool().execute<
+      (RowDataPacket & { id: string; stepCode: string; stepName: string })[]
+    >(
+      `SELECT id, step_code AS stepCode, step_name AS stepName FROM process_steps
+       WHERE status = 1 AND step_type = 'auxiliary' ORDER BY ${stepOrder}`,
+    );
+    return rows;
+  }
+
+  requireEnabled(
+    id: string,
+    type: ProcessStepFields['stepType'],
+  ): Promise<ProcessStepRouteDefinition> {
     const pool = getPool();
     return withActiveConnection(pool, async (db) => {
-      if (db === pool) throw new Error('必须在保存工艺路线的事务内核对标准工序');
+      if (db === pool) throw new Error('必须在办理事务内核对标准工序');
       const [[row]] = await db.execute<ProcessStepOptionRow[]>(
         `SELECT ${optionColumns} FROM process_steps
-         WHERE id = CAST(? AS UNSIGNED) AND status = 1 AND step_type = 'regular' FOR SHARE`,
-        [id],
+         WHERE id = CAST(? AS UNSIGNED) AND status = 1 AND step_type = ? FOR SHARE`,
+        [id, type],
       );
       if (!row) {
         throw new BusinessRuleError(
           'not-found',
           processStepErrorCodes.notAvailable,
-          '请选择已启用的常规工序',
+          type === 'regular' ? '请选择已启用的常规工序' : '请选择已启用的辅助工序',
         );
       }
       return mapProcessStepOption(row);

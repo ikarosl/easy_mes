@@ -67,6 +67,8 @@ corepack pnpm db:migrate
 
 `0032_process_step_type` 为[标准工序](../../apps/api/src/modules/product/processes/README.md)增加工序类型，已有工序默认是常规工序。退回时恢复升级前备份。
 
+`0033_production_auxiliary_reports` 建立[辅助报工表](../../apps/api/src/modules/production/docs/database.md#怎样核对一笔辅助报工)。仅在表为空时可以撤回。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。
