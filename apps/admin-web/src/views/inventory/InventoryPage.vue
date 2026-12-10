@@ -260,13 +260,15 @@ function openLocation(location: RouteLocationNamedRaw): void {
   }
 }
 
-function closeLocation(): void {
+async function closeLocation(): Promise<void> {
   if (route.name !== routeName) return;
-  if (typeof window.history.state?.inventoryParent === 'string') {
-    router.back();
-  } else {
-    void router.replace(inventoryLocation(props.kind, tab.value));
+  const hasParent = typeof window.history.state?.inventoryParent === 'string';
+  if (!hasParent || createFromReceiptLineId.value) {
+    // 返回到货页前，先让库存标签记住列表地址，清掉已关闭的新建表单。
+    const failure = await router.replace(inventoryLocation(props.kind, tab.value));
+    if (failure) return;
   }
+  if (hasParent) router.back();
 }
 
 function openMaterial(id: string, view: MaterialStockView): void {
@@ -342,7 +344,7 @@ function openOrder(direction: InventoryDirection, order: OrderLocation): void {
 
 function finishPurchaseInbound(order: OrderLocation): void {
   if (!auth.hasPermission(purchaseInboundPermissions.view)) {
-    if (createFromReceiptLineId.value) closeLocation();
+    if (createFromReceiptLineId.value) void closeLocation();
     return;
   }
   if (route.name !== routeName || tab.value !== 'inbound') return;

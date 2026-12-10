@@ -190,7 +190,7 @@ const differences = computed(() => {
 });
 
 function sourceLabel(source: PurchaseInboundSourceDto): string {
-  return [source.receiptNo, source.code, source.name].join(' · ');
+  return [source.receiptNo, source.name, source.code].join(' · ');
 }
 
 function selectSource(line: PurchaseInboundDraftLine, id: string | null): void {

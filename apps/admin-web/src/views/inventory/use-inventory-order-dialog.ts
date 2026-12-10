@@ -1,6 +1,7 @@
 import { ElMessage } from 'element-plus';
 import {
   computed,
+  nextTick,
   onActivated,
   onDeactivated,
   onScopeDispose,
@@ -215,8 +216,10 @@ export function useInventoryOrderDialog(options: {
     { immediate: true },
   );
 
-  onActivated(() => {
+  onActivated(async () => {
     active.value = true;
+    // 嵌套缓存恢复时，等待读取请求的激活钩子执行完再加载到货来源。
+    await nextTick();
     if (
       detailNeedsRefresh ||
       (!order.value &&

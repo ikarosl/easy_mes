@@ -75,7 +75,7 @@
         <PurchaseInboundDraftForm
           v-model="purchaseDraft"
           :active="active"
-          :allow-sources="intent?.mode === 'create' && !intent.receiptLineId"
+          :allow-sources="intent?.mode === 'create'"
           :disabled="locked"
           :show-errors="showErrors"
         />
