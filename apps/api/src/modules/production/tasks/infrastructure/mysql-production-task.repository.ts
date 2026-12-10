@@ -27,6 +27,7 @@ import {
 } from '../application/production-task.repository.js';
 import {
   taskErrorCodes,
+  requireTaskSelection,
   type TaskDraft,
   type TaskPlan,
   type TaskProductSnapshot,
@@ -152,6 +153,8 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       if (change.type === 'finish' || change.type === 'cancel') {
         await closeTaskMaterials(db, before, actorId, change.reason, change.reviewedDemands ?? []);
       }
+      const previousSteps =
+        change.type === 'configure-steps' ? (await readTaskDetail(db, id)).steps : undefined;
       const { assignments, values } = changeSql(change, actorId);
       const [result] = await db.execute<ResultSetHeader>(
         `UPDATE production_task SET ${assignments}, version = version + 1
@@ -160,6 +163,17 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       );
       if (result.affectedRows !== 1) throw versionConflict();
       if (change.type === 'release') await writeTaskSteps(db, id, change.steps);
+      if (change.type === 'configure-steps' && previousSteps) {
+        requireTaskSelection(
+          change.routeStepIds,
+          new Set(previousSteps.map((step) => step.routeStepId)),
+        );
+        const placeholders = change.routeStepIds.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+        await db.execute(
+          `UPDATE production_task_step SET enabled = route_step_id IN (${placeholders}) WHERE task_id = CAST(? AS UNSIGNED)`,
+          [...change.routeStepIds, id],
+        );
+      }
       const after = await readTaskDetail(db, id);
       const audit = taskAudit(after);
       const originalOrder =
@@ -170,18 +184,34 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         targetId: id,
         before: {
           ...before,
+          ...(previousSteps && { requiredSteps: requiredSteps(previousSteps) }),
           workOrderNo: originalOrder?.workOrderNo ?? null,
           workOrderStatus: originalOrder ? displayWorkOrderStatus(originalOrder.status) : null,
         },
-        after: 'reason' in change ? { ...audit, reason: change.reason } : audit,
+        after: {
+          ...audit,
+          ...('reason' in change && { reason: change.reason }),
+          ...((previousSteps || change.type === 'release') && {
+            requiredSteps: requiredSteps(after.steps),
+          }),
+        },
       });
       return render(after);
     });
   }
 }
 
+function requiredSteps(steps: TaskStoredDetail['steps']): string {
+  return steps
+    .filter((step) => step.enabled)
+    .map((step) => `${step.stepOrder}. ${step.stepName} (${step.stepCode})`)
+    .join('、');
+}
+
 function changeSql(change: TaskChange, actorId: string): ChangeSql {
   switch (change.type) {
+    case 'configure-steps':
+      return { assignments: 'updated_at = CURRENT_TIMESTAMP(3)', values: [] };
     case 'update':
       return {
         assignments: `work_order_id = CAST(? AS UNSIGNED),
@@ -236,27 +266,18 @@ async function writeTaskSteps(
     taskId,
     step.routeStepId,
     step.processStepId,
+    Number(step.enabled),
     step.stepOrder,
     step.stepCode,
     step.stepName,
-    step.description,
-    step.defaultSopFileId,
-    step.defaultSopName,
-    step.defaultSopObjectKey,
-    step.overrideSopFileId,
-    step.overrideSopName,
-    step.overrideSopObjectKey,
     step.remark,
   ]);
   const placeholders = steps.map(
-    () =>
-      '(CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, CAST(? AS UNSIGNED), ?, ?, ?)',
+    () => '(CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, ?, ?, ?)',
   );
   await db.execute(
     `INSERT INTO production_task_step (
-       task_id, route_step_id, process_step_id, step_order, step_code, step_name, description,
-       default_sop_file_id, default_sop_name, default_sop_object_key,
-       override_sop_file_id, override_sop_name, override_sop_object_key, remark
+       task_id, route_step_id, process_step_id, enabled, step_order, step_code, step_name, remark
      ) VALUES ${placeholders.join(', ')}`,
     values,
   );

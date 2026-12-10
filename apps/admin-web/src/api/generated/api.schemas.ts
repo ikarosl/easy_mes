@@ -4879,6 +4879,7 @@ export interface ProductionTaskWorkOrderOptionPageDto {
 }
 
 export interface ProductionTaskStepDto {
+  enabled: boolean;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -4887,22 +4888,6 @@ export interface ProductionTaskStepDto {
   stepOrder: number;
   stepCode: string;
   stepName: string;
-  /** @nullable */
-  description: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  defaultSopFileId: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  overrideSopFileId: string | null;
-  /** @nullable */
-  defaultSopName: string | null;
-  /** @nullable */
-  overrideSopName: string | null;
   /** @nullable */
   remark: string | null;
 }
@@ -5168,11 +5153,17 @@ export interface UpdateProductionTaskDto {
   materialDispositions?: TaskMaterialDispositionDto[];
 }
 
-export interface ProductionTaskSopOverrideDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  routeStepId: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  sopFileId: string;
+export interface ConfigureTaskStepsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  routeStepIds: string[];
 }
 
 export interface ReleaseProductionTaskDto {
@@ -5181,8 +5172,11 @@ export interface ReleaseProductionTaskDto {
    * @maximum 4294967295
    */
   version: number;
-  /** @maxItems 200 */
-  stepOverrides?: ProductionTaskSopOverrideDto[];
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  routeStepIds?: string[];
 }
 
 export interface ReviewedTaskDemandDto {
@@ -5295,7 +5289,7 @@ export interface TrackingCardDto {
   currentStepName: string | null;
   /** 当前已到站的工序是否完工。 */
   currentStepCompleted: boolean;
-  isAtLastStep: boolean;
+  requiredStepsCompleted: boolean;
   /** @minimum 0 */
   abnormalityCount: number;
   abnormalityLabels: string[];
@@ -5452,7 +5446,7 @@ export interface TrackingCardDetailDto {
   currentStepName: string | null;
   /** 当前已到站的工序是否完工。 */
   currentStepCompleted: boolean;
-  isAtLastStep: boolean;
+  requiredStepsCompleted: boolean;
   /** @minimum 0 */
   abnormalityCount: number;
   abnormalityLabels: string[];
@@ -5534,26 +5528,13 @@ export interface TrackingTaskPageDto {
 }
 
 export interface TrackingStepDto {
+  enabled: boolean;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /** @minimum 1 */
   stepOrder: number;
   stepCode: string;
   stepName: string;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  defaultSopFileId: string | null;
-  /** @nullable */
-  defaultSopName: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  overrideSopFileId: string | null;
-  /** @nullable */
-  overrideSopName: string | null;
   /**
    * 已到本站且待完工的卡数。
    * @minimum 0
@@ -5866,6 +5847,8 @@ export interface CreateProductionTrackingCardDto {
    * @nullable
    */
   remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId: string;
   /**
    * @minimum 1
    * @maximum 99999999
@@ -5901,7 +5884,7 @@ export interface TrackingCardsCreatedDto {
 }
 
 /**
- * tray 表示输入为烤盘二维码。首站空盘用 quantity 建卡。
+ * tray 表示输入为烤盘二维码。空盘用 quantity 在所选工序建卡。
  */
 export type ScanProductionTrackingCardDtoScanMode =
   (typeof ScanProductionTrackingCardDtoScanMode)[keyof typeof ScanProductionTrackingCardDtoScanMode];
@@ -5923,7 +5906,7 @@ export interface ScanProductionTrackingCardDto {
    * @maxLength 150
    */
   cardNo: string;
-  /** tray 表示输入为烤盘二维码。首站空盘用 quantity 建卡。 */
+  /** tray 表示输入为烤盘二维码。空盘用 quantity 在所选工序建卡。 */
   scanMode?: ScanProductionTrackingCardDtoScanMode;
   /**
    * @minimum 1

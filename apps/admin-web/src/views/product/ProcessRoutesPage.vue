@@ -109,7 +109,7 @@
           min-width="150"
         />
         <el-table-column
-          label="工序顺序"
+          label="路线工序"
           min-width="260"
           show-overflow-tooltip
         >
@@ -209,7 +209,7 @@
       :title="
         draft.fields.steps
           ? draft.row
-            ? '配置工序顺序'
+            ? '配置工序'
             : '从模板新增工艺路线'
           : draft.row
             ? '编辑工艺路线'
@@ -276,7 +276,7 @@
     <RouteDialog
       v-if="stepsTarget"
       :model-value="pageActive"
-      :title="stepsTarget.asTemplate ? '从模板新增工艺路线' : '配置工序顺序'"
+      :title="stepsTarget.asTemplate ? '从模板新增工艺路线' : '配置工序'"
       width="min(1060px, calc(100% - 32px))"
       :before-close="closeStepsRead"
     >

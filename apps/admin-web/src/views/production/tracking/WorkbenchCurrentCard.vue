@@ -73,10 +73,7 @@
         </div>
         <div class="card-detail">
           <span>本盘当前工序</span>
-          <strong
-            >{{ card.currentStepName || '尚未到站'
-            }}{{ card.isAtLastStep ? '（末站）' : '' }}</strong
-          >
+          <strong>{{ card.currentStepName || '尚未到站' }}</strong>
         </div>
         <div class="card-facts">
           <div class="card-detail">
@@ -149,9 +146,7 @@
             class="visit-summary"
           >
             <span v-if="currentVisit.completionKind === 'scrapped'">整盘报废</span>
-            <span v-else
-              >报工 {{ trackingQuantity(currentVisit.reportedQuantity) }}</span
-            >
+            <span v-else>报工 {{ trackingQuantity(currentVisit.reportedQuantity) }}</span>
             <span v-if="currentVisit.reportLeaderName"
               >办理组长
               {{
@@ -170,13 +165,13 @@
         aria-label="本盘工序流转"
       >
         <span
-          v-for="step in steps"
+          v-for="step in steps.filter((item) => item.enabled || visits.has(item.id))"
           :key="step.id"
           class="card-step"
           :class="stepState(step)"
         >
-          {{ step.stepOrder }}. {{ step.stepName
-          }}{{ step.id === steps.at(-1)?.id ? '（末站）' : '' }} · {{ stepLabel(step) }}
+          {{ step.stepOrder }}. {{ step.stepName }}{{ !step.enabled ? '（已取消）' : '' }} ·
+          {{ stepLabel(step) }}
         </span>
       </div>
       <p
@@ -195,8 +190,10 @@
         ><el-icon><FullScreen /></el-icon
       ></span>
       <strong>{{ trayMode ? '等待扫描烤盘二维码' : '等待识别条形码标签' }}</strong>
-      <p v-if="trayMode">首站扫空盘按本盘数量建卡，后续工序扫同一盘号到站。</p>
-      <p v-else>选择任务、工作工序与登记组长后扫码到站。首站可先建卡，后续工序沿用同一个追踪码。</p>
+      <p v-if="trayMode">在所选工序扫空盘按本盘数量建卡，后续工序扫同一盘号到站。</p>
+      <p v-else>
+        选择任务、工作工序与登记组长后扫码到站。当前工序可先建卡，后续工序沿用同一个追踪码。
+      </p>
     </section>
     <div
       v-if="card"
@@ -298,10 +295,10 @@ const flowHint = computed(() => {
   if (props.readOnlyReason) return props.readOnlyReason;
   if (card.status === 'voided' || card.status === 'scrapped' || card.status === 'completed')
     return '可打开追踪详情查看到站、报工与异常记录。';
-  if (card.status === 'unused') return '追踪卡已生成，实物进入首工序时扫码到站。';
+  if (card.status === 'unused') return '追踪卡已生成，实物进入任一必做工序时扫码到站。';
   if (currentVisit.value?.completedAt)
-    return card.isAtLastStep
-      ? '末站已报工，成品由产出流程确认。'
+    return card.requiredStepsCompleted
+      ? '本盘必做工序已全部报工，等待确认产出。'
       : '本工序已报工，可以流转至下一道工序。';
   if (!currentVisit.value?.operatorId) return '请选择操作员，再核对盘量并确认报工。';
   return '请核对当前剩余盘量并确认报工。';

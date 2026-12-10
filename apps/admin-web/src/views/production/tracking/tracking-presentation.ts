@@ -30,11 +30,11 @@ const trackingStatusType = {
 } as const satisfies Record<CardStatus, string>;
 
 export function trackingCardStatus(
-  card: Pick<TrackingCardItem, 'status' | 'isAtLastStep' | 'currentStepCompleted'>,
+  card: Pick<TrackingCardItem, 'status' | 'requiredStepsCompleted'>,
 ) {
-  if (card.isAtLastStep && card.status === 'in_progress')
+  if (card.requiredStepsCompleted && card.status === 'in_progress')
     return {
-      label: card.currentStepCompleted ? '末站待产出' : '末站待报工',
+      label: '工序齐全，待产出',
       type: trackingStatusType.in_progress,
     };
   return {

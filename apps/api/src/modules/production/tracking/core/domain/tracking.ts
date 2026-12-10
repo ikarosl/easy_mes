@@ -55,7 +55,7 @@ export interface TrackingCard extends WorkOrderProductSnapshot, TrackingPersonne
   currentStepId: string | null;
   currentStepName: string | null;
   currentStepCompleted: boolean;
-  isAtLastStep: boolean;
+  requiredStepsCompleted: boolean;
   abnormalityCount: number;
   abnormalityLabels: string[];
   activeItemMarkCount: number;
@@ -200,14 +200,11 @@ export interface TrackingOperatorCorrection extends TrackingPersonnelSnapshot {
 }
 
 export interface TrackingStep {
+  enabled: boolean;
   id: string;
   stepOrder: number;
   stepCode: string;
   stepName: string;
-  defaultSopFileId: string | null;
-  defaultSopName: string | null;
-  overrideSopFileId: string | null;
-  overrideSopName: string | null;
   currentCardCount: number;
   completedCardCount: number;
   reportedQuantity: number;

@@ -64,7 +64,7 @@
         v-if="task.status === 'draft' && task.taskType === 'mass_production'"
         class="detail-note"
       >
-        下达任务时保存所选路线的启用工序与 SOP。
+        下达时勾选本任务的必做工序，每张卡可按实际加工顺序报工。
       </InlineHint>
       <el-descriptions
         class="task-descriptions"
@@ -118,16 +118,31 @@
         class="detail-section"
         aria-label="任务工序"
       >
-        <h3>任务工序</h3>
+        <h3>
+          任务工序
+          <el-button
+            v-if="
+              canUpdate &&
+              task.taskType === 'mass_production' &&
+              ['pending', 'doing'].includes(task.status)
+            "
+            link
+            type="primary"
+            :disabled="loading || failed"
+            @click="$emit('command', task, 'configure-steps')"
+            >调整必做工序</el-button
+          >
+        </h3>
         <el-table
           :data="task.steps"
+          max-height="42vh"
           row-key="id"
           :scrollbar-tabindex="0"
           border
         >
           <el-table-column
             prop="stepOrder"
-            label="顺序"
+            label="序号"
             width="56"
           />
           <el-table-column
@@ -137,44 +152,10 @@
             <template #default="{ row }">{{ row.stepCode }} / {{ row.stepName }}</template>
           </el-table-column>
           <el-table-column
-            label="工序说明"
-            min-width="100"
+            label="必做"
+            width="72"
           >
-            <template #default="{ row }"
-              ><span class="multiline">{{ row.description || '—' }}</span></template
-            >
-          </el-table-column>
-          <el-table-column
-            label="SOP"
-            min-width="155"
-          >
-            <template #default="{ row }">
-              <div v-if="row.defaultSopName">默认 {{ row.defaultSopName }}</div>
-              <div v-if="row.overrideSopName">覆盖 {{ row.overrideSopName }}</div>
-              <span v-if="!sopName(row)">—</span>
-              <div
-                v-if="sopName(row)"
-                class="step-file-actions"
-              >
-                <el-button
-                  v-if="canPreviewFile(sopName(row))"
-                  link
-                  type="primary"
-                  :loading="selectedStepId === row.id && actions.pendingAction.value === 'preview'"
-                  :disabled="Boolean(actions.pendingAction.value)"
-                  @click="openSop(row, 'preview')"
-                  >预览当前 SOP</el-button
-                >
-                <el-button
-                  link
-                  type="primary"
-                  :loading="selectedStepId === row.id && actions.pendingAction.value === 'download'"
-                  :disabled="Boolean(actions.pendingAction.value)"
-                  @click="openSop(row, 'download')"
-                  >下载当前 SOP</el-button
-                >
-              </div>
-            </template>
+            <template #default="{ row }">{{ row.enabled ? '是' : '否' }}</template>
           </el-table-column>
           <el-table-column
             label="备注"
@@ -272,14 +253,10 @@
 
 <script setup lang="ts">
 import { taskFinishModeLabels } from '@mes/contracts/production';
-import { ref } from 'vue';
-import { downloadProductionTaskStepSop } from '../../../api/generated/production-tasks';
 import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
 import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
 import InlineHint from '../../../components/InlineHint.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
-import { useTechnicalFileActions } from '../../../composables/use-technical-file-actions';
-import { canPreviewFile } from '../../../utils/file-preview';
 import AuxiliaryReportRecords from '../tracking/AuxiliaryReportRecords.vue';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import type { ProductionHistory } from '../history/use-production-history';
@@ -296,7 +273,7 @@ import {
 } from './task-presentation';
 import type { ProductionTask } from './task-requests';
 
-const props = defineProps<{
+defineProps<{
   visible: boolean;
   task?: ProductionTask;
   history: ProductionHistory;
@@ -328,31 +305,12 @@ function runPrimary(task: ProductionTask): void {
   const command = primaryTaskCommand(task);
   if (command) emit('command', task, command);
 }
-
-type Step = ProductionTask['steps'][number];
-const selectedStepId = ref<string>();
-const sopName = (step: Step) => step.overrideSopName || step.defaultSopName || '';
-const actions = useTechnicalFileActions(
-  () => {
-    const step = props.task?.steps.find(({ id }) => id === selectedStepId.value);
-    return step && sopName(step) ? { id: step.id, originalName: sopName(step) } : null;
-  },
-  () => props.visible,
-  (id, options) => downloadProductionTaskStepSop(props.task!.id, id, options),
-);
-
-function openSop(step: Step, action: 'preview' | 'download'): void {
-  if (actions.pendingAction.value) return;
-  selectedStepId.value = step.id;
-  void actions[action]();
-}
 </script>
 
 <style scoped>
 .detail-toolbar,
 .task-identity,
-.task-actions,
-.step-file-actions {
+.task-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -368,8 +326,7 @@ function openSop(step: Step, action: 'preview' | 'download'): void {
 .task-identity strong {
   font-size: 16px;
 }
-.task-actions :deep(.el-button + .el-button),
-.step-file-actions :deep(.el-button + .el-button) {
+.task-actions :deep(.el-button + .el-button) {
   margin-left: 0;
 }
 .detail-section {

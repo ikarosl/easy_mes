@@ -232,6 +232,10 @@ export class CreateProductionTrackingCardDto
   extends TrackingCreationDto
   implements TrackingCardCreationInput
 {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  stepId!: string;
+
   @ApiProperty(quantityInput)
   @IsInt()
   @Min(1)
@@ -301,7 +305,7 @@ export class ScanProductionTrackingCardDto
 
   @ApiPropertyOptional({
     enum: ['tray'],
-    description: 'tray 表示输入为烤盘二维码。首站空盘用 quantity 建卡。',
+    description: 'tray 表示输入为烤盘二维码。空盘用 quantity 在所选工序建卡。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['tray'])
@@ -435,7 +439,7 @@ export class TrackingCardDto
   currentStepCompleted!: boolean;
 
   @ApiProperty()
-  isAtLastStep!: boolean;
+  requiredStepsCompleted!: boolean;
 
   @ApiProperty(nonnegativeInteger)
   abnormalityCount!: number;
@@ -732,6 +736,9 @@ export class TrackingOperatorCorrectionPageDto extends PageDto {
 }
 
 export class TrackingStepDto implements TrackingStep {
+  @ApiProperty()
+  enabled!: boolean;
+
   @ApiProperty(databaseId)
   id!: string;
 
@@ -743,18 +750,6 @@ export class TrackingStepDto implements TrackingStep {
 
   @ApiProperty()
   stepName!: string;
-
-  @ApiProperty(nullableId)
-  defaultSopFileId!: string | null;
-
-  @ApiProperty(nullableString)
-  defaultSopName!: string | null;
-
-  @ApiProperty(nullableId)
-  overrideSopFileId!: string | null;
-
-  @ApiProperty(nullableString)
-  overrideSopName!: string | null;
 
   @ApiProperty({ ...nonnegativeInteger, description: '已到本站且待完工的卡数。' })
   currentCardCount!: number;

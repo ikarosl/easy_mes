@@ -67,6 +67,7 @@ export interface TrackingCommandContext {
 }
 
 export interface TrackingCardCreationInput {
+  stepId: string;
   quantity: number;
   personnelId: string;
   remark?: string | null;

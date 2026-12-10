@@ -192,7 +192,10 @@ export class TrackingController {
 
   @Post('tasks/:taskId/tracking-cards')
   @RequirePermission(workbenchPermissions.operate)
-  @ApiOperation({ operationId: 'createProductionTrackingCard', summary: '现场建卡并登记首站' })
+  @ApiOperation({
+    operationId: 'createProductionTrackingCard',
+    summary: '现场建卡并在所选工序到站',
+  })
   @ApiCreatedResponse({ type: TrackingCardDetailDto })
   @ApiTrackingWrite()
   createCard(

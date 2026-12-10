@@ -43,7 +43,7 @@ interface TrackingCardRow extends RowDataPacket {
   current_step_id: string | null;
   current_step_name: string | null;
   current_step_completed: 0 | 1 | '0' | '1';
-  at_last_step: 0 | 1 | '0' | '1';
+  required_steps_completed: 0 | 1 | '0' | '1';
   abnormality_count: string;
   active_item_mark_count: string;
   scrapped_item_mark_count: string;
@@ -75,14 +75,11 @@ interface TrackingTaskRow extends RowDataPacket {
 }
 
 interface TrackingStepRow extends RowDataPacket {
+  enabled: number;
   id: string;
   step_order: number;
   step_code: string;
   step_name: string;
-  default_sop_file_id: string | null;
-  default_sop_name: string | null;
-  override_sop_file_id: string | null;
-  override_sop_name: string | null;
 }
 
 interface TrackingVisitRow extends RowDataPacket {
@@ -173,10 +170,16 @@ const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_sta
   s.id AS current_step_id, s.step_name AS current_step_name,
   EXISTS (SELECT 1 FROM production_tracking_visit v WHERE v.card_id = c.id
     AND v.task_step_id = s.id AND v.completed_at IS NOT NULL) AS current_step_completed,
-  (s.id IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM production_task_step next_step
-    WHERE next_step.task_id = c.task_id AND next_step.step_order > s.step_order
-  )) AS at_last_step,
+  (c.status = 'completed' OR (c.status = 'in_progress' AND NOT EXISTS (
+    SELECT 1 FROM production_task_step required_step
+    WHERE required_step.task_id = c.task_id AND required_step.enabled = 1 AND NOT EXISTS (
+      SELECT 1 FROM production_tracking_visit done
+      WHERE done.card_id = c.id AND done.task_step_id = required_step.id AND done.completion_kind = 'reported'
+    )
+  ) AND NOT EXISTS (
+    SELECT 1 FROM production_tracking_visit pending
+    WHERE pending.card_id = c.id AND pending.completed_at IS NULL
+  ))) AS required_steps_completed,
   (SELECT COUNT(*) FROM production_tracking_abnormality a WHERE a.card_id = c.id) AS abnormality_count,
   (SELECT COUNT(*) FROM production_tracking_item_mark m WHERE m.card_id = c.id
     AND m.active_code IS NOT NULL AND NOT EXISTS (
@@ -375,7 +378,7 @@ export async function readTrackingCards(
   );
   const [visits] = await db.execute<TrackingVisitRow[]>(
     `SELECT ${visitColumns} FROM ${visitFrom} WHERE v.card_id IN (${idPlaceholders(cardIds)})
-     ORDER BY v.card_id, s.step_order, v.id`,
+     ORDER BY v.card_id, v.arrived_at, v.id`,
     [...cardIds],
   );
   const labels = await readAbnormalityLabels(db, cardIds);
@@ -396,8 +399,7 @@ export async function readTrackingSteps(
   taskId: string,
 ): Promise<TrackingStepRow[]> {
   const [steps] = await db.execute<TrackingStepRow[]>(
-    `SELECT id, step_order, step_code, step_name, default_sop_file_id, default_sop_name,
-       override_sop_file_id, override_sop_name
+    `SELECT id, enabled, step_order, step_code, step_name
      FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED) ORDER BY step_order, id`,
     [taskId],
   );
@@ -439,13 +441,10 @@ export async function readTrackingWorkbench(
       const totals = completedByStep.get(step.id);
       return {
         id: step.id,
+        enabled: step.enabled === 1,
         stepOrder: step.step_order,
         stepCode: step.step_code,
         stepName: step.step_name,
-        defaultSopFileId: step.default_sop_file_id,
-        defaultSopName: step.default_sop_name,
-        overrideSopFileId: step.override_sop_file_id,
-        overrideSopName: step.override_sop_name,
         currentCardCount: currentCounts.get(step.id) ?? 0,
         completedCardCount: Number(totals?.card_count ?? 0),
         reportedQuantity: Number(totals?.quantity ?? 0),
@@ -524,7 +523,7 @@ function mapCard(
     currentStepId: row.current_step_id,
     currentStepName: row.current_step_name,
     currentStepCompleted: Number(row.current_step_completed) === 1,
-    isAtLastStep: Number(row.at_last_step) === 1,
+    requiredStepsCompleted: Number(row.required_steps_completed) === 1,
     abnormalityCount: Number(row.abnormality_count),
     abnormalityLabels: [...(labels.get(row.id) ?? [])],
     activeItemMarkCount: Number(row.active_item_mark_count),

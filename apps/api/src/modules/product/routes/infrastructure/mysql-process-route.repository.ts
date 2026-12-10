@@ -404,7 +404,7 @@ function mapRoute(row: RouteRow): ProcessRoute {
 function withStepSummary(route: ProcessRoute, stepNames: string[]): ProcessRouteListItem {
   return {
     ...route,
-    processSummary: stepNames.length === 0 ? null : stepNames.join(' → '),
+    processSummary: stepNames.length === 0 ? null : stepNames.join('、'),
     stepCount: stepNames.length,
   };
 }

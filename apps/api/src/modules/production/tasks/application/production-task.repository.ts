@@ -11,7 +11,6 @@ import type {
   TaskPlan,
   TaskProductSnapshot,
   TaskRecord,
-  StoredTaskStep,
   TaskStep,
   TaskStepDraft,
   TaskWorkOrder,
@@ -73,7 +72,7 @@ export interface TaskDetail extends TaskItem {
 
 export interface TaskStoredDetail extends TaskWithOrder {
   workOrderType: WorkOrderType | null;
-  steps: StoredTaskStep[];
+  steps: TaskStep[];
   workOrderAllocation: TaskWorkOrderAllocation | null;
 }
 

@@ -153,7 +153,7 @@
                   {{ selectedMarks.size }} 件</span
                 >
                 <el-button
-                  v-if="!requiresMarks && !current.isAtLastStep"
+                  v-if="!requiresMarks"
                   type="primary"
                   link
                   @click="showMarks = !showMarks"
@@ -447,9 +447,7 @@ const unmarkedQuantity = computed(() =>
 const requiresMarks = computed(() => (quantity.value ?? 0) > unmarkedQuantity.value);
 const showMarks = ref(false);
 const marksVisible = computed(
-  () =>
-    resolution.value === 'scrap' &&
-    (showMarks.value || current.value.isAtLastStep || requiresMarks.value),
+  () => resolution.value === 'scrap' && (showMarks.value || requiresMarks.value),
 );
 const markOptions = shallowRef<TrackingItemMark[]>([]);
 const markLoading = ref(false);
@@ -606,9 +604,7 @@ async function save(): Promise<void> {
   if (entered === undefined || !disposition || labelsError.value) return;
   const itemMarkIds = disposition === 'scrap' ? [...selectedMarks.value.keys()] : [];
   if (disposition === 'scrap') {
-    const min = current.value.isAtLastStep
-      ? entered
-      : Math.max(0, entered - unmarkedQuantity.value);
+    const min = Math.max(0, entered - unmarkedQuantity.value);
     if (itemMarkIds.length < min || itemMarkIds.length > entered) {
       marksError.value =
         min === entered ? `请选择 ${entered} 个实物码。` : `请选择 ${min} 至 ${entered} 个实物码。`;

@@ -306,16 +306,9 @@ export class MysqlTrackingRepository extends TrackingRepository {
       decodeTrackingCard,
       async (db) => {
         const task = await lockTrackingTask(db, taskId);
-        const firstStepId = await requireCreationStep(db, task);
+        await requireCreationStep(db, task, input.stepId);
         const person = await this.requireLeader(db, input.personnelId);
-        const cardId = await createCardAtFirstStep(
-          db,
-          task,
-          firstStepId,
-          input,
-          person,
-          context.actorId,
-        );
+        const cardId = await createCardAtFirstStep(db, task, input, person, context.actorId);
         return readTrackingCard(db, cardId);
       },
     );
@@ -391,27 +384,24 @@ export class MysqlTrackingRepository extends TrackingRepository {
             );
           const tray = await lockBakingTray(db, trayId);
           if (tray.card_id === null) {
-            const firstStepId = await requireCreationStep(db, task);
-            if (input.stepId !== firstStepId)
-              throw trackingStateConflict('该烤盘空闲，请在首站扫码建卡或先手动绑定已有追踪卡');
+            await requireCreationStep(db, task, input.stepId);
             if (!mayCreate)
               throw new BusinessRuleError(
                 'forbidden',
                 'FORBIDDEN',
-                '首站扫空盘建卡还需要办理追踪卡权限',
+                '扫空盘建卡还需要办理追踪卡权限',
               );
             if (input.quantity === undefined)
               throw new BusinessRuleError(
                 'invalid-input',
                 'VALIDATION_ERROR',
-                '首站扫空盘时请填写本盘数量',
+                '扫空盘时请填写本盘数量',
               );
             const person = await this.requireLeader(db, input.personnelId);
             const cardId = await createCardAtFirstStep(
               db,
               task,
-              firstStepId,
-              { quantity: input.quantity, personnelId: input.personnelId },
+              { quantity: input.quantity, personnelId: input.personnelId, stepId: input.stepId },
               person,
               context.actorId,
             );
@@ -438,8 +428,8 @@ export class MysqlTrackingRepository extends TrackingRepository {
           throw trackingStateConflict('追踪卡属于其他任务，请先在工作台切换任务');
         const card = await lockTrackingCard(db, identity.id, task.id);
         const steps = await readTrackingSteps(db, task.id);
-        const target = steps.findIndex((step) => step.id === input.stepId);
-        if (target < 0) {
+        const target = steps.find((step) => step.id === input.stepId);
+        if (!target) {
           throw new BusinessRuleError(
             'invalid-input',
             'VALIDATION_ERROR',
@@ -464,20 +454,13 @@ export class MysqlTrackingRepository extends TrackingRepository {
 
         requireExecutingTrackingTask(task.task_type, task.status);
         requireMutableTrackingCard(card);
-        const current = steps.findIndex((step) => step.id === card.current_task_step_id);
+        if (!target.enabled) throw trackingStateConflict('该工序已从任务中取消，请刷新任务工序');
         if (
           (card.status === 'unused' && card.current_task_step_id !== null) ||
-          (card.status === 'in_progress' && current === -1)
+          (card.status === 'in_progress' &&
+            !steps.some((step) => step.id === card.current_task_step_id))
         ) {
           throw trackingStateConflict('当前卡状态和到站记录不符，请刷新并核对追踪卡');
-        }
-        if (target !== current + 1) {
-          const expected = steps[current + 1];
-          throw trackingStateConflict(
-            expected
-              ? `请先流转至第 ${expected.step_order} 步「${expected.step_name}」并扫码`
-              : '追踪卡已到达末站，请核对当前位置',
-          );
         }
         if (card.current_task_step_id !== null) {
           const [[previous]] = await db.execute<
@@ -627,11 +610,11 @@ export class MysqlTrackingRepository extends TrackingRepository {
 async function createCardAtFirstStep(
   db: PoolConnection,
   task: LockedTrackingTask,
-  firstStepId: string,
   input: TrackingCardCreationInput,
   person: TrackingPersonnelSnapshot,
   actorId: string,
 ): Promise<string> {
+  const firstStepId = input.stepId;
   const [cardNo] = await allocateTrackingCardNumbers(db, task.id, task.task_no, 1);
   const cardId = await insertCard(
     db,
@@ -661,11 +644,16 @@ async function createCardAtFirstStep(
   return cardId;
 }
 
-async function requireCreationStep(db: PoolConnection, task: LockedTrackingTask): Promise<string> {
+async function requireCreationStep(
+  db: PoolConnection,
+  task: LockedTrackingTask,
+  stepId?: string,
+): Promise<void> {
   requireExecutingTrackingTask(task.task_type, task.status);
-  const [first] = await readTrackingSteps(db, task.id);
-  if (!first) throw trackingStateConflict('该任务缺少已下达的工序，请核对工艺路线');
-  return first.id;
+  const steps = await readTrackingSteps(db, task.id);
+  if (!steps.some((step) => step.enabled && (stepId === undefined || step.id === stepId))) {
+    throw trackingStateConflict('请刷新后选择本任务的必做工序');
+  }
 }
 
 function requireMutableTrackingCard(card: LockedTrackingCard): void {

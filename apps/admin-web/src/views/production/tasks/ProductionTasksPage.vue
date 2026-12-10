@@ -245,6 +245,15 @@
                         >编辑</el-dropdown-item
                       >
                       <el-dropdown-item
+                        v-if="
+                          canUpdate &&
+                          row.taskType === 'mass_production' &&
+                          ['pending', 'doing'].includes(row.status)
+                        "
+                        @click="openCommand(row, 'configure-steps')"
+                        >调整必做工序</el-dropdown-item
+                      >
+                      <el-dropdown-item
                         v-if="canViewAllocations && row.status !== 'draft'"
                         @click="openAllocations(row)"
                         >库存分配</el-dropdown-item
@@ -614,7 +623,7 @@ function openEditor(row: ProductionTaskItem): void {
   );
 }
 function openCommand(row: ProductionTaskItem, command: TaskCommand): void {
-  if (canTransition.value) {
+  if (command === 'configure-steps' ? canUpdate.value : canTransition.value) {
     void prepareMutation(row, (task) => ({ type: 'command', task, command }));
   }
 }

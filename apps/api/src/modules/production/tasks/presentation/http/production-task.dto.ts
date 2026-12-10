@@ -6,7 +6,6 @@ import {
   workOrderStatuses,
   workOrderTypes,
   type TaskFinishMode,
-  type TaskSopOverride,
   type ReviewedTaskDemand,
   type WorkOrderType,
 } from '@mes/contracts/production';
@@ -37,7 +36,6 @@ import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { isWorkOrderDate } from '../../../domain/work-order.js';
 import {
   PageDto,
-  WorkOrderIdParamDto,
   WorkOrderReasonDto,
   WorkOrderSearchQueryDto,
   WorkOrderVersionDto,
@@ -58,7 +56,6 @@ import type {
   TaskWorkOrderOption,
 } from '../../application/production-task.repository.js';
 import {
-  taskSopOverrideLimit,
   taskMaterialStatuses,
   type DemandDisposition,
   type CreateTaskInput,
@@ -198,25 +195,27 @@ export class UpdateProductionTaskDto
   materialDispositions?: TaskMaterialDispositionDto[];
 }
 
-export class ProductionTaskSopOverrideDto implements TaskSopOverride {
-  @ApiProperty(databaseId)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  routeStepId!: string;
-
-  @ApiProperty(databaseId)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  sopFileId!: string;
-}
-
-export class ReleaseProductionTaskDto extends WorkOrderVersionDto {
-  @ApiPropertyOptional({ type: [ProductionTaskSopOverrideDto], maxItems: taskSopOverrideLimit })
-  @ValidateIf((_object, value) => value !== undefined)
+class RequiredStepsDto {
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 200 })
   @IsArray()
-  @ArrayMaxSize(taskSopOverrideLimit)
-  @ValidateNested({ each: true })
-  @Type(() => ProductionTaskSopOverrideDto)
-  stepOverrides?: ProductionTaskSopOverrideDto[];
+  @ArrayMaxSize(200)
+  @ValidateBy({
+    name: 'routeStepIds',
+    validator: {
+      validate: (ids: unknown) => Array.isArray(ids) && ids.length > 0 && ids.every(isDatabaseId),
+    },
+  })
+  routeStepIds!: string[];
 }
+
+export class ConfigureTaskStepsDto extends IntersectionType(
+  WorkOrderVersionDto,
+  RequiredStepsDto,
+) {}
+export class ReleaseProductionTaskDto extends IntersectionType(
+  WorkOrderVersionDto,
+  PartialType(RequiredStepsDto, { skipNullProperties: false }),
+) {}
 
 export class CloseTaskWithMaterialsDto extends WorkOrderReasonDto {
   @ApiPropertyOptional({
@@ -235,12 +234,6 @@ export class FinishProductionTaskDto extends CloseTaskWithMaterialsDto {
   @ApiProperty(taskFinishModeEnum)
   @IsIn(taskFinishModes)
   mode!: TaskFinishMode;
-}
-
-export class ProductionTaskStepParamDto extends WorkOrderIdParamDto {
-  @ApiProperty(databaseId)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  stepId!: string;
 }
 
 export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskItem {
@@ -363,6 +356,9 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
 }
 
 export class ProductionTaskStepDto implements TaskStep {
+  @ApiProperty()
+  enabled!: boolean;
+
   @ApiProperty(databaseId)
   id!: string;
 
@@ -377,21 +373,6 @@ export class ProductionTaskStepDto implements TaskStep {
 
   @ApiProperty()
   stepName!: string;
-
-  @ApiProperty(nullableString)
-  description!: string | null;
-
-  @ApiProperty(nullableId)
-  defaultSopFileId!: string | null;
-
-  @ApiProperty(nullableId)
-  overrideSopFileId!: string | null;
-
-  @ApiProperty(nullableString)
-  defaultSopName!: string | null;
-
-  @ApiProperty(nullableString)
-  overrideSopName!: string | null;
 
   @ApiProperty(nullableString)
   remark!: string | null;

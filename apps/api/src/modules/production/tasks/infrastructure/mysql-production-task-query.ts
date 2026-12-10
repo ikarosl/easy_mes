@@ -15,7 +15,7 @@ import type {
 import {
   openTaskWorkOrderStatuses,
   taskErrorCodes,
-  type StoredTaskStep,
+  type TaskStep,
   type TaskRecord,
   type TaskWorkOrder,
 } from '../domain/production-task.js';
@@ -79,18 +79,12 @@ interface WorkOrderRow extends RowDataPacket {
 }
 
 interface TaskStepRow extends RowDataPacket {
+  enabled: number;
   id: string;
   route_step_id: string;
   step_order: number;
   step_code: string;
   step_name: string;
-  description: string | null;
-  default_sop_file_id: string | null;
-  default_sop_name: string | null;
-  default_sop_object_key: string | null;
-  override_sop_file_id: string | null;
-  override_sop_name: string | null;
-  override_sop_object_key: string | null;
   remark: string | null;
 }
 
@@ -241,9 +235,7 @@ export async function readTaskDetail(db: PoolConnection, id: string): Promise<Ta
   );
   if (!row) throw taskNotFound();
   const [steps] = await db.execute<TaskStepRow[]>(
-    `SELECT id, route_step_id, step_order, step_code, step_name, description,
-      default_sop_file_id, default_sop_name, default_sop_object_key,
-      override_sop_file_id, override_sop_name, override_sop_object_key, remark
+    `SELECT id, route_step_id, enabled, step_order, step_code, step_name, remark
      FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED) ORDER BY step_order`,
     [id],
   );
@@ -353,20 +345,14 @@ function mapWorkOrder(row: WorkOrderRow): TaskWorkOrder {
   };
 }
 
-function mapTaskStep(row: TaskStepRow): StoredTaskStep {
+function mapTaskStep(row: TaskStepRow): TaskStep {
   return {
     id: row.id,
     routeStepId: row.route_step_id,
+    enabled: row.enabled === 1,
     stepOrder: row.step_order,
     stepCode: row.step_code,
     stepName: row.step_name,
-    description: row.description,
-    defaultSopFileId: row.default_sop_file_id,
-    defaultSopName: row.default_sop_name,
-    defaultSopObjectKey: row.default_sop_object_key,
-    overrideSopFileId: row.override_sop_file_id,
-    overrideSopName: row.override_sop_name,
-    overrideSopObjectKey: row.override_sop_object_key,
     remark: row.remark,
   };
 }

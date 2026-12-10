@@ -31,7 +31,7 @@
       empty-text="尚未添加工序"
     >
       <el-table-column
-        label="顺序"
+        label="排序"
         width="140"
       >
         <template #default="{ $index }">
