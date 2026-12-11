@@ -416,9 +416,6 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
   container-type: inline-size;
 }
 .material-overview {
-  position: sticky;
-  top: 0;
-  z-index: 3;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0 0 12px;
