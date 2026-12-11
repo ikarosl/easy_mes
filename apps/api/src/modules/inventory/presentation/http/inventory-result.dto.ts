@@ -1,10 +1,12 @@
 import { inventorySourceTypes, type InventorySourceType } from '@mes/contracts/inventory';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { OutstandingMaterialDemand } from '../../../production/public.js';
 import type {
   InventoryBalance,
   InventoryKind,
   InventoryDirection,
+  PurchaseInboundRecord,
+  PurchaseInboundRecordPage,
 } from '../../application/stock-queries.js';
 
 export class InventoryBalanceDto implements InventoryBalance {
@@ -116,6 +118,8 @@ export class InventoryOrderDto {
   version!: number;
   @ApiProperty({ type: Number })
   lineCount!: number;
+  @ApiPropertyOptional({ description: '按到货行查询时，本单对应该行的数量，已入库取更正后数量' })
+  matchedReceiptQuantity?: string;
   @ApiProperty({ type: String, nullable: true })
   reason!: string | null;
   @ApiProperty({ type: String, nullable: true })
@@ -285,6 +289,28 @@ export class InventoryLineCorrectionDto {
 
 export class InventoryLineCorrectionPageDto extends StockPageMetaDto {
   @ApiProperty({ type: [InventoryLineCorrectionDto] }) items!: InventoryLineCorrectionDto[];
+}
+
+export class PurchaseInboundRecordDto implements PurchaseInboundRecord {
+  @ApiProperty() id!: string;
+  @ApiProperty() orderId!: string;
+  @ApiProperty() orderNo!: string;
+  @ApiProperty({ type: String, nullable: true }) receiptLineId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) receiptId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) receiptNo!: string | null;
+  @ApiProperty() effectiveQuantity!: number;
+  @ApiProperty() batchId!: string;
+  @ApiProperty() batchCode!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) confirmedAt!: string;
+}
+
+export class PurchaseInboundRecordPageDto
+  extends StockPageMetaDto
+  implements PurchaseInboundRecordPage
+{
+  @ApiProperty({ type: [PurchaseInboundRecordDto] }) items!: PurchaseInboundRecordDto[];
+  @ApiProperty() batchCount!: number;
+  @ApiProperty() cumulativeInboundQuantity!: string;
 }
 
 export class PurchaseInboundSourcePageDto extends StockPageMetaDto {

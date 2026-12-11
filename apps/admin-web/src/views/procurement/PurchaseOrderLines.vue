@@ -8,6 +8,12 @@
     border
   >
     <el-table-column
+      label="采购行 ID"
+      prop="id"
+      width="90"
+      show-overflow-tooltip
+    />
+    <el-table-column
       label="物料与版本"
       min-width="190"
     >
@@ -164,7 +170,14 @@
             >变更记录</el-button
           >
           <el-button
-            v-if="canViewBatchPricing && row.status !== 'draft'"
+            v-if="canViewInbound && (row.status === 'open' || row.status === 'closed')"
+            type="primary"
+            link
+            @click="emit('inbound', row)"
+            >入库明细</el-button
+          >
+          <el-button
+            v-else-if="canViewBatchPricing && row.status !== 'draft'"
             type="primary"
             link
             @click="emit('batches', row)"
@@ -206,7 +219,11 @@
 
 <script setup lang="ts">
 import { purchaseLineStatusLabels, receiptPermissions } from '@mes/contracts/procurement';
-import { batchPricingPermissions, inventoryPermissions } from '@mes/contracts/inventory';
+import {
+  batchPricingPermissions,
+  inventoryPermissions,
+  purchaseInboundPermissions,
+} from '@mes/contracts/inventory';
 import { formatBeijingDateTime } from '@mes/utils';
 import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
 import { computed, ref } from 'vue';
@@ -238,6 +255,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   history: [line: PurchaseLineDto];
+  inbound: [line: PurchaseLineDto];
   batches: [line: PurchaseLineDto];
   action: [action: 'close-line' | 'reopen-line' | 'update-pricing', line: PurchaseLineDto];
 }>();
@@ -245,6 +263,7 @@ const auth = useAuthStore();
 const route = useRoute();
 const stock = ref<MaterialStockSelection>();
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
+const canViewInbound = computed(() => auth.hasPermission(purchaseInboundPermissions.view));
 const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
 const canViewBatchPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
 

@@ -1590,6 +1590,8 @@ export interface InventoryOrderDto {
   status: string;
   version: number;
   lineCount: number;
+  /** 按到货行查询时，本单对应该行的数量，已入库取更正后数量 */
+  matchedReceiptQuantity?: string;
   /** @nullable */
   reason: string | null;
   /** @nullable */
@@ -1722,6 +1724,8 @@ export interface InventoryOrderDetailDto {
   status: string;
   version: number;
   lineCount: number;
+  /** 按到货行查询时，本单对应该行的数量，已入库取更正后数量 */
+  matchedReceiptQuantity?: string;
   /** @nullable */
   reason: string | null;
   /** @nullable */
@@ -1792,6 +1796,31 @@ export interface PurchaseInboundSourcePageDto {
   pageSize: number;
   total: number;
   items: PurchaseInboundSourceDto[];
+}
+
+export interface PurchaseInboundRecordDto {
+  id: string;
+  orderId: string;
+  orderNo: string;
+  /** @nullable */
+  receiptLineId: string | null;
+  /** @nullable */
+  receiptId: string | null;
+  /** @nullable */
+  receiptNo: string | null;
+  effectiveQuantity: number;
+  batchId: string;
+  batchCode: string;
+  confirmedAt: string;
+}
+
+export interface PurchaseInboundRecordPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: PurchaseInboundRecordDto[];
+  batchCount: number;
+  cumulativeInboundQuantity: string;
 }
 
 export interface PurchaseInboundLineDto {
@@ -7001,6 +7030,18 @@ export type ListInventoryOrdersParams = {
   status?: ListInventoryOrdersStatus;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   procurementReceiptLineId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId?: string;
+  /**
+   * 完整到货单号
+   * @maxLength 100
+   */
+  receiptNo?: string;
+  /**
+   * 完整出入库单号
+   * @maxLength 100
+   */
+  orderNo?: string;
 };
 
 export type ListInventoryOrdersKind =
@@ -7099,6 +7140,18 @@ export type ListPurchaseInboundSourcesParams = {
   receiptLineId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   purchaseOrderLineId?: string;
+};
+
+export type ListPurchaseInboundRecordsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId: string;
 };
 
 export type ConfirmInventoryOrderParams = {

@@ -1,6 +1,7 @@
 <template>
   <div class="inventory-order-details">
     <el-descriptions
+      v-if="!embedded"
       :column="2"
       border
     >
@@ -41,7 +42,7 @@
         <el-descriptions-item label="取消原因">{{ order.cancelReason }}</el-descriptions-item>
       </template>
     </el-descriptions>
-    <h3>单据明细</h3>
+    <h3 v-if="!embedded">单据明细</h3>
     <el-table
       ref="detailsTable"
       :data="order.lines"
@@ -50,14 +51,22 @@
       empty-text="暂无有效明细"
     >
       <el-table-column
+        v-if="order.direction === 'outbound'"
         label="行号"
         prop="lineNo"
         width="70"
         align="center"
       />
       <el-table-column
+        v-if="order.direction === 'inbound'"
+        label="入库行 ID"
+        prop="id"
+        width="90"
+        show-overflow-tooltip
+      />
+      <el-table-column
         :label="inventoryItemKindLabels[order.kind]"
-        min-width="180"
+        min-width="150"
         show-overflow-tooltip
       >
         <template #default="{ row }">
@@ -66,9 +75,23 @@
         </template>
       </el-table-column>
       <el-table-column
+        v-if="hasPurchaseSource && filters?.purchaseOrderLineId"
+        label="采购行 ID"
+        prop="purchaseOrderLineId"
+        width="90"
+        show-overflow-tooltip
+      />
+      <el-table-column
+        v-if="hasPurchaseSource"
+        label="到货行 ID"
+        prop="procurementReceiptLineId"
+        width="90"
+        show-overflow-tooltip
+      />
+      <el-table-column
         v-if="hasPurchaseSource"
         label="采购与到货"
-        min-width="180"
+        min-width="150"
       >
         <template #default="{ row }">
           <template v-if="row.source">
@@ -96,10 +119,17 @@
                 · 已作废</span
               >
             </div>
-            <div class="secondary-cell">{{ row.source.supplierName }}</div>
           </template>
           <span v-else>—</span>
         </template>
+      </el-table-column>
+      <el-table-column
+        v-if="hasPurchaseSource"
+        label="供应商"
+        min-width="108"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">{{ row.source?.supplierName || '—' }}</template>
       </el-table-column>
       <el-table-column
         v-if="hasProductionSource"
@@ -153,7 +183,7 @@
       </el-table-column>
       <el-table-column
         label="库存批次"
-        min-width="154"
+        min-width="142"
         show-overflow-tooltip
       >
         <template #default="{ row }">
@@ -169,7 +199,8 @@
         </template>
       </el-table-column>
       <el-table-column
-        :label="completed ? '原始数量' : '本次数量'"
+        v-if="!embedded || !completed"
+        :label="completed ? '首次' + quantityLabel : '本次数量'"
         min-width="123"
         align="right"
       >
@@ -179,7 +210,7 @@
       </el-table-column>
       <el-table-column
         v-if="completed"
-        label="当前有效数量"
+        :label="quantityLabel"
         min-width="125"
         align="right"
       >
@@ -214,13 +245,14 @@
         </template>
       </el-table-column>
       <el-table-column
+        v-if="!embedded || order.lines.some((line) => line.remark)"
         label="备注"
         prop="remark"
         min-width="122"
         show-overflow-tooltip
       />
       <el-table-column
-        v-if="browse && completed"
+        v-if="!embedded && browse && completed"
         label="数量更正"
         min-width="166"
       >
@@ -263,16 +295,27 @@ import type { TableInstance } from 'element-plus';
 import { RouterLink } from 'vue-router';
 import type { InventoryLineDto, InventoryOrderDetailDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
-import { canCorrectInventoryMovement, type OrderLocation } from './inventory-navigation';
+import {
+  canCorrectInventoryMovement,
+  type InboundFilters,
+  type OrderLocation,
+} from './inventory-navigation';
 import {
   formatInventoryQuantity,
   formatInventoryTime,
+  inventoryDirectionLabels,
   inventoryOrderTypeLabel,
   isPostedInventoryLine,
   orderStatusMeta,
 } from './inventory-presentation';
 
-const props = defineProps<{ order: InventoryOrderDetailDto; lineId?: string; browse: boolean }>();
+const props = defineProps<{
+  order: InventoryOrderDetailDto;
+  lineId?: string;
+  browse: boolean;
+  embedded?: boolean;
+  filters?: InboundFilters;
+}>();
 const emit = defineEmits<{
   'open-batch': [id: string, transactionId?: string];
   'open-corrections': [lineId: string, startEditing: boolean, event: MouseEvent];
@@ -305,6 +348,7 @@ const hasIssueQuantities = computed(() =>
   props.order.lines.some((line) => line.productionSource?.issuedQuantity != null),
 );
 const completed = computed(() => props.order.status === 'completed');
+const quantityLabel = computed(() => inventoryDirectionLabels[props.order.direction] + '量');
 const canStartCorrection = computed(() =>
   inventoryDirections.some((direction) =>
     canCorrectInventoryMovement(direction, props.order.sourceType, auth.hasPermission),
@@ -337,7 +381,13 @@ watch(
 defineExpose({ locateLine });
 
 function rowClass({ row }: { row: InventoryLineDto }): string {
-  return row.id === props.lineId ? 'located-inventory-line' : '';
+  const { purchaseOrderLineId, receiptLineId, receiptNo } = props.filters ?? {};
+  if (row.id === props.lineId) return 'located-inventory-line';
+  if (!purchaseOrderLineId && !receiptLineId && !receiptNo) return '';
+  if (purchaseOrderLineId && row.purchaseOrderLineId !== purchaseOrderLineId) return '';
+  if (receiptLineId && row.procurementReceiptLineId !== receiptLineId) return '';
+  if (receiptNo && row.source?.receiptNo.toUpperCase() !== receiptNo.toUpperCase()) return '';
+  return 'located-inventory-line';
 }
 
 function purchaseLocation(line: InventoryLineDto) {
@@ -391,6 +441,9 @@ function openOriginalIssue(line: InventoryLineDto): void {
 }
 .inventory-order-details :deep(.located-inventory-line) {
   --el-table-tr-bg-color: var(--el-color-primary-light-9);
+}
+.inventory-order-details :deep(.located-inventory-line > td:first-child) {
+  box-shadow: inset 3px 0 var(--el-color-primary);
 }
 .inventory-order-details :deep(.el-descriptions__content) {
   white-space: pre-wrap;

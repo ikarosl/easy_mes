@@ -10,6 +10,7 @@ export {
   listReceiptLineLocations,
   listPurchaseInboundReceiptSources,
   readPurchaseInboundReceiptSources,
+  receiptLineIdsByNumberQuery,
   readReceiptInspectionSource,
 } from './infrastructure/queries/mysql-purchase-receipts.js';
 export {

@@ -4,6 +4,7 @@ import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { outstandingMaterialTotalsQuery } from '../../../production/public.js';
+import { receiptLineIdsByNumberQuery } from '../../../procurement/receipts/public.js';
 import { materialReservedByBatchQuery } from '../../allocation/infrastructure/mysql-material-allocation-facts.js';
 import type {
   InventoryBalance,
@@ -198,12 +199,14 @@ export function listItemOptions(query: StockSearch & { kind: InventoryKind }) {
   return withTransaction((db) => pageOf<InventoryItemOption>(db, sql, values, 'code, id', query));
 }
 
-function orderSelect(direction: InventoryDirection) {
+function orderSelect(direction: InventoryDirection, matchReceiptLine = false) {
   return `SELECT CAST(h.id AS CHAR) AS id, h.${direction}_no AS orderNo, h.item_kind AS kind,
     '${direction}' AS direction, h.source_type AS sourceType, h.status,h.version,h.reason,h.remark,
     h.created_at AS createdAt, CAST(h.created_by AS CHAR) AS createdBy, h.confirmed_at AS confirmedAt,
     CAST(h.confirmed_by AS CHAR) AS confirmedBy, h.cancelled_at AS cancelledAt, CAST(h.cancelled_by AS CHAR) AS cancelledBy,
-    h.cancel_reason AS cancelReason, (SELECT COUNT(*) FROM ${direction}_detail n
+    h.cancel_reason AS cancelReason,
+    ${matchReceiptLine ? 'CAST(matched.quantity AS CHAR) AS matchedReceiptQuantity,' : ''}
+    (SELECT COUNT(*) FROM ${direction}_detail n
       WHERE n.${direction}_id = h.id AND n.is_removed = 0) AS lineCount
     FROM ${direction}_order h`;
 }
@@ -223,21 +226,38 @@ export function listOrders(
   query: StockSearch & { kind: InventoryKind },
   sourceTypes: readonly InventorySourceType[],
 ) {
-  const values: string[] = [query.kind, ...sourceTypes];
+  const bySource = query.purchaseOrderLineId || query.procurementReceiptLineId || query.receiptNo;
+  let sql = orderSelect(direction, direction === 'inbound' && !!query.procurementReceiptLineId);
+  const values: string[] = [];
+  if (direction === 'inbound' && bySource) {
+    sql += ` JOIN (SELECT inbound_id, SUM(COALESCE(effective_quantity, quantity)) AS quantity
+      FROM inbound_detail WHERE is_removed = 0`;
+    if (query.purchaseOrderLineId) {
+      sql += ' AND purchase_order_line_id = CAST(? AS UNSIGNED)';
+      values.push(query.purchaseOrderLineId);
+    }
+    if (query.procurementReceiptLineId) {
+      sql += ' AND procurement_receipt_line_id = CAST(? AS UNSIGNED)';
+      values.push(query.procurementReceiptLineId);
+    }
+    if (query.receiptNo) {
+      sql += ` AND procurement_receipt_line_id IN (${receiptLineIdsByNumberQuery()})`;
+      values.push(query.receiptNo);
+    }
+    sql += ' GROUP BY inbound_id) matched ON matched.inbound_id = h.id';
+  }
+  values.push(query.kind, ...sourceTypes);
   let where = ` WHERE h.item_kind = ? AND ${stockSourceFilter(sourceTypes)}`;
+  if (query.orderNo) {
+    where += ` AND h.${direction}_no = ?`;
+    values.push(query.orderNo);
+  }
   if (query.status) {
     where += ' AND h.status = ?';
     values.push(query.status);
   }
-  if (query.procurementReceiptLineId) {
-    if (direction === 'inbound') {
-      where += ` AND EXISTS (SELECT 1 FROM inbound_detail d
-        WHERE d.procurement_receipt_line_id = CAST(? AS UNSIGNED)
-          AND d.inbound_id = h.id AND d.is_removed = 0)`;
-      values.push(query.procurementReceiptLineId);
-    } else {
-      where += ' AND 1 = 0';
-    }
+  if (bySource) {
+    where += direction === 'inbound' ? " AND h.source_type = 'purchase'" : ' AND 1 = 0';
   }
   if (query.keyword) {
     where += ` AND (h.${direction}_no LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM ${direction}_detail d
@@ -247,13 +267,7 @@ export function listOrders(
     values.push(term, term, term, term);
   }
   return withTransaction(async (db) => {
-    const page = await pageOf<InventoryOrder>(
-      db,
-      orderSelect(direction) + where,
-      values,
-      'h.id DESC',
-      query,
-    );
+    const page = await pageOf<InventoryOrder>(db, sql + where, values, 'h.id DESC', query);
     return { ...page, items: page.items.map(orderDates) };
   });
 }

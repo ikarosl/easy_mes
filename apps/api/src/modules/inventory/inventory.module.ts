@@ -3,7 +3,10 @@ import { listOutstandingMaterialDemands } from '../production/public.js';
 import { IdentityModule } from '../identity/public.js';
 import { correctStockLine } from './infrastructure/stock-line-correction.js';
 import { InventoryRepository } from './application/inventory.repository.js';
-import { listPurchaseInboundSources } from './infrastructure/queries/purchase-inbound-sources.js';
+import {
+  listPurchaseInboundRecords,
+  listPurchaseInboundSources,
+} from './infrastructure/queries/purchase-inbound-sources.js';
 import {
   listBalances,
   listBatches,
@@ -33,6 +36,7 @@ const inventoryRepository = {
   listBatches,
   listItemOptions,
   listOrders,
+  listPurchaseInboundRecords,
   listPurchaseInboundSources,
   listTransactions,
   readOrder,

@@ -3,6 +3,7 @@
     v-model:keyword="keyword"
     :label="`${directionLabel}单`"
     :keyword-label="canView ? '关键字' : undefined"
+    :compact-filters="isMaterialInbound"
     placeholder="单号、对象编码、名称或批号"
     :loading="loading"
     :error="error"
@@ -12,7 +13,7 @@
     total-suffix="张单据"
     @search="search"
     @reset="reset"
-    @refresh="load"
+    @refresh="refreshOrders"
     @page-change="changePage"
     @page-size-change="changePageSize"
   >
@@ -21,7 +22,56 @@
       #filters
     >
       <el-form-item
-        v-if="viewableSources.length > 1 && !receiptLineId"
+        v-if="isMaterialInbound"
+        label="入库单号"
+      >
+        <el-input
+          v-model="orderNo"
+          clearable
+          maxlength="100"
+          placeholder="完整入库单号"
+          @clear="search"
+        />
+      </el-form-item>
+      <template v-if="isMaterialInbound && viewableSources.includes('purchase')">
+        <el-form-item
+          label="采购行 ID"
+          :error="purchaseLineError"
+        >
+          <el-input
+            v-model="purchaseOrderLineId"
+            clearable
+            inputmode="numeric"
+            placeholder="采购明细 ID"
+            @input="purchaseLineError = ''"
+            @clear="search"
+          />
+        </el-form-item>
+        <el-form-item label="到货单号">
+          <el-input
+            v-model="receiptNo"
+            clearable
+            maxlength="100"
+            placeholder="完整到货单号"
+            @clear="search"
+          />
+        </el-form-item>
+        <el-form-item
+          label="到货行 ID"
+          :error="receiptLineError"
+        >
+          <el-input
+            v-model="receiptLineId"
+            clearable
+            inputmode="numeric"
+            placeholder="到货明细 ID"
+            @input="receiptLineError = ''"
+            @clear="search"
+          />
+        </el-form-item>
+      </template>
+      <el-form-item
+        v-if="viewableSources.length > 1"
         label="业务类型"
       >
         <el-select
@@ -76,114 +126,143 @@
         @click="localIntent = { mode: 'create' }"
         >新建其他{{ directionLabel }}单</el-button
       >
-      <el-tag
-        v-if="receiptLineId"
-        closable
-        @close="$emit('clear-receipt-filter')"
-        >{{ receiptNo ? `到货单 ${receiptNo} · 所选行` : '所选到货行' }}</el-tag
-      >
     </template>
-    <el-table
+    <TableStickyScrollbar
       v-if="canView"
-      v-loading="loading"
-      :data="result?.items ?? []"
-      row-key="id"
-      :empty-text="error ? '单据列表未加载' : '当前筛选下暂无单据'"
+      :table="ordersTable ?? undefined"
+      share-expanded-scroll
+      :aria-label="`${directionLabel}单横向滚动`"
     >
-      <el-table-column
-        label="单号"
-        min-width="162"
-        show-overflow-tooltip
+      <el-table
+        ref="ordersTable"
+        :expand-row-keys="expandedKeys"
+        @expand-change="updateExpanded"
+        v-loading="loading"
+        :data="result?.items ?? []"
+        row-key="id"
+        :empty-text="error ? '单据列表未加载' : '当前筛选下暂无单据'"
       >
-        <template #default="{ row }">
-          <el-button
-            link
-            type="primary"
-            @click="openOrder(row)"
-            >{{ row.orderNo }}</el-button
-          >
-        </template>
-      </el-table-column>
-      <el-table-column
-        v-if="kind === 'material'"
-        label="业务类型"
-        width="112"
-      >
-        <template #default="{ row }">{{
-          inventoryOrderTypeLabel(direction, row.sourceType)
-        }}</template>
-      </el-table-column>
-      <el-table-column
-        label="状态"
-        width="100"
-      >
-        <template #default="{ row }">
-          <el-tag :type="orderStatusMeta(row.status).type">{{
-            orderStatusMeta(row.status).label
-          }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column
-        label="明细"
-        prop="lineCount"
-        width="88"
-        align="center"
-      />
-      <el-table-column
-        label="办理原因"
-        min-width="180"
-        show-overflow-tooltip
-      >
-        <template #default="{ row }">{{ row.reason || '—' }}</template>
-      </el-table-column>
-      <el-table-column
-        label="制单时间"
-        min-width="162"
-      >
-        <template #default="{ row }">{{ formatInventoryTime(row.createdAt) }}</template>
-      </el-table-column>
-      <el-table-column
-        :label="`确认${directionLabel}时间`"
-        min-width="162"
-      >
-        <template #default="{ row }">{{ formatInventoryTime(row.confirmedAt) }}</template>
-      </el-table-column>
-      <el-table-column
-        label="操作"
-        width="138"
-        fixed="right"
-      >
-        <template #default="{ row }">
-          <el-button
-            link
-            type="primary"
-            @click="openOrder(row)"
-            >详情</el-button
-          >
-          <el-dropdown
-            v-if="actions(row.status, row.sourceType).length"
-            trigger="click"
-            @command="act($event, row.id, row.sourceType)"
-          >
+        <el-table-column
+          v-if="direction === 'inbound'"
+          type="expand"
+          width="46"
+        >
+          <template #default="{ row }">
+            <InventoryExpandedOrder
+              :row="row"
+              :filters="appliedSource"
+              :refresh-key="refreshKey"
+              @open-order="(target, location) => $emit('open-order', target, location)"
+              @open-batch="(id, transactionId) => $emit('open-batch', id, transactionId)"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="单号"
+          min-width="162"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
             <el-button
               link
               type="primary"
-              >办理</el-button
+              @click="openOrder(row)"
+              >{{ row.orderNo }}</el-button
             >
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item
-                  v-for="action in actions(row.status, row.sourceType)"
-                  :key="action"
-                  :command="action"
-                  >{{ actionLabel(action, row.sourceType) }}</el-dropdown-item
-                >
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </template>
-      </el-table-column>
-    </el-table>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-if="kind === 'material'"
+          label="业务类型"
+          width="112"
+        >
+          <template #default="{ row }">{{
+            inventoryOrderTypeLabel(direction, row.sourceType)
+          }}</template>
+        </el-table-column>
+        <el-table-column
+          label="状态"
+          width="100"
+        >
+          <template #default="{ row }">
+            <el-tag :type="orderStatusMeta(row.status).type">{{
+              orderStatusMeta(row.status).label
+            }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="明细"
+          prop="lineCount"
+          width="88"
+          align="center"
+        />
+        <el-table-column
+          v-if="direction === 'outbound' || result?.items.some((item) => item.reason)"
+          label="办理原因"
+          min-width="180"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">{{ row.reason || '—' }}</template>
+        </el-table-column>
+        <el-table-column
+          label="制单时间"
+          min-width="162"
+        >
+          <template #default="{ row }">{{ formatInventoryTime(row.createdAt) }}</template>
+        </el-table-column>
+        <el-table-column
+          :label="`确认${directionLabel}时间`"
+          min-width="162"
+        >
+          <template #default="{ row }">{{ formatInventoryTime(row.confirmedAt) }}</template>
+        </el-table-column>
+        <el-table-column
+          label="操作"
+          :width="direction === 'inbound' ? 160 : 138"
+          fixed="right"
+        >
+          <template #default="{ row }">
+            <el-button
+              v-if="
+                direction === 'inbound' && actions(row.status, row.sourceType).includes('confirm')
+              "
+              link
+              type="primary"
+              @click="act('confirm', row.id, row.sourceType)"
+              >确认入库</el-button
+            >
+            <el-button
+              v-else
+              link
+              type="primary"
+              @click="openOrder(row)"
+              >详情</el-button
+            >
+            <el-dropdown
+              v-if="menuActions(row).length"
+              trigger="click"
+              @command="act($event, row.id, row.sourceType)"
+            >
+              <el-button
+                link
+                type="primary"
+                >{{ direction === 'inbound' ? '更多' : '办理' }}</el-button
+              >
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item
+                    v-for="action in menuActions(row)"
+                    :key="action"
+                    :command="action"
+                    >{{ actionLabel(action, row.sourceType) }}</el-dropdown-item
+                  >
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
+        </el-table-column>
+      </el-table>
+    </TableStickyScrollbar>
   </InventoryListPanel>
   <InventoryOrderDialog
     ref="dialog"
@@ -221,6 +300,9 @@ import {
   useTemplateRef,
   watch,
 } from 'vue';
+import type { TableInstance } from 'element-plus';
+import TableStickyScrollbar from '../../components/TableStickyScrollbar.vue';
+import InventoryExpandedOrder from './InventoryExpandedOrder.vue';
 import { listInventoryOrders } from '../../api/generated/inventory';
 import type { InventoryOrderDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
@@ -232,6 +314,8 @@ import {
   inventoryOrderPermissions,
   inventoryOrderSources,
   orderPermissions,
+  inventoryId,
+  type InboundFilters,
   type OrderLocation,
 } from './inventory-navigation';
 import {
@@ -255,8 +339,7 @@ const props = defineProps<{
   direction: InventoryDirection;
   orderLocation?: OrderLocation;
   createFromReceiptLineId?: string;
-  receiptLineId?: string;
-  receiptNo?: string;
+  inboundFilters?: InboundFilters;
 }>();
 const emit = defineEmits<{
   'open-order': [direction: InventoryDirection, location: OrderLocation];
@@ -265,7 +348,7 @@ const emit = defineEmits<{
   'changed-balance': [];
   'changed-allocations': [];
   'created-purchase-inbound': [location: OrderLocation];
-  'clear-receipt-filter': [];
+  'filter-inbound': [filters: InboundFilters];
 }>();
 const auth = useAuthStore();
 const direction = props.direction;
@@ -293,6 +376,9 @@ const canCreateProduction = computed(
 );
 const active = ref(true);
 const localIntent = shallowRef<InventoryOrderIntent>();
+const ordersTable = useTemplateRef<TableInstance>('ordersTable');
+const expandedKeys = ref<string[]>([]);
+const appliedSource = shallowRef<InboundFilters>({});
 const completedPurchase = shallowRef<{ receiptLineId: string; id: string }>();
 const intent = computed((): InventoryOrderIntent | undefined => {
   if (localIntent.value) return localIntent.value;
@@ -335,48 +421,115 @@ watch(
 );
 
 const keyword = ref('');
+const orderNo = ref(props.inboundFilters?.orderNo ?? '');
+const purchaseOrderLineId = ref(props.inboundFilters?.purchaseOrderLineId ?? '');
+const purchaseLineError = ref('');
+const receiptNo = ref(props.inboundFilters?.receiptNo ?? '');
+const receiptLineId = ref(props.inboundFilters?.receiptLineId ?? '');
+const receiptLineError = ref('');
 const status = ref<InventoryOrderStatus | ''>('');
 const sourceTypeFilter = ref<InventorySourceType | ''>('');
 const revision = ref(0);
-let filters: {
+let filters: InboundFilters & {
   keyword?: string;
   status?: InventoryOrderStatus;
   sourceType?: InventorySourceType;
-} = {};
+} = { ...props.inboundFilters };
 const { result, loading, error, page, pageSize, load, changePage, changePageSize } =
   useInventoryList({
     enabled: () => canView.value,
     revision: () => revision.value,
     async fetchPage(page, signal) {
+      const { receiptLineId, ...conditions } = filters;
       const { data } = await listInventoryOrders(
         direction,
         {
           ...page,
-          ...filters,
+          ...conditions,
           kind: props.kind,
-          sourceType: props.receiptLineId ? 'purchase' : filters.sourceType,
-          procurementReceiptLineId: props.receiptLineId,
+          procurementReceiptLineId: receiptLineId,
         },
         { signal },
       );
       return data;
     },
   });
+function updateExpanded(_row: InventoryOrderDto, rows: InventoryOrderDto[]): void {
+  expandedKeys.value = rows.map((row) => row.id);
+}
+
+const refreshKey = ref(0);
+function refreshOrders(): void {
+  refreshKey.value += 1;
+  void load();
+}
+
+let resetExpansion = true;
+watch(result, (data) => {
+  if (direction !== 'inbound' || !data) return;
+  appliedSource.value = filters;
+  const autoExpand = filters.purchaseOrderLineId || filters.receiptNo || filters.receiptLineId;
+  expandedKeys.value = data.items
+    .filter((row) => (resetExpansion ? autoExpand : expandedKeys.value.includes(row.id)))
+    .map((row) => row.id);
+  resetExpansion = false;
+});
+watch([page, pageSize], () => {
+  resetExpansion = true;
+});
+
+function sameInboundFilters(value: InboundFilters): boolean {
+  return (
+    filters.purchaseOrderLineId === value.purchaseOrderLineId &&
+    filters.receiptLineId === value.receiptLineId &&
+    filters.receiptNo === value.receiptNo &&
+    filters.orderNo === value.orderNo
+  );
+}
+
 watch(
-  () => props.receiptLineId,
-  () => {
+  () => props.inboundFilters,
+  (value) => {
+    const state = window.history.state;
+    const fromSource = !active.value && (state?.fromReceipt || state?.fromPurchase);
+    if (!value || (!fromSource && sameInboundFilters(value))) return;
+    orderNo.value = value.orderNo ?? '';
+    purchaseOrderLineId.value = value.purchaseOrderLineId ?? '';
+    purchaseLineError.value = '';
+    receiptNo.value = value.receiptNo ?? '';
+    receiptLineId.value = value.receiptLineId ?? '';
+    receiptLineError.value = '';
     keyword.value = '';
     status.value = '';
     sourceTypeFilter.value = '';
-    filters = {};
+    resetExpansion = true;
+    filters = { ...value };
     page.value = 1;
     result.value = undefined;
     revision.value += 1;
   },
 );
 
+function validOptionalId(id: string): boolean {
+  return !id || Boolean(inventoryId(id) && (id.length < 20 || id <= '18446744073709551615'));
+}
+
 function search(): void {
+  const purchaseId = purchaseOrderLineId.value.trim();
+  const id = receiptLineId.value.trim();
+  purchaseLineError.value = validOptionalId(purchaseId) ? '' : '请输入有效的采购行 ID。';
+  receiptLineError.value = validOptionalId(id) ? '' : '请输入有效的到货行 ID。';
+  if (purchaseLineError.value || receiptLineError.value) return;
+  const inbound = {
+    orderNo: orderNo.value.trim() || undefined,
+    purchaseOrderLineId: purchaseId || undefined,
+    receiptNo: receiptNo.value.trim() || undefined,
+    receiptLineId: id || undefined,
+  };
+  if (isMaterialInbound && !sameInboundFilters(inbound)) emit('filter-inbound', inbound);
+  resetExpansion = true;
   filters = {
+    ...inbound,
     keyword: keyword.value.trim() || undefined,
     status: status.value || undefined,
     sourceType: sourceTypeFilter.value || undefined,
@@ -388,11 +541,11 @@ function reset(): void {
   keyword.value = '';
   status.value = '';
   sourceTypeFilter.value = '';
-  if (props.receiptLineId) {
-    emit('clear-receipt-filter');
-  } else {
-    search();
-  }
+  orderNo.value = '';
+  purchaseOrderLineId.value = '';
+  receiptNo.value = '';
+  receiptLineId.value = '';
+  search();
 }
 
 function openOrder(row: InventoryOrderDto): void {
@@ -401,6 +554,12 @@ function openOrder(row: InventoryOrderDto): void {
 
 function actions(status: string, sourceType: InventorySourceType): InventoryOrderAction[] {
   return inventoryOrderActions(direction, status, auth.hasPermission, sourceType);
+}
+
+function menuActions(row: InventoryOrderDto): InventoryOrderAction[] {
+  return actions(row.status, row.sourceType).filter(
+    (action) => direction !== 'inbound' || action !== 'confirm',
+  );
 }
 
 function actionLabel(action: InventoryOrderAction, sourceType: InventorySourceType): string {

@@ -1,5 +1,6 @@
 import { withTransaction } from '@mes/database';
-import type { PoolConnection } from 'mysql2/promise';
+import { beijingWallDateTimeToISOString } from '@mes/utils';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import {
   listPurchaseInboundReceiptSources,
   readPurchaseInboundReceiptSources,
@@ -7,10 +8,65 @@ import {
 } from '../../../procurement/receipts/public.js';
 import type {
   InventoryPage,
+  PurchaseInboundRecord,
+  PurchaseInboundRecordPage,
   PurchaseInboundSource,
   PurchaseInboundSourceQuery,
+  StockSearch,
 } from '../../application/stock-queries.js';
-import { readPurchaseInboundQuantities } from './inbound-quantities.js';
+import {
+  confirmedInboundFrom,
+  purchaseInboundCondition,
+  readPurchaseInboundQuantities,
+} from './inbound-quantities.js';
+
+export function listPurchaseInboundRecords(
+  purchaseOrderLineId: string,
+  { page = 1, pageSize = 10 }: Pick<StockSearch, 'page' | 'pageSize'>,
+): Promise<PurchaseInboundRecordPage> {
+  return withTransaction(async (db) => {
+    const scope = `${confirmedInboundFrom} AND ${purchaseInboundCondition}
+      AND d.purchase_order_line_id = CAST(? AS UNSIGNED)`;
+    const [[summary]] = await db.execute<RowDataPacket[]>(
+      `SELECT COUNT(*) AS total, COUNT(DISTINCT d.batch_id) AS batchCount,
+        CAST(COALESCE(SUM(d.effective_quantity), 0) AS CHAR) AS cumulativeInboundQuantity
+       ${scope}`,
+      [purchaseOrderLineId],
+    );
+    const result: PurchaseInboundRecordPage = {
+      page,
+      pageSize,
+      total: Number(summary.total),
+      batchCount: Number(summary.batchCount),
+      cumulativeInboundQuantity: summary.cumulativeInboundQuantity,
+      items: [],
+    };
+    if (page > Math.ceil(result.total / pageSize)) return result;
+    type RecordRow = RowDataPacket & Omit<PurchaseInboundRecord, 'receiptId' | 'receiptNo'>;
+    const [rows] = await db.query<RecordRow[]>(
+      `SELECT CAST(d.id AS CHAR) AS id, CAST(io.id AS CHAR) AS orderId, io.inbound_no AS orderNo,
+        CAST(d.procurement_receipt_line_id AS CHAR) AS receiptLineId,
+        d.effective_quantity AS effectiveQuantity, CAST(d.batch_id AS CHAR) AS batchId,
+        (SELECT batch_code FROM item_batch WHERE id = d.batch_id) AS batchCode,
+        io.confirmed_at AS confirmedAt
+       ${scope} ORDER BY io.confirmed_at DESC, d.id DESC LIMIT ? OFFSET ?`,
+      [purchaseOrderLineId, pageSize, (page - 1) * pageSize],
+    );
+    const sources = await readPurchaseInboundReceiptSources(
+      rows.flatMap((row) => (row.receiptLineId ? [row.receiptLineId] : [])),
+    );
+    result.items = rows.map((row) => {
+      const source = row.receiptLineId ? sources.get(row.receiptLineId) : undefined;
+      return {
+        ...row,
+        confirmedAt: beijingWallDateTimeToISOString(row.confirmedAt),
+        receiptId: source?.receiptId ?? null,
+        receiptNo: source?.receiptNo ?? null,
+      };
+    });
+    return result;
+  });
+}
 
 export function listPurchaseInboundSources(
   query: PurchaseInboundSourceQuery,

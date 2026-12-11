@@ -142,6 +142,7 @@
                     :can-price="canPrice && !editor?.reviewing"
                     :anchor-prefix="`list-${row.id}`"
                     @history="(line) => openHistory(row, line)"
+                    @inbound="openInbound"
                     @batches="(line) => openLineBatches(row, line)"
                     @action="(type, line) => openListAction(row.id, { type, lineId: line.id })"
                   />
@@ -170,11 +171,6 @@
               ><el-tag :type="statusType(row)">{{ statusLabel(row) }}</el-tag></template
             >
           </el-table-column>
-          <el-table-column
-            prop="lineCount"
-            label="物料行"
-            width="80"
-          />
           <el-table-column
             label="创建时间"
             min-width="170"
@@ -263,7 +259,7 @@
 
     <RouteDialog
       v-if="active"
-      :model-value="Boolean(detailId) && !mutationVisible && !batchTarget"
+      :model-value="Boolean(detailId) && !mutationVisible && !batchTarget && !inboundTarget"
       :title="detail ? `采购详情 · ${detail.purchaseNo}` : '采购详情'"
       width="min(1450px, calc(100% - 32px))"
       :transition="{ name: 'dialog-fade', css: false }"
@@ -318,6 +314,7 @@
           :can-price="canPrice && !editor?.reviewing"
           anchor-prefix="detail"
           @history="(line) => openHistory(detail!, line)"
+          @inbound="openInbound"
           @batches="(line) => openLineBatches(detail!, line)"
           @action="(type, line) => openDetailAction({ type, lineId: line.id })"
         />
@@ -398,6 +395,15 @@
       @load-earlier="history.loadEarlier"
       @retry="history.retry"
     />
+    <PurchaseLineInboundDrawer
+      v-if="inboundTarget"
+      :key="inboundTarget.id"
+      :line="inboundTarget"
+      :active="active"
+      @close="inboundTarget = undefined"
+      @loaded="updatePurchaseDetail"
+      @batches="showPricing"
+    />
     <PurchaseLineBatchDrawer
       v-if="batchTarget"
       :key="batchTarget.id"
@@ -410,7 +416,7 @@
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
-import { batchPricingPermissions } from '@mes/contracts/inventory';
+import { batchPricingPermissions, purchaseInboundPermissions } from '@mes/contracts/inventory';
 import {
   purchaseOrderPermissions,
   purchaseOrderStatuses,
@@ -455,6 +461,7 @@ import { rejectPagePermission } from '../../router';
 import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
 import PurchaseLineBatchDrawer from './PurchaseLineBatchDrawer.vue';
+import PurchaseLineInboundDrawer from './PurchaseLineInboundDrawer.vue';
 import PurchaseOrderActionDialog from './PurchaseOrderActionDialog.vue';
 import PurchaseOrderEditorDialog from './PurchaseOrderEditorDialog.vue';
 import PurchaseOrderLines from './PurchaseOrderLines.vue';
@@ -497,6 +504,7 @@ interface PurchaseHistoryTarget {
   variantCode?: string;
 }
 const historyTarget = shallowRef<PurchaseHistoryTarget>();
+const inboundTarget = shallowRef<PurchaseLineDto>();
 const batchTarget = shallowRef<
   Pick<PurchaseLineDto, 'id' | 'variantCode' | 'unit' | 'status'> & { purchaseNo: string }
 >();
@@ -527,6 +535,26 @@ function openHistory(order: PurchaseSummaryDto, line?: PurchaseLineDto): void {
     materialVariantId: line?.materialVariantId,
     variantCode: line?.variantCode,
   };
+}
+
+function openInbound(line: PurchaseLineDto): void {
+  if (!scope.isCurrent() || !active.value || !auth.hasPermission(purchaseInboundPermissions.view))
+    return;
+  actionReads.invalidate();
+  inboundTarget.value = line;
+}
+
+function updatePurchaseDetail(order: PurchaseDetailDto): void {
+  if (expanded.value.includes(order.id)) {
+    stopExpanded(order.id);
+    details.set(order.id, { order });
+  }
+  if (detailId.value === order.id) detail.value = order;
+}
+
+function showPricing(order: PurchaseDetailDto, line: PurchaseLineDto): void {
+  inboundTarget.value = undefined;
+  openLineBatches(order, line);
 }
 
 function openLineBatches(
@@ -725,7 +753,8 @@ function openCreate(): void {
 }
 
 function openDetail(id: string, lineId?: string): void {
-  if (!scope.isCurrent() || mutationVisible.value || batchTarget.value) return;
+  if (!scope.isCurrent() || mutationVisible.value || batchTarget.value || inboundTarget.value)
+    return;
   actionReads.invalidate();
   if (detailId.value !== id) detail.value = undefined;
   detailId.value = id;
@@ -848,7 +877,8 @@ function applyLocation(): void {
     !active.value ||
     !scope.isCurrent() ||
     mutationVisible.value ||
-    batchTarget.value
+    batchTarget.value ||
+    inboundTarget.value
   )
     return;
   const { purchaseOrderId, purchaseOrderLineId } = route.query;
@@ -866,6 +896,7 @@ watch(
     () => route.query.purchaseOrderLineId,
     mutationVisible,
     batchTarget,
+    inboundTarget,
   ],
   applyLocation,
 );

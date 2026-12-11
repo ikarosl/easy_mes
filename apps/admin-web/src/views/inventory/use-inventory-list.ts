@@ -1,4 +1,4 @@
-import { onActivated, onMounted, ref, shallowRef, watch } from 'vue';
+import { nextTick, onActivated, onMounted, ref, shallowRef, watch } from 'vue';
 import { getRequestError } from '../../api/http';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../stores/auth';
@@ -77,6 +77,7 @@ export function useInventoryList<T>(source: ListSource<T>) {
     else reads.invalidate();
   });
   onMounted(loadIfStale);
-  onActivated(loadIfStale);
+  // 嵌套缓存恢复时，等读取请求恢复激活再按最新筛选加载。
+  onActivated(() => nextTick(loadIfStale));
   return { result, loading, error, page, pageSize, load, changePage, changePageSize };
 }

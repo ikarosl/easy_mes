@@ -332,6 +332,11 @@ export async function listReceiptInspectionSources(query: ReceiptQuery) {
   };
 }
 
+export function receiptLineIdsByNumberQuery(): string {
+  return `SELECT l.id FROM procurement_receipt_line l
+    JOIN procurement_receipt r ON r.id = l.receipt_id WHERE r.receipt_no = ?`;
+}
+
 export async function listReceiptLineLocations(
   receiptIds: readonly string[],
 ): Promise<ReceiptLineLocation[]> {

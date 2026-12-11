@@ -1,6 +1,24 @@
 <template>
+  <CompactFilterPanel
+    v-if="keywordLabel && compactFilters"
+    class="inventory-compact-query"
+    :label="label + '筛选'"
+    :loading="loading"
+    @apply="$emit('search')"
+    @clear="$emit('reset')"
+  >
+    <el-form-item :label="keywordLabel">
+      <el-input
+        v-model="keyword"
+        clearable
+        maxlength="120"
+        :placeholder="placeholder"
+      />
+    </el-form-item>
+    <slot name="filters" />
+  </CompactFilterPanel>
   <section
-    v-if="keywordLabel"
+    v-else-if="keywordLabel"
     class="inventory-query"
     :class="{ 'query-with-refresh': refreshInQuery }"
     :aria-label="keywordLabel"
@@ -74,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import CompactFilterPanel from '../../components/CompactFilterPanel.vue';
 import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
@@ -82,6 +101,7 @@ import InventoryListRefresh from './InventoryListRefresh.vue';
 defineProps<{
   label: string;
   keywordLabel?: string;
+  compactFilters?: boolean;
   placeholder?: string;
   loading: boolean;
   error: string;
@@ -103,6 +123,18 @@ defineEmits<{
 </script>
 
 <style scoped>
+.inventory-compact-query {
+  margin-bottom: 12px;
+}
+.inventory-compact-query :deep(.el-form-item) {
+  --filter-field-width: 9.5rem;
+}
+.inventory-compact-query :deep(.el-select) {
+  width: 100%;
+}
+.inventory-compact-query :deep(.el-form-item.is-error) {
+  margin-bottom: 16px;
+}
 .inventory-query,
 .inventory-table-panel {
   margin-bottom: 12px;

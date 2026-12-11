@@ -65,6 +65,7 @@ import {
   InventoryOrderSourceQueryDto,
   InventoryVersionDto,
   PurchaseInboundDraftDto,
+  PurchaseInboundRecordsQueryDto,
   PurchaseInboundSourceQueryDto,
   PurchaseInboundUpdateDto,
   UpdateInventoryOrderDto,
@@ -79,6 +80,7 @@ import {
   InventoryOrderDetailDto,
   InventoryOrderPageDto,
   InventoryTransactionPageDto,
+  PurchaseInboundRecordPageDto,
   PurchaseInboundSourcePageDto,
 } from './inventory-result.dto.js';
 
@@ -315,6 +317,17 @@ export class InventoryController {
   @ApiOkResponse({ type: PurchaseInboundSourcePageDto })
   purchaseInboundSources(@Query() query: PurchaseInboundSourceQueryDto) {
     return this.inventory.listPurchaseInboundSources(query);
+  }
+
+  @Get('purchase-inbound-records')
+  @RequirePermission(purchaseInbound.view)
+  @ApiOperation({
+    operationId: 'listPurchaseInboundRecords',
+    summary: '按采购行查询已确认的采购入库明细',
+  })
+  @ApiOkResponse({ type: PurchaseInboundRecordPageDto })
+  listPurchaseInboundRecords(@Query() query: PurchaseInboundRecordsQueryDto) {
+    return this.inventory.listPurchaseInboundRecords(query.purchaseOrderLineId, query);
   }
 
   @Post('purchase-inbounds')

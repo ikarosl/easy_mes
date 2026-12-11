@@ -21,10 +21,14 @@ export function batchUnitPriceLabel(value: string | null, unit: string, empty = 
 export function purchaseStockPriceLabel(price: PurchaseStockPriceDto | null): string {
   if (!price) return '未关联采购行';
   if (price.purchaseUnitPrice === null) return priceStatusLabels[price.purchasePriceStatus];
-  const rounded = roundPurchasePriceForDisplay(price.purchaseUnitPrice, 4);
-  if (rounded === price.purchaseUnitPrice) return batchUnitPriceLabel(rounded, price.unit);
+  return purchaseUnitPriceLabel(price.purchaseUnitPrice, price.unit);
+}
+
+export function purchaseUnitPriceLabel(value: string, unit: string): string {
+  const rounded = roundPurchasePriceForDisplay(value, 4);
+  if (rounded === value) return batchUnitPriceLabel(rounded, unit);
   const estimate = rounded === '0.0000' ? '小于 0.0001' : `约 ${rounded}`;
-  return batchUnitPriceLabel(estimate, price.unit);
+  return batchUnitPriceLabel(estimate, unit);
 }
 
 export function batchPurchaseLineLabel(line: PurchaseStockPriceDto): string {

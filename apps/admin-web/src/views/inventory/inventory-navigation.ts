@@ -160,6 +160,13 @@ export function purchaseInboundLocation(
   );
 }
 
+export type InboundFilters = {
+  orderNo?: string;
+  purchaseOrderLineId?: string;
+  receiptNo?: string;
+  receiptLineId?: string;
+};
+
 export function materialStockLocation(
   materialVariantId: string,
   view: MaterialStockView = 'available',

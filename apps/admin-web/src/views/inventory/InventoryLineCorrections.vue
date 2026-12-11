@@ -16,10 +16,10 @@
         {{ line.code }} · {{ line.name }}
       </el-descriptions-item>
       <el-descriptions-item label="库存批次">{{ line.batchCode ?? '—' }}</el-descriptions-item>
-      <el-descriptions-item label="原始数量">
+      <el-descriptions-item :label="order.direction === 'inbound' ? '首次入库量' : '首次出库量'">
         {{ formatInventoryQuantity(line.quantity) }} {{ line.unit }}
       </el-descriptions-item>
-      <el-descriptions-item label="当前有效数量">
+      <el-descriptions-item :label="order.direction === 'inbound' ? '入库量' : '出库量'">
         {{ formatInventoryQuantity(line.effectiveQuantity) }} {{ line.unit }}
       </el-descriptions-item>
     </el-descriptions>
@@ -294,7 +294,7 @@ const quantityError = computed(() => {
   const quantity = targetQuantity.value;
   if (quantity === undefined)
     return `请填写 0 至 ${formatInventoryQuantity(inventoryMaxQuantity)} 的整数数量。`;
-  if (quantity === props.line.effectiveQuantity) return '请填写与当前有效数量不同的数量。';
+  if (quantity === props.line.effectiveQuantity) return '数量与更正前相同。';
   const movement = stockChange.value > 0 ? 'inbound' : 'outbound';
   if (!canCorrectInventoryMovement(movement, props.order.sourceType, auth.hasPermission))
     return '没有办理此数量变动所需的权限。';

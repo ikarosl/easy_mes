@@ -146,6 +146,22 @@ export class InventoryOrderQueryDto extends IntersectionType(
   @IsIn(inventoryOrderStatuses)
   status?: string;
   @ApiPropertyOptional(idField) @optional() @validId() procurementReceiptLineId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() purchaseOrderLineId?: string;
+  @ApiPropertyOptional({ maxLength: 100, description: '完整到货单号' })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  receiptNo?: string;
+  @ApiPropertyOptional({ maxLength: 100, description: '完整出入库单号' })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  orderNo?: string;
+}
+export class PurchaseInboundRecordsQueryDto extends InventoryPageQueryDto {
+  @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
 export class PurchaseInboundSourceQueryDto extends SearchDto {
   @ApiPropertyOptional(idField) @optional() @validId() receiptId?: string;

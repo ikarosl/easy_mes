@@ -34,6 +34,7 @@ import type {
   ListProductionIssueTaskOptionsParams,
   ListProductionReturnCandidatesParams,
   ListProductionReturnTaskOptionsParams,
+  ListPurchaseInboundRecordsParams,
   ListPurchaseInboundSourcesParams,
   ProductionIssueCandidatePageDto,
   ProductionIssueDto,
@@ -41,6 +42,7 @@ import type {
   ProductionReturnDto,
   ProductionStockTaskOptionPageDto,
   PurchaseInboundDraftDto,
+  PurchaseInboundRecordPageDto,
   PurchaseInboundSourcePageDto,
   PurchaseInboundUpdateDto,
   UpdateInventoryOrderDto,
@@ -252,6 +254,18 @@ export const listPurchaseInboundSources = (
 ) => {
   return apiRequest<PurchaseInboundSourcePageDto>(
     { url: `/api/inventory/purchase-inbound-sources`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 按采购行查询已确认的采购入库明细
+ */
+export const listPurchaseInboundRecords = (
+  params: ListPurchaseInboundRecordsParams,
+  options?: SecondParameter<typeof apiRequest<PurchaseInboundRecordPageDto>>,
+) => {
+  return apiRequest<PurchaseInboundRecordPageDto>(
+    { url: `/api/inventory/purchase-inbound-records`, method: 'GET', params },
     options,
   );
 };
@@ -527,6 +541,9 @@ export type CorrectInventoryLineResult = NonNullable<
 >;
 export type ListPurchaseInboundSourcesResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseInboundSources>>
+>;
+export type ListPurchaseInboundRecordsResult = NonNullable<
+  Awaited<ReturnType<typeof listPurchaseInboundRecords>>
 >;
 export type CreatePurchaseInboundResult = NonNullable<
   Awaited<ReturnType<typeof createPurchaseInbound>>

@@ -43,15 +43,14 @@
         :direction="tab"
         :order-location="orderLocation"
         :create-from-receipt-line-id="createFromReceiptLineId"
-        :receipt-line-id="filteredReceiptLineId"
-        :receipt-no="filteredReceiptNo"
+        :inbound-filters="inboundFilters"
         @open-order="openOrder"
         @open-batch="openBatch"
         @close-location="closeLocation"
         @changed-balance="balanceRevision += 1"
         @changed-allocations="issueDraftRevision += 1"
         @created-purchase-inbound="finishPurchaseInbound"
-        @clear-receipt-filter="clearReceiptFilter"
+        @filter-inbound="filterInbound"
       />
     </KeepAlive>
     <InventoryDrawer
@@ -106,6 +105,7 @@ import {
   inventoryRouteNames,
   inventoryTabLabels,
   isMaterialStockView,
+  type InboundFilters,
   type InventoryTab,
   type MaterialAllocationScope,
   type MaterialStockView,
@@ -236,22 +236,26 @@ const createFromReceiptLineId = computed(() => {
     return inventoryId(query.value.createFromReceiptLineId);
   }
 });
-const filteredReceiptLineId = computed(() =>
-  props.kind === 'material' &&
-  tab.value === 'inbound' &&
-  auth.hasPermission(purchaseInboundPermissions.view)
-    ? inventoryId(query.value.receiptLineId)
-    : undefined,
-);
-const filteredReceiptNo = computed(() =>
-  filteredReceiptLineId.value && typeof query.value.receiptNo === 'string'
-    ? query.value.receiptNo
-    : undefined,
-);
+const inboundFilters = computed((): InboundFilters | undefined => {
+  if (props.kind !== 'material' || tab.value !== 'inbound') return;
+  const { orderNo, purchaseOrderLineId, receiptNo, receiptLineId } = query.value;
+  const canViewPurchase = auth.hasPermission(purchaseInboundPermissions.view);
+  return {
+    orderNo: typeof orderNo === 'string' ? orderNo : undefined,
+    purchaseOrderLineId: canViewPurchase ? inventoryId(purchaseOrderLineId) : undefined,
+    receiptNo: canViewPurchase && typeof receiptNo === 'string' ? receiptNo : undefined,
+    receiptLineId: canViewPurchase ? inventoryId(receiptLineId) : undefined,
+  };
+});
 
+let savedInboundFilters: InboundFilters | undefined;
 function changeTab(value: string | number): void {
   const target = visibleTabs.value.find((item) => item === value);
-  if (target && target !== tab.value) void router.push(inventoryLocation(props.kind, target));
+  if (!target || target === tab.value) return;
+  if (tab.value === 'inbound') savedInboundFilters = inboundFilters.value;
+  void router.push(
+    inventoryLocation(props.kind, target, target === 'inbound' ? savedInboundFilters : undefined),
+  );
 }
 
 function openLocation(location: RouteLocationNamedRaw): void {
@@ -305,6 +309,7 @@ function openBatch(id: string, transactionId?: string): void {
   if (!canViewStock.value) return;
   openLocation(
     inventoryLocation(props.kind, tab.value, {
+      ...inboundFilters.value,
       materialVariantId: stockLocation.value?.materialVariantId,
       materialView: stockLocation.value?.materialView,
       batchId: id,
@@ -317,7 +322,11 @@ function changeMaterialView(view: MaterialStockView): void {
   const id = stockLocation.value?.materialVariantId;
   if (!id || !canViewStock.value) return;
   void router.replace(
-    inventoryLocation(props.kind, tab.value, { materialVariantId: id, materialView: view }),
+    inventoryLocation(props.kind, tab.value, {
+      ...inboundFilters.value,
+      materialVariantId: id,
+      materialView: view,
+    }),
   );
 }
 
@@ -336,8 +345,7 @@ function openOrder(direction: InventoryDirection, order: OrderLocation): void {
     ...target,
     query: {
       ...target.query,
-      receiptLineId: direction === 'inbound' ? filteredReceiptLineId.value : undefined,
-      receiptNo: direction === 'inbound' ? filteredReceiptNo.value : undefined,
+      ...(direction === 'inbound' ? inboundFilters.value : undefined),
     },
   });
 }
@@ -355,11 +363,11 @@ function finishPurchaseInbound(order: OrderLocation): void {
   }
 }
 
-function clearReceiptFilter(): void {
-  if (route.name !== routeName) return;
+function filterInbound(filters: InboundFilters): void {
+  if (route.name !== routeName || tab.value !== 'inbound') return;
   void router.replace({
     name: routeName,
-    query: { ...query.value, receiptLineId: undefined, receiptNo: undefined },
+    query: { ...query.value, ...filters },
   });
 }
 </script>

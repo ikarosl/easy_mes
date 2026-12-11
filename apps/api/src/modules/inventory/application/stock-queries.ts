@@ -20,6 +20,9 @@ export interface StockSearch {
   batchCode?: string;
   transactionId?: string;
   procurementReceiptLineId?: string;
+  purchaseOrderLineId?: string;
+  receiptNo?: string;
+  orderNo?: string;
   batchStatus?: string;
   positiveAvailableOnly?: boolean;
   positiveAvailableToAllocateOnly?: boolean;
@@ -92,6 +95,7 @@ export interface InventoryOrder {
   status: string;
   version: number;
   lineCount: number;
+  matchedReceiptQuantity?: string;
   reason: string | null;
   remark: string | null;
   createdAt: string;
@@ -154,6 +158,24 @@ export type PurchaseInboundSourceQuery = PurchaseInboundReceiptQuery;
 
 export interface PurchaseInboundSource extends PurchaseInboundReceiptSource {
   inboundQuantity: string;
+}
+
+export interface PurchaseInboundRecord {
+  id: string;
+  orderId: string;
+  orderNo: string;
+  receiptLineId: string | null;
+  receiptId: string | null;
+  receiptNo: string | null;
+  effectiveQuantity: number;
+  batchId: string;
+  batchCode: string;
+  confirmedAt: string;
+}
+
+export interface PurchaseInboundRecordPage extends InventoryPage<PurchaseInboundRecord> {
+  batchCount: number;
+  cumulativeInboundQuantity: string;
 }
 
 export interface InventoryItemOption {

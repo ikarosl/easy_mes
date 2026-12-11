@@ -12,6 +12,7 @@ import type {
   InventoryOrderDetail,
   InventoryPage,
   InventoryTransaction,
+  PurchaseInboundRecordPage,
   PurchaseInboundSource,
   PurchaseInboundSourceQuery,
   StockSearch,
@@ -116,6 +117,10 @@ export abstract class InventoryRepository {
     id: string,
     sourceTypes: readonly InventorySourceType[],
   ): Promise<InventoryOrderDetail>;
+  abstract listPurchaseInboundRecords(
+    purchaseOrderLineId: string,
+    query: Pick<StockSearch, 'page' | 'pageSize'>,
+  ): Promise<PurchaseInboundRecordPage>;
   abstract listPurchaseInboundSources(
     query: PurchaseInboundSourceQuery,
   ): Promise<InventoryPage<PurchaseInboundSource>>;
