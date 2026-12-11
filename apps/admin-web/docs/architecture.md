@@ -17,6 +17,16 @@
 
 同一种单据的各个入口共用字段中文名、状态名称和办理原因的说明。接口已返回字段差异时，直接展示这些字段的前后值。只有查看人有权读取整份快照时，才可用[共用函数](../src/utils/change-history.ts)在前端比较快照，解析不出时显示原文。字段定义可参考[工单和任务](../src/views/production/history/production-history.ts)，快照的可见范围见[操作审计](../../api/src/common/audit/docs/database.md)。
 
+## 明细表标题、链接和操作按钮用哪些样式？
+
+明细表上方同时显示标题、计数和操作时使用 `detail-section-heading`。左侧标题和计数放进 `detail-section-label`，计数用 `small`。右侧操作放进 `inline-actions`。四者采用同一基础字号和行高，计数用次要文字色，空间不足时两组可以换行。
+
+- 跳到另一页用带 `text-action` 的 `RouterLink`，常显下划线。例如「查看全部入库单」。
+- 打开表单或就地办业务用带 `text-action` 的 `<button type="button">`，默认、悬停和聚焦时都无下划线。例如「补关联入库行」。链接和按钮均保留可见的键盘焦点。
+- 表格操作列可以单独用 `inline-actions`。普通按钮和下拉按钮放在同一容器，由容器负责垂直居中和间距。例如入库行的「历史」和「更正」。
+
+样式定义见[管理端公共 CSS](../src/styles/index.css)，使用示例见[采购入库明细](../src/views/procurement/PurchaseLineInboundDrawer.vue)和[入库行操作](../src/views/inventory/InventoryOrderDetails.vue)。
+
 ## 页面、草稿和权限
 
 列表工具栏左侧放业务操作，右侧只放刷新图标。图标按钮提供悬停提示和无障碍名称。记录总数显示在表格底部分页栏。

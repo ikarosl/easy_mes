@@ -223,6 +223,7 @@ import {
   batchPricingPermissions,
   inventoryPermissions,
   purchaseInboundPermissions,
+  purchaseSourceMaintenancePermissions,
 } from '@mes/contracts/inventory';
 import { formatBeijingDateTime } from '@mes/utils';
 import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
@@ -263,7 +264,11 @@ const auth = useAuthStore();
 const route = useRoute();
 const stock = ref<MaterialStockSelection>();
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
-const canViewInbound = computed(() => auth.hasPermission(purchaseInboundPermissions.view));
+const canViewInbound = computed(
+  () =>
+    auth.hasPermission(purchaseInboundPermissions.view) ||
+    purchaseSourceMaintenancePermissions.some(auth.hasPermission),
+);
 const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
 const canViewBatchPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
 

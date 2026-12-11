@@ -4,7 +4,7 @@
     :title="title"
     direction="rtl"
     size="min(520px, 100%)"
-    append-to="body"
+    :append-to="appendTo"
     :append-to-body="false"
     :lock-scroll="false"
     :close-on-click-modal="false"
@@ -28,7 +28,9 @@ import { nextTick, onActivated, onDeactivated, ref } from 'vue';
 import type { ChangeHistoryState } from '../utils/change-history';
 import ChangeHistoryTimeline from './ChangeHistoryTimeline.vue';
 
-defineProps<{ title: string; state: ChangeHistoryState }>();
+withDefaults(defineProps<{ title: string; state: ChangeHistoryState; appendTo?: string }>(), {
+  appendTo: 'body',
+});
 defineEmits<{ 'load-earlier': []; retry: [] }>();
 
 const visible = defineModel<boolean>({ required: true });

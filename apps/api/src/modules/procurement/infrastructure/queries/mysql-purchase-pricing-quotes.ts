@@ -1,16 +1,35 @@
 import { withTransaction } from '@mes/database';
 import type { RowDataPacket } from 'mysql2/promise';
-import type { PurchasePricingQuote } from '../../application/purchase-pricing-quote.js';
+import type {
+  PurchasePricingQuote,
+  PurchaseSourceLine,
+} from '../../application/purchase-pricing-quote.js';
 import type { PurchasePage } from '../../application/ports/purchase-order.repository.js';
 
-const quoteColumns = `CAST(l.id AS CHAR) AS purchaseOrderLineId,
+const sourceColumns = `CAST(l.id AS CHAR) AS purchaseOrderLineId,
   CAST(o.id AS CHAR) AS purchaseOrderId, o.purchase_no AS purchaseNo, s.supplier_name AS supplierName,
+  CAST(o.supplier_id AS CHAR) AS supplierId,
   CAST(l.material_variant_id AS CHAR) AS materialVariantId, l.variant_code_snapshot AS variantCode,
-  l.unit_snapshot AS unit, l.tax_exclusive_amount AS taxExclusiveAmount,
+  l.unit_snapshot AS unit`;
+const quoteColumns = `${sourceColumns}, l.tax_exclusive_amount AS taxExclusiveAmount,
   CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent, CAST(l.gift_quantity AS CHAR) AS giftQuantity`;
 const quoteTables = `FROM procurement_order_line l JOIN procurement_order o ON o.id = l.purchase_order_id
   JOIN procurement_supplier s ON s.id = o.supplier_id`;
 const eligible = `o.status IN ('ordered', 'completed') AND l.status IN ('open', 'closed')`;
+
+export async function readPurchaseSourceLines(
+  ids: readonly string[],
+): Promise<Map<string, PurchaseSourceLine>> {
+  if (!ids.length) return new Map();
+  return withTransaction(async (db) => {
+    const [rows] = await db.execute<(RowDataPacket & PurchaseSourceLine)[]>(
+      `SELECT ${sourceColumns} ${quoteTables}
+       WHERE l.id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(', ')})`,
+      [...ids],
+    );
+    return new Map(rows.map((row) => [row.purchaseOrderLineId, row]));
+  });
+}
 
 export function readPurchasePricingQuote(
   id: string,
@@ -57,6 +76,8 @@ export function lockEligiblePurchasePricingReference(
 
 export function listPurchasePricingQuotes(query: {
   materialVariantId: string;
+  supplierId?: string;
+  unit?: string;
   keyword?: string;
   page?: number;
   pageSize?: number;
@@ -64,10 +85,19 @@ export function listPurchasePricingQuotes(query: {
   const { materialVariantId, keyword, page = 1, pageSize = 10 } = query;
   const parameters: (string | number)[] = [materialVariantId];
   let where = `WHERE l.material_variant_id = CAST(? AS UNSIGNED) AND ${eligible}`;
+  if (query.supplierId) {
+    where += ' AND o.supplier_id = CAST(? AS UNSIGNED)';
+    parameters.push(query.supplierId);
+  }
+  if (query.unit) {
+    where += ' AND l.unit_snapshot = ?';
+    parameters.push(query.unit);
+  }
   if (keyword) {
     const term = `%${keyword.replace(/[!%_]/g, '!$&')}%`;
-    where += " AND (o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!')";
-    parameters.push(term, term);
+    where +=
+      " AND (o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!' OR CAST(l.id AS CHAR) = ?)";
+    parameters.push(term, term, keyword);
   }
   return withTransaction(async (db) => {
     const [[count]] = await db.execute<(RowDataPacket & { total: string })[]>(

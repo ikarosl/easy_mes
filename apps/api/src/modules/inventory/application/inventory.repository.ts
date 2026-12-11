@@ -15,6 +15,8 @@ import type {
   PurchaseInboundRecordPage,
   PurchaseInboundSource,
   PurchaseInboundSourceQuery,
+  PurchaseSourceOption,
+  UnlinkedInboundLine,
   StockSearch,
 } from './stock-queries.js';
 
@@ -69,6 +71,12 @@ export interface StockCancelInput extends StockVersionInput {
   reason: string;
 }
 
+export interface PurchaseSourceUpdate extends StockVersionInput {
+  purchaseOrderLineId: string;
+  receiptLineId: string | null;
+  reason: string;
+}
+
 export interface StockWriteContext {
   actorId: string;
   requestId: string;
@@ -81,6 +89,21 @@ export interface StockWriteResult {
 }
 
 export abstract class InventoryRepository {
+  abstract listUnlinkedInboundLines(
+    purchaseLineId: string,
+    query: StockSearch,
+  ): Promise<InventoryPage<UnlinkedInboundLine>>;
+  abstract listPurchaseSourceOptions(
+    orderId: string,
+    lineId: string,
+    query: StockSearch,
+  ): Promise<InventoryPage<PurchaseSourceOption>>;
+  abstract updatePurchaseSource(
+    orderId: string,
+    lineId: string,
+    input: PurchaseSourceUpdate,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
   abstract listLineCorrections(
     direction: InventoryDirection,
     id: string,

@@ -1635,6 +1635,17 @@ export interface PurchaseInboundSourceDto {
   isVoided: boolean;
 }
 
+export interface InventoryPurchaseSourceDto {
+  purchaseOrderLineId: string;
+  purchaseOrderId: string;
+  purchaseNo: string;
+  supplierId: string;
+  supplierName: string;
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+}
+
 export interface ProductionStockLineSourceDto {
   taskId: string;
   taskNo: string;
@@ -1686,6 +1697,7 @@ export interface InventoryLineDto {
   /** @nullable */
   procurementReceiptLineId: string | null;
   source: PurchaseInboundSourceDto | null;
+  purchaseSource: InventoryPurchaseSourceDto | null;
   productionSource: ProductionStockLineSourceDto | null;
 }
 
@@ -1746,6 +1758,10 @@ export interface InventoryOrderDetailDto {
 }
 
 export interface InventoryLineCorrectionDto {
+  /** @nullable */
+  beforeSource: string | null;
+  /** @nullable */
+  afterSource: string | null;
   id: string;
   beforeQuantity: number;
   afterQuantity: number;
@@ -1798,7 +1814,16 @@ export interface PurchaseInboundSourcePageDto {
   items: PurchaseInboundSourceDto[];
 }
 
+export type PurchaseInboundRecordDtoSourceType =
+  (typeof PurchaseInboundRecordDtoSourceType)[keyof typeof PurchaseInboundRecordDtoSourceType];
+
+export const PurchaseInboundRecordDtoSourceType = {
+  purchase: 'purchase',
+  other: 'other',
+} as const;
+
 export interface PurchaseInboundRecordDto {
+  sourceType: PurchaseInboundRecordDtoSourceType;
   id: string;
   orderId: string;
   orderNo: string;
@@ -1821,6 +1846,62 @@ export interface PurchaseInboundRecordPageDto {
   items: PurchaseInboundRecordDto[];
   batchCount: number;
   cumulativeInboundQuantity: string;
+}
+
+export interface UnlinkedInboundLineDto {
+  id: string;
+  orderId: string;
+  orderNo: string;
+  version: number;
+  batchCode: string;
+  quantity: number;
+  unit: string;
+}
+
+export interface UnlinkedInboundPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: UnlinkedInboundLineDto[];
+}
+
+export interface PurchaseSourceOptionDto {
+  purchaseOrderLineId: string;
+  purchaseOrderId: string;
+  purchaseNo: string;
+  supplierId: string;
+  supplierName: string;
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  cumulativeInboundQuantity: string;
+}
+
+export interface PurchaseSourceOptionPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: PurchaseSourceOptionDto[];
+}
+
+export interface PurchaseSourceUpdateDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  receiptLineId: string | null;
 }
 
 export interface PurchaseInboundLineDto {
@@ -2282,6 +2363,7 @@ export interface PurchaseStockPriceDto {
   purchaseOrderId: string;
   purchaseNo: string;
   supplierName: string;
+  supplierId: string;
   materialVariantId: string;
   variantCode: string;
   unit: string;
@@ -7152,6 +7234,32 @@ export type ListPurchaseInboundRecordsParams = {
   pageSize?: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   purchaseOrderLineId: string;
+};
+
+export type ListUnlinkedInboundLinesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId: string;
+};
+
+export type ListInboundPurchaseSourceOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
 };
 
 export type ConfirmInventoryOrderParams = {

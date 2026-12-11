@@ -37,11 +37,11 @@
 
 两表均有 `id`、`line_no INT UNSIGNED`、`material_variant_id` 和 `product_id`（二选一，其余为空）。`quantity INT UNSIGNED` 保存填单数量，确认后保留首次确认值。`effective_quantity INT UNSIGNED` 保存当前有效数量，首次确认时，未移除行取 `quantity`，此后随更正变化，允许 0 至 99,999,999。待确认、已取消以及草稿中已移除的行，此字段均为空。`item_code_snapshot VARCHAR(122)`、`item_name_snapshot VARCHAR(200)` 和 `unit_snapshot VARCHAR(20)` 保留办理时的完整编码、名称和单位。另存 `remark TEXT`（可空）、`is_removed TINYINT`（默认 0）。
 
-入库明细另有两个可空 ID。`purchase_order_line_id` 直接引用 `procurement_order_line.id`，用于累计该采购行已确认采购入库明细的有效数量。`procurement_receipt_line_id` 引用 `procurement_receipt_line.id`，用于追溯本次交接和检验。采购入库填写两项。其他入库和生产退料留空。每个来源各与明细 ID 建一个索引，分别供采购行和到货行查询多次实收。
+入库明细另有两个可空 ID。`purchase_order_line_id` 直接引用 `procurement_order_line.id`，用于合计直接归属该采购行的已确认物料入库行的入库量。`procurement_receipt_line_id` 引用 `procurement_receipt_line.id`，用于追溯本次交接和检验。采购入库制单时填写两项。确认后的采购或其他物料入库行可维护采购来源，到货行可空。生产退料两项留空。每个来源各与明细 ID 建一个索引，分别供采购行和到货行查询多次实收。
 
 入库明细的 `(batch_id, id)` 索引用于按批次核对有效入库数量和实物采购来源。
 
-主单 ID 与行号组合唯一。每次草稿可保存 1 至 50 条有效行，移除的行保留原行号。保存、确认、取消和更正均核对所读的主单版本。普通其他出入库和采购入库草稿可编辑。生产领退单的待确认明细已占用可领或可退数量，取消后释放本单额度。确认按有效行记账。已确认单据只在更正时更新主单版本和明细有效数量。保存、移除、更正的经过记入操作日志。
+主单 ID 与行号组合唯一。每次草稿可保存 1 至 50 条有效行，移除的行保留原行号。保存、确认、取消和更正均核对所读的主单版本。普通其他出入库和采购入库草稿可编辑。生产领退单的待确认明细已占用可领或可退数量，取消后释放本单额度。确认按有效行记账。更正数量时更新主单版本、明细数量并登记差额流水。更正采购来源时更新主单版本、行来源和批次取价采购行，数量和流水保持原值。保存、移除、更正的经过记入操作日志。
 
 ### 批次档案
 
@@ -56,7 +56,7 @@
 | `manual_unit_price VARCHAR(100)`（可空）、`price_source VARCHAR(16)`（可空） | 手动单价沿用采购报价的非负十进制输入。默认采用 `manual` 手动价或 `purchase` 采购推算价，未选择时留空。采购推算价按[采购取价公式](../../procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算)实时计算，批次修改用版本号核对。 |
 | `batch_status VARCHAR(24)`、`version INT UNSIGNED`、`created_by`、`created_at` | 初始 `available`，冻结为 `frozen`，停用为 `disabled`。版本默认 1。保留建批人和建批时间。 |
 
-核对谁改了手动价、默认取价方式或关联采购行时，按批次 ID 和动作 `inventory.batch-pricing.update` 查询[操作日志](../../../common/audit/docs/database.md)，对照修改前后的值。报价、税率和免收费数量的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
+核对谁改了手动价、默认取价方式或关联采购行时，按批次 ID 和动作 `inventory.batch-pricing.update` 查询[操作日志](../../../common/audit/docs/database.md)，对照修改前后的值。入库行更正来源时同步调整批次的取价采购行，这类变更按入库行 ID 和 `inventory.inbound.purchase_source` 查同一张日志表。报价、税率和免收费数量的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
 
 ### 库存流水与余额缓存
 

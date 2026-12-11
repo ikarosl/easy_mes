@@ -72,10 +72,27 @@
             <dd>{{ priceLabel }}</dd>
           </div>
         </dl>
-        <div class="records-heading">
-          <span>已确认入库</span>
-          <span class="muted">{{ result.records.batchCount }} 个库存批次</span>
-          <RouterLink :to="allOrders">查看全部入库单</RouterLink>
+        <div class="detail-section-heading">
+          <div class="detail-section-label">
+            <span>已确认入库</span>
+            <small>{{ result.records.batchCount }} 个库存批次</small>
+          </div>
+          <div class="inline-actions">
+            <button
+              v-if="canMaintain"
+              type="button"
+              class="text-action"
+              @click="attach = true"
+            >
+              补关联入库行
+            </button>
+            <RouterLink
+              v-if="readablePurchaseSourceOrders(auth.hasPermission).length"
+              class="text-action"
+              :to="allOrders"
+              >查看全部入库单</RouterLink
+            >
+          </div>
         </div>
         <el-table
           :data="result.records.items"
@@ -93,7 +110,18 @@
             min-width="137"
           >
             <template #default="{ row }">
-              <RouterLink :to="orderLocation(row)">{{ row.orderNo }}</RouterLink>
+              <RouterLink
+                v-if="
+                  auth.hasPermission(
+                    row.sourceType === 'other'
+                      ? otherInboundPermissions.view
+                      : purchaseInboundPermissions.view,
+                  )
+                "
+                :to="orderLocation(row)"
+                >{{ row.orderNo }}</RouterLink
+              >
+              <span v-else>{{ row.orderNo }}</span>
             </template>
           </el-table-column>
           <el-table-column
@@ -163,12 +191,30 @@
       <el-button @click="emit('close')">关闭</el-button>
     </template>
   </ElDrawer>
+  <InboundPurchaseSourceDialog
+    v-if="attach && enabled && result"
+    :purchase="{
+      id: result.line.id,
+      orderId: result.order.id,
+      purchaseNo: result.order.purchaseNo,
+      supplierName: result.order.supplierName,
+      unit: result.line.unit,
+    }"
+    @close="attach = false"
+    @saved="
+      attach = false;
+      load();
+    "
+  />
 </template>
 
 <script setup lang="ts">
 import {
   batchPricingPermissions,
   inventoryPermissions,
+  otherInboundPermissions,
+  readablePurchaseSourceOrders,
+  purchaseSourceMaintenancePermissions,
   purchaseInboundPermissions,
 } from '@mes/contracts/inventory';
 import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
@@ -188,6 +234,7 @@ import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../stores/auth';
+import InboundPurchaseSourceDialog from '../inventory/InboundPurchaseSourceDialog.vue';
 import InventoryListRefresh from '../inventory/InventoryListRefresh.vue';
 import {
   batchUnitPriceLabel,
@@ -206,12 +253,14 @@ const emit = defineEmits<{
 const auth = useAuthStore();
 const route = useRoute();
 const generation = auth.sessionGeneration;
+const attach = ref(false);
+const canMaintain = computed(() => purchaseSourceMaintenancePermissions.some(auth.hasPermission));
 const enabled = computed(
   () =>
     props.active &&
     auth.sessionGeneration === generation &&
     auth.hasPermission(purchaseOrderPermissions.view) &&
-    auth.hasPermission(purchaseInboundPermissions.view),
+    (auth.hasPermission(purchaseInboundPermissions.view) || canMaintain.value),
 );
 const canPrice = computed(() => auth.hasPermission(batchPricingPermissions.view));
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
@@ -249,11 +298,15 @@ function orderLocation(row: PurchaseInboundRecordDto) {
   const target = inventoryOrderLocation('material', 'inbound', {
     id: row.orderId,
     lineId: row.id,
-    sourceType: 'purchase',
+    sourceType: row.sourceType,
   });
   return {
     ...target,
-    query: { ...target.query, purchaseOrderLineId: props.line.id, orderNo: row.orderNo },
+    query: {
+      ...target.query,
+      purchaseOrderLineId: props.line.id,
+      orderNo: row.orderNo,
+    },
     state: { fromPurchase: true, inventoryParent: route.fullPath },
   };
 }
@@ -318,16 +371,17 @@ watch(
   padding-bottom: 14px;
   border-bottom: 1px solid var(--el-border-color-light);
 }
-.source-heading,
-.records-heading {
+.source-heading {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
   overflow-wrap: anywhere;
 }
-.muted {
+.source-heading .muted {
   margin-right: auto;
+}
+.muted {
   color: var(--el-text-color-secondary);
 }
 .records {
@@ -348,9 +402,6 @@ dt {
 }
 dd {
   margin: 4px 0 0;
-}
-.records-heading {
-  margin: 20px 0 8px;
 }
 .records a {
   color: var(--el-color-primary);

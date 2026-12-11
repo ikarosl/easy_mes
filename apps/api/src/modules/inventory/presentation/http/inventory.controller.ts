@@ -8,6 +8,7 @@ import {
   productionIssuePermissions as issue,
   productionReturnPermissions as materialReturn,
   purchaseInboundPermissions as purchaseInbound,
+  purchaseSourceMaintenancePermissions,
   type InventorySourceType,
 } from '@mes/contracts/inventory';
 import { permissionMatches } from '@mes/utils';
@@ -48,6 +49,10 @@ import type { InventoryDirection } from '../../application/stock-queries.js';
 import {
   CancelInventoryOrderDto,
   CorrectInventoryLineDto,
+  InboundLineParamDto,
+  InventorySourceSearchDto,
+  PurchaseSourceUpdateDto,
+  UnlinkedInboundQueryDto,
   CreateInventoryOrderDto,
   InventoryBalanceQueryDto,
   InventoryBatchOptionQueryDto,
@@ -74,6 +79,8 @@ import {
   InventoryBalancePageDto,
   InventoryBatchPageDto,
   InventoryCommandResultDto,
+  UnlinkedInboundPageDto,
+  PurchaseSourceOptionPageDto,
   InventoryItemOptionPageDto,
   InventoryLineCorrectionPageDto,
   InventoryMaterialDemandPageDto,
@@ -266,7 +273,7 @@ export class InventoryController {
 
   @Get('orders/:direction/:id/lines/:lineId/corrections')
   @RequirePermission(orderViewPermissions)
-  @ApiOperation({ operationId: 'listInventoryLineCorrections', summary: '查看单据行数量更正记录' })
+  @ApiOperation({ operationId: 'listInventoryLineCorrections', summary: '查看单据行的更正记录' })
   @ApiOkResponse({ type: InventoryLineCorrectionPageDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   async lineCorrections(
@@ -312,7 +319,11 @@ export class InventoryController {
   }
 
   @Get('purchase-inbound-sources')
-  @RequirePermission([purchaseInbound.create, purchaseInbound.update])
+  @RequirePermission([
+    purchaseInbound.create,
+    purchaseInbound.update,
+    ...purchaseSourceMaintenancePermissions,
+  ])
   @ApiOperation({ operationId: 'listPurchaseInboundSources', summary: '制单时查询有效的到货明细' })
   @ApiOkResponse({ type: PurchaseInboundSourcePageDto })
   purchaseInboundSources(@Query() query: PurchaseInboundSourceQueryDto) {
@@ -320,14 +331,62 @@ export class InventoryController {
   }
 
   @Get('purchase-inbound-records')
-  @RequirePermission(purchaseInbound.view)
+  @RequirePermission([purchaseInbound.view, ...purchaseSourceMaintenancePermissions])
   @ApiOperation({
     operationId: 'listPurchaseInboundRecords',
-    summary: '按采购行查询已确认的采购入库明细',
+    summary: '按采购行查询关联的已确认物料入库明细',
   })
   @ApiOkResponse({ type: PurchaseInboundRecordPageDto })
   listPurchaseInboundRecords(@Query() query: PurchaseInboundRecordsQueryDto) {
     return this.inventory.listPurchaseInboundRecords(query.purchaseOrderLineId, query);
+  }
+
+  @Get('unlinked-inbound-lines')
+  @RequirePermission(purchaseSourceMaintenancePermissions)
+  @ApiOperation({
+    operationId: 'listUnlinkedInboundLines',
+    summary: '查找可以补关联到采购行的入库行',
+  })
+  @ApiOkResponse({ type: UnlinkedInboundPageDto })
+  unlinkedLines(@Query() query: UnlinkedInboundQueryDto) {
+    return this.inventory.listUnlinkedInboundLines(query.purchaseOrderLineId, query);
+  }
+
+  @Get('inbounds/:id/lines/:lineId/purchase-source-options')
+  @RequirePermission(purchaseSourceMaintenancePermissions)
+  @ApiOperation({
+    operationId: 'listInboundPurchaseSourceOptions',
+    summary: '查找该入库行可关联的采购行',
+  })
+  @ApiOkResponse({ type: PurchaseSourceOptionPageDto })
+  purchaseOptions(
+    @Param() { id, lineId }: InboundLineParamDto,
+    @Query() query: InventorySourceSearchDto,
+  ) {
+    return this.inventory.listPurchaseSourceOptions(id, lineId, query);
+  }
+
+  @Patch('inbounds/:id/lines/:lineId/purchase-source')
+  @RequirePermission(purchaseSourceMaintenancePermissions)
+  @ApiOperation({
+    operationId: 'updateInboundPurchaseSource',
+    summary: '补关联入库行或更正其采购来源',
+  })
+  @ApiOkResponse({ type: InventoryCommandResultDto })
+  @ApiHeader(idempotencyHeader)
+  @ApiConflictResponse({ type: ApiErrorDto })
+  updatePurchaseSource(
+    @Param() { id, lineId }: InboundLineParamDto,
+    @Body() input: PurchaseSourceUpdateDto,
+    @Req() req: ApiRequest,
+  ) {
+    const keys = req.headersDistinct['idempotency-key'];
+    return this.inventory.updatePurchaseSource(id, lineId, input, {
+      actorId: req.principal!.userId,
+      permissions: req.principal!.permissions,
+      requestId: req.requestId!,
+      key: readIdempotencyKey(keys?.length === 1 ? keys[0] : keys),
+    });
   }
 
   @Post('purchase-inbounds')

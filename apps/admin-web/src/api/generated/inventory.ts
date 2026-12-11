@@ -22,6 +22,7 @@ import type {
   InventoryOrderPageDto,
   InventoryTransactionPageDto,
   InventoryVersionDto,
+  ListInboundPurchaseSourceOptionsParams,
   ListInventoryBalancesParams,
   ListInventoryBatchOptionsParams,
   ListInventoryBatchesParams,
@@ -36,6 +37,7 @@ import type {
   ListProductionReturnTaskOptionsParams,
   ListPurchaseInboundRecordsParams,
   ListPurchaseInboundSourcesParams,
+  ListUnlinkedInboundLinesParams,
   ProductionIssueCandidatePageDto,
   ProductionIssueDto,
   ProductionReturnCandidatePageDto,
@@ -45,6 +47,9 @@ import type {
   PurchaseInboundRecordPageDto,
   PurchaseInboundSourcePageDto,
   PurchaseInboundUpdateDto,
+  PurchaseSourceOptionPageDto,
+  PurchaseSourceUpdateDto,
+  UnlinkedInboundPageDto,
   UpdateInventoryOrderDto,
   UpdateInventoryOrderParams,
 } from './api.schemas';
@@ -205,7 +210,7 @@ export const updateInventoryOrder = (
   );
 };
 /**
- * @summary 查看单据行数量更正记录
+ * @summary 查看单据行的更正记录
  */
 export const listInventoryLineCorrections = (
   direction: 'inbound' | 'outbound',
@@ -258,7 +263,7 @@ export const listPurchaseInboundSources = (
   );
 };
 /**
- * @summary 按采购行查询已确认的采购入库明细
+ * @summary 按采购行查询关联的已确认物料入库明细
  */
 export const listPurchaseInboundRecords = (
   params: ListPurchaseInboundRecordsParams,
@@ -266,6 +271,55 @@ export const listPurchaseInboundRecords = (
 ) => {
   return apiRequest<PurchaseInboundRecordPageDto>(
     { url: `/api/inventory/purchase-inbound-records`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查找可以补关联到采购行的入库行
+ */
+export const listUnlinkedInboundLines = (
+  params: ListUnlinkedInboundLinesParams,
+  options?: SecondParameter<typeof apiRequest<UnlinkedInboundPageDto>>,
+) => {
+  return apiRequest<UnlinkedInboundPageDto>(
+    { url: `/api/inventory/unlinked-inbound-lines`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查找该入库行可关联的采购行
+ */
+export const listInboundPurchaseSourceOptions = (
+  id: string,
+  lineId: string,
+  params?: ListInboundPurchaseSourceOptionsParams,
+  options?: SecondParameter<typeof apiRequest<PurchaseSourceOptionPageDto>>,
+) => {
+  return apiRequest<PurchaseSourceOptionPageDto>(
+    {
+      url: `/api/inventory/inbounds/${encodeURIComponent(String(id))}/lines/${encodeURIComponent(String(lineId))}/purchase-source-options`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 补关联入库行或更正其采购来源
+ */
+export const updateInboundPurchaseSource = (
+  id: string,
+  lineId: string,
+  purchaseSourceUpdateDto: PurchaseSourceUpdateDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/inbounds/${encodeURIComponent(String(id))}/lines/${encodeURIComponent(String(lineId))}/purchase-source`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: purchaseSourceUpdateDto,
+    },
     options,
   );
 };
@@ -544,6 +598,15 @@ export type ListPurchaseInboundSourcesResult = NonNullable<
 >;
 export type ListPurchaseInboundRecordsResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseInboundRecords>>
+>;
+export type ListUnlinkedInboundLinesResult = NonNullable<
+  Awaited<ReturnType<typeof listUnlinkedInboundLines>>
+>;
+export type ListInboundPurchaseSourceOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listInboundPurchaseSourceOptions>>
+>;
+export type UpdateInboundPurchaseSourceResult = NonNullable<
+  Awaited<ReturnType<typeof updateInboundPurchaseSource>>
 >;
 export type CreatePurchaseInboundResult = NonNullable<
   Awaited<ReturnType<typeof createPurchaseInbound>>

@@ -7,6 +7,7 @@ import type {
   PurchaseInboundReceiptQuery,
   PurchaseInboundReceiptSource,
 } from '../../procurement/receipts/public.js';
+import type { PurchaseSourceLine } from '../../procurement/public.js';
 export type { InventoryKind, InventoryDirection };
 
 export interface StockSearch {
@@ -126,11 +127,14 @@ export interface InventoryLine {
   purchaseOrderLineId: string | null;
   procurementReceiptLineId: string | null;
   source: PurchaseInboundSource | null;
+  purchaseSource: PurchaseSourceLine | null;
   productionSource: ProductionStockLineSource | null;
 }
 
 export interface InventoryLineCorrection {
   id: string;
+  beforeSource: string | null;
+  afterSource: string | null;
   beforeQuantity: number;
   afterQuantity: number;
   reason: string;
@@ -163,6 +167,7 @@ export interface PurchaseInboundSource extends PurchaseInboundReceiptSource {
 export interface PurchaseInboundRecord {
   id: string;
   orderId: string;
+  sourceType: 'purchase' | 'other';
   orderNo: string;
   receiptLineId: string | null;
   receiptId: string | null;
@@ -176,6 +181,20 @@ export interface PurchaseInboundRecord {
 export interface PurchaseInboundRecordPage extends InventoryPage<PurchaseInboundRecord> {
   batchCount: number;
   cumulativeInboundQuantity: string;
+}
+
+export interface PurchaseSourceOption extends PurchaseSourceLine {
+  cumulativeInboundQuantity: string;
+}
+
+export interface UnlinkedInboundLine {
+  id: string;
+  orderId: string;
+  orderNo: string;
+  version: number;
+  batchCode: string;
+  quantity: number;
+  unit: string;
 }
 
 export interface InventoryItemOption {

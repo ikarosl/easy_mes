@@ -416,7 +416,12 @@
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
-import { batchPricingPermissions, purchaseInboundPermissions } from '@mes/contracts/inventory';
+import { changedPurchaseOrders } from '../inventory/purchase-inbound-changes';
+import {
+  batchPricingPermissions,
+  purchaseInboundPermissions,
+  purchaseSourceMaintenancePermissions,
+} from '@mes/contracts/inventory';
 import {
   purchaseOrderPermissions,
   purchaseOrderStatuses,
@@ -538,7 +543,14 @@ function openHistory(order: PurchaseSummaryDto, line?: PurchaseLineDto): void {
 }
 
 function openInbound(line: PurchaseLineDto): void {
-  if (!scope.isCurrent() || !active.value || !auth.hasPermission(purchaseInboundPermissions.view))
+  if (
+    !scope.isCurrent() ||
+    !active.value ||
+    !(
+      auth.hasPermission(purchaseInboundPermissions.view) ||
+      purchaseSourceMaintenancePermissions.some(auth.hasPermission)
+    )
+  )
     return;
   actionReads.invalidate();
   inboundTarget.value = line;
@@ -834,7 +846,7 @@ function invoke(order: PurchaseDetailDto, { type, lineId }: OpenIntent): string 
     }
   } else if (actions.value?.open(type, order, line)) return;
   return type === 'cancel' && !order.canCancel
-    ? '当前采购单无法取消。请核对单据状态和到货记录。'
+    ? '当前采购单无法取消。请核对单据状态、到货记录和关联入库行。'
     : '采购单状态已变化，请核对后选择可办理的操作。';
 }
 
@@ -918,6 +930,18 @@ function refreshChanged(id: string): void {
   void refreshList();
 }
 
+watch(changedPurchaseOrders, (ids) => {
+  for (const id of ids) {
+    if (active.value && expanded.value.includes(id)) void loadExpanded(id);
+    else details.delete(id);
+    if (detailId.value === id) {
+      if (active.value) void reloadDetail();
+      else detailRefreshOnReturn = true;
+    }
+  }
+  if (active.value) void refreshList();
+  else refreshOnReturn = true;
+});
 onMounted(() => {
   void refreshList();
   applyLocation();

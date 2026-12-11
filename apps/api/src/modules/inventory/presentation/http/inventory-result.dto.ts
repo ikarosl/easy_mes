@@ -189,6 +189,17 @@ export class ProductionStockLineSourceDto {
   @ApiProperty({ type: String, nullable: true }) netIssuedQuantity!: string | null;
 }
 
+export class InventoryPurchaseSourceDto {
+  @ApiProperty() purchaseOrderLineId!: string;
+  @ApiProperty() purchaseOrderId!: string;
+  @ApiProperty() purchaseNo!: string;
+  @ApiProperty() supplierId!: string;
+  @ApiProperty() supplierName!: string;
+  @ApiProperty() materialVariantId!: string;
+  @ApiProperty() variantCode!: string;
+  @ApiProperty() unit!: string;
+}
+
 export class InventoryLineDto {
   @ApiProperty({ type: String })
   id!: string;
@@ -226,6 +237,8 @@ export class InventoryLineDto {
   procurementReceiptLineId!: string | null;
   @ApiProperty({ type: PurchaseInboundSourceDto, nullable: true })
   source!: PurchaseInboundSourceDto | null;
+  @ApiProperty({ type: InventoryPurchaseSourceDto, nullable: true })
+  purchaseSource!: InventoryPurchaseSourceDto | null;
   @ApiProperty({ type: ProductionStockLineSourceDto, nullable: true })
   productionSource!: ProductionStockLineSourceDto | null;
 }
@@ -278,6 +291,8 @@ export class InventoryOrderPageDto extends StockPageMetaDto {
 }
 
 export class InventoryLineCorrectionDto {
+  @ApiProperty({ type: String, nullable: true }) beforeSource!: string | null;
+  @ApiProperty({ type: String, nullable: true }) afterSource!: string | null;
   @ApiProperty() id!: string;
   @ApiProperty() beforeQuantity!: number;
   @ApiProperty() afterQuantity!: number;
@@ -292,6 +307,7 @@ export class InventoryLineCorrectionPageDto extends StockPageMetaDto {
 }
 
 export class PurchaseInboundRecordDto implements PurchaseInboundRecord {
+  @ApiProperty({ enum: ['purchase', 'other'], type: String }) sourceType!: 'purchase' | 'other';
   @ApiProperty() id!: string;
   @ApiProperty() orderId!: string;
   @ApiProperty() orderNo!: string;
@@ -302,6 +318,25 @@ export class PurchaseInboundRecordDto implements PurchaseInboundRecord {
   @ApiProperty() batchId!: string;
   @ApiProperty() batchCode!: string;
   @ApiProperty({ type: String, format: 'date-time' }) confirmedAt!: string;
+}
+
+export class UnlinkedInboundLineDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() orderId!: string;
+  @ApiProperty() orderNo!: string;
+  @ApiProperty() version!: number;
+  @ApiProperty() batchCode!: string;
+  @ApiProperty() quantity!: number;
+  @ApiProperty() unit!: string;
+}
+export class UnlinkedInboundPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [UnlinkedInboundLineDto] }) items!: UnlinkedInboundLineDto[];
+}
+export class PurchaseSourceOptionDto extends InventoryPurchaseSourceDto {
+  @ApiProperty() cumulativeInboundQuantity!: string;
+}
+export class PurchaseSourceOptionPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [PurchaseSourceOptionDto] }) items!: PurchaseSourceOptionDto[];
 }
 
 export class PurchaseInboundRecordPageDto

@@ -25,6 +25,7 @@ export class PurchaseStockPriceDto implements PurchaseStockPrice {
   @ApiProperty(text) purchaseOrderId!: string;
   @ApiProperty(text) purchaseNo!: string;
   @ApiProperty(text) supplierName!: string;
+  @ApiProperty(text) supplierId!: string;
   @ApiProperty(text) materialVariantId!: string;
   @ApiProperty(text) variantCode!: string;
   @ApiProperty(text) unit!: string;

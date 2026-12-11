@@ -117,7 +117,9 @@
           :line-id="lineId"
           :browse="intent?.mode === 'detail'"
           @open-batch="(id, transactionId) => $emit('open-batch', id, transactionId)"
-          @open-corrections="openLineCorrections"
+          @correct="(id, event) => openLineCorrections(id, true, event)"
+          @source-changed="refreshDetail"
+          :show-corrections="showCorrections"
           @open-order="(target, location) => $emit('open-order', target, location)"
         />
         <InventoryLineCorrections
@@ -236,6 +238,7 @@ const props = defineProps<{
   direction: InventoryDirection;
   lineId?: string;
   showCorrections?: boolean;
+  directCorrectionId?: string;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -303,11 +306,11 @@ let orderPosition:
   | undefined;
 
 watch(
-  [detailOrderId, () => props.lineId, () => props.showCorrections],
-  ([id, lineId, showCorrections]) => {
+  [detailOrderId, () => props.directCorrectionId],
+  ([id, lineId]) => {
     orderPosition = undefined;
     correctionView.value =
-      id && lineId && showCorrections ? { lineId, startEditing: false } : undefined;
+      id && lineId ? { lineId, startEditing: true } : undefined;
   },
   { immediate: true },
 );

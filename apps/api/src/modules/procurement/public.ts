@@ -1,7 +1,11 @@
 export { supplierPermissions } from './domain/supplier.js';
-export type { PurchasePricingQuote } from './application/purchase-pricing-quote.js';
+export type {
+  PurchasePricingQuote,
+  PurchaseSourceLine,
+} from './application/purchase-pricing-quote.js';
 export {
   listPurchasePricingQuotes,
   lockEligiblePurchasePricingReference,
   readPurchasePricingQuote,
+  readPurchaseSourceLines,
 } from './infrastructure/queries/mysql-purchase-pricing-quotes.js';

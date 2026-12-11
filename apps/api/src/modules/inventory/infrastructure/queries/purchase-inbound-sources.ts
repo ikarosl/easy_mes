@@ -46,7 +46,7 @@ export function listPurchaseInboundRecords(
     const [rows] = await db.query<RecordRow[]>(
       `SELECT CAST(d.id AS CHAR) AS id, CAST(io.id AS CHAR) AS orderId, io.inbound_no AS orderNo,
         CAST(d.procurement_receipt_line_id AS CHAR) AS receiptLineId,
-        d.effective_quantity AS effectiveQuantity, CAST(d.batch_id AS CHAR) AS batchId,
+        io.source_type AS sourceType, d.effective_quantity AS effectiveQuantity, CAST(d.batch_id AS CHAR) AS batchId,
         (SELECT batch_code FROM item_batch WHERE id = d.batch_id) AS batchCode,
         io.confirmed_at AS confirmedAt
        ${scope} ORDER BY io.confirmed_at DESC, d.id DESC LIMIT ? OFFSET ?`,

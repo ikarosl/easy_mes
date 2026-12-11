@@ -32,6 +32,7 @@ import {
   requirePurchaseSupplier,
 } from './mysql-purchase-order-locks.js';
 import { hasPurchaseReceiptHistory } from './mysql-purchase-receipt-facts.js';
+import { hasConfirmedInboundForPurchaseLines } from '../../inventory/public.js';
 import { listPurchaseOrderHistory } from './queries/mysql-purchase-order-history.js';
 import {
   getPurchaseOrder,
@@ -230,6 +231,18 @@ async function executeOrderCommand(
           'conflict',
           'PURCHASE_HAS_RECEIPTS',
           '本单已有到货登记，无法取消整单',
+        );
+      }
+      if (
+        await hasConfirmedInboundForPurchaseLines(
+          db,
+          lines.map((line) => line.id),
+        )
+      ) {
+        throw new BusinessRuleError(
+          'conflict',
+          'PURCHASE_HAS_INBOUND',
+          '本单已关联入库行，可结束采购单，无法取消整单',
         );
       }
       await db.execute(

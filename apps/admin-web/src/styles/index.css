@@ -12,6 +12,50 @@ body {
   margin: 0;
 }
 
+.detail-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 20px 0 8px;
+  font-size: var(--el-font-size-base);
+  font-weight: normal;
+  line-height: 24px;
+}
+.detail-section-label,
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+.detail-section-label small {
+  color: var(--el-text-color-secondary);
+  font: inherit;
+}
+.inline-actions > .el-button + .el-button {
+  margin-left: 0;
+}
+.text-action {
+  color: var(--el-color-primary);
+  font: inherit;
+  cursor: pointer;
+}
+a.text-action {
+  text-decoration: underline;
+}
+button.text-action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-decoration: none;
+}
+.text-action:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
 .shell {
   display: flex;
   height: 100vh;

@@ -33,7 +33,12 @@
           @clear="search"
         />
       </el-form-item>
-      <template v-if="isMaterialInbound && viewableSources.includes('purchase')">
+      <template
+        v-if="
+          isMaterialInbound &&
+          (viewableSources.includes('purchase') || viewableSources.includes('other'))
+        "
+      >
         <el-form-item
           label="采购行 ID"
           :error="purchaseLineError"
@@ -154,6 +159,7 @@
               :refresh-key="refreshKey"
               @open-order="(target, location) => $emit('open-order', target, location)"
               @open-batch="(id, transactionId) => $emit('open-batch', id, transactionId)"
+              @correct="correctLine(row, $event)"
             />
           </template>
         </el-table-column>
@@ -269,6 +275,7 @@
     :kind="kind"
     :direction="direction"
     :intent="intent"
+    :direct-correction-id="localIntent?.mode === 'detail' ? localIntent.correctionId : undefined"
     :line-id="orderLocation?.lineId"
     :show-corrections="orderLocation?.showCorrections"
     @close="closeDialog"
@@ -302,6 +309,7 @@ import {
 } from 'vue';
 import type { TableInstance } from 'element-plus';
 import TableStickyScrollbar from '../../components/TableStickyScrollbar.vue';
+import { changedPurchaseOrders } from './purchase-inbound-changes';
 import InventoryExpandedOrder from './InventoryExpandedOrder.vue';
 import { listInventoryOrders } from '../../api/generated/inventory';
 import type { InventoryOrderDto } from '../../api/generated/api.schemas';
@@ -375,7 +383,7 @@ const canCreateProduction = computed(
     auth.hasPermission(inventoryOrderPermissions(direction, productionSource).create),
 );
 const active = ref(true);
-const localIntent = shallowRef<InventoryOrderIntent>();
+const localIntent = shallowRef<InventoryOrderIntent & { correctionId?: string }>();
 const ordersTable = useTemplateRef<TableInstance>('ordersTable');
 const expandedKeys = ref<string[]>([]);
 const appliedSource = shallowRef<InboundFilters>({});
@@ -458,11 +466,28 @@ function updateExpanded(_row: InventoryOrderDto, rows: InventoryOrderDto[]): voi
   expandedKeys.value = rows.map((row) => row.id);
 }
 
+function correctLine(row: InventoryOrderDto, correctionId: string): void {
+  localIntent.value = { mode: 'detail', id: row.id, sourceType: row.sourceType, correctionId };
+}
+
 const refreshKey = ref(0);
 function refreshOrders(): void {
   refreshKey.value += 1;
   void load();
 }
+
+let refreshSourcesOnReturn = false;
+watch(changedPurchaseOrders, () => {
+  if (direction !== 'inbound') return;
+  if (active.value) refreshOrders();
+  else refreshSourcesOnReturn = true;
+});
+onActivated(() => {
+  if (refreshSourcesOnReturn) {
+    refreshSourcesOnReturn = false;
+    refreshOrders();
+  }
+});
 
 let resetExpansion = true;
 watch(result, (data) => {

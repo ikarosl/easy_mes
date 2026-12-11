@@ -126,21 +126,21 @@
         :empty-text="error ? '更正记录未加载' : '本行暂无更正记录'"
       >
         <el-table-column
-          label="更正前数量"
+          label="更正前"
           min-width="110"
           align="right"
         >
           <template #default="{ row }">
-            {{ formatInventoryQuantity(row.beforeQuantity) }} {{ line.unit }}
+            {{ row.beforeSource ?? (formatInventoryQuantity(row.beforeQuantity) + ' ' + line.unit) }}
           </template>
         </el-table-column>
         <el-table-column
-          label="更正后数量"
+          label="更正后"
           min-width="110"
           align="right"
         >
           <template #default="{ row }">
-            {{ formatInventoryQuantity(row.afterQuantity) }} {{ line.unit }}
+            {{ row.afterSource ?? (formatInventoryQuantity(row.afterQuantity) + ' ' + line.unit) }}
           </template>
         </el-table-column>
         <el-table-column
@@ -149,8 +149,7 @@
           align="right"
         >
           <template #default="{ row }">
-            {{ formatInventoryQuantityChange(row.afterQuantity - row.beforeQuantity) }}
-            {{ line.unit }}
+            {{ row.afterSource ? '—' : (formatInventoryQuantityChange(row.afterQuantity - row.beforeQuantity) + ' ' + line.unit) }}
           </template>
         </el-table-column>
         <el-table-column

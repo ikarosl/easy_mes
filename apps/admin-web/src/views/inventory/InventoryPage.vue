@@ -85,6 +85,7 @@ import {
   inventoryPermissions,
   materialAllocationPermissions,
   purchaseInboundPermissions,
+  readablePurchaseSourceOrders,
   type InventoryDirection,
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
@@ -239,7 +240,7 @@ const createFromReceiptLineId = computed(() => {
 const inboundFilters = computed((): InboundFilters | undefined => {
   if (props.kind !== 'material' || tab.value !== 'inbound') return;
   const { orderNo, purchaseOrderLineId, receiptNo, receiptLineId } = query.value;
-  const canViewPurchase = auth.hasPermission(purchaseInboundPermissions.view);
+  const canViewPurchase = readablePurchaseSourceOrders(auth.hasPermission).length > 0;
   return {
     orderNo: typeof orderNo === 'string' ? orderNo : undefined,
     purchaseOrderLineId: canViewPurchase ? inventoryId(purchaseOrderLineId) : undefined,

@@ -24,6 +24,7 @@
       :line-id="locatedLineId"
       @open-batch="(id, transactionId) => $emit('open-batch', id, transactionId)"
       @open-order="(direction, location) => $emit('open-order', direction, location)"
+      @correct="$emit('correct', $event)"
     />
   </div>
 </template>
@@ -52,6 +53,7 @@ const props = defineProps<{
 defineEmits<{
   'open-order': [direction: InventoryDirection, location: OrderLocation];
   'open-batch': [id: string, transactionId?: string];
+  correct: [lineId: string];
 }>();
 const auth = useAuthStore();
 const generation = auth.sessionGeneration;

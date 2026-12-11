@@ -1,3 +1,5 @@
+import { purchaseOrderPermissions } from './procurement.js';
+
 export const inventoryPermissions = {
   view: 'warehouse:inventory:view',
 } as const;
@@ -49,6 +51,11 @@ export const batchPricingPermissions = {
   update: 'warehouse:batch-pricing:update',
 } as const;
 
+export const purchaseSourceMaintenancePermissions = [
+  purchaseOrderPermissions.place,
+  purchaseInboundPermissions.confirm,
+];
+
 export const batchPriceSources = ['manual', 'purchase'] as const;
 export type BatchPriceSource = (typeof batchPriceSources)[number];
 
@@ -59,6 +66,17 @@ export const otherInboundPermissions = {
   confirm: 'warehouse:other-inbounds:confirm',
   cancel: 'warehouse:other-inbounds:cancel',
 } as const;
+
+const purchaseSourceOrderTypes = ['purchase', 'other'] as const;
+export type PurchaseSourceOrderType = (typeof purchaseSourceOrderTypes)[number];
+
+export function readablePurchaseSourceOrders(hasPermission: (code: string) => boolean) {
+  return purchaseSourceOrderTypes.filter((type) =>
+    hasPermission(
+      type === 'purchase' ? purchaseInboundPermissions.view : otherInboundPermissions.view,
+    ),
+  );
+}
 
 export const otherOutboundPermissions = {
   view: 'warehouse:other-outbounds:view',

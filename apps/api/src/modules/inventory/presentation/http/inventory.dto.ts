@@ -163,6 +163,10 @@ export class InventoryOrderQueryDto extends IntersectionType(
 export class PurchaseInboundRecordsQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
+export class UnlinkedInboundQueryDto extends SearchDto {
+  @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
+}
+export class InventorySourceSearchDto extends SearchDto {}
 export class PurchaseInboundSourceQueryDto extends SearchDto {
   @ApiPropertyOptional(idField) @optional() @validId() receiptId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() receiptLineId?: string;
@@ -175,6 +179,9 @@ export class InventoryDirectionDto {
 }
 export class InventoryOrderIdDto {
   @ApiProperty(idField) @validId() id!: string;
+}
+export class InboundLineParamDto extends InventoryOrderIdDto {
+  @ApiProperty(idField) @validId() lineId!: string;
 }
 export class InventoryOrderParamDto extends IntersectionType(
   InventoryDirectionDto,
@@ -277,6 +284,13 @@ export class CancelInventoryOrderDto extends InventoryVersionDto {
 
 export class InventoryOrderLineParamDto extends InventoryOrderParamDto {
   @ApiProperty(idField) @validId() lineId!: string;
+}
+export class PurchaseSourceUpdateDto extends CancelInventoryOrderDto {
+  @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
+  @ApiProperty({ ...idField, nullable: true })
+  @ValidateIf((_object: unknown, value: unknown) => value !== null)
+  @validId()
+  receiptLineId!: string | null;
 }
 
 export class CorrectInventoryLineDto extends CancelInventoryOrderDto {

@@ -113,7 +113,10 @@ export function getPurchaseOrder(
       lines.map((line) => line.id),
     );
     const receipts = await listPurchaseLineReceiptFacts(db, id);
-    const canCancel = mayCancelPurchase(order.status) && !(await hasPurchaseReceiptHistory(db, id));
+    const canCancel =
+      mayCancelPurchase(order.status) &&
+      !inbound.size &&
+      !(await hasPurchaseReceiptHistory(db, id));
     const names = await purchaseMaterialNames(lines.map((line) => line.materialVariantId));
     return {
       ...order,

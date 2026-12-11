@@ -5,6 +5,7 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { outstandingMaterialTotalsQuery } from '../../../production/public.js';
 import { receiptLineIdsByNumberQuery } from '../../../procurement/receipts/public.js';
+import { readPurchaseSourceLines } from '../../../procurement/public.js';
 import { materialReservedByBatchQuery } from '../../allocation/infrastructure/mysql-material-allocation-facts.js';
 import type {
   InventoryBalance,
@@ -257,7 +258,7 @@ export function listOrders(
     values.push(query.status);
   }
   if (bySource) {
-    where += direction === 'inbound' ? " AND h.source_type = 'purchase'" : ' AND 1 = 0';
+    where += direction === 'inbound' ? " AND h.source_type IN ('purchase', 'other')" : ' AND 1 = 0';
   }
   if (query.keyword) {
     where += ` AND (h.${direction}_no LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM ${direction}_detail d
@@ -293,7 +294,7 @@ export function readOrder(
       throw new BusinessRuleError('not-found', 'INVENTORY_ORDER_NOT_FOUND', '出入库单不存在');
     const inbound = direction === 'inbound';
     const [lines] = await db.query<
-      (RowDataPacket & Omit<InventoryLine, 'source' | 'productionSource'>)[]
+      (RowDataPacket & Omit<InventoryLine, 'source' | 'purchaseSource' | 'productionSource'>)[]
     >(
       `SELECT CAST(d.id AS CHAR) AS id, d.line_no AS lineNo, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
        CAST(d.product_id AS CHAR) AS productId, d.item_code_snapshot AS code, d.item_name_snapshot AS name, d.unit_snapshot AS unit,
@@ -316,11 +317,15 @@ export function readOrder(
     const productionSources = isProductionStockSource(header.sourceType)
       ? await readProductionSources(db, direction, id, header.sourceType)
       : new Map<string, ProductionStockLineSource>();
+    const purchases = await readPurchaseSourceLines(
+      lines.flatMap((line) => (line.purchaseOrderLineId ? [line.purchaseOrderLineId] : [])),
+    );
     return {
       ...orderDates(header),
       lines: lines.map((line) => ({
         ...line,
         source: sources.get(line.procurementReceiptLineId ?? '') ?? null,
+        purchaseSource: purchases.get(line.purchaseOrderLineId ?? '') ?? null,
         productionSource: productionSources.get(line.id) ?? null,
       })),
     };
@@ -393,13 +398,23 @@ export function listLineCorrections(
         'INVENTORY_LINE_NOT_FOUND',
         '找不到已确认的单据明细',
       );
+    let history = `SELECT CAST(c.id AS CHAR) AS id, c.from_quantity AS beforeQuantity, c.to_quantity AS afterQuantity,
+      NULL AS beforeSource, NULL AS afterSource, c.reason, CAST(c.corrected_by AS CHAR) AS createdBy,
+      c.corrected_at AS createdAt, c.id AS sortId
+      FROM inventory_quantity_correction c WHERE c.original_detail_type = ? AND c.original_detail_id = CAST(? AS UNSIGNED)`;
+    const args = [direction + '_detail', lineId];
+    if (direction === 'inbound') {
+      history += ` UNION ALL SELECT CONCAT('source-',a.id), CAST(a.after_data->>'$.quantity' AS UNSIGNED),
+        CAST(a.after_data->>'$.quantity' AS UNSIGNED), a.before_data->>'$.label', a.after_data->>'$.label',
+        a.after_data->>'$.reason', CAST(a.actor_id AS CHAR), a.created_at, a.id
+        FROM operation_log a WHERE a.action='inventory.inbound.purchase_source' AND a.target_id=CAST(? AS UNSIGNED)`;
+      args.push(lineId);
+    }
     const page = await pageOf<InventoryLineCorrection>(
       db,
-      `SELECT CAST(c.id AS CHAR) AS id, c.from_quantity AS beforeQuantity, c.to_quantity AS afterQuantity,
-         c.reason, CAST(c.corrected_by AS CHAR) AS createdBy, c.corrected_at AS createdAt
-       FROM inventory_quantity_correction c WHERE c.original_detail_type = ? AND c.original_detail_id = CAST(? AS UNSIGNED)`,
-      [direction + '_detail', lineId],
-      'c.id DESC',
+      `SELECT id,beforeQuantity,afterQuantity,beforeSource,afterSource,reason,createdBy,createdAt FROM (${history}) log`,
+      args,
+      'createdAt DESC, sortId DESC, id DESC',
       query,
     );
     return {

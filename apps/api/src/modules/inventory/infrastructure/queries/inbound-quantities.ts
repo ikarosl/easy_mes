@@ -4,7 +4,7 @@ export const confirmedInboundFrom = `FROM inbound_detail d
   JOIN inbound_order io ON io.id = d.inbound_id AND io.status = 'completed'
   WHERE d.is_removed = 0`;
 export const purchaseInboundCondition =
-  "io.source_type = 'purchase' AND d.purchase_order_line_id IS NOT NULL";
+  "io.source_type IN ('purchase', 'other') AND d.purchase_order_line_id IS NOT NULL";
 
 export const unsignedPlaceholders = (values: readonly string[]): string =>
   values.map(() => 'CAST(? AS UNSIGNED)').join(', ');
@@ -13,6 +13,19 @@ const purchaseInboundGroupColumns = {
   purchaseOrderLineId: 'd.purchase_order_line_id',
   receiptLineId: 'd.procurement_receipt_line_id',
 } as const;
+
+export async function hasConfirmedInboundForPurchaseLines(
+  db: PoolConnection,
+  ids: readonly string[],
+) {
+  if (!ids.length) return false;
+  const [[row]] = await db.execute<RowDataPacket[]>(
+    `SELECT d.id ${confirmedInboundFrom} AND ${purchaseInboundCondition}
+     AND d.purchase_order_line_id IN (${unsignedPlaceholders(ids)}) LIMIT 1 FOR SHARE`,
+    [...ids],
+  );
+  return Boolean(row);
+}
 
 export async function readPurchaseInboundQuantities(
   db: PoolConnection,
