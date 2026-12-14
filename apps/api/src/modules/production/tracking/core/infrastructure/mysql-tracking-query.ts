@@ -116,6 +116,8 @@ interface AuxiliaryReportRow extends RowDataPacket {
   latest_correction_id: string | null;
   can_correct: number;
   report_type: 'auxiliary';
+  step_id: string | null;
+  step_order: number | null;
   id: string;
   process_step_id: string;
   task_id: string;
@@ -257,7 +259,8 @@ export async function listTrackingTaskOptions(
 ): Promise<TrackingPage<TrackingTask>> {
   const conditions: string[] = [];
   const values: string[] = [];
-  if (filter.scope === 'auxiliary') conditions.push("t.status IN ('pending','doing')");
+  if (filter.scope === 'auxiliary')
+    conditions.push("t.status IN ('pending','doing') AND t.task_type = 'mass_production'");
   if (filter.scope === 'active')
     conditions.push("t.status = 'doing' AND t.task_type = 'mass_production'");
   if (filter.keyword) {
@@ -286,7 +289,7 @@ const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   r.report_leader_id, r.report_leader_code, r.report_leader_name,
   r.completed_at, r.completed_by, r.reported_quantity,
   t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.version AS card_version,
-  v.task_step_id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
+  s.id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
   (${auxiliaryCorrectionWindowSql}) AS can_correct,
   IF(r.report_type = 'auxiliary', (${latestAuxiliaryCorrectionSql}), NULL) AS latest_correction_id,
   v.arrived_at, v.arrived_by, v.completion_kind, (${trackingOperatorCorrectionSql}) AS can_correct_operator`;
@@ -294,7 +297,7 @@ const reportFrom = `production_work_report r
   JOIN production_task t ON t.id = r.task_id
   LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
   LEFT JOIN production_tracking_card c ON c.id = v.card_id
-  LEFT JOIN production_task_step s ON s.id = v.task_step_id`;
+  LEFT JOIN production_task_step s ON s.id = COALESCE(v.task_step_id, r.auxiliary_task_step_id)`;
 
 export async function listTrackingReports(
   db: PoolConnection,
@@ -304,7 +307,7 @@ export async function listTrackingReports(
   const values: string[] = [];
   applyFilter(conditions, values, 'r.report_type = ?', filter.reportType);
   applyFilter(conditions, values, 'r.task_id = CAST(? AS UNSIGNED)', filter.taskId);
-  applyFilter(conditions, values, 'v.task_step_id = CAST(? AS UNSIGNED)', filter.stepId);
+  applyFilter(conditions, values, 's.id = CAST(? AS UNSIGNED)', filter.stepId);
   applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
   applyFilter(conditions, values, 'r.completed_at >= ?', filter.startDate);
   applyFilter(conditions, values, "r.completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
@@ -338,6 +341,8 @@ export async function listTrackingReports(
 function mapAuxiliaryReport(row: AuxiliaryReportRow): AuxiliaryReport {
   return {
     reportType: 'auxiliary',
+    stepId: row.step_id,
+    stepOrder: row.step_order,
     latestCorrectionId: row.latest_correction_id,
     canCorrect: Number(row.can_correct) === 1,
     id: row.id,

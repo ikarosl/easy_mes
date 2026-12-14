@@ -17,6 +17,7 @@ import {
 import {
   TrackingRepository,
   type AuxiliaryReportInput,
+  type TaskStepReportInput,
   type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingOperatorInput,
@@ -64,7 +65,7 @@ export class TrackingService {
   }
 
   async reportAuxiliary(
-    input: AuxiliaryReportInput,
+    input: AuxiliaryReportInput | TaskStepReportInput,
     context: TrackingCommandContext,
   ): Promise<{ id: string }> {
     assertTrackingQuantity(input.quantity);

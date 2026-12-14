@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
-import { recordTrackingReport } from '../../core/infrastructure/mysql-tracking-visit.js';
+import { recordWorkReport } from '../../core/infrastructure/mysql-work-report.js';
 import { trackingStateConflict } from '../../core/domain/tracking.js';
 import {
   lockTrackingCard,
@@ -139,7 +139,7 @@ export async function createTrackingAbnormality(
         [abnormalityId],
       );
       if (completed.affectedRows === 1) {
-        await recordTrackingReport(connection, visitId, 0, personnel, actorId);
+        await recordWorkReport(connection, { visitId }, 0, personnel, actorId);
         completedVisitId = visitId;
       }
     }

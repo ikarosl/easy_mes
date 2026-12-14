@@ -3,10 +3,11 @@
     v-model="model"
     filterable
     clearable
-    placeholder="请选择辅助工序"
-    :disabled="disabled"
+    :placeholder="taskId ? '请选择工序' : '请先选择当前任务'"
+    :disabled="disabled || !taskId"
+    :value-on-clear="''"
     :loading="loading"
-    :no-data-text="failed ? '加载失败，请重新打开' : '暂无启用的辅助工序'"
+    :no-data-text="failed ? '加载失败，请重新打开' : '暂无可选工序'"
     @visible-change="loadSteps"
     @change="$emit('change')"
   >
@@ -15,48 +16,79 @@
       :key="step.id"
       :value="step.id"
       :disabled="step === original"
-      :label="step.stepCode + ' / ' + step.stepName"
+      :label="reportStepLabel(step)"
     />
   </el-select>
 </template>
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import type { AuxiliaryStepOptionDto } from '../../../api/generated/api.schemas';
-import { listAuxiliarySteps } from '../../../api/generated/production-tracking';
+import {
+  getProductionTrackingWorkbench,
+  listAuxiliarySteps,
+} from '../../../api/generated/production-tracking';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
-import { showTrackingReadError } from './tracking-requests';
+import { reportStepLabel } from './tracking-presentation';
+import { showTrackingReadError, type AuxiliaryReport } from './tracking-requests';
 
+type StepOption = AuxiliaryStepOptionDto & { stepOrder?: number | null };
 const props = defineProps<{
+  taskId: string | null;
   scope: WorkOrderPageScope;
   disabled: boolean;
-  original?: AuxiliaryStepOptionDto;
+  report?: AuxiliaryReport;
 }>();
 const model = defineModel<string>({ required: true });
 defineEmits<{ change: [] }>();
-const steps = shallowRef<AuxiliaryStepOptionDto[]>([]);
+const steps = shallowRef<StepOption[]>([]);
 const loading = ref(false);
 const failed = ref(false);
 const reads = useLatestReadRequest(() => (loading.value = false));
+const original = computed(() => {
+  const report = props.report;
+  if (!report) return;
+  return {
+    id: report.stepId ?? report.processStepId,
+    stepOrder: report.stepOrder,
+    stepCode: report.stepCode,
+    stepName: report.stepName,
+  };
+});
 const options = computed(() => {
-  const original = props.original;
+  const selected = original.value;
   if (
-    original &&
-    original.id === model.value &&
-    !steps.value.some((step) => step.id === original.id)
+    selected &&
+    selected.id === model.value &&
+    !steps.value.some((step) => step.id === selected.id)
   )
-    return [original, ...steps.value];
+    return [selected, ...steps.value];
   return steps.value;
 });
 
+watch(
+  () => props.taskId,
+  () => {
+    reads.invalidate();
+    steps.value = [];
+    failed.value = false;
+  },
+);
+
 async function loadSteps(open: boolean) {
-  if (!open) return;
-  const read = reads.begin(props.scope.isCurrent);
+  const taskId = props.taskId;
+  if (!open || !taskId) return;
+  const read = reads.begin(() => props.scope.isCurrent() && props.taskId === taskId);
   loading.value = true;
   failed.value = false;
   try {
-    const { data } = await listAuxiliarySteps({ signal: read.signal, skipErrorHandling: true });
-    if (read.isCurrent()) steps.value = data;
+    const request = { signal: read.signal, skipErrorHandling: true };
+    const loaded =
+      props.report?.stepId === null
+        ? (await listAuxiliarySteps(request)).data
+        : (await getProductionTrackingWorkbench(taskId, { includeSummary: false }, request)).data
+            .steps;
+    if (read.isCurrent()) steps.value = loaded;
   } catch (error) {
     if (!read.isCurrent()) return;
     failed.value = true;

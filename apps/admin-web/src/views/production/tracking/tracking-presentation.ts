@@ -66,6 +66,15 @@ export function trackingQuantity(quantity: number | null, unit?: string | null):
   return quantity === null ? '—' : formatQuantity(quantity, unit ?? undefined);
 }
 
+export function reportStepLabel(step: {
+  stepOrder?: number | null;
+  stepCode: string;
+  stepName: string;
+}): string {
+  const order = step.stepOrder ? `${step.stepOrder}. ` : '';
+  return `${order}${step.stepCode} / ${step.stepName}`;
+}
+
 export function trackingPersonnelLabel(
   code: string | null | undefined,
   name: string | null | undefined,

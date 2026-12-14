@@ -155,6 +155,8 @@ export interface AuxiliaryReport {
   latestCorrectionId: string | null;
   canCorrect: boolean;
   reportType: 'auxiliary';
+  stepId: string | null;
+  stepOrder: number | null;
   id: string;
   taskId: string;
   taskNo: string;

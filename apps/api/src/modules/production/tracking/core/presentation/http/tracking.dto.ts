@@ -53,6 +53,7 @@ import {
 } from '../../../../presentation/http/work-order.dto.js';
 import type {
   AuxiliaryReportInput,
+  TaskStepReportInput,
   CorrectAuxiliaryReportInput,
   AssignTrackingOperatorInput,
   CorrectTrackingOperatorInput,
@@ -142,7 +143,7 @@ export class TrackingTaskOptionsQueryDto extends WorkOrderSearchQueryDto {
     enum: [...trackingTaskScopes],
     enumName: 'TrackingTaskScope',
     default: 'all',
-    description: 'active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的任务。',
+    description: 'active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的批量任务。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(trackingTaskScopes)
@@ -258,13 +259,31 @@ export class AuxiliaryReportInputDto
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   processStepId!: string;
 }
+
+export class TaskStepReportDto
+  extends IntersectionType(
+    PickType(AuxiliaryReportInputDto, ['personnelId', 'operatorId', 'quantity']),
+    PickType(CreateProductionTrackingCardDto, ['stepId']),
+  )
+  implements Omit<TaskStepReportInput, 'taskId'> {}
+
 export class CorrectAuxiliaryReportDto
   extends IntersectionType(
-    OmitType(AuxiliaryReportInputDto, ['taskId']),
+    OmitType(AuxiliaryReportInputDto, ['taskId', 'processStepId']),
     PickType(WorkOrderReasonDto, ['reason']),
   )
   implements CorrectAuxiliaryReportInput
 {
+  @ApiPropertyOptional({ ...databaseId, description: '按任务工序报工时填写本任务的工序 ID。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  stepId?: string;
+
+  @ApiPropertyOptional({ ...databaseId, description: '按标准工序报工时填写辅助工序 ID。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  processStepId?: string;
+
   @ApiProperty(nullableId)
   @ValidateIf((_object, value) => value !== null)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
@@ -648,6 +667,12 @@ export class AuxiliaryReportDto
 {
   @ApiProperty({ enum: ['auxiliary'] })
   reportType!: 'auxiliary';
+
+  @ApiProperty({ ...nullableId, description: '按任务工序登记时所选的任务工序 ID。' })
+  stepId!: string | null;
+
+  @ApiProperty({ type: 'integer', nullable: true, minimum: 1 })
+  stepOrder!: number | null;
 
   @ApiProperty(nullableId)
   latestCorrectionId!: string | null;

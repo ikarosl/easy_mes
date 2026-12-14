@@ -36,12 +36,12 @@
       :empty-text="!taskId ? '请选择当前任务' : failed ? '辅助报工未加载，请刷新' : '暂无辅助报工'"
     >
       <el-table-column
-        label="辅助工序"
+        label="工序"
         min-width="130"
         show-overflow-tooltip
       >
         <template #default="{ row }"
-          >{{ row.stepName }}
+          >{{ row.stepOrder ? row.stepOrder + '. ' : '' }}{{ row.stepName }}
           <div class="code">{{ row.stepCode }}</div></template
         >
       </el-table-column>

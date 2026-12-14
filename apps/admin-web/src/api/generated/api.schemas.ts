@@ -5587,6 +5587,28 @@ export interface AuxiliaryStepOptionDto {
   stepName: string;
 }
 
+export interface TaskStepReportDto {
+  /**
+   * 本次办理的组长。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  personnelId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  operatorId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId: string;
+}
+
+export interface TrackingVisitParamDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+}
+
 export interface AuxiliaryReportInputDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
@@ -5606,11 +5628,6 @@ export interface AuxiliaryReportInputDto {
   processStepId: string;
 }
 
-export interface TrackingVisitParamDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-}
-
 export interface CorrectAuxiliaryReportDto {
   /**
    * 本次办理的组长。
@@ -5624,13 +5641,21 @@ export interface CorrectAuxiliaryReportDto {
   quantity: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   operatorId: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  processStepId: string;
   /**
    * @minLength 1
    * @maxLength 5000
    */
   reason: string;
+  /**
+   * 按任务工序报工时填写本任务的工序 ID。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  stepId?: string;
+  /**
+   * 按标准工序报工时填写辅助工序 ID。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  processStepId?: string;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
@@ -5797,6 +5822,17 @@ export interface AuxiliaryReportDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   completedBy: string;
   reportType: AuxiliaryReportDtoReportType;
+  /**
+   * 按任务工序登记时所选的任务工序 ID。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  stepId: string | null;
+  /**
+   * @minimum 1
+   * @nullable
+   */
+  stepOrder: number | null;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
@@ -7753,7 +7789,7 @@ export type ListProductionTrackingTaskOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
-  /** active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的任务。 */
+  /** active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的批量任务。 */
   scope?: TrackingTaskScope;
 };
 

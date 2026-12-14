@@ -43,7 +43,16 @@ export interface AuxiliaryReportInput {
   quantity: number;
 }
 
-export interface CorrectAuxiliaryReportInput extends Omit<AuxiliaryReportInput, 'taskId'> {
+export interface TaskStepReportInput extends Omit<AuxiliaryReportInput, 'processStepId'> {
+  stepId: string;
+}
+
+export interface CorrectAuxiliaryReportInput extends Omit<
+  AuxiliaryReportInput,
+  'taskId' | 'processStepId'
+> {
+  stepId?: string;
+  processStepId?: string;
   latestCorrectionId: string | null;
   reason: string;
 }
@@ -114,7 +123,7 @@ export abstract class TrackingRepository {
   abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
   abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>>;
   abstract reportAuxiliary(
-    input: AuxiliaryReportInput,
+    input: AuxiliaryReportInput | TaskStepReportInput,
     context: TrackingCommandContext,
   ): Promise<string>;
   abstract correctAuxiliaryReport(

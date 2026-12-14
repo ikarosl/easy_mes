@@ -33,6 +33,7 @@ import type {
   SaveTrackingItemMarksDto,
   SaveTrackingItemMarksResultDto,
   ScanProductionTrackingCardDto,
+  TaskStepReportDto,
   TrackingAbnormalityDto,
   TrackingAbnormalityPageDto,
   TrackingCardDetailDto,
@@ -122,7 +123,25 @@ export const listAuxiliarySteps = (
   );
 };
 /**
- * @summary 登记一笔辅助报工
+ * @summary 从批量任务的全部任务工序中选择一道登记辅助报工
+ */
+export const createTaskStepReport = (
+  taskId: string,
+  taskStepReportDto: TaskStepReportDto,
+  options?: SecondParameter<typeof apiRequest<TrackingVisitParamDto>>,
+) => {
+  return apiRequest<TrackingVisitParamDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(taskId))}/work-reports`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: taskStepReportDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 按启用的辅助工序为批量任务登记辅助报工
  */
 export const createAuxiliaryReport = (
   auxiliaryReportInputDto: AuxiliaryReportInputDto,
@@ -550,6 +569,9 @@ export type GetProductionTrackingWorkbenchResult = NonNullable<
   Awaited<ReturnType<typeof getProductionTrackingWorkbench>>
 >;
 export type ListAuxiliaryStepsResult = NonNullable<Awaited<ReturnType<typeof listAuxiliarySteps>>>;
+export type CreateTaskStepReportResult = NonNullable<
+  Awaited<ReturnType<typeof createTaskStepReport>>
+>;
 export type CreateAuxiliaryReportResult = NonNullable<
   Awaited<ReturnType<typeof createAuxiliaryReport>>
 >;

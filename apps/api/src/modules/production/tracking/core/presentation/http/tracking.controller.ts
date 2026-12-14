@@ -44,6 +44,7 @@ import {
   AuxiliaryCorrectionPageDto,
   CorrectAuxiliaryReportDto,
   AuxiliaryStepOptionDto,
+  TaskStepReportDto,
   AssignProductionTrackingOperatorDto,
   CompleteProductionTrackingVisitDto,
   CorrectProductionTrackingOperatorDto,
@@ -129,9 +130,29 @@ export class TrackingController {
     return this.tracking.listAuxiliarySteps();
   }
 
+  @Post('tasks/:taskId/work-reports')
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({
+    operationId: 'createTaskStepReport',
+    summary: '从批量任务的全部任务工序中选择一道登记辅助报工',
+  })
+  @ApiCreatedResponse({ type: TrackingVisitParamDto })
+  @ApiTrackingWrite()
+  reportTaskStep(
+    @Param() { taskId }: TrackingTaskParamDto,
+    @Body() input: TaskStepReportDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ) {
+    return this.tracking.reportAuxiliary({ taskId, ...input }, commandContext(actorId, request));
+  }
+
   @Post('auxiliary-reports')
   @RequirePermission(workbenchPermissions.operate)
-  @ApiOperation({ operationId: 'createAuxiliaryReport', summary: '登记一笔辅助报工' })
+  @ApiOperation({
+    operationId: 'createAuxiliaryReport',
+    summary: '按启用的辅助工序为批量任务登记辅助报工',
+  })
   @ApiCreatedResponse({ type: TrackingVisitParamDto })
   @ApiTrackingWrite()
   reportAuxiliary(

@@ -394,7 +394,7 @@
           min-width="126"
         >
           <template #default="{ row }">
-            {{ row.stepName }}
+            {{ row.stepOrder ? row.stepOrder + '. ' : '' }}{{ row.stepName }}
             <div class="secondary">{{ row.stepCode }}</div>
           </template> </el-table-column
         ><el-table-column

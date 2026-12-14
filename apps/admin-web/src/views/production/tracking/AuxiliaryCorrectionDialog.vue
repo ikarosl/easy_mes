@@ -27,9 +27,7 @@
           <el-descriptions-item label="报工数量">{{
             trackingQuantity(report.reportedQuantity)
           }}</el-descriptions-item>
-          <el-descriptions-item label="辅助工序"
-            >{{ report.stepCode }} / {{ report.stepName }}</el-descriptions-item
-          >
+          <el-descriptions-item label="工序">{{ reportStepLabel(report) }}</el-descriptions-item>
           <el-descriptions-item label="操作员">{{ originalOperator }}</el-descriptions-item>
         </el-descriptions>
         <el-alert
@@ -86,14 +84,15 @@
               />
             </el-form-item>
             <el-form-item
-              label="辅助工序"
+              label="工序"
               required
             >
               <AuxiliaryStepSelect
                 v-model="stepId"
+                :task-id="report.taskId"
                 :scope="scope"
                 :disabled="locked"
-                :original="originalStep"
+                :report="report"
               />
             </el-form-item>
             <el-form-item
@@ -181,7 +180,12 @@ import { parseProductionQuantity, invalidProductionQuantityMessage } from '../pr
 import AuxiliaryStepSelect from './AuxiliaryStepSelect.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
-import { trackingPersonnelLabel, trackingQuantity, trackingTime } from './tracking-presentation';
+import {
+  reportStepLabel,
+  trackingPersonnelLabel,
+  trackingQuantity,
+  trackingTime,
+} from './tracking-presentation';
 import {
   lastTrackingChange,
   useTrackingCloseGuard,
@@ -200,14 +204,10 @@ const formId = useId();
 const auth = useAuthStore();
 const original = props.report;
 const originalOperator = trackingPersonnelLabel(original.operatorCode, original.operatorName);
-const originalStep = {
-  id: original.processStepId,
-  stepCode: original.stepCode,
-  stepName: original.stepName,
-};
+const originalStepId = original.stepId ?? original.processStepId;
 const leaderId = ref<string | null>(null);
 const operatorId = ref<string | null>(original.operatorId);
-const stepId = ref(original.processStepId);
+const stepId = ref(originalStepId);
 const quantity = ref(String(original.reportedQuantity));
 const reason = ref('');
 const validationError = ref('');
@@ -219,7 +219,7 @@ const canEdit = computed(() => canOperate.value && !expired.value);
 const changed = computed(
   () =>
     operatorId.value !== original.operatorId ||
-    stepId.value !== original.processStepId ||
+    stepId.value !== originalStepId ||
     parseProductionQuantity(quantity.value) !== original.reportedQuantity,
 );
 const dirty = computed(
@@ -251,7 +251,7 @@ const history = useChangeHistory(
     title: '更正辅助报工',
     fields: [
       { label: '操作员', before: row.previousOperator, after: row.operator },
-      { label: '辅助工序', before: row.previousStep, after: row.step },
+      { label: '工序', before: row.previousStep, after: row.step },
       {
         label: '报工数量',
         before: trackingQuantity(row.previousQuantity),
@@ -291,7 +291,7 @@ async function save() {
   const personnelId = leaderId.value;
   const operator = operatorId.value;
   if (!personnelId || !operator || !stepId.value) {
-    validationError.value = '请选择更正组长、操作员和辅助工序';
+    validationError.value = '请选择更正组长、操作员和工序';
     return;
   }
   if (amount === null) {
@@ -299,13 +299,13 @@ async function save() {
     return;
   }
   if (!changed.value || !reason.value.trim()) {
-    validationError.value = changed.value ? '请填写更正原因' : '请修改操作员、辅助工序或报工数量';
+    validationError.value = changed.value ? '请填写更正原因' : '请修改操作员、工序或报工数量';
     return;
   }
   const body = {
     personnelId,
     operatorId: operator,
-    processStepId: stepId.value,
+    ...(original.stepId === null ? { processStepId: stepId.value } : { stepId: stepId.value }),
     quantity: amount,
     reason: reason.value.trim(),
     latestCorrectionId: original.latestCorrectionId,
