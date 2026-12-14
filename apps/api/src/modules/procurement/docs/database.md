@@ -14,6 +14,8 @@
 
 `id` 是主键，也用于按 ID 查找和更新。唯一索引 `uk_procurement_supplier_name` 禁止同名供应商，名称按 `utf8mb4_0900_ai_ci` 比较，大小写和重音差异计为同名。数据库约束要求名称去除首尾普通空格后非空、版本号大于零。目前该表没有外键。
 
+[库存批次查询](../../inventory/infrastructure/queries/stock-queries.ts)只读 `procurement_supplier` 的 `id` 和 `supplier_name`，供库存页按批次的供应商 ID 显示、搜索当前名称。
+
 ## 一张采购单向哪家供应商采购？
 
 `procurement_order` 每行是一张单，由采购模块写入。采购编号以 CG 开头，创建时按北京时间从[每日序号](../../../common/numbering/docs/database.md)取号。`purchase_no` 永久唯一。`(supplier_id,id)` 用于按供应商查询历史采购单。

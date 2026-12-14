@@ -1,10 +1,30 @@
 import type {
+  InventoryBatchDto,
   InventoryOrderDetailDto,
+  InventoryPurchaseSourceDto,
   PurchaseInboundSourceDto,
 } from '../../api/generated/api.schemas';
-import { lineQuantityError, newBatchKey } from './inventory-draft';
+import {
+  inboundFields,
+  inboundFieldsBody,
+  lineQuantityError,
+  newBatchKey,
+  type InboundFields,
+} from './inventory-draft';
 
-export interface PurchaseInboundDraftLine {
+type DraftPurchase = Pick<
+  InventoryPurchaseSourceDto,
+  'purchaseOrderLineId' | 'purchaseNo' | 'supplierName' | 'variantCode' | 'unit'
+>;
+
+type DraftBatch = Pick<
+  InventoryBatchDto,
+  'id' | 'batchCode' | 'supplierName' | 'code' | 'batchPurchaseSource'
+>;
+
+export interface PurchaseInboundDraftLine extends InboundFields {
+  purchase: DraftPurchase | null;
+  batch: DraftBatch | null;
   key: string;
   id?: string;
   source: PurchaseInboundSourceDto | null;
@@ -20,7 +40,38 @@ export interface PurchaseInboundDraft {
 export function newPurchaseInboundLine(
   source: PurchaseInboundSourceDto | null = null,
 ): PurchaseInboundDraftLine {
-  return { key: newBatchKey(), source };
+  return {
+    ...inboundFields(),
+    key: newBatchKey(),
+    purchase: source ? purchaseFromReceipt(source) : null,
+    source,
+    batch: null,
+  };
+}
+
+export function purchaseFromReceipt(source: PurchaseInboundSourceDto): DraftPurchase {
+  return {
+    purchaseOrderLineId: source.purchaseOrderLineId,
+    purchaseNo: source.purchaseNo,
+    supplierName: source.supplierName,
+    variantCode: source.code,
+    unit: source.unit,
+  };
+}
+
+function purchaseBatchSourceLabel({ batchPurchaseSource }: DraftBatch) {
+  return batchPurchaseSource
+    ? batchPurchaseSource.purchaseNo + ' · 采购行 ID ' + batchPurchaseSource.purchaseOrderLineId
+    : '—';
+}
+
+export function purchaseBatchLabel(batch: DraftBatch) {
+  return [
+    batch.batchCode,
+    batch.supplierName ?? '—',
+    batch.code,
+    purchaseBatchSourceLabel(batch),
+  ].join(' · ');
 }
 
 export function purchaseInboundDraftFromOrder(
@@ -29,8 +80,20 @@ export function purchaseInboundDraftFromOrder(
   return {
     remark: order.remark,
     lines: order.lines.map((line) => ({
+      ...inboundFields(line),
       key: line.id,
       id: line.id,
+      purchase: line.source ? purchaseFromReceipt(line.source) : line.purchaseSource,
+      batch:
+        line.batchId && line.batchCode
+          ? {
+              id: line.batchId,
+              batchCode: line.batchCode,
+              supplierName: line.batchSupplierName,
+              code: line.code,
+              batchPurchaseSource: line.batchPurchaseSource,
+            }
+          : null,
       source: line.source,
       quantity: line.quantity,
       remark: line.remark,
@@ -38,18 +101,43 @@ export function purchaseInboundDraftFromOrder(
   };
 }
 
+export function duplicateReceiptLineIds(ids: (string | null | undefined)[]): Set<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const id of ids) {
+    if (!id) continue;
+    if (seen.has(id)) duplicates.add(id);
+    seen.add(id);
+  }
+  return duplicates;
+}
+
 export function purchaseInboundDraftBody(draft: PurchaseInboundDraft) {
-  if (!draft.lines.length) return;
+  if (
+    !draft.lines.length ||
+    duplicateReceiptLineIds(draft.lines.map((line) => line.source?.receiptLineId)).size
+  )
+    return;
   const lines = [];
-  for (const { id, source, quantity, remark } of draft.lines) {
+  for (const line of draft.lines) {
+    const { id, purchase, source, quantity, remark, batch } = line;
     if (
-      !source ||
-      (!id && source.isVoided) ||
+      !purchase ||
+      (source && source.purchaseOrderLineId !== purchase.purchaseOrderLineId) ||
+      (!id && source?.isVoided) ||
       quantity === undefined ||
       lineQuantityError(quantity)
     )
       return;
-    lines.push({ id, procurementReceiptLineId: source.receiptLineId, quantity, remark });
+    lines.push({
+      ...inboundFieldsBody(line, !!batch),
+      id,
+      purchaseOrderLineId: purchase.purchaseOrderLineId,
+      procurementReceiptLineId: source?.receiptLineId ?? null,
+      batchId: batch?.id ?? null,
+      quantity,
+      remark,
+    });
   }
   return { lines, remark: draft.remark };
 }

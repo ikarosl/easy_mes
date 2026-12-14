@@ -242,7 +242,7 @@ async function executeOrderCommand(
         throw new BusinessRuleError(
           'conflict',
           'PURCHASE_HAS_INBOUND',
-          '本单已关联入库行，可结束采购单，无法取消整单',
+          '本单已有入库行确认记账，可结束采购单，无法取消整单',
         );
       }
       await db.execute(

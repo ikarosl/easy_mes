@@ -2,11 +2,9 @@ import { Module } from '@nestjs/common';
 import { listOutstandingMaterialDemands } from '../production/public.js';
 import { IdentityModule } from '../identity/public.js';
 import { correctStockLine } from './infrastructure/stock-line-correction.js';
-import { updatePurchaseSource } from './infrastructure/update-purchase-source.js';
-import {
-  listPurchaseSourceOptions,
-  listUnlinkedInboundLines,
-} from './infrastructure/queries/purchase-source-options.js';
+import { updateBatchDetails } from './infrastructure/update-batch-details.js';
+import { updateBatchSupplier } from './infrastructure/update-batch-supplier.js';
+import { listPurchaseDraftSources } from './infrastructure/queries/purchase-source-options.js';
 import { InventoryRepository } from './application/inventory.repository.js';
 import {
   listPurchaseInboundRecords,
@@ -34,9 +32,9 @@ import { ProductionStockModule } from './production-stock/production-stock.modul
 import { InventoryMaterialAllocationModule } from './allocation/inventory-material-allocation.module.js';
 
 const inventoryRepository = {
-  updatePurchaseSource,
-  listPurchaseSourceOptions,
-  listUnlinkedInboundLines,
+  updateBatchSupplier,
+  updateBatchDetails,
+  listPurchaseDraftSources,
   listLineCorrections,
   correctLine: correctStockLine,
   listBalances,

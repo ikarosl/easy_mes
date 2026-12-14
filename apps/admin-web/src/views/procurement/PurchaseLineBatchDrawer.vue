@@ -60,33 +60,10 @@
         :enabled="enabled"
         :start-in-edit="canUpdate"
         :read-only="!canUpdate"
-        :attach-purchase-line="selected.attach ? result?.purchasePrice : undefined"
         hide-purchase-link
         @saved="refreshAfterSave"
       />
       <template v-else>
-        <el-form
-          v-if="canUpdate && result"
-          label-position="top"
-          @submit.prevent
-        >
-          <el-form-item label="补关联历史批次">
-            <RemoteSearchSelect
-              :model-value="null"
-              :options="candidateOptions"
-              :loading="candidates.loading.value"
-              :error="candidates.failed.value"
-              :has-more="candidates.hasMore.value"
-              placeholder="搜索同一物料版本的批号"
-              paginated
-              @open="candidates.open"
-              @search="candidates.search"
-              @refresh="candidates.refresh"
-              @load-more="candidates.loadMore"
-              @update:model-value="attachBatch"
-            />
-          </el-form-item>
-        </el-form>
         <el-table
           v-loading="loading"
           :data="result?.batches.items ?? []"
@@ -189,15 +166,10 @@ import type {
   PurchaseLineInventoryReconciliationDto,
   ReconciliationBatchDto,
 } from '../../api/generated/api.schemas';
-import {
-  getPurchaseLineInventoryReconciliation,
-  listPurchaseLineInventoryBatchOptions,
-} from '../../api/generated/inventory-pricing';
+import { getPurchaseLineInventoryReconciliation } from '../../api/generated/inventory-pricing';
 import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
-import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
-import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
 import { useAuthStore } from '../../stores/auth';
 import BatchPricingPanel from '../inventory/BatchPricingPanel.vue';
 import PurchaseLineInventorySummary from '../inventory/PurchaseLineInventorySummary.vue';
@@ -231,7 +203,7 @@ const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view
 const title = computed(() =>
   [props.context.purchaseNo, props.context.variantCode, '库存批次'].join(' · '),
 );
-const selected = shallowRef<{ batchId: string; batchCode: string; attach?: boolean }>();
+const selected = shallowRef<{ batchId: string; batchCode: string }>();
 const editor = useTemplateRef('editor');
 const result = shallowRef<PurchaseLineInventoryReconciliationDto>();
 const page = ref(1);
@@ -240,29 +212,6 @@ const loading = ref(false);
 const error = ref('');
 const read = useLatestReadRequest(() => (loading.value = false));
 let pendingRead = true;
-const candidates = usePagedSearchOptions<ReconciliationBatchDto & { id: string }>({
-  active: () => enabled.value && canUpdate.value && !selected.value,
-  async fetchPage(query, signal) {
-    const { data } = await listPurchaseLineInventoryBatchOptions(props.context.id, query, {
-      signal,
-      skipErrorHandling: true,
-    });
-    return { total: data.total, items: data.items.map((item) => ({ ...item, id: item.batchId })) };
-  },
-});
-const candidateOptions = computed(() =>
-  candidates.items.value.map((item) => ({
-    value: item.batchId,
-    label:
-      item.physicalPurchaseOrderLineId || item.purchaseOrderLineId
-        ? `${item.batchCode}（已有采购来源）`
-        : item.batchCode,
-    disabled: Boolean(
-      item.physicalPurchaseOrderLineId || item.purchaseOrderLineId === props.context.id,
-    ),
-  })),
-);
-
 async function load(): Promise<void> {
   if (!enabled.value || !read.isActive()) return;
   const current = read.begin(() => enabled.value);
@@ -299,14 +248,6 @@ function changePageSize(next: number): void {
 
 function selectBatch(row: ReconciliationBatchDto): void {
   selected.value = { batchId: row.batchId, batchCode: row.batchCode };
-}
-
-function attachBatch(id: string | null): void {
-  if (!canUpdate.value || !result.value || !id) return;
-  const row = candidates.items.value.find((item) => item.batchId === id);
-  if (row && !row.physicalPurchaseOrderLineId && row.purchaseOrderLineId !== props.context.id) {
-    selected.value = { batchId: row.batchId, batchCode: row.batchCode, attach: true };
-  }
 }
 
 function refreshAfterSave(): void {

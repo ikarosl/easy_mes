@@ -1,6 +1,7 @@
 <template>
   <el-form
     label-position="top"
+    :size="direction === 'inbound' ? 'small' : 'default'"
     :disabled="disabled"
     class="inventory-draft-form"
     @submit.prevent
@@ -20,7 +21,10 @@
           placeholder="填写实际出入库的原因"
         />
       </el-form-item>
-      <el-form-item label="单据备注">
+      <el-form-item
+        v-if="direction === 'outbound'"
+        label="单据备注"
+      >
         <el-input
           v-model="draft.remark"
           type="textarea"
@@ -50,7 +54,10 @@
         aria-label="出入库明细"
       >
         <colgroup>
-          <col class="position-col" />
+          <col
+            class="position-col"
+            :class="{ expandable: direction === 'inbound' }"
+          />
           <col class="item-col" />
           <col class="batch-col" />
           <col class="quantity-col" />
@@ -151,7 +158,7 @@ const groups = computed(() => buildBatchGroups(draft.value.lines));
 }
 .draft-table thead th {
   background: var(--el-fill-color-light);
-  padding: 10px;
+  padding: 8px;
   text-align: left;
   font-weight: 600;
 }
@@ -166,6 +173,12 @@ const groups = computed(() => buildBatchGroups(draft.value.lines));
 }
 .position-col {
   width: 52px;
+}
+.position-col.expandable {
+  width: 64px;
+}
+.inventory-draft-form.el-form--small .draft-table {
+  font-size: 13px;
 }
 .item-col {
   width: 23%;

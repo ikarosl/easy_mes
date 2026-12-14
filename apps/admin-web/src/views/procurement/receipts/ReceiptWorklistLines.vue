@@ -40,12 +40,21 @@
         </el-button>
       </template>
       <template
-        v-if="canViewInbound || (canCreateInbound && !detail.isVoided)"
+        v-if="canViewInbound"
+        #inbound="{ line }"
+      >
+        <ReceiptInboundOrders
+          :line="line"
+          :receipt-no="detail.receiptNo"
+        />
+      </template>
+      <template
+        v-if="canCreateInbound && !detail.isVoided"
         #actions="{ line }"
       >
         <ReceiptInboundActions
+          compact
           :receipt-line-id="line.id"
-          :receipt-no="detail.receiptNo"
           :voided="detail.isVoided"
         />
       </template>
@@ -54,13 +63,15 @@
 </template>
 
 <script setup lang="ts">
-import { purchaseInboundPermissions } from '@mes/contracts/inventory';
-import { computed, onActivated, ref, shallowRef, watch } from 'vue';
+import { purchaseInboundPermissions, readablePurchaseSourceOrders } from '@mes/contracts/inventory';
+import { computed, nextTick, onActivated, ref, shallowRef, watch } from 'vue';
 import type { ReceiptDetailDto, ReceiptListItemDto } from '../../../api/generated/api.schemas';
 import { getPurchaseReceipt } from '../../../api/generated/procurement-receipts';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../../stores/auth';
+import { onPurchaseInboundChange } from '../../inventory/purchase-inbound-changes';
 import ReceiptInboundActions from './ReceiptInboundActions.vue';
+import ReceiptInboundOrders from './ReceiptInboundOrders.vue';
 import ReceiptLinesTable from './ReceiptLinesTable.vue';
 import type { ReceiptPageScope } from './receipt-page-scope';
 
@@ -75,7 +86,7 @@ const props = defineProps<{
 defineEmits<{ detail: [lineId: string]; locate: [lineId: string]; 'clear-location': [] }>();
 
 const auth = useAuthStore();
-const canViewInbound = computed(() => auth.hasPermission(purchaseInboundPermissions.view));
+const canViewInbound = computed(() => readablePurchaseSourceOrders(auth.hasPermission).length > 0);
 const canCreateInbound = computed(() => auth.hasPermission(purchaseInboundPermissions.create));
 const loading = ref(false);
 const error = ref('');
@@ -88,6 +99,12 @@ const locatedLineId = computed(
     '',
 );
 let loadedRevision = -1;
+onPurchaseInboundChange(
+  () => props.receipt.id,
+  () => {
+    loadedRevision = -1;
+  },
+);
 const request = useLatestReadRequest(() => (loading.value = false));
 
 async function load(): Promise<void> {
@@ -122,7 +139,7 @@ watch(
     if (props.expanded) void load();
   },
 );
-onActivated(checkExpansion);
+onActivated(() => nextTick(checkExpansion));
 </script>
 
 <style scoped>

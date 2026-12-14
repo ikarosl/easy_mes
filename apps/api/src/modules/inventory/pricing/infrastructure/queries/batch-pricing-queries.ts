@@ -11,23 +11,27 @@ import {
   purchaseInboundCondition,
   unsignedPlaceholders,
 } from '../../../infrastructure/queries/inbound-quantities.js';
+import { readPostedBatchPurchases } from '../../../infrastructure/queries/posted-batch-purchases.js';
 
-type BatchPricingRow = Pick<ReconciliationBatch, 'batchCode' | 'batchStatus' | 'unit'> &
-  Omit<BatchPricingSettings, 'physicalPurchaseOrderLineId'>;
+type BatchPricingRow = Pick<ReconciliationBatch, 'batchCode' | 'batchStatus' | 'unit'> & {
+  supplierId: string | null;
+} & Omit<BatchPricingSettings, 'purchaseOrderLineId'>;
 
 interface BatchInboundQuantities {
   batchId: string;
-  physicalPurchaseOrderLineId: string | null;
   batchInboundQuantity: string;
   purchaseInboundQuantity: string;
   otherInboundQuantity: string;
 }
 
 const pricingColumns = `CAST(b.id AS CHAR) AS batchId, b.batch_code AS batchCode, b.version,
+  CAST(b.supplier_id AS CHAR) AS supplierId,
   CAST(b.material_variant_id AS CHAR) AS materialVariantId, b.batch_status AS batchStatus,
-  b.unit_snapshot AS unit, CAST(b.price_purchase_order_line_id AS CHAR) AS purchaseOrderLineId,
+  b.unit_snapshot AS unit,
   b.manual_unit_price AS manualUnitPrice, b.price_source AS priceSource`;
 const batchInboundFrom = `${confirmedInboundFrom} AND io.source_type IN ('purchase', 'other')`;
+const linkedBatchIds = `SELECT d.batch_id ${confirmedInboundFrom}
+  AND ${purchaseInboundCondition} AND d.purchase_order_line_id = CAST(? AS UNSIGNED)`;
 
 export async function readPricingBatch(
   db: PoolConnection,
@@ -45,17 +49,10 @@ export async function readPricingBatch(
   return batch;
 }
 
-export async function readBatchPhysicalPurchaseLineId(
-  db: PoolConnection,
-  batchId: string,
-): Promise<string | null> {
-  const [[row]] = await db.execute<(RowDataPacket & { purchaseOrderLineId: string })[]>(
-    `SELECT CAST(d.purchase_order_line_id AS CHAR) AS purchaseOrderLineId
-     ${confirmedInboundFrom} AND ${purchaseInboundCondition} AND d.batch_id = CAST(? AS UNSIGNED)
-     LIMIT 1`,
-    [batchId],
-  );
-  return row?.purchaseOrderLineId ?? null;
+export async function readResolvedPricingBatch(db: PoolConnection, batchId: string, lock = false) {
+  const batch = await readPricingBatch(db, batchId, lock);
+  const owners = await readPostedBatchPurchases(db, [batchId], lock);
+  return { ...batch, purchaseOrderLineId: owners.get(batchId)?.values().next().value ?? null };
 }
 
 export async function readBatchInboundQuantities(
@@ -65,7 +62,6 @@ export async function readBatchInboundQuantities(
   if (batchIds.length === 0) return new Map();
   const [rows] = await db.execute<(RowDataPacket & BatchInboundQuantities)[]>(
     `SELECT CAST(d.batch_id AS CHAR) AS batchId,
-       CAST(MIN(CASE WHEN ${purchaseInboundCondition} THEN d.purchase_order_line_id END) AS CHAR) AS physicalPurchaseOrderLineId,
        CAST(SUM(d.effective_quantity) AS CHAR) AS batchInboundQuantity,
        CAST(SUM(CASE WHEN io.source_type = 'purchase' THEN d.effective_quantity ELSE 0 END) AS CHAR) AS purchaseInboundQuantity,
        CAST(SUM(CASE WHEN io.source_type = 'other' THEN d.effective_quantity ELSE 0 END) AS CHAR) AS otherInboundQuantity
@@ -82,33 +78,19 @@ export async function readLinkedBatchInboundQuantity(
 ): Promise<string> {
   const [[row]] = await db.execute<(RowDataPacket & { quantity: string })[]>(
     `SELECT CAST(COALESCE(SUM(d.effective_quantity), 0) AS CHAR) AS quantity
-     ${batchInboundFrom} AND d.batch_id IN (
-       SELECT id FROM item_batch WHERE price_purchase_order_line_id = CAST(? AS UNSIGNED)
-     )`,
+     ${batchInboundFrom} AND d.batch_id IN (${linkedBatchIds})`,
     [purchaseOrderLineId],
   );
   return row.quantity;
 }
 
-type BatchFilter = { purchaseOrderLineId: string } | { materialVariantId: string; unit: string };
-
 export async function listPricingBatches(
   db: PoolConnection,
-  filter: BatchFilter,
+  purchaseOrderLineId: string,
   { page = 1, pageSize = 10, keyword }: BatchPricePageQuery,
 ): Promise<InventoryPage<BatchPricingRow>> {
-  let where: string;
-  const parameters: (string | number)[] = [];
-  if ('purchaseOrderLineId' in filter) {
-    where = 'b.price_purchase_order_line_id = CAST(? AS UNSIGNED)';
-    parameters.push(filter.purchaseOrderLineId);
-  } else {
-    where = `b.material_variant_id = CAST(? AS UNSIGNED) AND b.unit_snapshot = ?
-      AND b.price_purchase_order_line_id IS NULL
-      AND NOT EXISTS (SELECT 1 ${confirmedInboundFrom} AND ${purchaseInboundCondition}
-        AND d.batch_id = b.id)`;
-    parameters.push(filter.materialVariantId, filter.unit);
-  }
+  let where = `b.id IN (${linkedBatchIds})`;
+  const parameters: (string | number)[] = [purchaseOrderLineId];
   if (keyword) {
     where += " AND b.batch_code LIKE ? ESCAPE '!'";
     parameters.push(`%${keyword.replace(/[!%_]/g, '!$&')}%`);

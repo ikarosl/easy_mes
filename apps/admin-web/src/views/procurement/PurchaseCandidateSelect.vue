@@ -5,6 +5,7 @@
     :placeholder="placeholder"
     :options="items.map((item) => ({ value: item.id, label: item.label }))"
     :loading="loading"
+    :disabled="disabled"
     :error="failed"
     :has-more="hasMore"
     :missing-selection-label="modelValue?.label"
@@ -30,6 +31,7 @@ import { purchaseMaterialLabel, type PurchaseOption } from './purchase-order-for
 const props = defineProps<{
   kind: 'supplier' | 'material';
   active: boolean;
+  disabled?: boolean;
 }>();
 const modelValue = defineModel<PurchaseOption | null>({ required: true });
 const label = computed(

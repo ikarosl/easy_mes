@@ -1,13 +1,18 @@
-import { isProductionStockSource, type InventorySourceType } from '@mes/contracts/inventory';
+import {
+  inventoryExpiryWarningDays,
+  isProductionStockSource,
+  type InventorySourceType,
+} from '@mes/contracts/inventory';
 import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { outstandingMaterialTotalsQuery } from '../../../production/public.js';
 import { receiptLineIdsByNumberQuery } from '../../../procurement/receipts/public.js';
-import { readPurchaseSourceLines } from '../../../procurement/public.js';
+import { readPurchasePricingQuote, readPurchaseSourceLines } from '../../../procurement/public.js';
 import { materialReservedByBatchQuery } from '../../allocation/infrastructure/mysql-material-allocation-facts.js';
 import type {
+  BatchPurchaseSource,
   InventoryBalance,
   InventoryBatch,
   InventoryDirection,
@@ -23,6 +28,7 @@ import type {
   StockSearch,
 } from '../../application/stock-queries.js';
 import { readPurchaseInboundSources } from './purchase-inbound-sources.js';
+import { readPostedBatchPurchases } from './posted-batch-purchases.js';
 import { readReturnSources } from '../../production-stock/infrastructure/queries/production-stock-queries.js';
 
 function like(value: string) {
@@ -140,7 +146,7 @@ export function listBalances(query: StockSearch): Promise<InventoryPage<Inventor
   });
 }
 
-export function listBatches(query: StockSearch & { kind: InventoryKind }) {
+export async function listBatches(query: StockSearch & { kind: InventoryKind }) {
   const values: string[] = [];
   let where =
     query.kind === 'material'
@@ -158,8 +164,30 @@ export function listBatches(query: StockSearch & { kind: InventoryKind }) {
       values.push(value);
     }
   }
+  const purchaseOrigins = `FROM inbound_detail d JOIN inbound_order io ON io.id=d.inbound_id
+    WHERE d.batch_id=b.id AND io.status='completed' AND d.is_removed=0 AND io.source_type='purchase'`;
+  if (query.forOtherInbound) where += ` AND NOT EXISTS (SELECT 1 ${purchaseOrigins})`;
+  if (query.purchaseOrderLineId) {
+    const source = await readPurchasePricingQuote(query.purchaseOrderLineId, true);
+    if (!source)
+      return { items: [], total: 0, page: query.page ?? 1, pageSize: query.pageSize ?? 10 };
+    where += ` AND b.material_variant_id=CAST(? AS UNSIGNED) AND b.unit_snapshot=? AND b.supplier_id=CAST(? AS UNSIGNED)
+      AND EXISTS (SELECT 1 ${purchaseOrigins} AND d.purchase_order_line_id=CAST(? AS UNSIGNED))`;
+    values.push(
+      source.materialVariantId,
+      source.unit,
+      source.supplierId,
+      query.purchaseOrderLineId,
+    );
+  }
   where += searchText(
-    ['b.batch_code', 'b.item_code_snapshot', 'm.material_name', 'p.product_name'],
+    [
+      'b.batch_code',
+      'b.item_code_snapshot',
+      'm.material_name',
+      'p.product_name',
+      's.supplier_name',
+    ],
     query.keyword,
     values,
   );
@@ -171,19 +199,65 @@ export function listBatches(query: StockSearch & { kind: InventoryKind }) {
   if (query.positiveAvailableOnly) conditions.push('availableQuantity > 0');
   if (query.positiveAvailableToAllocateOnly) conditions.push('availableToAllocateQuantity > 0');
   const sql = `SELECT CAST(b.id AS CHAR) AS id, b.batch_code AS batchCode, '${query.kind}' AS kind,
+    b.version, CAST(b.supplier_id AS CHAR) AS supplierId, s.supplier_name AS supplierName,
     CAST(b.material_variant_id AS CHAR) AS materialVariantId, CAST(b.product_id AS CHAR) AS productId,
     b.item_code_snapshot AS code, COALESCE(m.material_name,p.product_name,b.item_code_snapshot) AS name,
     b.unit_snapshot AS unit, b.batch_status AS batchStatus,
+    b.storage_location AS storageLocation, b.expires_on AS expiresOn, b.batch_parameter AS batchParameter,
+    CASE WHEN SUM(q.current_quantity) > 0 THEN DATEDIFF(b.expires_on, CURRENT_DATE) END AS expiryDays,
     CAST(${availableQuantity} AS CHAR) AS availableQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity
     FROM item_batch b LEFT JOIN inventory_batch_balance q ON q.batch_id = b.id
+    LEFT JOIN procurement_supplier s ON s.id = b.supplier_id
     LEFT JOIN material_variants v ON v.id = b.material_variant_id LEFT JOIN materials m ON m.id = v.material_id
     LEFT JOIN item_categories c ON c.id = m.category_id
     LEFT JOIN (${materialReservedByBatchQuery()}) a ON a.batch_id = b.id
     LEFT JOIN products p ON p.id = b.product_id ${where}
-    GROUP BY b.id, m.material_name, p.product_name, m.status, v.status, c.status, c.item_kind, a.reserved_quantity
+    GROUP BY b.id, s.supplier_name, m.material_name, p.product_name, m.status, v.status, c.status, c.item_kind, a.reserved_quantity
     ${conditions.length ? 'HAVING ' + conditions.join(' AND ') : ''}`;
-  return withTransaction((db) => pageOf<InventoryBatch>(db, sql, values, 'b.id DESC', query));
+  return withTransaction(async (db) => {
+    const order = `CASE WHEN expiryDays BETWEEN 0 AND ${inventoryExpiryWarningDays} THEN 0
+                        WHEN expiryDays < 0 THEN 1 ELSE 2 END,
+                   CASE WHEN expiryDays BETWEEN 0 AND ${inventoryExpiryWarningDays} THEN expiresOn END, CAST(id AS UNSIGNED) DESC`;
+    const page = await pageOf<InventoryBatch>(
+      db,
+      `SELECT * FROM (${sql}) batches`,
+      values,
+      order,
+      query,
+    );
+    for (const batch of page.items) {
+      if (batch.expiryDays !== null) batch.expiryDays = Number(batch.expiryDays);
+    }
+    if (query.purchaseOrderLineId) {
+      const sources = await readBatchPurchaseSources(
+        db,
+        page.items.map((batch) => batch.id),
+      );
+      for (const batch of page.items) batch.batchPurchaseSource = sources.get(batch.id) ?? null;
+    }
+    if (query.kind === 'material' && query.batchId && page.items[0]) {
+      const owners = await readPostedBatchPurchases(db, [query.batchId], false);
+      page.items[0].hasPurchaseSource = owners.has(query.batchId);
+    }
+    return page;
+  });
+}
+
+async function readBatchPurchaseSources(db: PoolConnection, batchIds: string[]) {
+  const owners = await readPostedBatchPurchases(db, [...new Set(batchIds)], false);
+  const purchaseIds = new Set<string>();
+  for (const ids of owners.values()) for (const id of ids) purchaseIds.add(id);
+  const purchases = await readPurchaseSourceLines([...purchaseIds]);
+  const sources = new Map<string, BatchPurchaseSource>();
+  for (const [batchId, ids] of owners) {
+    for (const id of ids) {
+      const purchase = purchases.get(id);
+      if (purchase)
+        sources.set(batchId, { purchaseNo: purchase.purchaseNo, purchaseOrderLineId: id });
+    }
+  }
+  return sources;
 }
 
 export function listItemOptions(query: StockSearch & { kind: InventoryKind }) {
@@ -249,6 +323,7 @@ export function listOrders(
   }
   values.push(query.kind, ...sourceTypes);
   let where = ` WHERE h.item_kind = ? AND ${stockSourceFilter(sourceTypes)}`;
+  if (direction === 'inbound' && bySource) where += " AND h.source_type = 'purchase'";
   if (query.orderNo) {
     where += ` AND h.${direction}_no = ?`;
     values.push(query.orderNo);
@@ -298,12 +373,18 @@ export function readOrder(
     >(
       `SELECT CAST(d.id AS CHAR) AS id, d.line_no AS lineNo, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
        CAST(d.product_id AS CHAR) AS productId, d.item_code_snapshot AS code, d.item_name_snapshot AS name, d.unit_snapshot AS unit,
-       CAST(d.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode, d.quantity, d.effective_quantity AS effectiveQuantity, d.remark,
+       CAST(d.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode, s.supplier_name AS batchSupplierName,
+       ${inbound ? 'd.received_at' : 'NULL'} AS receivedAt,
+       ${inbound ? 'COALESCE(b.storage_location, d.draft_storage_location)' : 'b.storage_location'} AS storageLocation,
+       ${inbound ? 'COALESCE(b.expires_on, d.draft_expires_on)' : 'b.expires_on'} AS expiresOn,
+       ${inbound ? 'COALESCE(b.batch_parameter, d.draft_batch_parameter)' : 'b.batch_parameter'} AS batchParameter,
+       d.quantity, d.effective_quantity AS effectiveQuantity, d.remark,
        ${inbound ? 'd.target_mode' : "'existing'"} AS targetMode, ${inbound ? 'd.new_batch_key' : 'NULL'} AS newBatchKey,
        CAST(t.id AS CHAR) AS transactionId,
        ${inbound ? 'CAST(d.purchase_order_line_id AS CHAR)' : 'NULL'} AS purchaseOrderLineId,
        ${inbound ? 'CAST(d.procurement_receipt_line_id AS CHAR)' : 'NULL'} AS procurementReceiptLineId
        FROM ${direction}_detail d LEFT JOIN item_batch b ON b.id = d.batch_id
+       LEFT JOIN procurement_supplier s ON s.id=b.supplier_id
        LEFT JOIN inventory_transaction t ON t.detail_type = ? AND t.detail_id = d.id
        WHERE d.${direction}_id = CAST(? AS UNSIGNED) AND d.is_removed = 0 ORDER BY d.line_no`,
       [direction + '_detail', id],
@@ -320,10 +401,19 @@ export function readOrder(
     const purchases = await readPurchaseSourceLines(
       lines.flatMap((line) => (line.purchaseOrderLineId ? [line.purchaseOrderLineId] : [])),
     );
+    const batchSources =
+      inbound && header.sourceType === 'purchase' && header.status === 'pending'
+        ? await readBatchPurchaseSources(
+            db,
+            lines.flatMap((line) => (line.batchId ? [line.batchId] : [])),
+          )
+        : undefined;
     return {
       ...orderDates(header),
       lines: lines.map((line) => ({
         ...line,
+        receivedAt: line.receivedAt && beijingWallDateTimeToISOString(line.receivedAt),
+        ...(batchSources && { batchPurchaseSource: batchSources.get(line.batchId ?? '') ?? null }),
         source: sources.get(line.procurementReceiptLineId ?? '') ?? null,
         purchaseSource: purchases.get(line.purchaseOrderLineId ?? '') ?? null,
         productionSource: productionSources.get(line.id) ?? null,

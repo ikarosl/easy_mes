@@ -5,6 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  BatchDetailsUpdateDto,
+  BatchSupplierUpdateDto,
   CancelInventoryOrderDto,
   CancelInventoryOrderParams,
   ConfirmInventoryOrderParams,
@@ -22,7 +24,6 @@ import type {
   InventoryOrderPageDto,
   InventoryTransactionPageDto,
   InventoryVersionDto,
-  ListInboundPurchaseSourceOptionsParams,
   ListInventoryBalancesParams,
   ListInventoryBatchOptionsParams,
   ListInventoryBatchesParams,
@@ -35,9 +36,10 @@ import type {
   ListProductionIssueTaskOptionsParams,
   ListProductionReturnCandidatesParams,
   ListProductionReturnTaskOptionsParams,
+  ListPurchaseDraftSourcesParams,
+  ListPurchaseInboundBatchesParams,
   ListPurchaseInboundRecordsParams,
   ListPurchaseInboundSourcesParams,
-  ListUnlinkedInboundLinesParams,
   ProductionIssueCandidatePageDto,
   ProductionIssueDto,
   ProductionReturnCandidatePageDto,
@@ -48,8 +50,6 @@ import type {
   PurchaseInboundSourcePageDto,
   PurchaseInboundUpdateDto,
   PurchaseSourceOptionPageDto,
-  PurchaseSourceUpdateDto,
-  UnlinkedInboundPageDto,
   UpdateInventoryOrderDto,
   UpdateInventoryOrderParams,
 } from './api.schemas';
@@ -251,6 +251,30 @@ export const correctInventoryLine = (
   );
 };
 /**
+ * @summary 采购入库制单时选择采购行
+ */
+export const listPurchaseDraftSources = (
+  params?: ListPurchaseDraftSourcesParams,
+  options?: SecondParameter<typeof apiRequest<PurchaseSourceOptionPageDto>>,
+) => {
+  return apiRequest<PurchaseSourceOptionPageDto>(
+    { url: `/api/inventory/purchase-inbound-purchase-lines`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 按采购行查询可选库存批次
+ */
+export const listPurchaseInboundBatches = (
+  params: ListPurchaseInboundBatchesParams,
+  options?: SecondParameter<typeof apiRequest<InventoryBatchPageDto>>,
+) => {
+  return apiRequest<InventoryBatchPageDto>(
+    { url: `/api/inventory/purchase-inbound-batches`, method: 'GET', params },
+    options,
+  );
+};
+/**
  * @summary 制单时查询有效的到货明细
  */
 export const listPurchaseInboundSources = (
@@ -263,7 +287,7 @@ export const listPurchaseInboundSources = (
   );
 };
 /**
- * @summary 按采购行查询关联的已确认物料入库明细
+ * @summary 按采购行查询已确认的采购入库明细
  */
 export const listPurchaseInboundRecords = (
   params: ListPurchaseInboundRecordsParams,
@@ -275,50 +299,37 @@ export const listPurchaseInboundRecords = (
   );
 };
 /**
- * @summary 查找可以补关联到采购行的入库行
+ * @summary 维护批次库位、有效期至和参数
  */
-export const listUnlinkedInboundLines = (
-  params: ListUnlinkedInboundLinesParams,
-  options?: SecondParameter<typeof apiRequest<UnlinkedInboundPageDto>>,
-) => {
-  return apiRequest<UnlinkedInboundPageDto>(
-    { url: `/api/inventory/unlinked-inbound-lines`, method: 'GET', params },
-    options,
-  );
-};
-/**
- * @summary 查找该入库行可关联的采购行
- */
-export const listInboundPurchaseSourceOptions = (
+export const updateInventoryBatchDetails = (
   id: string,
-  lineId: string,
-  params?: ListInboundPurchaseSourceOptionsParams,
-  options?: SecondParameter<typeof apiRequest<PurchaseSourceOptionPageDto>>,
+  batchDetailsUpdateDto: BatchDetailsUpdateDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
 ) => {
-  return apiRequest<PurchaseSourceOptionPageDto>(
+  return apiRequest<InventoryCommandResultDto>(
     {
-      url: `/api/inventory/inbounds/${encodeURIComponent(String(id))}/lines/${encodeURIComponent(String(lineId))}/purchase-source-options`,
-      method: 'GET',
-      params,
+      url: `/api/inventory/batches/${encodeURIComponent(String(id))}/details`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: batchDetailsUpdateDto,
     },
     options,
   );
 };
 /**
- * @summary 补关联入库行或更正其采购来源
+ * @summary 维护物料批次的供应商
  */
-export const updateInboundPurchaseSource = (
+export const updateInventoryBatchSupplier = (
   id: string,
-  lineId: string,
-  purchaseSourceUpdateDto: PurchaseSourceUpdateDto,
+  batchSupplierUpdateDto: BatchSupplierUpdateDto,
   options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
 ) => {
   return apiRequest<InventoryCommandResultDto>(
     {
-      url: `/api/inventory/inbounds/${encodeURIComponent(String(id))}/lines/${encodeURIComponent(String(lineId))}/purchase-source`,
+      url: `/api/inventory/batches/${encodeURIComponent(String(id))}/supplier`,
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      data: purchaseSourceUpdateDto,
+      data: batchSupplierUpdateDto,
     },
     options,
   );
@@ -593,20 +604,23 @@ export type ListInventoryLineCorrectionsResult = NonNullable<
 export type CorrectInventoryLineResult = NonNullable<
   Awaited<ReturnType<typeof correctInventoryLine>>
 >;
+export type ListPurchaseDraftSourcesResult = NonNullable<
+  Awaited<ReturnType<typeof listPurchaseDraftSources>>
+>;
+export type ListPurchaseInboundBatchesResult = NonNullable<
+  Awaited<ReturnType<typeof listPurchaseInboundBatches>>
+>;
 export type ListPurchaseInboundSourcesResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseInboundSources>>
 >;
 export type ListPurchaseInboundRecordsResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseInboundRecords>>
 >;
-export type ListUnlinkedInboundLinesResult = NonNullable<
-  Awaited<ReturnType<typeof listUnlinkedInboundLines>>
+export type UpdateInventoryBatchDetailsResult = NonNullable<
+  Awaited<ReturnType<typeof updateInventoryBatchDetails>>
 >;
-export type ListInboundPurchaseSourceOptionsResult = NonNullable<
-  Awaited<ReturnType<typeof listInboundPurchaseSourceOptions>>
->;
-export type UpdateInboundPurchaseSourceResult = NonNullable<
-  Awaited<ReturnType<typeof updateInboundPurchaseSource>>
+export type UpdateInventoryBatchSupplierResult = NonNullable<
+  Awaited<ReturnType<typeof updateInventoryBatchSupplier>>
 >;
 export type CreatePurchaseInboundResult = NonNullable<
   Awaited<ReturnType<typeof createPurchaseInbound>>

@@ -233,6 +233,13 @@ class ReceiptListItemDto extends ReceiptSummaryDto implements ReceiptListItem {
 export class ReceiptLineDto extends ReceiptVersionDto implements ReceiptLine {
   @ApiProperty({ type: String })
   cumulativeInboundQuantity!: string;
+  @ApiPropertyOptional({
+    type: 'integer',
+    description: '有采购入库查看权限时返回关联采购入库单张数',
+  })
+  inboundOrderCount?: number;
+  @ApiPropertyOptional({ description: '只关联一张入库单时返回单号' })
+  singleInboundOrderNo?: string;
   @ApiProperty(idSchema)
   id!: string;
   @ApiProperty(idSchema)

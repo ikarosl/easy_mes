@@ -5,6 +5,7 @@ import {
   type InventoryItemKind,
   type InventoryTargetMode,
 } from '@mes/contracts/inventory';
+import { formatBeijingDateTime, beijingWallDateTimeToISOString } from '@mes/utils';
 import type {
   CreateInventoryOrderDto,
   InventoryItemOptionDto,
@@ -14,13 +15,45 @@ import type {
 
 export const inventoryTextLimit = 2000;
 
+export type BatchFields = Pick<
+  InventoryLineDto,
+  'storageLocation' | 'expiresOn' | 'batchParameter'
+>;
+
+export interface InboundFields {
+  receivedAt: string;
+  batchFields: BatchFields;
+}
+
+export function batchFieldsFrom(batch?: BatchFields): BatchFields {
+  return {
+    storageLocation: batch?.storageLocation ?? null,
+    expiresOn: batch?.expiresOn ?? null,
+    batchParameter: batch?.batchParameter ?? null,
+  };
+}
+
+export function inboundFields(line?: InventoryLineDto): InboundFields {
+  return {
+    receivedAt: formatBeijingDateTime(line?.receivedAt ?? Date.now()),
+    batchFields: batchFieldsFrom(line),
+  };
+}
+
+export function inboundFieldsBody(line: InboundFields, existing: boolean) {
+  return {
+    receivedAt: line.receivedAt ? beijingWallDateTimeToISOString(line.receivedAt) : undefined,
+    ...(existing ? {} : { ...line.batchFields, expiresOn: line.batchFields.expiresOn || null }),
+  };
+}
+
 export interface SelectedBatch {
   id: string;
   code: string;
   availableQuantity?: string;
 }
 
-export interface InventoryDraftLine {
+export interface InventoryDraftLine extends InboundFields {
   key: string;
   id?: string;
   item: InventoryItemOptionDto | null;
@@ -42,6 +75,7 @@ export interface BatchGroup {
   itemId: string;
   unit: string;
   positions: number[];
+  batchFields: BatchFields;
 }
 
 export function newBatchKey(): string {
@@ -53,6 +87,7 @@ export function newBatchKey(): string {
 export function newInventoryLine(direction: InventoryDirection): InventoryDraftLine {
   const key = newBatchKey();
   return {
+    ...inboundFields(),
     key,
     item: null,
     batch: null,
@@ -73,6 +108,7 @@ function itemFromLine(
 
 function draftLineFromOrder(line: InventoryLineDto, kind: InventoryItemKind): InventoryDraftLine {
   return {
+    ...inboundFields(line),
     key: `saved-${line.id}`,
     id: line.id,
     item: itemFromLine(line, kind),
@@ -85,10 +121,18 @@ function draftLineFromOrder(line: InventoryLineDto, kind: InventoryItemKind): In
 }
 
 export function draftFromOrder(order: InventoryOrderDetailDto): InventoryDraft {
+  const lines = order.lines.map((line) => draftLineFromOrder(line, order.kind));
+  const shared = new Map<string, BatchFields>();
+  for (const line of lines) {
+    if (line.mode !== 'new') continue;
+    const fields = shared.get(line.newBatchKey);
+    if (fields) line.batchFields = fields;
+    else shared.set(line.newBatchKey, line.batchFields);
+  }
   return {
     reason: order.reason ?? '',
     remark: order.remark ?? '',
-    lines: order.lines.map((line) => draftLineFromOrder(line, order.kind)),
+    lines,
   };
 }
 
@@ -101,6 +145,7 @@ export function buildBatchGroups(lines: readonly InventoryDraftLine[]): BatchGro
     else
       groups.set(line.newBatchKey, {
         key: line.newBatchKey,
+        batchFields: line.batchFields,
         itemId: line.item.id,
         unit: line.item.unit,
         positions: [index + 1],
@@ -131,6 +176,7 @@ export function inventoryDraftBody(
     if (line.mode === 'existing' && !line.batch) return;
     if (line.mode === 'new' && (direction !== 'inbound' || !line.newBatchKey)) return;
     lines.push({
+      ...(direction === 'inbound' && inboundFieldsBody(line, line.mode === 'existing')),
       id: line.id,
       materialVariantId: kind === 'material' ? line.item.id : undefined,
       productId: kind === 'finished_product' ? line.item.id : undefined,

@@ -110,9 +110,15 @@
               {{ selectedLine.materialName }} · {{ selectedLine.variantCode }}
             </strong>
             <div class="inbound-actions">
+              <template v-if="selectedLine.inboundOrderCount !== undefined">
+                <span>入库单</span>
+                <ReceiptInboundOrders
+                  :line="selectedLine"
+                  :receipt-no="detail.receiptNo"
+                />
+              </template>
               <ReceiptInboundActions
                 :receipt-line-id="selectedLine.id"
-                :receipt-no="detail.receiptNo"
                 :voided="detail.isVoided"
               />
             </div>
@@ -247,7 +253,7 @@
 import { purchaseReceiptMaxTextLength } from '@mes/contracts/procurement';
 import { formatBeijingDateTime } from '@mes/utils';
 import { ElMessage } from 'element-plus';
-import { computed, onActivated, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, nextTick, onActivated, ref, shallowRef, useTemplateRef } from 'vue';
 import type {
   ReceiptCommandResultDto,
   ReceiptDetailDto,
@@ -265,6 +271,8 @@ import { useIdempotentSubmission } from '../../../composables/requests/use-idemp
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import ReceiptInspectionSummary from '../../quality/components/ReceiptInspectionSummary.vue';
 import ReceiptInboundActions from './ReceiptInboundActions.vue';
+import ReceiptInboundOrders from './ReceiptInboundOrders.vue';
+import { onPurchaseInboundChange } from '../../inventory/purchase-inbound-changes';
 import ReceiptVoidDialog from './ReceiptVoidDialog.vue';
 import type { ReceiptPageScope } from './receipt-page-scope';
 
@@ -470,9 +478,17 @@ function voided(): void {
   emit('changed');
 }
 
-onActivated(() => {
-  if (pendingDetail) void loadDetail();
-  else if (pendingHandling) void loadHandling();
+onPurchaseInboundChange(
+  () => targetId.value,
+  () => {
+    pendingDetail = true;
+  },
+);
+
+onActivated(async () => {
+  await nextTick();
+  if (pendingDetail && !loading.value) void loadDetail();
+  else if (pendingHandling && !handlingLoading.value) void loadHandling();
 });
 
 function matches(receiptId: string, receiptLineId: string): boolean {
@@ -497,7 +513,11 @@ defineExpose({ open, matches, visible, dirty, busy });
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.inbound-actions:has(a) {
+.inbound-actions:has(*) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 12px;
 }
 .muted {

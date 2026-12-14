@@ -31,7 +31,7 @@
       :disabled="option.disabled"
     />
     <template #label>
-      <span>{{ selectedOption?.label ?? missingSelectionLabel }}</span>
+      <span>{{ selectedLabel ?? selectedOption?.label ?? missingSelectionLabel }}</span>
     </template>
     <template #loading>
       <div class="remote-search-select__message">加载中…</div>
@@ -102,6 +102,7 @@ const props = withDefaults(
     emptyText?: string;
     moreText?: string;
     missingSelectionLabel?: string;
+    selectedLabel?: string;
   }>(),
   {
     disabled: false,

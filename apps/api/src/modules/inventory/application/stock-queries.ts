@@ -25,6 +25,7 @@ export interface StockSearch {
   receiptNo?: string;
   orderNo?: string;
   batchStatus?: string;
+  forOtherInbound?: boolean;
   positiveAvailableOnly?: boolean;
   positiveAvailableToAllocateOnly?: boolean;
   status?: string;
@@ -57,7 +58,21 @@ export interface InventoryMaterialDemandSearch {
   workOrderId?: string;
 }
 
-export interface InventoryBatch {
+export type BatchPurchaseSource = Pick<PurchaseSourceLine, 'purchaseOrderLineId' | 'purchaseNo'>;
+
+export interface BatchDetails {
+  storageLocation: string | null;
+  expiresOn: string | null;
+  batchParameter: string | null;
+}
+
+export interface InventoryBatch extends BatchDetails {
+  expiryDays: number | null;
+  batchPurchaseSource?: BatchPurchaseSource | null;
+  hasPurchaseSource?: boolean;
+  version: number;
+  supplierId: string | null;
+  supplierName: string | null;
   id: string;
   batchCode: string;
   kind: InventoryKind;
@@ -108,7 +123,8 @@ export interface InventoryOrder {
   cancelReason: string | null;
 }
 
-export interface InventoryLine {
+export interface InventoryLine extends BatchDetails {
+  receivedAt: string | null;
   id: string;
   lineNo: number;
   materialVariantId: string | null;
@@ -118,6 +134,8 @@ export interface InventoryLine {
   unit: string;
   batchId: string | null;
   batchCode: string | null;
+  batchSupplierName: string | null;
+  batchPurchaseSource?: BatchPurchaseSource | null;
   targetMode: string | null;
   newBatchKey: string | null;
   quantity: number;
@@ -167,7 +185,7 @@ export interface PurchaseInboundSource extends PurchaseInboundReceiptSource {
 export interface PurchaseInboundRecord {
   id: string;
   orderId: string;
-  sourceType: 'purchase' | 'other';
+  sourceType: 'purchase';
   orderNo: string;
   receiptLineId: string | null;
   receiptId: string | null;
@@ -185,16 +203,6 @@ export interface PurchaseInboundRecordPage extends InventoryPage<PurchaseInbound
 
 export interface PurchaseSourceOption extends PurchaseSourceLine {
   cumulativeInboundQuantity: string;
-}
-
-export interface UnlinkedInboundLine {
-  id: string;
-  orderId: string;
-  orderNo: string;
-  version: number;
-  batchCode: string;
-  quantity: number;
-  unit: string;
 }
 
 export interface InventoryItemOption {

@@ -52,7 +52,7 @@ export function correctStockLine(
     invalidStockDraft('更正原因须为 1 至 2000 个字符');
   }
   const effectiveChange = quantity - expectedEffectiveQuantity;
-  if (effectiveChange === 0) invalidStockDraft('更正后的数量须与当前有效数量不同');
+  if (effectiveChange === 0) invalidStockDraft('数量与更正前相同');
   const stockChange = direction === 'inbound' ? effectiveChange : -effectiveChange;
   requireCorrectionPermissions(
     direction,
@@ -63,6 +63,16 @@ export function correctStockLine(
 
   const scope = `inventory.${sourceType}_${direction}.correct_line.v1`;
   return executeStockWrite(scope, { ...input, lineId }, context, orderId, async (db) => {
+    if (direction === 'inbound' && (sourceType === 'purchase' || sourceType === 'other')) {
+      // 与批次单价维护一致，先锁批次，再锁已确认的入库行。
+      await db.execute(
+        `SELECT b.id FROM inbound_detail d JOIN inbound_order o ON o.id = d.inbound_id
+         JOIN item_batch b ON b.id = d.batch_id
+         WHERE d.id = CAST(? AS UNSIGNED) AND o.id = CAST(? AS UNSIGNED)
+           AND o.source_type = ? AND o.status = 'completed' AND d.is_removed = 0 FOR UPDATE OF b`,
+        [lineId, orderId, sourceType],
+      );
+    }
     const validateProduction = isProductionStockSource(sourceType)
       ? await prepareProductionStockCorrection(db, sourceType, orderId, lineId)
       : undefined;
@@ -78,7 +88,7 @@ export function correctStockLine(
       throw new BusinessRuleError(
         'conflict',
         'CONCURRENT_MODIFICATION',
-        '有效数量已变化，请刷新原单后核对再更正',
+        '单据行的数量已变化，请刷新原单后核对再更正',
       );
     }
     const batchId = line.batchId;

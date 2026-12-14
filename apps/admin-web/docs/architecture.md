@@ -30,7 +30,7 @@
 明细表上方同时显示标题、计数和操作时使用 `detail-section-heading`。左侧标题和计数放进 `detail-section-label`，计数用 `small`。右侧操作放进 `inline-actions`。四者采用同一基础字号和行高，计数用次要文字色，空间不足时两组可以换行。
 
 - 跳到另一页用带 `text-action` 的 `RouterLink`，常显下划线。例如「查看全部入库单」。
-- 打开表单或就地办业务用带 `text-action` 的 `<button type="button">`，默认、悬停和聚焦时都无下划线。例如「补关联入库行」。链接和按钮均保留可见的键盘焦点。
+- 打开表单或就地办业务用带 `text-action` 的 `<button type="button">`，默认、悬停和聚焦时都无下划线。例如批次资料旁的「编辑」。链接和按钮均保留可见的键盘焦点。
 - 表格操作列可以单独用 `inline-actions`。普通按钮和下拉按钮放在同一容器，由容器负责垂直居中和间距。例如入库行的「历史」和「更正」。
 
 样式定义见[管理端公共 CSS](../src/styles/index.css)，使用示例见[采购入库明细](../src/views/procurement/PurchaseLineInboundDrawer.vue)和[入库行操作](../src/views/inventory/InventoryOrderDetails.vue)。

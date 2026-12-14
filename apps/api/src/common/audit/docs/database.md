@@ -24,7 +24,7 @@
 
 [报工操作员更正历史](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-operator-corrections-query.ts)以本站作业 ID 为 `target_id`，按 `production.tracking.visit.correct_operator` 查日志。从 `before_data` 和 `after_data` 读取原操作员和新操作员，从 `after_data` 读取办理组长和原因。登录账号和时间取 `actor_id` 与 `created_at`，按时间和日志 `id` 分页。
 
-入库行补关联或更正采购来源以入库行 ID 为目标，操作编码为 `inventory.inbound.purchase_source`。前后快照保存采购行、到货行及批次取价来源，后快照保存办理原因。可在[入库行历史](../../../modules/inventory/README.md#历史入库怎样补关联采购行采购来源选错了怎么办)核对。
+[批次资料](../../../modules/inventory/docs/database.md#批次档案)的操作日志以库存批次 ID 为目标。查入库行历史时，以入库行 ID 为目标的 `inventory.inbound.purchase_source` 记录可用于核对曾变更的采购行、到货行和原因。[已确认入库行](../../../modules/inventory/docs/purchase-inbound-design.md#选哪种入库确认后还能改什么)不再提供修改来源的操作。
 
 [采购单历史查询](../../../modules/procurement/infrastructure/queries/mysql-purchase-order-history.ts)读取上文列出的七个日志字段，以采购主单 ID 为目标。行操作和主单操作都从同一组采购日志读取。查询一行时，在单内按物料版本匹配变更前后的业务字段，草稿编辑重建行 ID 也能查到该版本的变更。
 

@@ -30,7 +30,7 @@
       <InventoryBatchesPanel
         v-else-if="tab === 'batches'"
         :kind="kind"
-        :revision="balanceRevision"
+        :revision="balanceRevision + batchRevision"
         :show-allocations="canOpenAllocations"
         @open-material="openMaterial"
         @open-batch="openBatch"
@@ -57,7 +57,8 @@
       :kind="kind"
       :keep-open-on-tab-switch="kind === 'material'"
       :location="stockLocation"
-      :revision="balanceRevision"
+      :revision="balanceRevision + batchRevision"
+      @batch-saved="batchRevision += 1"
       :show-allocations="canOpenAllocations"
       @open-batch="openBatch"
       @open-order="openOrder"
@@ -121,6 +122,7 @@ const route = useRoute();
 const routeName = inventoryRouteNames[props.kind];
 const query = shallowRef(route.query);
 const balanceRevision = shallowRef(0);
+const batchRevision = shallowRef(0);
 const issueDraftRevision = shallowRef(0);
 const allocationScope = shallowRef<MaterialAllocationScope>();
 const allocationOpening = shallowRef(0);

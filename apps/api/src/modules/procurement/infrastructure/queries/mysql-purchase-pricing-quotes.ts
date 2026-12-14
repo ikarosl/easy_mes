@@ -19,12 +19,14 @@ const eligible = `o.status IN ('ordered', 'completed') AND l.status IN ('open', 
 
 export async function readPurchaseSourceLines(
   ids: readonly string[],
+  { requirePlacedOrder = false }: { requirePlacedOrder?: boolean } = {},
 ): Promise<Map<string, PurchaseSourceLine>> {
   if (!ids.length) return new Map();
   return withTransaction(async (db) => {
     const [rows] = await db.execute<(RowDataPacket & PurchaseSourceLine)[]>(
       `SELECT ${sourceColumns} ${quoteTables}
-       WHERE l.id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(', ')})`,
+       WHERE l.id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(', ')})
+       ${requirePlacedOrder ? 'AND o.ordered_at IS NOT NULL' : ''}`,
       [...ids],
     );
     return new Map(rows.map((row) => [row.purchaseOrderLineId, row]));
@@ -48,7 +50,7 @@ export function readPurchasePricingQuote(
 /** 验证新关联时按采购写入顺序锁住主单、采购行。 */
 export function lockEligiblePurchasePricingReference(
   id: string,
-): Promise<Pick<PurchasePricingQuote, 'materialVariantId' | 'unit'> | null> {
+): Promise<Pick<PurchasePricingQuote, 'materialVariantId' | 'unit' | 'supplierId'> | null> {
   return withTransaction(async (db) => {
     const [[line]] = await db.execute<(RowDataPacket & { orderId: string })[]>(
       `SELECT CAST(purchase_order_id AS CHAR) AS orderId
@@ -56,8 +58,8 @@ export function lockEligiblePurchasePricingReference(
       [id],
     );
     if (!line) return null;
-    const [[order]] = await db.execute<RowDataPacket[]>(
-      `SELECT id FROM procurement_order
+    const [[order]] = await db.execute<(RowDataPacket & { supplierId: string })[]>(
+      `SELECT CAST(supplier_id AS CHAR) AS supplierId FROM procurement_order
        WHERE id = CAST(? AS UNSIGNED) AND status IN ('ordered', 'completed') FOR SHARE`,
       [line.orderId],
     );
@@ -70,12 +72,12 @@ export function lockEligiblePurchasePricingReference(
          AND purchase_order_id = CAST(? AS UNSIGNED) AND status IN ('open', 'closed') FOR SHARE`,
       [id, line.orderId],
     );
-    return reference ?? null;
+    return reference ? { ...reference, supplierId: order.supplierId } : null;
   });
 }
 
 export function listPurchasePricingQuotes(query: {
-  materialVariantId: string;
+  materialVariantId?: string;
   supplierId?: string;
   unit?: string;
   keyword?: string;
@@ -83,8 +85,12 @@ export function listPurchasePricingQuotes(query: {
   pageSize?: number;
 }): Promise<PurchasePage<PurchasePricingQuote>> {
   const { materialVariantId, keyword, page = 1, pageSize = 10 } = query;
-  const parameters: (string | number)[] = [materialVariantId];
-  let where = `WHERE l.material_variant_id = CAST(? AS UNSIGNED) AND ${eligible}`;
+  const parameters: (string | number)[] = [];
+  let where = `WHERE ${eligible}`;
+  if (materialVariantId) {
+    where += ' AND l.material_variant_id = CAST(? AS UNSIGNED)';
+    parameters.push(materialVariantId);
+  }
   if (query.supplierId) {
     where += ' AND o.supplier_id = CAST(? AS UNSIGNED)';
     parameters.push(query.supplierId);
@@ -96,8 +102,8 @@ export function listPurchasePricingQuotes(query: {
   if (keyword) {
     const term = `%${keyword.replace(/[!%_]/g, '!$&')}%`;
     where +=
-      " AND (o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!' OR CAST(l.id AS CHAR) = ?)";
-    parameters.push(term, term, keyword);
+      " AND (o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!' OR l.variant_code_snapshot LIKE ? ESCAPE '!' OR CAST(l.id AS CHAR) = ?)";
+    parameters.push(term, term, term, keyword);
   }
   return withTransaction(async (db) => {
     const [[count]] = await db.execute<(RowDataPacket & { total: string })[]>(

@@ -61,6 +61,7 @@ import {
 } from './purchase-inbound-draft';
 import { pendingOrderStatus } from './inventory-presentation';
 import { inventoryReadError } from './use-inventory-list';
+import { notifyPurchaseInboundChange } from './purchase-inbound-changes';
 
 export type InventoryOrderAction = 'edit' | 'confirm' | 'cancel';
 
@@ -417,6 +418,12 @@ export function useInventoryOrderDialog(options: {
     sourceType?: InventorySourceType,
   ): void {
     if (!result || !isCurrent()) return;
+    if (sourceType === 'purchase') {
+      notifyPurchaseInboundChange([
+        ...(order.value?.lines ?? []),
+        ...(purchaseDraft.value?.lines ?? []),
+      ]);
+    }
     if (active.value)
       ElMessage.success(
         mode === 'confirm'

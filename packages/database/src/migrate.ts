@@ -95,6 +95,8 @@ const migrationsKeepingInitialTables = new Set([
   '0030_inventory_allocation_status',
   '0031_production_report_quantity',
   '0032_process_step_type',
+  '0035_inventory_batch_supplier',
+  '0036_inventory_inbound_batch_details',
 ]);
 
 // 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。
@@ -357,6 +359,29 @@ async function applyMigration(
     );
     if (allocations.length) {
       throw new MigrationError('目标库已有旧分配记录，请使用新的开发库执行 0030。');
+    }
+  }
+  if (migration.name === '0036_inventory_inbound_batch_details' && state !== 'applying') {
+    const [conflicts] = await connection.query<RowDataPacket[]>(
+      `WITH purchases AS (
+         SELECT d.batch_id, MIN(d.purchase_order_line_id) AS purchase_line_id,
+           COUNT(DISTINCT d.purchase_order_line_id) AS line_count
+         FROM inbound_detail d JOIN inbound_order h ON h.id = d.inbound_id
+         WHERE h.source_type = 'purchase' AND h.status = 'completed' AND d.is_removed = 0
+         GROUP BY d.batch_id
+       )
+       SELECT b.id FROM item_batch b LEFT JOIN purchases p ON p.batch_id = b.id
+       WHERE p.line_count <> 1 OR (b.price_purchase_order_line_id IS NOT NULL
+         AND (p.purchase_line_id IS NULL OR b.price_purchase_order_line_id <> p.purchase_line_id))
+       UNION ALL
+       SELECT d.id FROM inbound_detail d JOIN inbound_order h ON h.id = d.inbound_id
+       LEFT JOIN purchases p ON p.batch_id = d.batch_id
+       WHERE h.source_type = 'other' AND d.is_removed = 0 AND (
+         d.purchase_order_line_id IS NOT NULL OR d.procurement_receipt_line_id IS NOT NULL OR p.batch_id IS NOT NULL
+       ) LIMIT 1`,
+    );
+    if (conflicts.length) {
+      throw new MigrationError('批次取价与实际采购归属不符、采购归属不唯一或其他入库关联了采购，请换用新开发库执行 0036。');
     }
   }
   const firstUserId =

@@ -148,18 +148,6 @@ export function inventoryOrderLocation(
   });
 }
 
-export function purchaseInboundLocation(
-  receiptLineId: string,
-  mode: 'create' | 'list',
-  receiptNo?: string,
-): RouteLocationNamedRaw {
-  return inventoryLocation(
-    'material',
-    'inbound',
-    mode === 'create' ? { createFromReceiptLineId: receiptLineId } : { receiptLineId, receiptNo },
-  );
-}
-
 export type InboundFilters = {
   orderNo?: string;
   purchaseOrderLineId?: string;

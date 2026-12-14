@@ -8,7 +8,8 @@ import {
   productionIssuePermissions as issue,
   productionReturnPermissions as materialReturn,
   purchaseInboundPermissions as purchaseInbound,
-  purchaseSourceMaintenancePermissions,
+  batchSupplierMaintenancePermissions,
+  purchaseInboundRecordPermissions,
   type InventorySourceType,
 } from '@mes/contracts/inventory';
 import { permissionMatches } from '@mes/utils';
@@ -48,11 +49,11 @@ import { IdentityService } from '../../../identity/public.js';
 import type { InventoryDirection } from '../../application/stock-queries.js';
 import {
   CancelInventoryOrderDto,
+  BatchSupplierUpdateDto,
   CorrectInventoryLineDto,
-  InboundLineParamDto,
+  BatchDetailsUpdateDto,
   InventorySourceSearchDto,
-  PurchaseSourceUpdateDto,
-  UnlinkedInboundQueryDto,
+  PurchaseBatchQueryDto,
   CreateInventoryOrderDto,
   InventoryBalanceQueryDto,
   InventoryBatchOptionQueryDto,
@@ -79,7 +80,6 @@ import {
   InventoryBalancePageDto,
   InventoryBatchPageDto,
   InventoryCommandResultDto,
-  UnlinkedInboundPageDto,
   PurchaseSourceOptionPageDto,
   InventoryItemOptionPageDto,
   InventoryLineCorrectionPageDto,
@@ -318,12 +318,27 @@ export class InventoryController {
     return this.inventory.correctLine(direction, id, lineId, body, context, sourceType);
   }
 
+  @Get('purchase-inbound-purchase-lines')
+  @RequirePermission([purchaseInbound.create, purchaseInbound.update])
+  @ApiOperation({ operationId: 'listPurchaseDraftSources', summary: '采购入库制单时选择采购行' })
+  @ApiOkResponse({ type: PurchaseSourceOptionPageDto })
+  purchaseDraftSources(@Query() query: InventorySourceSearchDto) {
+    return this.inventory.listPurchaseDraftSources(query);
+  }
+
+  @Get('purchase-inbound-batches')
+  @RequirePermission([purchaseInbound.create, purchaseInbound.update])
+  @ApiOperation({
+    operationId: 'listPurchaseInboundBatches',
+    summary: '按采购行查询可选库存批次',
+  })
+  @ApiOkResponse({ type: InventoryBatchPageDto })
+  purchaseInboundBatches(@Query() query: PurchaseBatchQueryDto) {
+    return this.inventory.listBatches({ ...query, kind: 'material', batchStatus: 'available' });
+  }
+
   @Get('purchase-inbound-sources')
-  @RequirePermission([
-    purchaseInbound.create,
-    purchaseInbound.update,
-    ...purchaseSourceMaintenancePermissions,
-  ])
+  @RequirePermission([purchaseInbound.create, purchaseInbound.update])
   @ApiOperation({ operationId: 'listPurchaseInboundSources', summary: '制单时查询有效的到货明细' })
   @ApiOkResponse({ type: PurchaseInboundSourcePageDto })
   purchaseInboundSources(@Query() query: PurchaseInboundSourceQueryDto) {
@@ -331,62 +346,55 @@ export class InventoryController {
   }
 
   @Get('purchase-inbound-records')
-  @RequirePermission([purchaseInbound.view, ...purchaseSourceMaintenancePermissions])
+  @RequirePermission(purchaseInboundRecordPermissions)
   @ApiOperation({
     operationId: 'listPurchaseInboundRecords',
-    summary: '按采购行查询关联的已确认物料入库明细',
+    summary: '按采购行查询已确认的采购入库明细',
   })
   @ApiOkResponse({ type: PurchaseInboundRecordPageDto })
   listPurchaseInboundRecords(@Query() query: PurchaseInboundRecordsQueryDto) {
     return this.inventory.listPurchaseInboundRecords(query.purchaseOrderLineId, query);
   }
 
-  @Get('unlinked-inbound-lines')
-  @RequirePermission(purchaseSourceMaintenancePermissions)
+  @Patch('batches/:id/details')
+  @RequirePermission([inbound.confirm, purchaseInbound.confirm])
   @ApiOperation({
-    operationId: 'listUnlinkedInboundLines',
-    summary: '查找可以补关联到采购行的入库行',
-  })
-  @ApiOkResponse({ type: UnlinkedInboundPageDto })
-  unlinkedLines(@Query() query: UnlinkedInboundQueryDto) {
-    return this.inventory.listUnlinkedInboundLines(query.purchaseOrderLineId, query);
-  }
-
-  @Get('inbounds/:id/lines/:lineId/purchase-source-options')
-  @RequirePermission(purchaseSourceMaintenancePermissions)
-  @ApiOperation({
-    operationId: 'listInboundPurchaseSourceOptions',
-    summary: '查找该入库行可关联的采购行',
-  })
-  @ApiOkResponse({ type: PurchaseSourceOptionPageDto })
-  purchaseOptions(
-    @Param() { id, lineId }: InboundLineParamDto,
-    @Query() query: InventorySourceSearchDto,
-  ) {
-    return this.inventory.listPurchaseSourceOptions(id, lineId, query);
-  }
-
-  @Patch('inbounds/:id/lines/:lineId/purchase-source')
-  @RequirePermission(purchaseSourceMaintenancePermissions)
-  @ApiOperation({
-    operationId: 'updateInboundPurchaseSource',
-    summary: '补关联入库行或更正其采购来源',
+    operationId: 'updateInventoryBatchDetails',
+    summary: '维护批次库位、有效期至和参数',
   })
   @ApiOkResponse({ type: InventoryCommandResultDto })
   @ApiHeader(idempotencyHeader)
   @ApiConflictResponse({ type: ApiErrorDto })
-  updatePurchaseSource(
-    @Param() { id, lineId }: InboundLineParamDto,
-    @Body() input: PurchaseSourceUpdateDto,
+  updateBatchDetails(
+    @Param() { id }: InventoryOrderIdDto,
+    @Body() input: BatchDetailsUpdateDto,
     @Req() req: ApiRequest,
   ) {
+    return this.inventory.updateBatchDetails(id, input, this.batchContext(req));
+  }
+
+  @Patch('batches/:id/supplier')
+  @RequirePermission(batchSupplierMaintenancePermissions)
+  @ApiOperation({ operationId: 'updateInventoryBatchSupplier', summary: '维护物料批次的供应商' })
+  @ApiOkResponse({ type: InventoryCommandResultDto })
+  @ApiHeader(idempotencyHeader)
+  @ApiConflictResponse({ type: ApiErrorDto })
+  updateBatchSupplier(
+    @Param() { id }: InventoryOrderIdDto,
+    @Body() input: BatchSupplierUpdateDto,
+    @Req() req: ApiRequest,
+  ) {
+    return this.inventory.updateBatchSupplier(id, input, this.batchContext(req));
+  }
+
+  private batchContext(req: ApiRequest) {
     const keys = req.headersDistinct['idempotency-key'];
-    return this.inventory.updatePurchaseSource(id, lineId, input, {
+    return {
       actorId: req.principal!.userId,
       permissions: req.principal!.permissions,
       requestId: req.requestId!,
       key: readIdempotencyKey(keys?.length === 1 ? keys[0] : keys),
-    });
+    };
   }
 
   @Post('purchase-inbounds')

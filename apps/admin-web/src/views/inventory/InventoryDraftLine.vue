@@ -1,6 +1,17 @@
 <template>
   <tr>
-    <th scope="row">{{ position }}</th>
+    <th scope="row">
+      <el-button
+        v-if="direction === 'inbound'"
+        link
+        :icon="expanded ? ArrowDown : ArrowRight"
+        :aria-expanded="expanded"
+        :aria-label="`第 ${position} 行补充信息`"
+        title="实际入库时间、库位、有效期至和参数"
+        @click="expanded = !expanded"
+      />
+      {{ position }}
+    </th>
     <td>
       <el-form-item
         v-if="line.mode === 'new'"
@@ -71,6 +82,7 @@
       </el-form-item>
       <template v-else>
         <el-select
+          v-if="matchingGroups.length"
           :model-value="ownGroup && ownGroup.positions.length > 1 ? ownGroup.key : ''"
           :empty-values="[null, undefined]"
           :disabled="disabled || !line.item"
@@ -88,7 +100,6 @@
             :label="groupLabel(group)"
           />
         </el-select>
-        <div class="secondary-line">确认入库后生成批号</div>
       </template>
       <div
         v-if="line.batch?.availableQuantity !== undefined"
@@ -133,6 +144,18 @@
       >
     </td>
   </tr>
+  <tr
+    v-if="expanded && direction === 'inbound'"
+    class="details-row"
+  >
+    <td colspan="7">
+      <BatchDetailsFields
+        :inbound="line"
+        :fields="line.batchFields"
+        :read-only="line.mode === 'existing'"
+      />
+    </td>
+  </tr>
 </template>
 
 <script setup lang="ts">
@@ -143,12 +166,15 @@ import {
   type InventoryDirection,
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
+import BatchDetailsFields from './BatchDetailsFields.vue';
 import type { InventoryItemOptionDto } from '../../api/generated/api.schemas';
 import { listInventoryBatchOptions, listInventoryItemOptions } from '../../api/generated/inventory';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
 import {
+  batchFieldsFrom,
   inventoryTextLimit,
   lineQuantityError,
   newBatchKey,
@@ -167,6 +193,7 @@ const props = defineProps<{
 }>();
 const line = defineModel<InventoryDraftLine>({ required: true });
 defineEmits<{ remove: [] }>();
+const expanded = ref(false);
 const itemLabel = computed(() => (props.kind === 'material' ? '物料版本' : '成品'));
 const items = usePagedSearchOptions({
   active: () => !props.disabled && line.value.mode === 'new',
@@ -182,7 +209,7 @@ const batches = usePagedSearchOptions({
   active: () => !props.disabled && line.value.mode === 'existing',
   async fetchPage(query, signal) {
     const { data } = await listInventoryBatchOptions(
-      { ...query, kind: props.kind },
+      { ...query, kind: props.kind, forOtherInbound: props.direction === 'inbound' || undefined },
       { signal, skipErrorHandling: true },
     );
     return data;
@@ -221,25 +248,37 @@ function update(patch: Partial<InventoryDraftLine>): void {
 
 function changeMode(mode: unknown): void {
   if ((mode === 'new' || mode === 'existing') && mode !== line.value.mode) {
-    update({ mode, item: null, batch: null, newBatchKey: newBatchKey() });
+    update({
+      mode,
+      item: null,
+      batch: null,
+      newBatchKey: newBatchKey(),
+      batchFields: batchFieldsFrom(),
+    });
   }
 }
 
 function selectItem(id: string | null): void {
   const item = items.items.value.find((candidate) => candidate.id === id) ?? null;
   if (id && !item) return;
-  if (item?.id !== line.value.item?.id) update({ item, newBatchKey: newBatchKey() });
+  if (item?.id !== line.value.item?.id)
+    update({
+      item,
+      newBatchKey: newBatchKey(),
+      batchFields: batchFieldsFrom(line.value.batchFields),
+    });
 }
 
 function selectBatch(id: string | null): void {
   const batch = batches.items.value.find((candidate) => candidate.id === id);
   if (!batch) {
-    if (!id) update({ item: null, batch: null });
+    if (!id) update({ item: null, batch: null, batchFields: batchFieldsFrom() });
     return;
   }
   const itemId = props.kind === 'material' ? batch.materialVariantId : batch.productId;
   if (itemId)
     update({
+      batchFields: batchFieldsFrom(batch),
       item: { id: itemId, code: batch.code, name: batch.name, unit: batch.unit },
       batch: { id: batch.id, code: batch.batchCode, availableQuantity: batch.availableQuantity },
     });
@@ -248,12 +287,10 @@ function selectBatch(id: string | null): void {
 function selectGroup(value: unknown): void {
   if (value === '') {
     if (ownGroup.value && ownGroup.value.positions.length > 1)
-      update({ newBatchKey: newBatchKey() });
-  } else if (
-    typeof value === 'string' &&
-    matchingGroups.value.some((group) => group.key === value)
-  ) {
-    update({ newBatchKey: value });
+      update({ newBatchKey: newBatchKey(), batchFields: batchFieldsFrom(line.value.batchFields) });
+  } else {
+    const group = matchingGroups.value.find((candidate) => candidate.key === value);
+    if (group) update({ newBatchKey: group.key, batchFields: group.batchFields });
   }
 }
 </script>
@@ -261,7 +298,7 @@ function selectGroup(value: unknown): void {
 <style scoped>
 th,
 td {
-  padding: 10px;
+  padding: 7px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   vertical-align: middle;
   text-align: left;
@@ -271,7 +308,7 @@ th {
   font-weight: 400;
 }
 .batch-mode {
-  margin-bottom: 8px;
+  margin: 0 0 3px;
 }
 .secondary-line {
   margin-top: 4px;
@@ -293,5 +330,11 @@ th {
 }
 .el-input-number {
   max-width: 100%;
+}
+.details-row {
+  background: var(--el-fill-color-lighter);
+}
+th {
+  white-space: nowrap;
 }
 </style>

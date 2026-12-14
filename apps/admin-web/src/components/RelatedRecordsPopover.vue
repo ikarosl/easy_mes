@@ -77,6 +77,13 @@
         >加载更多</el-button
       >
     </nav>
+    <RouterLink
+      v-if="allTo"
+      :to="allTo"
+      class="all-records"
+      @click="popover?.hide()"
+      >查看全部关联单据</RouterLink
+    >
   </el-popover>
 </template>
 
@@ -95,6 +102,7 @@ const props = defineProps<{
     signal: AbortSignal,
   ) => Promise<{ items: T[]; total: number }>;
   to: (item: T) => RouteLocationRaw;
+  allTo?: RouteLocationRaw;
 }>();
 defineSlots<{
   value?(props: { item: T }): unknown;
@@ -142,6 +150,14 @@ onDeactivated(() => popover.value?.hide());
 }
 .record-trigger:hover {
   text-decoration: underline;
+}
+.all-records {
+  display: block;
+  padding: 8px 10px;
+  border-top: 1px solid var(--el-border-color-light);
+  color: var(--el-color-primary);
+  font-size: var(--el-font-size-small);
+  text-align: center;
 }
 .record-list {
   height: min(180px, 50vh);

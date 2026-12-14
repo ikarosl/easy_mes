@@ -8,11 +8,7 @@ import type {
   BatchPricingUpdateResultDto,
   GetPurchaseLineInventoryReconciliationParams,
   InventoryBatchPricingDto,
-  ListInventoryBatchPurchaseLineOptionsParams,
-  ListPurchaseLineInventoryBatchOptionsParams,
   PurchaseLineInventoryReconciliationDto,
-  PurchaseStockPricePageDto,
-  ReconciliationBatchPageDto,
   UpdateInventoryBatchPricingDto,
 } from './api.schemas';
 
@@ -21,7 +17,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 查看物料批次的两个候选单价
+ * @summary 查看物料批次单价
  */
 export const getInventoryBatchPricing = (
   batchId: string,
@@ -33,7 +29,7 @@ export const getInventoryBatchPricing = (
   );
 };
 /**
- * @summary 维护物料批次的单价和取价来源
+ * @summary 维护物料批次的手动单价和默认采用方式
  */
 export const updateInventoryBatchPricing = (
   batchId: string,
@@ -47,18 +43,6 @@ export const updateInventoryBatchPricing = (
       headers: { 'Content-Type': 'application/json' },
       data: updateInventoryBatchPricingDto,
     },
-    options,
-  );
-};
-/**
- * @summary 按物料版本查找取价采购行
- */
-export const listInventoryBatchPurchaseLineOptions = (
-  params: ListInventoryBatchPurchaseLineOptionsParams,
-  options?: SecondParameter<typeof apiRequest<PurchaseStockPricePageDto>>,
-) => {
-  return apiRequest<PurchaseStockPricePageDto>(
-    { url: `/api/inventory/batch-pricing/purchase-lines`, method: 'GET', params },
     options,
   );
 };
@@ -79,23 +63,6 @@ export const getPurchaseLineInventoryReconciliation = (
     options,
   );
 };
-/**
- * @summary 查找采购行可补关联的历史批次
- */
-export const listPurchaseLineInventoryBatchOptions = (
-  purchaseOrderLineId: string,
-  params?: ListPurchaseLineInventoryBatchOptionsParams,
-  options?: SecondParameter<typeof apiRequest<ReconciliationBatchPageDto>>,
-) => {
-  return apiRequest<ReconciliationBatchPageDto>(
-    {
-      url: `/api/procurement/purchase-order-lines/${encodeURIComponent(String(purchaseOrderLineId))}/inventory-batch-options`,
-      method: 'GET',
-      params,
-    },
-    options,
-  );
-};
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -107,12 +74,6 @@ export type GetInventoryBatchPricingResult = NonNullable<
 export type UpdateInventoryBatchPricingResult = NonNullable<
   Awaited<ReturnType<typeof updateInventoryBatchPricing>>
 >;
-export type ListInventoryBatchPurchaseLineOptionsResult = NonNullable<
-  Awaited<ReturnType<typeof listInventoryBatchPurchaseLineOptions>>
->;
 export type GetPurchaseLineInventoryReconciliationResult = NonNullable<
   Awaited<ReturnType<typeof getPurchaseLineInventoryReconciliation>>
->;
-export type ListPurchaseLineInventoryBatchOptionsResult = NonNullable<
-  Awaited<ReturnType<typeof listPurchaseLineInventoryBatchOptions>>
 >;

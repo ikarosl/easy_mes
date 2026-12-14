@@ -1,4 +1,5 @@
 import {
+  inventoryBatchParameterLimit,
   inventoryBatchStatuses,
   inventoryDirections,
   inventoryItemKinds,
@@ -10,6 +11,7 @@ import {
   type InventorySourceType,
   type InventoryTargetMode,
 } from '@mes/contracts/inventory';
+import { normalizeDateOnly, toBeijingISOString } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -126,7 +128,13 @@ export class InventoryBatchCodeQueryDto {
 export class InventoryBatchOptionQueryDto extends IntersectionType(
   InventoryBatchQueryDto,
   InventoryBatchCodeQueryDto,
-) {}
+) {
+  @ApiPropertyOptional({ type: Boolean, description: '只选择其他入库批次' })
+  @optional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  forOtherInbound?: boolean;
+}
 export class InventoryLedgerQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() batchId!: string;
   @ApiPropertyOptional(idField) @optional() @validId() transactionId?: string;
@@ -163,7 +171,7 @@ export class InventoryOrderQueryDto extends IntersectionType(
 export class PurchaseInboundRecordsQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
-export class UnlinkedInboundQueryDto extends SearchDto {
+export class PurchaseBatchQueryDto extends SearchDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
 export class InventorySourceSearchDto extends SearchDto {}
@@ -180,14 +188,52 @@ export class InventoryDirectionDto {
 export class InventoryOrderIdDto {
   @ApiProperty(idField) @validId() id!: string;
 }
-export class InboundLineParamDto extends InventoryOrderIdDto {
-  @ApiProperty(idField) @validId() lineId!: string;
-}
 export class InventoryOrderParamDto extends IntersectionType(
   InventoryDirectionDto,
   InventoryOrderIdDto,
 ) {}
-export class InventoryDraftLineDto {
+function validStockDate(value: unknown, withTime: boolean) {
+  if (typeof value !== 'string' || /\.\d{4}/.test(value)) return false;
+  try {
+    const date = withTime ? toBeijingISOString(value) : normalizeDateOnly(value);
+    return /^\d{4}-/.test(date) && date >= '1000-01-01';
+  } catch {
+    return false;
+  }
+}
+
+class BatchDetailsInputDto {
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 2000 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  storageLocation?: string | null;
+
+  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
+  @IsOptional()
+  @ValidateBy({
+    name: 'expiresOn',
+    validator: { validate: (value) => validStockDate(value, false) },
+  })
+  expiresOn?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: inventoryBatchParameterLimit })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(inventoryBatchParameterLimit)
+  batchParameter?: string | null;
+}
+
+export class InventoryDraftLineDto extends BatchDetailsInputDto {
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  @IsOptional()
+  @ValidateBy({
+    name: 'receivedAt',
+    validator: { validate: (value) => validStockDate(value, true) },
+  })
+  receivedAt?: string | null;
   @ApiPropertyOptional(idField) @optional() @validId() id?: string;
   @ApiPropertyOptional({ ...idField, nullable: true }) @IsOptional() @validId() materialVariantId?:
     | string
@@ -228,7 +274,12 @@ class InventoryDraftDto {
   @IsNotEmpty()
   @MaxLength(2000)
   reason!: string;
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 2000 })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 2000,
+    description: '单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。',
+  })
   @IsOptional()
   @Transform(trim)
   @IsString()
@@ -257,8 +308,21 @@ export class UpdateInventoryOrderDto extends IntersectionType(
   InventoryVersionDto,
   InventoryDraftDto,
 ) {}
-class PurchaseInboundLineDto extends PickType(InventoryDraftLineDto, ['id', 'quantity', 'remark']) {
-  @ApiProperty(idField) @validId() procurementReceiptLineId!: string;
+class PurchaseInboundLineDto extends PickType(InventoryDraftLineDto, [
+  'id',
+  'quantity',
+  'remark',
+  'batchId',
+  'receivedAt',
+  'storageLocation',
+  'expiresOn',
+  'batchParameter',
+]) {
+  @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
+  @ApiPropertyOptional({ ...idField, nullable: true })
+  @IsOptional()
+  @validId()
+  procurementReceiptLineId?: string | null;
 }
 export class PurchaseInboundDraftDto extends PickType(InventoryDraftDto, ['remark']) {
   @ApiProperty({ type: [PurchaseInboundLineDto], minItems: 1, maxItems: inventoryMaxLines })
@@ -285,12 +349,16 @@ export class CancelInventoryOrderDto extends InventoryVersionDto {
 export class InventoryOrderLineParamDto extends InventoryOrderParamDto {
   @ApiProperty(idField) @validId() lineId!: string;
 }
-export class PurchaseSourceUpdateDto extends CancelInventoryOrderDto {
-  @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
+export class BatchDetailsUpdateDto extends IntersectionType(
+  InventoryVersionDto,
+  BatchDetailsInputDto,
+) {}
+
+export class BatchSupplierUpdateDto extends InventoryVersionDto {
   @ApiProperty({ ...idField, nullable: true })
   @ValidateIf((_object: unknown, value: unknown) => value !== null)
   @validId()
-  receiptLineId!: string | null;
+  supplierId!: string | null;
 }
 
 export class CorrectInventoryLineDto extends CancelInventoryOrderDto {

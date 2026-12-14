@@ -1,15 +1,18 @@
 import { shallowRef, watch } from 'vue';
 
 export const changedPurchaseOrders = shallowRef<readonly string[]>([]);
-export function notifyPurchaseSourceChange(ids: readonly (string | undefined)[]): void {
-  changedPurchaseOrders.value = [...new Set(ids.filter((id): id is string => Boolean(id)))];
-}
-
 const changedReceipts = shallowRef(new Set<string>());
 
 export function notifyPurchaseInboundChange(
-  lines: readonly { source: { receiptId: string } | null }[],
+  lines: readonly {
+    source: { receiptId: string } | null;
+    purchaseSource?: { purchaseOrderId: string } | null;
+  }[],
 ): void {
+  const orders = new Set(
+    lines.flatMap(({ purchaseSource }) => (purchaseSource ? [purchaseSource.purchaseOrderId] : [])),
+  );
+  if (orders.size) changedPurchaseOrders.value = [...orders];
   changedReceipts.value = new Set(
     lines.flatMap(({ source }) => (source ? [source.receiptId] : [])),
   );

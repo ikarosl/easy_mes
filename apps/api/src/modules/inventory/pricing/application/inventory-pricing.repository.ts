@@ -23,7 +23,6 @@ export interface BatchPricingSettings {
   batchId: string;
   version: number;
   materialVariantId: string;
-  physicalPurchaseOrderLineId: string | null;
   purchaseOrderLineId: string | null;
   manualUnitPrice: string | null;
   priceSource: BatchPriceSource | null;
@@ -40,7 +39,6 @@ export interface ReconciliationBatch {
   version: number;
   batchStatus: InventoryBatchStatus;
   unit: string;
-  physicalPurchaseOrderLineId: string | null;
   purchaseOrderLineId: string | null;
   batchInboundQuantity: string;
   purchaseInboundQuantity: string;
@@ -59,7 +57,6 @@ export interface PurchaseLineInventoryReconciliation {
 
 export interface BatchPricingUpdate {
   version: number;
-  purchaseOrderLineId?: string | null;
   manualUnitPrice?: string | null;
   priceSource?: BatchPriceSource | null;
 }
@@ -79,17 +76,10 @@ export type BatchPricePageQuery = Pick<StockSearch, 'page' | 'pageSize' | 'keywo
 
 export abstract class InventoryPricingRepository {
   abstract getBatchPricing(batchId: string): Promise<InventoryBatchPricing>;
-  abstract listPurchaseLineOptions(
-    query: BatchPricePageQuery & { materialVariantId: string },
-  ): Promise<InventoryPage<PurchaseStockPrice>>;
   abstract getPurchaseLineReconciliation(
     id: string,
     query: BatchPricePageQuery,
   ): Promise<PurchaseLineInventoryReconciliation>;
-  abstract listCandidateBatches(
-    id: string,
-    query: BatchPricePageQuery,
-  ): Promise<InventoryPage<ReconciliationBatch>>;
   abstract updateBatchPricing(
     batchId: string,
     update: BatchPricingUpdate,

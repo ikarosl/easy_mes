@@ -21,7 +21,7 @@
         >{{ order.reason }}</el-descriptions-item
       >
       <el-descriptions-item
-        v-if="order.remark"
+        v-if="order.remark && !(order.direction === 'inbound' && order.sourceType === 'other')"
         label="单据备注"
         :span="2"
         >{{ order.remark }}</el-descriptions-item
@@ -59,7 +59,7 @@
       />
       <el-table-column
         v-if="order.direction === 'inbound'"
-        label="入库行 ID"
+        label="ID"
         prop="id"
         width="90"
         show-overflow-tooltip
@@ -75,56 +75,55 @@
         </template>
       </el-table-column>
       <el-table-column
-        v-if="hasPurchaseSource && filters?.purchaseOrderLineId"
-        label="采购行 ID"
-        prop="purchaseOrderLineId"
-        width="90"
+        v-if="showPurchaseColumns"
+        label="到货单"
+        min-width="160"
         show-overflow-tooltip
-      />
-      <el-table-column
-        v-if="hasPurchaseSource"
-        label="到货行 ID"
-        prop="procurementReceiptLineId"
-        width="90"
-        show-overflow-tooltip
-      />
-      <el-table-column
-        v-if="hasPurchaseSource"
-        label="采购与到货"
-        min-width="150"
       >
         <template #default="{ row }">
-          <template v-if="row.purchaseSource">
-            <div>
-              <RouterLink
-                v-if="canBrowsePurchases"
-                :to="purchaseLocation(row)"
-                class="source-link"
-                >{{ row.purchaseSource.purchaseNo }}</RouterLink
-              >
-              <span v-else>{{ row.purchaseSource.purchaseNo }}</span>
-            </div>
-            <div v-if="row.source">
-              <RouterLink
-                v-if="canBrowseReceipts"
-                :to="receiptLocation(row)"
-                class="source-link"
-                >{{ row.source.receiptNo }}</RouterLink
-              >
-              <span v-else>{{ row.source.receiptNo }}</span>
-              <span
-                v-if="row.source.isVoided"
-                class="secondary-cell"
-              >
-                · 已作废</span
-              >
-            </div>
+          <template v-if="row.source">
+            <RouterLink
+              v-if="canBrowseReceipts"
+              :to="receiptLocation(row)"
+              class="source-link"
+              >{{ row.source.receiptNo }} · {{ row.source.receiptLineId }}</RouterLink
+            >
+            <span v-else>{{ row.source.receiptNo }} · {{ row.source.receiptLineId }}</span>
+            <span
+              v-if="row.source.isVoided"
+              class="secondary-cell"
+            >
+              · 已作废</span
+            >
           </template>
-          <span v-else>—</span>
+          <span v-else>{{ row.procurementReceiptLineId ?? '—' }}</span>
         </template>
       </el-table-column>
       <el-table-column
-        v-if="hasPurchaseSource"
+        v-if="showPurchaseColumns"
+        label="采购单"
+        min-width="160"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">
+          <template v-if="row.purchaseSource">
+            <RouterLink
+              v-if="canBrowsePurchases"
+              :to="purchaseLocation(row)"
+              class="source-link"
+              >{{ row.purchaseSource.purchaseNo }} ·
+              {{ row.purchaseSource.purchaseOrderLineId }}</RouterLink
+            >
+            <span v-else
+              >{{ row.purchaseSource.purchaseNo }} ·
+              {{ row.purchaseSource.purchaseOrderLineId }}</span
+            >
+          </template>
+          <span v-else>{{ row.purchaseOrderLineId ?? '—' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column
+        v-if="showPurchaseColumns"
         label="供应商"
         min-width="108"
         show-overflow-tooltip
@@ -199,6 +198,15 @@
         </template>
       </el-table-column>
       <el-table-column
+        v-if="showInboundDetails"
+        label="实际入库时间"
+        min-width="162"
+      >
+        <template #default="{ row }">{{
+          row.receivedAt ? formatInventoryTime(row.receivedAt) : '—'
+        }}</template>
+      </el-table-column>
+      <el-table-column
         v-if="!completed || (!embedded && order.direction === 'outbound')"
         :label="completed ? '首次' + quantityLabel : '本次数量'"
         min-width="123"
@@ -244,6 +252,25 @@
           <span v-else>—</span>
         </template>
       </el-table-column>
+      <template v-if="showInboundDetails && !embedded">
+        <el-table-column
+          prop="storageLocation"
+          label="库位"
+          min-width="105"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="expiresOn"
+          label="有效期至"
+          width="112"
+        />
+        <el-table-column
+          prop="batchParameter"
+          label="参数"
+          min-width="110"
+          show-overflow-tooltip
+        />
+      </template>
       <el-table-column
         v-if="!embedded || order.lines.some((line) => line.remark)"
         label="备注"
@@ -255,7 +282,7 @@
         v-if="browse && completed"
         label="操作"
         fixed="right"
-        :width="actionColumnWidth"
+        :width="canStartCorrection ? 126 : 72"
       >
         <template #default="{ row }">
           <div
@@ -269,36 +296,8 @@
               @click="historyLine = row"
               >历史</el-button
             >
-            <el-dropdown
-              v-if="canMaintainSource && canStartCorrection"
-              trigger="click"
-            >
-              <el-button
-                link
-                type="primary"
-                :aria-label="`入库行 ID ${row.id} 更正`"
-                >更正</el-button
-              >
-              <template #dropdown
-                ><el-dropdown-menu>
-                  <el-dropdown-item @click="emit('correct', row.id, $event)"
-                    >更正数量</el-dropdown-item
-                  >
-                  <el-dropdown-item @click="sourceLine = row">{{
-                    row.purchaseSource ? '更正采购来源' : '补关联采购行'
-                  }}</el-dropdown-item>
-                </el-dropdown-menu></template
-              >
-            </el-dropdown>
             <el-button
-              v-else-if="canMaintainSource"
-              link
-              type="primary"
-              @click="sourceLine = row"
-              >{{ row.purchaseSource ? '更正采购来源' : '补关联采购行' }}</el-button
-            >
-            <el-button
-              v-else-if="canStartCorrection"
+              v-if="canStartCorrection"
               link
               type="primary"
               :aria-label="`明细行 ID ${row.id} 发起更正`"
@@ -309,15 +308,6 @@
         </template>
       </el-table-column>
     </el-table>
-    <InboundPurchaseSourceDialog
-      v-if="sourceLine"
-      :inbound="{ order, line: sourceLine }"
-      @saved="
-        sourceLine = undefined;
-        emit('source-changed');
-      "
-      @close="sourceLine = undefined"
-    />
     <InventoryLineHistory
       v-if="browse && completed"
       v-model="historyLine"
@@ -331,7 +321,6 @@ import {
   inventoryDirections,
   inventoryItemKindLabels,
   inventoryPermissions,
-  purchaseSourceMaintenancePermissions,
   productionIssuePermissions,
   type InventoryDirection,
 } from '@mes/contracts/inventory';
@@ -342,7 +331,6 @@ import type { TableInstance } from 'element-plus';
 import { RouterLink } from 'vue-router';
 import type { InventoryLineDto, InventoryOrderDetailDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
-import InboundPurchaseSourceDialog from './InboundPurchaseSourceDialog.vue';
 import InventoryLineHistory from './InventoryLineHistory.vue';
 import {
   canCorrectInventoryMovement,
@@ -368,19 +356,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   'open-batch': [id: string, transactionId?: string];
-  'source-changed': [];
   correct: [lineId: string, event: MouseEvent];
   'open-order': [direction: InventoryDirection, order: OrderLocation];
 }>();
 const auth = useAuthStore();
-const sourceLine = shallowRef<InventoryLineDto>();
-const canMaintainSource = computed(
-  () =>
-    props.order.direction === 'inbound' &&
-    props.order.kind === 'material' &&
-    ['other', 'purchase'].includes(props.order.sourceType) &&
-    purchaseSourceMaintenancePermissions.some(auth.hasPermission),
-);
 const historyLine = shallowRef<InventoryLineDto>();
 watch(
   [() => props.order.id, () => props.lineId, () => props.showCorrections],
@@ -409,9 +388,11 @@ const canBrowseWorkOrders = computed(
 const canBrowseIssue = computed(
   () => props.browse && auth.hasPermission(productionIssuePermissions.view),
 );
-const hasPurchaseSource = computed(
-  () =>
-    props.order.sourceType === 'purchase' || props.order.lines.some((line) => line.purchaseSource),
+const showPurchaseColumns = computed(
+  () => props.order.direction === 'inbound' && props.order.sourceType === 'purchase',
+);
+const showInboundDetails = computed(
+  () => props.order.direction === 'inbound' && props.order.sourceType !== 'production_return',
 );
 const hasProductionSource = computed(() => props.order.lines.some((line) => line.productionSource));
 const hasOriginalIssue = computed(() => props.order.lines.some(originalIssue));
@@ -425,10 +406,6 @@ const canStartCorrection = computed(() =>
     canCorrectInventoryMovement(direction, props.order.sourceType, auth.hasPermission),
   ),
 );
-const actionColumnWidth = computed(() => {
-  if (canStartCorrection.value) return 126;
-  return canMaintainSource.value ? 180 : 72;
-});
 const groupSizes = computed(() => {
   const sizes = new Map<string, number>();
   for (const { targetMode, newBatchKey } of props.order.lines) {

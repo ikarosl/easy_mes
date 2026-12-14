@@ -7,7 +7,12 @@ import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import { allocateBusinessNumber } from '../../../common/numbering/mysql-business-number.js';
 import { assertUnreservedStock } from '../allocation/public.js';
-import { prepareStockLines, type StockPreparedLine } from './stock-write-draft.js';
+import {
+  assertUniqueReceiptLines,
+  prepareStockLines,
+  validatePurchaseInboundForPosting,
+  type StockPreparedLine,
+} from './stock-write-draft.js';
 import {
   invalidStockDraft,
   lastStockInsertId,
@@ -45,6 +50,7 @@ export async function confirmStockLines(
 ): Promise<StockPosting[]> {
   const active = before.lines.filter((line) => line.isRemoved === 0);
   const { kind, sourceType } = before.order;
+  if (sourceType === 'purchase') assertUniqueReceiptLines(active);
   const lines = await prepareStockLines(db, direction, kind, active, [], sourceType);
   const purchaseBatchKeys = new Set<string>();
   for (const [index, line] of lines.entries()) {
@@ -58,21 +64,19 @@ export async function confirmStockLines(
       invalidStockDraft('明细与库存对象或批次的资料不一致，请重新保存');
     }
     if (sourceType === 'purchase') {
-      if (
-        direction !== 'inbound' ||
-        kind !== 'material' ||
-        line.targetMode !== 'new' ||
-        !line.newBatchKey ||
-        purchaseBatchKeys.has(line.newBatchKey) ||
-        !stored.purchaseOrderLineId ||
-        !stored.procurementReceiptLineId
-      ) {
-        invalidStockDraft('采购入库每行须有采购和到货来源，并单独建立批次');
+      if (direction !== 'inbound' || kind !== 'material' || !stored.purchaseOrderLineId) {
+        invalidStockDraft('采购入库明细须关联采购行');
       }
-      purchaseBatchKeys.add(line.newBatchKey);
+      if (line.targetMode === 'new') {
+        if (!line.newBatchKey || purchaseBatchKeys.has(line.newBatchKey))
+          invalidStockDraft('采购入库的新批次须逐行建立');
+        purchaseBatchKeys.add(line.newBatchKey);
+      }
       line.purchaseOrderLineId = stored.purchaseOrderLineId;
     }
   }
+
+  if (sourceType === 'purchase') await validatePurchaseInboundForPosting(db, lines);
 
   const sharedBatches = new Map<string, string>();
   const postings: StockPosting[] = [];
@@ -142,16 +146,19 @@ async function createStockBatch(
     await db.execute(
       `INSERT INTO item_batch
          (batch_code, material_variant_id, product_id, item_code_snapshot, unit_snapshot,
-          price_purchase_order_line_id, price_source, batch_status, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'available', CAST(? AS UNSIGNED), CURRENT_TIMESTAMP(3))`,
+          supplier_id, price_source, storage_location, expires_on, batch_parameter, batch_status, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', CAST(? AS UNSIGNED), CURRENT_TIMESTAMP(3))`,
       [
         batchCode,
         line.materialVariantId,
         line.productId,
         line.code,
         line.unit,
-        line.purchaseOrderLineId,
+        line.supplierId,
         line.purchaseOrderLineId === null ? null : 'purchase',
+        line.storageLocation,
+        line.expiresOn,
+        line.batchParameter,
         actorId,
       ],
     );
@@ -159,7 +166,8 @@ async function createStockBatch(
     sharedBatches.set(group, batchId);
   }
   await db.execute(
-    `UPDATE inbound_detail SET batch_id = CAST(? AS UNSIGNED), new_batch_key = ?
+    `UPDATE inbound_detail SET batch_id = CAST(? AS UNSIGNED), new_batch_key = ?,
+       draft_storage_location = NULL, draft_expires_on = NULL, draft_batch_parameter = NULL
      WHERE id = CAST(? AS UNSIGNED)`,
     [batchId, group, detailId],
   );

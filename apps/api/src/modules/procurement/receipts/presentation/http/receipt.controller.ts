@@ -1,4 +1,7 @@
 import { receiptPermissions } from '@mes/contracts/procurement';
+import { readablePurchaseSourceOrders } from '@mes/contracts/inventory';
+import { permissionMatches } from '@mes/utils';
+import type { IdentityPrincipal } from '../../../../identity/public.js';
 import {
   Body,
   Controller,
@@ -27,6 +30,7 @@ import {
 } from '@nestjs/swagger';
 import type { ApiRequest } from '../../../../../common/http/request-context.middleware.js';
 import {
+  CurrentActor,
   CurrentActorId,
   RequirePermission,
 } from '../../../../../common/security/auth.decorators.js';
@@ -79,8 +83,14 @@ export class ReceiptController {
   @ApiOperation({ operationId: 'getPurchaseReceipt', summary: '查询到货单及全部明细' })
   @ApiOkResponse({ type: ReceiptDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
-  get(@Param() { id }: ReceiptIdParamDto): Promise<ReceiptDetailDto> {
-    return this.receipts.get(id);
+  get(
+    @Param() { id }: ReceiptIdParamDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<ReceiptDetailDto> {
+    return this.receipts.get(
+      id,
+      readablePurchaseSourceOrders((code) => permissionMatches(actor.permissions, code)),
+    );
   }
 
   @Get('receipt-lines/:id/location')

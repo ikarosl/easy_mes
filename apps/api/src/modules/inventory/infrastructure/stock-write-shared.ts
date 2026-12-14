@@ -1,3 +1,4 @@
+import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type {
   InventoryDirection,
   InventoryItemKind,
@@ -45,6 +46,10 @@ interface StockOrderRow extends RowDataPacket {
 }
 
 export interface StockLineRow extends RowDataPacket {
+  receivedAt: string | null;
+  storageLocation: string | null;
+  expiresOn: string | null;
+  batchParameter: string | null;
   id: string;
   lineNo: number;
   materialVariantId: string | null;
@@ -205,11 +210,14 @@ async function readStockLines(
   const targetColumns =
     direction === 'inbound'
       ? `target_mode AS targetMode, new_batch_key AS newBatchKey,
+         received_at AS receivedAt, draft_storage_location AS storageLocation,
+         draft_expires_on AS expiresOn, draft_batch_parameter AS batchParameter,
          CAST(purchase_order_line_id AS CHAR) AS purchaseOrderLineId,
          CAST(procurement_receipt_line_id AS CHAR) AS procurementReceiptLineId,
          CAST(original_issue_detail_id AS CHAR) AS originalIssueDetailId,
          NULL AS materialAllocationId, NULL AS productionTaskId, NULL AS productionWorkOrderId, NULL AS productionProductId`
       : `'existing' AS targetMode, NULL AS newBatchKey, NULL AS purchaseOrderLineId, NULL AS procurementReceiptLineId,
+         NULL AS receivedAt, NULL AS storageLocation, NULL AS expiresOn, NULL AS batchParameter,
          NULL AS originalIssueDetailId, CAST(material_allocation_id AS CHAR) AS materialAllocationId,
          CAST(production_task_id AS CHAR) AS productionTaskId, CAST(production_work_order_id AS CHAR) AS productionWorkOrderId,
          CAST(production_product_id AS CHAR) AS productionProductId`;
@@ -223,5 +231,8 @@ async function readStockLines(
      ORDER BY line_no ${lock ? 'FOR UPDATE' : ''}`,
     lineId ? [id, lineId] : [id],
   );
+  for (const line of lines) {
+    if (line.receivedAt) line.receivedAt = beijingWallDateTimeToISOString(line.receivedAt);
+  }
   return lines;
 }

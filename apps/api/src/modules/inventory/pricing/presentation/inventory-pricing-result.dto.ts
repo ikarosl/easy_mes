@@ -47,18 +47,10 @@ class PricingPageDto {
   @ApiProperty({ type: Number }) pageSize!: number;
 }
 
-export class PurchaseStockPricePageDto
-  extends PricingPageDto
-  implements InventoryPage<PurchaseStockPrice>
-{
-  @ApiProperty({ type: [PurchaseStockPriceDto] }) items!: PurchaseStockPriceDto[];
-}
-
 export class InventoryBatchPricingDto implements InventoryBatchPricing {
   @ApiProperty(text) batchId!: string;
   @ApiProperty({ type: Number }) version!: number;
   @ApiProperty(text) materialVariantId!: string;
-  @ApiProperty(nullableText) physicalPurchaseOrderLineId!: string | null;
   @ApiProperty(nullableText) purchaseOrderLineId!: string | null;
   @ApiProperty(nullableText) manualUnitPrice!: string | null;
   @ApiProperty(source) priceSource!: BatchPriceSource | null;
@@ -73,7 +65,6 @@ export class ReconciliationBatchDto implements ReconciliationBatch {
   @ApiProperty({ type: Number }) version!: number;
   @ApiProperty({ type: String, enum: inventoryBatchStatuses }) batchStatus!: InventoryBatchStatus;
   @ApiProperty(text) unit!: string;
-  @ApiProperty(nullableText) physicalPurchaseOrderLineId!: string | null;
   @ApiProperty(nullableText) purchaseOrderLineId!: string | null;
   @ApiProperty(text) batchInboundQuantity!: string;
   @ApiProperty(text) purchaseInboundQuantity!: string;

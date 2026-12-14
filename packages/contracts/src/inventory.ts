@@ -51,9 +51,15 @@ export const batchPricingPermissions = {
   update: 'warehouse:batch-pricing:update',
 } as const;
 
-export const purchaseSourceMaintenancePermissions = [
+export const batchSupplierMaintenancePermissions = [
   purchaseOrderPermissions.place,
   purchaseInboundPermissions.confirm,
+];
+
+export const purchaseInboundRecordPermissions = [
+  purchaseInboundPermissions.view,
+  purchaseInboundPermissions.confirm,
+  purchaseOrderPermissions.place,
 ];
 
 export const batchPriceSources = ['manual', 'purchase'] as const;
@@ -67,15 +73,11 @@ export const otherInboundPermissions = {
   cancel: 'warehouse:other-inbounds:cancel',
 } as const;
 
-const purchaseSourceOrderTypes = ['purchase', 'other'] as const;
+const purchaseSourceOrderTypes = ['purchase'] as const;
 export type PurchaseSourceOrderType = (typeof purchaseSourceOrderTypes)[number];
 
 export function readablePurchaseSourceOrders(hasPermission: (code: string) => boolean) {
-  return purchaseSourceOrderTypes.filter((type) =>
-    hasPermission(
-      type === 'purchase' ? purchaseInboundPermissions.view : otherInboundPermissions.view,
-    ),
-  );
+  return hasPermission(purchaseInboundPermissions.view) ? [...purchaseSourceOrderTypes] : [];
 }
 
 export const otherOutboundPermissions = {
@@ -152,5 +154,7 @@ export const inventoryTransactionDetailTypes = [
 ] as const;
 export type InventoryTransactionDetailType = (typeof inventoryTransactionDetailTypes)[number];
 
+export const inventoryBatchParameterLimit = 50;
+export const inventoryExpiryWarningDays = 30;
 export const inventoryMaxLines = 50;
 export const inventoryMaxQuantity = 99_999_999;

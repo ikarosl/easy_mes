@@ -419,8 +419,7 @@ import { Plus, Refresh } from '@element-plus/icons-vue';
 import { changedPurchaseOrders } from '../inventory/purchase-inbound-changes';
 import {
   batchPricingPermissions,
-  purchaseInboundPermissions,
-  purchaseSourceMaintenancePermissions,
+  purchaseInboundRecordPermissions,
 } from '@mes/contracts/inventory';
 import {
   purchaseOrderPermissions,
@@ -546,10 +545,7 @@ function openInbound(line: PurchaseLineDto): void {
   if (
     !scope.isCurrent() ||
     !active.value ||
-    !(
-      auth.hasPermission(purchaseInboundPermissions.view) ||
-      purchaseSourceMaintenancePermissions.some(auth.hasPermission)
-    )
+    !purchaseInboundRecordPermissions.some(auth.hasPermission)
   )
     return;
   actionReads.invalidate();
@@ -846,7 +842,7 @@ function invoke(order: PurchaseDetailDto, { type, lineId }: OpenIntent): string 
     }
   } else if (actions.value?.open(type, order, line)) return;
   return type === 'cancel' && !order.canCancel
-    ? '当前采购单无法取消。请核对单据状态、到货记录和关联入库行。'
+    ? '当前采购单无法取消。请核对单据状态、到货记录和已确认入库记录。'
     : '采购单状态已变化，请核对后选择可办理的操作。';
 }
 

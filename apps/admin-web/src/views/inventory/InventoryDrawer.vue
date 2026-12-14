@@ -44,6 +44,33 @@
             >{{ batch.code }} · {{ batch.name }}</el-descriptions-item
           >
           <el-descriptions-item label="基本单位">{{ batch.unit }}</el-descriptions-item>
+          <el-descriptions-item
+            v-if="batch.materialVariantId"
+            label="供应商"
+            :span="2"
+          >
+            <BatchSupplierField
+              :key="batch.id"
+              ref="batchSupplier"
+              :batch="batch"
+              :enabled="visible"
+              :reload="load"
+              @saved="batchSaved"
+            />
+          </el-descriptions-item>
+          <el-descriptions-item
+            label="批次资料"
+            :span="2"
+          >
+            <BatchDetailsEditor
+              :key="batch.id"
+              ref="batchDetails"
+              :batch="batch"
+              :enabled="visible"
+              :reload="load"
+              @saved="batchSaved"
+            />
+          </el-descriptions-item>
           <el-descriptions-item label="可用库存"
             >{{ formatInventoryQuantity(batch.availableQuantity) }}
             {{ batch.unit }}</el-descriptions-item
@@ -79,6 +106,7 @@
           :unit="batch.unit"
           :enabled="visible"
           show-reconciliation
+          @saved="load"
         />
         <InventoryTransactions
           :key="[batch.id, contentLocation.transactionId].join('/')"
@@ -245,6 +273,8 @@ import { listInventoryBalances, listInventoryBatches } from '../../api/generated
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../stores/auth';
 import BatchPricingPanel from './BatchPricingPanel.vue';
+import BatchDetailsEditor from './BatchDetailsEditor.vue';
+import BatchSupplierField from './BatchSupplierField.vue';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
 import InventoryMaterialDemandPanel from './InventoryMaterialDemandPanel.vue';
 import InventoryTransactions from './InventoryTransactions.vue';
@@ -271,11 +301,14 @@ const emit = defineEmits<{
   'open-allocations': [scope: MaterialAllocationScope];
   'change-material-view': [view: MaterialStockView];
   'clear-trace': [];
+  'batch-saved': [];
   close: [];
 }>();
 const auth = useAuthStore();
 const canViewPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
 const batchPricing = useTemplateRef('batchPricing');
+const batchDetails = useTemplateRef('batchDetails');
+const batchSupplier = useTemplateRef('batchSupplier');
 const generation = auth.sessionGeneration;
 const active = ref(true);
 const visible = computed(() => active.value && Boolean(props.location));
@@ -332,7 +365,7 @@ function hasCurrentTarget(): boolean {
         loadedMaterialRevision === props.revision;
 }
 
-async function load(): Promise<void> {
+async function load(): Promise<InventoryBatchDto | undefined> {
   const location = props.location;
   if (!location || !visible.value || !reads.isActive()) return;
   const { batchId, materialVariantId } = location;
@@ -353,6 +386,7 @@ async function load(): Promise<void> {
       batch.value = data.items[0];
       loadedBatchRevision = revision;
       if (!batch.value) error.value = '找不到该库存批次。';
+      return batch.value;
     } else if (materialVariantId) {
       const { data } = await listInventoryBalances(
         { materialVariantId, page: 1, pageSize: 1 },
@@ -383,13 +417,24 @@ function openTaskAllocations(taskId: string, taskNo: string): void {
   });
 }
 
+function batchSaved(): void {
+  batchPricing.value?.refreshIfIdle();
+  emit('batch-saved');
+}
+
+async function discardEdits(): Promise<boolean> {
+  if ((await batchDetails.value?.discard()) === false) return false;
+  if ((await batchSupplier.value?.discard()) === false) return false;
+  return (await batchPricing.value?.discard()) !== false;
+}
+
 async function close(): Promise<void> {
-  if ((await batchPricing.value?.discard()) === false) return;
+  if (!(await discardEdits())) return;
   emit('close');
 }
 
 async function openOrder(direction: InventoryDirection, order: OrderLocation): Promise<void> {
-  if ((await batchPricing.value?.discard()) === false) return;
+  if (!(await discardEdits())) return;
   emit('open-order', direction, order);
 }
 </script>

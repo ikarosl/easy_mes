@@ -2,7 +2,8 @@
   <InventoryDrawer
     kind="material"
     :location="target"
-    :revision="revision"
+    :revision="revision + batchRevision"
+    @batch-saved="batchRevision += 1"
     @open-batch="openBatch"
     @open-order="openOrder"
     @change-material-view="changeMaterialView"
@@ -27,6 +28,7 @@ const selection = defineModel<MaterialStockSelection | undefined>('location', { 
 const route = useRoute();
 const router = useRouter();
 const batchId = shallowRef<string>();
+const batchRevision = shallowRef(0);
 const target = computed(() =>
   selection.value ? { ...selection.value, batchId: batchId.value } : undefined,
 );

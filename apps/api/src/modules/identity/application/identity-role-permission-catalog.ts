@@ -87,7 +87,7 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   {
     parentGroup: '仓储管理',
     group: '批次取价',
-    name: '维护批次单价和采购来源',
+    name: '维护批次单价和默认采用方式',
     code: batchPricingPermissions.update,
   },
   {

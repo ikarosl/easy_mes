@@ -309,7 +309,6 @@ import {
 } from 'vue';
 import type { TableInstance } from 'element-plus';
 import TableStickyScrollbar from '../../components/TableStickyScrollbar.vue';
-import { changedPurchaseOrders } from './purchase-inbound-changes';
 import InventoryExpandedOrder from './InventoryExpandedOrder.vue';
 import { listInventoryOrders } from '../../api/generated/inventory';
 import type { InventoryOrderDto } from '../../api/generated/api.schemas';
@@ -475,19 +474,6 @@ function refreshOrders(): void {
   refreshKey.value += 1;
   void load();
 }
-
-let refreshSourcesOnReturn = false;
-watch(changedPurchaseOrders, () => {
-  if (direction !== 'inbound') return;
-  if (active.value) refreshOrders();
-  else refreshSourcesOnReturn = true;
-});
-onActivated(() => {
-  if (refreshSourcesOnReturn) {
-    refreshSourcesOnReturn = false;
-    refreshOrders();
-  }
-});
 
 let resetExpansion = true;
 watch(result, (data) => {

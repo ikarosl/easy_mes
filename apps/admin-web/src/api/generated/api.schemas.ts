@@ -1173,6 +1173,10 @@ export interface ReceiptLineDto {
    */
   version: number;
   cumulativeInboundQuantity: string;
+  /** 有采购入库查看权限时返回关联采购入库单张数 */
+  inboundOrderCount?: number;
+  /** 只关联一张入库单时返回单号 */
+  singleInboundOrderNo?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -1467,6 +1471,11 @@ export interface InventoryMaterialDemandPageDto {
   items: InventoryMaterialDemandDto[];
 }
 
+export interface BatchPurchaseSourceDto {
+  purchaseOrderLineId: string;
+  purchaseNo: string;
+}
+
 export type InventoryBatchDtoKind =
   (typeof InventoryBatchDtoKind)[keyof typeof InventoryBatchDtoKind];
 
@@ -1476,6 +1485,26 @@ export const InventoryBatchDtoKind = {
 } as const;
 
 export interface InventoryBatchDto {
+  /** @nullable */
+  storageLocation: string | null;
+  /** @nullable */
+  expiresOn: string | null;
+  /** @nullable */
+  batchParameter: string | null;
+  /**
+   * 有库存时距离到期的天数，负数表示已过期
+   * @nullable
+   */
+  expiryDays: number | null;
+  /** 采购入库候选批次的已确认入库行所关联的采购行。 */
+  batchPurchaseSource?: BatchPurchaseSourceDto | null;
+  /** 按批次 ID 查询物料批次时返回，表示已有入库行关联采购行。 */
+  hasPurchaseSource?: boolean;
+  version: number;
+  /** @nullable */
+  supplierId: string | null;
+  /** @nullable */
+  supplierName: string | null;
   id: string;
   batchCode: string;
   kind: InventoryBatchDtoKind;
@@ -1594,7 +1623,10 @@ export interface InventoryOrderDto {
   matchedReceiptQuantity?: string;
   /** @nullable */
   reason: string | null;
-  /** @nullable */
+  /**
+   * 单据备注。其他入库单不使用，留空。
+   * @nullable
+   */
   remark: string | null;
   createdAt: string;
   createdBy: string;
@@ -1668,6 +1700,14 @@ export interface ProductionStockLineSourceDto {
 }
 
 export interface InventoryLineDto {
+  /** @nullable */
+  storageLocation: string | null;
+  /** @nullable */
+  expiresOn: string | null;
+  /** @nullable */
+  batchParameter: string | null;
+  /** @nullable */
+  receivedAt: string | null;
   id: string;
   lineNo: number;
   /** @nullable */
@@ -1681,6 +1721,10 @@ export interface InventoryLineDto {
   batchId: string | null;
   /** @nullable */
   batchCode: string | null;
+  /** @nullable */
+  batchSupplierName: string | null;
+  /** 采购入库草稿所选批次的已确认入库行所关联的采购行。 */
+  batchPurchaseSource?: BatchPurchaseSourceDto | null;
   /** @nullable */
   targetMode: string | null;
   /** @nullable */
@@ -1740,7 +1784,10 @@ export interface InventoryOrderDetailDto {
   matchedReceiptQuantity?: string;
   /** @nullable */
   reason: string | null;
-  /** @nullable */
+  /**
+   * 单据备注。其他入库单不使用，留空。
+   * @nullable
+   */
   remark: string | null;
   createdAt: string;
   createdBy: string;
@@ -1807,6 +1854,25 @@ export interface InventoryCommandResultDto {
   id: string;
 }
 
+export interface PurchaseSourceOptionDto {
+  purchaseOrderLineId: string;
+  purchaseOrderId: string;
+  purchaseNo: string;
+  supplierId: string;
+  supplierName: string;
+  materialVariantId: string;
+  variantCode: string;
+  unit: string;
+  cumulativeInboundQuantity: string;
+}
+
+export interface PurchaseSourceOptionPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: PurchaseSourceOptionDto[];
+}
+
 export interface PurchaseInboundSourcePageDto {
   page: number;
   pageSize: number;
@@ -1819,7 +1885,6 @@ export type PurchaseInboundRecordDtoSourceType =
 
 export const PurchaseInboundRecordDtoSourceType = {
   purchase: 'purchase',
-  other: 'other',
 } as const;
 
 export interface PurchaseInboundRecordDto {
@@ -1848,63 +1913,54 @@ export interface PurchaseInboundRecordPageDto {
   cumulativeInboundQuantity: string;
 }
 
-export interface UnlinkedInboundLineDto {
-  id: string;
-  orderId: string;
-  orderNo: string;
-  version: number;
-  batchCode: string;
-  quantity: number;
-  unit: string;
-}
-
-export interface UnlinkedInboundPageDto {
-  page: number;
-  pageSize: number;
-  total: number;
-  items: UnlinkedInboundLineDto[];
-}
-
-export interface PurchaseSourceOptionDto {
-  purchaseOrderLineId: string;
-  purchaseOrderId: string;
-  purchaseNo: string;
-  supplierId: string;
-  supplierName: string;
-  materialVariantId: string;
-  variantCode: string;
-  unit: string;
-  cumulativeInboundQuantity: string;
-}
-
-export interface PurchaseSourceOptionPageDto {
-  page: number;
-  pageSize: number;
-  total: number;
-  items: PurchaseSourceOptionDto[];
-}
-
-export interface PurchaseSourceUpdateDto {
+export interface BatchDetailsUpdateDto {
   /**
    * @minimum 1
    * @maximum 4294967295
    */
   version: number;
   /**
-   * @minLength 1
    * @maxLength 2000
+   * @nullable
    */
-  reason: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  purchaseOrderLineId: string;
+  storageLocation?: string | null;
+  /** @nullable */
+  expiresOn?: string | null;
+  /**
+   * @maxLength 50
+   * @nullable
+   */
+  batchParameter?: string | null;
+}
+
+export interface BatchSupplierUpdateDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */
-  receiptLineId: string | null;
+  supplierId: string | null;
 }
 
 export interface PurchaseInboundLineDto {
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  storageLocation?: string | null;
+  /** @nullable */
+  expiresOn?: string | null;
+  /**
+   * @maxLength 50
+   * @nullable
+   */
+  batchParameter?: string | null;
+  /** @nullable */
+  receivedAt?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id?: string;
   /**
@@ -1913,16 +1969,27 @@ export interface PurchaseInboundLineDto {
    */
   quantity: number;
   /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  batchId?: string | null;
+  /**
    * @maxLength 2000
    * @nullable
    */
   remark?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  procurementReceiptLineId: string;
+  purchaseOrderLineId: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  procurementReceiptLineId?: string | null;
 }
 
 export interface PurchaseInboundDraftDto {
   /**
+   * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
    * @maxLength 2000
    * @nullable
    */
@@ -1941,6 +2008,7 @@ export interface PurchaseInboundUpdateDto {
    */
   version: number;
   /**
+   * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
    * @maxLength 2000
    * @nullable
    */
@@ -1961,6 +2029,20 @@ export const InventoryDraftLineDtoTargetMode = {
 } as const;
 
 export interface InventoryDraftLineDto {
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  storageLocation?: string | null;
+  /** @nullable */
+  expiresOn?: string | null;
+  /**
+   * @maxLength 50
+   * @nullable
+   */
+  batchParameter?: string | null;
+  /** @nullable */
+  receivedAt?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id?: string;
   /**
@@ -2012,6 +2094,7 @@ export interface CreateInventoryOrderDto {
    */
   reason: string;
   /**
+   * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
    * @maxLength 2000
    * @nullable
    */
@@ -2035,6 +2118,7 @@ export interface UpdateInventoryOrderDto {
    */
   reason: string;
   /**
+   * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
    * @maxLength 2000
    * @nullable
    */
@@ -2400,8 +2484,6 @@ export interface InventoryBatchPricingDto {
   version: number;
   materialVariantId: string;
   /** @nullable */
-  physicalPurchaseOrderLineId: string | null;
-  /** @nullable */
   purchaseOrderLineId: string | null;
   /** @nullable */
   manualUnitPrice: string | null;
@@ -2410,13 +2492,6 @@ export interface InventoryBatchPricingDto {
   purchasePrice: PurchaseStockPriceDto | null;
   /** @nullable */
   selectedUnitPrice: string | null;
-}
-
-export interface PurchaseStockPricePageDto {
-  total: number;
-  page: number;
-  pageSize: number;
-  items: PurchaseStockPriceDto[];
 }
 
 /**
@@ -2437,12 +2512,6 @@ export interface UpdateInventoryBatchPricingDto {
    * @maximum 4294967295
    */
   version: number;
-  /**
-   * 省略保留采购行，空值解除历史批次的取价关联。
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  purchaseOrderLineId?: string | null;
   /**
    * @maxLength 100
    * @nullable
@@ -2485,8 +2554,6 @@ export interface ReconciliationBatchDto {
   version: number;
   batchStatus: ReconciliationBatchDtoBatchStatus;
   unit: string;
-  /** @nullable */
-  physicalPurchaseOrderLineId: string | null;
   /** @nullable */
   purchaseOrderLineId: string | null;
   batchInboundQuantity: string;
@@ -7043,6 +7110,8 @@ export type ListInventoryBatchOptionsParams = {
    * @maxLength 100
    */
   batchCode?: string;
+  /** 只选择其他入库批次 */
+  forOtherInbound?: boolean;
 };
 
 export type ListInventoryBatchOptionsKind =
@@ -7206,6 +7275,32 @@ export const CorrectInventoryLineSourceType = {
   production_return: 'production_return',
 } as const;
 
+export type ListPurchaseDraftSourcesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+};
+
+export type ListPurchaseInboundBatchesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  purchaseOrderLineId: string;
+};
+
 export type ListPurchaseInboundSourcesParams = {
   /** @minimum 1 */
   page?: number;
@@ -7234,32 +7329,6 @@ export type ListPurchaseInboundRecordsParams = {
   pageSize?: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   purchaseOrderLineId: string;
-};
-
-export type ListUnlinkedInboundLinesParams = {
-  /** @minimum 1 */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /** @maxLength 200 */
-  keyword?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  purchaseOrderLineId: string;
-};
-
-export type ListInboundPurchaseSourceOptionsParams = {
-  /** @minimum 1 */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /** @maxLength 200 */
-  keyword?: string;
 };
 
 export type ConfirmInventoryOrderParams = {
@@ -7436,20 +7505,6 @@ export type ListProductionReturnCandidatesParams = {
   taskId: string;
 };
 
-export type ListInventoryBatchPurchaseLineOptionsParams = {
-  /** @minimum 1 */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /** @maxLength 200 */
-  keyword?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
-};
-
 export type GetPurchaseLineInventoryReconciliationParams = {
   /** @minimum 1 */
   page?: number;
@@ -7458,18 +7513,6 @@ export type GetPurchaseLineInventoryReconciliationParams = {
    * @maximum 100
    */
   pageSize?: number;
-};
-
-export type ListPurchaseLineInventoryBatchOptionsParams = {
-  /** @minimum 1 */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /** @maxLength 200 */
-  keyword?: string;
 };
 
 export type ListInspectionReceiptsParams = {

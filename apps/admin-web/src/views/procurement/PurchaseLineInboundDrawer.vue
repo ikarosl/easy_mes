@@ -78,16 +78,8 @@
             <small>{{ result.records.batchCount }} 个库存批次</small>
           </div>
           <div class="inline-actions">
-            <button
-              v-if="canMaintain"
-              type="button"
-              class="text-action"
-              @click="attach = true"
-            >
-              补关联入库行
-            </button>
             <RouterLink
-              v-if="readablePurchaseSourceOrders(auth.hasPermission).length"
+              v-if="canViewOrders"
               class="text-action"
               :to="allOrders"
               >查看全部入库单</RouterLink
@@ -111,13 +103,7 @@
           >
             <template #default="{ row }">
               <RouterLink
-                v-if="
-                  auth.hasPermission(
-                    row.sourceType === 'other'
-                      ? otherInboundPermissions.view
-                      : purchaseInboundPermissions.view,
-                  )
-                "
+                v-if="canViewOrders"
                 :to="orderLocation(row)"
                 >{{ row.orderNo }}</RouterLink
               >
@@ -191,30 +177,13 @@
       <el-button @click="emit('close')">关闭</el-button>
     </template>
   </ElDrawer>
-  <InboundPurchaseSourceDialog
-    v-if="attach && enabled && result"
-    :purchase="{
-      id: result.line.id,
-      orderId: result.order.id,
-      purchaseNo: result.order.purchaseNo,
-      supplierName: result.order.supplierName,
-      unit: result.line.unit,
-    }"
-    @close="attach = false"
-    @saved="
-      attach = false;
-      load();
-    "
-  />
 </template>
 
 <script setup lang="ts">
 import {
   batchPricingPermissions,
   inventoryPermissions,
-  otherInboundPermissions,
-  readablePurchaseSourceOrders,
-  purchaseSourceMaintenancePermissions,
+  purchaseInboundRecordPermissions,
   purchaseInboundPermissions,
 } from '@mes/contracts/inventory';
 import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
@@ -234,7 +203,6 @@ import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../stores/auth';
-import InboundPurchaseSourceDialog from '../inventory/InboundPurchaseSourceDialog.vue';
 import InventoryListRefresh from '../inventory/InventoryListRefresh.vue';
 import {
   batchUnitPriceLabel,
@@ -253,14 +221,13 @@ const emit = defineEmits<{
 const auth = useAuthStore();
 const route = useRoute();
 const generation = auth.sessionGeneration;
-const attach = ref(false);
-const canMaintain = computed(() => purchaseSourceMaintenancePermissions.some(auth.hasPermission));
+const canViewOrders = computed(() => auth.hasPermission(purchaseInboundPermissions.view));
 const enabled = computed(
   () =>
     props.active &&
     auth.sessionGeneration === generation &&
     auth.hasPermission(purchaseOrderPermissions.view) &&
-    (auth.hasPermission(purchaseInboundPermissions.view) || canMaintain.value),
+    purchaseInboundRecordPermissions.some(auth.hasPermission),
 );
 const canPrice = computed(() => auth.hasPermission(batchPricingPermissions.view));
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));

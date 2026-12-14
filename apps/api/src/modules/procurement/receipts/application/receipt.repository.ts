@@ -1,3 +1,4 @@
+import type { PurchaseSourceOrderType } from '@mes/contracts/inventory';
 import type { ApiRequest } from '../../../../common/http/request-context.middleware.js';
 import type {
   ConfirmReceiptInput,
@@ -24,7 +25,10 @@ interface ReceiptCommandResult {
 
 export abstract class ReceiptRepository {
   abstract list(query: ReceiptQuery): Promise<PurchaseReceiptPage>;
-  abstract get(id: string): Promise<ReceiptDetail>;
+  abstract get(
+    id: string,
+    readableSources: readonly PurchaseSourceOrderType[],
+  ): Promise<ReceiptDetail>;
   abstract locateLine(id: string): Promise<ReceiptLineLocation>;
   abstract listHandling(
     id: string,

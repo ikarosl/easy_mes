@@ -16,11 +16,20 @@ import type {
   PurchaseInboundSource,
   PurchaseInboundSourceQuery,
   PurchaseSourceOption,
-  UnlinkedInboundLine,
   StockSearch,
 } from './stock-queries.js';
 
-export interface StockDraftLineInput {
+export interface BatchDetailsInput {
+  storageLocation?: string | null;
+  expiresOn?: string | null;
+  batchParameter?: string | null;
+}
+
+export interface InboundDetailsInput extends BatchDetailsInput {
+  receivedAt?: string | null;
+}
+
+export interface StockDraftLineInput extends InboundDetailsInput {
   id?: string | null;
   materialVariantId?: string | null;
   productId?: string | null;
@@ -53,9 +62,11 @@ export interface StockLineCorrectionInput extends StockVersionInput {
 
 export type StockUpdateInput = StockDraftInput & StockVersionInput;
 
-export interface PurchaseInboundLineInput {
+export interface PurchaseInboundLineInput extends InboundDetailsInput {
   id?: string;
-  procurementReceiptLineId: string;
+  purchaseOrderLineId: string;
+  procurementReceiptLineId?: string | null;
+  batchId?: string | null;
   quantity: number;
   remark?: string | null;
 }
@@ -71,12 +82,6 @@ export interface StockCancelInput extends StockVersionInput {
   reason: string;
 }
 
-export interface PurchaseSourceUpdate extends StockVersionInput {
-  purchaseOrderLineId: string;
-  receiptLineId: string | null;
-  reason: string;
-}
-
 export interface StockWriteContext {
   actorId: string;
   requestId: string;
@@ -89,21 +94,19 @@ export interface StockWriteResult {
 }
 
 export abstract class InventoryRepository {
-  abstract listUnlinkedInboundLines(
-    purchaseLineId: string,
-    query: StockSearch,
-  ): Promise<InventoryPage<UnlinkedInboundLine>>;
-  abstract listPurchaseSourceOptions(
-    orderId: string,
-    lineId: string,
-    query: StockSearch,
-  ): Promise<InventoryPage<PurchaseSourceOption>>;
-  abstract updatePurchaseSource(
-    orderId: string,
-    lineId: string,
-    input: PurchaseSourceUpdate,
+  abstract updateBatchDetails(
+    id: string,
+    input: BatchDetailsInput & StockVersionInput,
     context: StockWriteContext,
   ): Promise<StockWriteResult>;
+  abstract updateBatchSupplier(
+    id: string,
+    input: { version: number; supplierId: string | null },
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
+  abstract listPurchaseDraftSources(
+    query: StockSearch,
+  ): Promise<InventoryPage<PurchaseSourceOption>>;
   abstract listLineCorrections(
     direction: InventoryDirection,
     id: string,

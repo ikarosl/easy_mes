@@ -47,7 +47,38 @@ export class InventoryMaterialDemandDto implements OutstandingMaterialDemand {
   outstandingQuantity!: string;
 }
 
-export class InventoryBatchDto {
+export class BatchPurchaseSourceDto {
+  @ApiProperty() purchaseOrderLineId!: string;
+  @ApiProperty() purchaseNo!: string;
+}
+
+class BatchDetailsDto {
+  @ApiProperty({ type: String, nullable: true }) storageLocation!: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true }) expiresOn!: string | null;
+  @ApiProperty({ type: String, nullable: true }) batchParameter!: string | null;
+}
+
+export class InventoryBatchDto extends BatchDetailsDto {
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: '有库存时距离到期的天数，负数表示已过期',
+  })
+  expiryDays!: number | null;
+  @ApiPropertyOptional({
+    type: BatchPurchaseSourceDto,
+    nullable: true,
+    description: '采购入库候选批次的已确认入库行所关联的采购行。',
+  })
+  batchPurchaseSource?: BatchPurchaseSourceDto | null;
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: '按批次 ID 查询物料批次时返回，表示已有入库行关联采购行。',
+  })
+  hasPurchaseSource?: boolean;
+  @ApiProperty() version!: number;
+  @ApiProperty({ type: String, nullable: true }) supplierId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) supplierName!: string | null;
   @ApiProperty({ type: String })
   id!: string;
   @ApiProperty({ type: String })
@@ -122,7 +153,7 @@ export class InventoryOrderDto {
   matchedReceiptQuantity?: string;
   @ApiProperty({ type: String, nullable: true })
   reason!: string | null;
-  @ApiProperty({ type: String, nullable: true })
+  @ApiProperty({ type: String, nullable: true, description: '单据备注。其他入库单不使用，留空。' })
   remark!: string | null;
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
@@ -200,7 +231,8 @@ export class InventoryPurchaseSourceDto {
   @ApiProperty() unit!: string;
 }
 
-export class InventoryLineDto {
+export class InventoryLineDto extends BatchDetailsDto {
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) receivedAt!: string | null;
   @ApiProperty({ type: String })
   id!: string;
   @ApiProperty({ type: Number })
@@ -219,6 +251,14 @@ export class InventoryLineDto {
   batchId!: string | null;
   @ApiProperty({ type: String, nullable: true })
   batchCode!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  batchSupplierName!: string | null;
+  @ApiPropertyOptional({
+    type: BatchPurchaseSourceDto,
+    nullable: true,
+    description: '采购入库草稿所选批次的已确认入库行所关联的采购行。',
+  })
+  batchPurchaseSource?: BatchPurchaseSourceDto | null;
   @ApiProperty({ type: String, nullable: true })
   targetMode!: string | null;
   @ApiProperty({ type: String, nullable: true })
@@ -307,7 +347,7 @@ export class InventoryLineCorrectionPageDto extends StockPageMetaDto {
 }
 
 export class PurchaseInboundRecordDto implements PurchaseInboundRecord {
-  @ApiProperty({ enum: ['purchase', 'other'], type: String }) sourceType!: 'purchase' | 'other';
+  @ApiProperty({ enum: ['purchase'], type: String }) sourceType!: 'purchase';
   @ApiProperty() id!: string;
   @ApiProperty() orderId!: string;
   @ApiProperty() orderNo!: string;
@@ -320,18 +360,6 @@ export class PurchaseInboundRecordDto implements PurchaseInboundRecord {
   @ApiProperty({ type: String, format: 'date-time' }) confirmedAt!: string;
 }
 
-export class UnlinkedInboundLineDto {
-  @ApiProperty() id!: string;
-  @ApiProperty() orderId!: string;
-  @ApiProperty() orderNo!: string;
-  @ApiProperty() version!: number;
-  @ApiProperty() batchCode!: string;
-  @ApiProperty() quantity!: number;
-  @ApiProperty() unit!: string;
-}
-export class UnlinkedInboundPageDto extends StockPageMetaDto {
-  @ApiProperty({ type: [UnlinkedInboundLineDto] }) items!: UnlinkedInboundLineDto[];
-}
 export class PurchaseSourceOptionDto extends InventoryPurchaseSourceDto {
   @ApiProperty() cumulativeInboundQuantity!: string;
 }

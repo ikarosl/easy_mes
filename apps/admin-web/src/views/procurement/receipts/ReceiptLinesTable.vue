@@ -8,12 +8,12 @@
     <el-table-column
       :prop="showLineId ? 'id' : 'lineNo'"
       :label="showLineId ? 'ID' : '行号'"
-      :width="showLineId ? 104 : 68"
+      :width="showLineId ? 54 : 68"
     />
     <el-table-column
       prop="materialName"
-      label="物料名称"
-      min-width="150"
+      :label="showDetails ? '物料与版本' : '物料名称'"
+      min-width="138"
     >
       <template #default="{ row }">
         <slot
@@ -21,29 +21,48 @@
           :line="row"
           >{{ row.materialName }}</slot
         >
+        <div
+          v-if="showDetails"
+          class="version"
+        >
+          {{ row.variantCode }}
+        </div>
       </template>
     </el-table-column>
     <el-table-column
+      v-if="!showDetails"
       prop="variantCode"
       label="精确版本"
       min-width="175"
     />
     <el-table-column
-      label="本次到货数量"
-      min-width="122"
+      label="本次到货"
+      min-width="86"
     >
       <template #default="{ row }">{{ row.receivedQuantity }} {{ row.unit }}</template>
     </el-table-column>
     <el-table-column
       label="累计入库"
-      min-width="105"
+      min-width="86"
     >
       <template #default="{ row }">{{ row.cumulativeInboundQuantity }} {{ row.unit }}</template>
     </el-table-column>
     <el-table-column
+      v-if="$slots.inbound"
+      label="入库单"
+      min-width="108"
+    >
+      <template #default="{ row }">
+        <slot
+          name="inbound"
+          :line="row"
+        />
+      </template>
+    </el-table-column>
+    <el-table-column
       v-if="showDetails"
-      label="操作"
-      :width="$slots.actions ? 260 : 96"
+      label="行操作"
+      :width="$slots.actions ? 108 : 76"
       fixed="right"
     >
       <template #default="{ row }">
@@ -51,7 +70,8 @@
           link
           type="primary"
           @click="$emit('detail', row.id)"
-          >查看明细</el-button
+          aria-label="查看明细"
+          >详情</el-button
         >
         <slot
           name="actions"
@@ -74,6 +94,7 @@ const props = defineProps<{
 defineEmits<{ detail: [lineId: string] }>();
 defineSlots<{
   material?: (props: { line: ReceiptLineDto }) => unknown;
+  inbound?: (props: { line: ReceiptLineDto }) => unknown;
   actions?: (props: { line: ReceiptLineDto }) => unknown;
 }>();
 
@@ -83,10 +104,15 @@ function rowClass({ row }: { row: ReceiptLineDto }): string {
 </script>
 
 <style scoped>
+.version {
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+  overflow-wrap: anywhere;
+}
 :deep(.highlighted-line) {
   --el-table-tr-bg-color: var(--el-color-primary-light-9);
 }
-:deep(.receipt-inbound-actions) {
+:deep(.receipt-inbound-action) {
   margin-inline-start: 12px;
 }
 </style>

@@ -24,14 +24,10 @@ import {
   BatchPricingUpdateResultDto,
   InventoryBatchPricingDto,
   PurchaseLineInventoryReconciliationDto,
-  PurchaseStockPricePageDto,
-  ReconciliationBatchPageDto,
 } from './inventory-pricing-result.dto.js';
 import {
-  InventoryBatchPricingSearchDto,
   InventoryPurchaseLineParamDto,
   PricingBatchParamDto,
-  PurchasePricingOptionsQueryDto,
   UpdateInventoryBatchPricingDto,
 } from './inventory-pricing.dto.js';
 
@@ -47,29 +43,18 @@ export class InventoryPricingController {
 
   @Get('inventory/batches/:batchId/pricing')
   @RequirePermission(batchPricingPermissions.view)
-  @ApiOperation({ operationId: 'getInventoryBatchPricing', summary: '查看物料批次的两个候选单价' })
+  @ApiOperation({ operationId: 'getInventoryBatchPricing', summary: '查看物料批次单价' })
   @ApiOkResponse({ type: InventoryBatchPricingDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   getBatchPricing(@Param() { batchId }: PricingBatchParamDto) {
     return this.pricing.getBatchPricing(batchId);
   }
 
-  @Get('inventory/batch-pricing/purchase-lines')
-  @RequirePermission(batchPricingPermissions.view)
-  @ApiOperation({
-    operationId: 'listInventoryBatchPurchaseLineOptions',
-    summary: '按物料版本查找取价采购行',
-  })
-  @ApiOkResponse({ type: PurchaseStockPricePageDto })
-  listPurchaseLineOptions(@Query() query: PurchasePricingOptionsQueryDto) {
-    return this.pricing.listPurchaseLineOptions(query);
-  }
-
   @Patch('inventory/batches/:batchId/pricing')
   @RequirePermission(batchPricingPermissions.update)
   @ApiOperation({
     operationId: 'updateInventoryBatchPricing',
-    summary: '维护物料批次的单价和取价来源',
+    summary: '维护物料批次的手动单价和默认采用方式',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -108,20 +93,5 @@ export class InventoryPricingController {
     @Query() query: InventoryPageQueryDto,
   ) {
     return this.pricing.getPurchaseLineReconciliation(purchaseOrderLineId, query);
-  }
-
-  @Get('procurement/purchase-order-lines/:purchaseOrderLineId/inventory-batch-options')
-  @RequirePermission(batchPricingPermissions.view)
-  @ApiOperation({
-    operationId: 'listPurchaseLineInventoryBatchOptions',
-    summary: '查找采购行可补关联的历史批次',
-  })
-  @ApiOkResponse({ type: ReconciliationBatchPageDto })
-  @ApiNotFoundResponse({ type: ApiErrorDto })
-  listCandidateBatches(
-    @Param() { purchaseOrderLineId }: InventoryPurchaseLineParamDto,
-    @Query() query: InventoryBatchPricingSearchDto,
-  ) {
-    return this.pricing.listCandidateBatches(purchaseOrderLineId, query);
   }
 }

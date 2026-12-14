@@ -1,6 +1,10 @@
+import type { PurchaseSourceOrderType } from '@mes/contracts/inventory';
 import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
-import { readPurchaseInboundQuantities } from '../../../../inventory/public.js';
+import {
+  readPurchaseInboundQuantities,
+  readReceiptInboundOrders,
+} from '../../../../inventory/public.js';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type {
   PurchaseInboundReceiptQuery,
@@ -191,20 +195,25 @@ export function listPurchaseReceipts(query: ReceiptQuery): Promise<PurchaseRecei
   });
 }
 
-export function getPurchaseReceipt(id: string): Promise<ReceiptDetail> {
+export function getPurchaseReceipt(
+  id: string,
+  readableSources: readonly PurchaseSourceOrderType[],
+): Promise<ReceiptDetail> {
   return withTransaction(async (db) => {
     const header = await readReceiptHeader(db, id);
     const lines = await readReceiptLines(db, id);
-    const inbound = await readPurchaseInboundQuantities(
-      db,
-      lines.map((line) => line.id),
-      'receiptLineId',
-    );
+    const ids = lines.map((line) => line.id);
+    const inbound = await readPurchaseInboundQuantities(db, ids, 'receiptLineId');
+    const orders = readableSources.length
+      ? await readReceiptInboundOrders(db, ids, readableSources)
+      : undefined;
     return {
       ...header,
       lines: lines.map((line) => ({
         ...line,
         cumulativeInboundQuantity: inbound.get(line.id) ?? '0',
+        inboundOrderCount: orders ? (orders.get(line.id)?.count ?? 0) : undefined,
+        singleInboundOrderNo: orders?.get(line.id)?.singleOrderNo,
       })),
     };
   });

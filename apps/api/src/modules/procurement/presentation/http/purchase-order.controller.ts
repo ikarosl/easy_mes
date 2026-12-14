@@ -1,4 +1,5 @@
 import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
+import { batchSupplierMaintenancePermissions } from '@mes/contracts/inventory';
 import { permissionMatches } from '@mes/utils';
 import {
   applyDecorators,
@@ -104,7 +105,7 @@ export class PurchaseOrderController {
   }
 
   @Get('purchase-orders/supplier-options')
-  @RequirePermission(purchaseOrderPermissions.view)
+  @RequirePermission([purchaseOrderPermissions.view, ...batchSupplierMaintenancePermissions])
   @ApiOperation({ operationId: 'listPurchaseSupplierOptions', summary: '查询采购供应商选项' })
   @ApiOkResponse({ type: PurchaseSupplierPageDto })
   listSuppliers(@Query() query: SupplierQueryDto): Promise<PurchaseSupplierPageDto> {
