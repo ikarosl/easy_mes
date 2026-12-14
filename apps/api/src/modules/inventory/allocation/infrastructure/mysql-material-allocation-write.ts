@@ -221,7 +221,7 @@ export function releaseMaterialAllocation(
           throw new BusinessRuleError(
             'conflict',
             'MATERIAL_ALLOCATION_ISSUE_PENDING',
-            `领料单 ${row.pendingOrderNo} 仍待确认，请先确认或取消。`,
+            `领料单 ${row.pendingOrderNo} 待确认，这笔预留暂不能释放。请仓管员核对原单。已按单发料的，确认领料出库，无需释放。整单未发料且不再领用的，等仓管员取消该单后再释放预留。`,
           );
         }
         const [updated] = await db.execute<ResultSetHeader>(

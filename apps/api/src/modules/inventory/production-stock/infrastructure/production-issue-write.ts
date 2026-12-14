@@ -236,7 +236,7 @@ function verifyIssueQuantities(
       throw new BusinessRuleError(
         'conflict',
         'PRODUCTION_ISSUE_ALLOCATION_PENDING',
-        `该笔分配已列入领料单 ${allocation.pendingOrderNo}，请先确认或取消。`,
+        `这笔分配已列入待确认的领料单 ${allocation.pendingOrderNo}，不能重复开单。请仓管员核对原单。已按单发料的，在原单确认领料出库。整单未发料且开错单的，等仓管员取消原单后再重开。`,
       );
     }
     if (allocation.pendingOrderId !== pendingOrderId) issueSourceUnavailable();

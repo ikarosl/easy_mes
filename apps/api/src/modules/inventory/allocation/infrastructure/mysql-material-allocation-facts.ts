@@ -205,7 +205,7 @@ export async function assertMaterialDemandCanClose(
       throw new BusinessRuleError(
         'conflict',
         'TASK_MATERIAL_ISSUE_PENDING',
-        `批次 ${row.batchCode} 的单据 ${row.pendingOrderNo} 仍待确认，请先确认或取消。`,
+        `批次 ${row.batchCode} 的领料单 ${row.pendingOrderNo} 待确认，暂不能关闭剩余需求。请仓管员核对发料情况。已按单发料的，确认领料出库。整单未发料且不再领用的，先取消该单，再释放这笔预留。`,
       );
     }
     if (row.reservedQuantity > 0) {
@@ -234,7 +234,7 @@ export async function assertNoPendingProductionMaterialDocuments(
     throw new BusinessRuleError(
       'conflict',
       'TASK_MATERIAL_ISSUE_PENDING',
-      `领料单 ${outbound.orderNo} 仍待确认，请先确认或取消。`,
+      `领料单 ${outbound.orderNo} 待确认，暂不能结束任务、取消任务或更正成品。请仓管员逐单核对。已按单发料的，确认领料出库。整单未发料且不再领用的，取消该单并释放预留。`,
     );
 }
 
@@ -251,14 +251,17 @@ export async function assertNoProductionIssueForWorkOrder(
     `SELECT h.outbound_no AS orderNo, h.status ${issueFrom}
       WHERE d.production_task_id = CAST(? AS UNSIGNED) AND ${orderScope}
         AND ${issueCondition}
+      ORDER BY (h.status = 'completed') DESC, h.id
       LIMIT 1 FOR SHARE OF d, h NOWAIT`,
     workOrderId === null ? [taskId] : [taskId, workOrderId],
   );
   if (issue) {
     const message =
       issue.status === 'completed'
-        ? `领料单 ${issue.orderNo} 已确认并归属原工单，任务须保留原工单归属。`
-        : `领料单 ${issue.orderNo} 仍待确认，请先确认或取消，再调整任务归属。`;
+        ? `领料单 ${issue.orderNo} 已按原工单确认出库，任务不能改挂或解绑。`
+        : workOrderId === null
+          ? `领料单 ${issue.orderNo} 待确认，暂不能关联工单。请仓管员逐单核对。已按单发料的，确认领料出库。整单未发料且开错单的，取消该单。全部处理完再关联工单。`
+          : `领料单 ${issue.orderNo} 待确认。按原工单确认出库后，任务就不能改挂或解绑。若整单未发料且开错了单，请仓管员取消该单。`;
     throw new BusinessRuleError('conflict', 'TASK_MATERIAL_WORK_ORDER_IN_USE', message);
   }
 }
