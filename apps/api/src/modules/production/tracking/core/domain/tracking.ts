@@ -176,6 +176,26 @@ export interface AuxiliaryReport {
 
 export type ProductionReport = TrackingReport | AuxiliaryReport;
 
+export interface StepReportSummary extends Pick<
+  TrackingReport,
+  | 'taskId'
+  | 'taskNo'
+  | 'productName'
+  | 'processStepId'
+  | 'stepCode'
+  | 'stepName'
+  | 'operatorId'
+  | 'operatorCode'
+  | 'operatorName'
+> {
+  stepId: string | null;
+  stepOrder: number | null;
+  trackingCount: number;
+  trackingQuantity: number;
+  auxiliaryCount: number;
+  auxiliaryQuantity: number;
+}
+
 export interface TrackingReport extends TrackingVisit {
   visitId: string;
   processStepId: string;

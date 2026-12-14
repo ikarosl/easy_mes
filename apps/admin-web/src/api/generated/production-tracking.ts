@@ -17,6 +17,7 @@ import type {
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   CreateTrackingAbnormalityDto,
+  GetProductionReportSummaryParams,
   GetProductionTrackingWorkbenchParams,
   ListAuxiliaryCorrectionsParams,
   ListProductionTrackingAbnormalitiesParams,
@@ -33,6 +34,7 @@ import type {
   SaveTrackingItemMarksDto,
   SaveTrackingItemMarksResultDto,
   ScanProductionTrackingCardDto,
+  StepReportSummaryDto,
   TaskStepReportDto,
   TrackingAbnormalityDto,
   TrackingAbnormalityPageDto,
@@ -189,6 +191,18 @@ export const listAuxiliaryCorrections = (
       method: 'GET',
       params,
     },
+    options,
+  );
+};
+/**
+ * @summary 按任务、工序和操作员汇总指定日期的全部报工，按各组最后报工时间倒序返回
+ */
+export const getProductionReportSummary = (
+  params: GetProductionReportSummaryParams,
+  options?: SecondParameter<typeof apiRequest<StepReportSummaryDto[]>>,
+) => {
+  return apiRequest<StepReportSummaryDto[]>(
+    { url: `/api/production/tracking-reports/summary`, method: 'GET', params },
     options,
   );
 };
@@ -580,6 +594,9 @@ export type CorrectAuxiliaryReportResult = NonNullable<
 >;
 export type ListAuxiliaryCorrectionsResult = NonNullable<
   Awaited<ReturnType<typeof listAuxiliaryCorrections>>
+>;
+export type GetProductionReportSummaryResult = NonNullable<
+  Awaited<ReturnType<typeof getProductionReportSummary>>
 >;
 export type ListProductionTrackingReportsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTrackingReports>>

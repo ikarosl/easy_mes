@@ -75,6 +75,7 @@ import {
   type TrackingPersonnelSnapshot,
   type AuxiliaryReport,
   type AuxiliaryCorrection,
+  type StepReportSummary,
   type TrackingReport,
   type TrackingScanResult,
   type TrackingStep,
@@ -159,6 +160,12 @@ export class TrackingWorkbenchQueryDto {
   @Transform(toQueryBoolean)
   @IsBoolean()
   includeSummary?: boolean;
+}
+
+export class ReportSummaryQueryDto {
+  @ApiProperty({ format: 'date', description: '按北京时间统计的报工日期。' })
+  @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
+  date!: string;
 }
 
 export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
@@ -703,6 +710,39 @@ export class AuxiliaryReportDto
 
   @ApiProperty()
   reportLeaderName!: string;
+}
+
+export class StepReportSummaryDto
+  extends PickType(TrackingReportDto, [
+    'taskId',
+    'taskNo',
+    'productName',
+    'processStepId',
+    'stepCode',
+    'stepName',
+    'operatorId',
+    'operatorCode',
+    'operatorName',
+  ])
+  implements StepReportSummary
+{
+  @ApiProperty({ ...nullableId, description: '任务工序 ID。按标准工序单独登记时为空。' })
+  stepId!: string | null;
+
+  @ApiProperty({ type: 'integer', nullable: true, minimum: 1 })
+  stepOrder!: number | null;
+
+  @ApiProperty(nonnegativeInteger)
+  trackingCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  trackingQuantity!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  auxiliaryCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  auxiliaryQuantity!: number;
 }
 
 @ApiExtraModels(TrackingReportDto, AuxiliaryReportDto)

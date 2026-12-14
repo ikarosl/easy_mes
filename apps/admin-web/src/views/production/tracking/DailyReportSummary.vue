@@ -1,0 +1,392 @@
+<script setup lang="ts">
+import { ArrowRight, Refresh } from '@element-plus/icons-vue';
+import { reportTypeLabels } from '@mes/contracts/production';
+import { toBeijingDateString } from '@mes/utils';
+import { computed, defineAsyncComponent, onActivated, ref, shallowRef, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import type { StepReportSummaryDto } from '../../../api/generated/api.schemas';
+import { getProductionReportSummary } from '../../../api/generated/production-tracking';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { useAuthStore } from '../../../stores/auth';
+import { formatQuantity } from '../work-orders/work-order-presentation';
+import {
+  groupDailyReports,
+  reportGroupLabel,
+  type DailyReportGroup,
+  type ReportGrouping,
+} from './daily-report-groups';
+import { lastTrackingChange } from './tracking-requests';
+
+const DailyReportChart = defineAsyncComponent(() => import('./DailyReportChart.vue'));
+const router = useRouter();
+const auth = useAuthStore();
+const date = ref(toBeijingDateString(Date.now()));
+const rows = shallowRef<StepReportSummaryDto[]>();
+const allTasks = { id: '', label: '全部任务' };
+const selectedTask = shallowRef<typeof allTasks>();
+const taskOptions = computed(() => {
+  const options = new Map<string, typeof allTasks>();
+  if (selectedTask.value?.id) options.set(selectedTask.value.id, selectedTask.value);
+  for (const { taskId, taskNo, productName } of rows.value ?? []) {
+    options.set(taskId, { id: taskId, label: taskNo + ' / ' + productName });
+  }
+  return [...options.values()].sort((a, b) =>
+    a.label.localeCompare(b.label, 'zh-CN', { numeric: true }),
+  );
+});
+const filtered = computed(() => {
+  const taskId = selectedTask.value?.id;
+  const reports = rows.value ?? [];
+  return taskId ? reports.filter((row) => row.taskId === taskId) : reports;
+});
+const grouping = ref<ReportGrouping>('taskStep');
+const groups = computed(() => groupDailyReports(filtered.value, grouping.value));
+const detailGrouping = computed(() => (grouping.value === 'taskStep' ? 'operator' : 'taskStep'));
+function entryLabel(entry: StepReportSummaryDto) {
+  const label = reportGroupLabel(entry, detailGrouping.value);
+  return [label.subtitle, label.title, label.stepCode].filter(Boolean).join(' / ');
+}
+const loading = ref(false);
+const failed = ref(false);
+const reads = useLatestReadRequest(() => (loading.value = false));
+const totals = computed(() => {
+  const tracking = { label: reportTypeLabels.tracking, quantity: 0, count: 0 };
+  const auxiliary = { label: reportTypeLabels.auxiliary, quantity: 0, count: 0 };
+  for (const row of filtered.value) {
+    tracking.quantity += row.trackingQuantity;
+    tracking.count += row.trackingCount;
+    auxiliary.quantity += row.auxiliaryQuantity;
+    auxiliary.count += row.auxiliaryCount;
+  }
+  const total = {
+    label: '报工量合计',
+    quantity: tracking.quantity + auxiliary.quantity,
+    count: tracking.count + auxiliary.count,
+  };
+  return { total, tracking, auxiliary };
+});
+
+async function refresh() {
+  const generation = auth.sessionGeneration;
+  const read = reads.begin(() => auth.sessionGeneration === generation);
+  loading.value = true;
+  failed.value = false;
+  try {
+    const { data } = await getProductionReportSummary(
+      { date: date.value },
+      { signal: read.signal, skipErrorHandling: true },
+    );
+    if (read.isCurrent()) rows.value = data;
+  } catch {
+    if (read.isCurrent()) failed.value = true;
+  } finally {
+    if (read.isCurrent()) loading.value = false;
+  }
+}
+
+watch(
+  [date, lastTrackingChange],
+  () => {
+    rows.value = undefined;
+    failed.value = false;
+    if (reads.isActive()) void refresh();
+  },
+  { immediate: true },
+);
+onActivated(() => {
+  if (!rows.value && !loading.value && !failed.value) void refresh();
+});
+
+function openHistory() {
+  void router.push({
+    name: 'production-tracking',
+    query: {
+      view: 'history',
+      taskId: selectedTask.value?.id || undefined,
+      startDate: date.value,
+      endDate: date.value,
+    },
+  });
+}
+</script>
+
+<template>
+  <section
+    class="summary"
+    aria-labelledby="report-summary-title"
+    :aria-busy="loading"
+  >
+    <header>
+      <h2 id="report-summary-title">报工汇总</h2>
+      <div class="filter">
+        <label for="report-date">报工日期</label>
+        <el-date-picker
+          id="report-date"
+          v-model="date"
+          type="date"
+          value-format="YYYY-MM-DD"
+          :clearable="false"
+          style="width: 154px"
+        />
+      </div>
+      <div class="filter task-filter">
+        <label for="report-task">生产任务</label>
+        <el-select
+          id="report-task"
+          v-model="selectedTask"
+          value-key="id"
+          filterable
+          :clearable="!!selectedTask?.id"
+          placeholder="全部任务"
+          :loading="loading"
+        >
+          <el-option
+            :value="allTasks"
+            :label="allTasks.label"
+          />
+          <el-option
+            v-for="task in taskOptions"
+            :key="task.id"
+            :value="task"
+            :label="task.label"
+          />
+        </el-select>
+      </div>
+      <el-tooltip content="刷新报工汇总">
+        <el-button
+          text
+          circle
+          aria-label="刷新报工汇总"
+          :icon="Refresh"
+          :loading="loading"
+          @click="refresh"
+        />
+      </el-tooltip>
+    </header>
+    <p
+      v-if="failed"
+      role="alert"
+    >
+      报工汇总未加载，请刷新重试。
+    </p>
+    <p
+      v-else-if="!rows"
+      role="status"
+    >
+      正在读取报工汇总…
+    </p>
+    <template v-else>
+      <dl>
+        <div
+          v-for="(item, key) in totals"
+          :key="key"
+          :class="key"
+        >
+          <dt>{{ item.label }}</dt>
+          <dd>
+            <strong>{{ formatQuantity(item.quantity) }}</strong>
+            <span>{{ formatQuantity(item.count) }} 笔</span>
+          </dd>
+        </div>
+      </dl>
+      <div class="tools">
+        <el-radio-group
+          v-model="grouping"
+          aria-label="汇总方式"
+        >
+          <el-radio-button value="taskStep">任务 + 工序</el-radio-button>
+          <el-radio-button value="operator">按操作员</el-radio-button>
+        </el-radio-group>
+        <el-button
+          type="primary"
+          link
+          @click="openHistory"
+        >
+          报工历史 <el-icon><ArrowRight /></el-icon>
+        </el-button>
+      </div>
+      <DailyReportChart
+        v-if="groups.length"
+        :key="grouping + '/' + (selectedTask?.id || 'all')"
+        :groups="groups"
+      />
+      <el-table
+        :key="grouping"
+        :data="groups"
+        row-key="key"
+        :empty-text="selectedTask?.id ? '该任务当天暂无报工记录' : '当天暂无报工记录'"
+      >
+        <el-table-column
+          type="expand"
+          width="36"
+        >
+          <template #default="{ row }: { row: DailyReportGroup }">
+            <ul class="breakdown">
+              <li
+                v-for="entry in row.entries"
+                :key="reportGroupLabel(entry, detailGrouping).key"
+              >
+                <span>{{ entryLabel(entry) }}</span>
+                <span
+                  >{{ reportTypeLabels.tracking }}
+                  {{ formatQuantity(entry.trackingQuantity) }}</span
+                >
+                <span
+                  >{{ reportTypeLabels.auxiliary }}
+                  {{ formatQuantity(entry.auxiliaryQuantity) }}</span
+                >
+                <strong
+                  >合计
+                  {{ formatQuantity(entry.trackingQuantity + entry.auxiliaryQuantity) }}</strong
+                >
+              </li>
+            </ul>
+          </template>
+        </el-table-column>
+        <el-table-column
+          :label="grouping === 'taskStep' ? '工序 / 任务号' : '操作员'"
+          min-width="175"
+        >
+          <template #default="{ row }">
+            {{ row.title }}
+            <div class="code">
+              {{ row.subtitle }}<template v-if="row.stepCode"> / {{ row.stepCode }}</template>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column
+          :label="reportTypeLabels.tracking"
+          min-width="110"
+          align="right"
+        >
+          <template #default="{ row }">{{ formatQuantity(row.trackingQuantity) }}</template>
+        </el-table-column>
+        <el-table-column
+          :label="reportTypeLabels.auxiliary"
+          min-width="96"
+          align="right"
+        >
+          <template #default="{ row }">{{ formatQuantity(row.auxiliaryQuantity) }}</template>
+        </el-table-column>
+        <el-table-column
+          label="合计"
+          min-width="84"
+          align="right"
+        >
+          <template #default="{ row }">
+            <strong>{{ formatQuantity(row.trackingQuantity + row.auxiliaryQuantity) }}</strong>
+          </template>
+        </el-table-column>
+      </el-table>
+    </template>
+    <footer>同一件产品经过多道工序时，每道工序分别计量。</footer>
+  </section>
+</template>
+
+<style scoped>
+.summary {
+  container-type: inline-size;
+  --tracking-color: var(--el-color-primary);
+  --auxiliary-color: #15ad98;
+  padding: 18px 20px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+header,
+.tools,
+dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.filter label {
+  white-space: nowrap;
+}
+.task-filter {
+  width: 336px;
+  margin-left: 8px;
+}
+@container (max-width: 700px) {
+  .task-filter {
+    order: 1;
+    width: 100%;
+    margin: 4px 0 0;
+  }
+}
+h2 {
+  font-size: 17px;
+  color: var(--el-text-color-primary);
+  margin: 0 auto 0 0;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 24px 0 14px;
+  gap: 8px;
+}
+dd {
+  align-items: baseline;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+dd strong {
+  font-size: 30px;
+  color: var(--el-text-color-primary);
+}
+.tracking dt::before {
+  background: var(--tracking-color);
+}
+.auxiliary dt::before {
+  background: var(--auxiliary-color);
+}
+.tracking dt::before,
+.auxiliary dt::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+}
+.tools {
+  justify-content: space-between;
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding: 16px 0 12px;
+}
+.breakdown {
+  margin: 0;
+  padding: 0 12px 0 36px;
+  font-size: 13px;
+  list-style: none;
+}
+.breakdown li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 6px 0;
+}
+.breakdown li span:first-child {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.code,
+footer,
+dd span {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+footer {
+  margin-top: 16px;
+}
+</style>

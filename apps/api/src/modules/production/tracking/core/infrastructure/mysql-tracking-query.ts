@@ -19,6 +19,7 @@ import {
   type TrackingCompletionKind,
   type TrackingReport,
   type ProductionReport,
+  type StepReportSummary,
   type AuxiliaryReport,
   type TrackingTask,
   type TrackingVisit,
@@ -278,6 +279,72 @@ export async function listTrackingTaskOptions(
     't.created_at DESC, t.id DESC',
   );
   return { ...page, items: page.items.map(mapTask) };
+}
+
+interface ReportSummaryRow extends RowDataPacket {
+  task_id: string;
+  task_no: string;
+  product_name: string;
+  step_id: string | null;
+  step_order: number | null;
+  process_step_id: string;
+  step_code: string;
+  step_name: string;
+  operator_id: string | null;
+  operator_code: string | null;
+  operator_name: string | null;
+  tracking_count: string;
+  tracking_quantity: string;
+  auxiliary_count: string;
+  auxiliary_quantity: string;
+}
+
+export async function readReportSummary(
+  db: PoolConnection,
+  date: string,
+): Promise<StepReportSummary[]> {
+  const [rows] = await db.execute<ReportSummaryRow[]>(
+    `SELECT d.task_id, t.task_no, t.product_name, d.step_id, s.step_order,
+            d.process_step_id, d.step_code, d.step_name,
+            d.operator_id, d.operator_code, d.operator_name,
+            d.tracking_count, d.tracking_quantity, d.auxiliary_count, d.auxiliary_quantity
+     FROM (
+       SELECT r.id, r.completed_at, r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id) AS step_id,
+              r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
+              ROW_NUMBER() OVER (reports ORDER BY r.completed_at DESC, r.id DESC) AS report_rank,
+              SUM(r.report_type = 'tracking') OVER reports AS tracking_count,
+              SUM(IF(r.report_type = 'tracking', r.reported_quantity, 0)) OVER reports AS tracking_quantity,
+              SUM(r.report_type = 'auxiliary') OVER reports AS auxiliary_count,
+              SUM(IF(r.report_type = 'auxiliary', r.reported_quantity, 0)) OVER reports AS auxiliary_quantity
+       FROM production_work_report r
+       LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
+       WHERE r.completed_at >= ? AND r.completed_at <= CONCAT(?, ' 23:59:59.999')
+       WINDOW reports AS (PARTITION BY r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id),
+                                       r.process_step_id, r.operator_id)
+     ) d
+     JOIN production_task t ON t.id = d.task_id
+     LEFT JOIN production_task_step s ON s.id = d.step_id
+     WHERE d.report_rank = 1
+     ORDER BY d.completed_at DESC, d.id DESC`,
+    [date, date],
+  );
+  return rows.map((row) => ({
+    taskId: row.task_id,
+    taskNo: row.task_no,
+    productName: row.product_name,
+    stepId: row.step_id,
+    stepOrder: row.step_order,
+    processStepId: row.process_step_id,
+    stepCode: row.step_code,
+    stepName: row.step_name,
+    operatorId: row.operator_id,
+    operatorCode: row.operator_code,
+    operatorName: row.operator_name,
+    trackingCount: Number(row.tracking_count),
+    trackingQuantity: Number(row.tracking_quantity),
+    auxiliaryCount: Number(row.auxiliary_count),
+    auxiliaryQuantity: Number(row.auxiliary_quantity),
+  }));
 }
 
 export const auxiliaryCorrectionWindowSql = `r.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingOperatorCorrectionHours} HOUR)`;

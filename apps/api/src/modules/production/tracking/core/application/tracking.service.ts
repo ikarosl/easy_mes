@@ -10,6 +10,7 @@ import {
   type TrackingCardDetail,
   type TrackingOperatorCorrection,
   type ProductionReport,
+  type StepReportSummary,
   type TrackingScanResult,
   type TrackingTask,
   type TrackingWorkbench,
@@ -83,6 +84,10 @@ export class TrackingService {
 
   listAuxiliaryCorrections(id: string, pagination: TrackingPagination) {
     return this.repository.listAuxiliaryCorrections(id, pagination);
+  }
+
+  getReportSummary(date: string): Promise<StepReportSummary[]> {
+    return this.repository.getReportSummary(date);
   }
 
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>> {

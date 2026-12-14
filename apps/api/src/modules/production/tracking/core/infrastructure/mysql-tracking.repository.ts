@@ -46,6 +46,7 @@ import {
   type TrackingOperatorCorrection,
   type TrackingPersonnelSnapshot,
   type ProductionReport,
+  type StepReportSummary,
   type TrackingScanResult,
   type TrackingTask,
   type TrackingWorkbench,
@@ -66,6 +67,7 @@ import {
   listTrackingTaskOptions,
   readTrackingCard,
   readTrackingCards,
+  readReportSummary,
   readTrackingSteps,
   readTrackingWorkbench,
 } from './mysql-tracking-query.js';
@@ -133,6 +135,10 @@ export class MysqlTrackingRepository extends TrackingRepository {
 
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>> {
     return withTransaction((db) => listTrackingReports(db, filter));
+  }
+
+  getReportSummary(date: string): Promise<StepReportSummary[]> {
+    return withTransaction((db) => readReportSummary(db, date));
   }
 
   reportAuxiliary(

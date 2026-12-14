@@ -51,6 +51,8 @@ import {
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   ScanProductionTrackingCardDto,
+  ReportSummaryQueryDto,
+  StepReportSummaryDto,
   TrackingCardDetailDto,
   TrackingCardListQueryDto,
   TrackingCardPageDto,
@@ -188,6 +190,17 @@ export class TrackingController {
     @Query() query: WorkOrderPageQueryDto,
   ): Promise<AuxiliaryCorrectionPageDto> {
     return this.tracking.listAuxiliaryCorrections(id, pagination(query));
+  }
+
+  @Get('tracking-reports/summary')
+  @RequirePermission(trackingPermissions.view)
+  @ApiOperation({
+    operationId: 'getProductionReportSummary',
+    summary: '按任务、工序和操作员汇总指定日期的全部报工，按各组最后报工时间倒序返回',
+  })
+  @ApiOkResponse({ type: [StepReportSummaryDto] })
+  getReportSummary(@Query() query: ReportSummaryQueryDto): Promise<StepReportSummaryDto[]> {
+    return this.tracking.getReportSummary(query.date);
   }
 
   @Get('tracking-reports')

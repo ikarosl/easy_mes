@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { trackingPermissions } from '@mes/contracts/production';
 import { storeToRefs } from 'pinia';
 import { onMounted } from 'vue';
 import { useApiHealthStore } from '../stores/api-health';
+import { useAuthStore } from '../stores/auth';
+import DailyReportSummary from './production/tracking/DailyReportSummary.vue';
 
 defineOptions({ name: 'HomeView' });
 
+const auth = useAuthStore();
 const health = useApiHealthStore();
 const { status } = storeToRefs(health);
 const statusDisplay = {
@@ -20,33 +24,44 @@ onMounted(() => {
 </script>
 
 <template>
-  <section
-    class="service"
-    aria-labelledby="api-dependencies-title"
-  >
-    <el-card shadow="never">
+  <div class="home">
+    <DailyReportSummary v-if="auth.hasPermission(trackingPermissions.view)" />
+    <section
+      class="service"
+      aria-labelledby="api-dependencies-title"
+    >
       <h2 id="api-dependencies-title">API 依赖状态</h2>
-      <p role="status">
+      <span role="status">
         <el-tag :type="statusDisplay[status].tone">{{ statusDisplay[status].label }}</el-tag>
-      </p>
+      </span>
       <el-button
+        link
         :loading="status === 'checking'"
         @click="health.check"
       >
         重新检查
       </el-button>
-    </el-card>
-  </section>
+    </section>
+  </div>
 </template>
 
 <style scoped>
+.home {
+  max-width: 1000px;
+}
+
 .service {
-  max-width: 28rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--el-text-color-regular);
 }
 
 h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
 }
 </style>

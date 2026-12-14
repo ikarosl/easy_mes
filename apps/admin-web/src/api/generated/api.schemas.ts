@@ -5706,6 +5706,45 @@ export interface AuxiliaryCorrectionPageDto {
   items: AuxiliaryCorrectionDto[];
 }
 
+export interface StepReportSummaryDto {
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  stepCode: string;
+  stepName: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  operatorId: string | null;
+  /** @nullable */
+  operatorCode: string | null;
+  /** @nullable */
+  operatorName: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  processStepId: string;
+  /**
+   * 任务工序 ID。按标准工序单独登记时为空。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  stepId: string | null;
+  /**
+   * @minimum 1
+   * @nullable
+   */
+  stepOrder: number | null;
+  /** @minimum 0 */
+  trackingCount: number;
+  /** @minimum 0 */
+  trackingQuantity: number;
+  /** @minimum 0 */
+  auxiliaryCount: number;
+  /** @minimum 0 */
+  auxiliaryQuantity: number;
+}
+
 export type ReportType = (typeof ReportType)[keyof typeof ReportType];
 
 export const ReportType = {
@@ -7809,6 +7848,11 @@ export type ListAuxiliaryCorrectionsParams = {
    * @maximum 100
    */
   pageSize?: number;
+};
+
+export type GetProductionReportSummaryParams = {
+  /** 按北京时间统计的报工日期。 */
+  date: string;
 };
 
 export type ListProductionTrackingReportsParams = {

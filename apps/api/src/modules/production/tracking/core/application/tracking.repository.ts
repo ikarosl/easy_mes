@@ -6,6 +6,7 @@ import type {
   TrackingOperatorCorrection,
   AuxiliaryCorrection,
   ProductionReport,
+  StepReportSummary,
   TrackingScanResult,
   TrackingTask,
   TrackingTaskScope,
@@ -122,6 +123,7 @@ export abstract class TrackingRepository {
   abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
   abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
   abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>>;
+  abstract getReportSummary(date: string): Promise<StepReportSummary[]>;
   abstract reportAuxiliary(
     input: AuxiliaryReportInput | TaskStepReportInput,
     context: TrackingCommandContext,
