@@ -1,5 +1,6 @@
 import { beijingWallDateTimeToISOString as toBeijingDateTime } from '@mes/utils';
 import type { RowDataPacket } from 'mysql2/promise';
+import { quantityBlockSql } from '../mysql-scrap-quantities.js';
 import { trackingCardNotFound } from '../../../core/domain/tracking.js';
 import type {
   TrackingAbnormality,
@@ -129,7 +130,7 @@ const abnormalityFrom = `FROM production_tracking_abnormality a
   LEFT JOIN production_task_step current_step ON current_step.id = a.task_step_id
   LEFT JOIN production_task_step related_step ON related_step.id = a.related_task_step_id
   WHERE a.card_id = CAST(? AS UNSIGNED)`;
-const abnormalityColumns = `a.id, a.card_id AS cardId, a.visit_id AS visitId,
+const abnormalityColumns = `a.id, a.card_id AS cardId, a.visit_id AS visitId,a.work_report_id AS workReportId, ${quantityBlockSql} AS quantityBlockedReason,
   a.task_step_id AS taskStepId, current_step.step_name AS taskStepName,
   v.operator_id AS operatorId, v.operator_code AS operatorCode, v.operator_name AS operatorName,
   a.related_task_step_id AS relatedTaskStepId,

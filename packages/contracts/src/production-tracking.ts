@@ -43,9 +43,14 @@ export const trackingAbnormalityLabelMaxLength = 5000;
 export const trackingResolutions = ['repair', 'scrap'] as const;
 export type TrackingResolution = (typeof trackingResolutions)[number];
 export const trackingResolutionLabels = { repair: '返修', scrap: '报废' } as const;
-export const quantityChangeScenarios = ['quantity_adjustment', 'scrap'] as const;
+export const quantityChangeScenarios = [
+  'quantity_adjustment',
+  'scrap',
+  'scrap_correction',
+] as const;
 export const quantityChangeScenarioLabels = {
   quantity_adjustment: '人工调量',
   scrap: '报废扣量',
+  scrap_correction: '更正报废',
 } as const;
 export const maxBakingTrayBatchSize = 1_000;

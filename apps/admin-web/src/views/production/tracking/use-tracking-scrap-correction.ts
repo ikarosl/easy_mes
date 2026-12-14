@@ -1,3 +1,5 @@
+import { workOrderQuantityMax } from '@mes/contracts/production';
+import { parseProductionQuantity } from '../production-quantity';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowReactive, shallowRef, watch } from 'vue';
 import type { TrackingScrappedItemMarkDto } from '../../../api/generated/api.schemas';
@@ -53,6 +55,39 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
   const personnelId = ref<string | null>(null);
   const correctionLeaderId = computed(() => props.fixedPersonnelId ?? personnelId.value);
   const reason = ref('');
+  const quantityText = ref('');
+  const quantity = computed(() => parseProductionQuantity(quantityText.value, 0));
+  const remaining = computed(() => {
+    const current = basis.value;
+    return !current || quantity.value === null
+      ? null
+      : current.card.quantity + current.record.quantity - quantity.value;
+  });
+  const hasPendingNextStep = computed(() => {
+    const current = basis.value;
+    return (
+      current?.card.visits.some(
+        (visit) => visit.id !== current.record.visitId && !visit.completedAt,
+      ) ?? false
+    );
+  });
+  const quantityError = computed(() => {
+    if (!basis.value) return '';
+    if (remaining.value === null) return '请填写 0 至 99,999,999 的整数。';
+    if (remaining.value < 0) return '报废量过大，更正后的盘量不能小于 0。';
+    if (remaining.value === 0 && hasPendingNextStep.value)
+      return '下一道工序已到站，更正后至少要剩 1 件。请核对两道工序的报废量。';
+    if (remaining.value > workOrderQuantityMax) return '更正后的盘量不能超过 99,999,999。';
+    return '';
+  });
+  const hasMarks = computed(() =>
+    Boolean(basis.value?.card.activeItemMarkCount || originalMarks.value.length),
+  );
+  function cancelScrap() {
+    if (locked.value || basis.value?.record.quantityBlockedReason) return;
+    quantityText.value = '0';
+    selectedMarks.clear();
+  }
   const markKeyword = ref('');
   const appliedKeyword = ref('');
   const selectedMarks = shallowReactive(new Map<string, SelectedMark>());
@@ -63,6 +98,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
   );
   const changed = computed(
     () =>
+      (!!basis.value && quantity.value !== basis.value.record.quantity) ||
       selectedMarks.size !== originalIds.value.size ||
       originalMarks.value.some(({ itemMarkId }) => !selectedMarks.has(itemMarkId)),
   );
@@ -79,7 +115,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
       result.id === props.target.abnormalityId &&
       result.cardId === props.target.cardId &&
       result.cardVersion > basis.value.card.version &&
-      result.currentQuantity === basis.value.card.quantity,
+      result.currentQuantity === remaining.value,
     ),
   );
   const { submitting, unconfirmed, conflict } = mutation;
@@ -107,17 +143,17 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     const current = basis.value;
     if (!current) return 0;
     const { card } = current;
-    return Math.max(0, card.activeItemMarkCount + originalIds.value.size - card.quantity);
+    return Math.max(0, card.activeItemMarkCount + originalIds.value.size - (remaining.value ?? 0));
   });
   const markCountHint = computed(() => {
-    const maximum = basis.value?.record.quantity ?? 0;
+    const maximum = quantity.value ?? 0;
     return minimum.value === maximum
       ? `请选择 ${maximum} 个实物码。`
       : `可选 ${minimum.value} 至 ${maximum} 个实物码。`;
   });
   const selectionError = computed(() =>
     basis.value &&
-    (selectedMarks.size < minimum.value || selectedMarks.size > basis.value.record.quantity)
+    (selectedMarks.size < minimum.value || selectedMarks.size > (quantity.value ?? 0))
       ? markCountHint.value
       : '',
   );
@@ -129,6 +165,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
       !locked.value &&
       !blockedReason.value &&
       changed.value &&
+      !quantityError.value &&
       !selectionError.value,
   );
   useTrackingCloseGuard(props.routeName, () =>
@@ -140,7 +177,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     visible: () => props.visible,
     resetOnSourceChange: true,
     sourceKey: () =>
-      props.target.editable && basis.value && !blockedReason.value
+      props.target.editable && basis.value && hasMarks.value && !blockedReason.value
         ? `${basis.value.card.id}:${basis.value.card.version}`
         : undefined,
     fetchPage: (page, pageSize, signal) =>
@@ -218,6 +255,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
       }
       basis.value = { card, record };
       if (target.editable && (!previous || replace)) {
+        quantityText.value = String(record.quantity);
         selectedMarks.clear();
         for (const mark of record.scrappedItemMarks) selectedMarks.set(mark.itemMarkId, mark);
         stale.value = false;
@@ -243,7 +281,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     const replace = stale.value || conflict.value || !changed.value;
     if (replace && changed.value) {
       const confirmed = await RouteMessageBox.confirm(
-        '载入最新资料后，将按当前报废登记重新勾选实物码，已选组长和已填原因会保留。',
+        '载入最新资料后，将重新载入报废量和所选实物码，已选组长和已填原因会保留。',
         '重新核对报废登记',
         { type: 'warning', confirmButtonText: '载入最新资料', cancelButtonText: '保留当前输入' },
       ).then(
@@ -275,10 +313,11 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
   async function submit(): Promise<void> {
     if (!canSubmit.value || !(await load()) || !canSubmit.value || !basis.value) return;
     const leaderId = correctionLeaderId.value;
-    if (!leaderId) return;
+    if (!leaderId || quantity.value === null) return;
     const { cardId, abnormalityId } = props.target;
     const body = {
       version: basis.value.card.version,
+      quantity: quantity.value,
       personnelId: leaderId,
       scrappedItemMarkIds: [...selectedMarks.keys()],
       reason: reason.value.trim(),
@@ -305,6 +344,12 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
 
   return {
     basis,
+    quantityText,
+    quantityError,
+    remaining,
+    hasPendingNextStep,
+    hasMarks,
+    cancelScrap,
     blockedReason,
     loading,
     readError,

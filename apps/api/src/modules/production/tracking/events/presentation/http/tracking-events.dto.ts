@@ -309,7 +309,13 @@ export class CorrectTrackingScrapDto
   extends WorkOrderVersionDto
   implements CorrectTrackingScrapInput
 {
-  @ApiProperty({ ...databaseId, description: '本次更正报废选码的启用组长。' })
+  @ApiProperty({ ...remainingQuantity, description: '更正后的报废量，0 表示撤销本次报废。' })
+  @IsInt()
+  @Min(0)
+  @Max(workOrderQuantityMax)
+  quantity!: number;
+
+  @ApiProperty({ ...databaseId, description: '本次更正报废的启用组长。' })
   @IsDatabaseId()
   personnelId!: string;
 
@@ -460,6 +466,10 @@ export class TrackingAbnormalityDto
 
   @ApiProperty({ ...nullableId, description: '发现异常时的到站记录 ID。' })
   visitId!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: '登记时尚未报工的工序作业 ID。' })
+  workReportId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  quantityBlockedReason!: string | null;
 
   @ApiProperty(nullableId)
   taskStepId!: string | null;
@@ -485,7 +495,7 @@ export class TrackingAbnormalityDto
   @ApiProperty(resolution)
   resolution!: TrackingResolution;
 
-  @ApiProperty(quantity)
+  @ApiProperty(remainingQuantity)
   quantity!: number;
 
   @ApiProperty({ type: [String] })

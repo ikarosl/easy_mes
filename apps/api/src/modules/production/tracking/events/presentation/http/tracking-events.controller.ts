@@ -214,8 +214,8 @@ export class TrackingEventsController {
   @RequirePermission(workbenchPermissions.operate)
   @ApiOperation({
     operationId: 'correctProductionTrackingScrap',
-    summary: '更正异常登记中的报废实物码',
-    description: '由启用组长办理。接口核对卡版本、原报废记录、所选实物码和更正原因。',
+    summary: '更正报废量或报废实物码',
+    description: '由启用组长办理。接口核对卡版本、更正后的报废量、所选实物码和更正原因。',
   })
   @ApiOkResponse({ type: TrackingCardEventResultDto })
   @ApiIdempotentTrackingEvent()

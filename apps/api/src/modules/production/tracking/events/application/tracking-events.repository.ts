@@ -88,6 +88,8 @@ export interface TrackingAbnormality extends TrackingEventPersonnel {
   id: string;
   cardId: string;
   visitId: string | null;
+  workReportId: string | null;
+  quantityBlockedReason: string | null;
   taskStepId: string | null;
   taskStepName: string | null;
   operatorId: string | null;
@@ -112,6 +114,7 @@ export interface CreateTrackingAbnormalityInput {
 }
 
 export interface CorrectTrackingScrapInput {
+  quantity: number;
   version: number;
   personnelId: string;
   scrappedItemMarkIds: string[];

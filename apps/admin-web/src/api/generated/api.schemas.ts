@@ -5812,6 +5812,14 @@ export interface TrackingVisitDto {
   /** @nullable */
   completionKind: TrackingVisitDtoCompletionKind;
   /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  inputQuantity: number;
+  /** @minimum 0 */
+  scrapQuantity: number;
+  adjustmentQuantity: number;
+  /**
    * @minimum 0
    * @maximum 99999999
    * @nullable
@@ -6012,7 +6020,12 @@ export interface TaskStepReportDto {
    * @minimum 1
    * @maximum 99999999
    */
-  quantity: number;
+  inputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  scrapQuantity: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   operatorId: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -6036,7 +6049,12 @@ export interface AuxiliaryReportInputDto {
    * @minimum 1
    * @maximum 99999999
    */
-  quantity: number;
+  inputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  scrapQuantity: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   operatorId: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -6053,7 +6071,12 @@ export interface CorrectAuxiliaryReportDto {
    * @minimum 1
    * @maximum 99999999
    */
-  quantity: number;
+  inputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  scrapQuantity: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   operatorId: string;
   /**
@@ -6097,9 +6120,29 @@ export interface AuxiliaryCorrectionDto {
    * @minimum 1
    * @maximum 99999999
    */
-  previousQuantity: number;
+  previousInputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  previousScrapQuantity: number;
   /**
    * @minimum 1
+   * @maximum 99999999
+   */
+  inputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  scrapQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  previousQuantity: number;
+  /**
+   * @minimum 0
    * @maximum 99999999
    */
   quantity: number;
@@ -6120,6 +6163,13 @@ export interface AuxiliaryCorrectionPageDto {
   pageSize: number;
   items: AuxiliaryCorrectionDto[];
 }
+
+export type ReportType = (typeof ReportType)[keyof typeof ReportType];
+
+export const ReportType = {
+  tracking: 'tracking',
+  auxiliary: 'auxiliary',
+} as const;
 
 export interface StepReportSummaryDto {
   productName: string;
@@ -6151,6 +6201,11 @@ export interface StepReportSummaryDto {
    */
   stepOrder: number | null;
   /** @minimum 0 */
+  inputQuantity: number;
+  /** @minimum 0 */
+  scrapQuantity: number;
+  adjustmentQuantity: number;
+  /** @minimum 0 */
   trackingCount: number;
   /** @minimum 0 */
   trackingQuantity: number;
@@ -6159,13 +6214,6 @@ export interface StepReportSummaryDto {
   /** @minimum 0 */
   auxiliaryQuantity: number;
 }
-
-export type ReportType = (typeof ReportType)[keyof typeof ReportType];
-
-export const ReportType = {
-  tracking: 'tracking',
-  auxiliary: 'auxiliary',
-} as const;
 
 /**
  * @nullable
@@ -6232,6 +6280,14 @@ export interface TrackingReportDto {
   arrivedBy: string;
   /** @nullable */
   completionKind: TrackingReportDtoCompletionKind;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  inputQuantity: number;
+  /** @minimum 0 */
+  scrapQuantity: number;
+  adjustmentQuantity: number;
   reportType: TrackingReportDtoReportType;
   /**
    * 到站作业 ID，用于查询和更正操作员。
@@ -6272,6 +6328,14 @@ export interface AuxiliaryReportDto {
   taskNo: string;
   stepCode: string;
   stepName: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  inputQuantity: number;
+  /** @minimum 0 */
+  scrapQuantity: number;
+  adjustmentQuantity: number;
   completedAt: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   completedBy: string;
@@ -6294,7 +6358,7 @@ export interface AuxiliaryReportDto {
   latestCorrectionId: string | null;
   canCorrect: boolean;
   /**
-   * @minimum 1
+   * @minimum 0
    * @maximum 99999999
    */
   reportedQuantity: number;
@@ -6806,6 +6870,13 @@ export interface TrackingAbnormalityDto {
    */
   visitId: string | null;
   /**
+   * 登记时尚未报工的工序作业 ID。
+   * @nullable
+   */
+  workReportId: string | null;
+  /** @nullable */
+  quantityBlockedReason: string | null;
+  /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */
@@ -6830,7 +6901,7 @@ export interface TrackingAbnormalityDto {
   relatedTaskStepName: string | null;
   resolution: TrackingResolution;
   /**
-   * @minimum 1
+   * @minimum 0
    * @maximum 99999999
    */
   quantity: number;
@@ -6915,7 +6986,13 @@ export interface CorrectTrackingScrapDto {
    */
   version: number;
   /**
-   * 本次更正报废选码的启用组长。
+   * 更正后的报废量，0 表示撤销本次报废。
+   * @minimum 0
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * 本次更正报废的启用组长。
    * @pattern ^[1-9][0-9]{0,19}$
    */
   personnelId: string;
@@ -6937,6 +7014,7 @@ export type TrackingQuantityChangeScenario =
 export const TrackingQuantityChangeScenario = {
   quantity_adjustment: 'quantity_adjustment',
   scrap: 'scrap',
+  scrap_correction: 'scrap_correction',
 } as const;
 
 export interface TrackingQuantityChangeDto {
@@ -8330,6 +8408,9 @@ export type ListAuxiliaryCorrectionsParams = {
 };
 
 export type GetProductionReportSummaryParams = {
+  /** 只看有报废或无报废的工序作业。 */
+  hasScrap?: boolean;
+  reportType?: ReportType;
   /** 报工开始日期，按北京时间计算，含当天。 */
   startDate: string;
   /** 报工结束日期，含当天。查单日时与开始日期相同。 */
@@ -8347,6 +8428,8 @@ export type ListProductionTrackingReportsParams = {
    * @maximum 100
    */
   pageSize?: number;
+  /** 只看有报废或无报废的工序作业。 */
+  hasScrap?: boolean;
   reportType?: ReportType;
   /** @maxLength 100 */
   stepKeyword?: string;

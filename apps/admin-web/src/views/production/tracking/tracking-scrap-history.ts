@@ -3,7 +3,7 @@ import {
   field,
   id,
   matches,
-  positiveInteger,
+  nullable,
   text,
   type ChangeHistoryDescription,
 } from '../../../utils/change-history';
@@ -17,7 +17,11 @@ interface ScrapMarkSnapshot {
 const markFields = { itemMarkId: field(id), markCode: field(text) };
 const scrapFields = {
   cardId: field(id),
-  quantity: field(positiveInteger),
+  quantity: field((value) =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+      ? String(value)
+      : undefined,
+  ),
   scrappedItemMarks: field((value) => (Array.isArray(value) ? String(value.length) : undefined)),
 };
 const originalFields = {
@@ -29,6 +33,10 @@ const originalFields = {
 const correctedFields = {
   ...scrapFields,
   reason: field(text),
+  currentQuantity: scrapFields.quantity,
+  changes: nullable((value) =>
+    typeof value === 'object' && !Array.isArray(value) ? '已更正' : undefined,
+  ),
   correctionLeaderId: field(id),
   correctionLeaderCode: field(text),
   correctionLeaderName: field(text),
@@ -48,7 +56,6 @@ export function describeTrackingScrapChange(
     !matches(before, originalFields) ||
     !matches(after, correctedFields) ||
     before.cardId !== after.cardId ||
-    before.quantity !== after.quantity ||
     typeof after.reason !== 'string'
   )
     return null;
@@ -74,7 +81,9 @@ export function describeTrackingScrapChange(
   return {
     title: '更正报废',
     fields: [
+      { label: '报废量', before: String(before.quantity), after: String(after.quantity) },
       { label: '报废实物码', before: formatMarks(previous), after: formatMarks(corrected) },
+      { label: '更正后剩余盘量', after: String(after.currentQuantity) },
       {
         label: '原登记组长',
         after: trackingPersonnelLabel(

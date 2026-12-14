@@ -30,35 +30,65 @@ interface ReportPerson {
   name: string;
 }
 
-type WorkReportSource =
-  | { visitId: string }
-  | { taskId: string; step: ReportStep; operator: ReportPerson };
-
-export async function recordWorkReport(
+export async function openTrackingWork(
   db: PoolConnection,
-  source: WorkReportSource,
+  cardId: string,
+  stepId: string,
+): Promise<void> {
+  const [inserted] = await db.execute<ResultSetHeader>(
+    `INSERT INTO production_work_report
+      (report_type, task_id, visit_id, process_step_id, step_code, step_name, input_quantity)
+     SELECT 'tracking', c.task_id, v.id, s.process_step_id, s.step_code, s.step_name, c.quantity
+     FROM production_tracking_visit v
+     JOIN production_tracking_card c ON c.id=v.card_id
+     JOIN production_task_step s ON s.id=v.task_step_id
+     WHERE v.card_id=CAST(? AS UNSIGNED) AND v.task_step_id=CAST(? AS UNSIGNED)`,
+    [cardId, stepId],
+  );
+  if (inserted.affectedRows !== 1) throw trackingStateConflict('找不到本次到站记录，请重新扫码。');
+}
+
+export async function completeTrackingWork(
+  db: PoolConnection,
+  visitId: string,
   quantity: number,
   leader: ReportPerson,
   actorId: string,
 ): Promise<void> {
-  const values: (string | number | null)[] = [
-    leader.id,
-    leader.code,
-    leader.name,
-    quantity,
-    actorId,
-  ];
-  let sourceSql: string;
-  if ('visitId' in source) {
-    sourceSql = `'tracking', s.task_id, v.id, NULL, s.process_step_id, s.step_code, s.step_name,
-                 v.operator_id, v.operator_code, v.operator_name, v.completed_at
-      FROM production_tracking_visit v JOIN production_task_step s ON s.id = v.task_step_id
-      WHERE v.id = CAST(? AS UNSIGNED) AND v.completed_at IS NOT NULL`;
-    values.push(source.visitId);
-  } else {
-    const { taskId, step, operator } = source;
-    sourceSql = "'auxiliary', ?, NULL, ?, ?, ?, ?, ?, ?, ?, NOW(3)";
-    values.push(
+  const [updated] = await db.execute<ResultSetHeader>(
+    `UPDATE production_work_report r JOIN production_tracking_visit v ON v.id=r.visit_id
+     SET r.completed_at=v.completed_at,r.completed_by=?,r.report_leader_id=?,r.report_leader_code=?,r.report_leader_name=?,
+         r.operator_id=v.operator_id,r.operator_code=v.operator_code,r.operator_name=v.operator_name
+     WHERE v.id=CAST(? AS UNSIGNED) AND v.completed_at IS NOT NULL AND r.completed_at IS NULL
+       AND r.reported_quantity=?`,
+    [actorId, leader.id, leader.code, leader.name, visitId, quantity],
+  );
+  if (updated.affectedRows !== 1)
+    throw trackingStateConflict('预计报工量与剩余盘量不一致，请刷新后核对。');
+}
+
+export async function recordAuxiliaryWork(
+  db: PoolConnection,
+  taskId: string,
+  step: ReportStep,
+  operator: ReportPerson,
+  quantities: { inputQuantity: number; scrapQuantity: number },
+  leader: ReportPerson,
+  actorId: string,
+): Promise<void> {
+  await db.execute(
+    `INSERT INTO production_work_report (
+       report_leader_id, report_leader_code, report_leader_name, input_quantity, scrap_quantity, completed_by,
+       report_type, task_id, auxiliary_task_step_id, process_step_id, step_code, step_name,
+       operator_id, operator_code, operator_name, completed_at
+     ) VALUES (?, ?, ?, ?, ?, ?, 'auxiliary', ?, ?, ?, ?, ?, ?, ?, ?, NOW(3))`,
+    [
+      leader.id,
+      leader.code,
+      leader.name,
+      quantities.inputQuantity,
+      quantities.scrapQuantity,
+      actorId,
       taskId,
       step.stepId,
       step.processStepId,
@@ -67,15 +97,6 @@ export async function recordWorkReport(
       operator.id,
       operator.code,
       operator.name,
-    );
-  }
-  const [inserted] = await db.execute<ResultSetHeader>(
-    `INSERT INTO production_work_report (
-       report_leader_id, report_leader_code, report_leader_name, reported_quantity, completed_by,
-       report_type, task_id, visit_id, auxiliary_task_step_id, process_step_id, step_code, step_name,
-       operator_id, operator_code, operator_name, completed_at
-     ) SELECT ?, ?, ?, ?, ?, ${sourceSql}`,
-    values,
+    ],
   );
-  if (inserted.affectedRows !== 1) throw trackingStateConflict('找不到已完成的工序作业');
 }

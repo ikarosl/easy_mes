@@ -510,8 +510,8 @@ export const listProductionTrackingScrapHistory = (
   );
 };
 /**
- * 由启用组长办理。接口核对卡版本、原报废记录、所选实物码和更正原因。
- * @summary 更正异常登记中的报废实物码
+ * 由启用组长办理。接口核对卡版本、更正后的报废量、所选实物码和更正原因。
+ * @summary 更正报废量或报废实物码
  */
 export const correctProductionTrackingScrap = (
   cardId: string,

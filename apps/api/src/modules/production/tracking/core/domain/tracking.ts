@@ -94,6 +94,9 @@ export interface TrackingVisit extends TrackingPersonnelSnapshot {
   completedAt: string | null;
   completedBy: string | null;
   completionKind: TrackingCompletionKind | null;
+  inputQuantity: number;
+  scrapQuantity: number;
+  adjustmentQuantity: number;
   reportedQuantity: number | null;
 }
 
@@ -146,6 +149,10 @@ export interface AuxiliaryCorrection extends TrackingPersonnelSnapshot {
   operator: string;
   previousStep: string;
   step: string;
+  previousInputQuantity: number;
+  previousScrapQuantity: number;
+  inputQuantity: number;
+  scrapQuantity: number;
   previousQuantity: number;
   quantity: number;
   reason: string;
@@ -155,6 +162,9 @@ export interface AuxiliaryReport {
   latestCorrectionId: string | null;
   canCorrect: boolean;
   reportType: 'auxiliary';
+  inputQuantity: number;
+  scrapQuantity: number;
+  adjustmentQuantity: number;
   stepId: string | null;
   stepOrder: number | null;
   id: string;
@@ -190,6 +200,9 @@ export interface StepReportSummary extends Pick<
 > {
   stepId: string | null;
   stepOrder: number | null;
+  inputQuantity: number;
+  scrapQuantity: number;
+  adjustmentQuantity: number;
   trackingCount: number;
   trackingQuantity: number;
   auxiliaryCount: number;
@@ -258,6 +271,23 @@ export interface TrackingScanResult {
 
 export interface CreateTrackingCardsResult {
   cards: TrackingCardDetail[];
+}
+
+export function assertAuxiliaryQuantities({
+  inputQuantity,
+  scrapQuantity,
+}: {
+  inputQuantity: number;
+  scrapQuantity: number;
+}): void {
+  assertTrackingQuantity(inputQuantity);
+  if (!Number.isInteger(scrapQuantity) || scrapQuantity < 0 || scrapQuantity > inputQuantity) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '报废量须为整数，不能小于 0 或超过投入量。',
+    );
+  }
 }
 
 export function assertTrackingQuantity(quantity: number): void {

@@ -24,7 +24,13 @@
           <el-descriptions-item label="登记组长">{{
             trackingPersonnelLabel(report.reportLeaderCode, report.reportLeaderName)
           }}</el-descriptions-item>
-          <el-descriptions-item label="报工数量">{{
+          <el-descriptions-item label="投入量">{{
+            trackingQuantity(report.inputQuantity)
+          }}</el-descriptions-item>
+          <el-descriptions-item label="报废量">{{
+            trackingQuantity(report.scrapQuantity)
+          }}</el-descriptions-item>
+          <el-descriptions-item label="报工量">{{
             trackingQuantity(report.reportedQuantity)
           }}</el-descriptions-item>
           <el-descriptions-item label="工序">{{ reportStepLabel(report) }}</el-descriptions-item>
@@ -96,7 +102,7 @@
               />
             </el-form-item>
             <el-form-item
-              label="报工数量"
+              label="投入量"
               required
             >
               <ProductionQuantityInput
@@ -105,6 +111,19 @@
                 placeholder="输入数量"
               />
             </el-form-item>
+            <el-form-item
+              label="报废量"
+              required
+            >
+              <ProductionQuantityInput
+                v-model="scrap"
+                :minimum="0"
+                :disabled="locked"
+              />
+            </el-form-item>
+            <el-form-item label="报工量"
+              ><strong>{{ expectedWorkQuantity(quantity, scrap) ?? '—' }}</strong></el-form-item
+            >
           </div>
           <el-form-item
             label="更正原因"
@@ -176,7 +195,11 @@ import { useAuthStore } from '../../../stores/auth';
 import { changeHistoryEntryMeta } from '../../../utils/change-history';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
-import { parseProductionQuantity, invalidProductionQuantityMessage } from '../production-quantity';
+import {
+  parseProductionQuantity,
+  invalidProductionQuantityMessage,
+  expectedWorkQuantity,
+} from '../production-quantity';
 import AuxiliaryStepSelect from './AuxiliaryStepSelect.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
@@ -208,10 +231,11 @@ const originalStepId = original.stepId ?? original.processStepId;
 const leaderId = ref<string | null>(null);
 const operatorId = ref<string | null>(original.operatorId);
 const stepId = ref(originalStepId);
-const quantity = ref(String(original.reportedQuantity));
+const quantity = ref(String(original.inputQuantity));
+const scrap = ref(String(original.scrapQuantity));
 const reason = ref('');
 const validationError = ref('');
-watch([leaderId, operatorId, stepId, quantity, reason], () => (validationError.value = ''));
+watch([leaderId, operatorId, stepId, quantity, scrap, reason], () => (validationError.value = ''));
 const canCorrectAuxiliary = useAuxiliaryCorrectionWindow(() => [original]);
 const expired = computed(() => !canCorrectAuxiliary(original));
 const canOperate = computed(() => auth.hasPermission(workbenchPermissions.operate));
@@ -220,7 +244,8 @@ const changed = computed(
   () =>
     operatorId.value !== original.operatorId ||
     stepId.value !== originalStepId ||
-    parseProductionQuantity(quantity.value) !== original.reportedQuantity,
+    parseProductionQuantity(quantity.value) !== original.inputQuantity ||
+    parseProductionQuantity(scrap.value, 0) !== original.scrapQuantity,
 );
 const dirty = computed(
   () => canEdit.value && Boolean(leaderId.value || reason.value.trim() || changed.value),
@@ -253,7 +278,17 @@ const history = useChangeHistory(
       { label: '操作员', before: row.previousOperator, after: row.operator },
       { label: '工序', before: row.previousStep, after: row.step },
       {
-        label: '报工数量',
+        label: '投入量',
+        before: trackingQuantity(row.previousInputQuantity),
+        after: trackingQuantity(row.inputQuantity),
+      },
+      {
+        label: '报废量',
+        before: trackingQuantity(row.previousScrapQuantity),
+        after: trackingQuantity(row.scrapQuantity),
+      },
+      {
+        label: '报工量',
         before: trackingQuantity(row.previousQuantity),
         after: trackingQuantity(row.quantity),
       },
@@ -298,15 +333,21 @@ async function save() {
     validationError.value = invalidProductionQuantityMessage;
     return;
   }
+  const scrapQuantity = parseProductionQuantity(scrap.value, 0);
+  if (scrapQuantity === null || scrapQuantity > amount) {
+    validationError.value = '报废量须为 0 至投入量之间的整数。';
+    return;
+  }
   if (!changed.value || !reason.value.trim()) {
-    validationError.value = changed.value ? '请填写更正原因' : '请修改操作员、工序或报工数量';
+    validationError.value = changed.value ? '请填写更正原因' : '请修改操作员、工序、投入量或报废量';
     return;
   }
   const body = {
     personnelId,
     operatorId: operator,
     ...(original.stepId === null ? { processStepId: stepId.value } : { stepId: stepId.value }),
-    quantity: amount,
+    inputQuantity: amount,
+    scrapQuantity,
     reason: reason.value.trim(),
     latestCorrectionId: original.latestCorrectionId,
   };

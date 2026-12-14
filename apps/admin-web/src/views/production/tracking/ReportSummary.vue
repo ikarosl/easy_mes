@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, Refresh } from '@element-plus/icons-vue';
-import { reportTypeLabels } from '@mes/contracts/production';
+import { reportTypeLabels, reportTypes, type ReportType } from '@mes/contracts/production';
 import { toBeijingDateString } from '@mes/utils';
 import { computed, defineAsyncComponent, onActivated, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -29,7 +29,11 @@ const singleDate = computed({
     reportDates.value = [date, date];
   },
 });
+const reportType = ref<ReportType>();
+const hasScrap = ref<boolean>();
 const dateFilter = computed(() => ({
+  reportType: reportType.value || undefined,
+  hasScrap: hasScrap.value,
   startDate: dateMode.value === 'day' ? singleDate.value : reportDates.value[0],
   endDate: singleDate.value,
 }));
@@ -116,6 +120,7 @@ function openHistory() {
       view: 'history',
       taskId: selectedTask.value?.id || undefined,
       ...dateFilter.value,
+      hasScrap: hasScrap.value?.toString(),
     },
   });
 }
@@ -182,6 +187,35 @@ function openHistory() {
           />
         </el-select>
       </div>
+      <el-select
+        aria-label="报工方式"
+        style="width: 135px"
+        v-model="reportType"
+        clearable
+        placeholder="全部报工方式"
+      >
+        <el-option
+          v-for="kind in reportTypes"
+          :key="kind"
+          :label="reportTypeLabels[kind]"
+          :value="kind"
+        />
+      </el-select>
+      <el-select
+        aria-label="报废情况"
+        v-model="hasScrap"
+        style="width: 135px"
+        clearable
+        placeholder="全部报废情况"
+      >
+        <el-option
+          label="有报废"
+          :value="true"
+        /><el-option
+          label="无报废"
+          :value="false"
+        />
+      </el-select>
       <el-tooltip content="刷新报工汇总">
         <el-button
           text
@@ -256,7 +290,13 @@ function openHistory() {
                 v-for="entry in row.entries"
                 :key="reportGroupLabel(entry, detailGrouping).key"
               >
-                <span>{{ entryLabel(entry) }}</span>
+                <span
+                  >{{ entryLabel(entry) }} · 投入 {{ formatQuantity(entry.inputQuantity) }} · 报废
+                  {{ formatQuantity(entry.scrapQuantity)
+                  }}<template v-if="entry.adjustmentQuantity">
+                    · 复点增减 {{ formatQuantity(entry.adjustmentQuantity) }}</template
+                  ></span
+                >
                 <span
                   >{{ reportTypeLabels.tracking }}
                   {{ formatQuantity(entry.trackingQuantity) }}</span
@@ -285,6 +325,41 @@ function openHistory() {
           </template>
         </el-table-column>
         <el-table-column
+          label="投入量"
+          min-width="90"
+          align="right"
+          ><template #default="{ row }">{{
+            formatQuantity(row.inputQuantity)
+          }}</template></el-table-column
+        >
+        <el-table-column
+          label="报废量"
+          min-width="90"
+          align="right"
+          ><template #default="{ row }">{{
+            formatQuantity(row.scrapQuantity)
+          }}</template></el-table-column
+        >
+        <el-table-column
+          v-if="groups.some((group) => group.adjustmentQuantity !== 0)"
+          label="复点增减"
+          min-width="95"
+          align="right"
+          ><template #default="{ row }">{{
+            formatQuantity(row.adjustmentQuantity)
+          }}</template></el-table-column
+        >
+        <el-table-column
+          label="报废率"
+          min-width="88"
+          align="right"
+          ><template #default="{ row }">{{
+            row.inputQuantity
+              ? ((row.scrapQuantity * 100) / row.inputQuantity).toFixed(2) + '%'
+              : '—'
+          }}</template></el-table-column
+        >
+        <el-table-column
           :label="reportTypeLabels.tracking"
           min-width="110"
           align="right"
@@ -299,7 +374,7 @@ function openHistory() {
           <template #default="{ row }">{{ formatQuantity(row.auxiliaryQuantity) }}</template>
         </el-table-column>
         <el-table-column
-          label="合计"
+          label="报工量"
           min-width="84"
           align="right"
         >
@@ -309,7 +384,7 @@ function openHistory() {
         </el-table-column>
       </el-table>
     </template>
-    <footer>同一件产品经过多道工序时，每道工序分别计量。</footer>
+    <footer>报废率按报废量除以投入量计算。同一件产品经过多道工序时，每道工序分别计量。</footer>
   </section>
 </template>
 

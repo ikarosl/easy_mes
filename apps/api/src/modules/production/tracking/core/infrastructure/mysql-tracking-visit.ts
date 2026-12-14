@@ -24,7 +24,7 @@ import {
   type LockedTrackingTask,
 } from './mysql-tracking-locks.js';
 import { readTrackingCard, trackingOperatorCorrectionSql } from './mysql-tracking-query.js';
-import { recordWorkReport } from './mysql-work-report.js';
+import { completeTrackingWork } from './mysql-work-report.js';
 
 interface LockedVisit extends RowDataPacket {
   task_step_id: string;
@@ -54,6 +54,10 @@ export async function assignTrackingOperator(
     [operator.id, operator.code, operator.name, visitId],
   );
   if (updated.affectedRows !== 1) throw trackingCardVersionConflict();
+  await db.execute(
+    'UPDATE production_work_report SET operator_id=?, operator_code=?, operator_name=? WHERE visit_id=CAST(? AS UNSIGNED) AND completed_at IS NULL',
+    [operator.id, operator.code, operator.name, visitId],
+  );
   await bumpCardVersion(db, card);
   await writeTransactionalAudit(db, {
     actorId,
@@ -92,7 +96,7 @@ export async function completeTrackingVisit(
     [visitId],
   );
   if (updated.affectedRows !== 1) throw trackingCardVersionConflict();
-  await recordWorkReport(db, { visitId }, card.quantity, leader, actorId);
+  await completeTrackingWork(db, visitId, card.quantity, leader, actorId);
   await bumpCardVersion(db, card);
   await writeTransactionalAudit(db, {
     actorId,

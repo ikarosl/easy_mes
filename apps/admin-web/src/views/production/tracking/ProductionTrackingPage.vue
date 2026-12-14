@@ -23,6 +23,22 @@
             @selected="selectTask"
         /></el-form-item>
         <template v-if="view === 'history'">
+          <el-form-item label="报废情况">
+            <el-select
+              v-model="reportFilter.hasScrap"
+              clearable
+              placeholder="全部"
+            >
+              <el-option
+                :value="true"
+                label="有报废"
+              />
+              <el-option
+                :value="false"
+                label="无报废"
+              />
+            </el-select>
+          </el-form-item>
           <el-form-item label="报工方式">
             <el-select
               v-model="reportFilter.reportType"
@@ -404,6 +420,30 @@
             trackingPersonnelLabel(row.operatorCode, row.operatorName)
           }}</template></el-table-column
         ><el-table-column
+          label="投入量"
+          min-width="90"
+          align="right"
+          ><template #default="{ row }">{{
+            trackingQuantity(row.inputQuantity ?? null)
+          }}</template></el-table-column
+        >
+        <el-table-column
+          label="报废量"
+          min-width="90"
+          align="right"
+          ><template #default="{ row }">{{
+            trackingQuantity(row.scrapQuantity ?? null)
+          }}</template></el-table-column
+        >
+        <el-table-column
+          label="复点增减"
+          min-width="95"
+          align="right"
+          ><template #default="{ row }">{{
+            trackingQuantity(row.adjustmentQuantity ?? null)
+          }}</template></el-table-column
+        >
+        <el-table-column
           label="报工量"
           width="110"
           align="right"
@@ -666,7 +706,13 @@ function changePageSize(size: number): void {
 function search(): void {
   applyFilters();
   const query =
-    view.value === 'history' ? { view: 'history', ...appliedReports.value } : applied.value;
+    view.value === 'history'
+      ? {
+          view: 'history',
+          ...appliedReports.value,
+          hasScrap: appliedReports.value.hasScrap?.toString(),
+        }
+      : applied.value;
   const target = { name: 'production-tracking', query };
   lastLocation = router.resolve(target).fullPath;
   if (route.fullPath !== lastLocation) void router.replace(target);
@@ -768,6 +814,7 @@ watch(
         ? (query.abnormalityResolution as keyof typeof abnormalityResolutionLabels)
         : '';
     reportFilter.value = {
+      hasScrap: query.hasScrap === 'true' ? true : query.hasScrap === 'false' ? false : undefined,
       stepKeyword: typeof query.stepKeyword === 'string' ? query.stepKeyword : undefined,
       operatorKeyword:
         typeof query.operatorKeyword === 'string' ? query.operatorKeyword : undefined,

@@ -23,7 +23,7 @@
             <el-descriptions-item label="当前剩余盘量">
               {{ trackingQuantity(basis.card.quantity, basis.card.unit) }}
             </el-descriptions-item>
-            <el-descriptions-item label="登记报废数量">
+            <el-descriptions-item label="原报废量">
               <strong>{{ trackingQuantity(basis.record.quantity, basis.card.unit) }}</strong>
             </el-descriptions-item>
             <el-descriptions-item label="登记时间">
@@ -103,6 +103,7 @@
           :disabled="locked"
         >
           <el-form-item
+            v-if="!basis.record.quantityBlockedReason || hasMarks"
             label="本次更正组长"
             required
           >
@@ -117,7 +118,82 @@
               search-placeholder="请选择组长"
             />
           </el-form-item>
-          <el-form-item label="更正后报废实物码">
+          <el-form-item
+            v-if="!basis.record.quantityBlockedReason"
+            label="更正后报废量"
+            :error="quantityError"
+            required
+          >
+            <div class="quantity-edit">
+              <ProductionQuantityInput
+                v-model="quantityText"
+                :minimum="0"
+                aria-label="更正后报废量"
+                :disabled="locked"
+              />
+              <span v-if="remaining !== null && !quantityError"
+                >更正后剩余
+                <strong>{{ trackingQuantity(remaining, basis.card.unit) }}</strong></span
+              >
+              <el-button
+                v-if="basis.record.quantity"
+                type="danger"
+                link
+                :disabled="locked"
+                @click="cancelScrap"
+                >撤销本次报废</el-button
+              >
+            </div>
+            <el-text
+              v-if="quantityText === '0' && basis.record.quantity && !quantityError"
+              type="warning"
+              >{{
+                selectedMarks.size
+                  ? '请取消所有已选实物码，再确认撤销报废。'
+                  : '确认后恢复本次报废的数量，保留原登记和变更记录。'
+              }}</el-text
+            >
+            <el-text
+              v-else-if="remaining === 0 && basis.card.quantity && !quantityError"
+              type="warning"
+              >确认后整盘报废，剩余盘量将变为 0。</el-text
+            >
+          </el-form-item>
+          <el-alert
+            v-else
+            :title="basis.record.quantityBlockedReason"
+            type="info"
+            :closable="false"
+          />
+          <p
+            v-if="
+              !basis.record.quantityBlockedReason &&
+              remaining !== null &&
+              remaining !== basis.card.quantity &&
+              !quantityError
+            "
+            class="quantity-effect"
+          >
+            <template
+              v-if="
+                basis.record.workReportId &&
+                basis.card.visits.some(
+                  (v) => v.id === basis?.record.visitId && v.completionKind === 'scrapped',
+                ) &&
+                remaining > 0
+              "
+              >更正后本站回到待报工，原来的零报工不再计入汇总。请回工作台重新确认报工。</template
+            >
+            <template v-else-if="basis.record.workReportId"
+              >本次更正会同步调整「{{ basis.record.taskStepName }}」的报废量和报工量。</template
+            >
+            <template v-else>这笔报废在工序作业以外登记，已确认的报工量保持不变。</template>
+            <template v-if="hasPendingNextStep">下一道工序尚未报工，投入量也会调整。</template>
+          </p>
+          <el-form-item
+            v-if="hasMarks"
+            label="更正后报废实物码"
+          >
             <div class="mark-choice">
               <div
                 class="selection-summary"
@@ -234,6 +310,7 @@
             </div>
           </el-form-item>
           <el-form-item
+            v-if="!basis.record.quantityBlockedReason || hasMarks"
             label="更正原因"
             required
           >
@@ -269,7 +346,7 @@
         {{ unconfirmed ? '刷新变更记录' : stale || conflict ? '载入最新资料' : '刷新资料' }}
       </el-button>
       <el-button
-        v-if="target.editable"
+        v-if="target.editable && (!basis?.record.quantityBlockedReason || hasMarks)"
         :disabled="!canSubmit"
         :loading="submitting"
         type="primary"
@@ -282,6 +359,7 @@
 </template>
 
 <script setup lang="ts">
+import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { taskTextLimit } from '@mes/contracts/production';
 import { computed } from 'vue';
 import { listProductionTrackingScrapHistory } from '../../../api/generated/production-tracking';
@@ -318,6 +396,12 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const {
   basis,
+  quantityText,
+  quantityError,
+  remaining,
+  hasPendingNextStep,
+  hasMarks,
+  cancelScrap,
   blockedReason,
   loading,
   readError,
@@ -364,6 +448,16 @@ async function discard(): Promise<void> {
 </script>
 
 <style scoped>
+.quantity-effect {
+  margin: 0 0 14px;
+  color: var(--el-text-color-regular);
+}
+.quantity-edit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .scrap-detail {
   display: grid;
   gap: 16px;

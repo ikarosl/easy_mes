@@ -53,7 +53,24 @@
         }}</template></el-table-column
       >
       <el-table-column
-        label="报工数量"
+        label="投入量"
+        min-width="90"
+        align="right"
+        ><template #default="{ row }">{{
+          trackingQuantity(row.inputQuantity ?? null)
+        }}</template></el-table-column
+      >
+      <el-table-column
+        label="报废量"
+        min-width="90"
+        align="right"
+        ><template #default="{ row }">{{
+          trackingQuantity(row.scrapQuantity ?? null)
+        }}</template></el-table-column
+      >
+
+      <el-table-column
+        label="报工量"
         align="right"
         min-width="104"
         ><template #default="{ row }"

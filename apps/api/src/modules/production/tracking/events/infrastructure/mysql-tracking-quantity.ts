@@ -51,6 +51,12 @@ export async function adjustTrackingQuantity(
   ).length;
   if (input.quantity < normalCount) invalidInput('更正后的盘量不能少于本卡正常绑定数');
   const personnel = await requirePersonnel();
+  await connection.execute(
+    `UPDATE production_work_report r JOIN production_tracking_visit v ON v.id=r.visit_id
+      SET r.adjustment_quantity=r.adjustment_quantity+?
+      WHERE v.card_id=CAST(? AS UNSIGNED) AND r.completed_at IS NULL`,
+    [input.quantity - card.quantity, cardId],
+  );
   const id = await recordTrackingQuantityChange(connection, card, {
     abnormalityId: null,
     scenario: 'quantity_adjustment',
@@ -67,6 +73,7 @@ export async function recordTrackingQuantityChange(
   card: LockedTrackingCard,
   change: (
     | { scenario: 'scrap'; abnormalityId: string; reason: null }
+    | { scenario: 'scrap_correction'; abnormalityId: string; reason: string }
     | { scenario: 'quantity_adjustment'; abnormalityId: null; reason: string }
   ) & { quantity: number; personnel: TrackingPersonnelSnapshot; actorId: string },
 ): Promise<string> {
@@ -90,7 +97,14 @@ export async function recordTrackingQuantityChange(
     ],
   );
   const id = await insertedTrackingId(connection);
-  const status = quantity === 0 ? 'scrapped' : card.status;
+  const status =
+    quantity === 0
+      ? 'scrapped'
+      : card.status === 'scrapped'
+        ? card.current_task_step_id
+          ? 'in_progress'
+          : 'unused'
+        : card.status;
   await updateTrackingCardForEvent(connection, card, quantity, status);
   await writeTransactionalAudit(connection, {
     actorId,

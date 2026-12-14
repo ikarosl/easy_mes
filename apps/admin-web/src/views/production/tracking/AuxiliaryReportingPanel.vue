@@ -48,7 +48,7 @@
           />
         </el-form-item>
         <el-form-item
-          label="报工数量"
+          label="投入量"
           :error="quantityError"
         >
           <ProductionQuantityInput
@@ -57,6 +57,19 @@
             placeholder="输入数量"
           />
         </el-form-item>
+        <el-form-item
+          label="报废量"
+          :error="scrapError"
+        >
+          <ProductionQuantityInput
+            v-model="scrap"
+            :minimum="0"
+            :disabled="readonly"
+          />
+        </el-form-item>
+        <el-form-item label="报工量"
+          ><strong>{{ expected ?? '—' }}</strong></el-form-item
+        >
         <el-button
           v-if="canOperate"
           class="confirm"
@@ -114,7 +127,11 @@ import { createTaskStepReport } from '../../../api/generated/production-tracking
 import AuxiliaryStepSelect from './AuxiliaryStepSelect.vue';
 import { useAuthStore } from '../../../stores/auth';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
-import { parseProductionQuantity, invalidProductionQuantityMessage } from '../production-quantity';
+import {
+  parseProductionQuantity,
+  invalidProductionQuantityMessage,
+  expectedWorkQuantity,
+} from '../production-quantity';
 import AuxiliaryReportRecords from './AuxiliaryReportRecords.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
@@ -138,7 +155,10 @@ const leaderId = ref<string | null>(null);
 const operatorId = ref<string | null>(null);
 const stepId = ref('');
 const quantity = ref('');
+const scrap = ref('0');
+const expected = computed(() => expectedWorkQuantity(quantity.value, scrap.value));
 const quantityError = ref('');
+const scrapError = ref('');
 const savedId = ref('');
 const operatorPicker =
   useTemplateRef<InstanceType<typeof TrackingCandidatePicker>>('operatorPicker');
@@ -168,11 +188,12 @@ const ready = computed(
 useTrackingCloseGuard('production-workbench', () =>
   submitting.value
     ? 'saving'
-    : unconfirmed.value || quantity.value || operatorId.value
+    : unconfirmed.value || quantity.value || scrap.value !== '0' || operatorId.value
       ? 'dirty'
       : 'clean',
 );
 watch(quantity, () => (quantityError.value = ''));
+watch([quantity, scrap], () => (scrapError.value = ''));
 
 function selectTask() {
   stepId.value = '';
@@ -189,6 +210,9 @@ function resetEntry() {
   operatorId.value = null;
   selectedOperator.value = undefined;
   quantity.value = '';
+  scrap.value = '0';
+  quantityError.value = '';
+  scrapError.value = '';
   savedId.value = '';
   submission.reset();
 }
@@ -208,12 +232,18 @@ async function submit() {
     quantityError.value = invalidProductionQuantityMessage;
     return;
   }
+  const scrapQuantity = parseProductionQuantity(scrap.value, 0);
+  if (scrapQuantity === null || scrapQuantity > amount) {
+    scrapError.value = '报废量须为 0 至投入量之间的整数。';
+    return;
+  }
   const id = taskId.value;
   const body = {
     personnelId: leaderId.value,
     operatorId: operatorId.value,
     stepId: stepId.value,
-    quantity: amount,
+    inputQuantity: amount,
+    scrapQuantity,
   };
   const result = await submission.submit((options) => createTaskStepReport(id, body, options));
   if (result) await saved(result.id);

@@ -100,10 +100,10 @@ export function getTrackingScrapCorrectionBlockedReason(
   taskStatus: TaskStatus,
   cardStatus: TrackingCardStatus,
 ): string | null {
-  if (taskType !== 'mass_production') return '只有批量生产任务可以更正报废实物码';
-  if (taskStatus !== 'doing') return '请在任务执行期间更正报废实物码';
-  if (cardStatus === 'voided') return '已作废的追踪卡不能更正报废实物码';
-  if (cardStatus === 'completed') return '已确认产出的追踪卡不能更正报废实物码';
+  if (taskType !== 'mass_production') return '只有批量生产任务可以更正报废';
+  if (taskStatus !== 'doing') return '请在任务执行期间更正报废';
+  if (cardStatus === 'voided') return '已作废的追踪卡不能更正报废';
+  if (cardStatus === 'completed') return '已确认产出的追踪卡不能更正报废';
   return null;
 }
 

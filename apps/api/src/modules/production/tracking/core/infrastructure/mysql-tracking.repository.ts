@@ -84,7 +84,12 @@ import {
 } from './queries/mysql-auxiliary-corrections-query.js';
 import { listTrackingOperatorCorrections } from './queries/mysql-tracking-operator-corrections-query.js';
 import { decodeTrackingCard, decodeTrackingCards, decodeTrackingScan } from './tracking-result.js';
-import { recordWorkReport, requireTaskReportStep, type ReportStep } from './mysql-work-report.js';
+import {
+  openTrackingWork,
+  recordAuxiliaryWork,
+  requireTaskReportStep,
+  type ReportStep,
+} from './mysql-work-report.js';
 
 interface CardIdentityRow extends RowDataPacket {
   id: string;
@@ -157,20 +162,14 @@ export class MysqlTrackingRepository extends TrackingRepository {
           : await this.requireAuxiliaryStep(input.processStepId);
       const leader = await this.personnel.requireActive(input.personnelId, db, 'leader');
       const operator = await this.personnel.requireActive(input.operatorId, db);
-      await recordWorkReport(
-        db,
-        { taskId: task.id, step, operator },
-        input.quantity,
-        leader,
-        context.actorId,
-      );
+      await recordAuxiliaryWork(db, task.id, step, operator, input, leader, context.actorId);
       const [[row]] = await db.execute<VisitIdRow[]>('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
       await writeTransactionalAudit(db, {
         actorId: context.actorId,
         action,
         targetId: row.id,
         before: null,
-        after: { ...input, ...step },
+        after: { ...input, ...step, quantity: input.inputQuantity - input.scrapQuantity },
       });
       return row.id;
     });
@@ -225,13 +224,15 @@ export class MysqlTrackingRepository extends TrackingRepository {
               operatorId: string;
               operatorCode: string;
               operatorName: string;
+              inputQuantity: number;
+              scrapQuantity: number;
               quantity: number;
             })[]
         >(
           `SELECT r.task_id AS taskId, r.auxiliary_task_step_id AS stepId, s.step_order AS stepOrder,
                 r.process_step_id AS processStepId, r.step_code AS stepCode, r.step_name AS stepName,
                 r.operator_id AS operatorId, r.operator_code AS operatorCode, r.operator_name AS operatorName,
-                r.reported_quantity AS quantity
+                r.input_quantity AS inputQuantity, r.scrap_quantity AS scrapQuantity, r.reported_quantity AS quantity
          FROM production_work_report r LEFT JOIN production_task_step s ON s.id = r.auxiliary_task_step_id
          WHERE r.id = CAST(? AS UNSIGNED) AND r.report_type = 'auxiliary' FOR UPDATE OF r`,
           [id],
@@ -255,12 +256,13 @@ export class MysqlTrackingRepository extends TrackingRepository {
           current.operatorId === input.operatorId &&
           current.stepId === step.stepId &&
           current.processStepId === step.processStepId &&
-          current.quantity === input.quantity
+          current.inputQuantity === input.inputQuantity &&
+          current.scrapQuantity === input.scrapQuantity
         ) {
           throw new BusinessRuleError(
             'invalid-input',
             'VALIDATION_ERROR',
-            '请修改操作员、工序或报工数量',
+            '请修改操作员、工序、投入量或报废量',
           );
         }
 
@@ -272,7 +274,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
         const [updated] = await db.execute<ResultSetHeader>(
           `UPDATE production_work_report r
          SET auxiliary_task_step_id = ?, process_step_id = ?, step_code = ?, step_name = ?, operator_id = ?,
-             operator_code = ?, operator_name = ?, reported_quantity = ?
+             operator_code = ?, operator_name = ?, input_quantity = ?, scrap_quantity = ?
          WHERE r.id = CAST(? AS UNSIGNED) AND r.report_type = 'auxiliary' AND ${auxiliaryCorrectionWindowSql}`,
           [
             step.stepId,
@@ -282,7 +284,8 @@ export class MysqlTrackingRepository extends TrackingRepository {
             input.operatorId,
             operator.code,
             operator.name,
-            input.quantity,
+            input.inputQuantity,
+            input.scrapQuantity,
             id,
           ],
         );
@@ -302,7 +305,9 @@ export class MysqlTrackingRepository extends TrackingRepository {
             operatorId: input.operatorId,
             operatorCode: operator.code,
             operatorName: operator.name,
-            quantity: input.quantity,
+            inputQuantity: input.inputQuantity,
+            scrapQuantity: input.scrapQuantity,
+            quantity: input.inputQuantity - input.scrapQuantity,
             ...leader,
             reason: input.reason,
           },
@@ -743,4 +748,5 @@ async function insertVisit(
      VALUES (CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, CAST(? AS UNSIGNED))`,
     [cardId, stepId, person.personnelId, person.personnelCode, person.personnelName, actorId],
   );
+  await openTrackingWork(db, cardId, stepId);
 }

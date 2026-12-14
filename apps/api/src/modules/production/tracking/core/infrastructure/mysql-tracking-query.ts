@@ -112,6 +112,9 @@ interface TrackingVisitRow extends RowDataPacket {
   completed_at: string | null;
   completed_by: string | null;
   completion_kind: TrackingCompletionKind | null;
+  input_quantity: number;
+  scrap_quantity: number;
+  adjustment_quantity: number;
   reported_quantity: number | null;
 }
 
@@ -135,6 +138,9 @@ interface AuxiliaryReportRow extends RowDataPacket {
   report_leader_name: string;
   completed_at: string;
   completed_by: string;
+  input_quantity: number;
+  scrap_quantity: number;
+  adjustment_quantity: number;
   reported_quantity: number;
 }
 
@@ -179,7 +185,7 @@ const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_sta
   EXISTS (SELECT 1 FROM production_tracking_visit v WHERE v.card_id = c.id
     AND v.task_step_id = s.id AND v.completed_at IS NOT NULL) AS current_step_completed,
   (c.status = 'completed' OR (${cardReadyForOutputSql})) AS required_steps_completed,
-  (SELECT COUNT(*) FROM production_tracking_abnormality a WHERE a.card_id = c.id) AS abnormality_count,
+  (SELECT COUNT(*) FROM production_tracking_abnormality a WHERE a.card_id = c.id AND a.quantity > 0) AS abnormality_count,
   (SELECT COUNT(*) FROM production_tracking_item_mark m WHERE m.card_id = c.id
     AND m.active_code IS NOT NULL AND NOT EXISTS (
       SELECT 1 FROM production_tracking_scrap_item_mark scrap WHERE scrap.item_mark_id = m.id
@@ -200,12 +206,12 @@ const visitColumns = `v.id, v.card_id, c.card_no, c.task_id, t.task_no, v.task_s
   s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
   v.personnel_id, v.personnel_code, v.personnel_name, v.operator_id, v.operator_code, v.operator_name,
   r.report_leader_id, r.report_leader_code, r.report_leader_name, v.arrived_at, v.arrived_by,
-  v.completed_at, r.completed_by, v.completion_kind, r.reported_quantity`;
+  v.completed_at, r.completed_by, v.completion_kind, r.input_quantity, r.scrap_quantity, r.adjustment_quantity, IF(v.completed_at IS NULL,NULL,r.reported_quantity) AS reported_quantity`;
 const visitFrom = `production_tracking_visit v
   JOIN production_tracking_card c ON c.id = v.card_id
   JOIN production_task t ON t.id = c.task_id
   JOIN production_task_step s ON s.id = v.task_step_id AND s.task_id = c.task_id
-  LEFT JOIN production_work_report r ON r.visit_id = v.id`;
+  JOIN production_work_report r ON r.visit_id = v.id`;
 export const trackingOperatorCorrectionSql = `v.completion_kind IN ('reported', 'scrapped')
   AND v.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingOperatorCorrectionHours} HOUR)`;
 
@@ -222,7 +228,7 @@ export async function listTrackingCards(
     conditions,
     values,
     `EXISTS (SELECT 1 FROM production_tracking_abnormality a
-             WHERE a.card_id = c.id AND a.resolution = ?)`,
+             WHERE a.card_id = c.id AND a.quantity > 0 AND a.resolution = ?)`,
     filter.abnormalityResolution,
   );
   if (filter.keyword) {
@@ -292,6 +298,9 @@ interface ReportSummaryRow extends RowDataPacket {
   operator_id: string | null;
   operator_code: string | null;
   operator_name: string | null;
+  input_quantity: string;
+  scrap_quantity: string;
+  adjustment_quantity: string;
   tracking_count: string;
   tracking_quantity: string;
   auxiliary_count: string;
@@ -302,14 +311,21 @@ export async function readReportSummary(
   db: PoolConnection,
   range: ReportDateRange,
 ): Promise<StepReportSummary[]> {
+  const conditions: string[] = [];
+  const values: string[] = [range.startDate, range.endDate];
+  applyFilter(conditions, values, 'r.report_type = ?', range.reportType);
+  applyScrapFilter(conditions, range.hasScrap);
   const [rows] = await db.execute<ReportSummaryRow[]>(
     `SELECT d.task_id, t.task_no, t.product_name, d.step_id, s.step_order,
             d.process_step_id, d.step_code, d.step_name,
             d.operator_id, d.operator_code, d.operator_name,
-            d.tracking_count, d.tracking_quantity, d.auxiliary_count, d.auxiliary_quantity
+            d.input_quantity,d.scrap_quantity,d.adjustment_quantity,d.tracking_count, d.tracking_quantity, d.auxiliary_count, d.auxiliary_quantity
      FROM (
        SELECT r.id, r.completed_at, r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id) AS step_id,
               r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
+              SUM(r.input_quantity) OVER reports AS input_quantity,
+              SUM(r.scrap_quantity) OVER reports AS scrap_quantity,
+              SUM(r.adjustment_quantity) OVER reports AS adjustment_quantity,
               ROW_NUMBER() OVER (reports ORDER BY r.completed_at DESC, r.id DESC) AS report_rank,
               SUM(r.report_type = 'tracking') OVER reports AS tracking_count,
               SUM(IF(r.report_type = 'tracking', r.reported_quantity, 0)) OVER reports AS tracking_quantity,
@@ -318,6 +334,7 @@ export async function readReportSummary(
        FROM production_work_report r
        LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
        WHERE r.completed_at >= ? AND r.completed_at <= CONCAT(?, ' 23:59:59.999')
+       ${conditions.length ? ' AND ' + conditions.join(' AND ') : ''}
        WINDOW reports AS (PARTITION BY r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id),
                                        r.process_step_id, r.operator_id)
      ) d
@@ -325,7 +342,7 @@ export async function readReportSummary(
      LEFT JOIN production_task_step s ON s.id = d.step_id
      WHERE d.report_rank = 1
      ORDER BY d.completed_at DESC, d.id DESC`,
-    [range.startDate, range.endDate],
+    values,
   );
   return rows.map((row) => ({
     taskId: row.task_id,
@@ -339,6 +356,9 @@ export async function readReportSummary(
     operatorId: row.operator_id,
     operatorCode: row.operator_code,
     operatorName: row.operator_name,
+    inputQuantity: Number(row.input_quantity),
+    scrapQuantity: Number(row.scrap_quantity),
+    adjustmentQuantity: Number(row.adjustment_quantity),
     trackingCount: Number(row.tracking_count),
     trackingQuantity: Number(row.tracking_quantity),
     auxiliaryCount: Number(row.auxiliary_count),
@@ -353,7 +373,7 @@ export const latestAuxiliaryCorrectionSql = `SELECT MAX(l.id) FROM operation_log
 const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
   r.report_leader_id, r.report_leader_code, r.report_leader_name,
-  r.completed_at, r.completed_by, r.reported_quantity,
+  r.completed_at, r.completed_by, r.input_quantity,r.scrap_quantity,r.adjustment_quantity,r.reported_quantity,
   t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.version AS card_version,
   s.id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
   (${auxiliaryCorrectionWindowSql}) AS can_correct,
@@ -365,12 +385,19 @@ const reportFrom = `production_work_report r
   LEFT JOIN production_tracking_card c ON c.id = v.card_id
   LEFT JOIN production_task_step s ON s.id = COALESCE(v.task_step_id, r.auxiliary_task_step_id)`;
 
+function applyScrapFilter(conditions: string[], hasScrap?: boolean) {
+  if (hasScrap !== undefined)
+    conditions.push(hasScrap ? 'r.scrap_quantity > 0' : 'r.scrap_quantity = 0');
+}
+
 export async function listTrackingReports(
   db: PoolConnection,
   filter: TrackingReportFilter,
 ): Promise<TrackingPage<ProductionReport>> {
   const conditions: string[] = [];
   const values: string[] = [];
+  conditions.push('r.completed_at IS NOT NULL');
+  applyScrapFilter(conditions, filter.hasScrap);
   applyFilter(conditions, values, 'r.report_type = ?', filter.reportType);
   applyFilter(conditions, values, 'r.task_id = CAST(? AS UNSIGNED)', filter.taskId);
   applyFilter(conditions, values, 's.id = CAST(? AS UNSIGNED)', filter.stepId);
@@ -423,6 +450,9 @@ function mapAuxiliaryReport(row: AuxiliaryReportRow): AuxiliaryReport {
     reportLeaderId: row.report_leader_id,
     reportLeaderCode: row.report_leader_code,
     reportLeaderName: row.report_leader_name,
+    inputQuantity: row.input_quantity,
+    scrapQuantity: row.scrap_quantity,
+    adjustmentQuantity: row.adjustment_quantity,
     reportedQuantity: row.reported_quantity,
     completedBy: row.completed_by,
     completedAt: beijingWallDateTimeToISOString(row.completed_at),
@@ -500,7 +530,7 @@ export async function readTrackingWorkbench(
   const [completed] = await db.execute<TrackingReportedQuantityRow[]>(
     `SELECT v.task_step_id AS step_id, COUNT(*) AS card_count, SUM(r.reported_quantity) AS quantity
      FROM production_work_report r JOIN production_tracking_visit v ON v.id = r.visit_id
-     WHERE r.task_id = CAST(? AS UNSIGNED) AND r.report_type = 'tracking'
+     WHERE r.task_id = CAST(? AS UNSIGNED) AND r.report_type = 'tracking' AND r.completed_at IS NOT NULL
      GROUP BY v.task_step_id`,
     [taskId],
   );
@@ -535,7 +565,7 @@ export async function readTrackingWorkbench(
           AND o.unit = ? AND o.status = 'confirmed') AS output_quantity,
        (SELECT COUNT(*) FROM production_tracking_abnormality a
         JOIN production_tracking_card ac ON ac.id = a.card_id
-        WHERE ac.task_id = CAST(? AS UNSIGNED)) AS abnormality_count
+        WHERE ac.task_id = CAST(? AS UNSIGNED) AND a.quantity > 0) AS abnormality_count
      FROM production_tracking_card WHERE task_id = CAST(? AS UNSIGNED)`,
     [taskId, task.productId, task.unit, taskId, taskId],
   );
@@ -567,7 +597,7 @@ async function readAbnormalityLabels(
     `SELECT a.card_id, l.label FROM production_tracking_abnormality a
      JOIN production_tracking_abnormality_label_assignment al ON al.abnormality_id = a.id
      JOIN production_tracking_abnormality_label l ON l.id = al.label_id
-     WHERE a.card_id IN (${idPlaceholders(cardIds)}) ORDER BY a.id, al.label_order`,
+     WHERE a.quantity > 0 AND a.card_id IN (${idPlaceholders(cardIds)}) ORDER BY a.id, al.label_order`,
     [...cardIds],
   );
   const labels = groupBy(rows, (row) => row.card_id);
@@ -645,6 +675,9 @@ function mapVisit(row: TrackingVisitRow): TrackingVisit {
       row.completed_at === null ? null : beijingWallDateTimeToISOString(row.completed_at),
     completedBy: row.completed_by,
     completionKind: row.completion_kind,
+    inputQuantity: row.input_quantity,
+    scrapQuantity: row.scrap_quantity,
+    adjustmentQuantity: row.adjustment_quantity,
     reportedQuantity: row.reported_quantity,
   };
 }

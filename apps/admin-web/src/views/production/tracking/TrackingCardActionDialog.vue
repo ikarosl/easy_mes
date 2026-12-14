@@ -48,9 +48,10 @@
     </InlineHint>
     <InlineHint
       v-else-if="action === 'adjust'"
+      tone="warning"
       class="action-hint"
     >
-      填写调整后的盘量。已登记的报工保留原数量。实物损坏请登记报废。
+      请填写复点后的实际盘量。报废量填错了，请先更正报废。确认调整盘量后，即使调回原数，也不能再改此前登记的报废量。已确认的报工量保持不变。实物损坏请登记报废。
     </InlineHint>
     <el-form
       id="tracking-card-action"
@@ -140,7 +141,13 @@
             tone="warning"
             class="action-hint"
           >
-            报废会扣减本盘余量，选中的实物码将标记为报废。该笔异常登记后可在详情查阅。
+            报废会扣减本盘余量，选中的实物码将标记为报废。
+            <template v-if="discoveryVisit && !discoveryVisit.completedAt"
+              >本次报废计入本站报废量。<template v-if="quantity === current.quantity"
+                >确认后整盘报废，本站报工量为 0。</template
+              ></template
+            >
+            <template v-else>本次报废不计入工序报工。</template>
           </InlineHint>
           <el-form-item
             label="报废实物"

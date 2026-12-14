@@ -41,7 +41,8 @@ export interface AuxiliaryReportInput {
   processStepId: string;
   personnelId: string;
   operatorId: string;
-  quantity: number;
+  inputQuantity: number;
+  scrapQuantity: number;
 }
 
 export interface TaskStepReportInput extends Omit<AuxiliaryReportInput, 'processStepId'> {
@@ -59,12 +60,13 @@ export interface CorrectAuxiliaryReportInput extends Omit<
 }
 
 export interface ReportDateRange {
+  reportType?: ReportType;
+  hasScrap?: boolean;
   startDate: string;
   endDate: string;
 }
 
 export interface TrackingReportFilter extends TrackingPagination, Partial<ReportDateRange> {
-  reportType?: ReportType;
   stepKeyword?: string;
   operatorKeyword?: string;
   leaderKeyword?: string;

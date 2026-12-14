@@ -99,6 +99,30 @@
         }}</template></el-table-column
       >
       <el-table-column
+        label="投入量"
+        min-width="90"
+        align="right"
+        ><template #default="{ row }">{{
+          trackingQuantity(row.visit?.inputQuantity ?? null)
+        }}</template></el-table-column
+      >
+      <el-table-column
+        label="报废量"
+        min-width="90"
+        align="right"
+        ><template #default="{ row }">{{
+          trackingQuantity(row.visit?.scrapQuantity ?? null)
+        }}</template></el-table-column
+      >
+      <el-table-column
+        label="复点增减"
+        min-width="95"
+        align="right"
+        ><template #default="{ row }">{{
+          trackingQuantity(row.visit?.adjustmentQuantity ?? null)
+        }}</template></el-table-column
+      >
+      <el-table-column
         label="报工量"
         min-width="115"
         align="right"
@@ -175,9 +199,12 @@
             <el-tag :type="item.resolution === 'scrap' ? 'danger' : 'success'">{{
               abnormalityResolutionLabels[item.resolution]
             }}</el-tag>
-            <strong class="affected-quantity"
-              >登记影响 {{ trackingQuantity(item.quantity) }}</strong
-            >
+            <strong class="affected-quantity">{{
+              item.quantity === 0
+                ? '已撤销'
+                : (item.resolution === 'scrap' ? '报废量 ' : '返修量 ') +
+                  trackingQuantity(item.quantity)
+            }}</strong>
           </div>
           <div
             v-if="item.resolution === 'scrap'"
@@ -190,7 +217,12 @@
               >查看变更记录</el-button
             >
             <el-button
-              v-if="canCorrectScrap"
+              v-if="
+                canCorrectScrap &&
+                (!item.quantityBlockedReason ||
+                  item.scrappedItemMarks.length ||
+                  card.activeItemMarkCount)
+              "
               type="primary"
               link
               :disabled="abnormalities.loading.value || abnormalities.failed.value"
@@ -198,6 +230,19 @@
               >更正报废</el-button
             >
           </div>
+        </div>
+        <div
+          v-if="item.resolution === 'scrap'"
+          class="record-meta"
+        >
+          {{
+            item.quantity === 0
+              ? '不计入报废量'
+              : item.workReportId
+                ? '计入发现工序的报废量'
+                : '未计入工序报工'
+          }}
+          <span v-if="item.quantityBlockedReason"> · {{ item.quantityBlockedReason }}</span>
         </div>
         <div class="record-meta">
           发现工序 {{ item.taskStepName || '尚未到站' }} · 关联工序

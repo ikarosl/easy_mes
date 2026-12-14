@@ -163,6 +163,15 @@ export class TrackingWorkbenchQueryDto {
 }
 
 export class ReportSummaryQueryDto {
+  @ApiPropertyOptional({ description: '只看有报废或无报废的工序作业。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  hasScrap?: boolean;
+  @ApiPropertyOptional({ enum: reportTypes, enumName: 'ReportType' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(reportTypes)
+  reportType?: ReportType;
   @ApiProperty({ format: 'date', description: '报工开始日期，按北京时间计算，含当天。' })
   @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
   startDate!: string;
@@ -173,6 +182,11 @@ export class ReportSummaryQueryDto {
 }
 
 export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({ description: '只看有报废或无报废的工序作业。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  hasScrap?: boolean;
   @ApiPropertyOptional({ enum: reportTypes, enumName: 'ReportType' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(reportTypes)
@@ -256,12 +270,21 @@ export class CreateProductionTrackingCardDto
 }
 
 export class AuxiliaryReportInputDto
-  extends IntersectionType(
-    TrackingTaskParamDto,
-    PickType(CreateProductionTrackingCardDto, ['personnelId', 'quantity']),
-  )
+  extends IntersectionType(TrackingTaskParamDto, TrackingPersonnelInputDto)
   implements AuxiliaryReportInput
 {
+  @ApiProperty(quantityInput)
+  @IsInt()
+  @Min(1)
+  @Max(workOrderQuantityMax)
+  inputQuantity!: number;
+
+  @ApiProperty(reportedQuantityRange)
+  @IsInt()
+  @Min(0)
+  @Max(workOrderQuantityMax)
+  scrapQuantity!: number;
+
   @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   operatorId!: string;
@@ -273,7 +296,12 @@ export class AuxiliaryReportInputDto
 
 export class TaskStepReportDto
   extends IntersectionType(
-    PickType(AuxiliaryReportInputDto, ['personnelId', 'operatorId', 'quantity']),
+    PickType(AuxiliaryReportInputDto, [
+      'personnelId',
+      'operatorId',
+      'inputQuantity',
+      'scrapQuantity',
+    ]),
     PickType(CreateProductionTrackingCardDto, ['stepId']),
   )
   implements Omit<TaskStepReportInput, 'taskId'> {}
@@ -574,6 +602,13 @@ export class TrackingVisitDto
   @ApiProperty({ type: String, enum: [...trackingCompletionKinds], nullable: true })
   completionKind!: TrackingCompletionKind | null;
 
+  @ApiProperty(quantityInput)
+  inputQuantity!: number;
+  @ApiProperty(nonnegativeInteger)
+  scrapQuantity!: number;
+  @ApiProperty({ type: 'integer' })
+  adjustmentQuantity!: number;
+
   @ApiProperty({ ...reportedQuantityRange, nullable: true })
   reportedQuantity!: number | null;
 }
@@ -676,6 +711,9 @@ export class AuxiliaryReportDto
     'taskNo',
     'stepCode',
     'stepName',
+    'inputQuantity',
+    'scrapQuantity',
+    'adjustmentQuantity',
     'completedAt',
     'completedBy',
   ])
@@ -696,7 +734,7 @@ export class AuxiliaryReportDto
   @ApiProperty()
   canCorrect!: boolean;
 
-  @ApiProperty(quantityInput)
+  @ApiProperty(reportedQuantityRange)
   reportedQuantity!: number;
 
   @ApiProperty(databaseId)
@@ -741,6 +779,12 @@ export class StepReportSummaryDto
   @ApiProperty({ type: 'integer', nullable: true, minimum: 1 })
   stepOrder!: number | null;
 
+  @ApiProperty(nonnegativeInteger)
+  inputQuantity!: number;
+  @ApiProperty(nonnegativeInteger)
+  scrapQuantity!: number;
+  @ApiProperty({ type: 'integer' })
+  adjustmentQuantity!: number;
   @ApiProperty(nonnegativeInteger)
   trackingCount!: number;
 
@@ -793,9 +837,17 @@ export class AuxiliaryCorrectionDto
   step!: string;
 
   @ApiProperty(quantityInput)
+  previousInputQuantity!: number;
+  @ApiProperty(reportedQuantityRange)
+  previousScrapQuantity!: number;
+  @ApiProperty(quantityInput)
+  inputQuantity!: number;
+  @ApiProperty(reportedQuantityRange)
+  scrapQuantity!: number;
+  @ApiProperty(reportedQuantityRange)
   previousQuantity!: number;
 
-  @ApiProperty(quantityInput)
+  @ApiProperty(reportedQuantityRange)
   quantity!: number;
 }
 

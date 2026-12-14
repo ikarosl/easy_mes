@@ -7,6 +7,9 @@ export interface ReportGroup {
   title: string;
   subtitle: string;
   stepCode?: string;
+  inputQuantity: number;
+  scrapQuantity: number;
+  adjustmentQuantity: number;
   trackingQuantity: number;
   auxiliaryQuantity: number;
   entries: StepReportSummaryDto[];
@@ -43,9 +46,20 @@ export function groupReports(rows: StepReportSummaryDto[], grouping: ReportGroup
     const label = reportGroupLabel(row, grouping);
     let group = groups.get(label.key);
     if (!group) {
-      group = { ...label, trackingQuantity: 0, auxiliaryQuantity: 0, entries: [] };
+      group = {
+        ...label,
+        inputQuantity: 0,
+        scrapQuantity: 0,
+        adjustmentQuantity: 0,
+        trackingQuantity: 0,
+        auxiliaryQuantity: 0,
+        entries: [],
+      };
       groups.set(label.key, group);
     }
+    group.inputQuantity += row.inputQuantity;
+    group.scrapQuantity += row.scrapQuantity;
+    group.adjustmentQuantity += row.adjustmentQuantity;
     group.trackingQuantity += row.trackingQuantity;
     group.auxiliaryQuantity += row.auxiliaryQuantity;
     group.entries.push(row);

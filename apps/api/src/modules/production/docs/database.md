@@ -11,7 +11,7 @@
 
 ## 怎样汇总追踪卡和辅助报工？
 
-生产模块在 `production_work_report` 中为每笔[报工](workbench-reporting.md)保存一行。追踪卡确认本站报工或待报工时整盘报废，结束作业和写入报工在同一事务完成。辅助报工直接关联任务，同一任务和工序可登记多次。任务改挂、取消或结束后仍按原任务 ID 查询。
+生产模块在 `production_work_report` 中为每次[工序作业](workbench-reporting.md#投入量报废量和报工量怎么算)保存一行。追踪卡到站时建行，报工时更新同一行。只有 `completed_at` 有值才计入报工。辅助报工直接关联任务，同一任务和工序可登记多次。任务改挂、取消或结束后仍按原任务 ID 查询。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -23,17 +23,20 @@
 | `step_code` / `step_name` | VARCHAR(100) | 选任务工序时取任务下达时的工序编码和名称，按标准工序单独登记时取登记或最近一次更换工序时的编码和名称 |
 | `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 实际操作员的名册 ID、编号和姓名，更正时同步更新 |
 | `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 确认报工或办理整盘报废的组长及当时编号、姓名 |
-| `reported_quantity` | INT UNSIGNED | 辅助报工保存当前有效数量，追踪卡取确认时剩余盘量，待报工时整盘报废记 0 |
-| `completed_by` | ID | 提交报工的登录账号 ID |
-| `completed_at` | DATETIME(3) | 追踪卡取本站完成时间，辅助报工默认 CURRENT_TIMESTAMP(3) |
+| `input_quantity` | INT UNSIGNED | 到站时的盘量或辅助报工手填的投入量。上一道报废更正时，可能同步修改尚未报工的本站投入量 |
+| `scrap_quantity` | INT UNSIGNED，默认 0 | 本站有效报废量。随盘报废按异常的 `work_report_id` 核对，辅助报工直接填报 |
+| `adjustment_quantity` | INT，默认 0 | 本站待报工时人工复点增减之和，可为负数 |
+| `reported_quantity` | INT UNSIGNED，存储生成列 | 数据库按投入量加复点增减再减报废量计算。待报工时只作预计数量 |
+| `completed_by` | ID，可空，默认 NULL | 提交报工的登录账号 ID |
+| `completed_at` | DATETIME(3)，可空，默认 NULL | 本站完成时间或辅助报工登记时间。待报工时和提交账号一同留空 |
 
 报工列表的 `id` 对应明细主键。追踪卡报工的 `visitId` 对应到站作业主键，更正操作员和查询更正历史都使用 `visitId`。按任务工序查报工时，追踪卡取到站作业的 `task_step_id`，辅助报工取 `auxiliary_task_step_id`。按标准工序单独登记的报工按标准工序 ID（`process_step_id`）归集。工序编码和名称供查找，无法定位到路线中的某一步。
 
-新报工必填操作员和组长，早期未登记的人员资料留空。唯一索引 `uk_work_report_visit (visit_id)` 保证同一次到站最多报工一次。按任务查最近记录用 `idx_work_report_task (task_id, completed_at, id)`，跨任务查询用 `idx_work_report_completed (completed_at, id)`。见[统一报工迁移](../../../../../../packages/database/migrations/0034_production_work_report.up.sql)。
+新报工必填操作员和组长，早期未登记的人员资料留空。唯一索引 `uk_work_report_visit (visit_id)` 保证同一次到站最多报工一次。按任务查最近记录用 `idx_work_report_task (task_id, completed_at, id)`，跨任务查询用 `idx_work_report_completed (completed_at, id)`。见[工序作业迁移](../../../../../../packages/database/migrations/0042_production_operation_quantities.up.sql)。
 
 更正辅助报工时，生产模块锁定原明细并核对最近一次更正日志编号（首次为空），在同一事务内更新明细和追加[操作日志](../../../common/audit/docs/database.md)。按 `production.auxiliary.correct` 和报工明细 ID 查每次更正前后的工序、操作员和数量，以及更正组长、原因、登录账号和时间。
 
-按员工和标准工序汇总时，按 `operator_id, process_step_id` 分组求和 `reported_quantity`。查路线进度时只取追踪卡报工，按 `visit_id` 关联[到站作业](#6-怎样按卡和工序查一次报工)，按 `task_step_id` 分组，同一工序在不同站点分别计量。
+排除 `completed_at` 为空的作业后，按员工和标准工序汇总时按 `operator_id, process_step_id` 分组求和 `reported_quantity`。查路线进度时只取追踪卡报工，按 `visit_id` 关联[到站作业](#6-怎样按卡和工序查一次报工)，按 `task_step_id` 分组，同一工序在不同站点分别计量。
 
 ## 字段表怎么看？
 
@@ -165,7 +168,7 @@
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 本次到站的登记组长及当时编号、姓名 |
 | `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 本站操作员及选定时的编号、姓名，到站时可待选。报工和本站异常共用这份归属 |
 | `arrived_at` / `arrived_by` | 时间点 / ID，时间默认当前时间 | 首次到站时间和登录账号 |
-| `completed_at` | 时间点，可空 | 首次完成本站的时间，操作员更正期限以此为准 |
+| `completed_at` | 时间点，可空 | 本站完成时间，操作员更正期限以此为准。整盘报废更正后若回到待报工，则清空完成时间和完成方式 |
 | `completion_kind` | VARCHAR(20)，可空 | `reported` 表示组长确认报工，`scrapped` 表示待报工时整盘报废结束本站 |
 
 拿到追踪卡号后，先按 `production_tracking_card.card_no` 查卡的 `id`。查询本盘实际第几次到站时，按 `arrived_at, id` 排序。知道任务工序的当前序号时，用卡的 `task_id` 和 `step_order` 查 `production_task_step.id`，对应[任务工序唯一索引](../../../../../../packages/database/migrations/0015_production_tasks.up.sql) `uk_production_task_step_order (task_id, step_order)`。
@@ -201,8 +204,9 @@
 | --- | --- | --- |
 | `id` / `card_id` | ID | 异常及所属卡 |
 | `visit_id` | ID，可空 | 发现异常时的本站作业，供查询操作员。未到站的预制卡留空，后来到站也保留原样 |
+| `work_report_id` | ID，可空，默认 NULL | 发现异常时待报工的工序作业 ID。首道到站前或本站完成后发现的异常留空。按 `idx_tracking_abnormality_work_report (work_report_id)` 查本站各笔异常 |
 | `task_step_id` / `related_task_step_id` | ID，可空 | 登记时卡所在的任务工序，以及现场另选的已到过工序；预制卡可以尚未到站 |
-| `resolution` / `quantity` | VARCHAR(20) / INT UNSIGNED | `repair` 返修或 `scrap` 报废，本次处理的件数 |
+| `resolution` / `quantity` | VARCHAR(20) / INT UNSIGNED | `repair` 返修或 `scrap` 报废，当前有效件数。报废量更正为 0 表示本次报废已撤销 |
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 本次异常登记组长及当时编号、姓名 |
 | `created_by` / `created_at` | ID / 时间点，默认当前时间 | 登录办理人及登记时间 |
 
@@ -216,7 +220,7 @@
 
 `production_tracking_scrap_item_mark` 每行是一件已绑定实物当前归属的报废记录。`abnormality_id` 和 `item_mark_id`（均为 ID）共同作主键，`mark_code_snapshot`（VARCHAR(32)）保留该件被选入时的刻码。绑定 ID 唯一，同一件实物同时只能归入一笔报废。各工序报废均可含未绑定件，总件数以异常登记为准。
 
-同数量更正时，在原报废记录下移除误选的绑定、补入实际报废的绑定。同一事务按异常 ID 写入[操作日志](../../../common/audit/docs/database.md)，保存更正前后全部绑定 ID 和对应刻码。首次更正的变更前快照保留原登记选码。原报废扣量流水只保留一笔。
+[更正报废](tracking.md#报废量填错了怎么办)时，在原报废记录下移除误选的绑定、补入实际报废的绑定。同一事务按异常 ID 写入[操作日志](../../../common/audit/docs/database.md)，保存更正前后数量、全部绑定 ID 和对应刻码。首次更正的变更前快照保留原登记选码。只改实物码时不产生盘量变动。
 
 ### 哪次操作改变了盘量？
 
@@ -225,13 +229,13 @@
 | 字段 | 类型及默认值 | 用途 |
 | --- | --- | --- |
 | `id` / `card_id` | ID | 变动及所属卡 |
-| `scenario` / `abnormality_id` | VARCHAR(24) / ID，可空 | `scrap` 只扣量，关联本次异常，异常 ID 唯一。`quantity_adjustment` 为人工复点，可增减，异常 ID 留空 |
+| `scenario` / `abnormality_id` | VARCHAR(24) / ID，可空 | `scrap` 为登记报废，`scrap_correction` 按更正差额增减。按 `(abnormality_id,id)` 查询同一次报废的历次变动。`quantity_adjustment` 为人工复点，可增减，异常 ID 留空 |
 | `previous_quantity` / `quantity` | INT UNSIGNED | 变动前后的整盘件数。报废可扣到零 |
-| `reason` | TEXT，可空 | 人工调量须填原因。报废原因通过关联的异常和标签查看 |
+| `reason` | TEXT，可空 | 人工调量和更正报废须填原因。报废原因通过关联的异常和标签查看 |
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 登记时的现场人员、编号、姓名 |
 | `created_by` / `created_at` | ID / 时间点，默认当前时间 | 办理账号和记录时间 |
 
-变动影响以后确认报工的盘量，历史报工按本站已保存的数量查询。
+一次更正涉及的异常、实物码、盘量、工序作业和操作日志在同一事务中更新。用异常 ID 和 `production.tracking.abnormality.correct_scrap` 查操作日志。
 
 ## 一盘成品登记了几次，哪次已入库？
 
