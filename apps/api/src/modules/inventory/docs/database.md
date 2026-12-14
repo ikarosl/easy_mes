@@ -39,7 +39,7 @@
 
 入库明细的 `purchase_order_line_id` 和 `procurement_receipt_line_id` 分别引用 `procurement_order_line.id` 和 `procurement_receipt_line.id`。采购入库必填采购行，到货行可空。其他入库和生产退料两项均为空。确认后采购行、到货行和批次固定，入库量更正为 0 仍保留原关联。两个来源字段各与明细 ID 建一个索引，用于追溯历次实收。
 
-`received_at DATETIME(3)`（可空）记录采购入库、其他入库每行的实际入库时间，补录时可以早于制单时间。核对系统确认时间看主单的 `confirmed_at`。新批次草稿用 `draft_storage_location TEXT`、`draft_expires_on DATE` 和 `draft_batch_parameter VARCHAR(50)`（均可空）暂存选填资料。同组各行须一致。确认时写入批次档案并清空该组有效行的暂存值。已有批次直接读批次档案。
+`received_at DATETIME(3)`（可空）记录采购入库、其他入库每行的实际入库时间，补录时可以早于制单时间。核对系统确认时间看主单的 `confirmed_at`。新批次草稿用 `draft_storage_location TEXT`、`draft_expires_on DATE`、`draft_batch_parameter VARCHAR(50)` 和 `draft_batch_remark TEXT`（均可空）暂存选填资料。同组各行须一致。确认时写入批次档案并清空该组有效行的暂存值。已有批次直接读批次档案。
 
 入库明细的 `(batch_id, id)` 索引用于按批次核对有效入库数量和实物采购来源。
 
@@ -55,11 +55,11 @@
 | `material_variant_id`、`product_id` | 二选一，其余为空。分别引用 `material_variants.id`、`products.id`。基础物料由版本的 `material_id` 确定。 |
 | `item_code_snapshot VARCHAR(122)`、`unit_snapshot VARCHAR(20)` | 建批时的完整编码和基本单位。 |
 | `supplier_id BIGINT UNSIGNED`（可空） | 物料批次独立保存的供应商 ID。按物料版本、供应商、批次状态和 ID 建索引。批次列表按 ID 读取采购供应商的当前名称。成品批次留空。 |
-| `storage_location TEXT`、`expires_on DATE`、`batch_parameter VARCHAR(50)`（均可空） | 整批共用的库位、有效期至和参数。只存到期日，按[查询当天日期判断是否临期](purchase-inbound-design.md#哪些批次快到期了)。 |
+| `storage_location TEXT`、`expires_on DATE`、`batch_parameter VARCHAR(50)`、`batch_remark TEXT`（均可空） | 整批共用的库位、有效期至、参数和批次备注。明细备注单独保存在明细行的 `remark`。只存到期日，按[查询当天日期判断是否临期](purchase-inbound-design.md#哪些批次快到期了)。 |
 | `manual_unit_price VARCHAR(100)`（可空）、`price_source VARCHAR(16)`（可空） | 手动单价沿用采购报价的非负十进制输入。默认采用 `manual` 手动价或 `purchase` 采购推算价，未选择时留空。采购推算价按[采购取价公式](../../procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算)实时计算，批次修改用版本号核对。 |
 | `batch_status VARCHAR(24)`、`version INT UNSIGNED`、`created_by`、`created_at` | 初始 `available`，冻结为 `frozen`，停用为 `disabled`。版本默认 1。保留建批人和建批时间。 |
 
-批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录库位、有效期至和参数，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
+批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录有效期至、库位、参数和批次备注，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
 
 ### 库存流水与余额缓存
 

@@ -254,20 +254,27 @@
       </el-table-column>
       <template v-if="showInboundDetails && !embedded">
         <el-table-column
+          prop="expiresOn"
+          label="有效期至"
+          width="112"
+        />
+        <el-table-column
           prop="storageLocation"
           label="库位"
           min-width="105"
           show-overflow-tooltip
         />
         <el-table-column
-          prop="expiresOn"
-          label="有效期至"
-          width="112"
-        />
-        <el-table-column
           prop="batchParameter"
           label="参数"
           min-width="110"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          v-if="order.lines.some((line) => line.batchRemark)"
+          prop="batchRemark"
+          label="批次备注"
+          min-width="130"
           show-overflow-tooltip
         />
       </template>

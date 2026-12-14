@@ -56,6 +56,9 @@ class BatchDetailsDto {
   @ApiProperty({ type: String, nullable: true }) storageLocation!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true }) expiresOn!: string | null;
   @ApiProperty({ type: String, nullable: true }) batchParameter!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: '批次备注' }) batchRemark!:
+    | string
+    | null;
 }
 
 export class InventoryBatchDto extends BatchDetailsDto {

@@ -1492,6 +1492,11 @@ export interface InventoryBatchDto {
   /** @nullable */
   batchParameter: string | null;
   /**
+   * 批次备注
+   * @nullable
+   */
+  batchRemark: string | null;
+  /**
    * 有库存时距离到期的天数，负数表示已过期
    * @nullable
    */
@@ -1706,6 +1711,11 @@ export interface InventoryLineDto {
   expiresOn: string | null;
   /** @nullable */
   batchParameter: string | null;
+  /**
+   * 批次备注
+   * @nullable
+   */
+  batchRemark: string | null;
   /** @nullable */
   receivedAt: string | null;
   id: string;
@@ -1931,6 +1941,12 @@ export interface BatchDetailsUpdateDto {
    * @nullable
    */
   batchParameter?: string | null;
+  /**
+   * 批次备注。入库时仅新建批次可填，已有批次请在批次详情维护。
+   * @maxLength 2000
+   * @nullable
+   */
+  batchRemark?: string | null;
 }
 
 export interface BatchSupplierUpdateDto {
@@ -1959,6 +1975,12 @@ export interface PurchaseInboundLineDto {
    * @nullable
    */
   batchParameter?: string | null;
+  /**
+   * 批次备注。入库时仅新建批次可填，已有批次请在批次详情维护。
+   * @maxLength 2000
+   * @nullable
+   */
+  batchRemark?: string | null;
   /** @nullable */
   receivedAt?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -2041,6 +2063,12 @@ export interface InventoryDraftLineDto {
    * @nullable
    */
   batchParameter?: string | null;
+  /**
+   * 批次备注。入库时仅新建批次可填，已有批次请在批次详情维护。
+   * @maxLength 2000
+   * @nullable
+   */
+  batchRemark?: string | null;
   /** @nullable */
   receivedAt?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */

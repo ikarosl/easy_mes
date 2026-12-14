@@ -146,8 +146,8 @@ async function createStockBatch(
     await db.execute(
       `INSERT INTO item_batch
          (batch_code, material_variant_id, product_id, item_code_snapshot, unit_snapshot,
-          supplier_id, price_source, storage_location, expires_on, batch_parameter, batch_status, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', CAST(? AS UNSIGNED), CURRENT_TIMESTAMP(3))`,
+          supplier_id, price_source, storage_location, expires_on, batch_parameter, batch_remark, batch_status, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', CAST(? AS UNSIGNED), CURRENT_TIMESTAMP(3))`,
       [
         batchCode,
         line.materialVariantId,
@@ -159,6 +159,7 @@ async function createStockBatch(
         line.storageLocation,
         line.expiresOn,
         line.batchParameter,
+        line.batchRemark,
         actorId,
       ],
     );
@@ -167,7 +168,7 @@ async function createStockBatch(
   }
   await db.execute(
     `UPDATE inbound_detail SET batch_id = CAST(? AS UNSIGNED), new_batch_key = ?,
-       draft_storage_location = NULL, draft_expires_on = NULL, draft_batch_parameter = NULL
+       draft_storage_location = NULL, draft_expires_on = NULL, draft_batch_parameter = NULL, draft_batch_remark = NULL
      WHERE id = CAST(? AS UNSIGNED)`,
     [batchId, group, detailId],
   );

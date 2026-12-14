@@ -31,11 +31,15 @@
       </el-alert>
       <template v-if="batch && batch.id === contentLocation?.batchId">
         <el-descriptions
+          class="batch-overview"
           :column="2"
           border
         >
           <el-descriptions-item label="库存批号">{{ batch.batchCode }}</el-descriptions-item>
-          <el-descriptions-item label="批次状态">
+          <el-descriptions-item
+            label="批次状态"
+            class-name="batch-status"
+          >
             <el-tag :type="batchStatusMeta(batch.batchStatus).type">{{
               batchStatusMeta(batch.batchStatus).label
             }}</el-tag>
@@ -453,6 +457,23 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
 }
 .inventory-drawer-content :deep(.el-descriptions) {
   margin-bottom: 16px;
+}
+.batch-overview :deep(.el-descriptions__table) {
+  table-layout: fixed;
+}
+.batch-overview :deep(.el-descriptions__label) {
+  width: 94px;
+}
+.batch-overview :deep(.batch-status) {
+  width: 23%;
+}
+.batch-overview :deep(.el-descriptions__content) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .batch-overview :deep(.el-descriptions__label) {
+    width: 22%;
+  }
 }
 .issuance-state {
   color: var(--el-text-color-secondary);

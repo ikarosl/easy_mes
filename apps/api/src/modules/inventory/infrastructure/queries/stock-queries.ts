@@ -204,6 +204,7 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
     b.item_code_snapshot AS code, COALESCE(m.material_name,p.product_name,b.item_code_snapshot) AS name,
     b.unit_snapshot AS unit, b.batch_status AS batchStatus,
     b.storage_location AS storageLocation, b.expires_on AS expiresOn, b.batch_parameter AS batchParameter,
+    b.batch_remark AS batchRemark,
     CASE WHEN SUM(q.current_quantity) > 0 THEN DATEDIFF(b.expires_on, CURRENT_DATE) END AS expiryDays,
     CAST(${availableQuantity} AS CHAR) AS availableQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity
@@ -378,6 +379,7 @@ export function readOrder(
        ${inbound ? 'COALESCE(b.storage_location, d.draft_storage_location)' : 'b.storage_location'} AS storageLocation,
        ${inbound ? 'COALESCE(b.expires_on, d.draft_expires_on)' : 'b.expires_on'} AS expiresOn,
        ${inbound ? 'COALESCE(b.batch_parameter, d.draft_batch_parameter)' : 'b.batch_parameter'} AS batchParameter,
+       ${inbound ? 'COALESCE(b.batch_remark, d.draft_batch_remark)' : 'b.batch_remark'} AS batchRemark,
        d.quantity, d.effective_quantity AS effectiveQuantity, d.remark,
        ${inbound ? 'd.target_mode' : "'existing'"} AS targetMode, ${inbound ? 'd.new_batch_key' : 'NULL'} AS newBatchKey,
        CAST(t.id AS CHAR) AS transactionId,

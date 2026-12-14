@@ -224,6 +224,18 @@ class BatchDetailsInputDto {
   @IsString()
   @MaxLength(inventoryBatchParameterLimit)
   batchParameter?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 2000,
+    description: '批次备注。入库时仅新建批次可填，已有批次请在批次详情维护。',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  batchRemark?: string | null;
 }
 
 export class InventoryDraftLineDto extends BatchDetailsInputDto {
@@ -317,6 +329,7 @@ class PurchaseInboundLineDto extends PickType(InventoryDraftLineDto, [
   'storageLocation',
   'expiresOn',
   'batchParameter',
+  'batchRemark',
 ]) {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
   @ApiPropertyOptional({ ...idField, nullable: true })

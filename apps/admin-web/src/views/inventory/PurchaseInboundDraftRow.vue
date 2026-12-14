@@ -6,7 +6,7 @@
         :icon="expanded ? ArrowDown : ArrowRight"
         :aria-expanded="expanded"
         :aria-label="`第 ${index + 1} 行补充信息`"
-        title="实际入库时间、库位、有效期至和参数"
+        title="实际入库时间、有效期至、库位、参数和批次备注"
         @click="expanded = !expanded"
       />
     </td>
@@ -64,6 +64,12 @@
           @update:model-value="selectPurchase"
         />
       </el-form-item>
+      <div
+        v-if="line.purchase"
+        class="secondary-text"
+      >
+        供应商 {{ line.purchase.supplierName }}
+      </div>
     </td>
     <td>
       <el-form-item :error="showErrors ? lineQuantityError(line.quantity) || undefined : undefined">
@@ -289,6 +295,7 @@ const difference = computed(() => {
   width: 108px;
 }
 .secondary-text {
+  overflow-wrap: anywhere;
   margin-top: 4px;
   color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-small);

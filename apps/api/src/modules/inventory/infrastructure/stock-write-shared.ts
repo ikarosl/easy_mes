@@ -9,6 +9,7 @@ import type {
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
+import type { BatchDetails } from '../application/stock-queries.js';
 
 export const stockTables = {
   inbound: {
@@ -45,11 +46,8 @@ interface StockOrderRow extends RowDataPacket {
   cancelReason: string | null;
 }
 
-export interface StockLineRow extends RowDataPacket {
+export interface StockLineRow extends RowDataPacket, BatchDetails {
   receivedAt: string | null;
-  storageLocation: string | null;
-  expiresOn: string | null;
-  batchParameter: string | null;
   id: string;
   lineNo: number;
   materialVariantId: string | null;
@@ -211,13 +209,13 @@ async function readStockLines(
     direction === 'inbound'
       ? `target_mode AS targetMode, new_batch_key AS newBatchKey,
          received_at AS receivedAt, draft_storage_location AS storageLocation,
-         draft_expires_on AS expiresOn, draft_batch_parameter AS batchParameter,
+         draft_expires_on AS expiresOn, draft_batch_parameter AS batchParameter, draft_batch_remark AS batchRemark,
          CAST(purchase_order_line_id AS CHAR) AS purchaseOrderLineId,
          CAST(procurement_receipt_line_id AS CHAR) AS procurementReceiptLineId,
          CAST(original_issue_detail_id AS CHAR) AS originalIssueDetailId,
          NULL AS materialAllocationId, NULL AS productionTaskId, NULL AS productionWorkOrderId, NULL AS productionProductId`
       : `'existing' AS targetMode, NULL AS newBatchKey, NULL AS purchaseOrderLineId, NULL AS procurementReceiptLineId,
-         NULL AS receivedAt, NULL AS storageLocation, NULL AS expiresOn, NULL AS batchParameter,
+         NULL AS receivedAt, NULL AS storageLocation, NULL AS expiresOn, NULL AS batchParameter, NULL AS batchRemark,
          NULL AS originalIssueDetailId, CAST(material_allocation_id AS CHAR) AS materialAllocationId,
          CAST(production_task_id AS CHAR) AS productionTaskId, CAST(production_work_order_id AS CHAR) AS productionWorkOrderId,
          CAST(production_product_id AS CHAR) AS productionProductId`;

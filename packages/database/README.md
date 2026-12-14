@@ -75,6 +75,8 @@ corepack pnpm db:migrate
 
 `0036_inventory_inbound_batch_details` 新增[实际入库时间、新批次草稿资料及批次资料](../../apps/api/src/modules/inventory/docs/database.md#入库明细与出库明细)，删除批次参考采购行字段和索引。升级前停写并备份。批次原取价采购行与已确认采购入库行的唯一采购归属一致时，可以直接升级。只有取价参考、取价与实际归属不符、同批归属多条采购行、其他入库关联采购或两种入库混用批次时，迁移会停止。遇到不符合[入库规则](../../apps/api/src/modules/inventory/docs/purchase-inbound-design.md)的开发数据时，请换用新开发库。升级后同时更新 API 和管理端。中断或需要降级时保持停写，从升级前备份恢复。
 
+`0037_inventory_batch_remark` 为[新批次草稿和库存批次](../../apps/api/src/modules/inventory/docs/database.md#批次档案)增加可空的批次备注。已有批次的备注留空，单据备注和明细备注保持原样。升级前停写并备份。中断或需要降级时保持停写，从升级前备份恢复。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

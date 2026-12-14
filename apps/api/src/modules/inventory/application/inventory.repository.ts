@@ -23,6 +23,7 @@ export interface BatchDetailsInput {
   storageLocation?: string | null;
   expiresOn?: string | null;
   batchParameter?: string | null;
+  batchRemark?: string | null;
 }
 
 export interface InboundDetailsInput extends BatchDetailsInput {

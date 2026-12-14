@@ -129,9 +129,10 @@ export async function prepareStockLines(
         existing &&
         (existing.details.storageLocation !== line.storageLocation ||
           existing.details.expiresOn !== line.expiresOn ||
-          existing.details.batchParameter !== line.batchParameter)
+          existing.details.batchParameter !== line.batchParameter ||
+          existing.details.batchRemark !== line.batchRemark)
       )
-        invalidStockDraft('同一新增批次的库位、有效期至和参数须一致');
+        invalidStockDraft('同一新批次的有效期至、库位、参数和批次备注须一致');
       groups.set(newBatchKey, { itemId: id, unit, details: line });
     }
     return {
@@ -142,6 +143,7 @@ export async function prepareStockLines(
       storageLocation: line.storageLocation,
       expiresOn: line.expiresOn,
       batchParameter: line.batchParameter,
+      batchRemark: line.batchRemark,
       quantity: line.quantity,
       batchId: line.batchId,
       targetMode: line.targetMode,
@@ -345,6 +347,7 @@ export async function saveStockLines(
         line.storageLocation,
         line.expiresOn,
         line.batchParameter,
+        line.batchRemark,
       );
     }
     if (line.id !== null) {
@@ -355,7 +358,7 @@ export async function saveStockLines(
                inbound
                  ? `, target_mode = ?, new_batch_key = ?,
              purchase_order_line_id = ?, procurement_receipt_line_id = ?, received_at = ?,
-             draft_storage_location = ?, draft_expires_on = ?, draft_batch_parameter = ?`
+             draft_storage_location = ?, draft_expires_on = ?, draft_batch_parameter = ?, draft_batch_remark = ?`
                  : ''
              }
          WHERE id = CAST(? AS UNSIGNED)`,
@@ -371,10 +374,10 @@ export async function saveStockLines(
           ${
             inbound
               ? `, target_mode, new_batch_key, purchase_order_line_id, procurement_receipt_line_id, received_at,
-          draft_storage_location, draft_expires_on, draft_batch_parameter`
+          draft_storage_location, draft_expires_on, draft_batch_parameter, draft_batch_remark`
               : ''
           })
-       VALUES (CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, ?, ?, ?${inbound ? ', ?, ?, ?, ?, ?, ?, ?, ?' : ''})`,
+       VALUES (CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?, ?, ?, ?${inbound ? ', ?, ?, ?, ?, ?, ?, ?, ?, ?' : ''})`,
       [orderId, lineNo, ...values],
     );
   }
@@ -428,7 +431,10 @@ function parseStockDraftLine(
   }
   if (
     targetMode === 'existing' &&
-    (line.storageLocation != null || line.expiresOn != null || line.batchParameter != null)
+    (line.storageLocation != null ||
+      line.expiresOn != null ||
+      line.batchParameter != null ||
+      line.batchRemark != null)
   ) {
     invalidStockDraft('已有批次的资料请在库存批次详情维护');
   }
@@ -439,6 +445,7 @@ function parseStockDraftLine(
     storageLocation: cleanStockText(line.storageLocation, '库位'),
     expiresOn: line.expiresOn ?? null,
     batchParameter: cleanStockText(line.batchParameter, '参数'),
+    batchRemark: cleanStockText(line.batchRemark, '批次备注'),
     id,
     itemId,
     batchId,

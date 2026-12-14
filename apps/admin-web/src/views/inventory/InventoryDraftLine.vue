@@ -7,7 +7,7 @@
         :icon="expanded ? ArrowDown : ArrowRight"
         :aria-expanded="expanded"
         :aria-label="`第 ${position} 行补充信息`"
-        title="实际入库时间、库位、有效期至和参数"
+        title="实际入库时间、有效期至、库位、参数和批次备注"
         @click="expanded = !expanded"
       />
       {{ position }}
@@ -101,6 +101,12 @@
           />
         </el-select>
       </template>
+      <div
+        v-if="direction === 'inbound' && kind === 'material' && line.batch"
+        class="secondary-line"
+      >
+        供应商 {{ line.batch.supplierName || '—' }}
+      </div>
       <div
         v-if="line.batch?.availableQuantity !== undefined"
         class="secondary-line"
@@ -280,7 +286,12 @@ function selectBatch(id: string | null): void {
     update({
       batchFields: batchFieldsFrom(batch),
       item: { id: itemId, code: batch.code, name: batch.name, unit: batch.unit },
-      batch: { id: batch.id, code: batch.batchCode, availableQuantity: batch.availableQuantity },
+      batch: {
+        id: batch.id,
+        code: batch.batchCode,
+        supplierName: batch.supplierName,
+        availableQuantity: batch.availableQuantity,
+      },
     });
 }
 

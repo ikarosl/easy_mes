@@ -64,6 +64,7 @@ export interface BatchDetails {
   storageLocation: string | null;
   expiresOn: string | null;
   batchParameter: string | null;
+  batchRemark: string | null;
 }
 
 export interface InventoryBatch extends BatchDetails {

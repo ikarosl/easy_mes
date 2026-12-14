@@ -72,7 +72,7 @@
       </template>
       <template v-else-if="purchaseDraft">
         <InlineHint
-          >选到货行后自动带出采购行，清空到货行后可改选。库存批次默认新建，同一批货可选本采购行已入库的批次。展开明细可填库位、有效期至和参数。</InlineHint
+          >选到货行后自动带出采购行，清空到货行后可改选。库存批次默认新建，同一批货可选本采购行已入库的批次。展开明细可填有效期至、库位、参数和批次备注。</InlineHint
         >
         <PurchaseInboundDraftForm
           v-model="purchaseDraft"
@@ -84,7 +84,7 @@
       <template v-else-if="draft">
         <InlineHint v-if="direction === 'inbound'"
           ><template v-if="kind === 'material'">其他入库不能选采购批次。</template
-          >展开明细可填库位、有效期至和参数。</InlineHint
+          >展开明细可填有效期至、库位、参数和批次备注。</InlineHint
         >
         <InlineHint v-else>草稿保存后可继续编辑。确认整单时才会更新库存。</InlineHint>
         <InventoryDraftForm

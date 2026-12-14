@@ -20,7 +20,8 @@ export function updateBatchDetails(
   return executeStockWrite('inventory.batch.details.v1', input, context, id, async (db) => {
     const [[batch]] = await db.execute<(RowDataPacket & BatchDetails & { version: number })[]>(
       `SELECT version, storage_location AS storageLocation, expires_on AS expiresOn,
-       batch_parameter AS batchParameter FROM item_batch WHERE id = CAST(? AS UNSIGNED) FOR UPDATE`,
+       batch_parameter AS batchParameter, batch_remark AS batchRemark
+       FROM item_batch WHERE id = CAST(? AS UNSIGNED) FOR UPDATE`,
       [id],
     );
     if (!batch) throw new BusinessRuleError('not-found', 'STOCK_BATCH_NOT_FOUND', '库存批次不存在');
@@ -48,18 +49,27 @@ export function updateBatchDetails(
       expiresOn: input.expiresOn === undefined ? batch.expiresOn : input.expiresOn,
       batchParameter:
         input.batchParameter === undefined ? batch.batchParameter : input.batchParameter || null,
+      batchRemark: input.batchRemark === undefined ? batch.batchRemark : input.batchRemark || null,
       version: batch.version + 1,
     };
     if (
       after.storageLocation === batch.storageLocation &&
       after.expiresOn === batch.expiresOn &&
-      after.batchParameter === batch.batchParameter
+      after.batchParameter === batch.batchParameter &&
+      after.batchRemark === batch.batchRemark
     )
       return id;
     await db.execute(
-      `UPDATE item_batch SET storage_location = ?, expires_on = ?, batch_parameter = ?, version = version + 1
+      `UPDATE item_batch SET storage_location = ?, expires_on = ?, batch_parameter = ?, batch_remark = ?, version = version + 1
        WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
-      [after.storageLocation, after.expiresOn, after.batchParameter, id, batch.version],
+      [
+        after.storageLocation,
+        after.expiresOn,
+        after.batchParameter,
+        after.batchRemark,
+        id,
+        batch.version,
+      ],
     );
     await writeTransactionalAudit(db, {
       actorId: context.actorId,

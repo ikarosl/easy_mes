@@ -360,7 +360,7 @@ export class InventoryController {
   @RequirePermission([inbound.confirm, purchaseInbound.confirm])
   @ApiOperation({
     operationId: 'updateInventoryBatchDetails',
-    summary: '维护批次库位、有效期至和参数',
+    summary: '维护有效期至、库位、参数和批次备注',
   })
   @ApiOkResponse({ type: InventoryCommandResultDto })
   @ApiHeader(idempotencyHeader)

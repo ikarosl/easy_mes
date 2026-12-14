@@ -299,7 +299,7 @@ export const listPurchaseInboundRecords = (
   );
 };
 /**
- * @summary 维护批次库位、有效期至和参数
+ * @summary 维护有效期至、库位、参数和批次备注
  */
 export const updateInventoryBatchDetails = (
   id: string,

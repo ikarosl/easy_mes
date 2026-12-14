@@ -15,18 +15,6 @@
         :disabled-date="outsideDatabaseRange"
       />
     </label>
-    <label
-      >库位
-      <el-input
-        v-model="fields.storageLocation"
-        size="small"
-        aria-label="库位"
-        :maxlength="inventoryTextLimit"
-        :disabled="readOnly"
-        :placeholder="readOnly ? '—' : '选填'"
-        clearable
-      />
-    </label>
     <div class="expiry">
       <div class="expiry-label">
         <span>有效期至</span>
@@ -52,6 +40,18 @@
       />
     </div>
     <label
+      >库位
+      <el-input
+        v-model="fields.storageLocation"
+        size="small"
+        aria-label="库位"
+        :maxlength="inventoryTextLimit"
+        :disabled="readOnly"
+        :placeholder="readOnly ? '—' : '选填'"
+        clearable
+      />
+    </label>
+    <label
       >参数
       <el-input
         v-model="fields.batchParameter"
@@ -61,6 +61,20 @@
         :maxlength="inventoryBatchParameterLimit"
         :disabled="readOnly"
         :placeholder="readOnly ? '—' : '选填，最多 50 字'"
+      />
+    </label>
+    <label
+      >批次备注
+      <el-input
+        v-model="fields.batchRemark"
+        type="textarea"
+        size="small"
+        aria-label="批次备注"
+        :maxlength="inventoryTextLimit"
+        :autosize="{ minRows: 1, maxRows: 3 }"
+        resize="none"
+        :disabled="readOnly"
+        :placeholder="readOnly ? '—' : '选填'"
       />
     </label>
     <div
@@ -136,24 +150,33 @@ function applyDate() {
 <style scoped>
 .batch-fields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: 150px minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 10px;
   font-size: var(--el-font-size-extra-small);
   color: var(--el-text-color-regular);
   line-height: 20px;
 }
 .inbound-fields {
-  grid-template-columns: 196px 1fr 155px 1.2fr;
+  grid-template-columns: 196px 150px minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.35fr);
   padding: 2px 28px 5px;
 }
 .batch-fields label,
 .expiry {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   min-width: 0;
 }
 .batch-fields :deep(.el-date-editor.el-input) {
   width: 100%;
+}
+.batch-fields :deep(.el-input__suffix) {
+  min-width: 20px;
+  justify-content: flex-end;
+}
+.batch-fields :deep(.el-textarea__inner) {
+  padding: 3px 7px;
 }
 .expiry-label {
   display: flex;
@@ -168,9 +191,14 @@ function applyDate() {
   flex-wrap: wrap;
   gap: 8px;
 }
-@media (max-width: 640px) {
+@media (max-width: 740px) {
   .batch-fields:not(.inbound-fields) {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .batch-fields:not(.inbound-fields) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

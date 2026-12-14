@@ -17,7 +17,7 @@ export const inventoryTextLimit = 2000;
 
 export type BatchFields = Pick<
   InventoryLineDto,
-  'storageLocation' | 'expiresOn' | 'batchParameter'
+  'storageLocation' | 'expiresOn' | 'batchParameter' | 'batchRemark'
 >;
 
 export interface InboundFields {
@@ -30,6 +30,7 @@ export function batchFieldsFrom(batch?: BatchFields): BatchFields {
     storageLocation: batch?.storageLocation ?? null,
     expiresOn: batch?.expiresOn ?? null,
     batchParameter: batch?.batchParameter ?? null,
+    batchRemark: batch?.batchRemark ?? null,
   };
 }
 
@@ -51,6 +52,7 @@ export interface SelectedBatch {
   id: string;
   code: string;
   availableQuantity?: string;
+  supplierName: string | null;
 }
 
 export interface InventoryDraftLine extends InboundFields {
@@ -112,7 +114,9 @@ function draftLineFromOrder(line: InventoryLineDto, kind: InventoryItemKind): In
     key: `saved-${line.id}`,
     id: line.id,
     item: itemFromLine(line, kind),
-    batch: line.batchId ? { id: line.batchId, code: line.batchCode ?? '' } : null,
+    batch: line.batchId
+      ? { id: line.batchId, code: line.batchCode ?? '', supplierName: line.batchSupplierName }
+      : null,
     mode: line.targetMode === 'new' ? 'new' : 'existing',
     newBatchKey: line.newBatchKey ?? newBatchKey(),
     quantity: line.quantity,

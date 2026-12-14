@@ -4,13 +4,16 @@
     class="batch-summary"
   >
     <span
-      >库位 <strong>{{ batch.storageLocation || '—' }}</strong></span
-    >
-    <span
       >有效期至 <strong>{{ batch.expiresOn || '—' }}</strong></span
     >
     <span
+      >库位 <strong>{{ batch.storageLocation || '—' }}</strong></span
+    >
+    <span
       >参数 <strong>{{ batch.batchParameter || '—' }}</strong></span
+    >
+    <span
+      >批次备注 <strong class="batch-remark">{{ batch.batchRemark || '—' }}</strong></span
     >
     <button
       v-if="canEdit"
@@ -87,7 +90,12 @@ const fields = ref(batchFieldsFrom());
 const changes = computed(() => {
   const patch: Partial<ReturnType<typeof batchFieldsFrom>> = {};
   if (editing.value) {
-    for (const field of ['storageLocation', 'expiresOn', 'batchParameter'] as const) {
+    for (const field of [
+      'expiresOn',
+      'storageLocation',
+      'batchParameter',
+      'batchRemark',
+    ] as const) {
       const value = fields.value[field]?.trim() || null;
       if (value !== editing.value[field]) patch[field] = value;
     }
@@ -144,6 +152,9 @@ defineExpose({ discard });
 .batch-summary strong {
   color: var(--el-text-color-primary);
   font-weight: 500;
+}
+.batch-remark {
+  white-space: pre-wrap;
 }
 .inline-actions {
   margin-top: 8px;

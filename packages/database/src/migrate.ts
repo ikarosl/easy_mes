@@ -97,6 +97,7 @@ const migrationsKeepingInitialTables = new Set([
   '0032_process_step_type',
   '0035_inventory_batch_supplier',
   '0036_inventory_inbound_batch_details',
+  '0037_inventory_batch_remark',
 ]);
 
 // 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。
