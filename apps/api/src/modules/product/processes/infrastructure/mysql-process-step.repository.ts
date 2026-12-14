@@ -88,7 +88,7 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
 
   async listOptions(): Promise<ProcessStepOption[]> {
     const [rows] = await getPool().execute<ProcessStepOptionRow[]>(
-      `SELECT ${optionColumns} FROM process_steps WHERE status = 1 AND step_type = 'regular' ORDER BY ${stepOrder}`,
+      `SELECT ${optionColumns} FROM process_steps WHERE status = 1 ORDER BY ${stepOrder}`,
     );
     return this.includeSopFiles(rows.map(mapProcessStepOption));
   }
@@ -129,20 +129,6 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
       const before = await lockForUpdate(db, id, input.version);
       const status = input.status ?? before.status;
       requireProcessStepStatusPermission(before.status, status, actor.permissions);
-      const stepType = input.stepType ?? before.stepType;
-      if (stepType !== before.stepType && stepType === 'auxiliary') {
-        const [references] = await db.execute<RowDataPacket[]>(
-          'SELECT id FROM process_route_steps WHERE process_step_id = CAST(? AS UNSIGNED) AND is_deleted = 0 LIMIT 1',
-          [id],
-        );
-        if (references.length) {
-          throw new BusinessRuleError(
-            'conflict',
-            'PROCESS_STEP_IN_ROUTE',
-            '工序已用于工艺路线，请单独新增辅助工序',
-          );
-        }
-      }
       const [result] = await db.execute<ResultSetHeader>(
         `UPDATE process_steps
          SET step_code = ?, step_name = ?, step_type = ?, description = ?, status = ?, remark = ?,
@@ -151,7 +137,7 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
         [
           input.stepCode ?? before.stepCode,
           input.stepName ?? before.stepName,
-          stepType,
+          input.stepType ?? before.stepType,
           input.description === undefined ? before.description : input.description,
           status,
           input.remark === undefined ? before.remark : input.remark,
@@ -235,21 +221,21 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
 
   requireEnabled(
     id: string,
-    type: ProcessStepFields['stepType'],
+    type?: ProcessStepFields['stepType'],
   ): Promise<ProcessStepRouteDefinition> {
     const pool = getPool();
     return withActiveConnection(pool, async (db) => {
       if (db === pool) throw new Error('必须在办理事务内核对标准工序');
       const [[row]] = await db.execute<ProcessStepOptionRow[]>(
         `SELECT ${optionColumns} FROM process_steps
-         WHERE id = CAST(? AS UNSIGNED) AND status = 1 AND step_type = ? FOR SHARE`,
-        [id, type],
+         WHERE id = CAST(? AS UNSIGNED) AND status = 1${type ? ' AND step_type = ?' : ''} FOR SHARE`,
+        type ? [id, type] : [id],
       );
       if (!row) {
         throw new BusinessRuleError(
           'not-found',
           processStepErrorCodes.notAvailable,
-          type === 'regular' ? '请选择已启用的常规工序' : '请选择已启用的辅助工序',
+          type === 'auxiliary' ? '请选择已启用的辅助工序' : '请选择已启用的工序',
         );
       }
       return mapProcessStepOption(row);

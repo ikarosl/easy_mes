@@ -48,7 +48,7 @@ export abstract class ProcessStepRepository {
   ): Promise<ProcessStepWithSop>;
   abstract requireEnabled(
     id: string,
-    type: ProcessStepFields['stepType'],
+    type?: ProcessStepFields['stepType'],
   ): Promise<ProcessStepRouteDefinition>;
   abstract listAuxiliarySteps(): Promise<
     Pick<ProcessStepRouteDefinition, 'id' | 'stepCode' | 'stepName'>[]
