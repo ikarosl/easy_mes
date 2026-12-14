@@ -3,6 +3,7 @@ import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type {
+  ReportDateRange,
   TrackingCardFilter,
   TrackingPage,
   TrackingPagination,
@@ -19,6 +20,7 @@ import {
   type TrackingCompletionKind,
   type TrackingReport,
   type ProductionReport,
+  type StepReportSummary,
   type AuxiliaryReport,
   type TrackingTask,
   type TrackingVisit,
@@ -43,7 +45,7 @@ interface TrackingCardRow extends RowDataPacket {
   current_step_id: string | null;
   current_step_name: string | null;
   current_step_completed: 0 | 1 | '0' | '1';
-  at_last_step: 0 | 1 | '0' | '1';
+  required_steps_completed: 0 | 1 | '0' | '1';
   abnormality_count: string;
   active_item_mark_count: string;
   scrapped_item_mark_count: string;
@@ -75,14 +77,11 @@ interface TrackingTaskRow extends RowDataPacket {
 }
 
 interface TrackingStepRow extends RowDataPacket {
+  enabled: number;
   id: string;
   step_order: number;
   step_code: string;
   step_name: string;
-  default_sop_file_id: string | null;
-  default_sop_name: string | null;
-  override_sop_file_id: string | null;
-  override_sop_name: string | null;
 }
 
 interface TrackingVisitRow extends RowDataPacket {
@@ -119,6 +118,8 @@ interface AuxiliaryReportRow extends RowDataPacket {
   latest_correction_id: string | null;
   can_correct: number;
   report_type: 'auxiliary';
+  step_id: string | null;
+  step_order: number | null;
   id: string;
   process_step_id: string;
   task_id: string;
@@ -173,10 +174,16 @@ const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_sta
   s.id AS current_step_id, s.step_name AS current_step_name,
   EXISTS (SELECT 1 FROM production_tracking_visit v WHERE v.card_id = c.id
     AND v.task_step_id = s.id AND v.completed_at IS NOT NULL) AS current_step_completed,
-  (s.id IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM production_task_step next_step
-    WHERE next_step.task_id = c.task_id AND next_step.step_order > s.step_order
-  )) AS at_last_step,
+  (c.status = 'completed' OR (c.status = 'in_progress' AND NOT EXISTS (
+    SELECT 1 FROM production_task_step required_step
+    WHERE required_step.task_id = c.task_id AND required_step.enabled = 1 AND NOT EXISTS (
+      SELECT 1 FROM production_tracking_visit done
+      WHERE done.card_id = c.id AND done.task_step_id = required_step.id AND done.completion_kind = 'reported'
+    )
+  ) AND NOT EXISTS (
+    SELECT 1 FROM production_tracking_visit pending
+    WHERE pending.card_id = c.id AND pending.completed_at IS NULL
+  ))) AS required_steps_completed,
   (SELECT COUNT(*) FROM production_tracking_abnormality a WHERE a.card_id = c.id) AS abnormality_count,
   (SELECT COUNT(*) FROM production_tracking_item_mark m WHERE m.card_id = c.id
     AND m.active_code IS NOT NULL AND NOT EXISTS (
@@ -254,7 +261,8 @@ export async function listTrackingTaskOptions(
 ): Promise<TrackingPage<TrackingTask>> {
   const conditions: string[] = [];
   const values: string[] = [];
-  if (filter.scope === 'auxiliary') conditions.push("t.status IN ('pending','doing')");
+  if (filter.scope === 'auxiliary')
+    conditions.push("t.status IN ('pending','doing') AND t.task_type = 'mass_production'");
   if (filter.scope === 'active')
     conditions.push("t.status = 'doing' AND t.task_type = 'mass_production'");
   if (filter.keyword) {
@@ -274,6 +282,72 @@ export async function listTrackingTaskOptions(
   return { ...page, items: page.items.map(mapTask) };
 }
 
+interface ReportSummaryRow extends RowDataPacket {
+  task_id: string;
+  task_no: string;
+  product_name: string;
+  step_id: string | null;
+  step_order: number | null;
+  process_step_id: string;
+  step_code: string;
+  step_name: string;
+  operator_id: string | null;
+  operator_code: string | null;
+  operator_name: string | null;
+  tracking_count: string;
+  tracking_quantity: string;
+  auxiliary_count: string;
+  auxiliary_quantity: string;
+}
+
+export async function readReportSummary(
+  db: PoolConnection,
+  range: ReportDateRange,
+): Promise<StepReportSummary[]> {
+  const [rows] = await db.execute<ReportSummaryRow[]>(
+    `SELECT d.task_id, t.task_no, t.product_name, d.step_id, s.step_order,
+            d.process_step_id, d.step_code, d.step_name,
+            d.operator_id, d.operator_code, d.operator_name,
+            d.tracking_count, d.tracking_quantity, d.auxiliary_count, d.auxiliary_quantity
+     FROM (
+       SELECT r.id, r.completed_at, r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id) AS step_id,
+              r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
+              ROW_NUMBER() OVER (reports ORDER BY r.completed_at DESC, r.id DESC) AS report_rank,
+              SUM(r.report_type = 'tracking') OVER reports AS tracking_count,
+              SUM(IF(r.report_type = 'tracking', r.reported_quantity, 0)) OVER reports AS tracking_quantity,
+              SUM(r.report_type = 'auxiliary') OVER reports AS auxiliary_count,
+              SUM(IF(r.report_type = 'auxiliary', r.reported_quantity, 0)) OVER reports AS auxiliary_quantity
+       FROM production_work_report r
+       LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
+       WHERE r.completed_at >= ? AND r.completed_at <= CONCAT(?, ' 23:59:59.999')
+       WINDOW reports AS (PARTITION BY r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id),
+                                       r.process_step_id, r.operator_id)
+     ) d
+     JOIN production_task t ON t.id = d.task_id
+     LEFT JOIN production_task_step s ON s.id = d.step_id
+     WHERE d.report_rank = 1
+     ORDER BY d.completed_at DESC, d.id DESC`,
+    [range.startDate, range.endDate],
+  );
+  return rows.map((row) => ({
+    taskId: row.task_id,
+    taskNo: row.task_no,
+    productName: row.product_name,
+    stepId: row.step_id,
+    stepOrder: row.step_order,
+    processStepId: row.process_step_id,
+    stepCode: row.step_code,
+    stepName: row.step_name,
+    operatorId: row.operator_id,
+    operatorCode: row.operator_code,
+    operatorName: row.operator_name,
+    trackingCount: Number(row.tracking_count),
+    trackingQuantity: Number(row.tracking_quantity),
+    auxiliaryCount: Number(row.auxiliary_count),
+    auxiliaryQuantity: Number(row.auxiliary_quantity),
+  }));
+}
+
 export const auxiliaryCorrectionWindowSql = `r.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingOperatorCorrectionHours} HOUR)`;
 export const latestAuxiliaryCorrectionSql = `SELECT MAX(l.id) FROM operation_log l
   WHERE l.target_id = r.id AND l.action = '${auxiliaryCorrectionAction}'`;
@@ -283,7 +357,7 @@ const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   r.report_leader_id, r.report_leader_code, r.report_leader_name,
   r.completed_at, r.completed_by, r.reported_quantity,
   t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.version AS card_version,
-  v.task_step_id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
+  s.id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
   (${auxiliaryCorrectionWindowSql}) AS can_correct,
   IF(r.report_type = 'auxiliary', (${latestAuxiliaryCorrectionSql}), NULL) AS latest_correction_id,
   v.arrived_at, v.arrived_by, v.completion_kind, (${trackingOperatorCorrectionSql}) AS can_correct_operator`;
@@ -291,7 +365,7 @@ const reportFrom = `production_work_report r
   JOIN production_task t ON t.id = r.task_id
   LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
   LEFT JOIN production_tracking_card c ON c.id = v.card_id
-  LEFT JOIN production_task_step s ON s.id = v.task_step_id`;
+  LEFT JOIN production_task_step s ON s.id = COALESCE(v.task_step_id, r.auxiliary_task_step_id)`;
 
 export async function listTrackingReports(
   db: PoolConnection,
@@ -301,7 +375,7 @@ export async function listTrackingReports(
   const values: string[] = [];
   applyFilter(conditions, values, 'r.report_type = ?', filter.reportType);
   applyFilter(conditions, values, 'r.task_id = CAST(? AS UNSIGNED)', filter.taskId);
-  applyFilter(conditions, values, 'v.task_step_id = CAST(? AS UNSIGNED)', filter.stepId);
+  applyFilter(conditions, values, 's.id = CAST(? AS UNSIGNED)', filter.stepId);
   applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
   applyFilter(conditions, values, 'r.completed_at >= ?', filter.startDate);
   applyFilter(conditions, values, "r.completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
@@ -335,6 +409,8 @@ export async function listTrackingReports(
 function mapAuxiliaryReport(row: AuxiliaryReportRow): AuxiliaryReport {
   return {
     reportType: 'auxiliary',
+    stepId: row.step_id,
+    stepOrder: row.step_order,
     latestCorrectionId: row.latest_correction_id,
     canCorrect: Number(row.can_correct) === 1,
     id: row.id,
@@ -375,7 +451,7 @@ export async function readTrackingCards(
   );
   const [visits] = await db.execute<TrackingVisitRow[]>(
     `SELECT ${visitColumns} FROM ${visitFrom} WHERE v.card_id IN (${idPlaceholders(cardIds)})
-     ORDER BY v.card_id, s.step_order, v.id`,
+     ORDER BY v.card_id, v.arrived_at, v.id`,
     [...cardIds],
   );
   const labels = await readAbnormalityLabels(db, cardIds);
@@ -396,8 +472,7 @@ export async function readTrackingSteps(
   taskId: string,
 ): Promise<TrackingStepRow[]> {
   const [steps] = await db.execute<TrackingStepRow[]>(
-    `SELECT id, step_order, step_code, step_name, default_sop_file_id, default_sop_name,
-       override_sop_file_id, override_sop_name
+    `SELECT id, enabled, step_order, step_code, step_name
      FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED) ORDER BY step_order, id`,
     [taskId],
   );
@@ -439,13 +514,10 @@ export async function readTrackingWorkbench(
       const totals = completedByStep.get(step.id);
       return {
         id: step.id,
+        enabled: step.enabled === 1,
         stepOrder: step.step_order,
         stepCode: step.step_code,
         stepName: step.step_name,
-        defaultSopFileId: step.default_sop_file_id,
-        defaultSopName: step.default_sop_name,
-        overrideSopFileId: step.override_sop_file_id,
-        overrideSopName: step.override_sop_name,
         currentCardCount: currentCounts.get(step.id) ?? 0,
         completedCardCount: Number(totals?.card_count ?? 0),
         reportedQuantity: Number(totals?.quantity ?? 0),
@@ -524,7 +596,7 @@ function mapCard(
     currentStepId: row.current_step_id,
     currentStepName: row.current_step_name,
     currentStepCompleted: Number(row.current_step_completed) === 1,
-    isAtLastStep: Number(row.at_last_step) === 1,
+    requiredStepsCompleted: Number(row.required_steps_completed) === 1,
     abnormalityCount: Number(row.abnormality_count),
     abnormalityLabels: [...(labels.get(row.id) ?? [])],
     activeItemMarkCount: Number(row.active_item_mark_count),

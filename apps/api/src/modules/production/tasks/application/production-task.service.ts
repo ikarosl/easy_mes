@@ -1,11 +1,6 @@
-import type { TaskAction, TaskSopOverride } from '@mes/contracts/production';
+import type { TaskAction } from '@mes/contracts/production';
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
-import {
-  AttachmentReferenceService,
-  AttachmentService,
-  type AttachmentContent,
-} from '../../../attachment/public.js';
 import {
   IdentityService,
   type IdentityUserOption,
@@ -20,6 +15,7 @@ import {
 import { workOrderPageDefaults } from '../../application/work-order.service.js';
 import {
   assertTaskAction,
+  requireTaskSelection,
   assertTaskCanBeEdited,
   assertTaskMatchesWorkOrder,
   createTaskPlan,
@@ -55,8 +51,6 @@ export class ProductionTaskService {
     private readonly identity: IdentityService,
     private readonly products: ProductService,
     private readonly routes: ProcessRouteService,
-    private readonly attachments: AttachmentService,
-    private readonly attachmentReferences: AttachmentReferenceService,
   ) {}
 
   async list(query: Partial<TaskListFilter>): Promise<TaskPage<TaskItem>> {
@@ -103,23 +97,6 @@ export class ProductionTaskService {
   async listOutputs(id: string, query: Partial<TaskPagination>): Promise<TaskPage<never>> {
     await this.repository.find(id);
     return { ...pagination(query), items: [], total: 0 };
-  }
-
-  async readStepSop(id: string, stepId: string): Promise<AttachmentContent> {
-    const task = await this.repository.find(id);
-    const step = task.steps.find((item) => item.id === stepId);
-    const fileId = step?.overrideSopFileId ?? step?.defaultSopFileId;
-    const objectKey = step?.overrideSopFileId
-      ? step.overrideSopObjectKey
-      : step?.defaultSopObjectKey;
-    if (!fileId || !objectKey) {
-      throw new BusinessRuleError(
-        'not-found',
-        'PRODUCTION_TASK_SOP_NOT_FOUND',
-        '该任务工序没有可下载的 SOP',
-      );
-    }
-    return this.attachments.readHistoricalSnapshot({ fileId, objectKey });
   }
 
   suggestNumber(): Promise<string> {
@@ -279,10 +256,7 @@ export class ProductionTaskService {
         context.actorId,
         null,
         (task, orders) => this.prepareAction(task, action, orders),
-        async (task) => {
-          if (action.type === 'release') await this.bindSops(task, context.actorId);
-          return this.displayDetail(task);
-        },
+        (task) => this.displayDetail(task),
       ),
     );
   }
@@ -298,7 +272,7 @@ export class ProductionTaskService {
       case 'release':
         await this.requireEnabledOwner(task.ownerId);
         await this.requireProduct(task.productId);
-        return this.prepareRelease(task, action.stepOverrides ?? []);
+        return this.prepareRelease(task, action.routeStepIds);
       case 'reopen':
         return { ...action, status: task.startedAt === null ? 'pending' : 'doing' };
       default:
@@ -308,14 +282,14 @@ export class ProductionTaskService {
 
   private async prepareRelease(
     task: TaskRecord,
-    overrides: readonly TaskSopOverride[],
+    selected?: readonly string[],
   ): Promise<Extract<TaskChange, { type: 'release' }>> {
     if (task.taskType === 'research') {
-      if (task.routeId !== null || overrides.length > 0) {
+      if (task.routeId !== null || selected !== undefined) {
         throw new BusinessRuleError(
           'invalid-input',
           'VALIDATION_ERROR',
-          '研发任务无需设置工艺路线及工序 SOP',
+          '研发任务无需设置工艺路线',
         );
       }
       return { type: 'release', routeCode: null, steps: [] };
@@ -337,70 +311,17 @@ export class ProductionTaskService {
     }
 
     const routeStepIds = new Set(route.steps.map((step) => step.id));
-    const overridesByStep = new Map(
-      overrides.map((override) => [override.routeStepId, override.sopFileId]),
-    );
-    if (
-      overridesByStep.size !== overrides.length ||
-      overrides.some(({ routeStepId }) => !routeStepIds.has(routeStepId))
-    ) {
-      throw new BusinessRuleError(
-        'invalid-input',
-        'VALIDATION_ERROR',
-        '请为路线内启用的工序各指定一份 SOP',
-      );
-    }
-    const fileIds = [
-      ...route.steps.flatMap((step) => step.sopFileId ?? []),
-      ...overridesByStep.values(),
-    ];
-    const files =
-      fileIds.length === 0 ? [] : await this.attachments.requireAvailable(fileIds, 'sop');
-    const filesById = new Map(files.map((file) => [file.id, file]));
-    const steps: TaskStepDraft[] = route.steps.map((step) => {
-      const defaultSop = step.sopFileId === null ? undefined : filesById.get(step.sopFileId);
-      const overrideId = overridesByStep.get(step.id);
-      const overrideSop = overrideId === undefined ? undefined : filesById.get(overrideId);
-      return {
-        routeStepId: step.id,
-        processStepId: step.processStepId,
-        stepOrder: step.stepOrder,
-        stepCode: step.stepCode,
-        stepName: step.stepName,
-        description: step.description,
-        defaultSopFileId: defaultSop?.id ?? null,
-        defaultSopName: step.sopFileName ?? defaultSop?.fileName ?? null,
-        defaultSopObjectKey: defaultSop?.objectKey ?? null,
-        overrideSopFileId: overrideSop?.id ?? null,
-        overrideSopName: overrideSop?.fileName ?? null,
-        overrideSopObjectKey: overrideSop?.objectKey ?? null,
-        remark: step.remark,
-      };
-    });
+    if (selected) requireTaskSelection(selected, routeStepIds);
+    const steps: TaskStepDraft[] = route.steps.map((step) => ({
+      routeStepId: step.id,
+      enabled: selected?.includes(step.id) ?? true,
+      processStepId: step.processStepId,
+      stepOrder: step.stepOrder,
+      stepCode: step.stepCode,
+      stepName: step.stepName,
+      remark: step.remark,
+    }));
     return { type: 'release', routeCode: route.routeCode, steps };
-  }
-
-  private async bindSops(task: TaskStoredDetail, actorId: string): Promise<void> {
-    for (const step of task.steps) {
-      if (step.defaultSopFileId !== null) {
-        await this.attachmentReferences.bindReference(
-          'production_batch_step',
-          step.id,
-          'default_sop',
-          step.defaultSopFileId,
-          actorId,
-        );
-      }
-      if (step.overrideSopFileId !== null) {
-        await this.attachmentReferences.bindReference(
-          'production_batch_step',
-          step.id,
-          'actual_sop',
-          step.overrideSopFileId,
-          actorId,
-        );
-      }
-    }
   }
 
   private async requireProduct(id: string): Promise<TaskProductSnapshot> {
@@ -438,9 +359,20 @@ export class ProductionTaskService {
       ...displayTask(item, users, routes),
       workOrderType,
       workOrderAllocation,
-      steps: steps.map(
-        ({ defaultSopObjectKey: _default, overrideSopObjectKey: _override, ...step }) => step,
-      ),
+      steps:
+        task.status === 'draft' && task.routeId
+          ? (await this.routes.listSteps(task.routeId)).items
+              .filter((step) => step.status === 1)
+              .map(({ id, stepOrder, stepName, stepCode, remark }) => ({
+                id,
+                routeStepId: id,
+                stepOrder,
+                stepName,
+                stepCode,
+                remark,
+                enabled: true,
+              }))
+          : steps,
     };
   }
 
@@ -483,15 +415,6 @@ function taskProductSnapshot({
 }
 
 function normalizeAction(action: TaskAction): TaskAction {
-  if (action.type === 'release') {
-    return {
-      ...action,
-      stepOverrides: (action.stepOverrides ?? []).map(({ routeStepId, sopFileId }) => ({
-        routeStepId,
-        sopFileId,
-      })),
-    };
-  }
   if (!('reason' in action)) return action;
   const reason = action.reason.trim();
   if (!reason) throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写操作原因');

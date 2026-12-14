@@ -55,7 +55,7 @@ export interface TrackingCard extends WorkOrderProductSnapshot, TrackingPersonne
   currentStepId: string | null;
   currentStepName: string | null;
   currentStepCompleted: boolean;
-  isAtLastStep: boolean;
+  requiredStepsCompleted: boolean;
   abnormalityCount: number;
   abnormalityLabels: string[];
   activeItemMarkCount: number;
@@ -155,6 +155,8 @@ export interface AuxiliaryReport {
   latestCorrectionId: string | null;
   canCorrect: boolean;
   reportType: 'auxiliary';
+  stepId: string | null;
+  stepOrder: number | null;
   id: string;
   taskId: string;
   taskNo: string;
@@ -173,6 +175,26 @@ export interface AuxiliaryReport {
 }
 
 export type ProductionReport = TrackingReport | AuxiliaryReport;
+
+export interface StepReportSummary extends Pick<
+  TrackingReport,
+  | 'taskId'
+  | 'taskNo'
+  | 'productName'
+  | 'processStepId'
+  | 'stepCode'
+  | 'stepName'
+  | 'operatorId'
+  | 'operatorCode'
+  | 'operatorName'
+> {
+  stepId: string | null;
+  stepOrder: number | null;
+  trackingCount: number;
+  trackingQuantity: number;
+  auxiliaryCount: number;
+  auxiliaryQuantity: number;
+}
 
 export interface TrackingReport extends TrackingVisit {
   visitId: string;
@@ -200,14 +222,11 @@ export interface TrackingOperatorCorrection extends TrackingPersonnelSnapshot {
 }
 
 export interface TrackingStep {
+  enabled: boolean;
   id: string;
   stepOrder: number;
   stepCode: string;
   stepName: string;
-  defaultSopFileId: string | null;
-  defaultSopName: string | null;
-  overrideSopFileId: string | null;
-  overrideSopName: string | null;
   currentCardCount: number;
   completedCardCount: number;
   reportedQuantity: number;

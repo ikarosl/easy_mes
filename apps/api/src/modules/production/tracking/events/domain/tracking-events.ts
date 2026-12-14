@@ -125,12 +125,8 @@ export function requireTrackingScrapMarks(
   remaining: number,
   affected: number,
   activeMarkCount: number,
-  isLastStep: boolean,
 ): void {
   if (selected > affected) invalidInput('所选报废码数量不能超过本次报废数量');
-  if (isLastStep && selected !== affected) {
-    invalidInput('末站报废时，须为每件报废实物选择本卡有效的实物码');
-  }
   const minimum = activeMarkCount - remaining;
   if (selected < minimum) invalidInput(`本次报废至少须选择 ${minimum} 个实物码`);
 }

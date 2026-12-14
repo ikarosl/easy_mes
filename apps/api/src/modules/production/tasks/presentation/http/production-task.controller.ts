@@ -1,10 +1,9 @@
-import { taskPermissions, workbenchPermissions } from '@mes/contracts/production';
+import { taskPermissions } from '@mes/contracts/production';
 import {
   applyDecorators,
   Body,
   Controller,
   Get,
-  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -12,10 +11,8 @@ import {
   Post,
   Query,
   Req,
-  type StreamableFile,
 } from '@nestjs/common';
 import {
-  ApiBadGatewayResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
@@ -39,7 +36,6 @@ import {
   RequirePermission,
 } from '../../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../../presentation/http/api-error.dto.js';
-import { attachmentBinaryContent, streamAttachment } from '../../../../attachment/public.js';
 import { ProcessRouteOptionDto } from '../../../../product/public.js';
 import { ProductionHistoryService } from '../../../application/production-history.service.js';
 import { ProductionHistoryPageDto } from '../../../presentation/http/production-history.dto.js';
@@ -60,13 +56,13 @@ import { ProductionTaskService } from '../../application/production-task.service
 import { taskErrorCodes } from '../../domain/production-task.js';
 import {
   CreateProductionTaskDto,
+  ConfigureTaskStepsDto,
   FinishProductionTaskDto,
   CloseTaskWithMaterialsDto,
   ProductionTaskDetailDto,
   ProductionTaskListQueryDto,
   ProductionTaskPageDto,
   ProductionTaskSearchQueryDto,
-  ProductionTaskStepParamDto,
   ProductionTaskWorkOrderOptionPageDto,
   ReleaseProductionTaskDto,
   UpdateProductionTaskDto,
@@ -184,19 +180,6 @@ export class ProductionTaskController {
     return this.tasks.listOutputs(id, query);
   }
 
-  @Get(':id/steps/:stepId/sop')
-  @RequirePermission([taskPermissions.view, workbenchPermissions.view])
-  @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'downloadProductionTaskStepSop', summary: '下载任务工序的 SOP' })
-  @ApiOkResponse({ content: attachmentBinaryContent })
-  @ApiNotFoundResponse({ type: ApiErrorDto })
-  @ApiBadGatewayResponse({ type: ApiErrorDto })
-  async downloadStepSop(
-    @Param() { id, stepId }: ProductionTaskStepParamDto,
-  ): Promise<StreamableFile> {
-    return streamAttachment(await this.tasks.readStepSop(id, stepId));
-  }
-
   @Post()
   @RequirePermission(taskPermissions.create)
   @ApiOperation({
@@ -237,20 +220,38 @@ export class ProductionTaskController {
     return this.tasks.update(id, body, context);
   }
 
-  @Post(':id/actions/release')
-  @RequirePermission(taskPermissions.transition)
-  @ApiOperation({ operationId: 'releaseProductionTask', summary: '下达生产任务' })
+  @Post(':id/actions/configure-steps')
+  @RequirePermission(taskPermissions.update)
+  @ApiOperation({ operationId: 'configureProductionTaskSteps', summary: '调整任务必做工序' })
   @ApiProductionTaskAction()
-  release(
+  configureSteps(
     @Param() { id }: WorkOrderIdParamDto,
-    @Body() { version, stepOverrides }: ReleaseProductionTaskDto,
+    @Body() { version, routeStepIds }: ConfigureTaskStepsDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
   ): Promise<ProductionTaskDetailDto> {
     return this.tasks.runAction(
       id,
       version,
-      { type: 'release', stepOverrides },
+      { type: 'configure-steps', routeStepIds },
+      taskCommandContext(actorId, request),
+    );
+  }
+
+  @Post(':id/actions/release')
+  @RequirePermission(taskPermissions.transition)
+  @ApiOperation({ operationId: 'releaseProductionTask', summary: '下达生产任务' })
+  @ApiProductionTaskAction()
+  release(
+    @Param() { id }: WorkOrderIdParamDto,
+    @Body() { version, routeStepIds }: ReleaseProductionTaskDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ): Promise<ProductionTaskDetailDto> {
+    return this.tasks.runAction(
+      id,
+      version,
+      { type: 'release', routeStepIds },
       taskCommandContext(actorId, request),
     );
   }

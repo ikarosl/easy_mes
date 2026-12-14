@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 工单 → 任务 | 用任务上的 `work_order_id` 查所属任务和已分配计划量 | 首次补挂和改挂都只改同一处归属 |
 | 卡 → 任务 | 任务当前选定的成品及单位 | 同一任务可以集中纠正产品，现场不用更新每张卡 |
-| 卡 → 到站记录 → 任务工序 | 按任务下达时的顺序查到站组长和操作员，按作业 ID 关联报工明细 | 后续任务改用其他路线，仍能查到这张卡走过的工序 |
+| 卡 → 到站记录 → 任务工序 | 按到站时间和作业 ID 查到站组长和操作员，按作业 ID 关联报工明细 | 后续任务改用其他路线，仍能查到这张卡走过的工序 |
 | 实物码 → 有效绑定 → 卡 | 当前归属的卡，以及曾经发生的解绑和改号 | 正常编码释放后可重新绑定，仍能查到原办理记录 |
 
 ## 怎样汇总追踪卡和辅助报工？
@@ -19,14 +19,15 @@
 | `report_type` | VARCHAR(20) | `tracking` 追踪卡报工，`auxiliary` 辅助报工 |
 | `task_id` / `process_step_id` | ID | 生产任务和标准工序 ID |
 | `visit_id` | ID，可空 | 追踪卡到站作业 ID，辅助报工留空 |
-| `step_code` / `step_name` | VARCHAR(100) | 追踪卡取任务下达时的工序编码和名称，辅助报工取登记或最近一次更换工序时的编码和名称 |
+| `auxiliary_task_step_id` | BIGINT UNSIGNED，可空，默认 NULL | 按任务工序登记辅助报工时所选的 `production_task_step.id`，可区分同一标准工序在路线中的不同位置。追踪卡报工和按标准工序单独登记的辅助报工留空 |
+| `step_code` / `step_name` | VARCHAR(100) | 选任务工序时取任务下达时的工序编码和名称，按标准工序单独登记时取登记或最近一次更换工序时的编码和名称 |
 | `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 实际操作员的名册 ID、编号和姓名，更正时同步更新 |
 | `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 确认报工或办理整盘报废的组长及当时编号、姓名 |
 | `reported_quantity` | INT UNSIGNED | 辅助报工保存当前有效数量，追踪卡取确认时剩余盘量，待报工时整盘报废记 0 |
 | `completed_by` | ID | 提交报工的登录账号 ID |
 | `completed_at` | DATETIME(3) | 追踪卡取本站完成时间，辅助报工默认 CURRENT_TIMESTAMP(3) |
 
-报工列表的 `id` 对应明细主键。追踪卡报工的 `visitId` 对应到站作业主键，更正操作员和查询更正历史都使用 `visitId`。
+报工列表的 `id` 对应明细主键。追踪卡报工的 `visitId` 对应到站作业主键，更正操作员和查询更正历史都使用 `visitId`。按任务工序查报工时，追踪卡取到站作业的 `task_step_id`，辅助报工取 `auxiliary_task_step_id`。按标准工序单独登记的报工按标准工序 ID（`process_step_id`）归集。工序编码和名称供查找，无法定位到路线中的某一步。
 
 新报工必填操作员和组长，早期未登记的人员资料留空。唯一索引 `uk_work_report_visit (visit_id)` 保证同一次到站最多报工一次。按任务查最近记录用 `idx_work_report_task (task_id, completed_at, id)`，跨任务查询用 `idx_work_report_completed (completed_at, id)`。见[统一报工迁移](../../../../../../packages/database/migrations/0034_production_work_report.up.sql)。
 
@@ -99,21 +100,22 @@
 
 ### 3. 改用新路线后怎样查看原任务的工序？
 
-`production_task_step` 每行是一张任务正式下达时保存的一道工序。下达与全部工序写入同一事务，之后按这些记录扫码。草稿阶段更换路线只改任务的路线引用。
+`production_task_step` 每行是一张任务正式下达时保存的一道工序。批量任务下达时，在同一事务保存路线中的全部可用工序。草稿只保存路线引用，详情预览中的 id 为路线步骤 ID。下达后 id 为任务工序 ID，扫码用这个 ID。
 
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
 | `id` / `task_id` / `route_step_id` | ID | 本行、所属任务和来源路线步骤 |
 | `process_step_id` | ID | 下达时路线步骤对应的标准工序，报工按此 ID 跨任务汇总 |
-| `step_order` | INT UNSIGNED | 在本任务中的工序顺序 |
+| `step_order` | INT UNSIGNED | 展示序号 |
+| `enabled` | TINYINT，默认 1 | 1 为必做，0 为未勾选。调整时只更新该标志，保留任务工序 ID |
 | `step_code` / `step_name` | VARCHAR(100) | 下达时的工序编码和名称 |
-| `description` | VARCHAR(255)，可空 | 下达时该步骤保存的标准工序说明 |
-| `default_sop_file_id` / `override_sop_file_id` | ID，可空 | 默认和本次指定的作业指导书文件版本 |
-| `default_sop_name` / `override_sop_name` | VARCHAR(255)，可空 | 下达时的文件名，下载时优先使用指定文件 |
-| `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 默认和指定文件在对象存储中的键，读取历史文件时与附件 ID 一起核对 |
+| `description` | VARCHAR(255)，可空 | 历史工序说明，新下达留空 |
+| `default_sop_file_id` / `override_sop_file_id` | ID，可空 | 历史默认和指定文件 ID，新下达留空 |
+| `default_sop_name` / `override_sop_name` | VARCHAR(255)，可空 | 历史文件名，新下达留空 |
+| `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 历史文件存储键，新下达留空 |
 | `remark` | TEXT，可空 | 在路线中为该步骤填写的备注 |
 
-`(task_id, step_order)` 唯一，以顺序定位同一任务的工序。同一标准工序可以出现多次。下达事务向[附件模块](../../attachment/docs/lifecycle.md#怎样保留业务引用)登记默认与实际使用的 SOP，历史引用随步骤保留。
+`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。下达和调整用 `routeStepIds` 指定勾选的来源步骤。调整时锁定任务并核对版本，更新任务版本和工序勾选，按 `production-task.configure-steps` 记录前后工序清单。查历史作业和报工时包含已取消的工序。
 
 ### 4. 一盘实物现在走到哪一站？
 
@@ -138,7 +140,7 @@
 
 批量登记的请求回执在 `ids` 中按顺序保存本批实际分配的烤盘 ID。每只盘各有一条 `production.baking_tray.register` 操作日志，可按回执中的 ID 核对日志的 `target_id`。
 
-`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。在工序作业首站扫空盘时，建卡、首站到站、绑定和审计共用同一事务。手动解绑和作废追踪卡都会将 `card_id` 置空。要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `manual`（手动解绑）和 `voided`（作废卡时自动释放）。历史日志中的 `final_inspection` 表示终检完成后解绑，`scrapped` 表示整盘报废并清空后解绑。
+`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。在所选工序扫空盘时，建卡、首次到站、绑定和审计共用同一事务。手动解绑和作废追踪卡都会将 `card_id` 置空。要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `manual`（手动解绑）和 `voided`（作废卡时自动释放）。历史日志中的 `final_inspection` 表示终检完成后解绑，`scrapped` 表示整盘报废并清空后解绑。
 
 | 字段 | 类型和默认值 | 用途 |
 | --- | --- | --- |
@@ -166,11 +168,11 @@
 | `completed_at` | 时间点，可空 | 首次完成本站的时间，操作员更正期限以此为准 |
 | `completion_kind` | VARCHAR(20)，可空 | `reported` 表示组长确认报工，`scrapped` 表示待报工时整盘报废结束本站 |
 
-拿到追踪卡号后，先按 `production_tracking_card.card_no` 查卡的 `id`。若只知道第几道工序，可用卡的 `task_id` 和工序顺序 `step_order` 查 `production_task_step.id`，对应[任务工序唯一索引](../../../../../../packages/database/migrations/0015_production_tasks.up.sql) `uk_production_task_step_order (task_id, step_order)`。
+拿到追踪卡号后，先按 `production_tracking_card.card_no` 查卡的 `id`。查询本盘实际第几次到站时，按 `arrived_at, id` 排序。知道任务工序的展示序号时，用卡的 `task_id` 和 `step_order` 查 `production_task_step.id`，对应[任务工序唯一索引](../../../../../../packages/database/migrations/0015_production_tasks.up.sql) `uk_production_task_step_order (task_id, step_order)`。
 
 同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。按作业完成时间查询用 `idx_tracking_visit_completed (completed_at, id)`，按任务工序和完成时间查询用 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)、[本站人员和完工字段](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)、[移除报工单位](../../../../../../packages/database/migrations/0031_production_report_quantity.up.sql)及[统一报工明细](../../../../../../packages/database/migrations/0034_production_work_report.up.sql)。
 
-按本站作业 ID 查[报工明细](#怎样汇总追踪卡和辅助报工)中的数量、办理组长和登录账号。更正操作员时，生产模块在同一事务中更新作业和报工明细，按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。末站报工量也只表示该工序的完成量，不能用来推算[成品产出](../README.md#为什么产出记录总是空的)。
+按本站作业 ID 查[报工明细](#怎样汇总追踪卡和辅助报工)中的数量、办理组长和登录账号。更正操作员时，生产模块在同一事务中更新作业和报工明细，按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。每道工序的报工量只表示该工序的完成量，不能用来推算[成品产出](../README.md#为什么产出记录总是空的)。
 
 查 0029 以前的建卡、到站和报工记录时，`personnel_*` 只表明当时登记了谁。旧记录没有单独登记组长或操作员。
 
@@ -212,7 +214,7 @@
 
 ### 一次报废包括哪些实物码？
 
-`production_tracking_scrap_item_mark` 每行是一件已绑定实物当前归属的报废记录。`abnormality_id` 和 `item_mark_id`（均为 ID）共同作主键，`mark_code_snapshot`（VARCHAR(32)）保留该件被选入时的刻码。绑定 ID 唯一，同一件实物同时只能归入一笔报废。前道报废可以含未绑定件，总件数以异常登记为准。末道报废逐件选码。
+`production_tracking_scrap_item_mark` 每行是一件已绑定实物当前归属的报废记录。`abnormality_id` 和 `item_mark_id`（均为 ID）共同作主键，`mark_code_snapshot`（VARCHAR(32)）保留该件被选入时的刻码。绑定 ID 唯一，同一件实物同时只能归入一笔报废。各工序报废均可含未绑定件，总件数以异常登记为准。
 
 同数量更正时，在原报废记录下移除误选的绑定、补入实际报废的绑定。同一事务按异常 ID 写入[操作日志](../../../common/audit/docs/database.md)，保存更正前后全部绑定 ID 和对应刻码。首次更正的变更前快照保留原登记选码。原报废扣量流水只保留一笔。
 

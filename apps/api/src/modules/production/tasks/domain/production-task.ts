@@ -11,7 +11,6 @@ import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { isWorkOrderDate, type WorkOrderRecord } from '../../domain/work-order.js';
 
 export const openTaskWorkOrderStatuses = ['released', 'doing'] as const;
-export const taskSopOverrideLimit = 200;
 
 export const taskErrorCodes = {
   notFound: 'PRODUCTION_TASK_NOT_FOUND',
@@ -85,15 +84,11 @@ export interface TaskRecord extends TaskDraft {
 }
 
 interface TaskStepFields {
+  enabled: boolean;
   routeStepId: string;
   stepOrder: number;
   stepCode: string;
   stepName: string;
-  description: string | null;
-  defaultSopFileId: string | null;
-  defaultSopName: string | null;
-  overrideSopFileId: string | null;
-  overrideSopName: string | null;
   remark: string | null;
 }
 
@@ -101,17 +96,8 @@ export interface TaskStep extends TaskStepFields {
   id: string;
 }
 
-interface TaskStepWithFiles extends TaskStepFields {
-  defaultSopObjectKey: string | null;
-  overrideSopObjectKey: string | null;
-}
-
-export interface TaskStepDraft extends TaskStepWithFiles {
+export interface TaskStepDraft extends TaskStepFields {
   processStepId: string;
-}
-
-export interface StoredTaskStep extends TaskStepWithFiles {
-  id: string;
 }
 
 export type TaskWorkOrder = Pick<
@@ -131,6 +117,10 @@ const taskActionStates: Record<
   { allowed: readonly TaskStatus[]; message: string }
 > = {
   release: { allowed: ['draft'], message: '只有草稿任务可以下达' },
+  'configure-steps': {
+    allowed: ['pending', 'doing'],
+    message: '仅已下达或执行中的批量任务可调整工序',
+  },
   start: { allowed: ['pending'], message: '只有已下达且尚未开工的任务可以开工' },
   finish: { allowed: ['pending', 'doing'], message: '只有已下达或执行中的任务可以结束' },
   cancel: { allowed: ['draft', 'pending'], message: '只有尚未开工的任务可以取消' },
@@ -140,11 +130,31 @@ const taskActionStates: Record<
 export function assertTaskAction(task: TaskRecord, action: TaskAction): void {
   const rule = taskActionStates[action.type];
   if (!rule.allowed.includes(task.status)) throw taskStateConflict(rule.message);
+  if (action.type === 'configure-steps' && task.taskType !== 'mass_production') {
+    throw taskStateConflict(rule.message);
+  }
   if (action.type === 'finish' && action.mode === 'normal' && task.status !== 'doing') {
     throw taskStateConflict('请先开工再办理正常结束，尚未开工的任务可选择提前结束');
   }
   if ((action.type === 'start' || action.type === 'cancel') && task.startedAt !== null) {
     throw taskStateConflict('任务已有开工记录，请按当前任务状态办理');
+  }
+}
+
+export function requireTaskSelection(
+  selected: readonly string[],
+  available: ReadonlySet<string>,
+): void {
+  if (
+    !selected.length ||
+    new Set(selected).size !== selected.length ||
+    selected.some((id) => !available.has(id))
+  ) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '请从本任务路线中至少勾选一道工序，工序不能重复',
+    );
   }
 }
 

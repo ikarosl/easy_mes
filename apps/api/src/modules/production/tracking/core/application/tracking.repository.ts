@@ -6,6 +6,7 @@ import type {
   TrackingOperatorCorrection,
   AuxiliaryCorrection,
   ProductionReport,
+  StepReportSummary,
   TrackingScanResult,
   TrackingTask,
   TrackingTaskScope,
@@ -43,18 +44,30 @@ export interface AuxiliaryReportInput {
   quantity: number;
 }
 
-export interface CorrectAuxiliaryReportInput extends Omit<AuxiliaryReportInput, 'taskId'> {
+export interface TaskStepReportInput extends Omit<AuxiliaryReportInput, 'processStepId'> {
+  stepId: string;
+}
+
+export interface CorrectAuxiliaryReportInput extends Omit<
+  AuxiliaryReportInput,
+  'taskId' | 'processStepId'
+> {
+  stepId?: string;
+  processStepId?: string;
   latestCorrectionId: string | null;
   reason: string;
 }
 
-export interface TrackingReportFilter extends TrackingPagination {
+export interface ReportDateRange {
+  startDate: string;
+  endDate: string;
+}
+
+export interface TrackingReportFilter extends TrackingPagination, Partial<ReportDateRange> {
   reportType?: ReportType;
   stepKeyword?: string;
   operatorKeyword?: string;
   leaderKeyword?: string;
-  startDate?: string;
-  endDate?: string;
   taskId?: string;
   stepId?: string;
   personnelId?: string;
@@ -67,6 +80,7 @@ export interface TrackingCommandContext {
 }
 
 export interface TrackingCardCreationInput {
+  stepId: string;
   quantity: number;
   personnelId: string;
   remark?: string | null;
@@ -112,8 +126,9 @@ export abstract class TrackingRepository {
   abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
   abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
   abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>>;
+  abstract getReportSummary(range: ReportDateRange): Promise<StepReportSummary[]>;
   abstract reportAuxiliary(
-    input: AuxiliaryReportInput,
+    input: AuxiliaryReportInput | TaskStepReportInput,
     context: TrackingCommandContext,
   ): Promise<string>;
   abstract correctAuxiliaryReport(

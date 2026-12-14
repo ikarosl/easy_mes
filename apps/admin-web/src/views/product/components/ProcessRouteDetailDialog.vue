@@ -24,10 +24,10 @@
 
     <section
       class="route-detail-steps"
-      aria-label="工序顺序"
+      aria-label="路线工序"
       :aria-busy="loading"
     >
-      <h3>工序顺序</h3>
+      <h3>路线工序</h3>
       <el-skeleton
         v-if="loading"
         :rows="3"

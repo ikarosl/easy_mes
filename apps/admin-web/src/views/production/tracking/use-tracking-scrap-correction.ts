@@ -106,8 +106,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
   const minimum = computed(() => {
     const current = basis.value;
     if (!current) return 0;
-    const { card, record } = current;
-    if (card.isAtLastStep && card.currentStepId === record.taskStepId) return record.quantity;
+    const { card } = current;
     return Math.max(0, card.activeItemMarkCount + originalIds.value.size - card.quantity);
   });
   const markCountHint = computed(() => {

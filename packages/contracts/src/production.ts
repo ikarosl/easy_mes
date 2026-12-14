@@ -117,18 +117,14 @@ export type WorkOrderAction =
   | { type: 'complete' }
   | { type: 'close'; reason: string | null };
 
-export interface TaskSopOverride {
-  routeStepId: string;
-  sopFileId: string;
-}
-
 export interface ReviewedTaskDemand {
   demandId: string;
   version: number;
 }
 
 export type TaskAction =
-  | { type: 'release'; stepOverrides?: readonly TaskSopOverride[] }
+  | { type: 'release'; routeStepIds?: readonly string[] }
+  | { type: 'configure-steps'; routeStepIds: readonly string[] }
   | { type: 'start' }
   | { type: 'finish'; mode: TaskFinishMode; reason: string; reviewedDemands?: ReviewedTaskDemand[] }
   | { type: 'cancel'; reason: string; reviewedDemands?: ReviewedTaskDemand[] }
@@ -151,6 +147,7 @@ export const taskHistoryActions = {
   'production-task.create': '创建任务',
   'production-task.update': '编辑任务',
   'production-task.release': '下达任务',
+  'production-task.configure-steps': '调整必做工序',
   'production-task.start': '任务开工',
   'production-task.finish': '结束任务',
   'production-task.cancel': '取消任务',

@@ -33,16 +33,12 @@ const isDateTime: Validator = (value) =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+08:00$/.test(value);
 
 const stepFields = {
+  enabled: isBoolean,
   id: isDatabaseId,
   routeStepId: isDatabaseId,
   stepOrder: isIntegerUpTo(workOrderVersionMax),
   stepCode: isText,
   stepName: isText,
-  description: nullable(isText),
-  defaultSopFileId: nullable(isDatabaseId),
-  defaultSopName: nullable(isText),
-  overrideSopFileId: nullable(isDatabaseId),
-  overrideSopName: nullable(isText),
   remark: nullable(isText),
 } satisfies Record<keyof TaskStep, Validator>;
 

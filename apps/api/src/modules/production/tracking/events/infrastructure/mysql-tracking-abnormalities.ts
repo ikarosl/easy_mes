@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
-import { recordTrackingReport } from '../../core/infrastructure/mysql-tracking-visit.js';
+import { recordWorkReport } from '../../core/infrastructure/mysql-work-report.js';
 import { trackingStateConflict } from '../../core/domain/tracking.js';
 import {
   lockTrackingCard,
@@ -40,7 +40,6 @@ import {
 
 type RouteStepRow = RowDataPacket & { routeStepId: string };
 type AbnormalityRow = RowDataPacket & {
-  taskStepId: string | null;
   resolution: TrackingResolution;
   quantity: number;
   personnelId: string;
@@ -140,7 +139,7 @@ export async function createTrackingAbnormality(
         [abnormalityId],
       );
       if (completed.affectedRows === 1) {
-        await recordTrackingReport(connection, visitId, 0, personnel, actorId);
+        await recordWorkReport(connection, { visitId }, 0, personnel, actorId);
         completedVisitId = visitId;
       }
     }
@@ -187,7 +186,7 @@ export async function correctTrackingScrap(
   if (blockedReason !== null) throw trackingStateConflict(blockedReason);
 
   const [[scrap]] = await connection.execute<AbnormalityRow[]>(
-    `SELECT task_step_id AS taskStepId, resolution, quantity, personnel_id AS personnelId,
+    `SELECT resolution, quantity, personnel_id AS personnelId,
             personnel_code AS personnelCode, personnel_name AS personnelName
      FROM production_tracking_abnormality
      WHERE id = CAST(? AS UNSIGNED) AND card_id = CAST(? AS UNSIGNED) FOR SHARE`,
@@ -198,7 +197,6 @@ export async function correctTrackingScrap(
 
   const selectedIds = new Set(input.scrappedItemMarkIds);
   if (selectedIds.size !== input.scrappedItemMarkIds.length) invalidInput('报废实物码不能重复');
-  const isLastStep = await isLastTrackingTaskStep(connection, task.id, scrap.taskStepId);
   const occupied = await readOccupiedTrackingMarks(connection, cardId);
   const candidates = new Map(
     occupied
@@ -215,18 +213,11 @@ export async function correctTrackingScrap(
   );
   if (
     previous.length > scrap.quantity ||
-    (isLastStep && previous.length !== scrap.quantity) ||
     previous.some(({ itemMarkId }) => !candidates.has(itemMarkId))
   ) {
     throw trackingStateConflict('原报废数量与实物码记录不一致，请核对后重试');
   }
-  requireTrackingScrapMarks(
-    selectedIds.size,
-    card.quantity,
-    scrap.quantity,
-    candidates.size,
-    isLastStep,
-  );
+  requireTrackingScrapMarks(selectedIds.size, card.quantity, scrap.quantity, candidates.size);
   const previousCodes = new Map(previous.map(({ itemMarkId, markCode }) => [itemMarkId, markCode]));
   const corrected = input.scrappedItemMarkIds.map((itemMarkId) => {
     const currentCode = candidates.get(itemMarkId);
@@ -324,41 +315,16 @@ async function requireScrappedTrackingMarks(
   itemMarkIds: readonly string[],
 ): Promise<TrackingScrappedItemMark[]> {
   if (itemMarkIds.length !== new Set(itemMarkIds).size) invalidInput('报废实物码不能重复');
-  const isLastStep = await isLastTrackingTaskStep(
-    connection,
-    card.task_id,
-    card.current_task_step_id,
-  );
   const marks = (await readOccupiedTrackingMarks(connection, card.id)).filter(
     (mark) => mark.scrapAbnormalityId === null,
   );
-  requireTrackingScrapMarks(
-    itemMarkIds.length,
-    card.quantity - quantity,
-    quantity,
-    marks.length,
-    isLastStep,
-  );
+  requireTrackingScrapMarks(itemMarkIds.length, card.quantity - quantity, quantity, marks.length);
   const byId = new Map(marks.map((mark) => [mark.id, mark.markCode]));
   return itemMarkIds.map((itemMarkId) => {
     const markCode = byId.get(itemMarkId);
     if (markCode === undefined) invalidInput('只能选择本卡正常绑定的实物码办理报废');
     return { itemMarkId, markCode };
   });
-}
-
-async function isLastTrackingTaskStep(
-  connection: PoolConnection,
-  taskId: string,
-  taskStepId: string | null,
-): Promise<boolean> {
-  if (taskStepId === null) return false;
-  const [[lastStep]] = await connection.execute<(RowDataPacket & { id: string })[]>(
-    `SELECT id FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED)
-     ORDER BY step_order DESC LIMIT 1 FOR SHARE`,
-    [taskId],
-  );
-  return taskStepId === lastStep?.id;
 }
 
 async function resolveTrackingLabels(

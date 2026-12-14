@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AttachmentModule } from '../../attachment/public.js';
 import { IdentityModule } from '../../identity/public.js';
 import { ProductModule } from '../../product/public.js';
 import { ProductionHistoryModule } from '../production-history.module.js';
@@ -9,7 +8,7 @@ import { MysqlProductionTaskRepository } from './infrastructure/mysql-production
 import { ProductionTaskController } from './presentation/http/production-task.controller.js';
 
 @Module({
-  imports: [AttachmentModule, IdentityModule, ProductModule, ProductionHistoryModule],
+  imports: [IdentityModule, ProductModule, ProductionHistoryModule],
   controllers: [ProductionTaskController],
   providers: [
     ProductionTaskService,

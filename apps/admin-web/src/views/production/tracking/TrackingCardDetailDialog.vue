@@ -91,15 +91,17 @@
         >
       </el-descriptions>
       <el-space
-        v-if="canManage || (canOperate && card.isAtLastStep && card.status === 'in_progress')"
+        v-if="
+          canManage || (canOperate && card.requiredStepsCompleted && card.status === 'in_progress')
+        "
         wrap
       >
         <el-button
-          v-if="canOperate && card.isAtLastStep && card.status === 'in_progress'"
+          v-if="canOperate && card.requiredStepsCompleted && card.status === 'in_progress'"
           type="primary"
           disabled
-          title="本盘停在末站，接入终检产出后可确认。"
-          >终检确认产出</el-button
+          title="本盘必做工序已全部报工，等待确认产出。"
+          >确认产出</el-button
         >
         <el-button
           v-if="canManage"

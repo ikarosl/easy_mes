@@ -166,6 +166,14 @@ export function describeTaskChange(
     const schema = { taskNo: field(text, '任务号'), productId: field(id, '成品 ID') };
     return before === null && matches(after, schema) ? changes(title, schema, null, after) : null;
   }
+  const selection = { requiredSteps: field(text, '必做工序') };
+  const adjusting = action === 'production-task.configure-steps';
+  const includesSteps =
+    adjusting ||
+    (action === 'production-task.release' &&
+      !!after &&
+      typeof after === 'object' &&
+      Object.hasOwn(after, 'requiredSteps'));
   const requiresReason = [
     'production-task.finish',
     'production-task.cancel',
@@ -179,17 +187,27 @@ export function describeTaskChange(
     requiresReason ||
     (allowsReason && after !== null && typeof after === 'object' && Object.hasOwn(after, 'reason'))
       ? { ...taskResultFields, reason: field(text) }
-      : taskResultFields;
+      : includesSteps
+        ? { ...taskResultFields, ...selection }
+        : taskResultFields;
   if (!matches(after, schema)) return null;
   if (action === 'production-task.create') {
     return before === null ? changes(title, taskFields, null, after) : null;
   }
   if (
-    (!matches(before, taskResultFields) && !matches(before, taskFields)) ||
+    (!matches(before, adjusting ? { ...taskResultFields, ...selection } : taskResultFields) &&
+      !matches(before, taskFields)) ||
     before.id !== after.id
   )
     return null;
-  const result = changes(title, taskFields, before, after);
+  const result = changes(
+    title,
+    adjusting ? { ...taskFields, ...selection } : taskFields,
+    before,
+    after,
+  );
+  if (includesSteps && !adjusting && typeof after.requiredSteps === 'string' && after.requiredSteps)
+    result.fields?.push({ label: '必做工序', after: after.requiredSteps });
   if (action === 'production-task.finish') {
     const mode = lookup(taskFinishModeLabels, after.finishMode);
     if (!mode) return null;

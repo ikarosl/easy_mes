@@ -35,7 +35,9 @@
         </div>
         <ol class="route-list">
           <li
-            v-for="(step, index) in context.steps"
+            v-for="step in context.steps.filter(
+              (item) => item.enabled || item.currentCardCount || item.completedCardCount,
+            )"
             :key="step.id"
             class="route-step"
           >
@@ -55,11 +57,11 @@
                     >当前工序</el-tag
                   >
                   <el-tag
-                    v-if="index === context.steps.length - 1"
+                    v-if="!step.enabled"
                     size="small"
                     type="info"
                     effect="plain"
-                    >末站</el-tag
+                    >已取消</el-tag
                   >
                 </div>
               </div>
@@ -76,15 +78,6 @@
                 <span>待报工 {{ step.currentCardCount }} 盘</span>
                 <span>作业已结束 {{ step.completedCardCount }} 盘</span>
               </div>
-              <el-button
-                v-if="canDownloadSop && (step.overrideSopFileId || step.defaultSopFileId)"
-                link
-                type="primary"
-                class="sop-link"
-                @click="$emit('sop', step)"
-              >
-                {{ step.overrideSopName || step.defaultSopName || '技术文件' }}
-              </el-button>
             </div>
           </li>
         </ol>
@@ -109,11 +102,9 @@ const props = defineProps<{
   stepId: string;
   loading: boolean;
   canOpenTracking: boolean;
-  canDownloadSop: boolean;
 }>();
 defineEmits<{
   (event: 'history'): void;
-  (event: 'sop', step: TrackingStep): void;
 }>();
 const routeDescription = computed(() => {
   if (!props.context) return '选择任务后查看工艺路线';
@@ -269,15 +260,5 @@ function completionPercent(step: TrackingStep): number {
 }
 .step-meta {
   margin-top: 8px;
-}
-.sop-link {
-  max-width: 100%;
-  height: auto;
-  margin-top: 8px;
-  font-size: 12px;
-  white-space: normal;
-}
-.sop-link :deep(span) {
-  overflow-wrap: anywhere;
 }
 </style>

@@ -190,7 +190,9 @@
           class="step-grid"
         >
           <button
-            v-for="(step, index) in context.steps"
+            v-for="step in context.steps.filter(
+              (item) => item.enabled || item.currentCardCount || item.completedCardCount,
+            )"
             :key="step.id"
             type="button"
             class="step-card"
@@ -201,10 +203,10 @@
             <div class="step-card-heading">
               <strong>{{ step.stepOrder }}. {{ step.stepName }}</strong
               ><el-tag
-                v-if="index === context.steps.length - 1"
+                v-if="!step.enabled"
                 size="small"
                 effect="plain"
-                >末站</el-tag
+                >已取消</el-tag
               >
             </div>
             <div class="step-metrics">
@@ -392,7 +394,7 @@
           min-width="126"
         >
           <template #default="{ row }">
-            {{ row.stepName }}
+            {{ row.stepOrder ? row.stepOrder + '. ' : '' }}{{ row.stepName }}
             <div class="secondary">{{ row.stepCode }}</div>
           </template> </el-table-column
         ><el-table-column

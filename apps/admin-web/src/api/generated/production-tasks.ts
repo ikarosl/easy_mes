@@ -8,6 +8,7 @@ import type {
   AddTaskMaterialDemandsDto,
   CloseTaskMaterialDemandDto,
   CloseTaskWithMaterialsDto,
+  ConfigureTaskStepsDto,
   ConfirmTaskInitialMaterialsDto,
   CreateProductionTaskDto,
   FinishProductionTaskDto,
@@ -301,18 +302,19 @@ export const listProductionTaskOutputs = (
   );
 };
 /**
- * @summary 下载任务工序的 SOP
+ * @summary 调整任务必做工序
  */
-export const downloadProductionTaskStepSop = (
+export const configureProductionTaskSteps = (
   id: string,
-  stepId: string,
-  options?: SecondParameter<typeof apiRequest<Blob>>,
+  configureTaskStepsDto: ConfigureTaskStepsDto,
+  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
 ) => {
-  return apiRequest<Blob>(
+  return apiRequest<ProductionTaskDetailDto>(
     {
-      url: `/api/production/tasks/${encodeURIComponent(String(id))}/steps/${encodeURIComponent(String(stepId))}/sop`,
-      method: 'GET',
-      responseType: 'blob',
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/configure-steps`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: configureTaskStepsDto,
     },
     options,
   );
@@ -461,8 +463,8 @@ export type ListProductionTaskHistoryResult = NonNullable<
 export type ListProductionTaskOutputsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskOutputs>>
 >;
-export type DownloadProductionTaskStepSopResult = NonNullable<
-  Awaited<ReturnType<typeof downloadProductionTaskStepSop>>
+export type ConfigureProductionTaskStepsResult = NonNullable<
+  Awaited<ReturnType<typeof configureProductionTaskSteps>>
 >;
 export type ReleaseProductionTaskResult = NonNullable<
   Awaited<ReturnType<typeof releaseProductionTask>>

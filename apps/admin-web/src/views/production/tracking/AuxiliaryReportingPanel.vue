@@ -13,7 +13,7 @@
             auxiliary-tasks-only
             :scope="scope"
             :disabled="locked"
-            @selected="resetEntry"
+            @selected="selectTask"
           />
         </el-form-item>
         <el-form-item label="登记组长">
@@ -26,9 +26,10 @@
             search-placeholder="请选择组长"
           />
         </el-form-item>
-        <el-form-item label="辅助工序">
+        <el-form-item label="工序">
           <AuxiliaryStepSelect
             v-model="stepId"
+            :task-id="taskId"
             :scope="scope"
             :disabled="readonly"
             @change="resetEntry"
@@ -109,7 +110,7 @@
 <script setup lang="ts">
 import { workbenchPermissions } from '@mes/contracts/production';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { createAuxiliaryReport } from '../../../api/generated/production-tracking';
+import { createTaskStepReport } from '../../../api/generated/production-tracking';
 import AuxiliaryStepSelect from './AuxiliaryStepSelect.vue';
 import { useAuthStore } from '../../../stores/auth';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
@@ -173,6 +174,10 @@ useTrackingCloseGuard('production-workbench', () =>
 );
 watch(quantity, () => (quantityError.value = ''));
 
+function selectTask() {
+  stepId.value = '';
+  resetEntry();
+}
 function selectOperator(candidate?: { person?: WorkbenchRecentOperator }) {
   selectedOperator.value = candidate?.person;
 }
@@ -203,14 +208,14 @@ async function submit() {
     quantityError.value = invalidProductionQuantityMessage;
     return;
   }
+  const id = taskId.value;
   const body = {
-    taskId: taskId.value,
     personnelId: leaderId.value,
     operatorId: operatorId.value,
-    processStepId: stepId.value,
+    stepId: stepId.value,
     quantity: amount,
   };
-  const result = await submission.submit((options) => createAuxiliaryReport(body, options));
+  const result = await submission.submit((options) => createTaskStepReport(id, body, options));
   if (result) await saved(result.id);
 }
 async function retry() {

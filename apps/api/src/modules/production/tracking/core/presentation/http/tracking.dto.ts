@@ -53,6 +53,7 @@ import {
 } from '../../../../presentation/http/work-order.dto.js';
 import type {
   AuxiliaryReportInput,
+  TaskStepReportInput,
   CorrectAuxiliaryReportInput,
   AssignTrackingOperatorInput,
   CorrectTrackingOperatorInput,
@@ -74,6 +75,7 @@ import {
   type TrackingPersonnelSnapshot,
   type AuxiliaryReport,
   type AuxiliaryCorrection,
+  type StepReportSummary,
   type TrackingReport,
   type TrackingScanResult,
   type TrackingStep,
@@ -142,7 +144,7 @@ export class TrackingTaskOptionsQueryDto extends WorkOrderSearchQueryDto {
     enum: [...trackingTaskScopes],
     enumName: 'TrackingTaskScope',
     default: 'all',
-    description: 'active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的任务。',
+    description: 'active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的批量任务。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(trackingTaskScopes)
@@ -158,6 +160,16 @@ export class TrackingWorkbenchQueryDto {
   @Transform(toQueryBoolean)
   @IsBoolean()
   includeSummary?: boolean;
+}
+
+export class ReportSummaryQueryDto {
+  @ApiProperty({ format: 'date', description: '报工开始日期，按北京时间计算，含当天。' })
+  @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
+  startDate!: string;
+
+  @ApiProperty({ format: 'date', description: '报工结束日期，含当天。查单日时与开始日期相同。' })
+  @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
+  endDate!: string;
 }
 
 export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
@@ -232,6 +244,10 @@ export class CreateProductionTrackingCardDto
   extends TrackingCreationDto
   implements TrackingCardCreationInput
 {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  stepId!: string;
+
   @ApiProperty(quantityInput)
   @IsInt()
   @Min(1)
@@ -254,13 +270,31 @@ export class AuxiliaryReportInputDto
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   processStepId!: string;
 }
+
+export class TaskStepReportDto
+  extends IntersectionType(
+    PickType(AuxiliaryReportInputDto, ['personnelId', 'operatorId', 'quantity']),
+    PickType(CreateProductionTrackingCardDto, ['stepId']),
+  )
+  implements Omit<TaskStepReportInput, 'taskId'> {}
+
 export class CorrectAuxiliaryReportDto
   extends IntersectionType(
-    OmitType(AuxiliaryReportInputDto, ['taskId']),
+    OmitType(AuxiliaryReportInputDto, ['taskId', 'processStepId']),
     PickType(WorkOrderReasonDto, ['reason']),
   )
   implements CorrectAuxiliaryReportInput
 {
+  @ApiPropertyOptional({ ...databaseId, description: '按任务工序报工时填写本任务的工序 ID。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  stepId?: string;
+
+  @ApiPropertyOptional({ ...databaseId, description: '按标准工序报工时填写辅助工序 ID。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  processStepId?: string;
+
   @ApiProperty(nullableId)
   @ValidateIf((_object, value) => value !== null)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
@@ -301,7 +335,7 @@ export class ScanProductionTrackingCardDto
 
   @ApiPropertyOptional({
     enum: ['tray'],
-    description: 'tray 表示输入为烤盘二维码。首站空盘用 quantity 建卡。',
+    description: 'tray 表示输入为烤盘二维码。空盘用 quantity 在所选工序建卡。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['tray'])
@@ -435,7 +469,7 @@ export class TrackingCardDto
   currentStepCompleted!: boolean;
 
   @ApiProperty()
-  isAtLastStep!: boolean;
+  requiredStepsCompleted!: boolean;
 
   @ApiProperty(nonnegativeInteger)
   abnormalityCount!: number;
@@ -645,6 +679,12 @@ export class AuxiliaryReportDto
   @ApiProperty({ enum: ['auxiliary'] })
   reportType!: 'auxiliary';
 
+  @ApiProperty({ ...nullableId, description: '按任务工序登记时所选的任务工序 ID。' })
+  stepId!: string | null;
+
+  @ApiProperty({ type: 'integer', nullable: true, minimum: 1 })
+  stepOrder!: number | null;
+
   @ApiProperty(nullableId)
   latestCorrectionId!: string | null;
 
@@ -674,6 +714,39 @@ export class AuxiliaryReportDto
 
   @ApiProperty()
   reportLeaderName!: string;
+}
+
+export class StepReportSummaryDto
+  extends PickType(TrackingReportDto, [
+    'taskId',
+    'taskNo',
+    'productName',
+    'processStepId',
+    'stepCode',
+    'stepName',
+    'operatorId',
+    'operatorCode',
+    'operatorName',
+  ])
+  implements StepReportSummary
+{
+  @ApiProperty({ ...nullableId, description: '任务工序 ID。按标准工序单独登记时为空。' })
+  stepId!: string | null;
+
+  @ApiProperty({ type: 'integer', nullable: true, minimum: 1 })
+  stepOrder!: number | null;
+
+  @ApiProperty(nonnegativeInteger)
+  trackingCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  trackingQuantity!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  auxiliaryCount!: number;
+
+  @ApiProperty(nonnegativeInteger)
+  auxiliaryQuantity!: number;
 }
 
 @ApiExtraModels(TrackingReportDto, AuxiliaryReportDto)
@@ -732,6 +805,9 @@ export class TrackingOperatorCorrectionPageDto extends PageDto {
 }
 
 export class TrackingStepDto implements TrackingStep {
+  @ApiProperty()
+  enabled!: boolean;
+
   @ApiProperty(databaseId)
   id!: string;
 
@@ -743,18 +819,6 @@ export class TrackingStepDto implements TrackingStep {
 
   @ApiProperty()
   stepName!: string;
-
-  @ApiProperty(nullableId)
-  defaultSopFileId!: string | null;
-
-  @ApiProperty(nullableString)
-  defaultSopName!: string | null;
-
-  @ApiProperty(nullableId)
-  overrideSopFileId!: string | null;
-
-  @ApiProperty(nullableString)
-  overrideSopName!: string | null;
 
   @ApiProperty({ ...nonnegativeInteger, description: '已到本站且待完工的卡数。' })
   currentCardCount!: number;

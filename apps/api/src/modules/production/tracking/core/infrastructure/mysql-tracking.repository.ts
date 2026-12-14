@@ -16,9 +16,11 @@ import { releaseNormalMarksForVoid } from '../../events/infrastructure/mysql-tra
 import {
   TrackingRepository,
   type AuxiliaryReportInput,
+  type TaskStepReportInput,
   type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingOperatorInput,
+  type ReportDateRange,
   type TrackingCardBulkCreationInput,
   type TrackingCardCreationInput,
   type TrackingCardFilter,
@@ -45,6 +47,7 @@ import {
   type TrackingOperatorCorrection,
   type TrackingPersonnelSnapshot,
   type ProductionReport,
+  type StepReportSummary,
   type TrackingScanResult,
   type TrackingTask,
   type TrackingWorkbench,
@@ -65,6 +68,7 @@ import {
   listTrackingTaskOptions,
   readTrackingCard,
   readTrackingCards,
+  readReportSummary,
   readTrackingSteps,
   readTrackingWorkbench,
 } from './mysql-tracking-query.js';
@@ -80,6 +84,7 @@ import {
 } from './queries/mysql-auxiliary-corrections-query.js';
 import { listTrackingOperatorCorrections } from './queries/mysql-tracking-operator-corrections-query.js';
 import { decodeTrackingCard, decodeTrackingCards, decodeTrackingScan } from './tracking-result.js';
+import { recordWorkReport, requireTaskReportStep, type ReportStep } from './mysql-work-report.js';
 
 interface CardIdentityRow extends RowDataPacket {
   id: string;
@@ -96,8 +101,10 @@ function decodeAuxiliaryId(id: unknown) {
 }
 
 const auxiliaryAction = 'production.auxiliary.report';
+const taskStepReportAction = 'production.auxiliary.report-step';
 type TrackingAction =
   | typeof auxiliaryAction
+  | typeof taskStepReportAction
   | typeof auxiliaryCorrectionAction
   | (typeof trackingCardAuditActions)[keyof typeof trackingCardAuditActions]
   | (typeof trackingVisitAuditActions)[keyof typeof trackingVisitAuditActions];
@@ -131,51 +138,68 @@ export class MysqlTrackingRepository extends TrackingRepository {
     return withTransaction((db) => listTrackingReports(db, filter));
   }
 
-  reportAuxiliary(input: AuxiliaryReportInput, context: TrackingCommandContext): Promise<string> {
-    return this.executeOnce(
-      auxiliaryAction,
-      { ...input },
-      context,
-      decodeAuxiliaryId,
-      async (db) => {
-        const task = await lockTrackingTask(db, input.taskId);
-        if (task.status !== 'pending' && task.status !== 'doing')
-          throw trackingStateConflict('只有已下达或执行中的任务可以辅助报工，请重新选择任务');
-        const step = await this.steps.requireAuxiliaryStep(input.processStepId);
-        const leader = await this.requireLeader(db, input.personnelId);
-        const operator = await this.personnel.requireActive(input.operatorId, db);
-        await db.execute(
-          `INSERT INTO production_work_report
-          (report_type, task_id, process_step_id, step_code, step_name, operator_id, operator_code, operator_name,
-           report_leader_id, report_leader_code, report_leader_name, reported_quantity, completed_by)
-         VALUES ('auxiliary', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            task.id,
-            step.id,
-            step.stepCode,
-            step.stepName,
-            operator.id,
-            operator.code,
-            operator.name,
-            leader.personnelId,
-            leader.personnelCode,
-            leader.personnelName,
-            input.quantity,
-            context.actorId,
-          ],
-        );
-        const [[row]] = await db.execute<VisitIdRow[]>(
-          'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
-        );
-        await writeTransactionalAudit(db, {
-          actorId: context.actorId,
-          action: auxiliaryAction,
-          targetId: row.id,
-          before: null,
-          after: { ...input },
-        });
-        return row.id;
-      },
+  getReportSummary(range: ReportDateRange): Promise<StepReportSummary[]> {
+    return withTransaction((db) => readReportSummary(db, range));
+  }
+
+  reportAuxiliary(
+    input: AuxiliaryReportInput | TaskStepReportInput,
+    context: TrackingCommandContext,
+  ): Promise<string> {
+    const action = 'stepId' in input ? taskStepReportAction : auxiliaryAction;
+    return this.executeOnce(action, { ...input }, context, decodeAuxiliaryId, async (db) => {
+      const task = await lockTrackingTask(db, input.taskId);
+      if (task.task_type !== 'mass_production' || !['pending', 'doing'].includes(task.status))
+        throw trackingStateConflict('请选择已下达或执行中的批量任务办理辅助报工');
+      const step =
+        'stepId' in input
+          ? await requireTaskReportStep(db, task.id, input.stepId)
+          : await this.requireAuxiliaryStep(input.processStepId);
+      const leader = await this.personnel.requireActive(input.personnelId, db, 'leader');
+      const operator = await this.personnel.requireActive(input.operatorId, db);
+      await recordWorkReport(
+        db,
+        { taskId: task.id, step, operator },
+        input.quantity,
+        leader,
+        context.actorId,
+      );
+      const [[row]] = await db.execute<VisitIdRow[]>('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
+      await writeTransactionalAudit(db, {
+        actorId: context.actorId,
+        action,
+        targetId: row.id,
+        before: null,
+        after: { ...input, ...step },
+      });
+      return row.id;
+    });
+  }
+
+  private async requireAuxiliaryStep(processStepId: string): Promise<ReportStep> {
+    const { stepCode, stepName } = await this.steps.requireAuxiliaryStep(processStepId);
+    return { stepId: null, stepOrder: null, processStepId, stepCode, stepName };
+  }
+
+  private async correctedReportStep(
+    db: PoolConnection,
+    current: ReportStep & { taskId: string },
+    input: CorrectAuxiliaryReportInput,
+  ): Promise<ReportStep> {
+    if (current.stepId !== null && input.stepId && input.processStepId === undefined) {
+      return input.stepId === current.stepId
+        ? current
+        : requireTaskReportStep(db, current.taskId, input.stepId);
+    }
+    if (current.stepId === null && input.processStepId && input.stepId === undefined) {
+      return input.processStepId === current.processStepId
+        ? current
+        : this.requireAuxiliaryStep(input.processStepId);
+    }
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      current.stepId === null ? '请选择辅助工序' : '请从原任务的工艺路线中选择一道工序',
     );
   }
 
@@ -195,21 +219,21 @@ export class MysqlTrackingRepository extends TrackingRepository {
       decodeAuxiliaryId,
       async (db) => {
         const [[current]] = await db.execute<
-          (RowDataPacket & {
-            processStepId: string;
-            stepCode: string;
-            stepName: string;
-            operatorId: string;
-            operatorCode: string;
-            operatorName: string;
-            quantity: number;
-          })[]
+          (RowDataPacket &
+            ReportStep & {
+              taskId: string;
+              operatorId: string;
+              operatorCode: string;
+              operatorName: string;
+              quantity: number;
+            })[]
         >(
-          `SELECT process_step_id AS processStepId, step_code AS stepCode, step_name AS stepName,
-                operator_id AS operatorId, operator_code AS operatorCode, operator_name AS operatorName,
-                reported_quantity AS quantity
-         FROM production_work_report
-         WHERE id = CAST(? AS UNSIGNED) AND report_type = 'auxiliary' FOR UPDATE`,
+          `SELECT r.task_id AS taskId, r.auxiliary_task_step_id AS stepId, s.step_order AS stepOrder,
+                r.process_step_id AS processStepId, r.step_code AS stepCode, r.step_name AS stepName,
+                r.operator_id AS operatorId, r.operator_code AS operatorCode, r.operator_name AS operatorName,
+                r.reported_quantity AS quantity
+         FROM production_work_report r LEFT JOIN production_task_step s ON s.id = r.auxiliary_task_step_id
+         WHERE r.id = CAST(? AS UNSIGNED) AND r.report_type = 'auxiliary' FOR UPDATE OF r`,
           [id],
         );
         if (!current) throw auxiliaryReportNotFound();
@@ -226,34 +250,33 @@ export class MysqlTrackingRepository extends TrackingRepository {
             '辅助报工已更正，请刷新后核对',
           );
         }
+        const step = await this.correctedReportStep(db, current, input);
         if (
           current.operatorId === input.operatorId &&
-          current.processStepId === input.processStepId &&
+          current.stepId === step.stepId &&
+          current.processStepId === step.processStepId &&
           current.quantity === input.quantity
         ) {
           throw new BusinessRuleError(
             'invalid-input',
             'VALIDATION_ERROR',
-            '请修改操作员、辅助工序或报工数量',
+            '请修改操作员、工序或报工数量',
           );
         }
 
         const leader = await this.requireLeader(db, input.personnelId);
-        const step =
-          current.processStepId === input.processStepId
-            ? current
-            : await this.steps.requireAuxiliaryStep(input.processStepId);
         const operator =
           current.operatorId === input.operatorId
             ? { code: current.operatorCode, name: current.operatorName }
             : await this.personnel.requireActive(input.operatorId, db);
         const [updated] = await db.execute<ResultSetHeader>(
           `UPDATE production_work_report r
-         SET process_step_id = ?, step_code = ?, step_name = ?, operator_id = ?,
+         SET auxiliary_task_step_id = ?, process_step_id = ?, step_code = ?, step_name = ?, operator_id = ?,
              operator_code = ?, operator_name = ?, reported_quantity = ?
          WHERE r.id = CAST(? AS UNSIGNED) AND r.report_type = 'auxiliary' AND ${auxiliaryCorrectionWindowSql}`,
           [
-            input.processStepId,
+            step.stepId,
+            step.processStepId,
             step.stepCode,
             step.stepName,
             input.operatorId,
@@ -271,7 +294,9 @@ export class MysqlTrackingRepository extends TrackingRepository {
           action: auxiliaryCorrectionAction,
           before: { ...current },
           after: {
-            processStepId: input.processStepId,
+            stepId: step.stepId,
+            stepOrder: step.stepOrder,
+            processStepId: step.processStepId,
             stepCode: step.stepCode,
             stepName: step.stepName,
             operatorId: input.operatorId,
@@ -306,16 +331,9 @@ export class MysqlTrackingRepository extends TrackingRepository {
       decodeTrackingCard,
       async (db) => {
         const task = await lockTrackingTask(db, taskId);
-        const firstStepId = await requireCreationStep(db, task);
+        await requireCreationStep(db, task, input.stepId);
         const person = await this.requireLeader(db, input.personnelId);
-        const cardId = await createCardAtFirstStep(
-          db,
-          task,
-          firstStepId,
-          input,
-          person,
-          context.actorId,
-        );
+        const cardId = await createCardAtFirstStep(db, task, input, person, context.actorId);
         return readTrackingCard(db, cardId);
       },
     );
@@ -391,27 +409,24 @@ export class MysqlTrackingRepository extends TrackingRepository {
             );
           const tray = await lockBakingTray(db, trayId);
           if (tray.card_id === null) {
-            const firstStepId = await requireCreationStep(db, task);
-            if (input.stepId !== firstStepId)
-              throw trackingStateConflict('该烤盘空闲，请在首站扫码建卡或先手动绑定已有追踪卡');
+            await requireCreationStep(db, task, input.stepId);
             if (!mayCreate)
               throw new BusinessRuleError(
                 'forbidden',
                 'FORBIDDEN',
-                '首站扫空盘建卡还需要办理追踪卡权限',
+                '扫空盘建卡还需要办理追踪卡权限',
               );
             if (input.quantity === undefined)
               throw new BusinessRuleError(
                 'invalid-input',
                 'VALIDATION_ERROR',
-                '首站扫空盘时请填写本盘数量',
+                '扫空盘时请填写本盘数量',
               );
             const person = await this.requireLeader(db, input.personnelId);
             const cardId = await createCardAtFirstStep(
               db,
               task,
-              firstStepId,
-              { quantity: input.quantity, personnelId: input.personnelId },
+              { quantity: input.quantity, personnelId: input.personnelId, stepId: input.stepId },
               person,
               context.actorId,
             );
@@ -438,8 +453,8 @@ export class MysqlTrackingRepository extends TrackingRepository {
           throw trackingStateConflict('追踪卡属于其他任务，请先在工作台切换任务');
         const card = await lockTrackingCard(db, identity.id, task.id);
         const steps = await readTrackingSteps(db, task.id);
-        const target = steps.findIndex((step) => step.id === input.stepId);
-        if (target < 0) {
+        const target = steps.find((step) => step.id === input.stepId);
+        if (!target) {
           throw new BusinessRuleError(
             'invalid-input',
             'VALIDATION_ERROR',
@@ -464,20 +479,13 @@ export class MysqlTrackingRepository extends TrackingRepository {
 
         requireExecutingTrackingTask(task.task_type, task.status);
         requireMutableTrackingCard(card);
-        const current = steps.findIndex((step) => step.id === card.current_task_step_id);
+        if (!target.enabled) throw trackingStateConflict('该工序已从任务中取消，请刷新任务工序');
         if (
           (card.status === 'unused' && card.current_task_step_id !== null) ||
-          (card.status === 'in_progress' && current === -1)
+          (card.status === 'in_progress' &&
+            !steps.some((step) => step.id === card.current_task_step_id))
         ) {
           throw trackingStateConflict('当前卡状态和到站记录不符，请刷新并核对追踪卡');
-        }
-        if (target !== current + 1) {
-          const expected = steps[current + 1];
-          throw trackingStateConflict(
-            expected
-              ? `请先流转至第 ${expected.step_order} 步「${expected.step_name}」并扫码`
-              : '追踪卡已到达末站，请核对当前位置',
-          );
         }
         if (card.current_task_step_id !== null) {
           const [[previous]] = await db.execute<
@@ -627,11 +635,11 @@ export class MysqlTrackingRepository extends TrackingRepository {
 async function createCardAtFirstStep(
   db: PoolConnection,
   task: LockedTrackingTask,
-  firstStepId: string,
   input: TrackingCardCreationInput,
   person: TrackingPersonnelSnapshot,
   actorId: string,
 ): Promise<string> {
+  const firstStepId = input.stepId;
   const [cardNo] = await allocateTrackingCardNumbers(db, task.id, task.task_no, 1);
   const cardId = await insertCard(
     db,
@@ -661,11 +669,16 @@ async function createCardAtFirstStep(
   return cardId;
 }
 
-async function requireCreationStep(db: PoolConnection, task: LockedTrackingTask): Promise<string> {
+async function requireCreationStep(
+  db: PoolConnection,
+  task: LockedTrackingTask,
+  stepId?: string,
+): Promise<void> {
   requireExecutingTrackingTask(task.task_type, task.status);
-  const [first] = await readTrackingSteps(db, task.id);
-  if (!first) throw trackingStateConflict('该任务缺少已下达的工序，请核对工艺路线');
-  return first.id;
+  const steps = await readTrackingSteps(db, task.id);
+  if (!steps.some((step) => step.enabled && (stepId === undefined || step.id === stepId))) {
+    throw trackingStateConflict('请刷新后选择本任务的必做工序');
+  }
 }
 
 function requireMutableTrackingCard(card: LockedTrackingCard): void {

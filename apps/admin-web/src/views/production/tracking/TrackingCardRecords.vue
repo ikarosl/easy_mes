@@ -391,28 +391,31 @@ function quantityChangeLabel(row: TrackingQuantityChange): string {
 }
 
 const flow = computed(() => {
-  const steps = new Map(
-    props.steps.map(({ id, stepOrder, stepName }) => [id, { stepId: id, stepOrder, stepName }]),
-  );
   const visits = new Map(props.card.visits.map((visit) => [visit.stepId, visit]));
-  for (const { stepId, stepOrder, stepName } of props.card.visits) {
-    if (!steps.has(stepId)) steps.set(stepId, { stepId, stepOrder, stepName });
+  const steps = props.card.visits.map(({ stepId, stepOrder, stepName }) => ({
+    stepId,
+    stepOrder,
+    stepName,
+  }));
+  if (props.card.status === 'in_progress' || props.card.status === 'unused') {
+    for (const step of props.steps) {
+      if (step.enabled && !visits.has(step.id))
+        steps.push({ stepId: step.id, stepOrder: step.stepOrder, stepName: step.stepName });
+    }
   }
-  return [...steps.values()]
-    .sort((a, b) => a.stepOrder - b.stepOrder)
-    .map((step) => {
-      const visit = visits.get(step.stepId);
-      if (visit?.completedAt)
-        return {
-          ...step,
-          visit,
-          label: trackingCompletionLabel(visit.completionKind),
-          type: visit.completionKind === 'scrapped' ? 'danger' : 'success',
-        };
-      if (!visit) return { ...step, visit, label: '未到站', type: 'info' };
-      if (props.card.status === 'voided') return { ...step, visit, label: '已到站', type: 'info' };
-      return { ...step, visit, label: '待报工', type: 'primary' };
-    });
+  return steps.map((step) => {
+    const visit = visits.get(step.stepId);
+    if (visit?.completedAt)
+      return {
+        ...step,
+        visit,
+        label: trackingCompletionLabel(visit.completionKind),
+        type: visit.completionKind === 'scrapped' ? 'danger' : 'success',
+      };
+    if (!visit) return { ...step, visit, label: '未到站', type: 'info' };
+    if (props.card.status === 'voided') return { ...step, visit, label: '已到站', type: 'info' };
+    return { ...step, visit, label: '待报工', type: 'primary' };
+  });
 });
 </script>
 

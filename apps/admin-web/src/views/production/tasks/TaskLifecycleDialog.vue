@@ -11,6 +11,7 @@
     :disabled="
       locked ||
       Boolean(blockedReason) ||
+      selectionInvalid ||
       (closesMaterials && (!materials.loaded.value || needsMaterialReview))
     "
     @close="$emit('close')"
@@ -66,6 +67,29 @@
         >
       </template>
     </el-descriptions>
+    <section
+      v-if="selectingSteps && !blockedReason"
+      class="instruction"
+    >
+      <strong>必做工序（已选 {{ selectedIds.length }} / {{ currentTask.steps.length }}）</strong>
+      <el-checkbox-group
+        v-model="selectedIds"
+        class="required-steps"
+        :disabled="locked"
+      >
+        <el-checkbox
+          v-for="step in currentTask.steps"
+          :key="step.routeStepId"
+          :value="step.routeStepId"
+          >{{ step.stepOrder }}. {{ step.stepCode }} / {{ step.stepName }}</el-checkbox
+        >
+      </el-checkbox-group>
+      <el-text
+        v-if="selectionInvalid"
+        type="danger"
+        >请至少勾选一道工序</el-text
+      >
+    </section>
     <InlineHint
       v-if="instruction && !blockedReason"
       class="instruction"
@@ -160,6 +184,7 @@ import { computed, ref, shallowRef } from 'vue';
 import type { CloseTaskWithMaterialsDto } from '../../../api/generated/api.schemas';
 import {
   cancelProductionTask,
+  configureProductionTaskSteps,
   finishProductionTask,
   releaseProductionTask,
   reopenProductionTask,
@@ -194,6 +219,22 @@ const emit = defineEmits<{
   saved: [task: ProductionTask, previousWorkOrderId?: string | null];
 }>();
 const currentTask = shallowRef(props.task);
+const selectingSteps = computed(
+  () =>
+    props.mode === 'configure-steps' ||
+    (props.mode === 'release' && currentTask.value.taskType === 'mass_production'),
+);
+const initialIds = computed(() =>
+  currentTask.value.steps.filter((step) => step.enabled).map((step) => step.routeStepId),
+);
+const selectedIds = ref([...initialIds.value]);
+const selectionInvalid = computed(() => selectingSteps.value && !selectedIds.value.length);
+const selectionChanged = computed(
+  () =>
+    selectingSteps.value &&
+    (selectedIds.value.length !== initialIds.value.length ||
+      initialIds.value.some((id) => !selectedIds.value.includes(id))),
+);
 const reason = ref('');
 const reasonError = ref<string>();
 const finishMode = ref<TaskFinishMode>(props.task.status === 'doing' ? 'normal' : 'early');
@@ -218,6 +259,7 @@ const locked = computed(
 );
 const dirty = computed(() =>
   Boolean(
+    selectionChanged.value ||
     reason.value.trim() ||
     failure.value?.kind === 'unconfirmed' ||
     failure.value?.kind === 'blocked',
@@ -231,13 +273,19 @@ const reasonLabels = {
   cancel: '取消原因',
 } as const;
 const reasonLabel = computed(() =>
-  props.mode === 'release' || props.mode === 'start' ? '' : reasonLabels[props.mode],
+  props.mode === 'configure-steps' || props.mode === 'release' || props.mode === 'start'
+    ? ''
+    : reasonLabels[props.mode],
 );
 const needsReason = computed(() => Boolean(reasonLabel.value));
 const blockedReason = computed(() => {
   const task = currentTask.value;
   const { status } = task;
   switch (props.mode) {
+    case 'configure-steps':
+      if (task.taskType !== 'mass_production' || (status !== 'pending' && status !== 'doing'))
+        return '仅已下达或执行中的批量任务可调整工序。';
+      break;
     case 'release':
       if (status !== 'draft') return `请核对任务状态。${taskStatusLabels.draft}任务可下达。`;
       if (!task.ownerEnabled) return '下达前，请编辑草稿并选择启用的负责人。';
@@ -268,9 +316,11 @@ const blockedReason = computed(() => {
 
 const instruction = computed(() => {
   switch (props.mode) {
+    case 'configure-steps':
+      return '未产出的卡按最新勾选核对。取消勾选后，该工序不能再接收新到站的卡，已到站的卡仍须完成报工。';
     case 'release':
       return currentTask.value.taskType === 'mass_production'
-        ? '下达时会保存当前路线的启用工序和 SOP，任务进入待开工状态。'
+        ? '每张卡都要完成勾选的工序，可按现场需要选择先后顺序。'
         : '下达后研发任务进入待开工状态。';
     case 'start':
       return `${taskMaterialLabel(currentTask.value.materialStatus)}。确认后记录本次开工时间和办理人。`;
@@ -287,6 +337,7 @@ async function save(): Promise<void> {
   if (
     locked.value ||
     blockedReason.value ||
+    selectionInvalid.value ||
     (closesMaterials.value && (!materials.loaded.value || needsMaterialReview.value))
   )
     return;
@@ -310,10 +361,19 @@ async function save(): Promise<void> {
   };
   const mode = finishMode.value;
   const command = props.mode;
+  const routeStepIds = currentTask.value.steps
+    .filter((step) => selectedIds.value.includes(step.routeStepId))
+    .map((step) => step.routeStepId);
   const saved = await submit((options) => {
     switch (command) {
       case 'release':
-        return releaseProductionTask(id, { version }, options);
+        return releaseProductionTask(
+          id,
+          selectingSteps.value ? { version, routeStepIds } : { version },
+          options,
+        );
+      case 'configure-steps':
+        return configureProductionTaskSteps(id, { version, routeStepIds }, options);
       case 'start':
         return startProductionTask(id, { version }, options);
       case 'finish':
@@ -350,6 +410,7 @@ async function refreshTask(): Promise<void> {
     const task = await readProductionTask(currentTask.value.id, read.signal);
     if (!read.isCurrent()) return;
     currentTask.value = task;
+    selectedIds.value = [...initialIds.value];
     clearFailure();
     ElMessage.info('已刷新任务，请核对状态后再办理。');
   } catch (cause) {
@@ -361,6 +422,19 @@ async function refreshTask(): Promise<void> {
 </script>
 
 <style scoped>
+.required-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  max-height: 36vh;
+  overflow: auto;
+  margin-top: 8px;
+}
+.required-steps :deep(.el-checkbox) {
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .task-warning {
   margin-bottom: 16px;
 }

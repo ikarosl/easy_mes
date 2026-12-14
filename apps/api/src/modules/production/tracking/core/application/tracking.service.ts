@@ -10,6 +10,7 @@ import {
   type TrackingCardDetail,
   type TrackingOperatorCorrection,
   type ProductionReport,
+  type StepReportSummary,
   type TrackingScanResult,
   type TrackingTask,
   type TrackingWorkbench,
@@ -17,9 +18,11 @@ import {
 import {
   TrackingRepository,
   type AuxiliaryReportInput,
+  type TaskStepReportInput,
   type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingOperatorInput,
+  type ReportDateRange,
   type TrackingCardBulkCreationInput,
   type TrackingCardCreationInput,
   type TrackingCardFilter,
@@ -32,6 +35,11 @@ import {
   type TrackingTaskFilter,
   type TrackingVisitCommandInput,
 } from './tracking.repository.js';
+
+function assertReportDates({ startDate, endDate }: Partial<ReportDateRange>): void {
+  if (startDate && endDate && startDate > endDate)
+    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '开始日期不能晚于结束日期');
+}
 
 @Injectable()
 export class TrackingService {
@@ -64,7 +72,7 @@ export class TrackingService {
   }
 
   async reportAuxiliary(
-    input: AuxiliaryReportInput,
+    input: AuxiliaryReportInput | TaskStepReportInput,
     context: TrackingCommandContext,
   ): Promise<{ id: string }> {
     assertTrackingQuantity(input.quantity);
@@ -84,9 +92,13 @@ export class TrackingService {
     return this.repository.listAuxiliaryCorrections(id, pagination);
   }
 
+  getReportSummary(range: ReportDateRange): Promise<StepReportSummary[]> {
+    assertReportDates(range);
+    return this.repository.getReportSummary(range);
+  }
+
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>> {
-    if (filter.startDate && filter.endDate && filter.startDate > filter.endDate)
-      throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '开始日期不能晚于结束日期');
+    assertReportDates(filter);
     return this.repository.listReports(filter);
   }
 

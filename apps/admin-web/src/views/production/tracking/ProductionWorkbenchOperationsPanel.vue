@@ -34,14 +34,9 @@
           :placeholder="context ? '选择任务工序' : '请先选择任务'"
         >
           <el-option
-            v-for="(step, index) in context?.steps || []"
+            v-for="step in selectableSteps"
             :key="step.id"
-            :label="
-              step.stepOrder +
-              '. ' +
-              step.stepName +
-              (index === (context?.steps.length ?? 0) - 1 ? '（末站）' : '')
-            "
+            :label="step.stepOrder + '. ' + step.stepName + (step.enabled ? '' : '（仅限已到站）')"
             :value="step.id"
           />
         </el-select>
@@ -274,7 +269,7 @@
                 </el-button>
                 <el-tooltip
                   v-if="development"
-                  content="仅跳过打印，仍会登记首工序到站"
+                  content="仅跳过打印，仍会登记所选工序到站"
                 >
                   <el-button
                     :loading="creating"
@@ -353,8 +348,6 @@
         :loading="contextLoading"
         :can-open-tracking="canOpenTracking"
         @history="openTracking('history')"
-        can-download-sop
-        @sop="downloadSop"
       />
     </div>
 
@@ -443,15 +436,10 @@ import {
   listProductionTrackingReports,
   scanProductionTrackingCard,
 } from '../../../api/generated/production-tracking';
-import { downloadProductionTaskStepSop } from '../../../api/generated/production-tasks';
 import { ElMessage } from 'element-plus';
 import { printBarcodeLabels } from '../../../devices/label-printer';
 import { useLabelPrinter } from '../../../devices/label-printer/use-label-printer';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
-import {
-  useTechnicalFileActions,
-  type TechnicalFile,
-} from '../../../composables/use-technical-file-actions';
 import LabelPrinterSettingsDialog from '../../../devices/label-printer/LabelPrinterSettingsDialog.vue';
 import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
 import { useAuthStore } from '../../../stores/auth';
@@ -485,7 +473,6 @@ import {
   useTrackingPageScope,
   type TrackingCard,
   type TrackingReport,
-  type TrackingStep,
 } from './tracking-requests';
 import { useCreateTrackingCards } from './use-create-tracking-cards';
 import { useTrackingRecords } from './use-tracking-records';
@@ -541,14 +528,22 @@ const taskReady = computed(() =>
     context.value.task.status === 'doing',
   ),
 );
-const stepReady = computed(
-  () => context.value?.steps.some((step) => step.id === stepId.value) ?? false,
+const selectableSteps = computed(
+  () =>
+    context.value?.steps.filter(
+      (step) =>
+        step.enabled || step.currentCardCount > 0 || step.id === currentCard.value?.currentStepId,
+    ) ?? [],
 );
+const stepReady = computed(() => selectableSteps.value.some((step) => step.id === stepId.value));
 const canScan = computed(
   () => canOperate.value && taskReady.value && stepReady.value && Boolean(leaderId.value),
 );
 const canCreate = computed(
-  () => canScan.value && canManage.value && context.value?.steps[0]?.id === stepId.value,
+  () =>
+    canScan.value &&
+    canManage.value &&
+    Boolean(context.value?.steps.some((step) => step.enabled && step.id === stepId.value)),
 );
 
 type ScanResult = Awaited<ReturnType<typeof scanProductionTrackingCard>>['data'];
@@ -832,7 +827,9 @@ async function scan(code?: string): Promise<void> {
   if (!cardNo) return;
   scanText.value = cardNo;
   const quantity =
-    trayMode.value && canCreate.value ? parseProductionQuantity(createQuantity.value) : undefined;
+    trayMode.value && canCreate.value && createQuantity.value.trim()
+      ? parseProductionQuantity(createQuantity.value)
+      : undefined;
   if (quantity === null) {
     createError.value = invalidProductionQuantityMessage;
     return;
@@ -875,9 +872,7 @@ function acceptScan(result: ScanResult | undefined, payload: ScanRequest): void 
     ? result.card.currentStepId === payload.stepId
       ? '本卡在当前工序已有到站记录。'
       : '本卡曾在所选工序到站。'
-    : result.card.isAtLastStep
-      ? '已到达末站。'
-      : '已登记到站。';
+    : '已登记到站。';
   if (payload.scanMode === 'tray') {
     scanResult.value = `${payload.cardNo} · ${result.card.cardNo}　${scanResult.value}`;
   }
@@ -945,7 +940,7 @@ async function createOne(print: boolean): Promise<void> {
   createError.value = quantity === null ? invalidProductionQuantityMessage : '';
   if (quantity === null) return;
   const id = taskId.value;
-  const payload = { quantity, personnelId: leaderId.value };
+  const payload = { quantity, stepId: stepId.value, personnelId: leaderId.value };
   lastCreated.value = undefined;
   acceptCreated(
     await create((options) => createProductionTrackingCard(id, payload, options), print),
@@ -1040,23 +1035,6 @@ function openTracking(view?: 'history'): void {
       name: 'production-tracking',
       query: { taskId: taskId.value, view, reportType: view ? 'tracking' : undefined },
     });
-}
-
-const sop = shallowRef<TechnicalFile & { taskId: string }>();
-const sopActions = useTechnicalFileActions(
-  () => sop.value ?? null,
-  () => active.value && scope.isCurrent(),
-  (id, options) => downloadProductionTaskStepSop(sop.value?.taskId ?? '', id, options),
-);
-async function downloadSop(step: TrackingStep): Promise<void> {
-  if (!taskId.value || sopActions.pendingAction.value) return;
-  sop.value = {
-    id: step.id,
-    taskId: taskId.value,
-    originalName: step.overrideSopName || step.defaultSopName || `${step.stepName}-SOP`,
-  };
-  await nextTick();
-  await sopActions.download();
 }
 
 let location = '';

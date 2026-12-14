@@ -88,7 +88,7 @@ const cardFields = {
   currentStepId: nullable(isDatabaseId),
   currentStepName: nullable(isText),
   currentStepCompleted: isBoolean,
-  isAtLastStep: isBoolean,
+  requiredStepsCompleted: isBoolean,
   abnormalityCount: isInteger(0),
   abnormalityLabels: arrayOf(isText),
   activeItemMarkCount: isInteger(0),

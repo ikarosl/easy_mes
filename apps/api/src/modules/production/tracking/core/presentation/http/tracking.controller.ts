@@ -44,12 +44,15 @@ import {
   AuxiliaryCorrectionPageDto,
   CorrectAuxiliaryReportDto,
   AuxiliaryStepOptionDto,
+  TaskStepReportDto,
   AssignProductionTrackingOperatorDto,
   CompleteProductionTrackingVisitDto,
   CorrectProductionTrackingOperatorDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   ScanProductionTrackingCardDto,
+  ReportSummaryQueryDto,
+  StepReportSummaryDto,
   TrackingCardDetailDto,
   TrackingCardListQueryDto,
   TrackingCardPageDto,
@@ -129,9 +132,29 @@ export class TrackingController {
     return this.tracking.listAuxiliarySteps();
   }
 
+  @Post('tasks/:taskId/work-reports')
+  @RequirePermission(workbenchPermissions.operate)
+  @ApiOperation({
+    operationId: 'createTaskStepReport',
+    summary: '从批量任务的全部任务工序中选择一道登记辅助报工',
+  })
+  @ApiCreatedResponse({ type: TrackingVisitParamDto })
+  @ApiTrackingWrite()
+  reportTaskStep(
+    @Param() { taskId }: TrackingTaskParamDto,
+    @Body() input: TaskStepReportDto,
+    @CurrentActorId() actorId: string,
+    @Req() request: ApiRequest,
+  ) {
+    return this.tracking.reportAuxiliary({ taskId, ...input }, commandContext(actorId, request));
+  }
+
   @Post('auxiliary-reports')
   @RequirePermission(workbenchPermissions.operate)
-  @ApiOperation({ operationId: 'createAuxiliaryReport', summary: '登记一笔辅助报工' })
+  @ApiOperation({
+    operationId: 'createAuxiliaryReport',
+    summary: '按启用的辅助工序为批量任务登记辅助报工',
+  })
   @ApiCreatedResponse({ type: TrackingVisitParamDto })
   @ApiTrackingWrite()
   reportAuxiliary(
@@ -169,6 +192,17 @@ export class TrackingController {
     return this.tracking.listAuxiliaryCorrections(id, pagination(query));
   }
 
+  @Get('tracking-reports/summary')
+  @RequirePermission(trackingPermissions.view)
+  @ApiOperation({
+    operationId: 'getProductionReportSummary',
+    summary: '按任务、工序和操作员汇总日期区间内的报工，按各组最后报工时间倒序返回',
+  })
+  @ApiOkResponse({ type: [StepReportSummaryDto] })
+  getReportSummary(@Query() query: ReportSummaryQueryDto): Promise<StepReportSummaryDto[]> {
+    return this.tracking.getReportSummary(query);
+  }
+
   @Get('tracking-reports')
   @RequirePermission([...trackingViewPermissions, taskPermissions.view])
   @ApiOperation({
@@ -192,7 +226,10 @@ export class TrackingController {
 
   @Post('tasks/:taskId/tracking-cards')
   @RequirePermission(workbenchPermissions.operate)
-  @ApiOperation({ operationId: 'createProductionTrackingCard', summary: '现场建卡并登记首站' })
+  @ApiOperation({
+    operationId: 'createProductionTrackingCard',
+    summary: '现场建卡并在所选工序到站',
+  })
   @ApiCreatedResponse({ type: TrackingCardDetailDto })
   @ApiTrackingWrite()
   createCard(
