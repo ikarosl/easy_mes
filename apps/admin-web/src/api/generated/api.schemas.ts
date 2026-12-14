@@ -7851,8 +7851,10 @@ export type ListAuxiliaryCorrectionsParams = {
 };
 
 export type GetProductionReportSummaryParams = {
-  /** 按北京时间统计的报工日期。 */
-  date: string;
+  /** 报工开始日期，按北京时间计算，含当天。 */
+  startDate: string;
+  /** 报工结束日期，含当天。查单日时与开始日期相同。 */
+  endDate: string;
 };
 
 export type ListProductionTrackingReportsParams = {

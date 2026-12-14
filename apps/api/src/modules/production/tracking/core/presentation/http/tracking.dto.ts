@@ -163,9 +163,13 @@ export class TrackingWorkbenchQueryDto {
 }
 
 export class ReportSummaryQueryDto {
-  @ApiProperty({ format: 'date', description: '按北京时间统计的报工日期。' })
+  @ApiProperty({ format: 'date', description: '报工开始日期，按北京时间计算，含当天。' })
   @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
-  date!: string;
+  startDate!: string;
+
+  @ApiProperty({ format: 'date', description: '报工结束日期，含当天。查单日时与开始日期相同。' })
+  @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
+  endDate!: string;
 }
 
 export class TrackingReportQueryDto extends WorkOrderPageQueryDto {

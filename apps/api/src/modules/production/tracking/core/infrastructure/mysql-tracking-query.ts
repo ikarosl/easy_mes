@@ -3,6 +3,7 @@ import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type {
+  ReportDateRange,
   TrackingCardFilter,
   TrackingPage,
   TrackingPagination,
@@ -301,7 +302,7 @@ interface ReportSummaryRow extends RowDataPacket {
 
 export async function readReportSummary(
   db: PoolConnection,
-  date: string,
+  range: ReportDateRange,
 ): Promise<StepReportSummary[]> {
   const [rows] = await db.execute<ReportSummaryRow[]>(
     `SELECT d.task_id, t.task_no, t.product_name, d.step_id, s.step_order,
@@ -326,7 +327,7 @@ export async function readReportSummary(
      LEFT JOIN production_task_step s ON s.id = d.step_id
      WHERE d.report_rank = 1
      ORDER BY d.completed_at DESC, d.id DESC`,
-    [date, date],
+    [range.startDate, range.endDate],
   );
   return rows.map((row) => ({
     taskId: row.task_id,

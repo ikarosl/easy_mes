@@ -2,7 +2,7 @@ import type { StepReportSummaryDto } from '../../../api/generated/api.schemas';
 
 export type ReportGrouping = 'taskStep' | 'operator';
 
-export interface DailyReportGroup {
+export interface ReportGroup {
   key: string;
   title: string;
   subtitle: string;
@@ -36,8 +36,8 @@ function compareSteps(a: StepReportSummaryDto, b: StepReportSummaryDto) {
   );
 }
 
-export function groupDailyReports(rows: StepReportSummaryDto[], grouping: ReportGrouping) {
-  const groups = new Map<string, DailyReportGroup>();
+export function groupReports(rows: StepReportSummaryDto[], grouping: ReportGrouping) {
+  const groups = new Map<string, ReportGroup>();
   // 接口按报工时间倒序返回，同一组沿用最新报工的人员或工序资料。
   for (const row of rows) {
     const label = reportGroupLabel(row, grouping);

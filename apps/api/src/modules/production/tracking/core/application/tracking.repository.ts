@@ -58,13 +58,16 @@ export interface CorrectAuxiliaryReportInput extends Omit<
   reason: string;
 }
 
-export interface TrackingReportFilter extends TrackingPagination {
+export interface ReportDateRange {
+  startDate: string;
+  endDate: string;
+}
+
+export interface TrackingReportFilter extends TrackingPagination, Partial<ReportDateRange> {
   reportType?: ReportType;
   stepKeyword?: string;
   operatorKeyword?: string;
   leaderKeyword?: string;
-  startDate?: string;
-  endDate?: string;
   taskId?: string;
   stepId?: string;
   personnelId?: string;
@@ -123,7 +126,7 @@ export abstract class TrackingRepository {
   abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
   abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
   abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>>;
-  abstract getReportSummary(date: string): Promise<StepReportSummary[]>;
+  abstract getReportSummary(range: ReportDateRange): Promise<StepReportSummary[]>;
   abstract reportAuxiliary(
     input: AuxiliaryReportInput | TaskStepReportInput,
     context: TrackingCommandContext,

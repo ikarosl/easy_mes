@@ -195,7 +195,7 @@ export const listAuxiliaryCorrections = (
   );
 };
 /**
- * @summary 按任务、工序和操作员汇总指定日期的全部报工，按各组最后报工时间倒序返回
+ * @summary 按任务、工序和操作员汇总日期区间内的报工，按各组最后报工时间倒序返回
  */
 export const getProductionReportSummary = (
   params: GetProductionReportSummaryParams,

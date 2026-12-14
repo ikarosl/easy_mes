@@ -10,17 +10,29 @@ import { useLatestReadRequest } from '../../../composables/requests/use-latest-r
 import { useAuthStore } from '../../../stores/auth';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import {
-  groupDailyReports,
+  groupReports,
   reportGroupLabel,
-  type DailyReportGroup,
+  type ReportGroup,
   type ReportGrouping,
-} from './daily-report-groups';
+} from './report-groups';
 import { lastTrackingChange } from './tracking-requests';
 
-const DailyReportChart = defineAsyncComponent(() => import('./DailyReportChart.vue'));
+const ReportSummaryChart = defineAsyncComponent(() => import('./ReportSummaryChart.vue'));
 const router = useRouter();
 const auth = useAuthStore();
-const date = ref(toBeijingDateString(Date.now()));
+const today = toBeijingDateString(Date.now());
+const dateMode = ref<'day' | 'range'>('day');
+const reportDates = ref<[string, string]>([today, today]);
+const singleDate = computed({
+  get: () => reportDates.value[1],
+  set: (date: string) => {
+    reportDates.value = [date, date];
+  },
+});
+const dateFilter = computed(() => ({
+  startDate: dateMode.value === 'day' ? singleDate.value : reportDates.value[0],
+  endDate: singleDate.value,
+}));
 const rows = shallowRef<StepReportSummaryDto[]>();
 const allTasks = { id: '', label: '全部任务' };
 const selectedTask = shallowRef<typeof allTasks>();
@@ -40,7 +52,7 @@ const filtered = computed(() => {
   return taskId ? reports.filter((row) => row.taskId === taskId) : reports;
 });
 const grouping = ref<ReportGrouping>('taskStep');
-const groups = computed(() => groupDailyReports(filtered.value, grouping.value));
+const groups = computed(() => groupReports(filtered.value, grouping.value));
 const detailGrouping = computed(() => (grouping.value === 'taskStep' ? 'operator' : 'taskStep'));
 function entryLabel(entry: StepReportSummaryDto) {
   const label = reportGroupLabel(entry, detailGrouping.value);
@@ -72,10 +84,10 @@ async function refresh() {
   loading.value = true;
   failed.value = false;
   try {
-    const { data } = await getProductionReportSummary(
-      { date: date.value },
-      { signal: read.signal, skipErrorHandling: true },
-    );
+    const { data } = await getProductionReportSummary(dateFilter.value, {
+      signal: read.signal,
+      skipErrorHandling: true,
+    });
     if (read.isCurrent()) rows.value = data;
   } catch {
     if (read.isCurrent()) failed.value = true;
@@ -85,7 +97,7 @@ async function refresh() {
 }
 
 watch(
-  [date, lastTrackingChange],
+  [dateFilter, lastTrackingChange],
   () => {
     rows.value = undefined;
     failed.value = false;
@@ -103,8 +115,7 @@ function openHistory() {
     query: {
       view: 'history',
       taskId: selectedTask.value?.id || undefined,
-      startDate: date.value,
-      endDate: date.value,
+      ...dateFilter.value,
     },
   });
 }
@@ -118,15 +129,34 @@ function openHistory() {
   >
     <header>
       <h2 id="report-summary-title">报工汇总</h2>
-      <div class="filter">
+      <div class="filter date-filter">
         <label for="report-date">报工日期</label>
+        <el-radio-group
+          v-model="dateMode"
+          aria-label="报工日期选择方式"
+          size="small"
+        >
+          <el-radio-button value="day">单日</el-radio-button>
+          <el-radio-button value="range">区间</el-radio-button>
+        </el-radio-group>
         <el-date-picker
+          v-if="dateMode === 'day'"
           id="report-date"
-          v-model="date"
+          v-model="singleDate"
           type="date"
           value-format="YYYY-MM-DD"
           :clearable="false"
-          style="width: 154px"
+        />
+        <el-date-picker
+          v-else
+          :id="['report-date', 'report-end-date']"
+          v-model="reportDates"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          range-separator="至"
+          :clearable="false"
         />
       </div>
       <div class="filter task-filter">
@@ -205,7 +235,7 @@ function openHistory() {
           报工历史 <el-icon><ArrowRight /></el-icon>
         </el-button>
       </div>
-      <DailyReportChart
+      <ReportSummaryChart
         v-if="groups.length"
         :key="grouping + '/' + (selectedTask?.id || 'all')"
         :groups="groups"
@@ -214,13 +244,13 @@ function openHistory() {
         :key="grouping"
         :data="groups"
         row-key="key"
-        :empty-text="selectedTask?.id ? '该任务当天暂无报工记录' : '当天暂无报工记录'"
+        :empty-text="selectedTask?.id ? '该任务在所选日期内暂无报工记录' : '所选日期内暂无报工记录'"
       >
         <el-table-column
           type="expand"
           width="36"
         >
-          <template #default="{ row }: { row: DailyReportGroup }">
+          <template #default="{ row }: { row: ReportGroup }">
             <ul class="breakdown">
               <li
                 v-for="entry in row.entries"
@@ -312,15 +342,33 @@ dd {
 .filter label {
   white-space: nowrap;
 }
+.date-filter :deep(.el-date-editor) {
+  width: 154px;
+}
+.date-filter :deep(.el-date-editor--daterange) {
+  width: 266px;
+}
 .task-filter {
   width: 336px;
   margin-left: 8px;
 }
-@container (max-width: 700px) {
-  .task-filter {
+@container (max-width: 915px) {
+  .filter {
     order: 1;
     width: 100%;
     margin: 4px 0 0;
+  }
+  .date-filter :deep(.el-date-editor) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+@container (max-width: 440px) {
+  .date-filter {
+    flex-wrap: wrap;
+  }
+  .date-filter :deep(.el-date-editor--daterange) {
+    flex-basis: 100%;
   }
 }
 h2 {

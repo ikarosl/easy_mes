@@ -4,7 +4,7 @@ import { storeToRefs } from 'pinia';
 import { onMounted } from 'vue';
 import { useApiHealthStore } from '../stores/api-health';
 import { useAuthStore } from '../stores/auth';
-import DailyReportSummary from './production/tracking/DailyReportSummary.vue';
+import ReportSummary from './production/tracking/ReportSummary.vue';
 
 defineOptions({ name: 'HomeView' });
 
@@ -25,7 +25,7 @@ onMounted(() => {
 
 <template>
   <div class="home">
-    <DailyReportSummary v-if="auth.hasPermission(trackingPermissions.view)" />
+    <ReportSummary v-if="auth.hasPermission(trackingPermissions.view)" />
     <section
       class="service"
       aria-labelledby="api-dependencies-title"

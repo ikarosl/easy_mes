@@ -11,11 +11,11 @@ import { init, use, type ComposeOption, type ECharts } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
-import type { DailyReportGroup } from './daily-report-groups';
+import type { ReportGroup } from './report-groups';
 
 use([BarChart, GridComponent, TooltipComponent, SVGRenderer]);
 type ChartOptions = ComposeOption<BarSeriesOption | GridComponentOption | TooltipComponentOption>;
-const props = defineProps<{ groups: DailyReportGroup[] }>();
+const props = defineProps<{ groups: ReportGroup[] }>();
 const plot = useTemplateRef('plot');
 let chart: ECharts | undefined;
 let observer: ResizeObserver;
