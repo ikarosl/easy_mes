@@ -55,12 +55,12 @@
         <el-descriptions-item label="负责人">{{ formatOwner(order) }}</el-descriptions-item>
         <el-descriptions-item
           v-if="transition.mode === 'complete' || transition.mode === 'early-close'"
-          label="实际最终产出"
+          label="已确认产出"
         >
           {{
             order.finalOutput.confirmedOutputCount
               ? formatQuantity(order.finalOutput.availableQuantity, order.unit)
-              : '暂无终检确认记录'
+              : '暂无已确认产出'
           }}
         </el-descriptions-item>
       </el-descriptions>

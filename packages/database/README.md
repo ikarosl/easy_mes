@@ -81,6 +81,8 @@ corepack pnpm db:migrate
 
 `0039_auxiliary_task_step` 在[报工明细](../../apps/api/src/modules/production/docs/database.md#怎样汇总追踪卡和辅助报工)中记录辅助报工所选的任务工序。已有报工的这项引用留空。升级前停止 API 和现场写入，备份数据库。升级后配套发布 API 和管理端，刷新工作台后再报工。执行中断或需降级时保持停写，恢复升级前备份。
 
+`0040_production_output` 新建[整盘产出表](../../apps/api/src/modules/production/docs/database.md#一盘成品登记了几次哪次已入库)。`0041_output_inbound` 为[入库明细](../../apps/api/src/modules/inventory/docs/database.md#怎样从成品批次查到产出和追踪卡)增加可空的产出 ID 和唯一索引。已有入库明细的产出 ID 留空。升级前暂停 API 和其他写入并备份。两项迁移完成后一起发布 API 和管理端。降级或执行中断时保持停写，恢复升级前备份。
+
 ## 怎样加载演示数据？
 
 先构建项目，确认数据库连接指向已迁移的开发库或测试库。创建演示物料、成品、工单、路线、任务或给工单补选成品时，[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)须已启用。随后在仓库根目录执行。

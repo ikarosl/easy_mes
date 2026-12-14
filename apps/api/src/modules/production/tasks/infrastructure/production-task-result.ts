@@ -25,6 +25,16 @@ const oneOf =
     options.includes(value);
 const isText: Validator = (value) => typeof value === 'string';
 const isBoolean: Validator = (value) => typeof value === 'boolean';
+const nonnegativeInteger: Validator = (value) =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const outputFields = {
+  availableQuantity: nonnegativeInteger,
+  pendingInboundQuantity: nonnegativeInteger,
+  inboundQuantity: nonnegativeInteger,
+  confirmedOutputCount: nonnegativeInteger,
+  finalizedBatchCount: nonnegativeInteger,
+  plannedShortfallQuantity: nullable(Number.isSafeInteger),
+} satisfies Record<keyof TaskDetail['finalOutput'], Validator>;
 const isIntegerUpTo =
   (max: number): Validator =>
   (value) =>
@@ -90,6 +100,7 @@ const taskFields = {
   updatedAt: isDateTime,
   version: isIntegerUpTo(workOrderVersionMax),
   materialStatus: oneOf(taskMaterialStatuses),
+  finalOutput: (value) => matchesFields(value, outputFields),
   steps: (value) => Array.isArray(value) && value.every((step) => matchesFields(step, stepFields)),
   workOrderAllocation: nullable((value) => matchesFields(value, allocationFields)),
 } satisfies Record<keyof TaskDetail, Validator>;

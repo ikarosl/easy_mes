@@ -68,6 +68,7 @@ export interface StockLineRow extends RowDataPacket, BatchDetails {
   productionTaskId: string | null;
   productionWorkOrderId: string | null;
   productionProductId: string | null;
+  productionOutputId: string | null;
   originalIssueDetailId: string | null;
 }
 
@@ -213,10 +214,11 @@ async function readStockLines(
          CAST(purchase_order_line_id AS CHAR) AS purchaseOrderLineId,
          CAST(procurement_receipt_line_id AS CHAR) AS procurementReceiptLineId,
          CAST(original_issue_detail_id AS CHAR) AS originalIssueDetailId,
+         CAST(production_output_id AS CHAR) AS productionOutputId,
          NULL AS materialAllocationId, NULL AS productionTaskId, NULL AS productionWorkOrderId, NULL AS productionProductId`
       : `'existing' AS targetMode, NULL AS newBatchKey, NULL AS purchaseOrderLineId, NULL AS procurementReceiptLineId,
          NULL AS receivedAt, NULL AS storageLocation, NULL AS expiresOn, NULL AS batchParameter, NULL AS batchRemark,
-         NULL AS originalIssueDetailId, CAST(material_allocation_id AS CHAR) AS materialAllocationId,
+         NULL AS productionOutputId, NULL AS originalIssueDetailId, CAST(material_allocation_id AS CHAR) AS materialAllocationId,
          CAST(production_task_id AS CHAR) AS productionTaskId, CAST(production_work_order_id AS CHAR) AS productionWorkOrderId,
          CAST(production_product_id AS CHAR) AS productionProductId`;
   const [lines] = await db.execute<StockLineRow[]>(

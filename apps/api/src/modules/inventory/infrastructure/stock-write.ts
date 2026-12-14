@@ -222,6 +222,7 @@ export function confirmStockOrder(
 }
 
 function requireGenericStockSource(sourceType: InventorySourceType): void {
+  if (sourceType === 'production_output') invalidStockDraft('请在成品库存的入库单中办理产出入库');
   if (isProductionStockSource(sourceType)) {
     invalidStockDraft('请从对应的生产领料或退料单办理');
   }

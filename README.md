@@ -76,6 +76,7 @@ corepack pnpm image:build:web
 | 领过料的任务还能换工单或解绑吗？ | [先核对领料单](apps/api/src/modules/production/docs/work-orders.md#领过料的任务还能换工单吗) |
 | 怎样分料、释放预留和退料，领料单填错了怎么办？ | [库存分配与领退料](apps/api/src/modules/inventory/docs/material-issues.md) |
 | 怎样独立建任务、选路线、下达和开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
+| 一盘做完怎样登记产出、交给仓库或纠错？ | [登记和撤销产出](apps/api/src/modules/production/docs/output.md) · [按产出入库](apps/api/src/modules/inventory/README.md#整盘成品怎样入库) |
 | 工单怎样选 BOM 版本供采购备料，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
 | 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转) |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/docs/tracking.md#一盘实物怎样报工) |

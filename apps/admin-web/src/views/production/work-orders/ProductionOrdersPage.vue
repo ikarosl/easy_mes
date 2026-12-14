@@ -181,7 +181,7 @@
           </template>
         </el-table-column>
         <el-table-column
-          label="实际最终产出"
+          label="已确认产出"
           min-width="210"
         >
           <template #default="{ row }">
@@ -190,7 +190,7 @@
               class="order-output-summary"
             >
               <strong>{{ formatQuantity(row.finalOutput.availableQuantity, row.unit) }}</strong>
-              <span>{{ row.finalOutput.confirmedOutputCount }} 次终检确认</span>
+              <span>{{ row.finalOutput.confirmedOutputCount }} 盘</span>
               <span>{{
                 plannedOutputGapText(row.finalOutput.plannedShortfallQuantity, row.unit)
               }}</span>
@@ -198,7 +198,7 @@
             <span
               v-else
               class="sub-text"
-              >暂无终检确认记录</span
+              >暂无已确认产出</span
             >
           </template>
         </el-table-column>
@@ -386,8 +386,7 @@
       :history="detailHistory"
       :loading="detailLoading"
       :detail-failed="detailFailed"
-      :output-failed="outputFailed"
-      :output-total="outputTotal"
+      :scope="scope"
       :can-view-task="canViewTask"
       :can-configure-bom="Boolean(activeOrder && canConfigureBom(activeOrder))"
       @close="closeDetail"
@@ -439,13 +438,13 @@ import {
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { WorkOrderDetailDto, WorkOrderItemDto } from '../../../api/generated/api.schemas';
-import { listWorkOrderOutputs } from '../../../api/generated/work-orders';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
 import TableToolbar from '../../../components/TableToolbar.vue';
 import { useAuthStore } from '../../../stores/auth';
 import { useTabsStore } from '../../../stores/tabs';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import { useProductionHistory } from '../history/use-production-history';
+import { lastOutputChange } from '../output/output-changes';
 import { lastTaskChange } from '../tasks/task-changes';
 import WorkOrderBomDialog from './WorkOrderBomDialog.vue';
 import WorkOrderDetailDialog from './WorkOrderDetailDialog.vue';
@@ -520,8 +519,6 @@ const activeOrder = shallowRef<WorkOrderDetailDto>();
 const bomTarget = shallowRef<{ order: WorkOrderItemDto; mode: BomMode }>();
 const detailLoading = ref(false);
 const detailFailed = ref(false);
-const outputFailed = ref(false);
-const outputTotal = ref<number>();
 const loadingEditId = ref<string>();
 let detailRequest: AbortController | undefined;
 let editRequest: AbortController | undefined;
@@ -624,7 +621,6 @@ function showOrderDetail(id: string): void {
   stopEditRead();
   if (detailId.value !== id) {
     activeOrder.value = undefined;
-    outputTotal.value = undefined;
   }
   detailId.value = id;
   void refreshDetail();
@@ -643,34 +639,16 @@ async function refreshDetail(): Promise<void> {
   detailRequest = request;
   detailLoading.value = true;
   detailFailed.value = false;
-  outputFailed.value = false;
-  const [detail, outputs] = await Promise.allSettled([
-    readWorkOrder(id, request.signal),
-    listWorkOrderOutputs(
-      id,
-      { page: 1, pageSize: 10 },
-      { signal: request.signal, skipErrorHandling: true },
-    ),
-  ]);
-  if (detailRequest !== request || detailId.value !== id || !scope.isCurrent()) return;
-  detailLoading.value = false;
-  if (detail.status === 'rejected') {
+  const current = () => detailRequest === request && detailId.value === id && scope.isCurrent();
+  try {
+    const detail = await readWorkOrder(id, request.signal);
+    if (current()) activeOrder.value = detail;
+  } catch (cause) {
+    if (!current()) return;
     detailFailed.value = true;
-    showWorkOrderReadError(detail.reason, '工单详情未加载，请刷新详情重试。', pageActive.value);
-    return;
-  }
-  activeOrder.value = detail.value;
-  if (
-    outputs.status === 'fulfilled' &&
-    Array.isArray(outputs.value.data?.items) &&
-    Number.isInteger(outputs.value.data.total)
-  ) {
-    outputTotal.value = outputs.value.data.total;
-  } else {
-    outputFailed.value = true;
-    if (outputs.status === 'rejected') {
-      showWorkOrderReadError(outputs.reason, '产出记录未加载，请刷新详情重试。', pageActive.value);
-    }
+    showWorkOrderReadError(cause, '工单详情未加载，请刷新详情重试。', pageActive.value);
+  } finally {
+    if (current()) detailLoading.value = false;
   }
 }
 
@@ -790,19 +768,25 @@ watch(
   locateWorkOrder,
   { immediate: true },
 );
+function refreshAfterChange(affectedDetailId?: string): void {
+  if (!scope.isCurrent()) return;
+  if (!pageActive.value) {
+    refreshAffectedOrderList = true;
+    if (affectedDetailId) affectedOrderDetailId = affectedDetailId;
+    return;
+  }
+  void loadOrders();
+  if (affectedDetailId) refreshDetailAndHistory();
+}
+watch(lastOutputChange, () => refreshAfterChange(detailId.value));
 watch(
   lastTaskChange,
   (change) => {
-    if (!change || !scope.isCurrent()) return;
+    if (!change) return;
     const id = detailId.value;
-    const affectsDetail = id && (id === change.workOrderId || id === change.previousWorkOrderId);
-    if (!pageActive.value) {
-      refreshAffectedOrderList = true;
-      if (affectsDetail) affectedOrderDetailId = id;
-      return;
-    }
-    void loadOrders();
-    if (affectsDetail) refreshDetailAndHistory();
+    refreshAfterChange(
+      id === change.workOrderId || id === change.previousWorkOrderId ? id : undefined,
+    );
   },
   // 逐次记录受影响的工单，避免同一轮改挂只保留最后一次变更。
   { flush: 'sync' },

@@ -131,6 +131,28 @@
         <template #default="{ row }">{{ row.purchaseSource?.supplierName || '—' }}</template>
       </el-table-column>
       <el-table-column
+        v-if="order.sourceType === 'production_output'"
+        label="追踪卡号"
+        prop="outputSource.cardNo"
+        min-width="155"
+        show-overflow-tooltip
+      />
+      <el-table-column
+        v-if="order.sourceType === 'production_output'"
+        label="任务号"
+        min-width="157"
+      >
+        <template #default="{ row }">
+          <RouterLink
+            v-if="canBrowseTasks && row.outputSource"
+            :to="{ name: 'production-tasks', query: { taskId: row.outputSource.taskId } }"
+            class="source-link"
+            >{{ row.outputSource.taskNo }}</RouterLink
+          >
+          <span v-else>{{ row.outputSource?.taskNo || '—' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column
         v-if="hasProductionSource"
         label="任务来源"
         min-width="157"
@@ -286,7 +308,7 @@
         show-overflow-tooltip
       />
       <el-table-column
-        v-if="browse && completed"
+        v-if="showCorrectionActions"
         label="操作"
         fixed="right"
         :width="canStartCorrection ? 126 : 72"
@@ -316,7 +338,7 @@
       </el-table-column>
     </el-table>
     <InventoryLineHistory
-      v-if="browse && completed"
+      v-if="showCorrectionActions"
       v-model="historyLine"
       :order="order"
     />
@@ -367,12 +389,18 @@ const emit = defineEmits<{
   'open-order': [direction: InventoryDirection, order: OrderLocation];
 }>();
 const auth = useAuthStore();
+const showCorrectionActions = computed(
+  () =>
+    props.browse &&
+    props.order.status === 'completed' &&
+    props.order.sourceType !== 'production_output',
+);
 const historyLine = shallowRef<InventoryLineDto>();
 watch(
   [() => props.order.id, () => props.lineId, () => props.showCorrections],
   () => {
     historyLine.value =
-      props.browse && props.showCorrections && props.order.status === 'completed'
+      showCorrectionActions.value && props.showCorrections
         ? props.order.lines.find((line) => line.id === props.lineId && isPostedInventoryLine(line))
         : undefined;
   },

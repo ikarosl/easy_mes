@@ -10,11 +10,16 @@ import {
   materialAllocationPermissions,
   otherInboundPermissions,
   otherOutboundPermissions,
+  outputInboundPermissions,
   productionIssuePermissions,
   productionReturnPermissions,
   purchaseInboundPermissions,
 } from '@mes/contracts/inventory';
-import { workbenchPermissions, trackingPermissions } from '@mes/contracts/production';
+import {
+  productionOutputPermissions,
+  workbenchPermissions,
+  trackingPermissions,
+} from '@mes/contracts/production';
 import { attachmentPermissions } from '../../attachment/public-permissions.js';
 import { supplierPermissions } from '../../procurement/public.js';
 import {
@@ -51,6 +56,18 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     { parentGroup: '仓储管理', group, name: '确认记账', code: permissions.confirm },
     { parentGroup: '仓储管理', group, name: '取消草稿', code: permissions.cancel },
   ]),
+  {
+    parentGroup: '仓储管理',
+    group: '产出入库',
+    name: '查看产出入库',
+    code: outputInboundPermissions.view,
+  },
+  {
+    parentGroup: '仓储管理',
+    group: '产出入库',
+    name: '确认产出入库',
+    code: outputInboundPermissions.confirm,
+  },
   {
     parentGroup: '仓储管理',
     group: '物料分配',
@@ -471,6 +488,18 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     code: workOrderPermissions.transition,
   },
   { parentGroup: '生产管理', group: '生产任务', name: '查看任务', code: taskPermissions.view },
+  {
+    parentGroup: '生产管理',
+    group: '生产产出',
+    name: '登记产出',
+    code: productionOutputPermissions.confirm,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '生产产出',
+    name: '撤销产出',
+    code: productionOutputPermissions.revoke,
+  },
   { parentGroup: '生产管理', group: '生产任务', name: '新增任务', code: taskPermissions.create },
   {
     parentGroup: '生产管理',

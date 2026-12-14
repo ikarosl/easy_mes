@@ -14,6 +14,10 @@ import {
 } from '../../../product/public.js';
 import { workOrderPageDefaults } from '../../application/work-order.service.js';
 import {
+  OutputReadRepository,
+  type ProductionOutputPage,
+} from '../../output/application/output-read.repository.js';
+import {
   assertTaskAction,
   requireTaskSelection,
   assertTaskCanBeEdited,
@@ -51,6 +55,7 @@ export class ProductionTaskService {
     private readonly identity: IdentityService,
     private readonly products: ProductService,
     private readonly routes: ProcessRouteService,
+    private readonly outputs: OutputReadRepository,
   ) {}
 
   async list(query: Partial<TaskListFilter>): Promise<TaskPage<TaskItem>> {
@@ -61,7 +66,11 @@ export class ProductionTaskService {
     });
     const users = await this.resolveUsers(page.items);
     const routes = await this.resolveDraftRouteCodes(page.items);
-    return { ...page, items: page.items.map((task) => displayTask(task, users, routes)) };
+    const summaries = await this.outputs.summaries('task', page.items);
+    return {
+      ...page,
+      items: page.items.map((task) => displayTask(task, users, routes, summaries.get(task.id)!)),
+    };
   }
 
   listOwnerOptions(query: Partial<IdentityUserOptionFilter>): Promise<IdentityUserOptionPage> {
@@ -94,9 +103,9 @@ export class ProductionTaskService {
     return this.displayDetail(await this.repository.find(id));
   }
 
-  async listOutputs(id: string, query: Partial<TaskPagination>): Promise<TaskPage<never>> {
-    await this.repository.find(id);
-    return { ...pagination(query), items: [], total: 0 };
+  async listOutputs(id: string, query: Partial<TaskPagination>): Promise<ProductionOutputPage> {
+    const task = await this.repository.find(id);
+    return this.outputs.list('task', task, pagination(query));
   }
 
   suggestNumber(): Promise<string> {
@@ -355,8 +364,9 @@ export class ProductionTaskService {
     const { steps, workOrderAllocation, workOrderType, ...item } = task;
     const users = await this.resolveUsers([item]);
     const routes = await this.resolveDraftRouteCodes([item]);
+    const summaries = await this.outputs.summaries('task', [item]);
     return {
-      ...displayTask(item, users, routes),
+      ...displayTask(item, users, routes, summaries.get(item.id)!),
       workOrderType,
       workOrderAllocation,
       steps:
@@ -431,11 +441,13 @@ function displayTask(
   task: TaskWithOrder,
   users: ReadonlyMap<string, IdentityUserOption>,
   routes: ReadonlyMap<string, string>,
+  finalOutput: TaskItem['finalOutput'],
 ): TaskItem {
   const nameFor = (id: string | null) =>
     id === null ? null : (users.get(id)?.displayName ?? null);
   return {
     ...task,
+    finalOutput,
     routeCode:
       task.status === 'draft' && task.routeId !== null
         ? (routes.get(task.routeId) ?? null)

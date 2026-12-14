@@ -36,6 +36,7 @@ import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { isWorkOrderDate } from '../../../domain/work-order.js';
 import {
   PageDto,
+  WorkOrderFinalOutputDto,
   WorkOrderReasonDto,
   WorkOrderSearchQueryDto,
   WorkOrderVersionDto,
@@ -237,6 +238,9 @@ export class FinishProductionTaskDto extends CloseTaskWithMaterialsDto {
 }
 
 export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskItem {
+  @ApiProperty({ type: WorkOrderFinalOutputDto })
+  finalOutput!: WorkOrderFinalOutputDto;
+
   @ApiProperty(databaseId)
   id!: string;
 

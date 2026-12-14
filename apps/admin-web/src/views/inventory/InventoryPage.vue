@@ -144,7 +144,7 @@ const visibleTabs = computed((): InventoryTab[] => {
       const permissions = inventoryOrderPermissions(direction, source);
       return (
         auth.hasPermission(permissions.view) ||
-        (source !== 'other' && auth.hasPermission(permissions.create))
+        (source !== 'other' && permissions.create && auth.hasPermission(permissions.create))
       );
     });
     if (hasOrderTab) items.push(direction);

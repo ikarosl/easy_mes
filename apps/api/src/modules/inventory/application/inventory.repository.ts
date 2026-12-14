@@ -12,6 +12,7 @@ import type {
   InventoryOrderDetail,
   InventoryPage,
   InventoryTransaction,
+  OutputInboundCandidate,
   PurchaseInboundRecordPage,
   PurchaseInboundSource,
   PurchaseInboundSourceQuery,
@@ -55,6 +56,10 @@ export interface StockVersionInput {
   version: number;
 }
 
+export interface ConfirmOutputInboundInput {
+  outputs: (StockVersionInput & { outputId: string })[];
+}
+
 export interface StockLineCorrectionInput extends StockVersionInput {
   expectedEffectiveQuantity: number;
   quantity: number;
@@ -95,6 +100,13 @@ export interface StockWriteResult {
 }
 
 export abstract class InventoryRepository {
+  abstract listOutputInboundCandidates(
+    query: StockSearch,
+  ): Promise<InventoryPage<OutputInboundCandidate>>;
+  abstract confirmOutputInbound(
+    input: ConfirmOutputInboundInput,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
   abstract updateBatchDetails(
     id: string,
     input: BatchDetailsInput & StockVersionInput,

@@ -2,6 +2,7 @@ import type { TaskStatus, TrackingCardStatus, WorkOrderType } from '@mes/contrac
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { cardReadyForOutputSql } from './mysql-tracking-output-condition.js';
 import type {
   ReportDateRange,
   TrackingCardFilter,
@@ -153,6 +154,7 @@ interface TrackingSummaryRow extends RowDataPacket {
   scrapped_count: string;
   voided_count: string;
   abnormality_count: string;
+  output_quantity: string;
 }
 
 interface TrackingStepCountRow extends RowDataPacket {
@@ -170,20 +172,13 @@ const taskFrom = 'production_task t LEFT JOIN production_work_order w ON w.id = 
 const taskKeywordFilter = `(t.task_no LIKE ? ESCAPE '!' OR w.work_order_no LIKE ? ESCAPE '!'
   OR t.product_code LIKE ? ESCAPE '!' OR t.product_name LIKE ? ESCAPE '!')`;
 const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_status, t.work_order_id, w.work_order_no,
-  t.product_id, t.product_code, t.product_name, t.unit, c.quantity, c.status,
+  COALESCE(o.product_id, t.product_id) AS product_id, COALESCE(o.product_code, t.product_code) AS product_code,
+  COALESCE(o.product_name, t.product_name) AS product_name, COALESCE(o.unit, t.unit) AS unit,
+  c.quantity, c.status,
   s.id AS current_step_id, s.step_name AS current_step_name,
   EXISTS (SELECT 1 FROM production_tracking_visit v WHERE v.card_id = c.id
     AND v.task_step_id = s.id AND v.completed_at IS NOT NULL) AS current_step_completed,
-  (c.status = 'completed' OR (c.status = 'in_progress' AND NOT EXISTS (
-    SELECT 1 FROM production_task_step required_step
-    WHERE required_step.task_id = c.task_id AND required_step.enabled = 1 AND NOT EXISTS (
-      SELECT 1 FROM production_tracking_visit done
-      WHERE done.card_id = c.id AND done.task_step_id = required_step.id AND done.completion_kind = 'reported'
-    )
-  ) AND NOT EXISTS (
-    SELECT 1 FROM production_tracking_visit pending
-    WHERE pending.card_id = c.id AND pending.completed_at IS NULL
-  ))) AS required_steps_completed,
+  (c.status = 'completed' OR (${cardReadyForOutputSql})) AS required_steps_completed,
   (SELECT COUNT(*) FROM production_tracking_abnormality a WHERE a.card_id = c.id) AS abnormality_count,
   (SELECT COUNT(*) FROM production_tracking_item_mark m WHERE m.card_id = c.id
     AND m.active_code IS NOT NULL AND NOT EXISTS (
@@ -198,6 +193,7 @@ const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_sta
   c.void_reason, c.voided_at, c.voided_by, c.version`;
 const cardFrom = `production_tracking_card c
   JOIN production_task t ON t.id = c.task_id
+  LEFT JOIN production_output o ON o.active_card_id = c.id
   LEFT JOIN production_work_order w ON w.id = t.work_order_id
   LEFT JOIN production_task_step s ON s.id = c.current_task_step_id AND s.task_id = c.task_id`;
 const visitColumns = `v.id, v.card_id, c.card_no, c.task_id, t.task_no, v.task_step_id AS step_id,
@@ -235,7 +231,9 @@ export async function listTrackingCards(
       values.push(filter.keyword);
     } else {
       const keyword = searchPattern(filter.keyword);
-      conditions.push(`(c.card_no LIKE ? ESCAPE '!' OR ${taskKeywordFilter})`);
+      conditions.push(`(c.card_no LIKE ? ESCAPE '!' OR t.task_no LIKE ? ESCAPE '!'
+        OR w.work_order_no LIKE ? ESCAPE '!' OR COALESCE(o.product_code, t.product_code) LIKE ? ESCAPE '!'
+        OR COALESCE(o.product_name, t.product_name) LIKE ? ESCAPE '!')`);
       values.push(keyword, keyword, keyword, keyword, keyword);
     }
   }
@@ -532,11 +530,14 @@ export async function readTrackingWorkbench(
        COALESCE(SUM(status = 'completed'), 0) AS completed_count,
        COALESCE(SUM(status = 'scrapped'), 0) AS scrapped_count,
        COALESCE(SUM(status = 'voided'), 0) AS voided_count,
+       (SELECT COALESCE(SUM(o.quantity), 0) FROM production_output o
+        WHERE o.task_id = CAST(? AS UNSIGNED) AND o.product_id = CAST(? AS UNSIGNED)
+          AND o.unit = ? AND o.status = 'confirmed') AS output_quantity,
        (SELECT COUNT(*) FROM production_tracking_abnormality a
         JOIN production_tracking_card ac ON ac.id = a.card_id
         WHERE ac.task_id = CAST(? AS UNSIGNED)) AS abnormality_count
      FROM production_tracking_card WHERE task_id = CAST(? AS UNSIGNED)`,
-    [taskId, taskId],
+    [taskId, task.productId, task.unit, taskId, taskId],
   );
   return {
     ...workbench,
@@ -548,7 +549,7 @@ export async function readTrackingWorkbench(
       scrappedCardCount: Number(summary.scrapped_count),
       voidedCardCount: Number(summary.voided_count),
       abnormalityCount: Number(summary.abnormality_count),
-      availableQuantity: 0,
+      availableQuantity: Number(summary.output_quantity),
     },
   };
 }

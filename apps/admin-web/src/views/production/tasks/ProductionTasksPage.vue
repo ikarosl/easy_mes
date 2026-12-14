@@ -148,18 +148,23 @@
             }}</template>
           </el-table-column>
           <el-table-column
-            label="终检产出"
+            label="已确认产出"
             min-width="110"
             align="right"
           >
-            <template #default><span class="sub-text">—</span></template>
+            <template #default="{ row }">
+              {{ formatQuantity(row.finalOutput.availableQuantity, row.unit) }}
+            </template>
           </el-table-column>
           <el-table-column
             label="已入库 / 待入库"
             min-width="145"
             align="right"
           >
-            <template #default><span class="sub-text">— / —</span></template>
+            <template #default="{ row }">
+              {{ formatQuantity(row.finalOutput.inboundQuantity) }} /
+              {{ formatQuantity(row.finalOutput.pendingInboundQuantity, row.unit) }}
+            </template>
           </el-table-column>
           <el-table-column
             label="状态"
@@ -239,6 +244,11 @@
                   ></el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
+                      <el-dropdown-item
+                        v-if="canRegisterOutput(row)"
+                        @click="openRegistration(row)"
+                        >登记产出</el-dropdown-item
+                      >
                       <el-dropdown-item
                         v-if="canUpdate && canOpenTaskEditor(row)"
                         @click="openEditor(row)"
@@ -331,6 +341,14 @@
       @close="closeMutation"
       @saved="onTaskSaved"
     />
+    <ProductionOutputDialog
+      v-if="mutation?.type === 'output'"
+      :visible="pageActive"
+      :scope="scope"
+      :task-id="mutation.task.id"
+      route-name="production-tasks"
+      @close="closeMutation"
+    />
     <TaskOutputDialog
       v-if="outputTask"
       :key="outputTask.id"
@@ -357,6 +375,7 @@
 import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
 import { materialAllocationPermissions } from '@mes/contracts/inventory';
 import {
+  productionOutputPermissions,
   taskFinishModeLabels,
   taskPermissions,
   taskTypeLabels,
@@ -386,6 +405,8 @@ import { useAuthStore } from '../../../stores/auth';
 import { useTabsStore } from '../../../stores/tabs';
 import { materialAllocationLocation } from '../../inventory/inventory-navigation';
 import { useProductionHistory } from '../history/use-production-history';
+import ProductionOutputDialog from '../output/ProductionOutputDialog.vue';
+import { lastOutputChange } from '../output/output-changes';
 import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
@@ -430,6 +451,7 @@ const scope: WorkOrderPageScope = {
 const canCreate = computed(() => auth.hasPermission(taskPermissions.create));
 const canUpdate = computed(() => auth.hasPermission(taskPermissions.update));
 const canTransition = computed(() => auth.hasPermission(taskPermissions.transition));
+const canConfirmOutput = computed(() => auth.hasPermission(productionOutputPermissions.confirm));
 const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));
 const canViewTracking = computed(() => auth.hasPermission(trackingPermissions.view));
 const canViewAllocations = computed(
@@ -439,7 +461,7 @@ const canViewAllocations = computed(
 );
 const actionColumnWidth = computed(() => {
   if (canUpdate.value || canTransition.value) return 282;
-  return canViewAllocations.value ? 192 : 156;
+  return canViewAllocations.value || canConfirmOutput.value ? 192 : 156;
 });
 
 const {
@@ -467,9 +489,10 @@ const detailReads = useLatestReadRequest(() => (detailLoading.value = false));
 const actionLoadingId = ref<string>();
 const actionReads = useLatestReadRequest(() => (actionLoadingId.value = undefined));
 let needsListRefresh = false;
-let needsMaterialDetailRefresh = false;
+let needsDetailRefresh = false;
 
 type Mutation =
+  | { type: 'output'; task: ProductionTaskItem }
   | { type: 'form'; task?: ProductionTask }
   | { type: 'command'; task: ProductionTask; command: TaskCommand };
 const mutation = shallowRef<Mutation>();
@@ -495,8 +518,12 @@ function canReopen(task: ProductionTaskItem): boolean {
 function canCancel(task: ProductionTaskItem): boolean {
   return task.status === 'draft' || task.status === 'pending';
 }
+function canRegisterOutput(task: ProductionTaskItem): boolean {
+  return canConfirmOutput.value && task.taskType === 'mass_production' && task.status === 'doing';
+}
 function hasMoreActions(task: ProductionTaskItem): boolean {
   return (
+    canRegisterOutput(task) ||
     (canViewAllocations.value && task.status !== 'draft') ||
     (canUpdate.value && canOpenTaskEditor(task)) ||
     (canTransition.value && (canCancel(task) || canReopen(task)))
@@ -563,6 +590,12 @@ function openOutput(task: ProductionTaskItem): void {
   outputTask.value = task;
 }
 
+function openRegistration(task: ProductionTaskItem): void {
+  if (mutation.value || outputTask.value || materialTask.value || !canRegisterOutput(task)) return;
+  actionReads.invalidate();
+  mutation.value = { type: 'output', task };
+}
+
 function openMaterials(task: ProductionTaskItem): void {
   if (mutation.value || outputTask.value || materialTask.value || !scope.isCurrent()) return;
   actionReads.invalidate();
@@ -570,11 +603,19 @@ function openMaterials(task: ProductionTaskItem): void {
 }
 
 function refreshAfterMaterialChange(): void {
-  refreshListAfterChange();
-  if (detailId.value !== materialTask.value?.id) return;
-  if (pageActive.value) refreshDetailAndHistory();
-  else needsMaterialDetailRefresh = true;
+  refreshAfterChange(materialTask.value?.id);
 }
+
+function refreshAfterChange(taskId?: string): void {
+  refreshListAfterChange();
+  if (!detailId.value || (taskId && detailId.value !== taskId)) return;
+  if (pageActive.value) refreshDetailAndHistory();
+  else needsDetailRefresh = true;
+}
+
+watch(lastOutputChange, (change) => {
+  if (change && scope.isCurrent()) refreshAfterChange(change.taskId);
+});
 
 async function prepareMutation(
   row: ProductionTaskItem,
@@ -693,8 +734,8 @@ onActivated(() => {
     needsListRefresh = false;
     void loadTasks();
   }
-  if (needsMaterialDetailRefresh) {
-    needsMaterialDetailRefresh = false;
+  if (needsDetailRefresh) {
+    needsDetailRefresh = false;
     refreshDetailAndHistory();
   } else if (detailId.value && !selectedTask.value && !detailFailed.value && !detailLoading.value) {
     void refreshDetail();

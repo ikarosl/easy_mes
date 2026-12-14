@@ -45,6 +45,23 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
+ * @summary 查询任务的产出明细
+ */
+export const listProductionTaskOutputs = (
+  id: string,
+  params?: ListProductionTaskOutputsParams,
+  options?: SecondParameter<typeof apiRequest<WorkOrderOutputPageDto>>,
+) => {
+  return apiRequest<WorkOrderOutputPageDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/outputs`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
+/**
  * @summary 查询任务的用料需求
  */
 export const listTaskMaterialDemands = (
@@ -285,23 +302,6 @@ export const listProductionTaskHistory = (
   );
 };
 /**
- * @summary 查询任务的产出明细
- */
-export const listProductionTaskOutputs = (
-  id: string,
-  params?: ListProductionTaskOutputsParams,
-  options?: SecondParameter<typeof apiRequest<WorkOrderOutputPageDto>>,
-) => {
-  return apiRequest<WorkOrderOutputPageDto>(
-    {
-      url: `/api/production/tasks/${encodeURIComponent(String(id))}/outputs`,
-      method: 'GET',
-      params,
-    },
-    options,
-  );
-};
-/**
  * @summary 调整任务必做工序
  */
 export const configureProductionTaskSteps = (
@@ -414,6 +414,9 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
+export type ListProductionTaskOutputsResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionTaskOutputs>>
+>;
 export type ListTaskMaterialDemandsResult = NonNullable<
   Awaited<ReturnType<typeof listTaskMaterialDemands>>
 >;
@@ -459,9 +462,6 @@ export type UpdateProductionTaskResult = NonNullable<
 >;
 export type ListProductionTaskHistoryResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskHistory>>
->;
-export type ListProductionTaskOutputsResult = NonNullable<
-  Awaited<ReturnType<typeof listProductionTaskOutputs>>
 >;
 export type ConfigureProductionTaskStepsResult = NonNullable<
   Awaited<ReturnType<typeof configureProductionTaskSteps>>

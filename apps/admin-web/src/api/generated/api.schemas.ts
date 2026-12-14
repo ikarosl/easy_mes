@@ -1549,6 +1549,7 @@ export const InventoryTransactionDtoSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
 
 export interface InventoryTransactionDto {
@@ -1613,6 +1614,7 @@ export const InventoryOrderDtoSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
 
 export interface InventoryOrderDto {
@@ -1704,6 +1706,14 @@ export interface ProductionStockLineSourceDto {
   netIssuedQuantity: string | null;
 }
 
+export interface OutputInboundSourceDto {
+  outputId: string;
+  taskId: string;
+  taskNo: string;
+  cardId: string;
+  cardNo: string;
+}
+
 export interface InventoryLineDto {
   /** @nullable */
   storageLocation: string | null;
@@ -1753,6 +1763,7 @@ export interface InventoryLineDto {
   source: PurchaseInboundSourceDto | null;
   purchaseSource: InventoryPurchaseSourceDto | null;
   productionSource: ProductionStockLineSourceDto | null;
+  outputSource: OutputInboundSourceDto | null;
 }
 
 export type InventoryOrderDetailDtoKind =
@@ -1779,6 +1790,7 @@ export const InventoryOrderDetailDtoSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
 
 export interface InventoryOrderDetailDto {
@@ -1862,6 +1874,46 @@ export interface CorrectInventoryLineDto {
 
 export interface InventoryCommandResultDto {
   id: string;
+}
+
+export interface OutputInboundCandidateDto {
+  outputId: string;
+  taskId: string;
+  taskNo: string;
+  cardId: string;
+  cardNo: string;
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  confirmedAt: string;
+  version: number;
+}
+
+export interface OutputInboundCandidatePageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: OutputInboundCandidateDto[];
+}
+
+export interface OutputInboundLineDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  outputId: string;
+}
+
+export interface ConfirmOutputInboundDto {
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  outputs: OutputInboundLineDto[];
 }
 
 export interface PurchaseSourceOptionDto {
@@ -3905,6 +3957,110 @@ export interface ReplaceProcessRouteStepsDto {
   items: ProcessRouteStepInputDto[];
 }
 
+export interface ProductionOutputCandidateDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  /**
+   * 提交时核对整盘数量，不能拆分。
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * 核对选盘时绑定的烤盘号。未绑定时传 null。
+   * @nullable
+   */
+  trayNo: string | null;
+  cardNo: string;
+}
+
+export interface ProductionOutputCandidatePageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  plannedQuantity: number;
+  /** 确认产出时提交此任务版本。 */
+  version: number;
+  items: ProductionOutputCandidateDto[];
+}
+
+export interface OutputCardDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  /**
+   * 提交时核对整盘数量，不能拆分。
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * 核对选盘时绑定的烤盘号。未绑定时传 null。
+   * @nullable
+   */
+  trayNo: string | null;
+}
+
+export interface ConfirmProductionOutputsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  cards: OutputCardDto[];
+}
+
+export interface ConfirmProductionOutputsResultDto {
+  /** 按所选追踪卡顺序返回产出记录 ID。 */
+  ids: string[];
+}
+
+export interface WorkOrderReasonDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  reason: string;
+}
+
+export interface WorkOrderIdParamDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+}
+
 export type WorkOrderStatus = (typeof WorkOrderStatus)[keyof typeof WorkOrderStatus];
 
 export const WorkOrderStatus = {
@@ -4330,7 +4486,66 @@ export interface ProductionHistoryPageDto {
   items: ProductionHistoryItemDto[];
 }
 
-export type WorkOrderOutputPageDtoItemsItem = { [key: string]: unknown };
+export type ProductionOutputRecordDtoStatus =
+  (typeof ProductionOutputRecordDtoStatus)[keyof typeof ProductionOutputRecordDtoStatus];
+
+export const ProductionOutputRecordDtoStatus = {
+  confirmed: 'confirmed',
+  revoked: 'revoked',
+} as const;
+
+export interface ProductionOutputRecordDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  cardNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  /** @minimum 1 */
+  quantity: number;
+  /** @minimum 1 */
+  version: number;
+  status: ProductionOutputRecordDtoStatus;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  confirmedBy: string;
+  /** @nullable */
+  confirmedByName: string | null;
+  confirmedAt: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  revokedBy: string | null;
+  /** @nullable */
+  revokedByName: string | null;
+  /** @nullable */
+  revokedAt: string | null;
+  /** @nullable */
+  revokeReason: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  inboundOrderId: string | null;
+  /** @nullable */
+  inboundOrderNo: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  batchId: string | null;
+  /** @nullable */
+  batchCode: string | null;
+  /** @nullable */
+  inboundAt: string | null;
+}
 
 export interface WorkOrderOutputPageDto {
   /** @minimum 0 */
@@ -4345,11 +4560,10 @@ export interface WorkOrderOutputPageDto {
    * @maximum 100
    */
   pageSize: number;
-  /**
-   * 本阶段尚无产出，返回空列表。
-   * @maxItems 0
-   */
-  items: WorkOrderOutputPageDtoItemsItem[];
+  /** 只统计当前成品未撤销的产出。 */
+  finalOutput: WorkOrderFinalOutputDto;
+  /** 含撤销记录和更正成品前的产出。 */
+  items: ProductionOutputRecordDto[];
 }
 
 export interface CreateWorkOrderDto {
@@ -4441,19 +4655,6 @@ export interface WorkOrderVersionDto {
    * @maximum 4294967295
    */
   version: number;
-}
-
-export interface WorkOrderReasonDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  /**
-   * @minLength 1
-   * @maxLength 5000
-   */
-  reason: string;
 }
 
 export interface WorkOrderCloseDto {
@@ -4929,6 +5130,7 @@ export interface ProductionTaskItemDto {
    * @maximum 4294967295
    */
   version: number;
+  finalOutput: WorkOrderFinalOutputDto;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   taskNo: string;
@@ -5154,6 +5356,7 @@ export interface ProductionTaskDetailDto {
    * @maximum 4294967295
    */
   version: number;
+  finalOutput: WorkOrderFinalOutputDto;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   taskNo: string;
@@ -5774,7 +5977,7 @@ export interface TrackingWorkbenchSummaryDto {
   /** @minimum 0 */
   abnormalityCount: number;
   /**
-   * 已确认产出量。当前阶段返回 0。
+   * 当前任务已确认且未撤销的整盘产出量。
    * @minimum 0
    */
   availableQuantity: number;
@@ -7297,6 +7500,7 @@ export const ListInventoryOrdersSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
 
 export type ListInventoryOrdersStatus =
@@ -7321,6 +7525,7 @@ export const CreateInventoryOrderSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
 
 export type UpdateInventoryOrderParams = {
@@ -7335,6 +7540,7 @@ export const UpdateInventoryOrderSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
 
 export type ListInventoryLineCorrectionsParams = {
@@ -7359,7 +7565,20 @@ export const CorrectInventoryLineSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
+
+export type ListOutputInboundCandidatesParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 200 */
+  keyword?: string;
+};
 
 export type ListPurchaseDraftSourcesParams = {
   /** @minimum 1 */
@@ -7429,6 +7648,7 @@ export const ConfirmInventoryOrderSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
 
 export type CancelInventoryOrderParams = {
@@ -7443,6 +7663,7 @@ export const CancelInventoryOrderSourceType = {
   purchase: 'purchase',
   production_issue: 'production_issue',
   production_return: 'production_return',
+  production_output: 'production_output',
 } as const;
 
 export type ListInventoryMaterialAllocationTasksParams = {
@@ -7790,6 +8011,37 @@ export type DeleteProcessRouteParams = {
   version: number;
 };
 
+export type ListProductionOutputCandidatesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * 按追踪卡号、卡上条码或烤盘号精确查询。
+   * @maxLength 150
+   */
+  scan?: string;
+};
+
+export type ListProductionTaskOutputsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
 export type ListWorkOrdersParams = {
   /**
    * @minimum 1
@@ -8001,19 +8253,6 @@ export type ListProductionTaskWorkOrderOptionsParams = {
 };
 
 export type ListProductionTaskHistoryParams = {
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-};
-
-export type ListProductionTaskOutputsParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991

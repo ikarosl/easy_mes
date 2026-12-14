@@ -172,7 +172,9 @@
               context.summary.totalCardCount - context.summary.voidedCardCount
             }}
             盘</el-descriptions-item
-          ><el-descriptions-item label="已确认产出">{{ '—' }}</el-descriptions-item
+          ><el-descriptions-item label="已确认产出">{{
+            trackingQuantity(context.summary.availableQuantity, context.task.unit)
+          }}</el-descriptions-item
           ><el-descriptions-item label="随盘异常"
             >{{ context.summary.abnormalityCount }} 条</el-descriptions-item
           ><el-descriptions-item label="整盘报废"
@@ -322,12 +324,10 @@
             ><TrackingAbnormalityTags :labels="row.abnormalityLabels" /></template
         ></el-table-column>
         <el-table-column
-          label="实际可用产出"
+          label="已确认产出"
           min-width="130"
           align="right"
-          ><template #default="{ row }">{{
-            row.status === 'scrapped' ? '整盘报废' : '—'
-          }}</template></el-table-column
+          ><template #default="{ row }">{{ trackingOutputText(row) }}</template></el-table-column
         >
         <el-table-column
           prop="personnelName"
@@ -555,6 +555,7 @@ import {
   trackingCompletionLabel,
   trackingPersonnelLabel,
   trackingQuantity,
+  trackingOutputText,
   trackingTime,
   type TrackingCardAction,
 } from './tracking-presentation';

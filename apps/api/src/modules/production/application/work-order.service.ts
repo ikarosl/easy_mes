@@ -9,6 +9,10 @@ import {
 } from '../../identity/public.js';
 import { ProductService, type WorkOrderProductOptionPage } from '../../product/public.js';
 import {
+  OutputReadRepository,
+  type ProductionOutputPage,
+} from '../output/application/output-read.repository.js';
+import {
   addWorkOrderTaskTotals,
   assertDraftCanBeEdited,
   assertWorkOrderAction,
@@ -43,6 +47,7 @@ export class WorkOrderService {
     private readonly repository: WorkOrderRepository,
     private readonly identity: IdentityService,
     private readonly products: ProductService,
+    private readonly outputs: OutputReadRepository,
   ) {}
 
   async list(query: Partial<WorkOrderListFilter>): Promise<WorkOrderPage<WorkOrderItem>> {
@@ -54,7 +59,11 @@ export class WorkOrderService {
       hasRunningTasks: query.hasRunningTasks,
     });
     const users = await this.resolveUsers(page.items);
-    return { ...page, items: page.items.map((order) => displayOrder(order, users)) };
+    const summaries = await this.outputs.summaries('workOrder', page.items);
+    return {
+      ...page,
+      items: page.items.map((order) => displayOrder(order, users, summaries.get(order.id)!)),
+    };
   }
 
   listOwnerOptions(query: Partial<IdentityUserOptionFilter>): Promise<IdentityUserOptionPage> {
@@ -78,9 +87,9 @@ export class WorkOrderService {
   async listOutputs(
     id: string,
     query: Partial<WorkOrderPagination>,
-  ): Promise<WorkOrderPage<never>> {
-    await this.repository.find(id);
-    return { ...resolvePagination(query), items: [], total: 0 };
+  ): Promise<ProductionOutputPage> {
+    const order = await this.repository.find(id);
+    return this.outputs.list('workOrder', order, resolvePagination(query));
   }
 
   suggestNumber(): Promise<string> {
@@ -217,7 +226,11 @@ export class WorkOrderService {
       addWorkOrderTaskTotals(totals, task.status, 1, task.plannedQuantity);
     }
     const users = await this.resolveUsers([order]);
-    return { ...displayOrder({ ...order, ...totals }, users), batches: tasks };
+    const summaries = await this.outputs.summaries('workOrder', [order]);
+    return {
+      ...displayOrder({ ...order, ...totals }, users, summaries.get(order.id)!),
+      batches: tasks,
+    };
   }
 
   private resolveUsers(
@@ -244,6 +257,7 @@ export function resolvePagination(query: Partial<WorkOrderPagination>): WorkOrde
 function displayOrder(
   order: WorkOrderWithTaskTotals,
   users: Map<string, IdentityUserOption>,
+  finalOutput: WorkOrderItem['finalOutput'],
 ): WorkOrderItem {
   const owner = order.workOrderOwnerId === null ? undefined : users.get(order.workOrderOwnerId);
   return {
@@ -254,13 +268,6 @@ function displayOrder(
     cancelledByName:
       order.cancelledBy === null ? null : (users.get(order.cancelledBy)?.displayName ?? null),
     closedByName: order.closedBy === null ? null : (users.get(order.closedBy)?.displayName ?? null),
-    finalOutput: {
-      availableQuantity: 0,
-      inboundQuantity: 0,
-      pendingInboundQuantity: 0,
-      plannedShortfallQuantity: null,
-      finalizedBatchCount: 0,
-      confirmedOutputCount: 0,
-    },
+    finalOutput,
   };
 }

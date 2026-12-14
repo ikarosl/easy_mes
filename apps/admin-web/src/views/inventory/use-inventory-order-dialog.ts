@@ -87,7 +87,7 @@ export function inventoryOrderActions(
   hasPermission: (permission: string) => boolean,
   sourceType?: InventorySourceType,
 ): InventoryOrderAction[] {
-  if (status !== pendingOrderStatus[direction]) return [];
+  if (status !== pendingOrderStatus[direction] || sourceType === 'production_output') return [];
   const permissions = inventoryOrderPermissions(direction, sourceType);
   return (['edit', 'confirm', 'cancel'] as const).filter((action) => {
     const permission = permissions[actionPermission[action]];
@@ -131,7 +131,8 @@ export function useInventoryOrderDialog(options: {
     const target = intent.value;
     if (!target) return false;
     if (target.mode === 'create') {
-      return auth.hasPermission(inventoryOrderPermissions(direction, target.sourceType).create);
+      const permission = inventoryOrderPermissions(direction, target.sourceType).create;
+      return !!permission && auth.hasPermission(permission);
     }
     const sourceType = target.sourceType ?? order.value?.sourceType;
     const sources = sourceType ? [sourceType] : inventoryOrderSources(kind, direction);

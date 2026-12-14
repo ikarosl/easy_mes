@@ -148,6 +148,25 @@ export interface InventoryLine extends BatchDetails {
   source: PurchaseInboundSource | null;
   purchaseSource: PurchaseSourceLine | null;
   productionSource: ProductionStockLineSource | null;
+  outputSource: OutputInboundSource | null;
+}
+
+export interface OutputInboundSource {
+  outputId: string;
+  taskId: string;
+  taskNo: string;
+  cardId: string;
+  cardNo: string;
+}
+
+export interface OutputInboundCandidate extends OutputInboundSource {
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  confirmedAt: string;
+  version: number;
 }
 
 export interface InventoryLineCorrection {

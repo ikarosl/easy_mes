@@ -207,6 +207,24 @@ export class PurchaseInboundSourceDto {
   isVoided!: boolean;
 }
 
+export class OutputInboundSourceDto {
+  @ApiProperty() outputId!: string;
+  @ApiProperty() taskId!: string;
+  @ApiProperty() taskNo!: string;
+  @ApiProperty() cardId!: string;
+  @ApiProperty() cardNo!: string;
+}
+
+export class OutputInboundCandidateDto extends OutputInboundSourceDto {
+  @ApiProperty() productId!: string;
+  @ApiProperty() productCode!: string;
+  @ApiProperty() productName!: string;
+  @ApiProperty() unit!: string;
+  @ApiProperty() quantity!: number;
+  @ApiProperty({ format: 'date-time' }) confirmedAt!: string;
+  @ApiProperty() version!: number;
+}
+
 export class ProductionStockLineSourceDto {
   @ApiProperty() taskId!: string;
   @ApiProperty() taskNo!: string;
@@ -284,6 +302,8 @@ export class InventoryLineDto extends BatchDetailsDto {
   purchaseSource!: InventoryPurchaseSourceDto | null;
   @ApiProperty({ type: ProductionStockLineSourceDto, nullable: true })
   productionSource!: ProductionStockLineSourceDto | null;
+  @ApiProperty({ type: OutputInboundSourceDto, nullable: true })
+  outputSource!: OutputInboundSourceDto | null;
 }
 
 export class InventoryItemOptionDto {
@@ -306,6 +326,11 @@ class StockPageMetaDto {
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
   @ApiProperty() total!: number;
+}
+
+export class OutputInboundCandidatePageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [OutputInboundCandidateDto] })
+  items!: OutputInboundCandidateDto[];
 }
 
 export class InventoryBalancePageDto extends StockPageMetaDto {

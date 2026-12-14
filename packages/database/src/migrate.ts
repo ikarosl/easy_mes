@@ -33,6 +33,7 @@ const identityTables = [
 ];
 const maxUnsignedBigint = 18_446_744_073_709_551_615n;
 const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0040_production_output', ['production_output']],
   ['0027_production_baking_trays', ['production_baking_tray']],
   ['0023_product_and_work_order_bom', ['product_bom_line', 'production_work_order_bom_line']],
   ['0024_task_material_demands', ['production_material_request', 'production_material_demand']],
@@ -100,6 +101,7 @@ const migrationsKeepingInitialTables = new Set([
   '0037_inventory_batch_remark',
   '0038_task_required_steps',
   '0039_auxiliary_task_step',
+  '0041_output_inbound',
 ]);
 
 // 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。

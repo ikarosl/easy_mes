@@ -92,8 +92,14 @@
         <el-descriptions-item label="计划数量">{{
           formatQuantity(task.plannedQuantity, task.unit)
         }}</el-descriptions-item>
-        <el-descriptions-item label="终检产出">—</el-descriptions-item>
-        <el-descriptions-item label="已入库 / 待入库">— / —</el-descriptions-item>
+        <el-descriptions-item label="已确认产出">
+          {{ formatQuantity(task.finalOutput.availableQuantity, task.unit) }}
+          （{{ task.finalOutput.confirmedOutputCount }} 盘）
+        </el-descriptions-item>
+        <el-descriptions-item label="已入库 / 待入库">
+          {{ formatQuantity(task.finalOutput.inboundQuantity, task.unit) }} /
+          {{ formatQuantity(task.finalOutput.pendingInboundQuantity, task.unit) }}
+        </el-descriptions-item>
         <el-descriptions-item label="计划开始">{{
           task.planStartDate || '—'
         }}</el-descriptions-item>

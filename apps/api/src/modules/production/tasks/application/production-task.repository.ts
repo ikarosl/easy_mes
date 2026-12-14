@@ -1,3 +1,4 @@
+import type { WorkOrderFinalOutput } from '../../application/ports/work-order.repository.js';
 import type {
   TaskAction,
   TaskStatus,
@@ -56,6 +57,7 @@ export interface TaskWithOrder extends TaskRecord {
 }
 
 export interface TaskItem extends TaskWithOrder {
+  finalOutput: WorkOrderFinalOutput;
   ownerName: string | null;
   ownerEnabled: boolean | null;
   releasedByName: string | null;

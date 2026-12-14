@@ -176,6 +176,9 @@ function requireCorrectionPermissions(
   sourceType: InventorySourceType,
   permissions: readonly string[],
 ): void {
+  if (sourceType === 'production_output') {
+    invalidStockDraft('产出入库后不能更改入库量。核实差异后，请用其他入库或其他出库调整库存。');
+  }
   const otherPermissions = { inbound: otherInboundPermissions, outbound: otherOutboundPermissions };
   const documentPermissions = {
     other: otherPermissions[originalDirection],

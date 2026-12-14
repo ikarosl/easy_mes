@@ -74,7 +74,7 @@ export function showTrackingReadError(cause: unknown, scope: WorkOrderPageScope)
 }
 
 export function useTrackingCloseGuard(
-  name: TrackingPage,
+  name: TrackingPage | 'production-tasks',
   pending: () => 'clean' | 'dirty' | 'saving',
 ) {
   const unregister = useTabsStore().registerCloseGuard(name, pending);

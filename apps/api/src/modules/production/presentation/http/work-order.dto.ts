@@ -29,6 +29,10 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
+import type {
+  ProductionOutputPage,
+  ProductionOutputRecord,
+} from '../../output/application/output-read.repository.js';
 import { toQueryBoolean } from '../../../../presentation/http/query-transform.js';
 import {
   identityNameMaxLength,
@@ -489,12 +493,84 @@ export class WorkOrderProductOptionPageDto extends PageDto implements WorkOrderP
   items!: WorkOrderProductOptionDto[];
 }
 
-export class WorkOrderOutputPageDto extends PageDto implements WorkOrderPage<never> {
-  @ApiProperty({
-    type: 'array',
-    items: { type: 'object' },
-    maxItems: 0,
-    description: '本阶段尚无产出，返回空列表。',
-  })
-  items!: never[];
+export class ProductionOutputRecordDto implements ProductionOutputRecord {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty(databaseId)
+  taskId!: string;
+
+  @ApiProperty({ type: String })
+  taskNo!: string;
+
+  @ApiProperty(databaseId)
+  cardId!: string;
+
+  @ApiProperty({ type: String })
+  cardNo!: string;
+
+  @ApiProperty(databaseId)
+  productId!: string;
+
+  @ApiProperty({ type: String })
+  productCode!: string;
+
+  @ApiProperty({ type: String })
+  productName!: string;
+
+  @ApiProperty({ type: String })
+  unit!: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  quantity!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  version!: number;
+
+  @ApiProperty({ enum: ['confirmed', 'revoked'] })
+  status!: ProductionOutputRecord['status'];
+
+  @ApiProperty(databaseId)
+  confirmedBy!: string;
+
+  @ApiProperty(nullableString)
+  confirmedByName!: string | null;
+
+  @ApiProperty(dateTime)
+  confirmedAt!: string;
+
+  @ApiProperty(nullableId)
+  revokedBy!: string | null;
+
+  @ApiProperty(nullableString)
+  revokedByName!: string | null;
+
+  @ApiProperty(nullableDateTime)
+  revokedAt!: string | null;
+
+  @ApiProperty(nullableString)
+  revokeReason!: string | null;
+
+  @ApiProperty(nullableId)
+  inboundOrderId!: string | null;
+
+  @ApiProperty(nullableString)
+  inboundOrderNo!: string | null;
+
+  @ApiProperty(nullableId)
+  batchId!: string | null;
+
+  @ApiProperty(nullableString)
+  batchCode!: string | null;
+
+  @ApiProperty(nullableDateTime)
+  inboundAt!: string | null;
+}
+
+export class WorkOrderOutputPageDto extends PageDto implements ProductionOutputPage {
+  @ApiProperty({ type: WorkOrderFinalOutputDto, description: '只统计当前成品未撤销的产出。' })
+  finalOutput!: WorkOrderFinalOutputDto;
+
+  @ApiProperty({ type: [ProductionOutputRecordDto], description: '含撤销记录和更正成品前的产出。' })
+  items!: ProductionOutputRecordDto[];
 }

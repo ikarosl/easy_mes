@@ -10,6 +10,7 @@ import type {
   CancelInventoryOrderDto,
   CancelInventoryOrderParams,
   ConfirmInventoryOrderParams,
+  ConfirmOutputInboundDto,
   CorrectInventoryLineDto,
   CorrectInventoryLineParams,
   CreateInventoryOrderDto,
@@ -32,6 +33,7 @@ import type {
   ListInventoryMaterialDemandsParams,
   ListInventoryOrdersParams,
   ListInventoryTransactionsParams,
+  ListOutputInboundCandidatesParams,
   ListProductionIssueCandidatesParams,
   ListProductionIssueTaskOptionsParams,
   ListProductionReturnCandidatesParams,
@@ -40,6 +42,7 @@ import type {
   ListPurchaseInboundBatchesParams,
   ListPurchaseInboundRecordsParams,
   ListPurchaseInboundSourcesParams,
+  OutputInboundCandidatePageDto,
   ProductionIssueCandidatePageDto,
   ProductionIssueDto,
   ProductionReturnCandidatePageDto,
@@ -246,6 +249,35 @@ export const correctInventoryLine = (
       headers: { 'Content-Type': 'application/json' },
       data: correctInventoryLineDto,
       params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 按任务、追踪卡或成品查询待入库产出
+ */
+export const listOutputInboundCandidates = (
+  params?: ListOutputInboundCandidatesParams,
+  options?: SecondParameter<typeof apiRequest<OutputInboundCandidatePageDto>>,
+) => {
+  return apiRequest<OutputInboundCandidatePageDto>(
+    { url: `/api/inventory/output-inbounds/candidates`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 将同一任务、同一成品的整盘产出合并入库
+ */
+export const confirmOutputInbound = (
+  confirmOutputInboundDto: ConfirmOutputInboundDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/output-inbounds/actions/confirm`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: confirmOutputInboundDto,
     },
     options,
   );
@@ -603,6 +635,12 @@ export type ListInventoryLineCorrectionsResult = NonNullable<
 >;
 export type CorrectInventoryLineResult = NonNullable<
   Awaited<ReturnType<typeof correctInventoryLine>>
+>;
+export type ListOutputInboundCandidatesResult = NonNullable<
+  Awaited<ReturnType<typeof listOutputInboundCandidates>>
+>;
+export type ConfirmOutputInboundResult = NonNullable<
+  Awaited<ReturnType<typeof confirmOutputInbound>>
 >;
 export type ListPurchaseDraftSourcesResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseDraftSources>>

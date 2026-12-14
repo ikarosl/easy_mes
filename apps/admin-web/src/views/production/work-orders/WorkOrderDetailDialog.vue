@@ -97,15 +97,17 @@
               >{{ orderAllocationOverage(order) }}</span
             >
           </el-descriptions-item>
-          <el-descriptions-item label="实际最终产出">
-            <strong>{{
-              order.finalOutput.confirmedOutputCount
-                ? formatQuantity(order.finalOutput.availableQuantity, order.unit)
-                : '—'
-            }}</strong>
+          <el-descriptions-item label="已确认产出">
+            <strong>{{ formatQuantity(order.finalOutput.availableQuantity, order.unit) }}</strong>
           </el-descriptions-item>
-          <el-descriptions-item label="终检确认次数">
-            {{ order.finalOutput.confirmedOutputCount }} 次
+          <el-descriptions-item label="已确认盘数">
+            {{ order.finalOutput.confirmedOutputCount }} 盘
+          </el-descriptions-item>
+          <el-descriptions-item label="已入库">
+            {{ formatQuantity(order.finalOutput.inboundQuantity, order.unit) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="待入库">
+            {{ formatQuantity(order.finalOutput.pendingInboundQuantity, order.unit) }}
           </el-descriptions-item>
           <el-descriptions-item
             label="产出与计划比较"
@@ -117,21 +119,14 @@
           </el-descriptions-item>
         </el-descriptions>
         <InlineHint class="output-note">
-          累计已分配按未取消任务的计划量合计。实际最终产出按终检确认量合计。
+          累计已分配按未取消任务的计划量合计。产出按当前关联的任务汇总，只统计当前成品未撤销的产出。
         </InlineHint>
-        <div
-          v-if="outputFailed"
-          class="empty-hint"
-          role="status"
-        >
-          产出记录未加载，请刷新详情。
-        </div>
-        <div
-          v-else-if="outputTotal === 0"
-          class="empty-hint"
-        >
-          暂无终检确认记录
-        </div>
+        <ProductionOutputRecords
+          kind="workOrder"
+          :owner="order"
+          :scope="scope"
+          :visible="visible"
+        />
       </section>
 
       <section
@@ -296,7 +291,9 @@ import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
 import InlineHint from '../../../components/InlineHint.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import type { ProductionHistory } from '../history/use-production-history';
+import ProductionOutputRecords from '../output/ProductionOutputRecords.vue';
 import { taskStatusMeta } from '../tasks/task-presentation';
+import type { WorkOrderPageScope } from './work-order-requests';
 import {
   formatCloseType,
   formatOrderTime,
@@ -315,8 +312,7 @@ defineProps<{
   order?: WorkOrderDetailDto;
   history: ProductionHistory;
   detailFailed: boolean;
-  outputFailed: boolean;
-  outputTotal?: number;
+  scope: WorkOrderPageScope;
   canViewTask: boolean;
   canConfigureBom: boolean;
 }>();

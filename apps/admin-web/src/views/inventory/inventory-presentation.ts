@@ -22,6 +22,7 @@ export function inventoryOrderTypeLabel(
     purchase: '采购入库',
     production_issue: '生产领料',
     production_return: '生产退料',
+    production_output: '产出入库',
   } as const;
   return labels[sourceType];
 }

@@ -65,10 +65,8 @@
         :column="2"
         border
       >
-        <el-descriptions-item label="实际可用产出"
-          ><strong>{{
-            card.status === 'scrapped' ? '整盘报废' : '—'
-          }}</strong></el-descriptions-item
+        <el-descriptions-item label="已确认产出"
+          ><strong>{{ trackingOutputText(card) }}</strong></el-descriptions-item
         >
         <el-descriptions-item label="工单">{{ card.workOrderNo || '—' }}</el-descriptions-item>
         <el-descriptions-item label="建卡组长">{{
@@ -91,17 +89,15 @@
         >
       </el-descriptions>
       <el-space
-        v-if="
-          canManage || (canOperate && card.requiredStepsCompleted && card.status === 'in_progress')
-        "
+        v-if="canManage || canConfirmOutput"
         wrap
       >
         <el-button
-          v-if="canOperate && card.requiredStepsCompleted && card.status === 'in_progress'"
+          v-if="canConfirmOutput"
           type="primary"
-          disabled
-          title="本盘必做工序已全部报工，等待确认产出。"
-          >确认产出</el-button
+          :disabled="childOpen"
+          @click="outputOpen = true"
+          >登记产出</el-button
         >
         <el-button
           v-if="canManage"
@@ -161,6 +157,15 @@
       >
     </template>
   </RouteDialog>
+  <ProductionOutputDialog
+    v-if="outputOpen && card"
+    :task-id="card.taskId"
+    :initial-card-no="card.cardNo"
+    :scope="scope"
+    :visible="visible"
+    :route-name="routeName"
+    @close="outputOpen = false"
+  />
   <TrackingCardActionDialog
     v-if="action && card"
     :action="action"
@@ -196,11 +201,14 @@
 </template>
 
 <script setup lang="ts">
+import { productionOutputPermissions } from '@mes/contracts/production';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { getProductionTrackingCard } from '../../../api/generated/production-tracking';
 import InlineHint from '../../../components/InlineHint.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { useAuthStore } from '../../../stores/auth';
+import ProductionOutputDialog from '../output/ProductionOutputDialog.vue';
 import { lastTaskChange } from '../tasks/task-changes';
 import TrackingCardActionDialog from './TrackingCardActionDialog.vue';
 import TrackingCardRecords from './TrackingCardRecords.vue';
@@ -210,6 +218,7 @@ import {
   canCorrectTrackingScrap,
   canUseTrackingCard,
   trackingCardStatus,
+  trackingOutputText,
   trackingPersonnelLabel,
   trackingQuantity,
   trackingTime,
@@ -239,13 +248,17 @@ const props = defineProps<{
   initialAction?: TrackingCardAction;
 }>();
 const emit = defineEmits<{ close: []; settings: [] }>();
+const auth = useAuthStore();
 const card = shallowRef<TrackingCard>();
 const loading = ref(false);
 const error = ref('');
 const action = ref<TrackingCardAction>();
 const labelsOpen = ref(false);
+const outputOpen = ref(false);
 const scrapTarget = shallowRef<TrackingScrapTarget>();
-const childOpen = computed(() => Boolean(action.value || labelsOpen.value || scrapTarget.value));
+const childOpen = computed(() =>
+  Boolean(action.value || labelsOpen.value || scrapTarget.value || outputOpen.value),
+);
 const records = useTemplateRef<{ refresh: () => void }>('records');
 let needsRefresh = false;
 const reads = useLatestReadRequest(() => {
@@ -277,6 +290,14 @@ const ready = computed(() =>
     context.value?.task.status === 'doing' &&
     canUseTrackingCard(card.value),
   ),
+);
+const canConfirmOutput = computed(
+  () =>
+    auth.hasPermission(productionOutputPermissions.confirm) &&
+    context.value?.task.taskType === 'mass_production' &&
+    ready.value &&
+    card.value?.requiredStepsCompleted &&
+    card.value.status === 'in_progress',
 );
 const canVoid = computed(
   () => Boolean(props.canManage) && ready.value && card.value?.voidBlockedReason === null,

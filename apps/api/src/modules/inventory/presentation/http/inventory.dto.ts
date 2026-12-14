@@ -8,6 +8,7 @@ import {
   inventoryOrderStatuses,
   inventorySourceTypes,
   inventoryTargetModes,
+  outputInboundLimit,
   type InventorySourceType,
   type InventoryTargetMode,
 } from '@mes/contracts/inventory';
@@ -22,6 +23,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -311,6 +313,19 @@ export class InventoryVersionDto {
   @Min(1)
   @Max(4294967295)
   version!: number;
+}
+class OutputInboundLineDto extends InventoryVersionDto {
+  @ApiProperty(idField) @validId() outputId!: string;
+}
+export class ConfirmOutputInboundDto {
+  @ApiProperty({ type: [OutputInboundLineDto], minItems: 1, maxItems: outputInboundLimit })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(outputInboundLimit)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => OutputInboundLineDto)
+  outputs!: OutputInboundLineDto[];
 }
 export class CreateInventoryOrderDto extends IntersectionType(
   InventoryKindDto,

@@ -38,6 +38,11 @@ export const productionReturnPermissions = {
   cancel: 'warehouse:production-returns:cancel',
 } as const;
 
+export const outputInboundPermissions = {
+  view: 'warehouse:output-inbounds:view',
+  confirm: 'warehouse:output-inbounds:confirm',
+} as const;
+
 export const purchaseInboundPermissions = {
   view: 'warehouse:purchase-inbounds:view',
   create: 'warehouse:purchase-inbounds:create',
@@ -100,6 +105,7 @@ export const inventorySourceTypes = [
   'purchase',
   'production_issue',
   'production_return',
+  'production_output',
 ] as const;
 export type InventorySourceType = (typeof inventorySourceTypes)[number];
 
@@ -157,4 +163,5 @@ export type InventoryTransactionDetailType = (typeof inventoryTransactionDetailT
 export const inventoryBatchParameterLimit = 50;
 export const inventoryExpiryWarningDays = 30;
 export const inventoryMaxLines = 50;
+export const outputInboundLimit = inventoryMaxLines;
 export const inventoryMaxQuantity = 99_999_999;

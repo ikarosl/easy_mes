@@ -103,7 +103,9 @@ export async function prepareStockLines(
     targets.map(({ line, id }) => ({
       id,
       requireEnabled:
-        (line.targetMode === 'new' && sourceType === 'other') || sourceType === 'production_issue',
+        (line.targetMode === 'new' &&
+          (sourceType === 'other' || sourceType === 'production_output')) ||
+        sourceType === 'production_issue',
     })),
   );
   const previousById = new Map(

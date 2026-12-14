@@ -5,6 +5,7 @@ import {
   materialAllocationPermissions,
   otherInboundPermissions as inbound,
   otherOutboundPermissions as outbound,
+  outputInboundPermissions as outputInbound,
   productionIssuePermissions as issue,
   productionReturnPermissions as materialReturn,
   purchaseInboundPermissions as purchaseInbound,
@@ -49,6 +50,7 @@ import { IdentityService } from '../../../identity/public.js';
 import type { InventoryDirection } from '../../application/stock-queries.js';
 import {
   CancelInventoryOrderDto,
+  ConfirmOutputInboundDto,
   BatchSupplierUpdateDto,
   CorrectInventoryLineDto,
   BatchDetailsUpdateDto,
@@ -87,6 +89,7 @@ import {
   InventoryOrderDetailDto,
   InventoryOrderPageDto,
   InventoryTransactionPageDto,
+  OutputInboundCandidatePageDto,
   PurchaseInboundRecordPageDto,
   PurchaseInboundSourcePageDto,
 } from './inventory-result.dto.js';
@@ -108,6 +111,7 @@ type Action = keyof typeof inbound;
 const orderViewPermissions = [
   inbound.view,
   outbound.view,
+  outputInbound.view,
   purchaseInbound.view,
   issue.view,
   materialReturn.view,
@@ -119,6 +123,12 @@ function orderPermission(
   action: Action,
 ): string {
   if (sourceType === 'purchase') return purchaseInbound[action];
+  if (sourceType === 'production_output') {
+    if (direction !== 'inbound' || (action !== 'view' && action !== 'confirm')) {
+      throw new ForbiddenException('请在成品库存的入库单中办理产出入库');
+    }
+    return outputInbound[action];
+  }
   if (isProductionStockSource(sourceType)) {
     if (action === 'update') throw new ForbiddenException('请取消待确认单后重新制单');
     return (sourceType === 'production_issue' ? issue : materialReturn)[action];
@@ -133,7 +143,9 @@ function readableSources(
 ): InventorySourceType[] {
   const permissions = request.principal?.permissions ?? [];
   const sources = (sourceType === undefined ? inventorySourceTypes : [sourceType]).filter(
-    (source) => permissionMatches(permissions, orderPermission(direction, source, 'view')),
+    (source) =>
+      (source !== 'production_output' || direction === 'inbound') &&
+      permissionMatches(permissions, orderPermission(direction, source, 'view')),
   );
   if (!sources.length) throw new ForbiddenException();
   return sources;
@@ -316,6 +328,36 @@ export class InventoryController {
   ) {
     const context = commandContext(req, direction, sourceType, 'view');
     return this.inventory.correctLine(direction, id, lineId, body, context, sourceType);
+  }
+
+  @Get('output-inbounds/candidates')
+  @RequirePermission(outputInbound.view)
+  @ApiOperation({
+    operationId: 'listOutputInboundCandidates',
+    summary: '按任务、追踪卡或成品查询待入库产出',
+  })
+  @ApiOkResponse({ type: OutputInboundCandidatePageDto })
+  outputCandidates(@Query() query: InventorySourceSearchDto) {
+    return this.inventory.listOutputInboundCandidates(query);
+  }
+
+  @Post('output-inbounds/actions/confirm')
+  @RequirePermission(outputInbound.confirm)
+  @ApiOperation({
+    operationId: 'confirmOutputInbound',
+    summary: '将同一任务、同一成品的整盘产出合并入库',
+  })
+  @ApiHeader(idempotencyHeader)
+  @ApiOkResponse({ type: InventoryCommandResultDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  @ApiConflictResponse({ type: ApiErrorDto })
+  @ApiServiceUnavailableResponse({ type: ApiErrorDto })
+  @HttpCode(200)
+  confirmOutputInbound(@Body() body: ConfirmOutputInboundDto, @Req() req: ApiRequest) {
+    return this.inventory.confirmOutputInbound(
+      body,
+      commandContext(req, 'inbound', 'production_output', 'confirm'),
+    );
   }
 
   @Get('purchase-inbound-purchase-lines')

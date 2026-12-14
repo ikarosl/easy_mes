@@ -66,6 +66,13 @@ export function trackingQuantity(quantity: number | null, unit?: string | null):
   return quantity === null ? '—' : formatQuantity(quantity, unit ?? undefined);
 }
 
+export function trackingOutputText(
+  card: Pick<TrackingCardItem, 'status' | 'quantity' | 'unit'>,
+): string {
+  if (card.status === 'completed') return trackingQuantity(card.quantity, card.unit);
+  return card.status === 'scrapped' ? '整盘报废' : '—';
+}
+
 export function reportStepLabel(step: {
   stepOrder?: number | null;
   stepCode: string;

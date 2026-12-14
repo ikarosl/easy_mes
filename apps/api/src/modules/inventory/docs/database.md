@@ -23,7 +23,7 @@
 
 | 主单共用字段 | 含义 |
 | --- | --- |
-| `item_kind VARCHAR(24)`、`source_type VARCHAR(30)` | 对象为 `material` 或 `finished_product`。其他出入库用 `other`，物料采购入库用 `purchase`，生产领料与退料分别用 `production_issue`、`production_return`。 |
+| `item_kind VARCHAR(24)`、`source_type VARCHAR(30)` | 对象为 `material` 或 `finished_product`。其他出入库用 `other`，物料采购入库用 `purchase`，生产领料与退料分别用 `production_issue`、`production_return`，成品产出入库用 `production_output`。 |
 | `status VARCHAR(24)`、`version INT UNSIGNED` | 新单状态为入库待确认 `pending` 或出库待确认 `pending_picking`，可转为 `completed` 或 `cancelled`。版本默认 1，每次保存、确认、取消或更正加一。 |
 | `reason TEXT`、`remark TEXT`（均可空） | 其他出入库须填办理原因。采购入库和生产领退原因可空。其他入库不使用单据备注，留空即可。明细行备注仍可选填。 |
 | `created_by`、`created_at`、`confirmed_by`、`confirmed_at`、`cancelled_by`、`cancelled_at`、`cancel_reason TEXT` | 制单时记录人和时间。确认和取消的字段分别在对应操作时填写，此前可空。 |
@@ -88,6 +88,14 @@
 | `corrected_by`、`corrected_at` | 办理人 ID 和办理时间 |
 
 按 `(original_detail_type, original_detail_id, id)` 查询同一行的更正次序。原单和原流水通过原明细查回。每次更正更新该行有效数量，入库行的差额流水为新数量减原有效数量，出库行反向计算。原流水与差额流水都留在同一批次。比如采购实收 60 支、首次确认 65 支，更正后的原行仍显示首次确认量 65 支，有效量为 60 支，批次流水显示 +65 和 −5。
+
+## 怎样从成品批次查到产出和追踪卡？
+
+用 `item_batch.id` 查 `inbound_detail.batch_id`，再按 `inbound_id` 查入库单。[产出入库](../README.md#整盘成品怎样入库)在同一事务中生成单据、批次和库存流水。对外只保留已确认单据。同一单的明细共用一个 `new_batch_key` 和批次 ID，每盘各占一行。按明细 ID 查 `inventory_transaction` 中对应的入库流水。
+
+[入库明细新增的字段](../../../../../../packages/database/migrations/0041_output_inbound.up.sql) `production_output_id BIGINT UNSIGNED` 可空，默认 NULL。仅产出入库填写，指向[生产产出](../../production/docs/database.md#一盘成品登记了几次哪次已入库)的主键。唯一索引 `uk_inbound_detail_production_output` 保证一笔产出最多对应一行入库明细。生产模块的[产出汇总](../../production/output/infrastructure/queries/mysql-output-read.repository.ts)只读此字段判断是否入库。
+
+[待入库查询和入库单详情](../output-inbound/infrastructure/queries/output-candidates.ts)按生产模块登记的[字段范围](../../production/docs/database.md#一盘成品登记了几次哪次已入库)读取任务号和产出资料。确认入库时通过生产模块的[公开接口](../../production/public.ts)锁定产出，再核对版本和已有入库明细。
 
 ## 哪条需求占用了哪批料？
 

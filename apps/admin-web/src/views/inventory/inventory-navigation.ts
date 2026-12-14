@@ -3,6 +3,7 @@ import {
   materialAllocationPermissions,
   otherInboundPermissions,
   otherOutboundPermissions,
+  outputInboundPermissions,
   productionIssuePermissions,
   productionReturnPermissions,
   purchaseInboundPermissions,
@@ -17,14 +18,19 @@ export const inventoryRouteNames = {
   finished_product: 'inventory-finished-products',
 } as const;
 
-export const inventoryPagePermissions = [
+const sharedInventoryPagePermissions = [
   inventoryPermissions.view,
   otherInboundPermissions.view,
   otherOutboundPermissions.view,
 ] as const;
 
+export const inventoryPagePermissions = [
+  ...sharedInventoryPagePermissions,
+  outputInboundPermissions.view,
+] as const;
+
 export const materialInventoryPagePermissions = [
-  ...inventoryPagePermissions,
+  ...sharedInventoryPagePermissions,
   purchaseInboundPermissions.view,
   purchaseInboundPermissions.create,
   materialAllocationPermissions.view,
@@ -41,10 +47,10 @@ export const orderPermissions = {
 
 interface InventoryOrderPermissions {
   view: string;
-  create: string;
+  create?: string;
   update?: string;
   confirm: string;
-  cancel: string;
+  cancel?: string;
 }
 
 export function inventoryOrderPermissions(
@@ -52,6 +58,7 @@ export function inventoryOrderPermissions(
   sourceType?: string,
 ): InventoryOrderPermissions {
   if (sourceType === 'purchase') return purchaseInboundPermissions;
+  if (sourceType === 'production_output') return outputInboundPermissions;
   if (sourceType === 'production_issue') return productionIssuePermissions;
   if (sourceType === 'production_return') return productionReturnPermissions;
   return orderPermissions[direction];
@@ -61,7 +68,9 @@ export function inventoryOrderSources(
   kind: InventoryItemKind,
   direction: InventoryDirection,
 ): InventorySourceType[] {
-  if (kind === 'finished_product') return ['other'];
+  if (kind === 'finished_product') {
+    return direction === 'inbound' ? ['other', 'production_output'] : ['other'];
+  }
   return direction === 'inbound'
     ? ['other', 'purchase', 'production_return']
     : ['other', 'production_issue'];
@@ -73,7 +82,9 @@ export function canCorrectInventoryMovement(
   hasPermission: (permission: string) => boolean,
 ): boolean {
   const permissions = inventoryOrderPermissions(direction, sourceType);
-  return hasPermission(permissions.create) && hasPermission(permissions.confirm);
+  return (
+    !!permissions.create && hasPermission(permissions.create) && hasPermission(permissions.confirm)
+  );
 }
 
 export const inventoryTabLabels = {

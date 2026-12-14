@@ -111,6 +111,12 @@
     </template>
     <template #actions>
       <el-button
+        v-if="canViewOutput"
+        type="primary"
+        @click="showOutputs = true"
+        >产出入库</el-button
+      >
+      <el-button
         v-if="canCreatePurchase"
         type="primary"
         :icon="Plus"
@@ -126,7 +132,7 @@
       >
       <el-button
         v-if="canCreate"
-        :type="canCreatePurchase || canCreateProduction ? undefined : 'primary'"
+        :type="canViewOutput || canCreatePurchase || canCreateProduction ? undefined : 'primary'"
         :icon="Plus"
         @click="localIntent = { mode: 'create' }"
         >新建其他{{ directionLabel }}单</el-button
@@ -178,7 +184,7 @@
           </template>
         </el-table-column>
         <el-table-column
-          v-if="kind === 'material'"
+          v-if="kind === 'material' || canViewOutput"
           label="业务类型"
           width="112"
         >
@@ -270,6 +276,13 @@
       </el-table>
     </TableStickyScrollbar>
   </InventoryListPanel>
+  <OutputInboundDialog
+    v-if="showOutputs && canViewOutput"
+    ref="outputDialog"
+    :active="active && !intent"
+    @close="showOutputs = false"
+    @confirmed="completeOutputInbound"
+  />
   <InventoryOrderDialog
     ref="dialog"
     :kind="kind"
@@ -316,6 +329,7 @@ import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
 import InventoryListPanel from './InventoryListPanel.vue';
 import InventoryOrderDialog from './InventoryOrderDialog.vue';
+import OutputInboundDialog from './OutputInboundDialog.vue';
 import {
   inventoryRouteNames,
   inventoryOrderPermissions,
@@ -370,17 +384,18 @@ const viewableSources = computed(() =>
   ),
 );
 const canView = computed(() => viewableSources.value.length > 0);
+const canViewOutput = computed(() => viewableSources.value.includes('production_output'));
+const showOutputs = ref(false);
 const canCreate = computed(
   () => canViewOther.value && auth.hasPermission(orderPermissions[direction].create),
 );
 const canCreatePurchase = computed(
   () => isMaterialInbound && auth.hasPermission(purchaseInboundPermissions.create),
 );
-const canCreateProduction = computed(
-  () =>
-    props.kind === 'material' &&
-    auth.hasPermission(inventoryOrderPermissions(direction, productionSource).create),
-);
+const canCreateProduction = computed(() => {
+  const permission = inventoryOrderPermissions(direction, productionSource).create;
+  return props.kind === 'material' && !!permission && auth.hasPermission(permission);
+});
 const active = ref(true);
 const localIntent = shallowRef<InventoryOrderIntent & { correctionId?: string }>();
 const ordersTable = useTemplateRef<TableInstance>('ordersTable');
@@ -395,7 +410,12 @@ const intent = computed((): InventoryOrderIntent | undefined => {
   }
 });
 const dialog = useTemplateRef('dialog');
-const closeStatus = computed(() => dialog.value?.closeStatus ?? 'clean');
+const outputDialog = useTemplateRef('outputDialog');
+const closeStatus = computed(() => {
+  const dialogs = [outputDialog.value?.closeStatus, dialog.value?.closeStatus];
+  if (dialogs.includes('saving')) return 'saving';
+  return dialogs.includes('dirty') ? 'dirty' : 'clean';
+});
 const unregisterCloseGuard = useTabsStore().registerCloseGuard(
   inventoryRouteNames[props.kind],
   () => closeStatus.value,
@@ -608,6 +628,13 @@ function completeAction({ mode, id, sourceType }: OrderCompletion): void {
   ) {
     emit('open-order', direction, { id, sourceType });
   }
+}
+
+function completeOutputInbound(id: string): void {
+  showOutputs.value = false;
+  revision.value += 1;
+  emit('changed-balance');
+  if (active.value) emit('open-order', 'inbound', { id, sourceType: 'production_output' });
 }
 
 function completeLineCorrection(): void {

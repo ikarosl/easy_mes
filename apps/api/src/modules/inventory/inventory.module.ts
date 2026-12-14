@@ -28,10 +28,14 @@ import {
   updateStockDraft,
 } from './infrastructure/stock-write.js';
 import { InventoryController } from './presentation/http/inventory.controller.js';
+import { confirmOutputInbound } from './output-inbound/infrastructure/confirm-output-inbound.js';
+import { listOutputInboundCandidates } from './output-inbound/infrastructure/queries/output-candidates.js';
 import { ProductionStockModule } from './production-stock/production-stock.module.js';
 import { InventoryMaterialAllocationModule } from './allocation/inventory-material-allocation.module.js';
 
 const inventoryRepository = {
+  listOutputInboundCandidates,
+  confirmOutputInbound,
   updateBatchSupplier,
   updateBatchDetails,
   listPurchaseDraftSources,

@@ -82,6 +82,11 @@ export const taskPermissions = {
   transition: 'production:tasks:transition',
 } as const;
 
+export const productionOutputPermissions = {
+  confirm: 'production:outputs:confirm',
+  revoke: 'production:outputs:revoke',
+} as const;
+
 export const workOrderQuantityMax = 99_999_999;
 export const workOrderMaxLength = {
   productName: 200,

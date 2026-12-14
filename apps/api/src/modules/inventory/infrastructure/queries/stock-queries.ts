@@ -30,37 +30,8 @@ import type {
 import { readPurchaseInboundSources } from './purchase-inbound-sources.js';
 import { readPostedBatchPurchases } from './posted-batch-purchases.js';
 import { readReturnSources } from '../../production-stock/infrastructure/queries/production-stock-queries.js';
-
-function like(value: string) {
-  return '%' + value.replace(/[!%_]/g, '!$&') + '%';
-}
-
-function searchText(columns: string[], term: string | undefined, values: (string | number)[]) {
-  if (!term) return '';
-  values.push(...columns.map(() => like(term)));
-  return ' AND (' + columns.map((column) => column + " LIKE ? ESCAPE '!'").join(' OR ') + ')';
-}
-
-async function pageOf<T>(
-  db: PoolConnection,
-  sql: string,
-  values: (string | number)[],
-  order: string,
-  query: StockSearch,
-): Promise<InventoryPage<T>> {
-  const { page = 1, pageSize = 10 } = query;
-  const [[count]] = await db.query<RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM (${sql}) matching_rows`,
-    values,
-  );
-  const total = Number(count.total);
-  if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
-  const [items] = await db.query<(RowDataPacket & T)[]>(
-    `${sql} ORDER BY ${order} LIMIT ? OFFSET ?`,
-    [...values, pageSize, (page - 1) * pageSize],
-  );
-  return { items, page, pageSize, total };
-}
+import { readOutputSources } from '../../output-inbound/infrastructure/queries/output-candidates.js';
+import { like, pageOf, searchText } from './stock-page.js';
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
 
@@ -370,7 +341,8 @@ export function readOrder(
       throw new BusinessRuleError('not-found', 'INVENTORY_ORDER_NOT_FOUND', '出入库单不存在');
     const inbound = direction === 'inbound';
     const [lines] = await db.query<
-      (RowDataPacket & Omit<InventoryLine, 'source' | 'purchaseSource' | 'productionSource'>)[]
+      (RowDataPacket &
+        Omit<InventoryLine, 'source' | 'purchaseSource' | 'productionSource' | 'outputSource'>)[]
     >(
       `SELECT CAST(d.id AS CHAR) AS id, d.line_no AS lineNo, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
        CAST(d.product_id AS CHAR) AS productId, d.item_code_snapshot AS code, d.item_name_snapshot AS name, d.unit_snapshot AS unit,
@@ -400,6 +372,8 @@ export function readOrder(
     const productionSources = isProductionStockSource(header.sourceType)
       ? await readProductionSources(db, direction, id, header.sourceType)
       : new Map<string, ProductionStockLineSource>();
+    const outputSources =
+      header.sourceType === 'production_output' ? await readOutputSources(db, id) : undefined;
     const purchases = await readPurchaseSourceLines(
       lines.flatMap((line) => (line.purchaseOrderLineId ? [line.purchaseOrderLineId] : [])),
     );
@@ -419,6 +393,7 @@ export function readOrder(
         source: sources.get(line.procurementReceiptLineId ?? '') ?? null,
         purchaseSource: purchases.get(line.purchaseOrderLineId ?? '') ?? null,
         productionSource: productionSources.get(line.id) ?? null,
+        outputSource: outputSources?.get(line.id) ?? null,
       })),
     };
   });
