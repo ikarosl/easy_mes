@@ -1,3 +1,4 @@
+import { productionOutputNo } from '@mes/contracts/production';
 import { getPool, withActiveConnection } from '@mes/database';
 import type { RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
@@ -6,8 +7,8 @@ export interface ProductionOutputForStock {
   id: string;
   taskId: string;
   taskNo: string;
-  cardId: string;
-  cardNo: string;
+  cardId: string | null;
+  cardNo: string | null;
   productId: string;
   productCode: string;
   productName: string;
@@ -43,8 +44,8 @@ export async function lockProductionOutputsForStock(
         'conflict',
         'PRODUCTION_OUTPUT_NOT_AVAILABLE',
         revoked
-          ? `追踪卡 ${revoked.cardNo} 的这笔产出已撤销。本次所选的盘均未入库，请刷新后重新选盘。`
-          : '找不到所选的产出记录。本次所选的盘均未入库，请刷新后重新选盘。',
+          ? `产出 ${productionOutputNo(revoked.id)} 已撤销。本次均未入库，请刷新后重新勾选。`
+          : '找不到所选的产出记录。本次均未入库，请刷新后重新勾选。',
       );
     return rows;
   });

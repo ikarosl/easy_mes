@@ -35,8 +35,8 @@ export const listProductionOutputCandidates = (
   );
 };
 /**
- * 任一盘不符合条件时全部不登记。登记后由仓库另行确认成品入库。
- * @summary 确认所选追踪卡整盘合格并登记产出
+ * 一次按卡登记多盘或手动登记一笔，仓库另行确认入库。按卡登记时任一盘不符合条件则全部不登记。
+ * @summary 按追踪卡或手动登记产出
  */
 export const confirmProductionOutputs = (
   id: string,
@@ -54,7 +54,7 @@ export const confirmProductionOutputs = (
   );
 };
 /**
- * @summary 撤销尚未入库的一盘产出
+ * @summary 撤销尚未入库的一笔产出
  */
 export const revokeProductionOutput = (
   outputId: string,

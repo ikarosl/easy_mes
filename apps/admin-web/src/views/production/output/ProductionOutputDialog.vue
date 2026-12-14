@@ -2,9 +2,9 @@
   <RouteDialog
     :model-value="visible"
     title="登记产出"
-    width="min(860px, calc(100% - 32px))"
+    :width="task ? 'min(1180px, calc(100% - 32px))' : 'min(860px, calc(100% - 32px))'"
     :before-close="requestClose"
-    @opened="focusScan"
+    @opened="picker?.focusScan()"
   >
     <div class="output-registration">
       <div
@@ -14,158 +14,149 @@
         <strong>{{ result.taskNo }}</strong>
         <span>{{ result.productCode }} / {{ result.productName }}</span>
         <span>计划 {{ formatQuantity(result.plannedQuantity, result.unit) }}</span>
-      </div>
-      <InlineHint>
-        只列出工序齐全、待产出的追踪卡。按每盘当前剩余数量登记，仓管员另行办理入库。入库后不能撤销产出。
-      </InlineHint>
-      <div class="scan-row">
-        <span>扫码选盘</span>
-        <el-input
-          ref="scanInput"
-          v-model="scanText"
-          aria-label="追踪卡号或烤盘号"
-          placeholder="扫追踪卡号或已绑定的烤盘号，也可输入后按回车"
-          :maxlength="150"
-          clearable
-          :disabled="!result || locked || loading"
-          :readonly="scanning"
-          @keydown.enter.prevent.stop="scan(scanText)"
-        />
-        <el-button
-          type="primary"
-          plain
-          :loading="scanning"
-          :disabled="!scanText.trim() || busy || locked"
-          @click="scan(scanText)"
-          >加入所选</el-button
-        >
-        <el-button
-          :loading="loading"
-          :disabled="scanning || submitting || unconfirmed"
-          @click="reload"
-        >
-          刷新待产出卡
-        </el-button>
-      </div>
-      <el-alert
-        v-if="error"
-        :title="error"
-        type="warning"
-        show-icon
-        :closable="false"
-      />
-      <div>
-        <el-table
-          v-loading="loading"
-          :data="rows"
-          row-key="cardId"
-          border
-          max-height="290"
-          :empty-text="
-            result
-              ? '暂无可登记的追踪卡，请核对必做工序是否已全部报工。'
-              : loading
-                ? '正在加载'
-                : '待产出卡未加载'
-          "
-        >
-          <el-table-column
-            width="48"
-            align="center"
+        <template v-if="summary">
+          <span
+            >已确认产出
+            <strong>{{ formatQuantity(summary.availableQuantity, result.unit) }}</strong></span
           >
-            <template #header>
-              <el-checkbox
-                aria-label="全选本页追踪卡"
-                :model-value="!!rows.length && pageSelected === rows.length"
-                :indeterminate="pageSelected > 0 && pageSelected < rows.length"
-                :disabled="!rows.length || busy || locked"
-                @change="select(rows, !!$event)"
-              />
-            </template>
-            <template #default="{ row }">
-              <el-checkbox
-                :aria-label="'选择 ' + row.cardNo"
-                :model-value="selected.has(row.cardId)"
-                :disabled="busy || locked"
-                @change="select([row], !!$event)"
-              />
-            </template>
-          </el-table-column>
-          <el-table-column
-            prop="cardNo"
-            label="追踪卡号"
-            min-width="165"
-          />
-          <el-table-column
-            label="烤盘号"
-            min-width="110"
-          >
-            <template #default="{ row }">{{ row.trayNo || '未绑定' }}</template>
-          </el-table-column>
-          <el-table-column
-            label="本盘产出量"
-            align="right"
-            min-width="120"
-          >
-            <template #default="{ row }">{{ formatQuantity(row.quantity, result?.unit) }}</template>
-          </el-table-column>
-        </el-table>
-        <PaginationFooter
-          v-if="result"
-          compact
-          total-suffix="盘"
-          :total="result.total"
-          :current-page="page"
-          :page-size="pageSize"
-          :disabled="busy || locked"
-          @update:page-size="load(1, undefined, $event)"
-          @page-change="load($event)"
-        />
+          <span>已入库 {{ formatQuantity(summary.inboundQuantity, result.unit) }}</span>
+          <span>待入库 {{ formatQuantity(summary.pendingInboundQuantity, result.unit) }}</span>
+        </template>
       </div>
+
       <div
-        v-if="chosen.length"
-        class="chosen-cards"
+        class="registration-body"
+        :class="{ 'with-history': task }"
       >
-        <el-tag
-          v-for="card in chosen"
-          :key="card.cardId"
-          :closable="!busy && !locked"
-          @close="select([card], false)"
-        >
-          {{ card.cardNo }}{{ card.trayNo ? ' / ' + card.trayNo : '' }} ·
-          {{ formatQuantity(card.quantity, result?.unit) }}
-        </el-tag>
+        <section class="registration-input">
+          <el-radio-group
+            v-if="task"
+            :model-value="mode"
+            aria-label="登记方式"
+            :disabled="locked || busy || !result"
+            @update:model-value="switchMode"
+          >
+            <el-radio-button value="tracking">按追踪卡登记</el-radio-button>
+            <el-radio-button value="manual">手动登记</el-radio-button>
+          </el-radio-group>
+          <template v-if="manual">
+            <el-alert
+              v-if="candidates.error.value"
+              :title="candidates.error.value"
+              :closable="false"
+              type="warning"
+            >
+              <el-button
+                link
+                type="primary"
+                :loading="busy"
+                @click="refresh()"
+                >刷新任务</el-button
+              >
+            </el-alert>
+            <InlineHint>
+              只填本次交付的合格品数量。请核对已有记录，按卡登记过的实物不要再填。分次交货请分笔登记，仓库按整笔入库。
+            </InlineHint>
+            <el-form
+              label-position="top"
+              :disabled="locked || busy"
+              @submit.prevent
+            >
+              <el-form-item
+                label="本次产出量"
+                required
+                :error="
+                  quantityText && manualQuantity === null ? invalidProductionQuantityMessage : ''
+                "
+              >
+                <ProductionQuantityInput
+                  v-model="quantityText"
+                  aria-label="本次产出量"
+                />
+                <span class="unit">{{ result?.unit }}</span>
+              </el-form-item>
+              <el-form-item label="备注">
+                <el-input
+                  v-model="remark"
+                  type="textarea"
+                  :rows="2"
+                  placeholder="选填，例如交接单号或包装标记，方便仓库核对"
+                  :maxlength="productionOutputRemarkLimit"
+                  show-word-limit
+                />
+              </el-form-item>
+            </el-form>
+          </template>
+          <OutputCardPicker
+            v-else
+            ref="picker"
+            :candidates="candidates"
+            :visible="visible"
+            :task-id="taskId"
+            :scope="scope"
+            :locked="locked"
+            :submitting="submitting"
+            :unconfirmed="unconfirmed"
+            @reload="reload"
+          />
+          <div
+            class="confirmation"
+            aria-live="polite"
+          >
+            <strong>
+              <template v-if="!manual">已选 {{ chosen.length }} 盘，</template>
+              本次 {{ formatQuantity(amount, result?.unit) }}
+            </strong>
+            <span v-if="projected !== undefined">
+              登记后累计 {{ formatQuantity(projected, result?.unit) }}
+            </span>
+          </div>
+          <InlineHint
+            v-if="excess > 0"
+            tone="warning"
+          >
+            登记后将超出计划
+            {{ formatQuantity(excess, result?.unit) }}。请核对是否重复登记，数量无误可继续。
+          </InlineHint>
+          <el-checkbox
+            v-model="verified"
+            :disabled="!amount || busy || locked || !ready"
+          >
+            {{
+              manual
+                ? '已核对实物和已有产出记录，确认本次没有重复登记'
+                : '已核对卡号和数量，所选各盘整盘合格'
+            }}
+          </el-checkbox>
+          <SubmissionNotice
+            :message="failure"
+            :unconfirmed="unconfirmed"
+            :retryable="retryable"
+            :busy="submitting"
+            :conflict="changed"
+            allow-discard
+            can-refresh
+            @retry="retryOriginal"
+            @discard="requestClose"
+            @refresh="reload"
+          />
+        </section>
+        <ProductionOutputRecords
+          v-if="task"
+          ref="history"
+          kind="task"
+          compact
+          :owner="task"
+          :scope="scope"
+          :visible="visible"
+        />
       </div>
-      <div class="confirmation">
-        <strong aria-live="polite"
-          >已选 {{ chosen.length }} 盘，合计
-          {{ formatQuantity(totalQuantity, result?.unit) }}</strong
-        >
-        <el-checkbox
-          v-model="verified"
-          :disabled="!chosen.length || busy || locked"
-        >
-          已核对卡号和数量，所选各盘整盘合格
-        </el-checkbox>
-      </div>
-      <SubmissionNotice
-        :message="failure"
-        :unconfirmed="unconfirmed"
-        :retryable="retryable"
-        :busy="submitting"
-        :conflict="changed"
-        allow-discard
-        can-refresh
-        @retry="retryOriginal"
-        @discard="requestClose"
-        @refresh="reload"
-      />
     </div>
     <template #footer>
       <el-button
         :disabled="submitting"
         @click="requestClose"
-        >取消</el-button
+        >关闭</el-button
       >
       <el-button
         type="primary"
@@ -180,24 +171,33 @@
 </template>
 
 <script setup lang="ts">
-import { productionOutputPermissions } from '@mes/contracts/production';
-import { ElMessage, type InputInstance } from 'element-plus';
+import {
+  productionOutputNo,
+  productionOutputPermissions,
+  productionOutputRemarkLimit,
+} from '@mes/contracts/production';
+import { ElMessage } from 'element-plus';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import type { ProductionTaskItemDto } from '../../../api/generated/api.schemas';
 import { confirmProductionOutputs } from '../../../api/generated/production-output';
 import InlineHint from '../../../components/InlineHint.vue';
-import PaginationFooter from '../../../components/PaginationFooter.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import SubmissionNotice from '../../../components/requests/SubmissionNotice.vue';
-import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
 import { useAuthStore } from '../../../stores/auth';
+import { RouteMessageBox } from '../../../utils/route-message-box';
+import ProductionQuantityInput from '../ProductionQuantityInput.vue';
+import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
 import { useTrackingCloseGuard } from '../tracking/tracking-requests';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
+import OutputCardPicker from './OutputCardPicker.vue';
+import ProductionOutputRecords from './ProductionOutputRecords.vue';
 import { useOutputCandidates } from './use-output-candidates';
 import { refreshOutputAndTracking, useOutputSubmission } from './use-output-submission';
 
 const props = defineProps<{
   taskId: string;
+  task?: ProductionTaskItemDto;
   visible: boolean;
   scope: WorkOrderPageScope;
   routeName: 'production-tasks' | 'production-tracking' | 'production-workbench';
@@ -205,28 +205,29 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 const auth = useAuthStore();
-const scanInput = useTemplateRef<InputInstance>('scanInput');
+const picker = useTemplateRef<InstanceType<typeof OutputCardPicker>>('picker');
+const history = useTemplateRef<InstanceType<typeof ProductionOutputRecords>>('history');
+const candidates = useOutputCandidates(props);
+const { result, selected, chosen, totalQuantity, scanText, busy, stale, select, refresh } =
+  candidates;
+const mode = ref<'tracking' | 'manual'>('tracking');
+const manual = computed(() => mode.value === 'manual');
+const quantityText = ref('');
+const remark = ref('');
 const verified = ref(false);
-const {
-  result,
-  selected,
-  chosen,
-  totalQuantity,
-  page,
-  pageSize,
-  scanText,
-  loading,
-  scanning,
-  busy,
-  error,
-  stale,
-  select,
-  load,
-  refresh,
-} = useOutputCandidates(props);
-const rows = computed(() => result.value?.items ?? []);
-const pageSelected = computed(
-  () => rows.value.filter((card) => selected.value.has(card.cardId)).length,
+const manualQuantity = computed(() => parseProductionQuantity(quantityText.value));
+const amount = computed(() => (manual.value ? (manualQuantity.value ?? 0) : totalQuantity.value));
+const summary = computed(() => history.value?.summary);
+const projected = computed(() =>
+  summary.value ? summary.value.availableQuantity + amount.value : undefined,
+);
+const excess = computed(() =>
+  amount.value && projected.value !== undefined && result.value
+    ? projected.value - result.value.plannedQuantity
+    : 0,
+);
+const ready = computed(
+  () => !!result.value && (!manual.value || (!!summary.value && !history.value?.loading)),
 );
 const {
   submitting,
@@ -240,129 +241,167 @@ const {
   confirmDiscard,
 } = useOutputSubmission<{ ids: string[] }>(
   props.scope,
-  (data) => Array.isArray(data.ids) && data.ids.length === chosen.value.length,
+  (data) => Array.isArray(data.ids) && data.ids.length === (manual.value ? 1 : chosen.value.length),
 );
 const locked = computed(
   () => submitting.value || unconfirmed.value || changed.value || stale.value,
 );
-const dirty = computed(() => !!chosen.value.length || !!scanText.value.trim());
+const dirty = computed(
+  () =>
+    !!(chosen.value.length || scanText.value.trim() || quantityText.value || remark.value.trim()),
+);
 const canSubmit = computed(
   () =>
     props.visible &&
     auth.hasPermission(productionOutputPermissions.confirm) &&
     verified.value &&
-    totalQuantity.value > 0 &&
+    ready.value &&
+    amount.value > 0 &&
     !scanText.value.trim() &&
     !busy.value &&
     !locked.value,
 );
-
 useTrackingCloseGuard(props.routeName, () =>
   submitting.value ? 'saving' : dirty.value || unconfirmed.value ? 'dirty' : 'clean',
 );
-watch(selected, () => {
+watch([selected, quantityText, remark], () => {
   verified.value = false;
   reset();
 });
-watch(result, () => {
-  if (page.value === 1) void nextTick(focusScan);
-});
-
-function focusScan(): void {
-  if (props.visible) scanInput.value?.focus();
-}
-
-async function scan(code: string): Promise<void> {
-  if (!code.trim() || locked.value || busy.value || !result.value) return;
-  scanText.value = '';
-  await load(1, code.trim());
-  await nextTick();
-  focusScan();
-}
-
-useActivePageSerialScan(
-  () => props.visible && props.scope.isCurrent() && !locked.value && !busy.value && !scanText.value,
-  [() => props.taskId],
-  scan,
-  () => document.activeElement === scanInput.value?.input,
+watch(
+  () => summary.value?.availableQuantity,
+  () => {
+    verified.value = false;
+  },
 );
+
+async function switchMode(next: unknown): Promise<void> {
+  if (
+    (next !== 'tracking' && next !== 'manual') ||
+    next === mode.value ||
+    busy.value ||
+    locked.value
+  )
+    return;
+  if (dirty.value) {
+    const discard = await RouteMessageBox.confirm(
+      manual.value ? '切换会清空本次填写的产出量和备注。' : '切换会清空已选追踪卡和扫码输入。',
+      '切换登记方式',
+      { type: 'warning', confirmButtonText: '清空并切换', cancelButtonText: '保留' },
+    ).then(
+      () => true,
+      () => false,
+    );
+    if (!discard || !props.visible || !props.scope.isCurrent()) return;
+  }
+  select(chosen.value, false);
+  scanText.value = '';
+  quantityText.value = '';
+  remark.value = '';
+  mode.value = next;
+  await nextTick();
+  picker.value?.focusScan();
+}
 
 async function requestClose(): Promise<void> {
   if (!(await confirmDiscard(dirty.value))) return;
-  if (changed.value || unconfirmed.value || stale.value) {
-    refreshOutputAndTracking(props.taskId);
-  }
+  if (changed.value || unconfirmed.value || stale.value) refreshOutputAndTracking(props.taskId);
   emit('close');
 }
 async function reload(): Promise<void> {
   if (unconfirmed.value || !(await confirmDiscard(dirty.value))) return;
   reset();
-  await refresh();
+  quantityText.value = '';
+  remark.value = '';
+  mode.value = 'tracking';
+  await Promise.all([refresh(), history.value?.refresh()]);
 }
 
-function saved(result?: { ids: string[] }): void {
-  if (!result) return;
-  if (props.visible) ElMessage.success('已登记 ' + result.ids.length + ' 盘产出，等待仓管员入库。');
+async function saved(data?: { ids: string[] }): Promise<void> {
+  if (!data) return;
+  if (props.visible) {
+    const label =
+      data.ids.length === 1 ? productionOutputNo(data.ids[0]) : data.ids.length + ' 笔产出';
+    ElMessage.success('已登记 ' + label + '，等待仓管员入库。');
+  }
+  quantityText.value = '';
+  remark.value = '';
+  verified.value = false;
   refreshOutputAndTracking(props.taskId);
-  emit('close');
+  await refresh();
 }
 async function confirm(): Promise<void> {
   if (!canSubmit.value || !result.value) return;
-  const payload = {
-    version: result.value.version,
-    cards: chosen.value.map(({ cardId, version, quantity, trayNo }) => ({
-      cardId,
-      version,
-      quantity,
-      trayNo,
-    })),
-  };
-  saved(await submit((options) => confirmProductionOutputs(props.taskId, payload, options)));
+  const version = result.value.version;
+  const payload = manual.value
+    ? { version, quantity: amount.value, remark: remark.value.trim() || undefined }
+    : {
+        version,
+        cards: chosen.value.map(({ cardId, version, quantity, trayNo }) => ({
+          cardId,
+          version,
+          quantity,
+          trayNo,
+        })),
+      };
+  await saved(await submit((options) => confirmProductionOutputs(props.taskId, payload, options)));
 }
 async function retryOriginal(): Promise<void> {
-  saved(await retry());
+  await saved(await retry());
 }
 </script>
 
 <style scoped>
 .output-registration {
+  container-type: inline-size;
+}
+.task-identity,
+.confirmation {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
+.task-identity {
+  padding: 0 0 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--el-border-color-light);
+}
+.task-identity strong,
+.confirmation strong {
+  font-size: 16px;
+  color: var(--el-text-color-primary);
+}
+.registration-body,
+.registration-input {
   display: grid;
+  align-content: start;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
-.task-identity,
-.scan-row,
-.chosen-cards,
-.confirmation {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+.registration-input {
+  min-width: 0;
 }
-.task-identity,
-.confirmation strong {
-  color: var(--el-text-color-primary);
-  font-size: 16px;
-  overflow-wrap: anywhere;
+.registration-input :deep(.el-form-item:last-child) {
+  margin-bottom: 0;
 }
-.scan-row .el-input {
-  flex: 1 1 320px;
-}
-.scan-row .el-button {
-  margin: 0;
-}
-.chosen-cards {
-  max-height: 100px;
-  overflow-y: auto;
-}
-.chosen-cards .el-tag {
+.registration-input :deep(.el-checkbox) {
   height: auto;
-  min-height: 24px;
-  max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
 }
-.confirmation {
-  justify-content: space-between;
+.unit {
+  margin-left: 8px;
+}
+@container (min-width: 1000px) {
+  .with-history {
+    grid-template-columns: minmax(0, 1fr) minmax(462px, 42%);
+    gap: 20px;
+  }
+  .with-history .output-section {
+    border-left: 1px solid var(--el-border-color-light);
+    padding-left: 16px;
+  }
 }
 </style>

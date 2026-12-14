@@ -503,11 +503,14 @@ export class ProductionOutputRecordDto implements ProductionOutputRecord {
   @ApiProperty({ type: String })
   taskNo!: string;
 
-  @ApiProperty(databaseId)
-  cardId!: string;
+  @ApiProperty(nullableId)
+  cardId!: string | null;
 
-  @ApiProperty({ type: String })
-  cardNo!: string;
+  @ApiProperty(nullableString)
+  cardNo!: string | null;
+
+  @ApiProperty(nullableString)
+  remark!: string | null;
 
   @ApiProperty(databaseId)
   productId!: string;

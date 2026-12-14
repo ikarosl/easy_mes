@@ -1710,8 +1710,12 @@ export interface OutputInboundSourceDto {
   outputId: string;
   taskId: string;
   taskNo: string;
-  cardId: string;
-  cardNo: string;
+  /** @nullable */
+  cardId: string | null;
+  /** @nullable */
+  cardNo: string | null;
+  /** @nullable */
+  remark: string | null;
 }
 
 export interface InventoryLineDto {
@@ -1880,8 +1884,12 @@ export interface OutputInboundCandidateDto {
   outputId: string;
   taskId: string;
   taskNo: string;
-  cardId: string;
-  cardNo: string;
+  /** @nullable */
+  cardId: string | null;
+  /** @nullable */
+  cardNo: string | null;
+  /** @nullable */
+  remark: string | null;
   productId: string;
   productCode: string;
   productName: string;
@@ -4032,14 +4040,26 @@ export interface ConfirmProductionOutputsDto {
    */
   version: number;
   /**
+   * 按追踪卡登记时填写，与手动登记的产出量二选一。
    * @minItems 1
    * @maxItems 100
    */
-  cards: OutputCardDto[];
+  cards?: OutputCardDto[];
+  /**
+   * 手动登记时填写本次实际交付的合格品数量。
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity?: number;
+  /**
+   * 手动登记的备注。
+   * @maxLength 500
+   */
+  remark?: string;
 }
 
 export interface ConfirmProductionOutputsResultDto {
-  /** 按所选追踪卡顺序返回产出记录 ID。 */
+  /** 按所选追踪卡顺序返回产出记录 ID，手动登记只返回一个 ID。 */
   ids: string[];
 }
 
@@ -4500,9 +4520,15 @@ export interface ProductionOutputRecordDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
   taskNo: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  cardId: string;
-  cardNo: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  cardId: string | null;
+  /** @nullable */
+  cardNo: string | null;
+  /** @nullable */
+  remark: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId: string;
   productCode: string;
@@ -5991,7 +6017,7 @@ export interface TrackingWorkbenchSummaryDto {
   /** @minimum 0 */
   abnormalityCount: number;
   /**
-   * 当前任务已确认且未撤销的整盘产出量。
+   * 当前任务的成品已确认且未撤销的产出量，含手动登记。
    * @minimum 0
    */
   availableQuantity: number;

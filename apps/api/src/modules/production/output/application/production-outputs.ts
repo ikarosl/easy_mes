@@ -20,10 +20,12 @@ export interface OutputTask {
   version: number;
 }
 
-export interface ConfirmOutputs {
-  version: number;
-  cards: OutputCard[];
+export interface ManualOutput {
+  quantity: number;
+  remark: string | null;
 }
+
+export type ConfirmOutputs = { version: number } & ({ cards: OutputCard[] } | ManualOutput);
 
 export interface RevokeOutput {
   version: number;

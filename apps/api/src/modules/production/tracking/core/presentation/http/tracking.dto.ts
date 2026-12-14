@@ -909,7 +909,10 @@ export class TrackingWorkbenchSummaryDto implements TrackingWorkbenchSummary {
   @ApiProperty(nonnegativeInteger)
   abnormalityCount!: number;
 
-  @ApiProperty({ ...nonnegativeInteger, description: '当前任务已确认且未撤销的整盘产出量。' })
+  @ApiProperty({
+    ...nonnegativeInteger,
+    description: '当前任务的成品已确认且未撤销的产出量，含手动登记。',
+  })
   availableQuantity!: number;
 }
 

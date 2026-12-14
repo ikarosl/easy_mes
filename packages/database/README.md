@@ -81,9 +81,11 @@ corepack pnpm db:migrate
 
 `0039_auxiliary_task_step` 在[报工明细](../../apps/api/src/modules/production/docs/database.md#怎样汇总追踪卡和辅助报工)中记录辅助报工所选的任务工序。已有报工的这项引用留空。升级前停止 API 和现场写入，备份数据库。升级后配套发布 API 和管理端，刷新工作台后再报工。执行中断或需降级时保持停写，恢复升级前备份。
 
-`0040_production_output` 新建[整盘产出表](../../apps/api/src/modules/production/docs/database.md#一盘成品登记了几次哪次已入库)。`0041_output_inbound` 为[入库明细](../../apps/api/src/modules/inventory/docs/database.md#怎样从成品批次查到产出和追踪卡)增加可空的产出 ID 和唯一索引。已有入库明细的产出 ID 留空。升级前暂停 API 和其他写入并备份。两项迁移完成后一起发布 API 和管理端。降级或执行中断时保持停写，恢复升级前备份。
+`0040_production_output` 新建[整盘产出表](../../apps/api/src/modules/production/docs/database.md#每笔产出怎样查来源和入库情况)。`0041_output_inbound` 为[入库明细](../../apps/api/src/modules/inventory/docs/database.md#怎样从成品批次查到产出和追踪卡)增加可空的产出 ID 和唯一索引。已有入库明细的产出 ID 留空。升级前暂停 API 和其他写入并备份。两项迁移完成后一起发布 API 和管理端。降级或执行中断时保持停写，恢复升级前备份。
 
 `0042_production_operation_quantities` 将报工明细扩展为[工序作业记录](../../apps/api/src/modules/production/docs/database.md#怎样汇总追踪卡和辅助报工)。升级前核对工作台待确认的请求，暂停 API 和其他写入进程并备份。迁移按到站和完工时间核对随盘报废及复点，结合原报工量或待报工盘量计算投入量。已有辅助报工按原报工量记投入量，报废量为 0。升级后同时发布 API 和管理端，刷新已打开的工作台。执行中断或需要降级时，保持停写并恢复升级前的备份。
+
+`0043_manual_production_output` 允许[手动登记的产出](../../apps/api/src/modules/production/docs/database.md#每笔产出怎样查来源和入库情况)不填追踪卡，并增加备注。已有产出的卡号、入库明细和库存不变。升级前暂停 API 和其他写入并备份，升级后同时发布 API 和管理端。手动登记没有对应的追踪卡，无法无损降级。迁移中断或需要降级时保持停写，恢复升级前的备份。
 
 ## 怎样加载演示数据？
 

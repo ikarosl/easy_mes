@@ -155,8 +155,9 @@ export interface OutputInboundSource {
   outputId: string;
   taskId: string;
   taskNo: string;
-  cardId: string;
-  cardNo: string;
+  cardId: string | null;
+  cardNo: string | null;
+  remark: string | null;
 }
 
 export interface OutputInboundCandidate extends OutputInboundSource {

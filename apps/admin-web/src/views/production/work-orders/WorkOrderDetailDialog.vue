@@ -100,8 +100,8 @@
           <el-descriptions-item label="已确认产出">
             <strong>{{ formatQuantity(order.finalOutput.availableQuantity, order.unit) }}</strong>
           </el-descriptions-item>
-          <el-descriptions-item label="已确认盘数">
-            {{ order.finalOutput.confirmedOutputCount }} 盘
+          <el-descriptions-item label="已确认产出笔数">
+            {{ order.finalOutput.confirmedOutputCount }} 笔
           </el-descriptions-item>
           <el-descriptions-item label="已入库">
             {{ formatQuantity(order.finalOutput.inboundQuantity, order.unit) }}

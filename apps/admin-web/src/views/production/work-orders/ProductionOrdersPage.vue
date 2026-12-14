@@ -190,7 +190,7 @@
               class="order-output-summary"
             >
               <strong>{{ formatQuantity(row.finalOutput.availableQuantity, row.unit) }}</strong>
-              <span>{{ row.finalOutput.confirmedOutputCount }} 盘</span>
+              <span>{{ row.finalOutput.confirmedOutputCount }} 笔</span>
               <span>{{
                 plannedOutputGapText(row.finalOutput.plannedShortfallQuantity, row.unit)
               }}</span>

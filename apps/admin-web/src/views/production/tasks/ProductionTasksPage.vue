@@ -346,6 +346,7 @@
       :visible="pageActive"
       :scope="scope"
       :task-id="mutation.task.id"
+      :task="mutation.task"
       route-name="production-tasks"
       @close="closeMutation"
     />

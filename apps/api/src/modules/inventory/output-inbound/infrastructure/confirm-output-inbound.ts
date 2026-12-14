@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { productionOutputNo } from '@mes/contracts/production';
 import { outputInboundLimit } from '@mes/contracts/inventory';
 import { toBeijingISOString } from '@mes/utils';
 import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
@@ -28,10 +29,10 @@ import { findReceivedOutputId } from './queries/output-inbounds.js';
 
 async function lockSelectedOutputs(input: ConfirmOutputInboundInput) {
   if (!input.outputs.length || input.outputs.length > outputInboundLimit) {
-    invalidStockDraft(`一次请选择 1 至 ${outputInboundLimit} 盘成品入库。`);
+    invalidStockDraft(`一次请选择 1 至 ${outputInboundLimit} 笔产出入库。`);
   }
   const versions = new Map(input.outputs.map(({ outputId, version }) => [outputId, version]));
-  if (versions.size !== input.outputs.length) invalidStockDraft('同一盘成品不能重复选择。');
+  if (versions.size !== input.outputs.length) invalidStockDraft('同一笔产出不能重复选择。');
   const outputs = await lockProductionOutputsForStock(sortedStockIds(versions.keys()));
   const first = outputs[0];
   for (const output of outputs) {
@@ -39,7 +40,7 @@ async function lockSelectedOutputs(input: ConfirmOutputInboundInput) {
       throw new BusinessRuleError(
         'conflict',
         'PRODUCTION_OUTPUT_CHANGED',
-        `追踪卡 ${output.cardNo} 的产出记录已变更，请刷新后重新选盘。`,
+        `产出 ${productionOutputNo(output.id)} 已变更，请刷新后重新勾选。`,
       );
     }
     if (output.taskId !== first.taskId) {
@@ -64,18 +65,18 @@ async function linkOutputLines(
     throw new BusinessRuleError(
       'conflict',
       'PRODUCTION_OUTPUT_ALREADY_RECEIVED',
-      `追踪卡 ${output.cardNo} 的成品已入库。本次未入库，请刷新后重新选盘。`,
+      `产出 ${productionOutputNo(output.id)} 已入库。本次均未入库，请刷新后重新勾选。`,
     );
   }
 
-  // 新单从第 1 行按传入顺序制单。按相同行号关联每盘，不能假定自增 ID 连续。
+  // 新单从第 1 行按传入顺序制单。按相同行号关联每笔产出，不能假定自增 ID 连续。
   const cases = ids.map((_, index) => `WHEN ${index + 1} THEN CAST(? AS UNSIGNED)`).join(' ');
   const [linked] = await db.execute<ResultSetHeader>(
     `UPDATE inbound_detail SET production_output_id = CASE line_no ${cases} END
      WHERE inbound_id = CAST(? AS UNSIGNED)`,
     [...ids, orderId],
   );
-  if (linked.affectedRows !== ids.length) throw new Error('产出盘数与入库明细行数不一致');
+  if (linked.affectedRows !== ids.length) throw new Error('产出笔数与入库明细行数不一致');
 }
 
 export function confirmOutputInbound(
@@ -110,7 +111,7 @@ export function confirmOutputInbound(
         const output = outputs[index];
         if (line.code !== output.productCode || line.unit !== output.unit) {
           invalidStockDraft(
-            `追踪卡 ${output.cardNo} 的成品编码或单位与档案不一致，请联系生产人员核对。`,
+            `产出 ${productionOutputNo(output.id)} 的成品编码或单位与档案不一致，请联系生产人员核对。`,
           );
         }
         line.name = output.productName;

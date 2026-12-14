@@ -22,6 +22,7 @@ import {
   ConfirmProductionOutputsDto,
   ConfirmProductionOutputsResultDto,
   OutputCandidateQueryDto,
+  outputRegistration,
   ProductionOutputCandidatePageDto,
   ProductionOutputIdParamDto,
 } from './production-output.dto.js';
@@ -50,8 +51,9 @@ export class ProductionOutputController {
   @RequirePermission(productionOutputPermissions.confirm)
   @ApiOperation({
     operationId: 'confirmProductionOutputs',
-    summary: '确认所选追踪卡整盘合格并登记产出',
-    description: '任一盘不符合条件时全部不登记。登记后由仓库另行确认成品入库。',
+    summary: '按追踪卡或手动登记产出',
+    description:
+      '一次按卡登记多盘或手动登记一笔，仓库另行确认入库。按卡登记时任一盘不符合条件则全部不登记。',
   })
   @ApiOkResponse({ type: ConfirmProductionOutputsResultDto })
   @ApiTrackingWrite()
@@ -61,20 +63,13 @@ export class ProductionOutputController {
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
   ) {
-    return this.outputs.confirm(
-      id,
-      {
-        version: body.version,
-        cards: body.cards.map((card) => ({ ...card })),
-      },
-      commandContext(actorId, request),
-    );
+    return this.outputs.confirm(id, outputRegistration(body), commandContext(actorId, request));
   }
 
   @Post('outputs/:outputId/actions/revoke')
   @HttpCode(200)
   @RequirePermission(productionOutputPermissions.revoke)
-  @ApiOperation({ operationId: 'revokeProductionOutput', summary: '撤销尚未入库的一盘产出' })
+  @ApiOperation({ operationId: 'revokeProductionOutput', summary: '撤销尚未入库的一笔产出' })
   @ApiOkResponse({ type: WorkOrderIdParamDto })
   @ApiTrackingWrite()
   revoke(

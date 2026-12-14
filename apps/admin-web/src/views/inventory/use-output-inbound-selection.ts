@@ -22,7 +22,7 @@ export function useOutputInboundSelection(rows: () => Output[]) {
     return selected.value.has(row.outputId) || (!full.value && compatible(row));
   }
 
-  // 混合列表必须先勾选一盘，表头只切换本页同任务、同成品、同单位的盘。
+  // 混合列表必须先勾选一笔，表头只切换本页同任务、同成品、同单位的产出。
   const pageGroup = computed(() => {
     const list = rows();
     if (first.value) return list.filter(compatible);
@@ -44,7 +44,7 @@ export function useOutputInboundSelection(rows: () => Output[]) {
         next.set(item.outputId, item);
     }
     if (next.size > outputInboundLimit) {
-      ElMessage.warning('一次最多入库 ' + outputInboundLimit + ' 盘，请逐盘勾选或分批入库。');
+      ElMessage.warning('一次最多入库 ' + outputInboundLimit + ' 笔产出，请分批入库。');
       return;
     }
     selected.value = next;

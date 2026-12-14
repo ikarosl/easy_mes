@@ -10,7 +10,17 @@
         :column="1"
         border
       >
-        <el-descriptions-item label="追踪卡号">{{ record.cardNo }}</el-descriptions-item>
+        <el-descriptions-item label="产出编号">{{
+          productionOutputNo(record.id)
+        }}</el-descriptions-item>
+        <el-descriptions-item :label="record.cardId ? '追踪卡号' : '登记方式'">{{
+          record.cardNo || '手动登记'
+        }}</el-descriptions-item>
+        <el-descriptions-item
+          v-if="record.remark"
+          label="备注"
+          >{{ record.remark }}</el-descriptions-item
+        >
         <el-descriptions-item label="登记时的成品"
           >{{ record.productCode }} / {{ record.productName }}</el-descriptions-item
         >
@@ -19,7 +29,9 @@
         }}</el-descriptions-item>
       </el-descriptions>
       <InlineHint tone="warning">
-        撤销后，这一盘不再计入产出，仓库不能凭这笔记录入库。任务已结束时，须先重新打开任务才能再登记。关联工单已完工或关闭时，任务不能重新打开，撤销后无法再登记这一盘。
+        撤销后，这笔产出不再计入统计，仓库不能凭它入库。{{
+          record.cardId ? '追踪卡恢复流转。' : ''
+        }}任务已结束时，须先重新打开任务才能再登记。关联工单已完工或关闭时，任务不能重新打开，撤销后无法再登记。
       </InlineHint>
       <el-form label-position="top">
         <el-form-item
@@ -69,7 +81,11 @@
 </template>
 
 <script setup lang="ts">
-import { productionOutputPermissions, workOrderMaxLength } from '@mes/contracts/production';
+import {
+  productionOutputNo,
+  productionOutputPermissions,
+  workOrderMaxLength,
+} from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref } from 'vue';
 import type { ProductionOutputRecordDto } from '../../../api/generated/api.schemas';
@@ -107,15 +123,15 @@ useTrackingCloseGuard('production-tasks', () =>
 async function requestClose(): Promise<void> {
   if (!(await confirmDiscard(!!reason.value.trim()))) return;
   if (changed.value || unconfirmed.value) {
-    refreshOutputAndTracking(props.record.taskId, props.record.cardId);
+    refreshOutputAndTracking(props.record.taskId, props.record.cardId ?? undefined);
   }
   emit('close');
 }
 function saved(result?: { id: string }): void {
   if (!result) return;
   const { taskId, cardId } = props.record;
-  if (props.visible) ElMessage.success('已撤销追踪卡 ' + props.record.cardNo + ' 的产出。');
-  refreshOutputAndTracking(taskId, cardId);
+  if (props.visible) ElMessage.success('已撤销产出 ' + productionOutputNo(props.record.id) + '。');
+  refreshOutputAndTracking(taskId, cardId ?? undefined);
   emit('close');
 }
 

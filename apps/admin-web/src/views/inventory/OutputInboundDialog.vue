@@ -12,13 +12,13 @@
         v-model:keyword="keyword"
         label="待入库产出"
         keyword-label="关键字"
-        placeholder="追踪卡号、任务号、成品"
+        placeholder="产出编号、追踪卡号、任务号、成品"
         :loading="loading"
         :error="error"
         :page="page"
         :page-size="pageSize"
         :total="result?.total"
-        total-suffix="盘"
+        total-suffix="笔"
         compact
         refresh-in-query
         @search="search"
@@ -42,8 +42,8 @@
           >
             <template #header>
               <el-checkbox
-                aria-label="全选本页可合并入库的盘"
-                :title="pageGroup.length ? '全选本页可合并入库的盘' : '请先勾选一盘'"
+                aria-label="全选本页可合并入库的产出"
+                :title="pageGroup.length ? '全选本页可合并入库的产出' : '请先勾选一笔产出'"
                 :model-value="pageChecked"
                 :indeterminate="pagePartial"
                 :disabled="disabled || !pageGroup.length || (full && !pageChecked)"
@@ -52,7 +52,9 @@
             </template>
             <template #default="{ row }">
               <el-checkbox
-                :aria-label="'选择追踪卡 ' + row.cardNo"
+                :aria-label="
+                  '选择产出 ' + productionOutputNo(row.outputId) + ' ' + (row.cardNo || '手动登记')
+                "
                 :model-value="selected.has(row.outputId)"
                 :disabled="disabled || !canSelect(row)"
                 @change="toggle([row], !!$event)"
@@ -60,11 +62,14 @@
             </template>
           </el-table-column>
           <el-table-column
-            label="追踪卡号"
-            prop="cardNo"
-            min-width="146"
-            show-overflow-tooltip
-          />
+            label="产出编号 / 来源"
+            min-width="175"
+          >
+            <template #default="{ row }">
+              <strong>{{ productionOutputNo(row.outputId) }}</strong>
+              <div class="output-code">{{ row.cardNo || '手动登记' }}</div>
+            </template>
+          </el-table-column>
           <el-table-column
             label="任务号"
             prop="taskNo"
@@ -90,6 +95,12 @@
               >{{ formatInventoryQuantity(row.quantity) }} {{ row.unit }}</template
             >
           </el-table-column>
+          <el-table-column
+            label="备注"
+            prop="remark"
+            min-width="110"
+            show-overflow-tooltip
+          />
           <el-table-column
             label="登记时间"
             min-width="160"
@@ -120,7 +131,7 @@
           </div>
           <div
             class="selected-cards"
-            aria-label="已选追踪卡"
+            aria-label="已选产出"
           >
             <el-tag
               v-for="row in chosen"
@@ -128,7 +139,8 @@
               :closable="!locked && !needsRefresh"
               @close="toggle([row], false)"
             >
-              {{ row.cardNo }} · {{ formatInventoryQuantity(row.quantity) }} {{ row.unit }}
+              {{ row.cardNo || productionOutputNo(row.outputId) }} ·
+              {{ formatInventoryQuantity(row.quantity) }} {{ row.unit }}
             </el-tag>
           </div>
         </template>
@@ -150,19 +162,20 @@
             aria-live="polite"
           >
             <strong v-if="first">
-              已选 {{ chosen.length }} 盘，入库量 {{ formatInventoryQuantity(total) }}
+              已选 {{ chosen.length }} 笔，入库量 {{ formatInventoryQuantity(total) }}
               {{ first.unit }}，合为 1 批
             </strong>
             <span v-else
-              >同一任务的同种成品可合并入库，单位须一致。一次最多选
-              {{ outputInboundLimit }} 盘。</span
+              >同一任务的同种成品可合并入库，单位须一致。每笔须全部实收，一次最多选
+              {{ outputInboundLimit }} 笔。</span
             >
             <div
               v-if="first"
               class="receipt-note"
             >
-              {{ full ? '已选满 ' + outputInboundLimit + ' 盘。' : '' }}请核对实收数量。确认后生成 1
-              张入库单，不能撤销或更改入库量。
+              {{
+                full ? '已选满 ' + outputInboundLimit + ' 笔。' : ''
+              }}请核对每笔实收数量。确认后生成 1 张入库单，不能撤销或更改入库量。
             </div>
           </div>
           <div class="buttons">
@@ -191,6 +204,7 @@
 </template>
 
 <script setup lang="ts">
+import { productionOutputNo } from '@mes/contracts/production';
 import { outputInboundLimit, outputInboundPermissions } from '@mes/contracts/inventory';
 import { ElMessage } from 'element-plus';
 import { computed, ref, watch } from 'vue';
@@ -284,7 +298,7 @@ function clearSelection(): void {
 }
 function search(): void {
   if (locked.value) return;
-  if (first.value) ElMessage.info('已清空上次查询选中的盘。');
+  if (first.value) ElMessage.info('已清空上次查询选中的产出。');
   clearSelection();
   appliedKeyword = keyword.value.trim();
   changePage(1);
@@ -311,7 +325,7 @@ async function confirm(retry: boolean): Promise<void> {
   clear();
   publishOutputChange(group.taskId);
   if (props.active)
-    ElMessage.success('已将 ' + outputs.length + ' 盘合为 1 批入库，成品库存已更新。');
+    ElMessage.success('已将 ' + outputs.length + ' 笔产出合为 1 批入库，成品库存已更新。');
   emit('confirmed', result.id);
 }
 

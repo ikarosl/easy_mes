@@ -6,9 +6,10 @@
   <section
     aria-label="产出记录"
     class="output-section"
+    :class="{ compact }"
   >
     <div class="records-heading">
-      <h3>产出记录</h3>
+      <h3>{{ compact ? '已有产出记录' : '产出记录' }}</h3>
       <el-button
         v-if="kind === 'task' || failed"
         :loading="loading"
@@ -23,20 +24,39 @@
         failed ? '产出记录未加载，请刷新记录。' : records ? '暂无产出记录' : '正在加载记录'
       "
       row-key="id"
-      max-height="372"
+      :max-height="compact ? 350 : 372"
+      :size="compact ? 'small' : 'default'"
       border
     >
       <el-table-column
-        :label="kind === 'workOrder' ? '追踪卡号 / 任务号' : '追踪卡号'"
-        min-width="150"
+        :label="kind === 'workOrder' ? '产出编号 / 来源 / 任务号' : '产出编号 / 来源'"
+        :min-width="compact ? 144 : 176"
       >
         <template #default="{ row }">
-          <RouterLink
-            v-if="auth.hasPermission(trackingPermissions.view)"
-            :to="{ name: 'production-tracking', query: { taskId: row.taskId, cardId: row.cardId } }"
-            >{{ row.cardNo }}</RouterLink
+          <strong>{{ productionOutputNo(row.id) }}</strong>
+          <div>
+            <RouterLink
+              v-if="row.cardId && !compact && auth.hasPermission(trackingPermissions.view)"
+              :to="{
+                name: 'production-tracking',
+                query: { taskId: row.taskId, cardId: row.cardId },
+              }"
+              >{{ row.cardNo }}</RouterLink
+            >
+            <span v-else>{{ row.cardNo || '手动登记' }}</span>
+          </div>
+          <div
+            v-if="row.remark"
+            class="reason secondary"
           >
-          <span v-else>{{ row.cardNo }}</span>
+            {{ row.remark }}
+          </div>
+          <div
+            v-if="compact && row.productCode !== owner.productCode"
+            class="secondary"
+          >
+            成品 {{ row.productCode }}
+          </div>
           <div
             v-if="kind === 'workOrder'"
             class="secondary"
@@ -46,6 +66,7 @@
         </template>
       </el-table-column>
       <el-table-column
+        v-if="!compact"
         label="登记时的成品"
         min-width="128"
       >
@@ -56,14 +77,14 @@
       </el-table-column>
       <el-table-column
         label="产出量"
-        min-width="98"
+        :min-width="compact ? 82 : 98"
         align="right"
       >
         <template #default="{ row }">{{ formatQuantity(row.quantity, row.unit) }}</template>
       </el-table-column>
       <el-table-column
         label="状态"
-        width="90"
+        :width="compact ? 80 : 90"
       >
         <template #default="{ row }">
           <el-tag
@@ -85,7 +106,7 @@
       </el-table-column>
       <el-table-column
         label="登记人 / 时间"
-        min-width="154"
+        :min-width="compact ? 142 : 154"
       >
         <template #default="{ row }">
           {{ row.confirmedByName || row.confirmedBy }}
@@ -93,6 +114,7 @@
         </template>
       </el-table-column>
       <el-table-column
+        v-if="!compact"
         label="入库 / 撤销记录"
         min-width="179"
       >
@@ -143,6 +165,8 @@
     <PaginationFooter
       v-if="records && records.total > 0"
       compact
+      :show-page-size="!compact"
+      :layout="compact ? 'prev, pager, next' : undefined"
       :total="records.total"
       :current-page="records.page"
       :page-size="records.pageSize"
@@ -155,8 +179,8 @@
 
 <script setup lang="ts">
 import { outputInboundPermissions } from '@mes/contracts/inventory';
-import { trackingPermissions } from '@mes/contracts/production';
-import { ref, shallowRef, watch } from 'vue';
+import { productionOutputNo, trackingPermissions } from '@mes/contracts/production';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import type {
   ProductionOutputRecordDto,
@@ -178,7 +202,8 @@ import { lastOutputChange } from './output-changes';
 
 const props = defineProps<{
   kind: 'task' | 'workOrder';
-  owner: { id: string; finalOutput: WorkOrderFinalOutputDto };
+  compact?: boolean;
+  owner: { id: string; productCode?: string | null; finalOutput: WorkOrderFinalOutputDto };
   visible: boolean;
   scope: WorkOrderPageScope;
   canRevoke?: boolean;
@@ -189,6 +214,11 @@ const route = useRoute();
 const loading = ref(false);
 const failed = ref(false);
 const records = shallowRef<Awaited<ReturnType<typeof listProductionTaskOutputs>>['data']>();
+defineExpose({
+  summary: computed(() => records.value?.finalOutput),
+  loading,
+  refresh: () => load(1),
+});
 let needsRefresh = true;
 const reads = useLatestReadRequest(() => {
   if (loading.value) needsRefresh = true;
@@ -242,13 +272,19 @@ watch(
   { immediate: true },
 );
 watch(lastOutputChange, (change) => {
-  if (props.kind === 'task' && (!change?.taskId || change.taskId === props.owner.id)) void load();
+  if (props.kind === 'task' && (!change?.taskId || change.taskId === props.owner.id)) {
+    void load(props.compact ? 1 : undefined);
+  }
 });
 </script>
 
 <style scoped>
 .output-section {
   margin-top: 16px;
+}
+.output-section.compact {
+  margin-top: 0;
+  min-width: 0;
 }
 .output-section a {
   color: var(--el-color-primary);

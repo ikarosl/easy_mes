@@ -91,11 +91,11 @@
 
 ## 怎样从成品批次查到产出和追踪卡？
 
-用 `item_batch.id` 查 `inbound_detail.batch_id`，再按 `inbound_id` 查入库单。[产出入库](../README.md#整盘成品怎样入库)在同一事务中生成单据、批次和库存流水。对外只保留已确认单据。同一单的明细共用一个 `new_batch_key` 和批次 ID，每盘各占一行。按明细 ID 查 `inventory_transaction` 中对应的入库流水。
+用 `item_batch.id` 查 `inbound_detail.batch_id`，再按 `inbound_id` 查入库单。[产出入库](../README.md#成品怎样按产出入库)在同一事务中生成单据、批次和库存流水。对外只保留已确认单据。同一单的明细共用一个 `new_batch_key` 和批次 ID，每笔产出各占一行。按明细 ID 查 `inventory_transaction` 中对应的入库流水。
 
-[入库明细新增的字段](../../../../../../packages/database/migrations/0041_output_inbound.up.sql) `production_output_id BIGINT UNSIGNED` 可空，默认 NULL。仅产出入库填写，指向[生产产出](../../production/docs/database.md#一盘成品登记了几次哪次已入库)的主键。唯一索引 `uk_inbound_detail_production_output` 保证一笔产出最多对应一行入库明细。生产模块的[产出汇总](../../production/output/infrastructure/queries/mysql-output-read.repository.ts)只读此字段判断是否入库。
+[入库明细新增的字段](../../../../../../packages/database/migrations/0041_output_inbound.up.sql) `production_output_id BIGINT UNSIGNED` 可空，默认 NULL。仅产出入库填写，指向[生产产出](../../production/docs/database.md#每笔产出怎样查来源和入库情况)的主键。唯一索引 `uk_inbound_detail_production_output` 保证一笔产出最多对应一行入库明细。生产模块的[产出汇总](../../production/output/infrastructure/queries/mysql-output-read.repository.ts)只读此字段判断是否入库。
 
-[待入库查询和入库单详情](../output-inbound/infrastructure/queries/output-candidates.ts)按生产模块登记的[字段范围](../../production/docs/database.md#一盘成品登记了几次哪次已入库)读取任务号和产出资料。确认入库时通过生产模块的[公开接口](../../production/public.ts)锁定产出，再核对版本和已有入库明细。
+[待入库查询和入库单详情](../output-inbound/infrastructure/queries/output-candidates.ts)按生产模块登记的[字段范围](../../production/docs/database.md#每笔产出怎样查来源和入库情况)读取任务号、产出编号对应的 ID、卡号和手动登记备注等资料。确认入库时通过生产模块的[公开接口](../../production/public.ts)锁定产出，再核对版本和已有入库明细。
 
 ## 哪条需求占用了哪批料？
 

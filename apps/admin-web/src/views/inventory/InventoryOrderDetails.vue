@@ -132,11 +132,23 @@
       </el-table-column>
       <el-table-column
         v-if="order.sourceType === 'production_output'"
-        label="追踪卡号"
-        prop="outputSource.cardNo"
-        min-width="155"
-        show-overflow-tooltip
-      />
+        label="产出编号 / 来源"
+        min-width="175"
+      >
+        <template #default="{ row }">
+          <template v-if="row.outputSource">
+            <strong>{{ productionOutputNo(row.outputSource.outputId) }}</strong>
+            <div>{{ row.outputSource.cardNo || '手动登记' }}</div>
+            <div
+              v-if="row.outputSource.remark"
+              class="output-remark"
+            >
+              {{ row.outputSource.remark }}
+            </div>
+          </template>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
       <el-table-column
         v-if="order.sourceType === 'production_output'"
         label="任务号"
@@ -346,6 +358,7 @@
 </template>
 
 <script setup lang="ts">
+import { productionOutputNo } from '@mes/contracts/production';
 import {
   inventoryDirections,
   inventoryItemKindLabels,
@@ -520,6 +533,11 @@ function openOriginalIssue(line: InventoryLineDto): void {
 </script>
 
 <style scoped>
+.output-remark {
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
 .inventory-order-details {
   min-width: 0;
 }

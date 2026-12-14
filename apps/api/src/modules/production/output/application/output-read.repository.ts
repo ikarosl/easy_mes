@@ -14,8 +14,9 @@ export interface ProductionOutputRecord {
   id: string;
   taskId: string;
   taskNo: string;
-  cardId: string;
-  cardNo: string;
+  cardId: string | null;
+  cardNo: string | null;
+  remark: string | null;
   productId: string;
   productCode: string;
   productName: string;

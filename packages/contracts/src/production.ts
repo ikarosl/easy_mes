@@ -87,6 +87,11 @@ export const productionOutputPermissions = {
   revoke: 'production:outputs:revoke',
 } as const;
 
+export const productionOutputRemarkLimit = 500;
+export function productionOutputNo(id: string): string {
+  return `CC${id}`;
+}
+
 export const workOrderQuantityMax = 99_999_999;
 export const workOrderMaxLength = {
   productName: 200,

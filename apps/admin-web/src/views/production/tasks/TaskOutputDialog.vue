@@ -31,7 +31,7 @@
             {{ formatQuantity(summary.availableQuantity, task.unit) }}（{{
               summary.confirmedOutputCount
             }}
-            盘）
+            笔）
           </el-descriptions-item>
           <el-descriptions-item label="已入库">{{
             formatQuantity(summary.inboundQuantity, task.unit)

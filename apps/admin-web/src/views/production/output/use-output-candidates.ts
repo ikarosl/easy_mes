@@ -118,6 +118,7 @@ export function useOutputCandidates(props: {
     else await load(1, cardNo);
   }
 
+  let initialCardNo = props.initialCardNo;
   async function refresh(): Promise<void> {
     reads.invalidate();
     stale.value = false;
@@ -125,7 +126,11 @@ export function useOutputCandidates(props: {
     result.value = undefined;
     selected.value = new Map();
     await load();
-    if (result.value && props.initialCardNo) await preselect(props.initialCardNo);
+    if (result.value && initialCardNo) {
+      const cardNo = initialCardNo;
+      initialCardNo = undefined;
+      await preselect(cardNo);
+    }
   }
 
   watch(

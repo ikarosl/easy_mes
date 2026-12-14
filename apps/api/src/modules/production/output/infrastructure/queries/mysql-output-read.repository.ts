@@ -20,7 +20,7 @@ interface OutputTotalsRow extends RowDataPacket {
   ownerId: string;
   available: string;
   received: string;
-  cards: string;
+  outputCount: string;
   tasks: string;
 }
 
@@ -32,6 +32,7 @@ type OutputRow = RowDataPacket &
     | 'taskNo'
     | 'cardId'
     | 'cardNo'
+    | 'remark'
     | 'productId'
     | 'productCode'
     | 'productName'
@@ -58,7 +59,7 @@ function summary(owner: OutputOwner, row?: OutputTotalsRow): WorkOrderFinalOutpu
     pendingInboundQuantity: availableQuantity - inboundQuantity,
     plannedShortfallQuantity: row ? owner.plannedQuantity - availableQuantity : null,
     finalizedBatchCount: Number(row?.tasks ?? 0),
-    confirmedOutputCount: Number(row?.cards ?? 0),
+    confirmedOutputCount: Number(row?.outputCount ?? 0),
   };
 }
 
@@ -76,7 +77,7 @@ export class MysqlOutputReadRepository extends OutputReadRepository {
       db.execute<OutputTotalsRow[]>(
         `SELECT CAST(${ownerId} AS CHAR) AS ownerId, SUM(o.quantity) AS available,
           SUM(IF(d.production_output_id IS NULL, 0, o.quantity)) AS received,
-          COUNT(*) AS cards, COUNT(DISTINCT o.task_id) AS tasks
+          COUNT(*) AS outputCount, COUNT(DISTINCT o.task_id) AS tasks
         ${outputFrom}
         LEFT JOIN inbound_detail d ON d.production_output_id = o.id
         WHERE ${ownerId} IN (${owners.map(() => 'CAST(? AS UNSIGNED)').join(', ')})
@@ -107,7 +108,7 @@ export class MysqlOutputReadRepository extends OutputReadRepository {
       if (page.page > Math.ceil(total / page.pageSize))
         return { ...page, total, finalOutput, items: [] };
       const [rows] = await db.query<OutputRow[]>(
-        `SELECT o.id, o.task_id AS taskId, t.task_no AS taskNo, o.card_id AS cardId, o.card_no AS cardNo,
+        `SELECT o.id, o.task_id AS taskId, t.task_no AS taskNo, o.card_id AS cardId, o.card_no AS cardNo, o.remark,
           o.product_id AS productId, o.product_code AS productCode, o.product_name AS productName,
           o.unit, o.quantity, o.version, o.status, o.confirmed_by AS confirmedBy, o.confirmed_at AS confirmedAt,
           o.revoked_by AS revokedBy, o.revoked_at AS revokedAt, o.revoke_reason AS revokeReason

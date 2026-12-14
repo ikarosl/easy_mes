@@ -10,14 +10,14 @@ import type {
 import { pageOf, searchText } from '../../../infrastructure/queries/stock-page.js';
 
 const outputColumns = `CAST(o.id AS CHAR) AS outputId, CAST(o.task_id AS CHAR) AS taskId,
-  t.task_no AS taskNo, CAST(o.card_id AS CHAR) AS cardId, o.card_no AS cardNo`;
+  t.task_no AS taskNo, CAST(o.card_id AS CHAR) AS cardId, o.card_no AS cardNo, o.remark`;
 
 export function listOutputInboundCandidates(
   query: StockSearch,
 ): Promise<InventoryPage<OutputInboundCandidate>> {
   const values: string[] = [];
   const keyword = searchText(
-    ['t.task_no', 'o.card_no', 'o.product_code', 'o.product_name'],
+    ["CONCAT('CC', o.id)", 't.task_no', 'o.card_no', 'o.product_code', 'o.product_name'],
     query.keyword,
     values,
   );

@@ -254,7 +254,7 @@ export const correctInventoryLine = (
   );
 };
 /**
- * @summary 按任务、追踪卡或成品查询待入库产出
+ * @summary 按产出编号、任务、追踪卡或成品查询待入库产出
  */
 export const listOutputInboundCandidates = (
   params?: ListOutputInboundCandidatesParams,
@@ -266,7 +266,7 @@ export const listOutputInboundCandidates = (
   );
 };
 /**
- * @summary 将同一任务、同一成品的整盘产出合并入库
+ * @summary 将同一任务、同一成品的多笔产出合并入库
  */
 export const confirmOutputInbound = (
   confirmOutputInboundDto: ConfirmOutputInboundDto,

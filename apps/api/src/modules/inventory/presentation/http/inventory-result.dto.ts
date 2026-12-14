@@ -211,8 +211,9 @@ export class OutputInboundSourceDto {
   @ApiProperty() outputId!: string;
   @ApiProperty() taskId!: string;
   @ApiProperty() taskNo!: string;
-  @ApiProperty() cardId!: string;
-  @ApiProperty() cardNo!: string;
+  @ApiProperty({ type: String, nullable: true }) cardId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) cardNo!: string | null;
+  @ApiProperty({ type: String, nullable: true }) remark!: string | null;
 }
 
 export class OutputInboundCandidateDto extends OutputInboundSourceDto {

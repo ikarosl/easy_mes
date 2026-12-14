@@ -103,7 +103,7 @@
         }}</el-descriptions-item>
         <el-descriptions-item label="已确认产出">
           {{ formatQuantity(task.finalOutput.availableQuantity, task.unit) }}
-          （{{ task.finalOutput.confirmedOutputCount }} 盘）
+          （{{ task.finalOutput.confirmedOutputCount }} 笔）
         </el-descriptions-item>
         <el-descriptions-item label="已入库 / 待入库">
           {{ formatQuantity(task.finalOutput.inboundQuantity, task.unit) }} /

@@ -239,24 +239,25 @@
 
 一次更正涉及的异常、实物码、盘量、工序作业和操作日志在同一事务中更新。用异常 ID 和 `production.tracking.abnormality.correct_scrap` 查操作日志。
 
-## 一盘成品登记了几次，哪次已入库？
+## 每笔产出怎样查来源和入库情况？
 
-生产模块在 [`production_output`](../../../../../../packages/database/migrations/0040_production_output.up.sql) 为每次[整盘登记](output.md)保存一行。用 `card_id` 查一张卡历次登记和撤销。按下表和[通用字段约定](#字段表怎么看)读数。
+生产模块在 [`production_output`](../../../../../../packages/database/migrations/0040_production_output.up.sql) 为[每盘或每笔手动登记](output.md)保存一行。产出编号由 `CC` 加主键组成，如 `CC14` 对应 `id = 14`。用 `card_id` 查一张卡历次登记和撤销。手动登记时两项追踪卡字段都留空，按任务、产出编号和备注核对。按下表和[通用字段约定](#字段表怎么看)读数。
 
 | 字段 | 类型和默认值 | 怎样核对 |
 | --- | --- | --- |
-| `id`、`task_id`、`card_id` | ID | 产出主键、所属任务、追踪卡。工单按任务当前的 `work_order_id` 汇总。 |
-| `card_no`、`product_id` | VARCHAR(150)、ID | 登记时的卡号和成品档案。 |
+| `id`、`task_id`、`product_id` | ID | 产出主键、所属任务、登记时的成品档案。工单按任务当前的 `work_order_id` 汇总。 |
+| `card_id`、`card_no` | BIGINT UNSIGNED、VARCHAR(150)，均可空，默认 NULL | 追踪卡 ID 和登记时的卡号。[0043](../../../../../../packages/database/migrations/0043_manual_production_output.up.sql) 的 `chk_production_output_card` 要求两项同填或同空。 |
+| `remark` | VARCHAR(500)，可空，默认 NULL | 手动登记时填写的备注。 |
 | `product_code`、`product_name`、`product_spec` | VARCHAR(100)、VARCHAR(200)、VARCHAR(255) 可空 | 登记时的成品编码、名称和规格。 |
-| `unit`、`quantity` | VARCHAR(20)、INT UNSIGNED | 单位和整盘剩余数量。数量必须大于零。 |
+| `unit`、`quantity` | VARCHAR(20)、INT UNSIGNED | 单位和本次产出量。按卡取整盘剩余量，手动取本次填写的合格品数量。数量必须大于零。 |
 | `status`、`version` | VARCHAR(20) 默认 `confirmed`、INT UNSIGNED 默认 1 | 状态只允许已确认 `confirmed` 和已撤销 `revoked`。撤销时版本加一。 |
 | `confirmed_by`、`confirmed_at` | ID、时间点默认 CURRENT_TIMESTAMP(3) | 登记账号和时间。 |
 | `revoked_by`、`revoked_at`、`revoke_reason` | ID、时间点、TEXT，均可空 | 撤销时写入账号、时间和原因。 |
-| `active_card_id` | BIGINT UNSIGNED，可空，数据库生成 | 已确认时取卡 ID，已撤销时为 NULL。唯一索引 `uk_production_output_active_card` 限制每张卡只能有一笔有效产出。 |
+| `active_card_id` | BIGINT UNSIGNED，可空，数据库生成 | 按卡登记且已确认时取卡 ID，手动登记或已撤销时为 NULL。唯一索引 `uk_production_output_active_card` 限制每张卡只能有一笔有效产出。 |
 
-登记和撤销在同一事务内同步追踪卡状态并写[操作日志](../../../common/audit/docs/database.md)。按任务或状态查产出分别用 `idx_production_output_task (task_id, id)`、`idx_production_output_status (status, id)`。按产出 ID 查[入库明细](../../inventory/docs/database.md#怎样从成品批次查到产出和追踪卡)，可追到入库单、批次和流水。
+每次登记或撤销都在同一事务内保存产出和对应的追踪卡状态（仅按卡登记时），并写[操作日志](../../../common/audit/docs/database.md)。按任务或状态查产出分别用 `idx_production_output_task (task_id, id)`、`idx_production_output_status (status, id)`。按产出 ID 查[入库明细](../../inventory/docs/database.md#怎样从成品批次查到产出和追踪卡)，可追到入库单、批次和流水。
 
-库存模块的[待入库查询和入库单详情](../../inventory/output-inbound/infrastructure/queries/output-candidates.ts)只读 `production_output` 的 `id`、`task_id`、`card_id`、`card_no`、`product_id`、`product_code`、`product_name`、`unit`、`quantity`、`status`、`confirmed_at`、`version` 及 `production_task` 的 `id`、`task_no`。
+库存模块的[待入库查询和入库单详情](../../inventory/output-inbound/infrastructure/queries/output-candidates.ts)只读 `production_output` 的 `id`、`task_id`、`card_id`、`card_no`、`remark`、`product_id`、`product_code`、`product_name`、`unit`、`quantity`、`status`、`confirmed_at`、`version` 及 `production_task` 的 `id`、`task_no`。
 
 ## 工单怎样保存默认的物料版本？
 
