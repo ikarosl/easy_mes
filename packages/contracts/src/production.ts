@@ -152,6 +152,20 @@ export const workOrderHistoryActions = {
   'work-order.demo.product.assign': '为演示工单补选成品',
 } as const;
 
+export interface TaskStepHistoryItem {
+  id: string;
+  stepName: string;
+  stepCode: string;
+  stepOrder: number;
+  enabled: boolean;
+}
+
+export interface TaskStepHistorySnapshot {
+  id: string;
+  version: number;
+  steps: TaskStepHistoryItem[];
+}
+
 export const taskHistoryActions = {
   'production-task.create': '创建任务',
   'production-task.update': '编辑任务',

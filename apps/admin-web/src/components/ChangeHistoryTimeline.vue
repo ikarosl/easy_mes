@@ -50,8 +50,8 @@
               <summary v-if="group > 0">其余 {{ fields.length }} 个字段</summary>
               <dl class="history-fields">
                 <div
-                  v-for="field in fields"
-                  :key="field.label"
+                  v-for="(field, fieldIndex) in fields"
+                  :key="fieldIndex"
                   class="history-field"
                 >
                   <dt>{{ field.label }}</dt>

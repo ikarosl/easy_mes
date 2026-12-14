@@ -22,6 +22,7 @@ import {
   time,
   type ChangeHistoryDescription,
 } from '../../../utils/change-history';
+import { describeTaskStepChange } from './task-step-history';
 
 const commonFields = {
   id: field(id),
@@ -90,10 +91,17 @@ const taskResultFields = {
 };
 
 function bomHistoryVersions(snapshot: unknown): Map<string, string> | null {
-  if (!snapshot || typeof snapshot !== 'object' || !('lines' in snapshot) || !Array.isArray(snapshot.lines)) return null;
+  if (
+    !snapshot ||
+    typeof snapshot !== 'object' ||
+    !('lines' in snapshot) ||
+    !Array.isArray(snapshot.lines)
+  )
+    return null;
   const versions = new Map<string, string>();
   for (const line of snapshot.lines) {
-    if (!line || typeof line.materialCode !== 'string' || typeof line.variantCode !== 'string') return null;
+    if (!line || typeof line.materialCode !== 'string' || typeof line.variantCode !== 'string')
+      return null;
     versions.set(line.materialCode, line.variantCode);
   }
   return versions;
@@ -166,14 +174,13 @@ export function describeTaskChange(
     const schema = { taskNo: field(text, '任务号'), productId: field(id, '成品 ID') };
     return before === null && matches(after, schema) ? changes(title, schema, null, after) : null;
   }
-  const selection = { requiredSteps: field(text, '必做工序') };
-  const adjusting = action === 'production-task.configure-steps';
+  if (action === 'production-task.configure-steps')
+    return describeTaskStepChange(title, before, after);
   const includesSteps =
-    adjusting ||
-    (action === 'production-task.release' &&
-      !!after &&
-      typeof after === 'object' &&
-      Object.hasOwn(after, 'requiredSteps'));
+    action === 'production-task.release' &&
+    !!after &&
+    typeof after === 'object' &&
+    Object.hasOwn(after, 'requiredSteps');
   const requiresReason = [
     'production-task.finish',
     'production-task.cancel',
@@ -188,25 +195,19 @@ export function describeTaskChange(
     (allowsReason && after !== null && typeof after === 'object' && Object.hasOwn(after, 'reason'))
       ? { ...taskResultFields, reason: field(text) }
       : includesSteps
-        ? { ...taskResultFields, ...selection }
+        ? { ...taskResultFields, requiredSteps: field(text) }
         : taskResultFields;
   if (!matches(after, schema)) return null;
   if (action === 'production-task.create') {
     return before === null ? changes(title, taskFields, null, after) : null;
   }
   if (
-    (!matches(before, adjusting ? { ...taskResultFields, ...selection } : taskResultFields) &&
-      !matches(before, taskFields)) ||
+    (!matches(before, taskResultFields) && !matches(before, taskFields)) ||
     before.id !== after.id
   )
     return null;
-  const result = changes(
-    title,
-    adjusting ? { ...taskFields, ...selection } : taskFields,
-    before,
-    after,
-  );
-  if (includesSteps && !adjusting && typeof after.requiredSteps === 'string' && after.requiredSteps)
+  const result = changes(title, taskFields, before, after);
+  if (includesSteps && typeof after.requiredSteps === 'string' && after.requiredSteps)
     result.fields?.push({ label: '必做工序', after: after.requiredSteps });
   if (action === 'production-task.finish') {
     const mode = lookup(taskFinishModeLabels, after.finishMode);

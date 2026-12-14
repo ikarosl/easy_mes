@@ -1,9 +1,10 @@
+import { taskHistoryActions } from '@mes/contracts/production';
 import type { Ref } from 'vue';
 import type { ProductionHistoryPageDto } from '../../../api/generated/api.schemas';
 import { listProductionTaskHistory } from '../../../api/generated/production-tasks';
 import { listWorkOrderHistory } from '../../../api/generated/work-orders';
 import { type ChangeHistory, useChangeHistory } from '../../../composables/use-change-history';
-import { presentChangeHistoryEntry } from '../../../utils/change-history';
+import { lookup, presentChangeHistoryEntry } from '../../../utils/change-history';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { describeWorkOrderChange, describeTaskChange } from './production-history';
 
@@ -35,6 +36,10 @@ export function useProductionHistoryQuery(
     detailId,
     scope,
     async (id, params, signal) => (await listHistory(id, params, { signal })).data,
-    (row) => presentChangeHistoryEntry(row, describeChange),
+    (row) => {
+      const entry = presentChangeHistoryEntry(row, describeChange);
+      if (entry.raw) entry.title = lookup(taskHistoryActions, row.action) ?? entry.title;
+      return entry;
+    },
   );
 }

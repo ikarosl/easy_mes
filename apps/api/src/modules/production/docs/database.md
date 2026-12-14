@@ -118,7 +118,9 @@
 | `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 历史文件存储键，新下达留空 |
 | `remark` | TEXT，可空 | 在路线中为该步骤填写的备注 |
 
-`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。下达和调整用 `routeStepIds` 指定勾选的来源步骤。调整时可用 `orderedRouteStepIds` 指定全部步骤的顺序。锁定任务并核对版本，更新任务版本、工序勾选和排列，按 `production-task.configure-steps` 记录调整前后勾选的必做工序及其序号。未勾选工序的排列查当前任务。查历史作业和报工时包含已取消的工序。
+`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。下达和调整用 `routeStepIds` 指定勾选的来源步骤。调整时可用 `orderedRouteStepIds` 指定全部步骤的顺序。锁定任务并核对版本后，只更新勾选或序号变化的工序。没有变化时，保留任务版本，不新增变更记录。查历史作业和报工时包含已取消的工序。
+
+按任务 ID 和 `production-task.configure-steps` 查[操作日志](../../../common/audit/docs/database.md)。`before_data` 和 `after_data` 分别保留调整前后的任务 ID、版本和受影响的工序（`steps`）。按任务工序 ID（`steps[].id`）对照当时的工序名称、编码、序号和是否必做。同一工序在路线里出现多次时，按 ID 区分。拖动时连带改变序号的行也会记录，包括未勾选的工序。[任务详情](../tasks/README.md#如何勾选和调整必做工序)会合并展示一次拖动引起的连续移位。
 
 ### 4. 一盘实物现在走到哪一站？
 

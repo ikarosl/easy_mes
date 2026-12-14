@@ -1,4 +1,4 @@
-import type { TaskAction } from '@mes/contracts/production';
+import type { TaskAction, TaskStepHistorySnapshot } from '@mes/contracts/production';
 import { withTransaction } from '@mes/database';
 import { Injectable } from '@nestjs/common';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
@@ -27,7 +27,7 @@ import {
 } from '../application/production-task.repository.js';
 import {
   taskErrorCodes,
-  requireTaskSelection,
+  changedTaskSteps,
   type TaskDraft,
   type TaskPlan,
   type TaskProductSnapshot,
@@ -153,8 +153,14 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       if (change.type === 'finish' || change.type === 'cancel') {
         await closeTaskMaterials(db, before, actorId, change.reason, change.reviewedDemands ?? []);
       }
-      const previousSteps =
-        change.type === 'configure-steps' ? (await readTaskDetail(db, id)).steps : undefined;
+      let configured: { previous: TaskStoredDetail; changedIds: Set<string> } | undefined;
+      if (change.type === 'configure-steps') {
+        const previous = await readTaskDetail(db, id);
+        const changes = changedTaskSteps(previous.steps, change);
+        if (!changes.length) return render(previous);
+        await updateTaskSteps(db, previous, changes);
+        configured = { previous, changedIds: new Set(changes.map(({ step }) => step.id)) };
+      }
       const { assignments, values } = changeSql(change, actorId);
       const [result] = await db.execute<ResultSetHeader>(
         `UPDATE production_task SET ${assignments}, version = version + 1
@@ -163,41 +169,17 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       );
       if (result.affectedRows !== 1) throw versionConflict();
       if (change.type === 'release') await writeTaskSteps(db, id, change.steps);
-      if (change.type === 'configure-steps' && previousSteps) {
-        const available = new Set(previousSteps.map((step) => step.routeStepId));
-        requireTaskSelection(change.routeStepIds, available);
-        if (change.orderedRouteStepIds) {
-          const order = change.orderedRouteStepIds;
-          if (
-            order.length !== available.size ||
-            new Set(order).size !== available.size ||
-            order.some((step) => !available.has(step))
-          ) {
-            throw new BusinessRuleError(
-              'invalid-input',
-              'VALIDATION_ERROR',
-              '请刷新任务，核对工序是否有遗漏或重复。',
-            );
-          }
-          // 先腾出原序号，避免两道工序交换位置时触发任务内序号唯一约束。
-          const offset = Math.max(...previousSteps.map((step) => step.stepOrder));
-          await db.execute(
-            'UPDATE production_task_step SET step_order = step_order + ? WHERE task_id = CAST(? AS UNSIGNED)',
-            [offset, id],
-          );
-          const positions = order.map(() => 'CAST(? AS UNSIGNED)').join(', ');
-          await db.execute(
-            `UPDATE production_task_step SET step_order = FIELD(route_step_id, ${positions}) WHERE task_id = CAST(? AS UNSIGNED)`,
-            [...order, id],
-          );
-        }
-        const placeholders = change.routeStepIds.map(() => 'CAST(? AS UNSIGNED)').join(', ');
-        await db.execute(
-          `UPDATE production_task_step SET enabled = route_step_id IN (${placeholders}) WHERE task_id = CAST(? AS UNSIGNED)`,
-          [...change.routeStepIds, id],
-        );
-      }
       const after = await readTaskDetail(db, id);
+      if (configured) {
+        await writeTransactionalAudit(db, {
+          actorId,
+          action: 'production-task.configure-steps',
+          targetId: id,
+          before: stepAudit(configured.previous, configured.changedIds),
+          after: stepAudit(after, configured.changedIds),
+        });
+        return render(after);
+      }
       const audit = taskAudit(after);
       const originalOrder =
         before.workOrderId === null ? undefined : orders.get(before.workOrderId);
@@ -207,20 +189,70 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         targetId: id,
         before: {
           ...before,
-          ...(previousSteps && { requiredSteps: requiredSteps(previousSteps) }),
           workOrderNo: originalOrder?.workOrderNo ?? null,
           workOrderStatus: originalOrder ? displayWorkOrderStatus(originalOrder.status) : null,
         },
         after: {
           ...audit,
           ...('reason' in change && { reason: change.reason }),
-          ...((previousSteps || change.type === 'release') && {
+          ...(change.type === 'release' && {
             requiredSteps: requiredSteps(after.steps),
           }),
         },
       });
       return render(after);
     });
+  }
+}
+
+function stepAudit(
+  task: TaskStoredDetail,
+  changedIds: ReadonlySet<string>,
+): TaskStepHistorySnapshot {
+  const steps = task.steps
+    .filter(({ id }) => changedIds.has(id))
+    .map(({ id, stepName, stepCode, stepOrder, enabled }) => ({
+      id,
+      stepName,
+      stepCode,
+      stepOrder,
+      enabled,
+    }));
+  return { id: task.id, version: task.version, steps };
+}
+
+async function updateTaskSteps(
+  db: PoolConnection,
+  task: TaskStoredDetail,
+  changes: ReturnType<typeof changedTaskSteps>,
+): Promise<void> {
+  const moved = changes.filter(({ step, stepOrder }) => step.stepOrder !== stepOrder);
+  if (moved.length) {
+    // 先腾出发生变化的序号，避免互换位置时触发任务内序号唯一约束。
+    const offset = Math.max(...task.steps.map((step) => step.stepOrder));
+    const placeholders = moved.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+    await db.execute(
+      `UPDATE production_task_step SET step_order = step_order + ?
+       WHERE task_id = CAST(? AS UNSIGNED) AND id IN (${placeholders})`,
+      [offset, task.id, ...moved.map(({ step }) => step.id)],
+    );
+    const positions = moved.map(() => 'WHEN CAST(? AS UNSIGNED) THEN ?').join(' ');
+    await db.execute(
+      `UPDATE production_task_step SET step_order = CASE id ${positions} END
+       WHERE task_id = CAST(? AS UNSIGNED) AND step_order > ?`,
+      [...moved.flatMap(({ step, stepOrder }) => [step.id, stepOrder]), task.id, offset],
+    );
+  }
+  for (const enabled of [true, false]) {
+    const ids = changes
+      .filter((item) => item.enabled === enabled && item.step.enabled !== enabled)
+      .map(({ step }) => step.id);
+    if (!ids.length) continue;
+    const placeholders = ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+    await db.execute(
+      `UPDATE production_task_step SET enabled = ? WHERE task_id = CAST(? AS UNSIGNED) AND id IN (${placeholders})`,
+      [Number(enabled), task.id, ...ids],
+    );
   }
 }
 

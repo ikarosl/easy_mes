@@ -141,6 +141,35 @@ export function assertTaskAction(task: TaskRecord, action: TaskAction): void {
   }
 }
 
+export function changedTaskSteps(
+  steps: readonly TaskStep[],
+  { routeStepIds, orderedRouteStepIds }: Extract<TaskAction, { type: 'configure-steps' }>,
+) {
+  const available = new Set(steps.map((step) => step.routeStepId));
+  requireTaskSelection(routeStepIds, available);
+  const selected = new Set(routeStepIds);
+  const orders = new Map(orderedRouteStepIds?.map((id, index) => [id, index + 1]));
+  if (
+    orderedRouteStepIds &&
+    (orderedRouteStepIds.length !== available.size ||
+      orders.size !== available.size ||
+      steps.some((step) => !orders.has(step.routeStepId)))
+  ) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '请刷新任务，核对工序是否有遗漏或重复。',
+    );
+  }
+  return steps.flatMap((step) => {
+    const enabled = selected.has(step.routeStepId);
+    const stepOrder = orders.get(step.routeStepId) ?? step.stepOrder;
+    return enabled === step.enabled && stepOrder === step.stepOrder
+      ? []
+      : [{ step, enabled, stepOrder }];
+  });
+}
+
 export function requireTaskSelection(
   selected: readonly string[],
   available: ReadonlySet<string>,
