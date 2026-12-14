@@ -14,7 +14,7 @@
 
 批量任务下达时保存路线中可用的工序。任务详情不提供工序 SOP 下载。可在[工艺路线](../../product/routes/README.md#怎样配置路线工序和-sop)详情核对文件名和版本，下载权限见[技术文件](../../product/docs/technical-files.md)。
 
-任务详情的「辅助报工」列出本任务的辅助报工记录。哪些任务和工序可以报工，见[工作台报工](../docs/workbench-reporting.md)。
+要查本任务的报工，见[在哪里查两种报工？](../docs/workbench-reporting.md#在哪里查两种报工)
 
 ## 如何勾选和调整必做工序？
 

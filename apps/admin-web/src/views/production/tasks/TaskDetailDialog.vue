@@ -1,6 +1,6 @@
 <template>
   <RouteDialog
-    :model-value="visible"
+    :model-value="visible && !showAuxiliary"
     title="任务详情"
     width="min(1160px, calc(100% - 32px))"
     body-class="detail-aside-dialog-body"
@@ -21,6 +21,7 @@
     />
     <DetailAsideLayout
       v-if="task"
+      :class="{ 'task-step-layout': task.steps.length }"
       :inert="submitting"
     >
       <div class="detail-toolbar">
@@ -60,6 +61,14 @@
             :disabled="loading || failed || hasCustomStepOrder"
             @click="$emit('open-tracking', task.id)"
             >追踪卡与报工历史</el-button
+          >
+          <el-button
+            v-else-if="
+              !canViewTracking && task.taskType === 'mass_production' && task.status !== 'draft'
+            "
+            :disabled="loading || failed || hasCustomStepOrder"
+            @click="showAuxiliary = true"
+            >查看辅助报工</el-button
           >
         </div>
       </div>
@@ -217,15 +226,18 @@
               <div class="step-item-heading">
                 <span class="step-item-name">{{ step.stepName }}</span>
                 <span class="step-item-code">编码 {{ step.stepCode }}</span>
-              </div>
-              <div class="step-item-details">
                 <span
                   v-if="hasCustomStepOrder"
                   class="step-original-order"
                   >原序号 {{ step.stepOrder }}</span
                 >
+              </div>
+              <div
+                v-if="step.remark"
+                class="step-item-details"
+              >
                 <span class="step-item-remark"
-                  ><span class="step-item-remark-label">备注</span>{{ step.remark || '—' }}</span
+                  ><span class="step-item-remark-label">备注</span>{{ step.remark }}</span
                 >
               </div>
             </div>
@@ -307,12 +319,6 @@
           </template>
         </el-descriptions>
       </section>
-      <AuxiliaryReportRecords
-        v-if="task.status !== 'draft'"
-        :scope="scope"
-        :task-id="task.id"
-        :visible="visible"
-      />
       <template #aside>
         <ChangeHistoryTimeline
           :state="history.state.value"
@@ -333,6 +339,22 @@
         @click="refreshDetail"
         >刷新详情</el-button
       >
+    </template>
+  </RouteDialog>
+  <RouteDialog
+    v-if="showAuxiliary && task"
+    :model-value="visible"
+    :title="task.taskNo"
+    width="min(1100px, calc(100% - 32px))"
+    @update:model-value="showAuxiliary = $event"
+  >
+    <AuxiliaryReportRecords
+      :scope="scope"
+      :task-id="task.id"
+      :visible="visible"
+    />
+    <template #footer>
+      <el-button @click="showAuxiliary = false">返回任务详情</el-button>
     </template>
   </RouteDialog>
 </template>
@@ -392,6 +414,7 @@ const emit = defineEmits<{
 
 const { stepList, stepItemClassName, startStepDrag, updateStepDrag, dropStep, finishStepDrag } =
   useTaskStepDrag(moveStep);
+const showAuxiliary = ref(false);
 const displayStepIds = ref<string[]>([]);
 const stepOrderAnnouncement = ref('');
 
@@ -485,6 +508,7 @@ watch(
   [() => props.task, () => props.visible],
   ([task, visible], [previousTask]) => {
     if (task !== previousTask) {
+      if (task?.id !== previousTask?.id) showAuxiliary.value = false;
       clearFailure();
       const ownChange = task && task.id === previousTask?.id && task.version === savedVersion;
       savedVersion = undefined;
@@ -645,15 +669,18 @@ function runPrimary(task: ProductionTask): void {
 .step-section-actions :deep(.el-button + .el-button) {
   margin-left: 0;
 }
+.task-step-layout {
+  container-type: size;
+  block-size: var(--route-overlay-height, 100dvh);
+}
 .step-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 42vh;
+  max-block-size: 90cqh;
   margin: 0;
   padding: 6px 4px 6px 2px;
   overflow-y: auto;
-  overscroll-behavior: contain;
   list-style: none;
   container-type: inline-size;
 }
