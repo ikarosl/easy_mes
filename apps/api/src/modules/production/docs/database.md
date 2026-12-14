@@ -1,6 +1,6 @@
 # 工单、任务和追踪卡怎样建表？
 
-生产模块写入工单、任务、任务工序、追踪卡、报工、实物码绑定、随盘异常及盘量变动。工单办理和任务关联规则见[模块首页](../README.md)。
+生产模块写入工单、任务、任务工序、追踪卡、报工、实物码绑定、随盘异常及盘量变动。工单办理和任务关联规则见[工单和任务](work-orders.md)。
 
 | 从哪里查 | 查到什么 | 这样存的原因 |
 | --- | --- | --- |
@@ -72,7 +72,7 @@
 | `cancel_reason` / `close_reason` | TEXT，可空 | 取消或关闭的原因 |
 | `close_type` | VARCHAR(30)，可空 | 未生产关闭、短产关闭或完工归档 |
 
-工单号建唯一索引。批量和研发工单共用 `work_order` 日序号。创建时在同一事务中[登记提交的单号](../../../common/numbering/docs/database.md)、写入工单、成功操作日志及[幂等表](../../../common/idempotency/docs/database.md)的首次成功结果。工单号和任务号分别参与各自创建请求的内容比对。同一办理人用同一请求标识和相同内容重试，返回首次成功结果。按任务的工单 ID 汇总非取消任务的计划量；已报工数量和最终产出各自按对应记录查询。办理人和更改经过写[操作日志](../../../common/audit/docs/database.md)。
+工单号建唯一索引。批量和研发工单共用 `work_order` 日序号。创建时在同一事务中[登记提交的单号](../../../common/numbering/docs/database.md)、写入工单、成功操作日志及[幂等表](../../../common/idempotency/docs/database.md)的首次成功结果。工单号和任务号分别参与各自创建请求的内容比对。同一办理人用同一请求标识和相同内容重试，返回首次成功结果。按任务的工单 ID 汇总非取消任务的计划量。已报工数量查[报工明细](#怎样汇总追踪卡和辅助报工)。办理人和更改经过写[操作日志](../../../common/audit/docs/database.md)。
 
 ### 2. 独立任务的产品和路线存在哪里？
 
@@ -132,7 +132,7 @@
 | `voided_at` / `voided_by` | 时间点 / ID，可空 | 作废时间和办理账号 |
 | `version` | INT UNSIGNED，默认 1 | 防止并发办理同一张卡时覆盖盘量、位置或状态 |
 
-卡号唯一，以 `(task_id, id)` 列出任务的卡。生产接口负责核对目标工序与卡属同一任务。打印和补打读取已有卡。作废误建卡与释放正常单件实物码绑定在同一事务提交。烤盘占用按[烤盘解绑规则](../README.md#烤盘怎样登记和周转)处理。
+卡号唯一，以 `(task_id, id)` 列出任务的卡。生产接口负责核对目标工序与卡属同一任务。打印和补打读取已有卡。作废误建卡与释放正常单件实物码绑定在同一事务提交。烤盘占用按[烤盘解绑规则](tracking.md#烤盘怎样登记和周转)处理。
 
 ### 哪只烤盘正在承载哪张卡？
 
@@ -170,7 +170,7 @@
 
 同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。按作业完成时间查询用 `idx_tracking_visit_completed (completed_at, id)`，按任务工序和完成时间查询用 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)、[本站人员和完工字段](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)、[移除报工单位](../../../../../../packages/database/migrations/0031_production_report_quantity.up.sql)及[统一报工明细](../../../../../../packages/database/migrations/0034_production_work_report.up.sql)。
 
-按本站作业 ID 查[报工明细](#怎样汇总追踪卡和辅助报工)中的数量、办理组长和登录账号。更正操作员时，生产模块在同一事务中更新作业和报工明细，按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。已完成的工序数量和最终产出各自记录。
+按本站作业 ID 查[报工明细](#怎样汇总追踪卡和辅助报工)中的数量、办理组长和登录账号。更正操作员时，生产模块在同一事务中更新作业和报工明细，按本站作业 ID 写[操作日志](../../../common/audit/docs/database.md)，保留原操作员、新操作员、原因、办理组长、登录账号和时间。末站报工量也只表示该工序的完成量，不能用来推算[成品产出](../README.md#为什么产出记录总是空的)。
 
 查 0029 以前的建卡、到站和报工记录时，`personnel_*` 只表明当时登记了谁。旧记录没有单独登记组长或操作员。
 

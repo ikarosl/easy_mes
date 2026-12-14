@@ -20,7 +20,7 @@
 
 单件刻码的绑定、改号和解绑以绑定 ID 为目标，保留每次使用的号码和办理人。报废更正以原随盘异常 ID 为目标，操作编码为 `production.tracking.abnormality.correct_scrap`。快照字段的含义见[一次报废包括哪些实物码](../../../modules/production/docs/database.md#一次报废包括哪些实物码)。
 
-[追踪卡作废资格查询](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-card-void-query.ts)按卡 ID（`target_id`）和单盘建卡操作编码（`action`）读取 `after_data.firstStepId`，用来识别建卡时自动登记的首站。可作废的情况见[生产管理](../../../modules/production/README.md#哪些误建的追踪卡可以作废)。
+[追踪卡作废资格查询](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-card-void-query.ts)按卡 ID（`target_id`）和单盘建卡操作编码（`action`）读取 `after_data.firstStepId`，用来识别建卡时自动登记的首站。可作废的情况见[追踪卡作废条件](../../../modules/production/docs/tracking.md#哪些误建的追踪卡可以作废)。
 
 [报工操作员更正历史](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-operator-corrections-query.ts)以本站作业 ID 为 `target_id`，按 `production.tracking.visit.correct_operator` 查日志。从 `before_data` 和 `after_data` 读取原操作员和新操作员，从 `after_data` 读取办理组长和原因。登录账号和时间取 `actor_id` 与 `created_at`，按时间和日志 `id` 分页。
 
