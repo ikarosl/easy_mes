@@ -409,12 +409,16 @@ export class MysqlTrackingRepository extends TrackingRepository {
             );
           const tray = await lockBakingTray(db, trayId);
           if (tray.card_id === null) {
-            await requireCreationStep(db, task, input.stepId);
+            const first = await requireCreationStep(db, task, input.stepId, input.cardNo);
             if (!mayCreate)
               throw new BusinessRuleError(
                 'forbidden',
                 'FORBIDDEN',
-                '扫空盘建卡还需要办理追踪卡权限',
+                `烤盘 ${input.cardNo} 尚未绑定追踪卡。请核对盘号，建卡还需要「办理追踪卡」权限。`,
+              );
+            if (input.createIfEmpty !== true)
+              throw trackingStateConflict(
+                `烤盘 ${input.cardNo} 尚未绑定追踪卡。请核对盘号，需要在「${first.step_name}」建卡时先勾选「扫空盘自动建卡」。`,
               );
             if (input.quantity === undefined)
               throw new BusinessRuleError(
@@ -465,12 +469,14 @@ export class MysqlTrackingRepository extends TrackingRepository {
           throw trackingStateConflict('这张追踪卡已作废或整盘报废，无法扫码流转');
         }
         const person = await this.requireLeader(db, input.personnelId);
-        const [[existing]] = await db.execute<VisitIdRow[]>(
-          `SELECT id FROM production_tracking_visit
-         WHERE card_id = CAST(? AS UNSIGNED) AND task_step_id = CAST(? AS UNSIGNED)`,
-          [card.id, input.stepId],
+        const [visits] = await db.execute<
+          (RowDataPacket & { task_step_id: string; completed_at: string | null })[]
+        >(
+          'SELECT task_step_id, completed_at FROM production_tracking_visit WHERE card_id = CAST(? AS UNSIGNED)',
+          [card.id],
         );
-        if (existing)
+        const visited = new Map(visits.map((visit) => [visit.task_step_id, visit]));
+        if (visited.has(input.stepId))
           return {
             card: await readTrackingCard(db, card.id),
             duplicate: true,
@@ -487,14 +493,14 @@ export class MysqlTrackingRepository extends TrackingRepository {
         ) {
           throw trackingStateConflict('当前卡状态和到站记录不符，请刷新并核对追踪卡');
         }
-        if (card.current_task_step_id !== null) {
-          const [[previous]] = await db.execute<
-            (RowDataPacket & { completed_at: string | null })[]
-          >(
-            `SELECT completed_at FROM production_tracking_visit
-             WHERE card_id = CAST(? AS UNSIGNED) AND task_step_id = CAST(? AS UNSIGNED)`,
-            [card.id, card.current_task_step_id],
+        const next = steps.find((step) => step.enabled && !visited.has(step.id));
+        if (next && next.id !== target.id) {
+          throw trackingStateConflict(
+            `本盘应先到「${next.step_name}」（序号 ${next.step_order}）。请核对盘号和当前工作工序。`,
           );
+        }
+        if (card.current_task_step_id !== null) {
+          const previous = visited.get(card.current_task_step_id);
           if (!previous) throw trackingStateConflict('前站缺少到站记录，请刷新并核对追踪卡');
           if (previous.completed_at === null) {
             return {
@@ -673,12 +679,18 @@ async function requireCreationStep(
   db: PoolConnection,
   task: LockedTrackingTask,
   stepId?: string,
-): Promise<void> {
+  trayNo?: string,
+) {
   requireExecutingTrackingTask(task.task_type, task.status);
-  const steps = await readTrackingSteps(db, task.id);
-  if (!steps.some((step) => step.enabled && (stepId === undefined || step.id === stepId))) {
-    throw trackingStateConflict('请刷新后选择本任务的必做工序');
+  const first = (await readTrackingSteps(db, task.id)).find((step) => step.enabled);
+  if (!first) throw trackingStateConflict('本任务没有必做工序，请刷新任务并核对工序。');
+  if (stepId !== undefined && stepId !== first.id) {
+    const message = trayNo ? `烤盘 ${trayNo} 尚未绑定追踪卡。请核对盘号。` : '';
+    throw trackingStateConflict(
+      `${message}只能在首道必做工序「${first.step_name}」（序号 ${first.step_order}）建卡。`,
+    );
   }
+  return first;
 }
 
 function requireMutableTrackingCard(card: LockedTrackingCard): void {

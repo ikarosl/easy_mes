@@ -129,7 +129,11 @@ export interface ReviewedTaskDemand {
 
 export type TaskAction =
   | { type: 'release'; routeStepIds?: readonly string[] }
-  | { type: 'configure-steps'; routeStepIds: readonly string[] }
+  | {
+      type: 'configure-steps';
+      routeStepIds: readonly string[];
+      orderedRouteStepIds?: readonly string[];
+    }
   | { type: 'start' }
   | { type: 'finish'; mode: TaskFinishMode; reason: string; reviewedDemands?: ReviewedTaskDemand[] }
   | { type: 'cancel'; reason: string; reviewedDemands?: ReviewedTaskDemand[] }

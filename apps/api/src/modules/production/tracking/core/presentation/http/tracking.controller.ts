@@ -228,7 +228,7 @@ export class TrackingController {
   @RequirePermission(workbenchPermissions.operate)
   @ApiOperation({
     operationId: 'createProductionTrackingCard',
-    summary: '现场建卡并在所选工序到站',
+    summary: '现场建卡并在首道必做工序到站',
   })
   @ApiCreatedResponse({ type: TrackingCardDetailDto })
   @ApiTrackingWrite()

@@ -190,9 +190,11 @@
         ><el-icon><FullScreen /></el-icon
       ></span>
       <strong>{{ trayMode ? '等待扫描烤盘二维码' : '等待识别条形码标签' }}</strong>
-      <p v-if="trayMode">在所选工序扫空盘按本盘数量建卡，后续工序扫同一盘号到站。</p>
+      <p v-if="trayMode">
+        扫已绑定的烤盘到站。首道必做工序勾选「扫空盘自动建卡」后，扫空盘会按本盘数量建卡。
+      </p>
       <p v-else>
-        选择任务、工作工序与登记组长后扫码到站。当前工序可先建卡，后续工序沿用同一个追踪码。
+        选择任务、工作工序与登记组长后扫码到站。现场建卡只能在首道必做工序办理，后续工序沿用同一个追踪码。
       </p>
     </section>
     <div
@@ -295,7 +297,7 @@ const flowHint = computed(() => {
   if (props.readOnlyReason) return props.readOnlyReason;
   if (card.status === 'voided' || card.status === 'scrapped' || card.status === 'completed')
     return '可打开追踪详情查看到站、报工与异常记录。';
-  if (card.status === 'unused') return '追踪卡已生成，实物进入任一必做工序时扫码到站。';
+  if (card.status === 'unused') return '追踪卡已生成，实物进入首道必做工序时扫码到站。';
   if (currentVisit.value?.completedAt)
     return card.requiredStepsCompleted
       ? '本盘必做工序已全部报工，等待确认产出。'

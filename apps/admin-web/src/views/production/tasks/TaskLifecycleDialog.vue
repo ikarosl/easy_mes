@@ -317,10 +317,10 @@ const blockedReason = computed(() => {
 const instruction = computed(() => {
   switch (props.mode) {
     case 'configure-steps':
-      return '未产出的卡按最新勾选核对。取消勾选后，该工序不能再接收新到站的卡，已到站的卡仍须完成报工。';
+      return '未产出的卡从上到下依次办理剩余的必做工序。取消勾选后，该工序不能再接收新到站的卡，已到站的卡仍须完成报工。';
     case 'release':
       return currentTask.value.taskType === 'mass_production'
-        ? '每张卡都要完成勾选的工序，可按现场需要选择先后顺序。'
+        ? '每张卡从上到下依次办理勾选的工序。下达后可在任务详情拖动调整顺序。'
         : '下达后研发任务进入待开工状态。';
     case 'start':
       return `${taskMaterialLabel(currentTask.value.materialStatus)}。确认后记录本次开工时间和办理人。`;

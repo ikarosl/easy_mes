@@ -209,10 +209,24 @@ class RequiredStepsDto {
   routeStepIds!: string[];
 }
 
-export class ConfigureTaskStepsDto extends IntersectionType(
-  WorkOrderVersionDto,
-  RequiredStepsDto,
-) {}
+export class ConfigureTaskStepsDto extends IntersectionType(WorkOrderVersionDto, RequiredStepsDto) {
+  @ApiPropertyOptional({
+    type: [String],
+    minItems: 1,
+    maxItems: 200,
+    description: '按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。省略时保持原顺序。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateBy({
+    name: 'orderedRouteStepIds',
+    validator: {
+      validate: (ids: unknown) => Array.isArray(ids) && ids.length > 0 && ids.every(isDatabaseId),
+    },
+  })
+  orderedRouteStepIds?: string[];
+}
 export class ReleaseProductionTaskDto extends IntersectionType(
   WorkOrderVersionDto,
   PartialType(RequiredStepsDto, { skipNullProperties: false }),

@@ -4,7 +4,7 @@
     title="任务详情"
     width="min(1160px, calc(100% - 32px))"
     body-class="detail-aside-dialog-body"
-    :before-close="() => !submitting && $emit('close')"
+    :before-close="closeDetail"
     :show-close="!submitting"
   >
     <el-alert
@@ -37,13 +37,13 @@
           <el-button
             v-if="canTransition && primaryTaskCommand(task)"
             type="primary"
-            :disabled="loading || failed"
+            :disabled="loading || failed || hasCustomStepOrder"
             @click="runPrimary(task)"
             >{{ primaryLabel(task) }}</el-button
           >
           <el-button
             v-if="canUpdate && canOpenTaskEditor(task)"
-            :disabled="loading || failed"
+            :disabled="loading || failed || hasCustomStepOrder"
             @click="$emit('edit', task)"
             >编辑</el-button
           >
@@ -57,7 +57,7 @@
           >
           <el-button
             v-if="canViewTracking && task.taskType === 'mass_production' && task.status !== 'draft'"
-            :disabled="loading || failed"
+            :disabled="loading || failed || hasCustomStepOrder"
             @click="$emit('open-tracking', task.id)"
             >追踪卡与报工历史</el-button
           >
@@ -68,7 +68,7 @@
         v-if="task.status === 'draft' && task.taskType === 'mass_production'"
         class="detail-note"
       >
-        下达时勾选本任务的必做工序，每张卡可按实际加工顺序报工。
+        下达时勾选必做工序，下达后可拖动调整顺序。每张卡从上到下依次办理勾选的工序。
       </InlineHint>
       <el-descriptions
         class="task-descriptions"
@@ -135,19 +135,31 @@
               v-if="canConfigureSteps"
               link
               type="primary"
-              :disabled="loading || failed"
+              :disabled="stepChangeLocked || hasCustomStepOrder"
               @click="$emit('command', task, 'configure-steps')"
               >调整必做工序</el-button
             >
             <el-button
+              v-if="hasCustomStepOrder && canConfigureSteps"
+              type="primary"
+              size="small"
+              :disabled="stepChangeLocked"
+              @click="saveStepOrder"
+              >保存顺序</el-button
+            >
+            <el-button
+              v-if="hasCustomStepOrder && canConfigureSteps"
               link
               type="primary"
-              :disabled="!hasCustomStepOrder"
+              :disabled="submitting"
               @click="restoreStepOrder"
               >恢复原排列</el-button
             >
           </div>
         </div>
+        <InlineHint v-if="canConfigureSteps"
+          >拖动后点「保存顺序」，各盘按新顺序办理剩余的必做工序。已到站的盘先完成本站报工。</InlineHint
+        >
         <el-alert
           v-if="failure"
           :closable="false"
@@ -182,10 +194,11 @@
               <button
                 type="button"
                 class="step-drag-handle"
-                draggable="true"
+                :disabled="stepChangeLocked"
+                :draggable="!stepChangeLocked"
                 :data-step-id="step.id"
                 :aria-label="stepDragLabel(step, index)"
-                title="拖动调整显示顺序，也可使用方向键、Home 和 End"
+                title="拖动调整任务工序顺序，也可使用方向键、Home 和 End"
                 @dragstart="handleStepDragStart($event, step.id)"
                 @dragend="finishStepDrag"
                 @keydown="handleStepKeydown($event, step.id)"
@@ -221,7 +234,7 @@
               <span>必做</span>
               <el-switch
                 :model-value="step.enabled"
-                :disabled="stepChangeLocked"
+                :disabled="stepChangeLocked || hasCustomStepOrder"
                 :loading="submitting && changingStepId === step.id"
                 :aria-label="`原序号 ${step.stepOrder}，${step.stepName}必做`"
                 @change="toggleRequiredStep(step)"
@@ -312,13 +325,13 @@
     <template #footer>
       <el-button
         :disabled="submitting"
-        @click="$emit('close')"
+        @click="closeDetail"
         >关闭</el-button
       >
       <el-button
         :loading="loading"
         :disabled="submitting"
-        @click="$emit('refresh')"
+        @click="refreshDetail"
         >刷新详情</el-button
       >
     </template>
@@ -328,6 +341,7 @@
 <script setup lang="ts">
 import { taskFinishModeLabels } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
+import { RouteMessageBox } from '../../../utils/route-message-box';
 import { computed, nextTick, ref, watch } from 'vue';
 import { configureProductionTaskSteps } from '../../../api/generated/production-tasks';
 import { publishTaskChange } from './task-changes';
@@ -430,6 +444,27 @@ async function toggleRequiredStep(step: TaskStep): Promise<void> {
   applyStepChange(saved);
 }
 
+async function saveStepOrder(): Promise<void> {
+  const task = props.task;
+  if (!task || stepChangeLocked.value || !hasCustomStepOrder.value) return;
+  changingStepId.value = undefined;
+  const orderedRouteStepIds = displayedSteps.value.map((step) => step.routeStepId);
+  const routeStepIds = displayedSteps.value
+    .filter((step) => step.enabled)
+    .map((step) => step.routeStepId);
+  applyStepChange(
+    await submit(
+      (options) =>
+        configureProductionTaskSteps(
+          task.id,
+          { version: task.version, routeStepIds, orderedRouteStepIds },
+          options,
+        ),
+      task.id,
+    ),
+  );
+}
+
 async function retryStepChange(): Promise<void> {
   applyStepChange(await retry());
 }
@@ -461,8 +496,9 @@ watch(
       const ownChange = task && task.id === previousTask?.id && task.version === savedVersion;
       savedVersion = undefined;
       if (ownChange) return;
-    } else if (visible && savedVersion !== undefined) {
-      emit('refresh');
+    } else {
+      if (visible && savedVersion !== undefined) emit('refresh');
+      return;
     }
     displayStepIds.value = task?.steps.map(({ id }) => id) ?? [];
     finishStepDrag();
@@ -558,7 +594,7 @@ function finishStepDrag(): void {
 }
 
 function moveStep(stepId: string, target: StepDropTarget): boolean {
-  if (stepId === target.id) return false;
+  if (stepChangeLocked.value || stepId === target.id) return false;
   const nextStepIds = displayStepIds.value.filter((id) => id !== stepId);
   const targetIndex = nextStepIds.indexOf(target.id);
   if (targetIndex < 0) return false;
@@ -607,6 +643,34 @@ function handleStepKeydown(event: KeyboardEvent, stepId: string): void {
   if (moveStep(stepId, target)) focusStepHandle(stepId);
 }
 
+async function allowDiscardOrder(): Promise<boolean> {
+  if (submitting.value) return false;
+  if (!hasCustomStepOrder.value || savedVersion !== undefined) return true;
+  if (failure.value?.kind === 'unconfirmed' || failure.value?.kind === 'blocked') {
+    return RouteMessageBox.confirm(
+      '顺序是否已保存尚未确认。请重试原请求或刷新任务核对。',
+      '保存结果待确认',
+      { type: 'warning', confirmButtonText: '继续离开', cancelButtonText: '返回核对' },
+    ).then(
+      () => true,
+      () => false,
+    );
+  }
+  return RouteMessageBox.confirm('工序顺序还未保存，放弃这次调整吗？', '工序顺序未保存', {
+    type: 'warning',
+    confirmButtonText: '放弃调整',
+    cancelButtonText: '继续调整',
+  }).then(
+    () => true,
+    () => false,
+  );
+}
+async function closeDetail(): Promise<void> {
+  if (await allowDiscardOrder()) emit('close');
+}
+async function refreshDetail(): Promise<void> {
+  if (await allowDiscardOrder()) emit('refresh');
+}
 function restoreStepOrder(): void {
   displayStepIds.value = [...originalStepIds.value];
   finishStepDrag();

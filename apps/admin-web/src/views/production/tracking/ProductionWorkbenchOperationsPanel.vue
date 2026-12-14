@@ -193,20 +193,36 @@
               </div>
             </div>
           </form>
+          <el-text
+            v-if="scanFailure && !scanUnknown && !scanConflict"
+            type="danger"
+            role="alert"
+            >{{ scanFailure }}</el-text
+          >
           <div class="batch-tools">
             <div
-              v-if="canManage && canOperate"
+              v-if="
+                canManage &&
+                canOperate &&
+                (firstStepSelected || createUnknown || createConflict || printRecovery)
+              "
               class="create-card-bar"
             >
               <form
                 class="create-controls"
                 @submit.prevent="createOne(true)"
               >
+                <el-checkbox
+                  v-if="trayMode && firstStepSelected"
+                  v-model="createIfEmpty"
+                  :disabled="setupLocked || !canCreate"
+                  >扫空盘自动建卡</el-checkbox
+                >
                 <label for="workbench-create-quantity">本盘数量</label>
                 <ProductionQuantityInput
                   id="workbench-create-quantity"
                   v-model="createQuantity"
-                  :disabled="setupLocked || !canCreate"
+                  :disabled="setupLocked || !canCreate || (trayMode && !createIfEmpty)"
                 />
                 <el-popover
                   v-if="active && (createUnknown || createConflict || printRecovery)"
@@ -257,7 +273,7 @@
                   />
                 </el-popover>
                 <el-button
-                  v-else
+                  v-else-if="!trayMode"
                   class="create-card-action"
                   native-type="submit"
                   type="primary"
@@ -268,8 +284,8 @@
                   生成并到站
                 </el-button>
                 <el-tooltip
-                  v-if="development"
-                  content="仅跳过打印，仍会登记所选工序到站"
+                  v-if="development && !trayMode"
+                  content="仅跳过打印，仍会登记首道工序到站"
                 >
                   <el-button
                     :loading="creating"
@@ -287,8 +303,8 @@
               >
             </div>
             <el-button
-              v-if="canManage"
-              :disabled="trayMode || !taskReady || !leaderId || setupLocked"
+              v-if="canManage && !trayMode && (!stepId || firstStepSelected)"
+              :disabled="!taskReady || !leaderId || setupLocked"
               @click="bulkOpen = true"
               >批量预生成</el-button
             >
@@ -539,12 +555,10 @@ const stepReady = computed(() => selectableSteps.value.some((step) => step.id ==
 const canScan = computed(
   () => canOperate.value && taskReady.value && stepReady.value && Boolean(leaderId.value),
 );
-const canCreate = computed(
-  () =>
-    canScan.value &&
-    canManage.value &&
-    Boolean(context.value?.steps.some((step) => step.enabled && step.id === stepId.value)),
+const firstStepSelected = computed(
+  () => context.value?.steps.find((step) => step.enabled)?.id === stepId.value,
 );
+const canCreate = computed(() => canScan.value && canManage.value && firstStepSelected.value);
 
 type ScanResult = Awaited<ReturnType<typeof scanProductionTrackingCard>>['data'];
 type ScanRequest = Parameters<typeof scanProductionTrackingCard>[0];
@@ -567,9 +581,18 @@ const {
 } = useTrackingSubmission<ScanResult>(
   scope,
   (result) => !!result.card?.id && Array.isArray(result.card.visits),
-  'global',
+  'transport',
 );
 const trayMode = ref(false);
+const createIfEmpty = ref(false);
+watch(
+  [taskId, stepId, trayMode, () => context.value?.steps.find((step) => step.enabled)?.id],
+  () => {
+    createIfEmpty.value = false;
+    createError.value = '';
+  },
+  { flush: 'sync' },
+);
 const scanText = ref('');
 const scanResult = ref('');
 const scanInput = useTemplateRef<{ focus: () => void }>('scanInput');
@@ -826,10 +849,8 @@ async function scan(code?: string): Promise<void> {
   const cardNo = trayMode.value ? text : normalizeTrackingCardNo(text);
   if (!cardNo) return;
   scanText.value = cardNo;
-  const quantity =
-    trayMode.value && canCreate.value && createQuantity.value.trim()
-      ? parseProductionQuantity(createQuantity.value)
-      : undefined;
+  const allowCreation = trayMode.value && canCreate.value && createIfEmpty.value;
+  const quantity = allowCreation ? parseProductionQuantity(createQuantity.value) : undefined;
   if (quantity === null) {
     createError.value = invalidProductionQuantityMessage;
     return;
@@ -840,7 +861,9 @@ async function scan(code?: string): Promise<void> {
     stepId: stepId.value,
     personnelId: person,
     cardNo,
-    ...(trayMode.value ? { scanMode: 'tray', quantity: quantity ?? undefined } : {}),
+    ...(trayMode.value
+      ? { scanMode: 'tray', ...(allowCreation ? { createIfEmpty: true, quantity } : {}) }
+      : {}),
   };
   lastScanRequest = payload;
   acceptScan(await submitScan((options) => scanProductionTrackingCard(payload, options)), payload);
@@ -850,7 +873,14 @@ async function recoverScan(): Promise<void> {
   if (active.value && payload) acceptScan(await retryScan(), payload);
 }
 function acceptScan(result: ScanResult | undefined, payload: ScanRequest): void {
-  if (!result) return;
+  if (!result) {
+    if (!scanUnknown.value && !scanConflict.value && scanFailure.value) {
+      clearCard();
+      scanText.value = '';
+      if (active.value) void nextTick(() => scanInput.value?.focus());
+    }
+    return;
+  }
   currentRead.invalidate();
   resetVisit();
   currentCard.value = result.card;
@@ -1093,7 +1123,7 @@ useActivePageSerialScan(
     !setupLocked.value &&
     !scanText.value.trim() &&
     !composing.value,
-  [taskId, stepId, leaderId, trayMode],
+  [taskId, stepId, leaderId, trayMode, createIfEmpty],
   (code) => scan(code),
 );
 </script>

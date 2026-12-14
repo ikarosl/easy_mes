@@ -164,10 +164,33 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       if (result.affectedRows !== 1) throw versionConflict();
       if (change.type === 'release') await writeTaskSteps(db, id, change.steps);
       if (change.type === 'configure-steps' && previousSteps) {
-        requireTaskSelection(
-          change.routeStepIds,
-          new Set(previousSteps.map((step) => step.routeStepId)),
-        );
+        const available = new Set(previousSteps.map((step) => step.routeStepId));
+        requireTaskSelection(change.routeStepIds, available);
+        if (change.orderedRouteStepIds) {
+          const order = change.orderedRouteStepIds;
+          if (
+            order.length !== available.size ||
+            new Set(order).size !== available.size ||
+            order.some((step) => !available.has(step))
+          ) {
+            throw new BusinessRuleError(
+              'invalid-input',
+              'VALIDATION_ERROR',
+              '请刷新任务，核对工序是否有遗漏或重复。',
+            );
+          }
+          // 先腾出原序号，避免两道工序交换位置时触发任务内序号唯一约束。
+          const offset = Math.max(...previousSteps.map((step) => step.stepOrder));
+          await db.execute(
+            'UPDATE production_task_step SET step_order = step_order + ? WHERE task_id = CAST(? AS UNSIGNED)',
+            [offset, id],
+          );
+          const positions = order.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+          await db.execute(
+            `UPDATE production_task_step SET step_order = FIELD(route_step_id, ${positions}) WHERE task_id = CAST(? AS UNSIGNED)`,
+            [...order, id],
+          );
+        }
         const placeholders = change.routeStepIds.map(() => 'CAST(? AS UNSIGNED)').join(', ');
         await db.execute(
           `UPDATE production_task_step SET enabled = route_step_id IN (${placeholders}) WHERE task_id = CAST(? AS UNSIGNED)`,

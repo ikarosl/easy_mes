@@ -226,14 +226,14 @@ export class ProductionTaskController {
   @ApiProductionTaskAction()
   configureSteps(
     @Param() { id }: WorkOrderIdParamDto,
-    @Body() { version, routeStepIds }: ConfigureTaskStepsDto,
+    @Body() { version, routeStepIds, orderedRouteStepIds }: ConfigureTaskStepsDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
   ): Promise<ProductionTaskDetailDto> {
     return this.tasks.runAction(
       id,
       version,
-      { type: 'configure-steps', routeStepIds },
+      { type: 'configure-steps', routeStepIds, orderedRouteStepIds },
       taskCommandContext(actorId, request),
     );
   }

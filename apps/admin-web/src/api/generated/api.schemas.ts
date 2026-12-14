@@ -5573,6 +5573,12 @@ export interface ConfigureTaskStepsDto {
    * @maxItems 200
    */
   routeStepIds: string[];
+  /**
+   * 按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。省略时保持原顺序。
+   * @minItems 1
+   * @maxItems 200
+   */
+  orderedRouteStepIds?: string[];
 }
 
 export interface ReleaseProductionTaskDto {
@@ -6368,7 +6374,7 @@ export interface TrackingCardsCreatedDto {
 }
 
 /**
- * tray 表示输入为烤盘二维码。空盘用 quantity 在所选工序建卡。
+ * tray 表示输入为烤盘二维码。
  */
 export type ScanProductionTrackingCardDtoScanMode =
   (typeof ScanProductionTrackingCardDtoScanMode)[keyof typeof ScanProductionTrackingCardDtoScanMode];
@@ -6390,8 +6396,10 @@ export interface ScanProductionTrackingCardDto {
    * @maxLength 150
    */
   cardNo: string;
-  /** tray 表示输入为烤盘二维码。空盘用 quantity 在所选工序建卡。 */
+  /** tray 表示输入为烤盘二维码。 */
   scanMode?: ScanProductionTrackingCardDtoScanMode;
+  /** 仅首道必做工序扫空盘时可按本盘数量自动建卡，默认关闭。 */
+  createIfEmpty?: boolean;
   /**
    * @minimum 1
    * @maximum 99999999

@@ -219,7 +219,7 @@ export const listProductionTrackingReports = (
   );
 };
 /**
- * @summary 现场建卡并在所选工序到站
+ * @summary 现场建卡并在首道必做工序到站
  */
 export const createProductionTrackingCard = (
   taskId: string,

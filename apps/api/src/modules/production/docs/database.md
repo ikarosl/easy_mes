@@ -106,8 +106,8 @@
 | --- | --- | --- |
 | `id` / `task_id` / `route_step_id` | ID | 本行、所属任务和来源路线步骤 |
 | `process_step_id` | ID | 下达时路线步骤对应的标准工序，报工按此 ID 跨任务汇总 |
-| `step_order` | INT UNSIGNED | 展示序号 |
-| `enabled` | TINYINT，默认 1 | 1 为必做，0 为未勾选。调整时只更新该标志，保留任务工序 ID |
+| `step_order` | INT UNSIGNED | 任务内顺序，下达时取路线序号，调整后按任务的新排列保存 |
+| `enabled` | TINYINT，默认 1 | 1 为必做，0 为未勾选。调整必做和排序均保留任务工序 ID |
 | `step_code` / `step_name` | VARCHAR(100) | 下达时的工序编码和名称 |
 | `description` | VARCHAR(255)，可空 | 历史工序说明，新下达留空 |
 | `default_sop_file_id` / `override_sop_file_id` | ID，可空 | 历史默认和指定文件 ID，新下达留空 |
@@ -115,7 +115,7 @@
 | `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 历史文件存储键，新下达留空 |
 | `remark` | TEXT，可空 | 在路线中为该步骤填写的备注 |
 
-`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。下达和调整用 `routeStepIds` 指定勾选的来源步骤。调整时锁定任务并核对版本，更新任务版本和工序勾选，按 `production-task.configure-steps` 记录前后工序清单。查历史作业和报工时包含已取消的工序。
+`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。下达和调整用 `routeStepIds` 指定勾选的来源步骤。调整时可用 `orderedRouteStepIds` 指定全部步骤的顺序。锁定任务并核对版本，更新任务版本、工序勾选和排列，按 `production-task.configure-steps` 记录调整前后勾选的必做工序及其序号。未勾选工序的排列查当前任务。查历史作业和报工时包含已取消的工序。
 
 ### 4. 一盘实物现在走到哪一站？
 
@@ -140,7 +140,7 @@
 
 批量登记的请求回执在 `ids` 中按顺序保存本批实际分配的烤盘 ID。每只盘各有一条 `production.baking_tray.register` 操作日志，可按回执中的 ID 核对日志的 `target_id`。
 
-`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。在所选工序扫空盘时，建卡、首次到站、绑定和审计共用同一事务。手动解绑和作废追踪卡都会将 `card_id` 置空。要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `manual`（手动解绑）和 `voided`（作废卡时自动释放）。历史日志中的 `final_inspection` 表示终检完成后解绑，`scrapped` 表示整盘报废并清空后解绑。
+`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。在首道必做工序[扫空盘自动建卡](tracking.md#烤盘怎样登记和周转)时，建卡、首次到站、绑定和审计共用同一事务。手动解绑和作废追踪卡都会将 `card_id` 置空。要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `manual`（手动解绑）和 `voided`（作废卡时自动释放）。历史日志中的 `final_inspection` 表示终检完成后解绑，`scrapped` 表示整盘报废并清空后解绑。
 
 | 字段 | 类型和默认值 | 用途 |
 | --- | --- | --- |
@@ -168,7 +168,7 @@
 | `completed_at` | 时间点，可空 | 首次完成本站的时间，操作员更正期限以此为准 |
 | `completion_kind` | VARCHAR(20)，可空 | `reported` 表示组长确认报工，`scrapped` 表示待报工时整盘报废结束本站 |
 
-拿到追踪卡号后，先按 `production_tracking_card.card_no` 查卡的 `id`。查询本盘实际第几次到站时，按 `arrived_at, id` 排序。知道任务工序的展示序号时，用卡的 `task_id` 和 `step_order` 查 `production_task_step.id`，对应[任务工序唯一索引](../../../../../../packages/database/migrations/0015_production_tasks.up.sql) `uk_production_task_step_order (task_id, step_order)`。
+拿到追踪卡号后，先按 `production_tracking_card.card_no` 查卡的 `id`。查询本盘实际第几次到站时，按 `arrived_at, id` 排序。知道任务工序的当前序号时，用卡的 `task_id` 和 `step_order` 查 `production_task_step.id`，对应[任务工序唯一索引](../../../../../../packages/database/migrations/0015_production_tasks.up.sql) `uk_production_task_step_order (task_id, step_order)`。
 
 同卡同工序只存一条到站记录。用卡 ID 和任务工序 ID 查唯一索引 `uk_tracking_visit_card_step (card_id, task_step_id)`，即可得到这次作业的记录主键 `production_tracking_visit.id`。按作业完成时间查询用 `idx_tracking_visit_completed (completed_at, id)`，按任务工序和完成时间查询用 `idx_tracking_visit_step (task_step_id, completed_at)`。字段与索引见[追踪表建表迁移](../../../../../../packages/database/migrations/0017_production_tracking.up.sql)、[本站人员和完工字段](../../../../../../packages/database/migrations/0029_production_operator_reporting.up.sql)、[移除报工单位](../../../../../../packages/database/migrations/0031_production_report_quantity.up.sql)及[统一报工明细](../../../../../../packages/database/migrations/0034_production_work_report.up.sql)。
 

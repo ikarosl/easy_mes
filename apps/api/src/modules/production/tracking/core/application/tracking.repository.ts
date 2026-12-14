@@ -95,6 +95,7 @@ export interface TrackingCardBulkCreationInput {
 
 export interface TrackingCardScanInput {
   scanMode?: 'tray';
+  createIfEmpty?: boolean;
   quantity?: number;
   taskId: string;
   cardNo: string;

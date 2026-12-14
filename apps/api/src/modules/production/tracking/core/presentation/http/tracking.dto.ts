@@ -335,11 +335,16 @@ export class ScanProductionTrackingCardDto
 
   @ApiPropertyOptional({
     enum: ['tray'],
-    description: 'tray 表示输入为烤盘二维码。空盘用 quantity 在所选工序建卡。',
+    description: 'tray 表示输入为烤盘二维码。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['tray'])
   scanMode?: 'tray';
+
+  @ApiPropertyOptional({ description: '仅首道必做工序扫空盘时可按本盘数量自动建卡，默认关闭。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  createIfEmpty?: boolean;
 
   @ApiPropertyOptional(quantityInput)
   @ValidateIf((_object, value) => value !== undefined)
