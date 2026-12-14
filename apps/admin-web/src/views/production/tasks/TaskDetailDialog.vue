@@ -180,27 +180,26 @@
           ref="stepList"
           class="step-list"
           aria-label="任务工序列表"
-          @dragover="handleStepDragOver"
-          @dragleave="handleStepDragLeave"
-          @drop="handleStepDrop"
         >
           <li
             v-for="(step, index) in displayedSteps"
             :key="step.id"
             class="task-step-item"
-            :class="stepItemClassName(step)"
+            :class="stepItemClassName(step.id)"
           >
             <div class="step-item-leading">
               <button
                 type="button"
                 class="step-drag-handle"
                 :disabled="stepChangeLocked"
-                :draggable="!stepChangeLocked"
                 :data-step-id="step.id"
                 :aria-label="stepDragLabel(step, index)"
                 title="拖动调整任务工序顺序，也可使用方向键、Home 和 End"
-                @dragstart="handleStepDragStart($event, step.id)"
-                @dragend="finishStepDrag"
+                @pointerdown="startStepDrag($event, step.id)"
+                @pointermove="updateStepDrag"
+                @pointerup="dropStep"
+                @pointercancel="finishStepDrag"
+                @lostpointercapture="finishStepDrag"
                 @keydown="handleStepKeydown($event, step.id)"
               >
                 <span
@@ -346,6 +345,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { configureProductionTaskSteps } from '../../../api/generated/production-tasks';
 import { publishTaskChange } from './task-changes';
 import { useTaskSubmission } from './use-task-submission';
+import { useTaskStepDrag, type StepDropTarget } from './use-task-step-drag';
 import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
 import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
 import InlineHint from '../../../components/InlineHint.vue';
@@ -367,12 +367,6 @@ import {
 import type { ProductionTask } from './task-requests';
 
 type TaskStep = ProductionTask['steps'][number];
-type StepDropPosition = 'before' | 'after';
-interface StepDropTarget {
-  id: string;
-  position: StepDropPosition;
-}
-
 const props = defineProps<{
   visible: boolean;
   task?: ProductionTask;
@@ -396,10 +390,9 @@ const emit = defineEmits<{
   'open-tracking': [id: string];
 }>();
 
-const stepList = ref<HTMLElement>();
+const { stepList, stepItemClassName, startStepDrag, updateStepDrag, dropStep, finishStepDrag } =
+  useTaskStepDrag(moveStep);
 const displayStepIds = ref<string[]>([]);
-const draggingStepId = ref<string>();
-const stepDropTarget = ref<StepDropTarget>();
 const stepOrderAnnouncement = ref('');
 
 const originalStepIds = computed(() => props.task?.steps.map(({ id }) => id) ?? []);
@@ -509,88 +502,6 @@ watch(
 
 function stepDragLabel(step: TaskStep, index: number): string {
   return `拖动 ${step.stepCode} / ${step.stepName}，当前第 ${index + 1} 位`;
-}
-
-function stepItemClassName(step: TaskStep): string {
-  const classNames: string[] = [];
-  if (step.id === draggingStepId.value) classNames.push('is-dragging');
-  if (step.id === stepDropTarget.value?.id) {
-    classNames.push(`is-drop-${stepDropTarget.value.position}`);
-  }
-  return classNames.join(' ');
-}
-
-function stepItems(): HTMLElement[] {
-  return Array.from(stepList.value?.querySelectorAll<HTMLElement>('.task-step-item') ?? []);
-}
-
-function stepIdOfItem(item: HTMLElement): string | undefined {
-  return item.querySelector<HTMLElement>('[data-step-id]')?.dataset.stepId;
-}
-
-function findStepDropTarget(event: DragEvent): StepDropTarget | undefined {
-  const target = event.target;
-  const item = target instanceof Element ? target.closest<HTMLElement>('.task-step-item') : null;
-  const itemStepId = item ? stepIdOfItem(item) : undefined;
-  if (item && itemStepId && itemStepId !== draggingStepId.value) {
-    const { top, height } = item.getBoundingClientRect();
-    return {
-      id: itemStepId,
-      position: event.clientY < top + height / 2 ? 'before' : 'after',
-    };
-  }
-
-  const items = stepItems().filter((candidate) => stepIdOfItem(candidate) !== draggingStepId.value);
-  for (const candidate of items) {
-    const stepId = stepIdOfItem(candidate);
-    if (!stepId) continue;
-    const { top, height } = candidate.getBoundingClientRect();
-    if (event.clientY < top + height / 2) return { id: stepId, position: 'before' };
-  }
-  const lastItem = items[items.length - 1];
-  const lastStepId = lastItem ? stepIdOfItem(lastItem) : undefined;
-  if (lastStepId) return { id: lastStepId, position: 'after' };
-  return undefined;
-}
-
-function handleStepDragStart(event: DragEvent, stepId: string): void {
-  draggingStepId.value = stepId;
-  stepDropTarget.value = undefined;
-  if (!event.dataTransfer) return;
-  event.dataTransfer.effectAllowed = 'move';
-  event.dataTransfer.setData('text/plain', stepId);
-}
-
-function handleStepDragOver(event: DragEvent): void {
-  if (!draggingStepId.value) return;
-  event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-  stepDropTarget.value = findStepDropTarget(event);
-}
-
-function handleStepDragLeave(event: DragEvent): void {
-  const table = event.currentTarget;
-  if (
-    table instanceof Element &&
-    event.relatedTarget instanceof Node &&
-    table.contains(event.relatedTarget)
-  ) {
-    return;
-  }
-  stepDropTarget.value = undefined;
-}
-
-function handleStepDrop(event: DragEvent): void {
-  event.preventDefault();
-  const stepId = draggingStepId.value;
-  const target = findStepDropTarget(event) ?? stepDropTarget.value;
-  if (stepId && target) moveStep(stepId, target);
-  finishStepDrag();
-}
-
-function finishStepDrag(): void {
-  draggingStepId.value = undefined;
-  stepDropTarget.value = undefined;
 }
 
 function moveStep(stepId: string, target: StepDropTarget): boolean {
@@ -781,6 +692,8 @@ function runPrimary(task: ProductionTask): void {
   background: transparent;
   color: var(--el-text-color-secondary);
   cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 .step-drag-dots {
   width: 12px;
