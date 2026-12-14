@@ -9,7 +9,7 @@
 | 建工单、指派负责人、核对计划或确认完工 | [建工单](docs/work-orders.md#怎样建工单和指派负责人) · [工单状态和完工条件](docs/work-orders.md#工单状态和关联任务怎么看) |
 | 建任务、下达、开工、结束或恢复执行 | [生产任务](tasks/README.md) |
 | 给任务关联工单、改挂或解绑 | [工单条件和操作](docs/work-orders.md#已报工的任务选错了工单怎么办) · [变更记录](docs/work-orders.md#在哪里看单据的变更记录) |
-| 选物料版本、提料、关闭剩余需求 | [工单备料与任务用料](docs/material-demand.md) · [分配批次和释放预留](../inventory/README.md#怎样给任务分料和释放预留) |
+| 选物料版本、提料、关闭剩余需求 | [工单备料与任务用料](docs/material-demand.md) · [分配批次和释放预留](../inventory/docs/material-issues.md#怎样给任务分料和释放预留) |
 | 建卡、扫烤盘、绑码或更正报废选码 | [追踪卡与刻码](docs/tracking.md) · [烤盘登记、打印和解绑](docs/tracking.md#烤盘怎样登记和周转) |
 | 报工、登记异常或更正操作员 | [工作台报工](docs/workbench-reporting.md) · [开工前的辅助报工](docs/workbench-reporting.md#开工前做的备料怎样报工) |
 | 从一张单追查任务、到站记录、用料和报工明细 | [生产数据库设计](docs/database.md) |
