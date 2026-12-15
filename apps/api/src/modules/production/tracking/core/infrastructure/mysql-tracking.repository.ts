@@ -490,7 +490,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
 
         requireExecutingTrackingTask(task.task_type, task.status);
         requireMutableTrackingCard(card);
-        if (!target.enabled) throw trackingStateConflict('该工序已从任务中取消，请刷新任务工序');
+        if (!target.enabled) throw trackingStateConflict('该工序已配置为非必做，请在辅助报工对此工序进行上报');
         if (
           (card.status === 'unused' && card.current_task_step_id !== null) ||
           (card.status === 'in_progress' &&
