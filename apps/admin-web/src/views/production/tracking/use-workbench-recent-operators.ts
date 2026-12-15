@@ -3,8 +3,8 @@ import { listTrackingPersonnelOptions } from '../../../api/generated/identity-pe
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { trackingIdPattern } from './tracking-requests';
 
-type OperatorKey = { id: string; code: string };
-export type WorkbenchRecentOperator = OperatorKey & { name: string };
+export type WorkbenchPersonKey = { id: string; code: string };
+export type WorkbenchRecentOperator = WorkbenchPersonKey & { name: string };
 
 const limit = 5;
 
@@ -12,7 +12,7 @@ function storageKey(userId: string): string {
   return `easy-mes:workbench:recent-operators:${userId}`;
 }
 
-function isOperatorKey(value: unknown): value is OperatorKey {
+export function isWorkbenchPersonKey(value: unknown): value is WorkbenchPersonKey {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -26,33 +26,32 @@ function isOperatorKey(value: unknown): value is OperatorKey {
   );
 }
 
-function readOperatorKeys(userId: string): OperatorKey[] {
+function readOperatorKeys(userId: string): WorkbenchPersonKey[] {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(storageKey(userId)) ?? '[]');
-    return Array.isArray(stored) ? stored.filter(isOperatorKey).slice(0, limit) : [];
+    return Array.isArray(stored) ? stored.filter(isWorkbenchPersonKey).slice(0, limit) : [];
   } catch {
     return [];
   }
 }
 
-async function findEnabledOperator(
-  operator: OperatorKey,
+export async function findEnabledPerson(
+  person: WorkbenchPersonKey,
   signal: AbortSignal,
+  category?: 'leader',
 ): Promise<WorkbenchRecentOperator | undefined> {
   const pageSize = 100;
   try {
     for (let page = 1; ; page += 1) {
       const { data } = await listTrackingPersonnelOptions(
-        { keyword: operator.code, page, pageSize },
+        { keyword: person.code, category, page, pageSize },
         { signal, skipErrorHandling: true },
       );
-      const match = data.items.find(
-        (item) => item.id === operator.id && item.code === operator.code,
-      );
+      const match = data.items.find((item) => item.id === person.id && item.code === person.code);
       if (match || page * pageSize >= data.total) return match;
     }
   } catch {
-    // 便捷选项查询失败时，操作员仍可通过选择器搜索。
+    // 查询失败时仍可手动搜索人员。
     return undefined;
   }
 }
@@ -61,7 +60,7 @@ export function useWorkbenchRecentOperators(
   userId: () => string | undefined,
   enabled: () => boolean,
 ) {
-  const keys = shallowRef<OperatorKey[]>([]);
+  const keys = shallowRef<WorkbenchPersonKey[]>([]);
   const available = shallowRef(new Map<string, WorkbenchRecentOperator>());
   const reads = useLatestReadRequest(() => undefined);
   const recentOperators = computed(() =>
@@ -77,7 +76,7 @@ export function useWorkbenchRecentOperators(
     const read = reads.begin(() => userId() === account && enabled());
     const requested = keys.value;
     const found = await Promise.all(
-      requested.map((operator) => findEnabledOperator(operator, read.signal)),
+      requested.map((operator) => findEnabledPerson(operator, read.signal)),
     );
     if (!read.isCurrent()) return;
     const next = new Map(available.value);

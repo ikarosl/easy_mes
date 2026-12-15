@@ -1,5 +1,6 @@
 import { computed, onActivated, ref, shallowRef, watch, type Ref } from 'vue';
 import { getProductionTrackingWorkbench } from '../../../api/generated/production-tracking';
+import { getRequestError } from '../../../api/http';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { lastTaskChange } from '../tasks/task-changes';
 import { trackingTaskLabel } from './tracking-presentation';
@@ -8,7 +9,10 @@ import { type TrackingWorkbench, type useTrackingPageScope } from './tracking-re
 export function useTrackingWorkbench(
   taskId: Ref<string | null>,
   scope: ReturnType<typeof useTrackingPageScope>['scope'],
-  { includeSummary = false } = {},
+  {
+    includeSummary = false,
+    onTaskMissing,
+  }: { includeSummary?: boolean; onTaskMissing?(id: string): void } = {},
 ) {
   const context = shallowRef<TrackingWorkbench | null>(null);
   const loading = ref(false);
@@ -40,6 +44,7 @@ export function useTrackingWorkbench(
     } catch (cause) {
       if (!read.isCurrent()) return;
       error.value = '任务和工序未加载，请刷新重试。';
+      if (getRequestError(cause).code === 'PRODUCTION_TASK_NOT_FOUND') onTaskMissing?.(id);
       scope.showReadError(cause);
     } finally {
       if (read.isCurrent()) loading.value = false;

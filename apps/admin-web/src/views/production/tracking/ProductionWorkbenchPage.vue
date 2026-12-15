@@ -24,15 +24,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { onScopeDispose, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useAuthStore } from '../../../stores/auth';
+import { useTabsStore } from '../../../stores/tabs';
 import AuxiliaryReportingPanel from './AuxiliaryReportingPanel.vue';
 import ProductionCodeBindingPanel from './ProductionCodeBindingPanel.vue';
 import ProductionWorkbenchOperationsPanel from './ProductionWorkbenchOperationsPanel.vue';
+import { clearWorkbenchSetup } from './workbench-setup-store';
 
 defineOptions({ name: 'ProductionWorkbenchPage' });
 const route = useRoute();
 const router = useRouter();
+const account = useAuthStore().user?.id;
+const tabs = useTabsStore();
+onScopeDispose(() => {
+  if (account && !tabs.tabs.some((tab) => tab.name === 'production-workbench')) {
+    clearWorkbenchSetup(account);
+  }
+});
 const panels = {
   operations: ProductionWorkbenchOperationsPanel,
   auxiliary: AuxiliaryReportingPanel,

@@ -30,6 +30,7 @@
         <el-select
           id="workbench-step"
           v-model="stepId"
+          @change="clearTaskLink"
           :disabled="!context || contextLoading || setupLocked"
           :placeholder="context ? '选择任务工序' : '请先选择任务'"
         >
@@ -105,7 +106,7 @@
               >
               <TrackingCandidatePicker
                 id="workbench-leader"
-                v-model="leaderId"
+                :model-value="leaderId"
                 kind="personnel"
                 category="leader"
                 size="large"
@@ -114,7 +115,7 @@
                 :known-label="leaderLabel"
                 search-placeholder="请选择组长"
                 :disabled="setupLocked || (!canOperate && !canManage)"
-                @selected="leaderLabel = $event?.label ?? ''"
+                @selected="leader = $event?.person ?? null"
               />
             </div>
             <div class="scan-field">
@@ -442,7 +443,8 @@
 import { ArrowRight, FullScreen, Refresh } from '@element-plus/icons-vue';
 import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { storeToRefs } from 'pinia';
+import { computed, nextTick, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   assignProductionTrackingOperator,
@@ -494,7 +496,8 @@ import { useCreateTrackingCards } from './use-create-tracking-cards';
 import { useTrackingRecords } from './use-tracking-records';
 import { useTrackingSubmission } from './use-tracking-submission';
 import { useTrackingWorkbench } from './use-tracking-workbench';
-import { useWorkbenchRecentOperators } from './use-workbench-recent-operators';
+import { findEnabledPerson, useWorkbenchRecentOperators } from './use-workbench-recent-operators';
+import { useWorkbenchSetupStore } from './workbench-setup-store';
 
 defineOptions({ name: 'ProductionWorkbenchOperationsPanel' });
 const route = useRoute();
@@ -507,10 +510,42 @@ const canOperate = computed(() => auth.hasPermission(workbenchPermissions.operat
 const canOpenTracking = computed(() => auth.hasPermission(trackingPermissions.view));
 const canAdjustFromWorkbench = computed(() => canOpenTracking.value && canManage.value);
 const development = import.meta.env.DEV;
-const taskId = ref<string | null>(null);
-const stepId = ref('');
-const leaderId = ref<string | null>(null);
-const leaderLabel = ref('');
+const setup = useWorkbenchSetupStore();
+const account = auth.user?.id;
+if (account) setup.restore(account);
+const { taskId, stepId, leader, trayMode, createQuantity, createBaseline } = storeToRefs(setup);
+let restoredTaskId = taskId.value;
+const leaderId = computed(() => (leader.value?.name ? leader.value.id : null));
+const leaderLabel = computed(() =>
+  leader.value?.name ? `${leader.value.code} / ${leader.value.name}` : '',
+);
+const leaderReads = useLatestReadRequest(() => undefined);
+watch(
+  [active, () => canOperate.value || canManage.value, leader],
+  async ([visible, allowed, person]) => {
+    leaderReads.invalidate();
+    if (!allowed) {
+      leader.value = null;
+      return;
+    }
+    if (!visible || !person || person.name || !scope.isCurrent()) return;
+    const read = leaderReads.begin(() => scope.isCurrent() && leader.value === person);
+    const match = await findEnabledPerson(person, read.signal, 'leader');
+    if (!read.isCurrent()) return;
+    leader.value = match ?? null;
+    if (!match) ElMessage.warning('未能核对上次选择的登记组长，请重新选择。');
+  },
+  { immediate: true },
+);
+let warnedAboutStorage = false;
+setup.$subscribe(() => {
+  if (!account || !scope.isCurrent()) return;
+  const saved = setup.save(account);
+  if (!saved && !warnedAboutStorage)
+    ElMessage.warning('浏览器未能保存工序作业设置，刷新后请重新填写。');
+  warnedAboutStorage = !saved;
+});
+onScopeDispose(() => setup.$reset());
 const { recentOperators, rememberOperator, refreshRecentOperators } = useWorkbenchRecentOperators(
   () => auth.user?.id,
   () => active.value && scope.isCurrent() && canOperate.value && Boolean(leaderId.value),
@@ -521,7 +556,11 @@ const {
   error: contextError,
   refresh: refreshContext,
   taskLabel,
-} = useTrackingWorkbench(taskId, scope);
+} = useTrackingWorkbench(taskId, scope, {
+  onTaskMissing(id) {
+    if (id === restoredTaskId) setTask(null);
+  },
+});
 const reports = useTrackingRecords({
   scope,
   resetOnSourceChange: true,
@@ -583,7 +622,6 @@ const {
   (result) => !!result.card?.id && Array.isArray(result.card.visits),
   'transport',
 );
-const trayMode = ref(false);
 const createIfEmpty = ref(false);
 watch(
   [taskId, stepId, trayMode, () => context.value?.steps.find((step) => step.enabled)?.id],
@@ -609,8 +647,6 @@ const reportToCorrect = shallowRef<TrackingReport>();
 const bulkOpen = ref(false);
 const reprinting = ref(false);
 const printerSettings = ref(false);
-const createQuantity = ref('1');
-const createBaseline = ref('1');
 const createError = ref('');
 const refreshingVisit = ref(false);
 const {
@@ -811,6 +847,7 @@ const taskDraft = () =>
   Boolean(scanText.value.trim() || createQuantity.value !== createBaseline.value);
 
 function setTask(id: string | null): void {
+  restoredTaskId = null;
   trayMode.value = false;
   taskId.value = id;
   stepId.value = '';
@@ -823,6 +860,12 @@ function setTask(id: string | null): void {
   lastCreated.value = undefined;
   printNotice.value = '';
 }
+
+function clearTaskLink(): void {
+  const { taskId, batchId, stepId, stepRecordId, ...query } = route.query;
+  if (taskId || batchId || stepId || stepRecordId) void router.replace({ query });
+}
+
 async function changeTask(id: string | null): Promise<void> {
   if (id === taskId.value || setupLocked.value || !active.value) return;
   if (taskDraft()) {
@@ -837,6 +880,7 @@ async function changeTask(id: string | null): Promise<void> {
     if (!confirmed || !scope.isCurrent() || !active.value || setupLocked.value) return;
   }
   setTask(id);
+  clearTaskLink();
 }
 
 async function scan(code?: string): Promise<void> {
@@ -1067,6 +1111,18 @@ function openTracking(view?: 'history'): void {
     });
 }
 
+watch(context, (loaded) => {
+  if (!loaded || restoredTaskId !== loaded.task.id) return;
+  restoredTaskId = null;
+  if (loaded.task.taskType !== 'mass_production' || loaded.task.status !== 'doing') {
+    setTask(null);
+    ElMessage.warning('上次选择的任务已不可办理，请重新选择当前任务。');
+  } else if (stepId.value && !stepReady.value) {
+    stepId.value = '';
+    createQuantity.value = createBaseline.value = '1';
+    ElMessage.warning('上次选择的工序已不可办理，请重新选择当前工作工序。');
+  }
+});
 let location = '';
 watch(
   [active, () => route.name, () => route.params.panel, () => route.query, setupLocked],
@@ -1083,9 +1139,10 @@ watch(
     const step = route.query.stepId ?? route.query.stepRecordId;
     const target = JSON.stringify([id, step]);
     if (target === location) return;
+    const initialLink = !location;
     location = target;
     if (typeof id !== 'string' || !trackingIdPattern.test(id)) return;
-    if (id !== taskId.value && !taskDraft()) setTask(id);
+    if (id !== taskId.value && (initialLink || !taskDraft())) setTask(id);
     if (id === taskId.value && typeof step === 'string' && trackingIdPattern.test(step))
       stepId.value = step;
   },

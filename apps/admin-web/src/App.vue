@@ -17,11 +17,19 @@ import { canOpenPage } from './router/navigation';
 import { useAuthStore } from './stores/auth';
 import { useTabsStore } from './stores/tabs';
 import { RouteMessageBox } from './utils/route-message-box';
+import { clearWorkbenchSetup } from './views/production/tracking/workbench-setup-store';
 
 const router = useRouter();
 const auth = useAuthStore();
 const tabs = useTabsStore();
 const canOpenCurrentPage = computed(() => canOpenPage(router.currentRoute.value.meta));
+
+watch(
+  () => auth.user?.id,
+  (_, previous) => {
+    if (previous) clearWorkbenchSetup(previous);
+  },
+);
 
 watch(
   () => auth.sessionGeneration,
