@@ -30,7 +30,7 @@ interface RestorePreference extends PortIdentity {
 
 interface ScannerConnectOptions {
   baudRate: number;
-  userId?: string;
+  userId: string;
   isRestore?: boolean;
   selectPort(): Promise<ScannerSerialPort | undefined>;
 }
@@ -71,8 +71,9 @@ interface SerialScanner {
   isSupported: boolean;
   status: Readonly<Ref<ScannerStatus>>;
   error: Readonly<Ref<string | undefined>>;
-  connect(baudRate?: number, userId?: string): Promise<void>;
-  restore(userId: string): Promise<number | undefined>;
+  reconnectWarning: Readonly<Ref<string | undefined>>;
+  connect(baudRate: number, userId: string): Promise<void>;
+  restore(userId: string | undefined): Promise<number | undefined>;
   disconnect(): Promise<void>;
   discardPendingScan(): void;
   subscribe(consumer: ScanConsumer): ScanSubscription;
@@ -82,12 +83,14 @@ const MAX_SCAN_BYTES = 256;
 const CARRIAGE_RETURN = 13;
 const LINE_FEED = 10;
 const RESTORE_KEY = 'easy-mes.serial-scanner-connection.v1';
+const ACTIVE_CONNECTION_KEY = 'easy-mes.serial-scanner-active.v1';
 const CONNECT_FAILED = '无法连接扫码串口，请检查浏览器权限、设备和串口占用情况。';
 const RESTORE_FAILED = '扫码枪连接恢复失败，请手动连接。';
 const CONNECTION_LOST = '扫码枪连接已断开，请检查串口设备后重连。';
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const status = ref<ScannerStatus>('disconnected');
 const error = ref<string>();
+const reconnectWarning = ref<string>();
 let connection: ScannerConnection | undefined;
 let subscriber: ActiveSubscription | undefined;
 let hasEvaluatedRestore = false;
@@ -109,21 +112,22 @@ function getPortIdentity(port: ScannerSerialPort): PortIdentity {
   };
 }
 
-function isUsbId(value: unknown): value is number | null {
-  return (
-    value === null ||
-    (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffff)
-  );
+function isUsbId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffff;
 }
 
 function readRestorePreference(userId: string): RestorePreference | undefined {
   try {
-    const raw = window.sessionStorage.getItem(RESTORE_KEY);
+    const connectionId = window.sessionStorage.getItem(ACTIVE_CONNECTION_KEY);
+    if (!connectionId) return undefined;
+    const raw = window.localStorage.getItem(RESTORE_KEY);
     if (raw === null) return undefined;
     const saved: unknown = JSON.parse(raw);
     if (
       saved &&
       typeof saved === 'object' &&
+      'connectionId' in saved &&
+      saved.connectionId === connectionId &&
       'userId' in saved &&
       saved.userId === userId &&
       'baudRate' in saved &&
@@ -144,31 +148,36 @@ function readRestorePreference(userId: string): RestorePreference | undefined {
       };
     }
   } catch {
-    // Attempt to discard an unreadable record below and keep the manual connection available.
+    // 无法读取连接设置时仍可手动选择串口。
   }
-  clearRestorePreference();
+  clearActiveConnection();
   return undefined;
 }
 
-function clearRestorePreference(): void {
+function clearActiveConnection(): void {
   try {
-    window.sessionStorage.removeItem(RESTORE_KEY);
+    window.sessionStorage.removeItem(ACTIVE_CONNECTION_KEY);
   } catch {
     // Browser storage is optional. Always release the port when asked to disconnect.
   }
 }
 
-function saveRestorePreference(port: ScannerSerialPort, baudRate: number, userId?: string): void {
-  if (!userId) {
-    clearRestorePreference();
-    return;
-  }
+function saveRestorePreference(port: ScannerSerialPort, baudRate: number, userId: string): void {
   try {
-    const preference: RestorePreference = { ...getPortIdentity(port), userId, baudRate };
-    window.sessionStorage.setItem(RESTORE_KEY, JSON.stringify(preference));
+    const identity = getPortIdentity(port);
+    if (identity.usbVendorId === null || identity.usbProductId === null) {
+      clearActiveConnection();
+      reconnectWarning.value = '扫码枪已连接，浏览器无法识别设备型号。刷新后请手动连接。';
+      return;
+    }
+    // 只有上次成功打开串口的浏览器标签页能重连，其他页面不能抢占串口。
+    const connectionId = crypto.randomUUID();
+    const preference: RestorePreference = { ...identity, userId, baudRate };
+    window.localStorage.setItem(RESTORE_KEY, JSON.stringify({ ...preference, connectionId }));
+    window.sessionStorage.setItem(ACTIVE_CONNECTION_KEY, connectionId);
   } catch {
-    // Keep the live connection and try to remove any stale preference.
-    clearRestorePreference();
+    clearActiveConnection();
+    reconnectWarning.value = '扫码枪已连接，浏览器未能保存连接设置。刷新后请手动连接。';
   }
 }
 
@@ -285,6 +294,7 @@ async function readScans(
 }
 
 function reportDisconnected(message?: string): void {
+  reconnectWarning.value = undefined;
   error.value = message;
   status.value = message ? 'error' : 'disconnected';
 }
@@ -325,7 +335,7 @@ function stopConnection(current: ScannerConnection, message?: string): Promise<v
 }
 
 export async function disconnectSerialScanner(): Promise<void> {
-  clearRestorePreference();
+  clearActiveConnection();
   if (connection) await stopConnection(connection);
   else reportDisconnected();
 }
@@ -349,7 +359,10 @@ async function openScanner({
     const port = await selectPort();
     if (connection !== current) return;
     if (!port) {
-      await stopConnection(current);
+      await stopConnection(
+        current,
+        isRestore ? '未能确定原扫码串口，请手动连接扫码枪。' : undefined,
+      );
       return;
     }
 
@@ -400,7 +413,7 @@ async function openScanner({
   }
 }
 
-async function connect(baudRate = 9600, userId?: string): Promise<void> {
+async function connect(baudRate: number, userId: string): Promise<void> {
   if (connection) return;
   const serial = getSerialApi();
   if (!serial) {
@@ -410,14 +423,13 @@ async function connect(baudRate = 9600, userId?: string): Promise<void> {
   await openScanner({ baudRate, userId, selectPort: () => serial.requestPort() });
 }
 
-async function restore(userId: string): Promise<number | undefined> {
-  if (typeof window === 'undefined' || !userId || hasEvaluatedRestore) return;
+async function restore(userId: string | undefined): Promise<number | undefined> {
+  if (hasEvaluatedRestore) return;
   hasEvaluatedRestore = true;
   if (connection) return;
-
   const navigation = window.performance?.getEntriesByType?.('navigation')[0];
-  if (!navigation || !('type' in navigation) || navigation.type !== 'reload') {
-    clearRestorePreference();
+  if (!userId || !navigation || !('type' in navigation) || navigation.type !== 'reload') {
+    clearActiveConnection();
     return;
   }
 
@@ -431,15 +443,14 @@ async function restore(userId: string): Promise<number | undefined> {
     isRestore: true,
     async selectPort() {
       const ports = await serial.getPorts();
-      const hasUsbIdentity = preference.usbVendorId !== null && preference.usbProductId !== null;
-      if (!hasUsbIdentity && ports.length !== 1) return undefined;
-      return ports.find((port) => {
+      const matches = ports.filter((port) => {
         const identity = getPortIdentity(port);
         return (
           identity.usbVendorId === preference.usbVendorId &&
           identity.usbProductId === preference.usbProductId
         );
       });
+      return matches.length === 1 ? matches[0] : undefined;
     },
   });
   if (restoredConnection && isActiveConnection(restoredConnection)) return preference.baudRate;
@@ -450,6 +461,7 @@ export function useSerialScanner(): SerialScanner {
     isSupported: Boolean(getSerialApi()),
     status: readonly(status),
     error: readonly(error),
+    reconnectWarning: readonly(reconnectWarning),
     connect,
     restore,
     disconnect: disconnectSerialScanner,

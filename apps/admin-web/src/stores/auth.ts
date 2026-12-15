@@ -23,6 +23,7 @@ export const useAuthStore = defineStore('auth', () => {
   const rejectedPagePermissions = shallowRef<ReadonlySet<string>>(new Set());
   const status = ref<AuthStatus>('uninitialized');
   const sessionGeneration = ref(0);
+  const restoredSession = ref(false);
   const sessionLossReason = ref<SessionLossReason | null>(null);
   let session: AuthSession<IdentityUserDto> | null = null;
   const channel =
@@ -52,6 +53,7 @@ export const useAuthStore = defineStore('auth', () => {
         next?.generation !== session?.generation || next?.user !== session?.user;
       if (next) sessionGeneration.value = next.generation;
       else if (session) sessionGeneration.value++;
+      if (!next || !session) restoredSession.value = !!next && status.value === 'restoring';
       session = next;
       user.value = next?.user ?? null;
       if (profileChanged && rejectedPagePermissions.value.size) {
@@ -114,6 +116,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     status,
     sessionGeneration,
+    restoredSession,
     sessionLossReason,
     restore,
     signIn,

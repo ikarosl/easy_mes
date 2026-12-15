@@ -61,9 +61,10 @@
         </div>
         <p class="serial-scanner-hint">
           {{
-            preferenceSaveFailed
+            reconnectWarning ??
+            (preferenceSaveFailed
               ? '本浏览器无法保存波特率，本次仍可连接。'
-              : '波特率须与扫码枪一致，选项仅保存在本浏览器。'
+              : '波特率须与扫码枪一致。刷新本页后会尝试重连，手动断开后不再重连。')
           }}
         </p>
       </template>
@@ -104,9 +105,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Aim } from '@element-plus/icons-vue';
 import { ElMessage, type ButtonInstance } from 'element-plus';
+import { useAuthStore } from '../../stores/auth';
 import { useSerialScanner } from './use-serial-scanner';
 
 defineOptions({ name: 'SerialScannerSettings' });
@@ -132,7 +134,17 @@ function readBaudRate(): number {
   return DEFAULT_BAUD_RATE;
 }
 
-const { isSupported, status, error, connect, disconnect, discardPendingScan } = useSerialScanner();
+const auth = useAuthStore();
+const {
+  isSupported,
+  status,
+  error,
+  reconnectWarning,
+  connect,
+  restore,
+  disconnect,
+  discardPendingScan,
+} = useSerialScanner();
 const visible = ref(false);
 watch(visible, discardPendingScan, { flush: 'sync' });
 const triggerButton = ref<ButtonInstance | null>(null);
@@ -162,7 +174,9 @@ watch(baudRate, (value) => {
 });
 
 watch(status, (value) => {
-  if (value === 'connected' && visible.value && triggerButton.value) closeSettings();
+  if (value !== 'connected') return;
+  if (reconnectWarning.value) ElMessage.warning(reconnectWarning.value);
+  if (visible.value && triggerButton.value) closeSettings();
 });
 
 function focusSettings(): void {
@@ -177,14 +191,20 @@ function closeSettings(): void {
 }
 
 function connectScanner(): void {
-  if (!canConnect.value) return;
-  void connect(baudRate.value).catch(() => ElMessage.error('无法连接扫码串口，请检查设备后重试。'));
+  if (!canConnect.value || !auth.user) return;
+  void connect(baudRate.value, auth.user.id).catch(() =>
+    ElMessage.error('无法连接扫码串口，请检查设备后重试。'),
+  );
 }
 
 function disconnectScanner(): void {
   void disconnect().catch(() => ElMessage.error('关闭扫码串口失败，请拔插扫码枪后重试。'));
 }
 
+onMounted(async () => {
+  const restoredRate = await restore(auth.restoredSession ? auth.user?.id : undefined);
+  if (restoredRate !== undefined) baudRate.value = restoredRate;
+});
 onBeforeUnmount(disconnectScanner);
 </script>
 
