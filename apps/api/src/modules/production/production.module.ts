@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { DashboardQueries } from './dashboard/application/dashboard-queries.js';
+import { MysqlDashboardQueries } from './dashboard/infrastructure/queries/mysql-dashboard-queries.js';
+import { DashboardController } from './dashboard/presentation/dashboard.controller.js';
 import { TrackingModule } from './tracking/tracking.module.js';
 import { IdentityModule } from '../identity/public.js';
 import { ProductModule } from '../product/public.js';
@@ -34,6 +37,7 @@ import { WorkOrderBomController } from './work-order-bom/presentation/work-order
     TrackingModule,
   ],
   controllers: [
+    DashboardController,
     ProductionOutputController,
     WorkOrderController,
     WorkOrderBomController,
@@ -41,6 +45,7 @@ import { WorkOrderBomController } from './work-order-bom/presentation/work-order
     RetainedWorkOrderMaterialController,
   ],
   providers: [
+    { provide: DashboardQueries, useClass: MysqlDashboardQueries },
     WorkOrderService,
     WorkOrderBomService,
     TaskMaterialDemandService,

@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import { taskPermissions, trackingPermissions } from '@mes/contracts/production';
 import { storeToRefs } from 'pinia';
-import { onMounted } from 'vue';
+import { defineAsyncComponent, onMounted } from 'vue';
+import { useAuthStore } from '../stores/auth';
 import { useApiHealthStore } from '../stores/api-health';
 
 defineOptions({ name: 'HomeView' });
 
+const ProductionDashboard = defineAsyncComponent(
+  () => import('./production/dashboard/ProductionDashboard.vue'),
+);
+const auth = useAuthStore();
 const health = useApiHealthStore();
 const { status } = storeToRefs(health);
 const statusDisplay = {
@@ -21,6 +27,17 @@ onMounted(() => {
 
 <template>
   <div class="home">
+    <ProductionDashboard
+      v-if="auth.hasPermission(taskPermissions.view)"
+      :key="auth.user?.id + '/' + auth.hasPermission(trackingPermissions.view)"
+    />
+    <el-card
+      v-else
+      shadow="never"
+      ><el-empty
+        description="欢迎使用 Easy MES，请从左侧菜单进入可用的业务页面。"
+        :image-size="80"
+    /></el-card>
     <section
       class="service"
       aria-labelledby="api-dependencies-title"
@@ -42,7 +59,7 @@ onMounted(() => {
 
 <style scoped>
 .home {
-  max-width: 1000px;
+  min-width: 0;
 }
 
 .service {

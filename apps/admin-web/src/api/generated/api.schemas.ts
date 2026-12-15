@@ -3965,6 +3965,311 @@ export interface ReplaceProcessRouteStepsDto {
   items: ProcessRouteStepInputDto[];
 }
 
+export interface DashboardOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  label: string;
+}
+
+export interface DashboardOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardOptionDto[];
+}
+
+/**
+ * @nullable
+ */
+export type DashboardScheduleItemDtoStatus =
+  | (typeof DashboardScheduleItemDtoStatus)[keyof typeof DashboardScheduleItemDtoStatus]
+  | null;
+
+export const DashboardScheduleItemDtoStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface DashboardScheduleItemDto {
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  /** @nullable */
+  workOrderPlanStartDate: string | null;
+  /** @nullable */
+  workOrderPlanEndDate: string | null;
+  productName: string;
+  unit: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  taskId: string | null;
+  /** @nullable */
+  taskNo: string | null;
+  /** @nullable */
+  status: DashboardScheduleItemDtoStatus;
+  /** @minimum 0 */
+  plannedQuantity: number;
+  /** @nullable */
+  planStartDate: string | null;
+  /** @nullable */
+  planEndDate: string | null;
+  /** @nullable */
+  startedAt: string | null;
+  /** @nullable */
+  endedAt: string | null;
+}
+
+export interface DashboardScheduleItemPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardScheduleItemDto[];
+}
+
+export interface DashboardOutputItemDto {
+  key: string;
+  label: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  plannedQuantity: number | null;
+  /** @minimum 0 */
+  outputQuantity: number;
+}
+
+export interface DashboardOutputItemPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardOutputItemDto[];
+}
+
+export interface DashboardStepDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  name: string;
+  /** @minimum 0 */
+  order: number;
+  required: boolean;
+  /** @minimum 0 */
+  quantity: number;
+  /** @minimum 0 */
+  cardCount: number;
+  /** @nullable */
+  oldestArrival: string | null;
+  /** @minimum 0 */
+  reportedQuantity: number;
+  /** @minimum 0 */
+  auxiliaryQuantity: number;
+}
+
+export interface DashboardFlowDto {
+  task: DashboardScheduleItemDto;
+  /** @nullable */
+  routeCode: string | null;
+  asOf: string;
+  steps: DashboardStepDto[];
+  /** @minimum 0 */
+  unusedQuantity: number;
+  /** @minimum 0 */
+  inProgressQuantity: number;
+  /** @minimum 0 */
+  outputQuantity: number;
+}
+
+export interface DashboardCardDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  cardNo: string;
+  /** @minimum 0 */
+  quantity: number;
+  arrivedAt: string;
+  /** @nullable */
+  completedAt: string | null;
+  personnelName: string;
+  /** @minimum 0 */
+  abnormalityCount: number;
+}
+
+export interface DashboardCardPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardCardDto[];
+}
+
+export interface DashboardPeriodStepDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  name: string;
+  /** @minimum 0 */
+  order: number;
+  required: boolean;
+  /** @minimum 0 */
+  arrivedCardCount: number;
+  /** @minimum 0 */
+  completedCardCount: number;
+  /** @minimum 0 */
+  reportedQuantity: number;
+  /** @minimum 0 */
+  auxiliaryQuantity: number;
+  /** @minimum 0 */
+  abnormalityCount: number;
+}
+
+export interface DashboardPeriodFlowDto {
+  task: DashboardScheduleItemDto;
+  /** @nullable */
+  routeCode: string | null;
+  asOf: string;
+  steps: DashboardPeriodStepDto[];
+  /** @minimum 0 */
+  outputQuantity: number;
+  /** @minimum 0 */
+  abnormalityCount: number;
+}
+
+export interface DashboardPeriodVisitDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  cardNo: string;
+  stepName: string;
+  arrivedAt: string;
+  /** @nullable */
+  completedAt: string | null;
+  arrivedInPeriod: boolean;
+  completedInPeriod: boolean;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  reportedQuantity: number | null;
+  personnelName: string;
+}
+
+export interface DashboardPeriodVisitPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardPeriodVisitDto[];
+}
+
+export interface DashboardAbnormalityItemDto {
+  key: string;
+  label: string;
+  /** @minimum 0 */
+  count: number;
+}
+
+export interface DashboardAbnormalityItemPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardAbnormalityItemDto[];
+  /** @minimum 0 */
+  abnormalityCount: number;
+}
+
+export interface DashboardAbnormalityDetailDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  cardNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  description: string;
+  /** @nullable */
+  stepName: string | null;
+  createdAt: string;
+}
+
+export interface DashboardAbnormalityDetailPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardAbnormalityDetailDto[];
+}
+
 export interface ProductionOutputCandidateDto {
   /**
    * @minimum 1
@@ -8122,6 +8427,248 @@ export type DeleteProcessRouteParams = {
    */
   version: number;
 };
+
+export type GetDashboardOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  status?: GetDashboardOptionsStatus;
+  /** @maxLength 100 */
+  search?: string;
+  onlyInProgress?: boolean;
+};
+
+export type GetDashboardOptionsStatus =
+  (typeof GetDashboardOptionsStatus)[keyof typeof GetDashboardOptionsStatus];
+
+export const GetDashboardOptionsStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type GetDashboardScheduleParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  status?: GetDashboardScheduleStatus;
+  startDate: string;
+  endDate: string;
+};
+
+export type GetDashboardScheduleStatus =
+  (typeof GetDashboardScheduleStatus)[keyof typeof GetDashboardScheduleStatus];
+
+export const GetDashboardScheduleStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type GetDashboardOutputParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  status?: GetDashboardOutputStatus;
+  startDate: string;
+  endDate: string;
+  groupBy: GetDashboardOutputGroupBy;
+};
+
+export type GetDashboardOutputStatus =
+  (typeof GetDashboardOutputStatus)[keyof typeof GetDashboardOutputStatus];
+
+export const GetDashboardOutputStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type GetDashboardOutputGroupBy =
+  (typeof GetDashboardOutputGroupBy)[keyof typeof GetDashboardOutputGroupBy];
+
+export const GetDashboardOutputGroupBy = {
+  task: 'task',
+  day: 'day',
+} as const;
+
+export type GetDashboardCardsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId?: string;
+};
+
+export type GetDashboardPeriodFlowParams = {
+  startDate: string;
+  endDate: string;
+};
+
+export type GetDashboardPeriodVisitsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId?: string;
+  startDate: string;
+  endDate: string;
+};
+
+export type GetDashboardAbnormalitiesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  status?: GetDashboardAbnormalitiesStatus;
+  startDate: string;
+  endDate: string;
+  groupBy: GetDashboardAbnormalitiesGroupBy;
+};
+
+export type GetDashboardAbnormalitiesStatus =
+  (typeof GetDashboardAbnormalitiesStatus)[keyof typeof GetDashboardAbnormalitiesStatus];
+
+export const GetDashboardAbnormalitiesStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type GetDashboardAbnormalitiesGroupBy =
+  (typeof GetDashboardAbnormalitiesGroupBy)[keyof typeof GetDashboardAbnormalitiesGroupBy];
+
+export const GetDashboardAbnormalitiesGroupBy = {
+  reason: 'reason',
+  step: 'step',
+} as const;
+
+export type GetDashboardAbnormalityDetailsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  workOrderId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  status?: GetDashboardAbnormalityDetailsStatus;
+  startDate: string;
+  endDate: string;
+  groupBy: GetDashboardAbnormalityDetailsGroupBy;
+  /** @maxLength 20 */
+  groupKey: string;
+};
+
+export type GetDashboardAbnormalityDetailsStatus =
+  (typeof GetDashboardAbnormalityDetailsStatus)[keyof typeof GetDashboardAbnormalityDetailsStatus];
+
+export const GetDashboardAbnormalityDetailsStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type GetDashboardAbnormalityDetailsGroupBy =
+  (typeof GetDashboardAbnormalityDetailsGroupBy)[keyof typeof GetDashboardAbnormalityDetailsGroupBy];
+
+export const GetDashboardAbnormalityDetailsGroupBy = {
+  reason: 'reason',
+  step: 'step',
+} as const;
 
 export type ListProductionOutputCandidatesParams = {
   /**

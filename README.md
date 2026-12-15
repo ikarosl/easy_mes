@@ -72,6 +72,7 @@ corepack pnpm image:build:web
 | 怎样配置和发布工艺路线？ | [工艺路线](apps/api/src/modules/product/routes/README.md) |
 | 怎样查附件被谁使用、下载文件、回收和清理附件？ | [附件管理](apps/api/src/modules/attachment/README.md) |
 | 本地怎样加载演示成品、物料、工单、路线和任务？ | [演示数据初始化](packages/database/README.md#怎样加载演示数据) |
+| 首页怎样看排期、在制、产出和随盘异常？ | [生产看板](apps/api/src/modules/production/docs/dashboard.md) |
 | 怎样建工单、关联任务或确认工单完工？ | [生产管理](apps/api/src/modules/production/README.md) |
 | 领过料的任务还能换工单或解绑吗？ | [先核对领料单](apps/api/src/modules/production/docs/work-orders.md#领过料的任务还能换工单吗) |
 | 怎样分料、释放预留和退料，领料单填错了怎么办？ | [库存分配与领退料](apps/api/src/modules/inventory/docs/material-issues.md) |
@@ -80,6 +81,7 @@ corepack pnpm image:build:web
 | 工单怎样选 BOM 版本供采购备料，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
 | 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转) |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/docs/tracking.md#一盘实物怎样报工) |
+| 怎样按工序或操作员汇总报工量、核对报废率？ | [生产追踪与报工 → 报工汇总](apps/api/src/modules/production/docs/workbench-reporting.md#报工汇总的数量怎么算) |
 | 组长怎样按卡报工、登记开工前的辅助工作、改正追踪卡报错的人？ | [工作台报工](apps/api/src/modules/production/docs/workbench-reporting.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |

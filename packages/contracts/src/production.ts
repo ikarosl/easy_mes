@@ -1,6 +1,11 @@
 export * from './production-tracking.js';
 export * from './production-number.js';
 
+export const dashboardMaxDays = 366;
+export const dashboardOutputGroups = ['task', 'day'] as const;
+export const dashboardAbnormalityGroups = ['reason', 'step'] as const;
+export const dashboardOptionKinds = ['work-orders', 'tasks', 'products'] as const;
+
 export const processStepTypes = ['regular', 'auxiliary'] as const;
 export type ProcessStepType = (typeof processStepTypes)[number];
 export const processStepTypeLabels = {
