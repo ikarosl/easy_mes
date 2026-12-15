@@ -1,7 +1,7 @@
 <template>
   <div class="card-picker">
     <InlineHint>
-      只列出工序齐全、待产出的追踪卡。按每盘当前剩余数量登记，仓管员另行办理入库。入库后不能撤销产出。
+      只列出工序齐全、待产出的追踪卡。烤盘已解绑时，请扫追踪卡号或勾选追踪卡。按每盘当前剩余数量登记，仓管员另行办理入库。入库后不能撤销产出。
     </InlineHint>
     <div class="scan-row">
       <span>扫码选盘</span>
@@ -9,7 +9,7 @@
         ref="scanInput"
         v-model="scanText"
         aria-label="追踪卡号或烤盘号"
-        placeholder="扫追踪卡号或已绑定的烤盘号，也可输入后按回车"
+        placeholder="扫追踪卡号，也可输入卡号后按回车"
         :maxlength="150"
         clearable
         :disabled="!result || locked || loading"

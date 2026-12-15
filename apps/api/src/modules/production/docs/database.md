@@ -145,7 +145,9 @@
 
 批量登记的请求回执在 `ids` 中按顺序保存本批实际分配的烤盘 ID。每只盘各有一条 `production.baking_tray.register` 操作日志，可按回执中的 ID 核对日志的 `target_id`。
 
-`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。在首道必做工序[扫空盘自动建卡](tracking.md#烤盘怎样登记和周转)时，建卡、首次到站、绑定和审计共用同一事务。手动解绑和作废追踪卡都会将 `card_id` 置空。要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `manual`（手动解绑）和 `voided`（作废卡时自动释放）。历史日志中的 `final_inspection` 表示终检完成后解绑，`scrapped` 表示整盘报废并清空后解绑。
+`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。在首道必做工序[扫空盘自动建卡](tracking.md#烤盘怎样登记和周转)时，建卡、首次到站、绑定和审计共用同一事务。解绑时将 `card_id` 置空。确认本工序报工时若满足[自动解绑条件](tracking.md#什么时候自动解绑烤盘)，报工、解绑和审计在同一事务内提交。
+
+要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `required_steps_completed`（必做工序报工齐全）、`manual`（手动解绑）和 `voided`（作废追踪卡）。历史日志中的 `final_inspection` 表示终检完成后解绑，`scrapped` 表示整盘报废并清空后解绑。
 
 | 字段 | 类型和默认值 | 用途 |
 | --- | --- | --- |

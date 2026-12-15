@@ -81,7 +81,7 @@ export function useOutputCandidates(props: {
       }
       if (scan) {
         const card = data.items[0];
-        if (!card) error.value = '找不到可登记的追踪卡，请核对任务、卡号或烤盘号。';
+        if (!card) error.value = '找不到可登记的追踪卡，请核对任务和卡号，或从列表选卡。';
         else if (selected.value.has(card.cardId))
           error.value = card.cardNo + ' 已选中，无需重复扫码。';
         else {

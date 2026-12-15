@@ -738,7 +738,12 @@ const showPreviousStepPending = computed(() =>
   ),
 );
 const canResumeNextStep = computed(() =>
-  Boolean(awaitingArrival.value && canScan.value && currentVisit.value?.completedAt),
+  Boolean(
+    awaitingArrival.value &&
+    canScan.value &&
+    currentVisit.value?.completedAt &&
+    !currentCard.value?.requiredStepsCompleted,
+  ),
 );
 
 useTrackingCloseGuard('production-workbench', () =>
@@ -1055,7 +1060,9 @@ function acceptVisit(card: TrackingCard | undefined): void {
   currentCard.value = card;
   const visit = currentVisit.value;
   if (visit?.completedAt) {
-    scanResult.value = '已确认本工序报工。';
+    scanResult.value = card.requiredStepsCompleted
+      ? '本盘必做工序已全部报工，追踪卡不再占用烤盘。'
+      : '已确认本工序报工。';
   } else if (visit?.operatorId && visit.operatorCode && visit.operatorName) {
     rememberOperator({ id: visit.operatorId, code: visit.operatorCode, name: visit.operatorName });
   }

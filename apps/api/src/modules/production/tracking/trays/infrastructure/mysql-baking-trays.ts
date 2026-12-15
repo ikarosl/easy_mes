@@ -65,7 +65,14 @@ export async function bindBakingTray(
   });
 }
 
-async function releaseTray(db: PoolConnection, tray: TrayRow, reason: string, actorId: string) {
+type AutomaticReleaseReason = 'voided' | 'required_steps_completed';
+
+async function releaseTray(
+  db: PoolConnection,
+  tray: TrayRow,
+  reason: 'manual' | AutomaticReleaseReason,
+  actorId: string,
+) {
   await db.execute(
     'UPDATE production_baking_tray SET card_id = NULL, version = version + 1 WHERE id = CAST(? AS UNSIGNED)',
     [tray.id],
@@ -79,12 +86,17 @@ async function releaseTray(db: PoolConnection, tray: TrayRow, reason: string, ac
   });
 }
 
-export async function releaseTrayForVoid(db: PoolConnection, cardId: string, actorId: string) {
+export async function releaseTrayForCard(
+  db: PoolConnection,
+  cardId: string,
+  reason: AutomaticReleaseReason,
+  actorId: string,
+): Promise<void> {
   const [[tray]] = await db.execute<TrayRow[]>(
     'SELECT id, card_id, remark, version FROM production_baking_tray WHERE card_id = CAST(? AS UNSIGNED) FOR UPDATE',
     [cardId],
   );
-  if (tray) await releaseTray(db, tray, 'voided', actorId);
+  if (tray) await releaseTray(db, tray, reason, actorId);
 }
 
 async function registerTray(db: PoolConnection, remark: string, actorId: string): Promise<string> {

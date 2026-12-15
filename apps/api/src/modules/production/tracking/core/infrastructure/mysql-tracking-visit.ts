@@ -2,6 +2,7 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 import type { TrackingPersonnelDirectory } from '../../../../identity/public.js';
+import { releaseTrayForCard } from '../../trays/infrastructure/mysql-baking-trays.js';
 import type {
   AssignTrackingOperatorInput,
   CorrectTrackingOperatorInput,
@@ -113,7 +114,11 @@ export async function completeTrackingVisit(
       reportLeaderName: leader.name,
     },
   });
-  return readTrackingCard(db, card.id);
+  const reported = await readTrackingCard(db, card.id);
+  if (reported.requiredStepsCompleted) {
+    await releaseTrayForCard(db, card.id, 'required_steps_completed', actorId);
+  }
+  return reported;
 }
 
 export async function correctTrackingOperator(

@@ -1,7 +1,7 @@
 import {
   bindBakingTray,
   lockBakingTray,
-  releaseTrayForVoid,
+  releaseTrayForCard,
 } from '../../trays/infrastructure/mysql-baking-trays.js';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { withTransaction } from '@mes/database';
@@ -603,7 +603,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
         const blockedReason = (await readTrackingCardVoidReasons(db, [cardId])).get(cardId);
         if (blockedReason === undefined) throw trackingCardNotFound();
         if (blockedReason !== null) throw trackingStateConflict(blockedReason);
-        await releaseTrayForVoid(db, card.id, context.actorId);
+        await releaseTrayForCard(db, card.id, 'voided', context.actorId);
         await releaseNormalMarksForVoid(db, cardId, input.reason, context.actorId);
         const [updated] = await db.execute<ResultSetHeader>(
           `UPDATE production_tracking_card

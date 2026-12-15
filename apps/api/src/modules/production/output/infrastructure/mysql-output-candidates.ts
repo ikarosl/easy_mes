@@ -64,7 +64,7 @@ async function scanCard(db: PoolConnection, taskId: string, scan: string) {
       'not-found',
       'PRODUCTION_OUTPUT_CARD_NOT_FOUND',
       byTray
-        ? '本任务没有追踪卡绑定这个烤盘，请核对任务和烤盘绑定。'
+        ? '本任务没有追踪卡绑定这个烤盘。请核对任务，扫追踪卡号或从列表选卡。'
         : '本任务没有这张追踪卡，请核对任务和追踪卡号。',
     );
   requireOutputCard({ ...card, ready: Number(card.ready) === 1 });
