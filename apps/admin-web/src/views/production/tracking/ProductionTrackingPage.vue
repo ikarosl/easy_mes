@@ -1,14 +1,34 @@
 <template>
   <div class="tracking-page">
-    <section class="panel query-panel">
-      <el-radio-group
-        v-model="view"
-        class="view-switch"
-        @change="resetFilters"
-      >
-        <el-radio-button value="cards">追踪卡管理</el-radio-button>
-        <el-radio-button value="history">报工历史</el-radio-button>
-      </el-radio-group>
+    <el-tabs
+      :model-value="view"
+      @tab-change="changeView"
+    >
+      <el-tab-pane
+        label="追踪卡管理"
+        name="cards"
+      />
+      <el-tab-pane
+        label="报工历史"
+        name="history"
+      />
+      <el-tab-pane
+        label="报工汇总"
+        name="summary"
+      />
+    </el-tabs>
+    <KeepAlive>
+      <ReportSummary
+        v-if="view === 'summary'"
+        :task-id="taskId"
+        :task-label="taskLabel"
+        @select-task="selectSummaryTask"
+      />
+    </KeepAlive>
+    <section
+      v-if="view !== 'summary'"
+      class="panel query-panel"
+    >
       <el-form
         :inline="true"
         class="query-form"
@@ -241,7 +261,10 @@
       </template>
     </section>
 
-    <section class="panel list-panel">
+    <section
+      v-if="view !== 'summary'"
+      class="panel list-panel"
+    >
       <TableToolbar>
         <template #tools>
           <el-button
@@ -581,6 +604,7 @@ import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-act
 import { useAuthStore } from '../../../stores/auth';
 import { lastTaskChange } from '../tasks/task-changes';
 import { taskStatusMeta } from '../tasks/task-presentation';
+import ReportSummary from './ReportSummary.vue';
 import TrackingAbnormalityTags from './TrackingAbnormalityTags.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
@@ -625,7 +649,20 @@ const stepId = ref('');
 const status = ref<(typeof trackingCardStatuses)[number] | ''>('');
 const resolution = ref<keyof typeof abnormalityResolutionLabels | ''>('');
 const keyword = ref('');
-const view = ref<'cards' | 'history'>('cards');
+function trackingView(name: unknown): 'cards' | 'history' | 'summary' {
+  return name === 'summary' || name === 'history' ? name : 'cards';
+}
+const view = ref(trackingView(route.query.view));
+function changeView(name: string | number): void {
+  if (name === view.value) return;
+  void router.push({
+    name: 'production-tracking',
+    query: { view: name === 'cards' ? undefined : name, taskId: taskId.value ?? undefined },
+  });
+}
+function selectSummaryTask(id?: string): void {
+  void router.replace({ name: 'production-tracking', query: { view: 'summary', taskId: id } });
+}
 type ReportQuery = NonNullable<Parameters<typeof listProductionTrackingReports>[0]>;
 const reportFilter = ref<ReportQuery>({});
 const reportDates = ref<[string, string] | null>(null);
@@ -805,7 +842,11 @@ watch(
     lastLocation = route.fullPath;
     taskId.value = typeof id === 'string' && trackingIdPattern.test(id) ? id : null;
     stepId.value = typeof step === 'string' && trackingIdPattern.test(step) ? step : '';
-    view.value = query.view === 'history' ? 'history' : 'cards';
+    view.value = trackingView(query.view);
+    if (view.value === 'summary') {
+      clearSelection();
+      return;
+    }
     keyword.value = typeof query.keyword === 'string' ? query.keyword : '';
     status.value = trackingCardStatuses.find((item) => item === query.status) ?? '';
     resolution.value =
@@ -836,10 +877,20 @@ watch(
 );
 
 watch(lastTrackingChange, (change) => {
-  if (change && (!applied.value.taskId || applied.value.taskId === change.taskId)) refresh();
+  if (!change) return;
+  if (view.value === 'summary') {
+    if (taskId.value === change.taskId) void refreshContext();
+    return;
+  }
+  if (!applied.value.taskId || applied.value.taskId === change.taskId) refresh();
 });
 watch(lastTaskChange, (change) => {
-  if (!change || (applied.value.taskId && applied.value.taskId !== change.taskId)) return;
+  if (
+    view.value === 'summary' ||
+    !change ||
+    (applied.value.taskId && applied.value.taskId !== change.taskId)
+  )
+    return;
   clearSelection();
   void current.value.refresh();
 });
@@ -858,8 +909,12 @@ useActivePageSerialScan(
   display: grid;
   gap: 16px;
 }
-.view-switch {
-  margin-bottom: 16px;
+.tracking-page > :deep(.el-tabs) {
+  min-width: 0;
+  --el-tabs-header-height: 38px;
+}
+.tracking-page > :deep(.el-tabs > .el-tabs__header) {
+  margin: 0;
 }
 .panel {
   min-width: 0;

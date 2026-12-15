@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { trackingPermissions } from '@mes/contracts/production';
 import { storeToRefs } from 'pinia';
 import { onMounted } from 'vue';
 import { useApiHealthStore } from '../stores/api-health';
-import { useAuthStore } from '../stores/auth';
-import ReportSummary from './production/tracking/ReportSummary.vue';
 
 defineOptions({ name: 'HomeView' });
 
-const auth = useAuthStore();
 const health = useApiHealthStore();
 const { status } = storeToRefs(health);
 const statusDisplay = {
@@ -25,7 +21,6 @@ onMounted(() => {
 
 <template>
   <div class="home">
-    <ReportSummary v-if="auth.hasPermission(trackingPermissions.view)" />
     <section
       class="service"
       aria-labelledby="api-dependencies-title"

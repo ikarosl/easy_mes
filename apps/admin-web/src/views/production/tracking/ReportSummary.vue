@@ -39,10 +39,16 @@ const dateFilter = computed(() => ({
 }));
 const rows = shallowRef<StepReportSummaryDto[]>();
 const allTasks = { id: '', label: '全部任务' };
-const selectedTask = shallowRef<typeof allTasks>();
+const props = defineProps<{ taskId: string | null; taskLabel?: string }>();
+const emit = defineEmits<{ selectTask: [id?: string] }>();
+const selectedTaskId = computed({
+  get: () => props.taskId ?? '',
+  set: (id: string | undefined) => emit('selectTask', id || undefined),
+});
 const taskOptions = computed(() => {
   const options = new Map<string, typeof allTasks>();
-  if (selectedTask.value?.id) options.set(selectedTask.value.id, selectedTask.value);
+  if (props.taskId)
+    options.set(props.taskId, { id: props.taskId, label: props.taskLabel ?? '所选任务' });
   for (const { taskId, taskNo, productName } of rows.value ?? []) {
     options.set(taskId, { id: taskId, label: taskNo + ' / ' + productName });
   }
@@ -51,7 +57,7 @@ const taskOptions = computed(() => {
   );
 });
 const filtered = computed(() => {
-  const taskId = selectedTask.value?.id;
+  const taskId = props.taskId;
   const reports = rows.value ?? [];
   return taskId ? reports.filter((row) => row.taskId === taskId) : reports;
 });
@@ -118,7 +124,7 @@ function openHistory() {
     name: 'production-tracking',
     query: {
       view: 'history',
-      taskId: selectedTask.value?.id || undefined,
+      taskId: props.taskId || undefined,
       ...dateFilter.value,
       hasScrap: hasScrap.value?.toString(),
     },
@@ -168,21 +174,20 @@ function openHistory() {
         <label for="report-task">生产任务</label>
         <el-select
           id="report-task"
-          v-model="selectedTask"
-          value-key="id"
+          v-model="selectedTaskId"
           filterable
-          :clearable="!!selectedTask?.id"
+          :clearable="!!taskId"
           placeholder="全部任务"
           :loading="loading"
         >
           <el-option
-            :value="allTasks"
+            :value="allTasks.id"
             :label="allTasks.label"
           />
           <el-option
             v-for="task in taskOptions"
             :key="task.id"
-            :value="task"
+            :value="task.id"
             :label="task.label"
           />
         </el-select>
@@ -266,19 +271,19 @@ function openHistory() {
           link
           @click="openHistory"
         >
-          报工历史 <el-icon><ArrowRight /></el-icon>
+          按当前条件查明细 <el-icon><ArrowRight /></el-icon>
         </el-button>
       </div>
       <ReportSummaryChart
         v-if="groups.length"
-        :key="grouping + '/' + (selectedTask?.id || 'all')"
+        :key="grouping + '/' + (taskId || 'all')"
         :groups="groups"
       />
       <el-table
         :key="grouping"
         :data="groups"
         row-key="key"
-        :empty-text="selectedTask?.id ? '该任务在所选日期内暂无报工记录' : '所选日期内暂无报工记录'"
+        :empty-text="taskId ? '该任务在所选日期内暂无报工记录' : '所选日期内暂无报工记录'"
       >
         <el-table-column
           type="expand"
@@ -390,6 +395,7 @@ function openHistory() {
 
 <style scoped>
 .summary {
+  min-width: 0;
   container-type: inline-size;
   --tracking-color: var(--el-color-primary);
   --auxiliary-color: #15ad98;
