@@ -26,6 +26,33 @@ export function documentCommand(
   input: object,
   work: (db: PoolConnection) => Promise<string>,
 ) {
+  return runDocumentCommand(
+    scope,
+    actorId,
+    request,
+    input,
+    async (db) => ({ id: await work(db) }),
+    (value) => {
+      if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('id' in value) ||
+        !isDatabaseId(value.id)
+      )
+        throw new Error('无效的单据回执');
+      return { id: value.id };
+    },
+  );
+}
+
+export function runDocumentCommand<T>(
+  scope: string,
+  actorId: string,
+  request: Pick<ApiRequest, 'headersDistinct' | 'requestId'>,
+  input: object,
+  work: (db: PoolConnection) => Promise<T>,
+  decodeResult: (value: unknown) => T,
+) {
   const keys = request.headersDistinct['idempotency-key'];
   return executeIdempotently(
     {
@@ -34,17 +61,8 @@ export function documentCommand(
       input: JSON.parse(JSON.stringify(input)),
       key: readIdempotencyKey(keys?.length === 1 ? keys[0] : keys),
       requestId: request.requestId ?? randomUUID(),
-      decodeResult(value) {
-        if (
-          typeof value !== 'object' ||
-          value === null ||
-          !('id' in value) ||
-          !isDatabaseId(value.id)
-        )
-          throw new Error('无效的单据回执');
-        return { id: value.id };
-      },
+      decodeResult,
     },
-    () => withTransaction(async (db) => ({ id: await work(db) })),
+    () => withTransaction(work),
   );
 }

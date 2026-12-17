@@ -16,6 +16,12 @@
 
 [库存批次查询](../../inventory/infrastructure/queries/stock-queries.ts)只读 `procurement_supplier` 的 `id` 和 `supplier_name`，供库存页按批次的供应商 ID 显示、搜索当前名称。
 
+## 怎样从采购行查制单时的任务需求？
+
+按需求采购复用采购单和采购行。按采购单 ID 查 [操作日志](../../../common/audit/docs/database.md) 中 `action = 'purchase-order.create'` 的 `target_id`，在 `after_data.demandSources` 中按 `materialId` 匹配采购行。每项记录物料编码和制单时的需求明细，含需求 ID、任务号和当时的未完成需求量。编辑草稿不会改写创建记录。这个数量不能当作向某家供应商订购的数量，实际采购量查采购行。
+
+[采购需求查询](../infrastructure/queries/mysql-purchase-demands.ts)通过生产模块公开的任务需求查询取未完成需求，通过库存模块查询可用库存和入库量。只读 `materials.id/material_code/material_name/unit/status/category_id` 和 `item_categories.id/item_kind/status`，用于按编码汇总和判断资料是否启用。保存草稿时由产品模块再次核对资料。
+
 ## 一张采购单向哪家供应商采购？
 
 `procurement_order` 每行是一张单，由采购模块写入。采购编号以 CG 开头，创建时按北京时间从[每日序号](../../../common/numbering/docs/database.md)取号。`purchase_no` 永久唯一。`(supplier_id,id)` 用于按供应商查询历史采购单。

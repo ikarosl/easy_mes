@@ -6,14 +6,18 @@
  */
 import type {
   CorrectPurchaseAmountsDto,
+  DemandPurchaseDto,
+  DemandPurchaseResultDto,
   DocumentReasonDto,
   DocumentResultDto,
   DocumentVersionDto,
   EditPurchaseDraftDto,
+  ListPurchaseDemandsParams,
   ListPurchaseMaterialOptionsParams,
   ListPurchaseOrderHistoryParams,
   ListPurchaseOrdersParams,
   ListPurchaseSupplierOptionsParams,
+  PurchaseDemandPageDto,
   PurchaseDetailDto,
   PurchaseDraftDto,
   PurchaseMaterialPageDto,
@@ -77,6 +81,35 @@ export const listPurchaseMaterialOptions = (
 ) => {
   return apiRequest<PurchaseMaterialPageDto>(
     { url: `/api/procurement/purchase-orders/material-options`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 按物料编码查询已下达任务的未完成需求，需同时有采购单和库存查看权限
+ */
+export const listPurchaseDemands = (
+  params?: ListPurchaseDemandsParams,
+  options?: SecondParameter<typeof apiRequest<PurchaseDemandPageDto>>,
+) => {
+  return apiRequest<PurchaseDemandPageDto>(
+    { url: `/api/procurement/purchase-orders/demands`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 根据任务用料需求按供应商生成采购草稿，需同时有采购单和库存查看权限
+ */
+export const createDemandPurchaseOrders = (
+  demandPurchaseDto: DemandPurchaseDto,
+  options?: SecondParameter<typeof apiRequest<DemandPurchaseResultDto>>,
+) => {
+  return apiRequest<DemandPurchaseResultDto>(
+    {
+      url: `/api/procurement/purchase-orders/from-demands`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: demandPurchaseDto,
+    },
     options,
   );
 };
@@ -267,6 +300,12 @@ export type ListPurchaseSupplierOptionsResult = NonNullable<
 >;
 export type ListPurchaseMaterialOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseMaterialOptions>>
+>;
+export type ListPurchaseDemandsResult = NonNullable<
+  Awaited<ReturnType<typeof listPurchaseDemands>>
+>;
+export type CreateDemandPurchaseOrdersResult = NonNullable<
+  Awaited<ReturnType<typeof createDemandPurchaseOrders>>
 >;
 export type GetPurchaseOrderResult = NonNullable<Awaited<ReturnType<typeof getPurchaseOrder>>>;
 export type UpdatePurchaseOrderResult = NonNullable<

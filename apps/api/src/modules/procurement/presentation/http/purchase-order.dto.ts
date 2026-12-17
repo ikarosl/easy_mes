@@ -11,6 +11,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsObject,
   IsIn,
   IsInt,
   IsOptional,
@@ -228,7 +229,14 @@ export class PurchaseSummaryDto extends DocumentResultDto implements PurchaseOrd
   version!: number;
 }
 
+export class PurchaseDemandSourceDto {
+  @ApiProperty(databaseId) demandId!: string;
+  @ApiProperty() taskNo!: string;
+  @ApiProperty() outstandingQuantity!: string;
+}
 export class PurchaseLineDto extends DocumentResultDto implements PurchaseLineDetails {
+  @ApiPropertyOptional({ type: [PurchaseDemandSourceDto] })
+  demandSources?: PurchaseDemandSourceDto[];
   @ApiPropertyOptional({
     type: 'integer',
     minimum: 0,
@@ -316,6 +324,61 @@ class PurchasePaginationDto {
 
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 100 })
   pageSize!: number;
+}
+
+export class PurchaseDemandQueryDto extends SupplierQueryDto {
+  @ApiPropertyOptional({
+    description: '刷新已选物料时传入逗号分隔的物料 ID，最多 100 个，忽略关键词。',
+  })
+  @IsOptional()
+  @IsString()
+  @ValidateBy({
+    name: 'materialIds',
+    validator: {
+      validate(value: unknown) {
+        if (typeof value !== 'string') return false;
+        const ids = value.split(',');
+        return ids.length <= purchaseLineLimit && ids.every(isDatabaseId);
+      },
+    },
+  })
+  materialIds?: string;
+}
+export class PurchaseDemandDto {
+  @ApiProperty(databaseId) materialId!: string;
+  @ApiProperty() materialCode!: string;
+  @ApiProperty() materialName!: string;
+  @ApiProperty() unit!: string;
+  @ApiProperty({ type: [PurchaseDemandSourceDto] }) sources!: PurchaseDemandSourceDto[];
+  @ApiProperty() outstandingQuantity!: string;
+  @ApiProperty() availableQuantity!: string;
+  @ApiProperty() pendingQuantity!: string;
+  @ApiProperty() draftQuantity!: string;
+  @ApiProperty() suggestedQuantity!: string;
+  @ApiProperty(nullableText) blockedReason!: string | null;
+  @ApiProperty() fingerprint!: string;
+}
+export class PurchaseDemandPageDto extends PurchasePaginationDto {
+  @ApiProperty({ type: [PurchaseDemandDto] }) items!: PurchaseDemandDto[];
+}
+export class DemandPurchaseLineDto {
+  @ApiProperty(databaseId) @validateDatabaseId() supplierId!: string;
+  @ApiProperty({ maxLength: 50 }) @IsString() @MaxLength(50) @Matches(/\S/) materialCode!: string;
+  @ApiProperty() @IsString() @Matches(/^[0-9a-f]{64}$/) fingerprint!: string;
+  @ApiProperty(quantityField) @IsInt() @Min(1) @Max(purchaseQuantityMax) plannedQuantity!: number;
+}
+export class DemandPurchaseDto {
+  @ApiProperty({ type: [DemandPurchaseLineDto], minItems: 1, maxItems: purchaseLineLimit })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(purchaseLineLimit)
+  @ValidateNested({ each: true })
+  @IsObject({ each: true })
+  @Type(() => DemandPurchaseLineDto)
+  lines!: DemandPurchaseLineDto[];
+}
+export class DemandPurchaseResultDto {
+  @ApiProperty({ type: [String] }) ids!: string[];
 }
 
 export class PurchasePageDto extends PurchasePaginationDto {

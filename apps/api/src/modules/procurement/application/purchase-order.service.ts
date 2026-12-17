@@ -11,6 +11,7 @@ import {
   type PurchasePageQuery,
 } from './ports/purchase-order.repository.js';
 
+import type { DemandPurchaseLine } from '../domain/purchase-demand.js';
 function pageQuery(query: Partial<PurchasePageQuery>): PurchasePageQuery {
   return { page: query.page ?? 1, pageSize: query.pageSize ?? 10, keyword: query.keyword };
 }
@@ -27,8 +28,14 @@ export class PurchaseOrderService {
     return this.repository.list({ ...pageQuery(query), status, supplierId });
   }
 
-  get(id: string, includeReceiptHistory = false) {
-    return this.repository.get(id, includeReceiptHistory);
+  listDemands(query: Partial<PurchasePageQuery> & { materialIds?: string }) {
+    return this.repository.listDemands({ ...pageQuery(query), materialIds: query.materialIds });
+  }
+  createDemandDrafts(lines: DemandPurchaseLine[], context: PurchaseCommandContext) {
+    return this.repository.createDemandDrafts(lines, context);
+  }
+  get(id: string, includeReceiptHistory = false, includeDemandSources = false) {
+    return this.repository.get(id, includeReceiptHistory, includeDemandSources);
   }
 
   async listHistory(

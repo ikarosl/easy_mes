@@ -36,6 +36,29 @@
             >{{ row.materialCode }}</el-button
           >
         </div>
+        <el-popover
+          v-if="row.demandSources?.length"
+          trigger="click"
+          width="340"
+        >
+          <template #reference
+            ><el-button
+              link
+              type="primary"
+              >制单时的需求来源</el-button
+            ></template
+          >
+          <strong>{{ row.materialCode }} · 制单时的未完成需求</strong>
+          <el-scrollbar max-height="260px">
+            <div
+              v-for="source in row.demandSources"
+              :key="source.demandId"
+            >
+              任务 {{ source.taskNo }} · 需求 ID {{ source.demandId }} ·
+              {{ source.outstandingQuantity }} {{ row.unit }}
+            </div>
+          </el-scrollbar>
+        </el-popover>
       </template>
     </el-table-column>
     <el-table-column

@@ -8,6 +8,7 @@ import {
 } from '@mes/utils/procurement-amount';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 
+import type { DemandSource } from './purchase-demand.js';
 export const purchaseLineLimit = 100;
 export const purchaseQuantityMax = 99_999_999;
 export const purchaseTextMax = 2000;
@@ -75,6 +76,7 @@ export interface PurchaseBilling {
 
 export type PurchaseLineDetails = PurchaseOrderLine &
   PurchaseBilling & {
+    demandSources?: DemandSource[];
     receiptCount?: number;
     singleReceiptNo?: string;
   };

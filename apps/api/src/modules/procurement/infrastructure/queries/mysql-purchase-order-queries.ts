@@ -28,6 +28,7 @@ import {
   listPurchaseLineReceiptFacts,
 } from '../mysql-purchase-receipt-facts.js';
 
+import { readOriginalDemandSources } from './mysql-purchase-demands.js';
 const contains = (keyword: string): string => `%${keyword.replace(/[!%_]/g, '!$&')}%`;
 
 function selectPage<T extends object>(
@@ -96,6 +97,7 @@ export function listPurchaseSuppliers(
 export function getPurchaseOrder(
   id: string,
   includeReceiptHistory = false,
+  includeDemandSources = false,
 ): Promise<PurchaseOrderDetails> {
   return withTransaction(async (db) => {
     const [[row]] = await db.execute<(RowDataPacket & PurchaseOrderSummary)[]>(
@@ -117,6 +119,7 @@ export function getPurchaseOrder(
       mayCancelPurchase(order.status) &&
       !inbound.size &&
       !(await hasPurchaseReceiptHistory(db, id));
+    const sources = includeDemandSources ? await readOriginalDemandSources(db, id) : undefined;
     const names = await purchaseMaterialNames(lines.map((line) => line.materialId));
     return {
       ...order,
@@ -126,6 +129,7 @@ export function getPurchaseOrder(
         const facts = receipts.get(line.id);
         return {
           ...line,
+          demandSources: sources?.get(line.materialId),
           materialName: names.get(line.materialId) ?? null,
           ...purchaseBilling(line, facts?.quantity ?? '0', inbound.get(line.id) ?? '0'),
           ...(includeReceiptHistory && (line.status === 'open' || line.status === 'closed')
