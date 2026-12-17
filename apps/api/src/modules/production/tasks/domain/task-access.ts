@@ -1,0 +1,113 @@
+import { taskPermissions as rights, type TaskAction } from '@mes/contracts/production';
+import { permissionMatches } from '@mes/utils';
+import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import type { TaskRecord, UpdateTaskInput } from './production-task.js';
+
+type Actor = { userId: string; permissions: readonly string[] };
+export type TaskVisibility =
+  | { scope: 'all' }
+  | { scope: 'released' }
+  | { scope: 'assigned'; userId: string };
+
+export function taskVisibility(actor: Actor): TaskVisibility {
+  if (permissionMatches(actor.permissions, [rights.create, rights.assign])) return { scope: 'all' };
+  if (permissionMatches(actor.permissions, rights.prepare))
+    return { scope: 'assigned', userId: actor.userId };
+  return { scope: 'released' };
+}
+
+export function requireTaskAccess(task: Pick<TaskRecord, 'ownerId' | 'releasedAt'>, actor: Actor) {
+  const visibility = taskVisibility(actor);
+  if (
+    (visibility.scope === 'assigned' && task.ownerId !== visibility.userId) ||
+    (visibility.scope === 'released' && !task.releasedAt)
+  )
+    throw new BusinessRuleError(
+      'not-found',
+      'PRODUCTION_TASK_NOT_FOUND',
+      '生产任务不存在或无权查看',
+    );
+}
+
+function canPrepare(actor: Actor, task: TaskRecord) {
+  return (
+    permissionMatches(actor.permissions, rights.assign) ||
+    (task.ownerId === actor.userId && permissionMatches(actor.permissions, rights.prepare))
+  );
+}
+
+function requireAllowed(allowed: boolean, message: string) {
+  if (!allowed) throw new BusinessRuleError('forbidden', 'TASK_ACCESS_DENIED', message);
+}
+
+export function authorizeTaskEdit(actor: Actor, task: TaskRecord, input: UpdateTaskInput) {
+  requireTaskAccess(task, actor);
+  if (
+    !Object.entries(input).some(
+      ([key, value]) => key !== 'version' && key !== 'materialDispositions' && value !== undefined,
+    )
+  )
+    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请选择要修改的任务资料');
+  if (input.ownerId !== undefined) {
+    requireAllowed(
+      permissionMatches(actor.permissions, rights.assign),
+      '仅技术部主管可分派技术负责人',
+    );
+    if (
+      Object.entries(input).some(
+        ([key, value]) => value !== undefined && key !== 'version' && key !== 'ownerId',
+      )
+    )
+      throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请单独保存技术负责人');
+  }
+  if (
+    input.productId !== undefined ||
+    input.routeId !== undefined ||
+    input.materialDispositions !== undefined
+  ) {
+    requireAllowed(canPrepare(actor, task), '仅技术部主管和本任务的技术负责人可修改技术资料');
+    if (!task.ownerId)
+      throw new BusinessRuleError(
+        'conflict',
+        'PRODUCTION_TASK_INVALID_STATE',
+        '请先分派技术负责人',
+      );
+  }
+  if (input.workOrderId !== undefined)
+    requireAllowed(permissionMatches(actor.permissions, rights.update), '没有调整工单归属的权限');
+  const marketFields = [
+    'taskNo',
+    'productModel',
+    'marketOwnerId',
+    'taskType',
+    'plannedQuantity',
+    'planStartDate',
+    'planEndDate',
+    'remark',
+  ] as const;
+  if (marketFields.some((key) => input[key] !== undefined)) {
+    requireAllowed(permissionMatches(actor.permissions, rights.create), '没有修改市场资料的权限');
+    if (task.status !== 'draft')
+      throw new BusinessRuleError(
+        'conflict',
+        'PRODUCTION_TASK_INVALID_STATE',
+        '下达后不能修改市场资料和任务号',
+      );
+  }
+}
+
+export function authorizeTaskAction(actor: Actor, task: TaskRecord, action: TaskAction) {
+  requireTaskAccess(task, actor);
+  if (action.type === 'release' || action.type === 'configure-steps') {
+    requireAllowed(canPrepare(actor, task), '仅技术部主管和本任务的技术负责人可下达或调整工序');
+  } else if (action.type === 'cancel' && task.status === 'draft') {
+    requireAllowed(
+      permissionMatches(actor.permissions, rights.create),
+      '只有市场部可取消未下达的任务',
+    );
+  } else
+    requireAllowed(
+      permissionMatches(actor.permissions, rights.transition),
+      '没有办理生产状态的权限',
+    );
+}

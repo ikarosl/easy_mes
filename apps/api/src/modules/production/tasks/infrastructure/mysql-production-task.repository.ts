@@ -75,27 +75,25 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
     work: () => Promise<TaskDetail>,
   ): Promise<TaskDetail> {
     return executeIdempotently(
-      { ...context, input, scope: `production.task.${action}.v1`, decodeResult: decodeTaskResult },
+      { ...context, input, scope: `production.task.${action}.v2`, decodeResult: decodeTaskResult },
       work,
     );
   }
 
   create(
     actorId: string,
-    workOrderId: string | null,
     taskNo: string,
-    prepare: (order?: TaskWorkOrder) => Promise<TaskDraft>,
+    prepare: () => Promise<TaskDraft>,
   ): Promise<TaskStoredDetail> {
     return withTransaction(async (db) => {
-      const orders = await lockTaskWorkOrders(db, [workOrderId]);
-      const draft = await prepare(workOrderId === null ? undefined : orders.get(workOrderId));
+      const draft = await prepare();
       await registerProductionNumber(db, 'production_batch', taskNo);
       await db
         .execute<ResultSetHeader>(
           `INSERT INTO production_task (
-           task_no, work_order_id, task_type, owner_id, planned_quantity, route_id,
+           task_no, work_order_id, task_type, owner_id, market_owner_id, product_model, planned_quantity, route_id,
            plan_start_date, plan_end_date, remark, product_id, product_code, product_name, unit, created_by
-         ) VALUES (?, CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED),
+         ) VALUES (?, CAST(? AS UNSIGNED), ?, CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), ?, ?, CAST(? AS UNSIGNED),
            ?, ?, ?, CAST(? AS UNSIGNED), ?, ?, ?, CAST(? AS UNSIGNED))`,
           [taskNo, draft.workOrderId, ...planValues(draft), ...productValues(draft), actorId],
         )
@@ -161,12 +159,17 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         await updateTaskSteps(db, previous, changes);
         configured = { previous, changedIds: new Set(changes.map(({ step }) => step.id)) };
       }
+      if (change.type === 'update' && change.taskNo !== before.taskNo) {
+        await registerProductionNumber(db, 'production_batch', change.taskNo);
+      }
       const { assignments, values } = changeSql(change, actorId);
-      const [result] = await db.execute<ResultSetHeader>(
-        `UPDATE production_task SET ${assignments}, version = version + 1
+      const [result] = await db
+        .execute<ResultSetHeader>(
+          `UPDATE production_task SET ${assignments}, version = version + 1
          WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
-        [...values, id, version],
-      );
+          [...values, id, version],
+        )
+        .catch(handleNumberConflict);
       if (result.affectedRows !== 1) throw versionConflict();
       if (change.type === 'release') await writeTaskSteps(db, id, change.steps);
       const after = await readTaskDetail(db, id);
@@ -269,11 +272,16 @@ function changeSql(change: TaskChange, actorId: string): ChangeSql {
       return { assignments: 'updated_at = CURRENT_TIMESTAMP(3)', values: [] };
     case 'update':
       return {
-        assignments: `work_order_id = CAST(? AS UNSIGNED),
-          task_type = ?, owner_id = CAST(? AS UNSIGNED), planned_quantity = ?,
+        assignments: `task_no = ?, work_order_id = CAST(? AS UNSIGNED),
+          task_type = ?, owner_id = CAST(? AS UNSIGNED), market_owner_id=CAST(? AS UNSIGNED),product_model=?, planned_quantity = ?,
           route_id = CAST(? AS UNSIGNED), plan_start_date = ?, plan_end_date = ?, remark = ?,
           ${productAssignments}`,
-        values: [change.workOrderId, ...planValues(change.plan), ...productValues(change.product)],
+        values: [
+          change.taskNo,
+          change.workOrderId,
+          ...planValues(change.plan),
+          ...productValues(change.product),
+        ],
       };
     case 'release':
       return {
@@ -342,6 +350,8 @@ function planValues(plan: TaskPlan): SqlValue[] {
   return [
     plan.taskType,
     plan.ownerId,
+    plan.marketOwnerId,
+    plan.productModel,
     plan.plannedQuantity,
     plan.routeId,
     plan.planStartDate,

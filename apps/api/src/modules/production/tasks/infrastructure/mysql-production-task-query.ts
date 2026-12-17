@@ -25,11 +25,13 @@ interface TaskRow extends RowDataPacket {
   task_no: string;
   task_type: TaskRecord['taskType'];
   work_order_id: string | null;
-  product_id: string;
-  product_code: string;
-  product_name: string;
-  unit: string;
-  owner_id: string;
+  product_id: string | null;
+  product_code: string | null;
+  product_name: string | null;
+  unit: string | null;
+  owner_id: string | null;
+  market_owner_id: string | null;
+  product_model: string | null;
   planned_quantity: number;
   plan_start_date: string | null;
   plan_end_date: string | null;
@@ -92,7 +94,7 @@ interface CountRow extends RowDataPacket {
   total: string;
 }
 
-const taskColumns = `t.id, t.task_no, t.task_type, t.work_order_id, t.product_id, t.product_code,
+const taskColumns = `t.id, t.task_no, t.task_type,t.market_owner_id,t.product_model, t.work_order_id, t.product_id, t.product_code,
   t.product_name, t.unit, t.owner_id, t.planned_quantity, t.plan_start_date, t.plan_end_date,
   t.route_id, t.route_code, t.status, t.remark, t.released_at, t.released_by, t.started_at,
   t.started_by, t.completed_at, t.completed_by, t.finish_mode, t.finish_reason, t.cancelled_at,
@@ -115,11 +117,20 @@ export async function listTasks(
 ): Promise<TaskPage<TaskWithOrder>> {
   const conditions: string[] = [];
   const values: string[] = [];
+  if (filter.visibility?.scope === 'assigned') {
+    conditions.push('t.owner_id = CAST(? AS UNSIGNED)');
+    values.push(filter.visibility.userId);
+  } else if (filter.visibility?.scope === 'released') conditions.push('t.released_at IS NOT NULL');
+  if (filter.preparation)
+    conditions.push(
+      "t.status = 'draft' AND t.owner_id IS " +
+        (filter.preparation === 'assigned' ? 'NOT NULL' : 'NULL'),
+    );
   if (filter.keyword) {
     const pattern = searchPattern(filter.keyword);
-    conditions.push(`(t.task_no LIKE ? ESCAPE '!' OR t.product_code LIKE ? ESCAPE '!'
+    conditions.push(`(t.product_model LIKE ? ESCAPE '!' OR t.task_no LIKE ? ESCAPE '!' OR t.product_code LIKE ? ESCAPE '!'
       OR t.product_name LIKE ? ESCAPE '!' OR w.work_order_no LIKE ? ESCAPE '!')`);
-    values.push(pattern, pattern, pattern, pattern);
+    values.push(pattern, pattern, pattern, pattern, pattern);
   }
   if (filter.productId) {
     conditions.push('t.product_id = CAST(? AS UNSIGNED)');
@@ -296,6 +307,8 @@ function mapTask(row: TaskRow): TaskRecord {
     productCode: row.product_code,
     productName: row.product_name,
     unit: row.unit,
+    marketOwnerId: row.market_owner_id,
+    productModel: row.product_model,
     ownerId: row.owner_id,
     plannedQuantity: row.planned_quantity,
     planStartDate: row.plan_start_date,

@@ -1,7 +1,19 @@
 <template>
   <TaskMutationDialog
     :visible="visible"
-    :title="baseTask ? '编辑任务' : '新增任务草稿'"
+    :title="
+      !baseTask
+        ? '新增任务草稿'
+        : mode === 'market'
+          ? '编辑市场资料'
+          : mode === 'assign'
+            ? baseTask.ownerId
+              ? '重新分派'
+              : '分派技术负责人'
+            : isDraft
+              ? '技术准备'
+              : '更正成品'
+    "
     confirm-label="保存"
     :submitting="submitting"
     :failure="failure"
@@ -22,9 +34,7 @@
       class="task-identity"
     >
       <strong>{{ baseTask.taskNo }}</strong>
-      <el-tag :type="taskStatusMeta(baseTask.status).type">{{
-        taskStatusMeta(baseTask.status).label
-      }}</el-tag>
+      <el-tag :type="taskStatusMeta(baseTask.status).type">{{ taskStage(baseTask) }}</el-tag>
     </div>
     <el-alert
       v-if="blockedReason"
@@ -48,259 +58,330 @@
       :disabled="locked"
       @submit.prevent="save"
     >
-      <ProductionNumberInput
-        v-if="!baseTask"
-        v-model="fields.taskNo"
-        v-model:loading="numberLoading"
-        kind="production_batch"
-        :error="errors.taskNo"
-        @suggested="suggestedNumber = $event"
-        @update:model-value="clearNumberError"
-      />
-      <el-form-item
-        v-if="showWorkOrderControls"
-        label="所属工单"
-        :error="workOrderTypeError"
+      <el-descriptions
+        v-if="baseTask && mode !== 'market'"
+        class="task-summary"
+        :column="2"
+        border
       >
-        <template #label="{ label }">
-          {{ label }}
-          <span class="order-type-hint">
-            只可关联{{
-              fields.taskType === 'research' ? '研发' : '批量'
-            }}工单。只有未关联工单的草稿可以修改任务类型。
-          </span>
-        </template>
-        <TaskCandidatePicker
-          :key="`${baseTask?.version ?? ''}:${fields.productId ?? ''}`"
-          v-model="fields.workOrderId"
-          mode="order"
-          :disabled="Boolean(baseTask && !fields.productId)"
-          :product-id="fields.productId"
-          :task-type="fields.taskType"
-          :original-label="selectedWorkOrderLabel"
-          :original-order-type="selectedWorkOrderType"
-          :visible="visible"
-          :scope="scope"
-          :placeholder="baseTask && !fields.productId ? '请先选择成品' : '可选择开放工单'"
-          @order-selected="selectWorkOrder"
-        />
-      </el-form-item>
-      <el-form-item
-        label="成品"
-        :error="errors.productId"
-        required
-      >
-        <WorkOrderProductPicker
-          v-model="fields.productId"
-          task-candidates
-          :disabled="Boolean(fields.workOrderId)"
-          :original-product="selectedProduct"
-          :visible="visible"
-          :scope="scope"
-          @select="selectProduct"
-        />
-      </el-form-item>
-      <section
-        v-if="correctingTask"
-        class="material-dispositions"
-        aria-label="更正成品时处理剩余用料"
-      >
-        <div class="material-dispositions-heading">
-          <h3>更正成品时处理剩余用料</h3>
-          <el-button
-            link
-            type="primary"
-            :disabled="locked"
-            :loading="materials.loading.value"
-            @click="materials.reload"
-            >刷新用料</el-button
-          >
-        </div>
-        <InlineHint
-          v-if="materials.rows.value.length"
-          tone="warning"
+        <el-descriptions-item label="产品型号">{{
+          baseTask.productModel || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item label="市场负责人">{{
+          baseTask.marketOwnerName || baseTask.marketOwnerId || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item label="任务类型">{{
+          taskTypeLabels[baseTask.taskType]
+        }}</el-descriptions-item>
+        <el-descriptions-item label="计划数量">{{
+          formatQuantity(baseTask.plannedQuantity, baseTask.unit)
+        }}</el-descriptions-item>
+        <el-descriptions-item label="计划开始">{{
+          baseTask.planStartDate || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item label="计划结束">{{
+          baseTask.planEndDate || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item
+          v-if="baseTask.remark"
+          label="备注"
+          :span="2"
+          >{{ baseTask.remark }}</el-descriptions-item
         >
-          请逐行确认当前成品的剩余需求。{{
-            correctingTask.workOrderId
-              ? `留给原工单 ${correctingTask.workOrderNo ?? ''} 的物料会显示在该工单的备料参考中。`
-              : '本任务为独立任务，可以撤回剩余需求。'
-          }}
-        </InlineHint>
-        <TaskOpenMaterialTable
-          :rows="materials.rows.value"
-          :loading="materials.loading.value"
-          :empty-text="
-            materials.failed.value ? '剩余用料未加载，请刷新用料' : '当前没有待处理的剩余需求'
-          "
+      </el-descriptions>
+      <template v-if="mode === 'market'">
+        <ProductionNumberInput
+          v-model="fields.taskNo"
+          v-model:loading="numberLoading"
+          kind="production_batch"
+          :error="errors.taskNo"
+          @suggested="suggestedNumber = $event"
+          @update:model-value="clearNumberError"
+        />
+        <el-form-item
+          label="产品型号"
+          required
+          :error="errors.productModel"
         >
-          <template #action="{ row }">
-            <el-radio-group
-              :model-value="dispositionFor(row)"
-              :aria-label="`${row.variantCode} 处理方式`"
-              @change="chooseDisposition(row, $event)"
+          <el-input
+            v-model="fields.productModel"
+            placeholder="填写产品型号，供技术负责人核对"
+            @input="delete errors.productModel"
+          />
+        </el-form-item>
+        <section
+          :class="{ 'allocation-summary': allocation }"
+          :aria-label="allocation ? '任务分配' : undefined"
+        >
+          <h3 v-if="allocation">任务分配</h3>
+          <div :class="{ 'allocation-grid': allocation }">
+            <dl
+              v-if="allocation"
+              class="allocation-quantities"
             >
-              <el-radio value="withdraw">撤回</el-radio>
-              <el-radio
-                v-if="correctingTask.workOrderId"
-                value="retain"
-                >保留给原工单备料</el-radio
-              >
-            </el-radio-group>
-          </template>
-        </TaskOpenMaterialTable>
-        <p
-          v-if="materialDecisionError"
-          class="material-decision-error"
-          role="alert"
-        >
-          {{ materialDecisionError }}
-        </p>
-      </section>
-      <section
-        :class="{ 'allocation-summary': allocation }"
-        :aria-label="allocation ? '任务分配' : undefined"
-      >
-        <h3 v-if="allocation">任务分配</h3>
-        <div :class="{ 'allocation-grid': allocation }">
-          <dl
-            v-if="allocation"
-            class="allocation-quantities"
+              <div>
+                <dt>工单计划</dt>
+                <dd>{{ formatQuantity(allocation.plannedQuantity, allocation.unit) }}</dd>
+              </div>
+              <div>
+                <dt>累计已分配</dt>
+                <dd>{{ formatQuantity(allocation.assignedQuantity, allocation.unit) }}</dd>
+              </div>
+              <div>
+                <dt>{{ allocation.remaining >= 0 ? '计划内剩余' : '当前超计划' }}</dt>
+                <dd>{{ formatQuantity(Math.abs(allocation.remaining), allocation.unit) }}</dd>
+              </div>
+            </dl>
+            <el-form-item
+              class="allocation-quantity"
+              label="计划数量"
+              :label-position="allocation ? 'top' : 'left'"
+              :error="errors.plannedQuantity"
+              :required="canEditPlan"
+            >
+              <div class="quantity-field">
+                <ProductionQuantityInput
+                  :key="baseTask?.version"
+                  v-model="fields.plannedQuantity"
+                  :disabled="!canEditPlan"
+                  @update:model-value="delete errors.plannedQuantity"
+                />
+                <span v-if="productUnit">{{ productUnit }}</span>
+              </div>
+            </el-form-item>
+          </div>
+          <InlineHint
+            v-if="allocation?.after"
+            class="allocation-preview"
+            :tone="allocation.after.remaining < 0 ? 'warning' : 'info'"
+            role="status"
           >
-            <div>
-              <dt>工单计划</dt>
-              <dd>{{ formatQuantity(allocation.plannedQuantity, allocation.unit) }}</dd>
-            </div>
-            <div>
-              <dt>累计已分配</dt>
-              <dd>{{ formatQuantity(allocation.assignedQuantity, allocation.unit) }}</dd>
-            </div>
-            <div>
-              <dt>{{ allocation.remaining >= 0 ? '计划内剩余' : '当前超计划' }}</dt>
-              <dd>{{ formatQuantity(Math.abs(allocation.remaining), allocation.unit) }}</dd>
-            </div>
-          </dl>
+            保存后累计已分配
+            <strong>{{ formatQuantity(allocation.after.assigned, allocation.unit) }}</strong
+            >，
+            {{ allocation.after.remaining >= 0 ? '计划内剩余' : '超计划' }}
+            <strong>{{
+              formatQuantity(Math.abs(allocation.after.remaining), allocation.unit)
+            }}</strong
+            >{{ allocation.after.remaining < 0 ? '，可继续保存。' : '。' }}
+          </InlineHint>
+        </section>
+
+        <div class="task-fields">
           <el-form-item
-            class="allocation-quantity"
-            label="计划数量"
-            :label-position="allocation ? 'top' : 'left'"
-            :error="errors.plannedQuantity"
-            :required="canEditPlan"
+            label="市场负责人"
+            required
+            :error="errors.marketOwnerId"
           >
-            <div class="quantity-field">
-              <ProductionQuantityInput
-                :key="baseTask?.version"
-                v-model="fields.plannedQuantity"
-                :disabled="!canEditPlan"
-                @update:model-value="delete errors.plannedQuantity"
+            <WorkOrderOwnerPicker
+              v-model="fields.marketOwnerId"
+              task-candidates
+              placeholder="请选择市场负责人"
+              :original-owner="
+                baseTask?.marketOwnerId
+                  ? {
+                      id: baseTask.marketOwnerId,
+                      displayName: baseTask.marketOwnerName || baseTask.marketOwnerId,
+                      enabled: null,
+                    }
+                  : undefined
+              "
+              :visible="visible"
+              :scope="scope"
+              @update:model-value="delete errors.marketOwnerId"
+            />
+          </el-form-item>
+          <el-form-item
+            label="任务类型"
+            required
+          >
+            <el-select
+              :model-value="fields.taskType"
+              :disabled="!canEditTaskType"
+              @update:model-value="selectTaskType"
+            >
+              <el-option
+                v-for="value in workOrderTypes"
+                :key="value"
+                :label="taskTypeLabels[value]"
+                :value="value"
               />
-              <span v-if="productUnit">{{ productUnit }}</span>
-            </div>
+            </el-select>
           </el-form-item>
         </div>
-        <InlineHint
-          v-if="allocation?.after"
-          class="allocation-preview"
-          :tone="allocation.after.remaining < 0 ? 'warning' : 'info'"
-          role="status"
-        >
-          保存后累计已分配
-          <strong>{{ formatQuantity(allocation.after.assigned, allocation.unit) }}</strong
-          >，
-          {{ allocation.after.remaining >= 0 ? '计划内剩余' : '超计划' }}
-          <strong>{{
-            formatQuantity(Math.abs(allocation.after.remaining), allocation.unit)
-          }}</strong
-          >{{ allocation.after.remaining < 0 ? '，可继续保存。' : '。' }}
-        </InlineHint>
-      </section>
-      <div class="task-fields">
-        <el-form-item
-          label="任务类型"
-          required
-        >
-          <el-select
-            :model-value="fields.taskType"
-            :disabled="!canEditTaskType"
-            @update:model-value="selectTaskType"
+        <div class="task-fields">
+          <el-form-item
+            label="计划开始"
+            :error="errors.planStartDate"
           >
-            <el-option
-              v-for="value in workOrderTypes"
-              :key="value"
-              :label="taskTypeLabels[value]"
-              :value="value"
+            <el-date-picker
+              v-model="fields.planStartDate"
+              type="date"
+              value-format="YYYY-MM-DD"
+              :value-on-clear="null"
+              :disabled="!isDraft"
+              @change="clearDateErrors"
             />
-          </el-select>
-        </el-form-item>
+          </el-form-item>
+          <el-form-item
+            label="计划结束"
+            :error="errors.planEndDate"
+          >
+            <el-date-picker
+              v-model="fields.planEndDate"
+              type="date"
+              value-format="YYYY-MM-DD"
+              :value-on-clear="null"
+              :disabled="!isDraft"
+              @change="clearDateErrors"
+            />
+          </el-form-item>
+        </div>
         <el-form-item
-          label="负责人"
-          :error="errors.ownerId"
-          required
+          label="备注"
+          :error="errors.remark"
         >
-          <WorkOrderOwnerPicker
-            v-if="canEditPlan"
-            v-model="fields.ownerId"
-            task-candidates
-            placeholder="请选择任务负责人"
-            :original-owner="originalOwner"
+          <el-input
+            v-model="fields.remark"
+            type="textarea"
+            :disabled="!isDraft"
+            :maxlength="taskTextLimit"
+            :rows="2"
+            @update:model-value="delete errors.remark"
+          />
+        </el-form-item>
+      </template>
+      <el-form-item
+        v-else-if="mode === 'assign'"
+        label="技术负责人"
+        required
+        :error="errors.ownerId"
+      >
+        <WorkOrderOwnerPicker
+          technical
+          v-model="fields.ownerId"
+          task-candidates
+          placeholder="请选择技术负责人"
+          :original-owner="originalOwner"
+          :visible="visible"
+          :scope="scope"
+          @update:model-value="delete errors.ownerId"
+        />
+      </el-form-item>
+      <template v-else>
+        <el-form-item
+          v-if="showWorkOrderControls"
+          label="所属工单"
+          :error="workOrderTypeError"
+        >
+          <template #label="{ label }">
+            {{ label }}
+            <span class="order-type-hint">
+              只可关联{{
+                fields.taskType === 'research' ? '研发' : '批量'
+              }}工单。只有未关联工单的草稿可以修改任务类型。
+            </span>
+          </template>
+          <TaskCandidatePicker
+            :key="`${baseTask?.version ?? ''}:${fields.productId ?? ''}`"
+            v-model="fields.workOrderId"
+            mode="order"
+            :disabled="Boolean(baseTask && !fields.productId)"
+            :product-id="fields.productId"
+            :task-type="fields.taskType"
+            :original-label="selectedWorkOrderLabel"
+            :original-order-type="selectedWorkOrderType"
             :visible="visible"
             :scope="scope"
-            @update:model-value="delete errors.ownerId"
+            :placeholder="baseTask && !fields.productId ? '请先选择成品' : '可选择开放工单'"
+            @order-selected="selectWorkOrder"
           />
-          <span v-else-if="baseTask">{{ taskOwnerName(baseTask) }}</span>
         </el-form-item>
-      </div>
-      <div class="task-fields task-schedule">
-        <el-form-item label="工艺路线">
+        <el-form-item
+          label="成品"
+          :error="errors.productId"
+          required
+        >
+          <WorkOrderProductPicker
+            v-model="fields.productId"
+            task-candidates
+            :disabled="Boolean(fields.workOrderId)"
+            :original-product="selectedProduct"
+            :visible="visible"
+            :scope="scope"
+            @select="selectProduct"
+          />
+        </el-form-item>
+        <section
+          v-if="correctingTask"
+          class="material-dispositions"
+          aria-label="更正成品时处理剩余用料"
+        >
+          <div class="material-dispositions-heading">
+            <h3>更正成品时处理剩余用料</h3>
+            <el-button
+              link
+              type="primary"
+              :disabled="locked"
+              :loading="materials.loading.value"
+              @click="materials.reload"
+              >刷新用料</el-button
+            >
+          </div>
+          <InlineHint
+            v-if="materials.rows.value.length"
+            tone="warning"
+          >
+            请逐行确认当前成品的剩余需求。{{
+              correctingTask.workOrderId
+                ? `留给原工单 ${correctingTask.workOrderNo ?? ''} 的物料会显示在该工单的备料参考中。`
+                : '本任务为独立任务，可以撤回剩余需求。'
+            }}
+          </InlineHint>
+          <TaskOpenMaterialTable
+            :rows="materials.rows.value"
+            :loading="materials.loading.value"
+            :empty-text="
+              materials.failed.value ? '剩余用料未加载，请刷新用料' : '当前没有待处理的剩余需求'
+            "
+          >
+            <template #action="{ row }">
+              <el-radio-group
+                :model-value="dispositionFor(row)"
+                :aria-label="`${row.variantCode} 处理方式`"
+                @change="chooseDisposition(row, $event)"
+              >
+                <el-radio value="withdraw">撤回</el-radio>
+                <el-radio
+                  v-if="correctingTask.workOrderId"
+                  value="retain"
+                  >保留给原工单备料</el-radio
+                >
+              </el-radio-group>
+            </template>
+          </TaskOpenMaterialTable>
+          <p
+            v-if="materialDecisionError"
+            class="material-decision-error"
+            role="alert"
+          >
+            {{ materialDecisionError }}
+          </p>
+        </section>
+
+        <el-form-item
+          v-if="canEditRoute"
+          label="工艺路线"
+        >
           <TaskCandidatePicker
             v-model="fields.routeId"
             mode="route"
-            :disabled="!canEditRoute"
-            :placeholder="canEditRoute ? undefined : (originalRouteLabel ?? '无路线')"
             :original-label="originalRouteLabel"
             :visible="visible"
             :scope="scope"
           />
         </el-form-item>
-        <el-form-item
-          label="计划开始"
-          :error="errors.planStartDate"
-        >
-          <el-date-picker
-            v-model="fields.planStartDate"
-            type="date"
-            value-format="YYYY-MM-DD"
-            :value-on-clear="null"
-            :disabled="!isDraft"
-            @change="clearDateErrors"
-          />
-        </el-form-item>
-        <el-form-item
-          label="计划结束"
-          :error="errors.planEndDate"
-        >
-          <el-date-picker
-            v-model="fields.planEndDate"
-            type="date"
-            value-format="YYYY-MM-DD"
-            :value-on-clear="null"
-            :disabled="!isDraft"
-            @change="clearDateErrors"
-          />
-        </el-form-item>
-      </div>
-      <el-form-item
-        label="备注"
-        :error="errors.remark"
-      >
-        <el-input
-          v-model="fields.remark"
-          type="textarea"
-          :disabled="!isDraft"
-          :maxlength="taskTextLimit"
-          :rows="2"
-          @update:model-value="delete errors.remark"
-        />
-      </el-form-item>
+      </template>
     </el-form>
     <template #recovery>
       <el-button
@@ -322,6 +403,7 @@
 
 <script setup lang="ts">
 import {
+  productModelLimit,
   defaultWorkOrderType,
   taskTextLimit,
   parseProductionNumber,
@@ -355,12 +437,7 @@ import TaskCandidatePicker from './TaskCandidatePicker.vue';
 import TaskMutationDialog from './TaskMutationDialog.vue';
 import TaskOpenMaterialTable from './TaskOpenMaterialTable.vue';
 import { taskMaterialDecisionRequired, useTaskOpenDemands } from './task-material-demand';
-import {
-  canEditTaskPlan,
-  canOpenTaskEditor,
-  taskOwnerName,
-  taskStatusMeta,
-} from './task-presentation';
+import { canEditTaskPlan, taskStage, taskOwnerName, taskStatusMeta } from './task-presentation';
 import {
   readProductionTask,
   showTaskReadError,
@@ -369,7 +446,10 @@ import {
 } from './task-requests';
 import { useTaskSubmission } from './use-task-submission';
 
+import { useTaskAccess, type TaskFormMode } from './use-task-access';
+const { canEdit } = useTaskAccess();
 const props = defineProps<{
+  mode: TaskFormMode;
   visible: boolean;
   scope: WorkOrderPageScope;
   task?: ProductionTask;
@@ -399,6 +479,8 @@ function clearNumberError(): void {
 function initialFields(task?: ProductionTask) {
   return {
     taskNo: task?.taskNo ?? suggestedNumber.value,
+    marketOwnerId: task?.marketOwnerId ?? null,
+    productModel: task?.productModel ?? '',
     workOrderId: task?.workOrderId ?? null,
     productId: task?.productId ?? null,
     ownerId: task?.ownerId ?? null,
@@ -416,7 +498,9 @@ type TaskField = keyof typeof fields;
 const errors = reactive<Partial<Record<TaskField, string>>>({});
 const correctingTask = computed(() => {
   const task = baseTask.value;
-  return task && fields.productId && task.productId !== fields.productId ? task : undefined;
+  return task && task.productId && fields.productId && task.productId !== fields.productId
+    ? task
+    : undefined;
 });
 const materials = useTaskOpenDemands(
   props.scope,
@@ -433,10 +517,10 @@ const changedFields = computed(() => {
 });
 const blockedReason = computed(() => {
   const task = baseTask.value;
-  if (!task || canOpenTaskEditor(task)) return '';
+  if (!task || canEdit(task, props.mode)) return '';
   if (task.status === 'cancelled') return '任务已取消，请在详情中查看任务资料。';
   if (task.status === 'completed') return '任务已结束，请在详情中查看任务资料。';
-  return '所属工单未开放，请在详情中查看任务资料。';
+  return '任务状态或分派已变化，请刷新详情。';
 });
 const isDraft = computed(() => !baseTask.value || baseTask.value.status === 'draft');
 const canEditRoute = computed(() => isDraft.value && fields.taskType === 'mass_production');
@@ -458,7 +542,13 @@ defineExpose({ submitting, dirty });
 
 const selectedProduct = computed(() => {
   const task = baseTask.value;
-  if (task && task.productId === fields.productId) {
+  if (
+    task?.productId &&
+    task.productCode &&
+    task.productName &&
+    task.unit &&
+    task.productId === fields.productId
+  ) {
     return { id: task.productId, code: task.productCode, name: task.productName, unit: task.unit };
   }
   if (pickedProduct.value?.id === fields.productId) return pickedProduct.value;
@@ -567,13 +657,17 @@ async function save(): Promise<void> {
   if (locked.value || numberLoading.value || !props.visible || workOrderTypeError.value) return;
   clearErrors();
   const task = baseTask.value;
-  const { productId, workOrderId, ownerId, taskType, routeId } = fields;
+  const { productId, workOrderId, ownerId, taskType, routeId, marketOwnerId } = fields;
+  const productModel = fields.productModel.trim();
   const plannedQuantity = parseProductionQuantity(fields.plannedQuantity);
   const planStartDate = fields.planStartDate || null;
   const planEndDate = fields.planEndDate || null;
   const remark = fields.remark.trim() || null;
   const edited = changedFields.value;
-  if (!task) {
+  if (props.mode === 'market') {
+    if (!marketOwnerId) errors.marketOwnerId = '请选择市场负责人。';
+    if (!productModel || [...productModel].length > productModelLimit)
+      errors.productModel = `请填写产品型号，最多 ${productModelLimit} 个字符。`;
     const { error } = parseProductionNumber(
       'production_batch',
       fields.taskNo,
@@ -581,8 +675,8 @@ async function save(): Promise<void> {
     );
     if (error) errors.taskNo = error;
   }
-  if (!productId) errors.productId = '请选择成品。';
-  if ((!task || edited.includes('ownerId')) && !ownerId) errors.ownerId = '请选择任务负责人。';
+  if (props.mode === 'technical' && !productId) errors.productId = '请选择成品。';
+  if (props.mode === 'assign' && !ownerId) errors.ownerId = '请选择技术负责人。';
   if ((!task || edited.includes('plannedQuantity')) && plannedQuantity === null)
     errors.plannedQuantity = invalidProductionQuantityMessage;
   if (
@@ -595,17 +689,15 @@ async function save(): Promise<void> {
   }
   if ((!task || edited.includes('remark')) && remark && [...remark].length > taskTextLimit)
     errors.remark = `备注最多可填写 ${taskTextLimit} 个字符。`;
-  if (!productId || Object.keys(errors).length) return;
+  if (Object.keys(errors).length) return;
 
   if (!task) {
-    if (!ownerId || plannedQuantity === null) return;
+    if (!marketOwnerId || plannedQuantity === null) return;
     const body = {
       taskNo: fields.taskNo,
-      workOrderId,
-      productId,
-      ownerId,
+      productModel,
+      marketOwnerId,
       taskType,
-      routeId,
       plannedQuantity,
       planStartDate,
       planEndDate,
@@ -628,23 +720,33 @@ async function save(): Promise<void> {
       materialDispositions.push({ demandId: row.id, version: row.version, disposition });
     }
   }
-  const changes: Omit<UpdateProductionTaskDto, 'version'> = {
-    workOrderId: changedValue(task.workOrderId, workOrderId),
-    productId: changedValue(task.productId, productId),
-    materialDispositions: correctingTask.value ? materialDispositions : undefined,
-    ...(canEditPlan.value && {
-      ownerId: ownerId === null ? undefined : changedValue(task.ownerId, ownerId),
-      plannedQuantity:
-        plannedQuantity === null ? undefined : changedValue(task.plannedQuantity, plannedQuantity),
-    }),
-    ...(isDraft.value && {
-      taskType: changedValue(task.taskType, taskType),
-      routeId: changedValue(task.routeId, routeId),
-      planStartDate: changedValue(task.planStartDate, planStartDate),
-      planEndDate: changedValue(task.planEndDate, planEndDate),
-      remark: edited.includes('remark') ? changedValue(task.remark, remark) : undefined,
-    }),
-  };
+  const changes: Omit<UpdateProductionTaskDto, 'version'> =
+    props.mode === 'assign'
+      ? {
+          ownerId: ownerId ? changedValue(task.ownerId, ownerId) : undefined,
+        }
+      : props.mode === 'technical'
+        ? {
+            workOrderId: changedValue(task.workOrderId, workOrderId),
+            productId: productId ? changedValue(task.productId, productId) : undefined,
+            routeId: changedValue(task.routeId, routeId),
+            materialDispositions: correctingTask.value ? materialDispositions : undefined,
+          }
+        : {
+            taskNo: changedValue(task.taskNo, fields.taskNo),
+            productModel: changedValue(task.productModel, productModel),
+            marketOwnerId: marketOwnerId
+              ? changedValue(task.marketOwnerId, marketOwnerId)
+              : undefined,
+            plannedQuantity:
+              plannedQuantity === null
+                ? undefined
+                : changedValue(task.plannedQuantity, plannedQuantity),
+            taskType: changedValue(task.taskType, taskType),
+            planStartDate: changedValue(task.planStartDate, planStartDate),
+            planEndDate: changedValue(task.planEndDate, planEndDate),
+            remark: edited.includes('remark') ? changedValue(task.remark, remark) : undefined,
+          };
   if (Object.values(changes).every((value) => value === undefined)) {
     emit('close');
     return;
@@ -655,7 +757,7 @@ async function save(): Promise<void> {
   applySaved(saved);
 }
 
-function changedValue<T>(previous: T, next: T): T | undefined {
+function changedValue<T>(previous: T | null, next: T): T | undefined {
   return previous === next ? undefined : next;
 }
 
@@ -700,7 +802,7 @@ async function refreshTask(): Promise<void> {
 
 const refreshedFields = computed(() => {
   const task = latestTask.value;
-  if (!task || !canOpenTaskEditor(task)) return;
+  if (!task || !canEdit(task, props.mode)) return;
   const changes = Object.fromEntries(
     changedFields.value
       .filter((field) => canKeepPlanField(task, field))
@@ -743,7 +845,7 @@ const refreshedFields = computed(() => {
 const latestTaskSummary = computed(() => {
   const task = latestTask.value;
   if (!task) return '';
-  const summary = `最新记录为${taskStatusMeta(task.status).label}，所属工单 ${task.workOrderNo || '未关联'}，成品 ${task.productCode} / ${task.productName}，计划数量 ${formatQuantity(task.plannedQuantity, task.unit)}，负责人 ${taskOwnerName(task)}。`;
+  const summary = `最新记录为${taskStage(task)}，产品型号 ${task.productModel || '—'}，成品 ${task.productName || '待关联成品'}，计划数量 ${formatQuantity(task.plannedQuantity, task.unit)}，技术负责人 ${taskOwnerName(task)}。`;
   const next = refreshedFields.value;
   if (next && changedFields.value.some((field) => fields[field] !== next[field]))
     return `${summary} 继续编辑时，已锁定或与最新资料冲突的字段会使用最新记录。`;
@@ -792,8 +894,9 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
   color: var(--el-text-color-regular);
   font-size: var(--el-font-size-extra-small);
 }
-.task-schedule {
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+.task-summary {
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
 }
 .task-fields :deep(.el-date-editor),
 .task-fields :deep(.el-select) {
@@ -870,12 +973,6 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
   color: var(--el-color-danger);
 }
 @container (max-width: 570px) {
-  .task-schedule {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .task-schedule > :first-child {
-    grid-column: 1 / -1;
-  }
   .allocation-grid {
     grid-template-columns: minmax(0, 1fr);
   }

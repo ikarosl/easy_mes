@@ -71,7 +71,7 @@ export async function output(db: PoolConnection, query: OutputQuery) {
     WHERE ${scope.sql} GROUP BY DATE(o.confirmed_at),o.product_id,o.unit`
     : `SELECT CAST(d.taskId AS CHAR) \`key\`,d.taskNo label,d.productCode,d.productName,d.unit,d.plannedQuantity,
     (SELECT COALESCE(SUM(o.quantity),0) FROM production_output o WHERE ${confirmedTaskOutput}) outputQuantity
-    FROM ${taskSource} WHERE ${scope.sql} AND d.status<>'cancelled'`;
+    FROM ${taskSource} WHERE ${scope.sql} AND d.productId IS NOT NULL AND d.status<>'cancelled'`;
   const page = await paged<DashboardOutputItem>(db, query, sql, scope.values, 'label, `key`');
   return {
     ...page,

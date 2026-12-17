@@ -500,17 +500,34 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     name: '撤销产出',
     code: productionOutputPermissions.revoke,
   },
-  { parentGroup: '生产管理', group: '生产任务', name: '新增任务', code: taskPermissions.create },
   {
     parentGroup: '生产管理',
     group: '生产任务',
-    name: '编辑任务和关联工单',
+    name: '新增任务和编辑市场资料',
+    code: taskPermissions.create,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '生产任务',
+    name: '分派技术负责人、下达和调整全部任务工序',
+    code: taskPermissions.assign,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '生产任务',
+    name: '负责技术准备、下达和调整本人任务工序',
+    code: taskPermissions.prepare,
+  },
+  {
+    parentGroup: '生产管理',
+    group: '生产任务',
+    name: '办理任务用料和关联工单',
     code: taskPermissions.update,
   },
   {
     parentGroup: '生产管理',
     group: '生产任务',
-    name: '办理任务状态',
+    name: '开工、结束、取消和恢复任务',
     code: taskPermissions.transition,
   },
 ];

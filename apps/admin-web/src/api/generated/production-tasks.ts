@@ -20,6 +20,7 @@ import type {
   ListProductionTasksParams,
   ListTaskMaterialDemandsParams,
   ListTaskMaterialVariantOptionsParams,
+  ListTechnicalOwnerOptionsParams,
   ProcessRouteOptionDto,
   ProductionHistoryPageDto,
   ProductionNumberSuggestionDto,
@@ -178,7 +179,7 @@ export const listProductionTasks = (
   );
 };
 /**
- * 关联工单时，任务类型和成品须与工单一致。
+ * 填写市场资料，等待技术部主管分派。
  * @summary 创建生产任务草稿
  */
 export const createProductionTask = (
@@ -207,7 +208,7 @@ export const suggestProductionTaskNumber = (
   );
 };
 /**
- * @summary 查询任务负责人选项
+ * @summary 查询市场负责人选项
  */
 export const listProductionTaskOwnerOptions = (
   params?: ListProductionTaskOwnerOptionsParams,
@@ -215,6 +216,18 @@ export const listProductionTaskOwnerOptions = (
 ) => {
   return apiRequest<WorkOrderOwnerOptionPageDto>(
     { url: `/api/production/tasks/owner-options`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查询可以接收任务的技术负责人
+ */
+export const listTechnicalOwnerOptions = (
+  params?: ListTechnicalOwnerOptionsParams,
+  options?: SecondParameter<typeof apiRequest<WorkOrderOwnerOptionPageDto>>,
+) => {
+  return apiRequest<WorkOrderOwnerOptionPageDto>(
+    { url: `/api/production/tasks/technical-owner-options`, method: 'GET', params },
     options,
   );
 };
@@ -266,7 +279,7 @@ export const getProductionTask = (
   );
 };
 /**
- * 一次保存任务资料、所属工单和成品。保存后任务和所属工单须使用同一类型和成品。
+ * 按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。
  * @summary 编辑生产任务
  */
 export const updateProductionTask = (
@@ -446,6 +459,9 @@ export type SuggestProductionTaskNumberResult = NonNullable<
 >;
 export type ListProductionTaskOwnerOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskOwnerOptions>>
+>;
+export type ListTechnicalOwnerOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listTechnicalOwnerOptions>>
 >;
 export type ListProductionTaskProductOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskProductOptions>>

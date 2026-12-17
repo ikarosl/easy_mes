@@ -83,6 +83,8 @@ export const workOrderPermissions = {
 export const taskPermissions = {
   view: 'production:tasks:view',
   create: 'production:tasks:create',
+  assign: 'production:tasks:assign',
+  prepare: 'production:tasks:prepare',
   update: 'production:tasks:update',
   transition: 'production:tasks:transition',
 } as const;
@@ -99,7 +101,7 @@ export function productionOutputNo(id: string): string {
 
 export const workOrderQuantityMax = 99_999_999;
 export const workOrderMaxLength = {
-  productName: 200,
+  productName: 50,
   productSpec: 255,
   unit: 20,
   customerName: 255,
@@ -109,6 +111,7 @@ export const workOrderMaxLength = {
   reason: 5000,
   keyword: 100,
 } as const;
+export const productModelLimit = 50;
 export const taskTextLimit = 5000;
 
 export interface WorkOrderProductSnapshot {

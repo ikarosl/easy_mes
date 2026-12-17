@@ -13,6 +13,7 @@ import { identityUserStatuses } from '../domain/identity.js';
 import { identityRoleStatuses, type IdentityRoleStatus } from '../domain/identity-role.js';
 import {
   type IdentityUserSnapshotRow,
+  readPermissions,
   mapIdentityUser,
   unsignedIdPlaceholders,
 } from './mysql-identity-storage.js';
@@ -118,8 +119,24 @@ export function listIdentityUserOptions(
   filter: IdentityUserOptionFilter,
 ): Promise<IdentityUserOptionPage> {
   const { keyword, page, pageSize } = filter;
-  const where = keyword ? "WHERE username LIKE ? ESCAPE '!' OR display_name LIKE ? ESCAPE '!'" : '';
-  const parameters = keyword ? [containsPattern(keyword), containsPattern(keyword)] : [];
+  const conditions = keyword
+    ? ["(username LIKE ? ESCAPE '!' OR display_name LIKE ? ESCAPE '!')"]
+    : [];
+  const parameters: (string | number)[] = keyword
+    ? [containsPattern(keyword), containsPattern(keyword)]
+    : [];
+  if (filter.requiredPermissions?.length) {
+    conditions.push('enabled = 1');
+    for (const permission of filter.requiredPermissions) {
+      conditions.push(`EXISTS (SELECT 1 FROM identity_user_role ur
+        JOIN identity_role r ON r.id = ur.role_id
+        JOIN identity_role_permission rp ON rp.role_id = r.id
+        WHERE ur.user_id = identity_user.id AND r.status = ? AND r.deleted_at IS NULL
+        AND rp.permission_code IN ('*', ?))`);
+      parameters.push(identityRoleStatuses.enabled, permission);
+    }
+  }
+  const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
 
   return withTransaction(async (connection) => {
     const [[count]] = await connection.execute<CountRow[]>(
@@ -154,7 +171,10 @@ export async function findIdentityUserOptions(
   });
 }
 
-export function lockEnabledIdentityUser(id: string): Promise<boolean> {
+export function lockEnabledIdentityUser(
+  id: string,
+  requiredPermissions?: readonly string[],
+): Promise<boolean> {
   return withActiveConnection(getPool(), async (executor) => {
     if (!('beginTransaction' in executor)) {
       throw new Error('核对账号是否可用时需要业务事务');
@@ -163,7 +183,10 @@ export function lockEnabledIdentityUser(id: string): Promise<boolean> {
       'SELECT enabled FROM identity_user WHERE id = CAST(? AS UNSIGNED) FOR SHARE',
       [id],
     );
-    return row?.enabled === 1;
+    if (row?.enabled !== 1) return false;
+    if (!requiredPermissions?.length) return true;
+    const permissions = await readPermissions(executor, id);
+    return requiredPermissions.every((permission) => permissionMatches(permissions, permission));
   });
 }
 

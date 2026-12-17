@@ -8,7 +8,7 @@ import { showTaskReadError } from './task-requests';
 export function useProductionTasksList(scope: WorkOrderPageScope) {
   const query = reactive<{
     keyword: string;
-    status: ListProductionTasksParams['status'] | '';
+    status: ListProductionTasksParams['status'] | ListProductionTasksParams['preparation'] | '';
     taskType: ListProductionTasksParams['taskType'] | '';
     productId: string | null;
   }>({ keyword: '', status: '', taskType: '', productId: null });
@@ -60,7 +60,9 @@ export function useProductionTasksList(scope: WorkOrderPageScope) {
   function searchTasks(): void {
     filters = {
       keyword: query.keyword.trim() || undefined,
-      status: query.status || undefined,
+      ...(query.status === 'unassigned' || query.status === 'assigned'
+        ? { preparation: query.status }
+        : { status: query.status || undefined }),
       taskType: query.taskType || undefined,
       productId: query.productId ?? undefined,
     };

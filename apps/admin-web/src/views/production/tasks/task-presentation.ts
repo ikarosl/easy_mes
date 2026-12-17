@@ -30,12 +30,20 @@ export const taskStatusMeta = (status: TaskStatus) => ({
   label: taskStatusLabels[status],
   type: taskStatusTags[status],
 });
+export function taskStage(task: ProductionTaskItem) {
+  return task.status === 'draft'
+    ? task.ownerId
+      ? '待技术准备'
+      : '待分派'
+    : taskStatusLabels[task.status];
+}
 export const typeOfTask = (type: WorkOrderType) => ({
   label: taskTypeLabels[type],
   type: taskTypeTags[type],
 });
 
 export function taskOwnerName(task: ProductionTaskItem): string {
+  if (!task.ownerId) return '未分派';
   const name = task.ownerName || task.ownerId || '—';
   return task.ownerEnabled === false ? `${name}（已停用）` : name;
 }

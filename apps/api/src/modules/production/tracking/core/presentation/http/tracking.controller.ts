@@ -1,3 +1,5 @@
+import { requireTaskAccess } from '../../../../tasks/domain/task-access.js';
+import { readTaskAccess } from '../../../../tasks/infrastructure/task-access.js';
 import { ApiTrackingWrite, commandContext, pagination } from './tracking-command.js';
 import {
   taskPermissions,
@@ -210,7 +212,7 @@ export class TrackingController {
     summary: '查询追踪卡报工、整盘报废和辅助报工记录',
   })
   @ApiOkResponse({ type: TrackingReportPageDto })
-  listReports(
+  async listReports(
     @Query() query: TrackingReportQueryDto,
     @CurrentActor() actor: IdentityPrincipal,
   ): Promise<TrackingReportPageDto> {
@@ -221,6 +223,13 @@ export class TrackingController {
       !(query.taskId && query.reportType === 'auxiliary')
     )
       throw new ForbiddenException();
+    if (
+      query.taskId &&
+      !trackingViewPermissions.some((permission) =>
+        permissionMatches(actor.permissions, permission),
+      )
+    )
+      requireTaskAccess(await readTaskAccess(query.taskId), actor);
     return this.tracking.listReports({ ...query, ...pagination(query) });
   }
 

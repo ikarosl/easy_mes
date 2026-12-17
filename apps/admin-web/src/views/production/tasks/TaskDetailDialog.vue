@@ -30,26 +30,36 @@
           <el-tag :type="typeOfTask(task.taskType).type">{{
             typeOfTask(task.taskType).label
           }}</el-tag>
-          <el-tag :type="taskStatusMeta(task.status).type">{{
-            taskStatusMeta(task.status).label
-          }}</el-tag>
+          <el-tag :type="taskStatusMeta(task.status).type">{{ taskStage(task) }}</el-tag>
         </div>
         <div class="task-actions">
           <el-button
-            v-if="canTransition && primaryTaskCommand(task)"
+            v-if="canRun(task, primaryTaskCommand(task))"
             type="primary"
             :disabled="loading || failed || hasCustomStepOrder"
             @click="runPrimary(task)"
             >{{ primaryLabel(task) }}</el-button
           >
           <el-button
-            v-if="canUpdate && canOpenTaskEditor(task)"
+            v-if="canEdit(task, 'market')"
             :disabled="loading || failed || hasCustomStepOrder"
-            @click="$emit('edit', task)"
-            >编辑</el-button
+            @click="$emit('edit', task, 'market')"
+            >编辑市场资料</el-button
           >
           <el-button
-            v-if="task.status !== 'draft'"
+            v-if="canEdit(task, 'assign')"
+            :disabled="loading || failed || hasCustomStepOrder"
+            @click="$emit('edit', task, 'assign')"
+            >{{ task.ownerId ? '重新分派' : '分派技术负责人' }}</el-button
+          >
+          <el-button
+            v-if="canEdit(task, 'technical')"
+            :disabled="loading || failed || hasCustomStepOrder"
+            @click="$emit('edit', task, 'technical')"
+            >{{ task.status === 'draft' ? '技术准备' : '更正成品' }}</el-button
+          >
+          <el-button
+            v-if="task.releasedAt"
             type="primary"
             plain
             :disabled="failed"
@@ -57,15 +67,13 @@
             >产出与成品入库</el-button
           >
           <el-button
-            v-if="canViewTracking && task.taskType === 'mass_production' && task.status !== 'draft'"
+            v-if="canViewTracking && task.taskType === 'mass_production' && task.releasedAt"
             :disabled="loading || failed || hasCustomStepOrder"
             @click="$emit('open-tracking', task.id)"
             >追踪卡与报工历史</el-button
           >
           <el-button
-            v-else-if="
-              !canViewTracking && task.taskType === 'mass_production' && task.status !== 'draft'
-            "
+            v-else-if="!canViewTracking && task.taskType === 'mass_production' && task.releasedAt"
             :disabled="loading || failed || hasCustomStepOrder"
             @click="showAuxiliary = true"
             >查看辅助报工</el-button
@@ -74,7 +82,7 @@
       </div>
 
       <InlineHint
-        v-if="task.status === 'draft' && task.taskType === 'mass_production'"
+        v-if="canPrepare(task) && task.status === 'draft' && task.taskType === 'mass_production'"
         class="detail-note"
       >
         下达时勾选必做工序，下达后可拖动调整顺序。每张卡从上到下依次办理勾选的工序。
@@ -94,10 +102,14 @@
           >
           <span v-else>{{ task.workOrderNo || '未关联工单' }}</span>
         </el-descriptions-item>
-        <el-descriptions-item label="负责人">{{ taskOwnerName(task) }}</el-descriptions-item>
-        <el-descriptions-item label="成品"
-          >{{ task.productCode }} / {{ task.productName }}</el-descriptions-item
-        >
+        <el-descriptions-item label="产品型号">{{ task.productModel || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="市场负责人">{{
+          task.marketOwnerName || task.marketOwnerId || '—'
+        }}</el-descriptions-item>
+        <el-descriptions-item label="技术负责人">{{ taskOwnerName(task) }}</el-descriptions-item>
+        <el-descriptions-item label="成品">{{
+          task.productId ? [task.productCode, task.productName].join(' / ') : '待关联成品'
+        }}</el-descriptions-item>
         <el-descriptions-item label="计划数量">{{
           formatQuantity(task.plannedQuantity, task.unit)
         }}</el-descriptions-item>
@@ -116,10 +128,14 @@
         <el-descriptions-item label="工艺路线">{{
           task.routeCode || (task.routeId ? '已选路线' : '无路线')
         }}</el-descriptions-item>
-        <el-descriptions-item label="用料情况">
+        <el-descriptions-item
+          v-if="task.productId"
+          label="用料情况"
+        >
           <el-button
             link
             type="primary"
+            v-if="task.productId"
             aria-label="查看任务用料需求"
             @click="$emit('materials', task)"
             >{{ taskMaterialLabel(task.materialStatus) }}</el-button
@@ -199,6 +215,7 @@
             <div class="step-item-leading">
               <button
                 type="button"
+                v-if="canConfigureSteps"
                 class="step-drag-handle"
                 :disabled="stepChangeLocked"
                 :data-step-id="step.id"
@@ -241,7 +258,11 @@
                 >
               </div>
             </div>
-            <div class="step-required">
+            <span v-if="!canConfigureSteps">{{ step.enabled ? '必做' : '非必做' }}</span>
+            <div
+              v-else
+              class="step-required"
+            >
               <span>必做</span>
               <el-switch
                 :model-value="step.enabled"
@@ -377,7 +398,7 @@ import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import type { ProductionHistory } from '../history/use-production-history';
 import { formatOrderTime, formatQuantity } from '../work-orders/work-order-presentation';
 import {
-  canOpenTaskEditor,
+  taskStage,
   primaryTaskCommand,
   taskCommands,
   taskMaterialLabel,
@@ -389,6 +410,8 @@ import {
 import type { ProductionTask } from './task-requests';
 
 type TaskStep = ProductionTask['steps'][number];
+import { useTaskAccess, type TaskFormMode } from './use-task-access';
+const { canRun, canEdit, canPrepare } = useTaskAccess();
 const props = defineProps<{
   visible: boolean;
   task?: ProductionTask;
@@ -396,15 +419,14 @@ const props = defineProps<{
   scope: WorkOrderPageScope;
   loading: boolean;
   failed: boolean;
-  canUpdate: boolean;
-  canTransition: boolean;
+
   canViewWorkOrder: boolean;
   canViewTracking: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
   refresh: [];
-  edit: [task: ProductionTask];
+  edit: [task: ProductionTask, mode: TaskFormMode];
   command: [task: ProductionTask, command: TaskCommand];
   outputs: [task: ProductionTask];
   materials: [task: ProductionTask];
@@ -421,11 +443,7 @@ const stepOrderAnnouncement = ref('');
 const originalStepIds = computed(() => props.task?.steps.map(({ id }) => id) ?? []);
 const stepsById = computed(() => new Map(props.task?.steps.map((step) => [step.id, step]) ?? []));
 const canConfigureSteps = computed(
-  () =>
-    props.canUpdate &&
-    props.task !== undefined &&
-    props.task.taskType === 'mass_production' &&
-    ['pending', 'doing'].includes(props.task.status),
+  () => props.task !== undefined && canRun(props.task, 'configure-steps'),
 );
 const { submitting, failure, retryable, submit, retry, clearFailure } = useTaskSubmission(
   props.scope,

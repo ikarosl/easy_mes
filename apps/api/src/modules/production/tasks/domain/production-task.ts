@@ -28,7 +28,9 @@ export const taskErrorCodes = {
 
 export interface TaskPlan {
   taskType: WorkOrderType;
-  ownerId: string;
+  ownerId: string | null;
+  marketOwnerId: string | null;
+  productModel: string | null;
   plannedQuantity: number;
   routeId: string | null;
   planStartDate: string | null;
@@ -36,17 +38,19 @@ export interface TaskPlan {
   remark: string | null;
 }
 
-export type TaskProductSnapshot = WorkOrderProductSnapshot;
+export type TaskProductSnapshot = {
+  [K in keyof WorkOrderProductSnapshot]: WorkOrderProductSnapshot[K] | null;
+};
 
 export interface TaskDraft extends TaskPlan, TaskProductSnapshot {
   workOrderId: string | null;
 }
 
-export type CreateTaskInput = Partial<TaskPlan> &
-  Pick<TaskPlan, 'ownerId' | 'plannedQuantity'> & {
+export type CreateTaskInput = Pick<TaskPlan, 'taskType' | 'plannedQuantity'> &
+  Partial<Pick<TaskPlan, 'planStartDate' | 'planEndDate' | 'remark'>> & {
     taskNo: string;
-    workOrderId?: string | null;
-    productId?: string;
+    productModel: string;
+    marketOwnerId: string;
   };
 
 export interface DemandDisposition extends ReviewedTaskDemand {
@@ -56,7 +60,11 @@ export interface DemandDisposition extends ReviewedTaskDemand {
 export const taskMaterialStatuses = ['unconfigured', 'requested', 'closed'] as const;
 export type TaskMaterialStatus = (typeof taskMaterialStatuses)[number];
 
-export type UpdateTaskInput = Partial<Omit<CreateTaskInput, 'taskNo'>> & {
+export type UpdateTaskInput = Partial<CreateTaskInput> & {
+  ownerId?: string;
+  routeId?: string | null;
+  productId?: string;
+  workOrderId?: string | null;
   version: number;
   materialDispositions?: DemandDisposition[];
 };
@@ -190,6 +198,8 @@ export function requireTaskSelection(
 const taskPlanFields = [
   'taskType',
   'ownerId',
+  'marketOwnerId',
+  'productModel',
   'plannedQuantity',
   'routeId',
   'planStartDate',
@@ -212,11 +222,8 @@ export function assertTaskCanBeEdited(
   if (task.status === 'completed' && (planChanges.length > 0 || !changingOrderOrProduct)) {
     throw taskStateConflict('已结束的任务只能更改所属工单或更正成品');
   }
-  if (
-    task.status !== 'draft' &&
-    planChanges.some((field) => field !== 'plannedQuantity' && field !== 'ownerId')
-  ) {
-    throw taskStateConflict('任务下达后只能修改计划数量、负责人、所属工单和成品');
+  if (task.status !== 'draft' && planChanges.some((field) => field !== 'ownerId')) {
+    throw taskStateConflict('任务下达后只能更换技术负责人、调整所属工单或更正成品');
   }
 }
 
@@ -225,9 +232,11 @@ export function createTaskPlan(input: Partial<TaskPlan>, current?: TaskPlan): Ta
   if (!taskType) {
     throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请选择任务类型');
   }
-  const ownerId = input.ownerId ?? current?.ownerId;
-  if (!ownerId)
-    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请选择任务负责人');
+  const ownerId = input.ownerId ?? current?.ownerId ?? null;
+  const marketOwnerId = input.marketOwnerId ?? current?.marketOwnerId ?? null;
+  const productModel = input.productModel?.trim() ?? current?.productModel ?? null;
+  if (input.productModel !== undefined && !productModel)
+    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写产品型号');
   const plannedQuantity = input.plannedQuantity ?? current?.plannedQuantity ?? 0;
   if (
     !Number.isInteger(plannedQuantity) ||
@@ -254,16 +263,23 @@ export function createTaskPlan(input: Partial<TaskPlan>, current?: TaskPlan): Ta
     throw new BusinessRuleError(
       'invalid-input',
       'VALIDATION_ERROR',
-      '计划完成日期不能早于计划开始日期',
+      '计划结束日期不能早于计划开始日期',
     );
   }
-  const routeId = input.routeId === undefined ? (current?.routeId ?? null) : input.routeId;
+  const routeId =
+    input.routeId === undefined
+      ? taskType === 'research'
+        ? null
+        : (current?.routeId ?? null)
+      : input.routeId;
   if (taskType === 'research' && routeId !== null) {
     throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '研发任务无需选择工艺路线');
   }
   return {
     taskType,
     ownerId,
+    marketOwnerId,
+    productModel,
     plannedQuantity,
     routeId,
     planStartDate,

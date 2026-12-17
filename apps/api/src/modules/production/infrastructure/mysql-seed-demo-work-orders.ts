@@ -65,10 +65,12 @@ export async function seedDemoTask(readActorId: ReadDemoActorId): Promise<string
     const taskNo = await allocateBusinessNumber(connection, 'production_batch');
     await connection.execute(
       `INSERT INTO production_task
-         (task_no,task_type,product_id,product_code,product_name,unit,planned_quantity,owner_id,created_by)
-       VALUES (?, 'mass_production', ?, ?, ?, ?, 10, ?, ?)`,
+         (task_no,product_model,market_owner_id,task_type,product_id,product_code,product_name,unit,planned_quantity,owner_id,created_by)
+       VALUES (?, ?, ?, 'mass_production', ?, ?, ?, ?, 10, ?, ?)`,
       [
         taskNo,
+        product.productName,
+        actorId,
         product.productId,
         product.productCode,
         product.productName,

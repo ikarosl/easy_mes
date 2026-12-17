@@ -50,14 +50,15 @@ export async function paged<T>(
 const tasks = `SELECT w.id workOrderId,w.work_order_no workOrderNo,
   w.plan_start_date workOrderPlanStartDate,w.plan_end_date workOrderPlanEndDate,
   t.id taskId,t.task_no taskNo,t.status,t.route_code routeCode,
-  t.product_id productId,t.product_name productName,t.product_code productCode,t.unit,
+  t.product_id productId,COALESCE(t.product_name,CONCAT('型号：',t.product_model),'待关联成品') productName,t.product_code productCode,COALESCE(t.unit,'') unit,
+  t.owner_id ownerId,t.released_at releasedAt,t.product_model productModel,
   t.planned_quantity plannedQuantity,t.plan_start_date planStartDate,t.plan_end_date planEndDate,
   t.started_at startedAt,COALESCE(t.completed_at,t.cancelled_at) endedAt
   FROM production_task t LEFT JOIN production_work_order w ON w.id=t.work_order_id`;
 export const taskSource = `(${tasks}) d`;
 export const scheduleSource = `(${tasks} UNION ALL
   SELECT w.id,w.work_order_no,w.plan_start_date,w.plan_end_date,
-    NULL,NULL,NULL,NULL,w.product_id,w.product_name,w.product_code,w.unit,
+    NULL,NULL,NULL,NULL,w.product_id,w.product_name,w.product_code,w.unit,NULL,NULL,NULL,
     w.planned_quantity,w.plan_start_date,w.plan_end_date,NULL,NULL
   FROM production_work_order w WHERE NOT EXISTS
     (SELECT 1 FROM production_task t WHERE t.work_order_id=w.id)) d`;
@@ -80,6 +81,10 @@ export function scopeFor(query: DashboardFilter, range?: DashboardRange, byOutpu
     values.push(...params);
   };
   const product = byOutput ? 'o.product_id' : 'd.productId';
+  if (query.visibility?.scope === 'assigned')
+    match('d.ownerId=CAST(? AS UNSIGNED)', query.visibility.userId);
+  if (query.visibility?.scope === 'released')
+    match('(d.taskId IS NULL OR d.releasedAt IS NOT NULL)');
   if (query.taskId) match('d.taskId=CAST(? AS UNSIGNED)', query.taskId);
   if (query.workOrderId) match('d.workOrderId=CAST(? AS UNSIGNED)', query.workOrderId);
   if (query.productId) match(`${product}=CAST(? AS UNSIGNED)`, query.productId);
@@ -89,6 +94,7 @@ export function scopeFor(query: DashboardFilter, range?: DashboardRange, byOutpu
     const fields = [
       'd.workOrderNo',
       'd.taskNo',
+      'd.productModel',
       ...(byOutput ? ['o.product_name', 'o.product_code'] : ['d.productName', 'd.productCode']),
     ];
     match(

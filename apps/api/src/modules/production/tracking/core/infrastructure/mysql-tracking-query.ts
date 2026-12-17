@@ -265,6 +265,7 @@ export async function listTrackingTaskOptions(
 ): Promise<TrackingPage<TrackingTask>> {
   const conditions: string[] = [];
   const values: string[] = [];
+  conditions.push('t.released_at IS NOT NULL');
   if (filter.scope === 'auxiliary')
     conditions.push("t.status IN ('pending','doing') AND t.task_type = 'mass_production'");
   if (filter.scope === 'active')

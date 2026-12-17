@@ -49,9 +49,9 @@
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
 | `id` | ID，自增 | 本单主键 |
-| `product_id` | ID，历史工单可空，任务必填 | 对应 `products.id`，新建工单必须选定 |
-| `product_code` | VARCHAR(100)，历史工单可空，任务必填 | 选品时带入的成品编码 |
-| `product_name` / `unit` | VARCHAR(200) / VARCHAR(20) | 本单使用的产品名称和计量单位 |
+| `product_id` | ID，历史工单和未选成品的任务可空 | 对应 `products.id`，新建工单必须选定 |
+| `product_code` | VARCHAR(50)，历史工单和未选成品的任务可空 | 选品时带入的成品编码 |
+| `product_name` / `unit` | VARCHAR(50) / VARCHAR(20)，未选成品的任务可空 | 本单使用的成品名称和计量单位 |
 | `product_spec` | VARCHAR(255)，可空 | 保留历史工单的手填规格，工单和任务页面均不录入 |
 | `planned_quantity` | INT UNSIGNED | 计划生产数量，正整数 |
 | `plan_start_date` / `plan_end_date` | DATE，工单必填，任务可空 | 工单保存草稿时填齐两项，计划结束日期不能早于开始日期 |
@@ -84,8 +84,11 @@
 
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
-| `task_no` | VARCHAR(100) | 唯一任务号，格式为 `SCYYYYMMDD-n`。批量与研发任务共用公共日序号 `production_batch`，工单单独取号 |
-| `owner_id` | ID | 任务负责人。创建、修改计划资料和下达时核对账号仍启用。扫码登记人员另见到站表 |
+| `task_no` | VARCHAR(50) | 任务号，格式为 `SCYYYYMMDD-n`。批量与研发任务共用公共日序号 `production_batch`，工单单独取号 |
+| `occupied_task_no` | VARCHAR(50)，可空，生成列 | 未下达就取消时为空，其余等于 `task_no`，见[号码释放规则](numbering-plan.md) |
+| `product_model` | VARCHAR(50)，历史记录可空 | 市场部填写的产品型号，选成品后仍保留 |
+| `market_owner_id` | ID，历史记录可空 | 市场负责人账号，记录归属 |
+| `owner_id` | ID，可空 | 技术负责人账号，未分派时为空。见[分派和技术准备](../tasks/README.md#怎样新建下达和开工) |
 | `work_order_id` | ID，可空 | 当前所属工单 |
 | `task_type` | VARCHAR(30) | 批量生产或研发；独立任务也能确定办理方式 |
 | `route_id` | ID，可空 | 任务自行选择的路线；批量任务下达时须有可用路线 |
@@ -97,7 +100,7 @@
 | `finish_mode` / `finish_reason` | VARCHAR(20) / TEXT，可空 | 正常或提前结束，以及办理原因 |
 | `cancelled_at` / `cancelled_by` / `cancel_reason` | 时间点 / ID / TEXT，可空 | 取消时间、办理账号和原因 |
 
-任务号唯一。`(work_order_id, status)` 用于查所属任务、汇总计划量和核对工单能否完工。归属记录在任务的 `work_order_id` 字段。改挂时在同一事务核对任务版本、按工单 ID 顺序锁定相关工单、复核工单状态，再更新归属和操作日志。后续模块写入明确归属原工单的单据时，须与改挂或解绑按同一任务串行办理，并提供有效单据检查。
+`occupied_task_no` 上有唯一索引。要区分取消的草稿与重用原号的任务，按 `id` 查明细和历史。`(owner_id, status)` 用于按技术负责人和状态查任务。`(work_order_id, status)` 用于查所属任务、汇总计划量和核对工单能否完工。归属记录在任务的 `work_order_id` 字段。改挂时在同一事务核对任务版本、按工单 ID 顺序锁定相关工单、复核工单状态，再更新归属和操作日志。后续模块写入明确归属原工单的单据时，须与改挂或解绑按同一任务串行办理，并提供有效单据检查。
 
 任务的 `status` 记录生产办理状态。用料状态从需求记录读取。有待领需求时显示「有待领用料」，当前成品的需求均已关闭时显示「需求已关闭」，尚未提需时显示「尚未配置用料」。
 
@@ -250,7 +253,7 @@
 | `id`、`task_id`、`product_id` | ID | 产出主键、所属任务、登记时的成品档案。工单按任务当前的 `work_order_id` 汇总。 |
 | `card_id`、`card_no` | BIGINT UNSIGNED、VARCHAR(150)，均可空，默认 NULL | 追踪卡 ID 和登记时的卡号。[0043](../../../../../../packages/database/migrations/0043_manual_production_output.up.sql) 的 `chk_production_output_card` 要求两项同填或同空。 |
 | `remark` | VARCHAR(500)，可空，默认 NULL | 手动登记时填写的备注。 |
-| `product_code`、`product_name`、`product_spec` | VARCHAR(100)、VARCHAR(200)、VARCHAR(255) 可空 | 登记时的成品编码、名称和规格。 |
+| `product_code`、`product_name`、`product_spec` | VARCHAR(50)、VARCHAR(50)、VARCHAR(255)（仅规格可空） | 登记时的成品编码、名称和规格。 |
 | `unit`、`quantity` | VARCHAR(20)、INT UNSIGNED | 单位和本次产出量。按卡取整盘剩余量，手动取本次填写的合格品数量。数量必须大于零。 |
 | `status`、`version` | VARCHAR(20) 默认 `confirmed`、INT UNSIGNED 默认 1 | 状态只允许已确认 `confirmed` 和已撤销 `revoked`。撤销时版本加一。 |
 | `confirmed_by`、`confirmed_at` | ID、时间点默认 CURRENT_TIMESTAMP(3) | 登记账号和时间。 |

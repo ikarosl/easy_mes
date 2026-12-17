@@ -1,4 +1,5 @@
 import {
+  productModelLimit,
   taskFinishModes,
   taskStatuses,
   taskTextLimit,
@@ -9,13 +10,7 @@ import {
   type ReviewedTaskDemand,
   type WorkOrderType,
 } from '@mes/contracts/production';
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-  IntersectionType,
-  PartialType,
-  OmitType,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -79,6 +74,11 @@ export class ProductionTaskSearchQueryDto extends WorkOrderSearchQueryDto {
 }
 
 export class ProductionTaskListQueryDto extends ProductionTaskSearchQueryDto {
+  @ApiPropertyOptional({ enum: ['unassigned', 'assigned'] })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['unassigned', 'assigned'])
+  preparation?: 'unassigned' | 'assigned';
+
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
@@ -106,35 +106,25 @@ export class CreateProductionTaskDto implements CreateTaskInput {
   @MaxLength(31)
   taskNo!: string;
 
-  @ApiPropertyOptional(nullableId)
-  @IsOptional()
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  workOrderId?: string | null;
+  @ApiProperty({ maxLength: productModelLimit })
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(productModelLimit)
+  productModel!: string;
 
-  @ApiPropertyOptional({ ...databaseId, description: '从工单建任务时可以沿用工单成品。' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  productId?: string;
-
-  @ApiPropertyOptional({ ...taskTypeEnum, description: '从工单建任务时可以沿用工单类型。' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @ApiProperty(taskTypeEnum)
   @IsIn(workOrderTypes)
-  taskType?: WorkOrderType;
+  taskType!: WorkOrderType;
 
   @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  ownerId!: string;
+  marketOwnerId!: string;
 
   @ApiProperty(plannedQuantity)
   @IsInt()
   @Min(1)
   @Max(workOrderQuantityMax)
   plannedQuantity!: number;
-
-  @ApiPropertyOptional(nullableId)
-  @IsOptional()
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  routeId?: string | null;
 
   @ApiPropertyOptional(nullableDate)
   @IsOptional()
@@ -168,21 +158,32 @@ export class TaskMaterialDispositionDto extends ReviewedTaskDemandDto implements
 
 export class UpdateProductionTaskDto
   extends IntersectionType(
-    PartialType(OmitType(CreateProductionTaskDto, ['taskNo'] as const), {
+    PartialType(CreateProductionTaskDto, {
       skipNullProperties: false,
     }),
     WorkOrderVersionDto,
   )
   implements UpdateTaskInput
 {
-  @ApiPropertyOptional({ ...nullableId, description: '省略时保留原工单。传空值解除关联。' })
-  declare workOrderId?: string | null;
+  @ApiPropertyOptional(nullableId)
+  @IsOptional()
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  workOrderId?: string | null;
 
-  @ApiPropertyOptional({ ...databaseId, description: '省略时保留原成品。' })
-  declare productId?: string;
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  productId?: string;
 
-  @ApiPropertyOptional({ ...taskTypeEnum, description: '省略时保留原任务类型。' })
-  declare taskType?: WorkOrderType;
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  ownerId?: string;
+
+  @ApiPropertyOptional(nullableId)
+  @IsOptional()
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  routeId?: string | null;
 
   @ApiPropertyOptional({
     type: [TaskMaterialDispositionDto],
@@ -273,20 +274,29 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   @ApiProperty({ type: String, enum: [...workOrderStatuses], nullable: true })
   workOrderStatus!: TaskItem['workOrderStatus'];
 
-  @ApiProperty(databaseId)
-  productId!: string;
+  @ApiProperty(nullableString)
+  productModel!: string | null;
 
-  @ApiProperty()
-  productCode!: string;
+  @ApiProperty(nullableId)
+  marketOwnerId!: string | null;
 
-  @ApiProperty()
-  productName!: string;
+  @ApiProperty(nullableString)
+  marketOwnerName!: string | null;
 
-  @ApiProperty()
-  unit!: string;
+  @ApiProperty(nullableId)
+  productId!: string | null;
 
-  @ApiProperty(databaseId)
-  ownerId!: string;
+  @ApiProperty(nullableString)
+  productCode!: string | null;
+
+  @ApiProperty(nullableString)
+  productName!: string | null;
+
+  @ApiProperty(nullableString)
+  unit!: string | null;
+
+  @ApiProperty(nullableId)
+  ownerId!: string | null;
 
   @ApiProperty(nullableString)
   ownerName!: string | null;

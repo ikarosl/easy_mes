@@ -68,7 +68,7 @@ export function formatCloseType(type: WorkOrderCloseType | null): string {
 
 const quantityFormatter = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
 
-export function formatQuantity(quantity: number, unit?: string): string {
+export function formatQuantity(quantity: number, unit?: string | null): string {
   const formatted = quantityFormatter.format(quantity);
   return unit ? `${formatted} ${unit}` : formatted;
 }

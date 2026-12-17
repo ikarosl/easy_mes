@@ -1,3 +1,5 @@
+import { taskVisibility } from '../../tasks/domain/task-access.js';
+import { RequireVisibleTask } from '../../tasks/presentation/http/visible-task.guard.js';
 import { dashboardMaxDays, taskPermissions, trackingPermissions } from '@mes/contracts/production';
 import { permissionMatches } from '@mes/utils';
 import { Controller, Get, Param, Query } from '@nestjs/common';
@@ -54,6 +56,7 @@ function checkRange({ startDate, endDate }: DashboardRangeDto) {
 @ApiBearerAuth()
 @RequirePermission(taskPermissions.view)
 @Controller('production/dashboard')
+@RequireVisibleTask()
 export class DashboardController {
   constructor(private readonly dashboard: DashboardQueries) {}
   @Get('options/:kind')
@@ -66,23 +69,23 @@ export class DashboardController {
   ) {
     if (query.onlyInProgress) requireTracking(actor);
 
-    return this.dashboard.options(kind, query);
+    return this.dashboard.options(kind, { ...query, visibility: taskVisibility(actor) });
   }
 
   @Get('schedule')
   @ApiOperation({ operationId: 'getDashboardSchedule', summary: '查询工单和任务排期' })
   @ApiOkResponse({ type: DashboardScheduleItemPageDto })
-  schedule(@Query() query: DashboardScheduleQueryDto) {
+  schedule(@Query() query: DashboardScheduleQueryDto, @CurrentActor() actor: IdentityPrincipal) {
     checkRange(query);
-    return this.dashboard.schedule(query);
+    return this.dashboard.schedule({ ...query, visibility: taskVisibility(actor) });
   }
 
   @Get('output')
   @ApiOperation({ operationId: 'getDashboardOutput', summary: '按任务或确认日期对比产出' })
   @ApiOkResponse({ type: DashboardOutputItemPageDto })
-  output(@Query() query: DashboardOutputQueryDto) {
+  output(@Query() query: DashboardOutputQueryDto, @CurrentActor() actor: IdentityPrincipal) {
     checkRange(query);
-    return this.dashboard.output(query);
+    return this.dashboard.output({ ...query, visibility: taskVisibility(actor) });
   }
 
   @Get('tasks/:id/flow')
@@ -145,7 +148,7 @@ export class DashboardController {
   ) {
     requireTracking(actor);
     checkRange(query);
-    return this.dashboard.abnormalities(query);
+    return this.dashboard.abnormalities({ ...query, visibility: taskVisibility(actor) });
   }
 
   @Get('abnormality-details')
@@ -157,6 +160,6 @@ export class DashboardController {
   ) {
     requireTracking(actor);
     checkRange(query);
-    return this.dashboard.abnormalityDetails(query);
+    return this.dashboard.abnormalityDetails({ ...query, visibility: taskVisibility(actor) });
   }
 }

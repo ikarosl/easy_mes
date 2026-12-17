@@ -33,19 +33,24 @@
       <el-descriptions-item label="任务号"
         ><strong>{{ currentTask.taskNo }}</strong></el-descriptions-item
       >
-      <el-descriptions-item label="状态">{{
-        taskStatusMeta(currentTask.status).label
+      <el-descriptions-item label="状态">{{ taskStage(currentTask) }}</el-descriptions-item>
+      <el-descriptions-item label="成品">{{
+        currentTask.productId
+          ? [currentTask.productCode, currentTask.productName].join(' / ')
+          : '待关联成品'
       }}</el-descriptions-item>
-      <el-descriptions-item label="成品"
-        >{{ currentTask.productCode }} / {{ currentTask.productName }}</el-descriptions-item
-      >
       <el-descriptions-item label="计划数量">{{
         formatQuantity(currentTask.plannedQuantity, currentTask.unit)
       }}</el-descriptions-item>
       <el-descriptions-item label="所属工单">{{
         currentTask.workOrderNo || '未关联工单'
       }}</el-descriptions-item>
-      <el-descriptions-item label="负责人">{{ taskOwnerName(currentTask) }}</el-descriptions-item>
+      <el-descriptions-item label="产品型号">{{
+        currentTask.productModel || '—'
+      }}</el-descriptions-item
+      ><el-descriptions-item label="技术负责人">{{
+        taskOwnerName(currentTask)
+      }}</el-descriptions-item>
       <el-descriptions-item
         v-if="mode === 'release'"
         label="工艺路线"
@@ -202,6 +207,7 @@ import {
   taskCommands,
   taskMaterialLabel,
   taskOwnerName,
+  taskStage,
   taskStatusMeta,
   type TaskCommand,
 } from './task-presentation';
@@ -288,9 +294,10 @@ const blockedReason = computed(() => {
       break;
     case 'release':
       if (status !== 'draft') return `请核对任务状态。${taskStatusLabels.draft}任务可下达。`;
-      if (!task.ownerEnabled) return '下达前，请编辑草稿并选择启用的负责人。';
+      if (!task.ownerEnabled) return '请技术部主管重新分派技术负责人。';
+      if (!task.productId) return '请先在技术准备中选择成品。';
       if (task.taskType === 'mass_production' && !task.routeId)
-        return '下达前，请编辑草稿并选择启用的工艺路线。';
+        return '下达前，请在技术准备中选择启用的工艺路线。';
       break;
     case 'start':
       if (status !== 'pending') return `请核对任务状态。${taskStatusLabels.pending}的任务可开工。`;
@@ -327,7 +334,9 @@ const instruction = computed(() => {
     case 'finish':
       return `确认后任务变为${taskStatusLabels.completed}。`;
     case 'cancel':
-      return `确认后任务变为${taskStatusLabels.cancelled}。已分配计划量按当前未取消任务重新统计。`;
+      return currentTask.value.releasedAt
+        ? '取消后保留任务号，不能重新使用。'
+        : '取消后释放任务号，可手动补用。原任务和变更记录仍保留。';
     case 'reopen':
       return '确认后恢复执行该任务。';
   }

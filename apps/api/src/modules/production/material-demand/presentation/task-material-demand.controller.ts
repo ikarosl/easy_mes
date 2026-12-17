@@ -1,3 +1,4 @@
+import { RequireVisibleTask } from '../../tasks/presentation/http/visible-task.guard.js';
 import { taskPermissions, workOrderPermissions } from '@mes/contracts/production';
 import {
   Body,
@@ -63,6 +64,7 @@ const idempotencyHeader = {
 @ApiForbiddenResponse({ type: ApiErrorDto })
 @ApiNotFoundResponse({ type: ApiErrorDto })
 @Controller('production/tasks/:id/material-demands')
+@RequireVisibleTask()
 export class TaskMaterialDemandController {
   constructor(private readonly service: TaskMaterialDemandService) {}
 

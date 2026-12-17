@@ -45,7 +45,10 @@ export interface IdentityUserOption {
   enabled: boolean;
 }
 
-export type IdentityUserOptionFilter = Pick<IdentityUserListFilter, 'keyword' | 'page' | 'pageSize'>;
+export type IdentityUserOptionFilter = Pick<
+  IdentityUserListFilter,
+  'keyword' | 'page' | 'pageSize'
+> & { requiredPermissions?: readonly string[] };
 
 export type IdentityUserOptionPage = Omit<IdentityUserPage, 'items'> & {
   items: IdentityUserOption[];
@@ -101,7 +104,7 @@ export abstract class IdentityRepository {
 
   abstract findUserOptions(ids: readonly string[]): Promise<Map<string, IdentityUserOption>>;
 
-  abstract lockEnabledUser(id: string): Promise<boolean>;
+  abstract lockEnabledUser(id: string, requiredPermissions?: readonly string[]): Promise<boolean>;
 
   abstract listRoles(assignmentPermissions?: readonly string[]): Promise<IdentityRoleOption[]>;
 

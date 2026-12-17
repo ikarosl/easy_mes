@@ -15,7 +15,7 @@
             v-model="query.keyword"
             :maxlength="workOrderMaxLength.keyword"
             clearable
-            placeholder="任务号 / 工单号 / 产品"
+            placeholder="任务号 / 产品型号 / 成品 / 工单号"
           />
         </el-form-item>
         <el-form-item label="成品">
@@ -50,7 +50,7 @@
             :value-on-clear="''"
           >
             <el-option
-              v-for="item in taskStatusOptions"
+              v-for="item in stageOptions"
               :key="item.value"
               :label="item.label"
               :value="item.value"
@@ -81,7 +81,7 @@
             type="primary"
             :icon="Plus"
             :disabled="Boolean(mutation)"
-            @click="mutation = { type: 'form' }"
+            @click="mutation = { type: 'form', mode: 'market' }"
             >新增任务草稿</el-button
           >
         </template>
@@ -114,22 +114,29 @@
           class="tasks-table"
         >
           <el-table-column
-            label="任务 / 工单"
+            label="任务号"
             min-width="175"
           >
             <template #default="{ row }">
               <strong class="task-no">{{ row.taskNo }}</strong>
-              <div class="sub-text">{{ row.workOrderNo || '未关联工单' }}</div>
+              <div
+                v-if="row.workOrderNo"
+                class="sub-text"
+              >
+                {{ row.workOrderNo }}
+              </div>
             </template>
           </el-table-column>
           <el-table-column
-            label="产品"
+            label="产品型号 / 成品"
             min-width="186"
           >
             <template #default="{ row }">
-              <strong class="product-name">{{ row.productName }}</strong>
+              <strong class="product-name">{{ row.productModel || '—' }}</strong>
               <div class="product-meta">
-                <span class="sub-text">{{ row.productCode }}</span>
+                <span class="sub-text">{{
+                  row.productId ? [row.productCode, row.productName].join(' / ') : '待关联成品'
+                }}</span>
                 <el-tag
                   :type="typeOfTask(row.taskType).type"
                   size="small"
@@ -171,9 +178,7 @@
             min-width="132"
           >
             <template #default="{ row }">
-              <el-tag :type="taskStatusMeta(row.status).type">{{
-                taskStatusMeta(row.status).label
-              }}</el-tag>
+              <el-tag :type="taskStatusMeta(row.status).type">{{ taskStage(row) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column
@@ -184,10 +189,11 @@
               <el-button
                 link
                 type="primary"
+                v-if="row.productId != null"
                 :aria-label="`查看 ${row.taskNo} 用料需求`"
                 @click="openMaterials(row)"
                 >{{ taskMaterialLabel(row.materialStatus) }}</el-button
-              >
+              ><span v-else>—</span>
             </template>
           </el-table-column>
           <el-table-column
@@ -197,8 +203,15 @@
             <template #default="{ row }">{{ row.planEndDate || '未设置' }}</template>
           </el-table-column>
           <el-table-column
-            label="负责人"
-            min-width="120"
+            label="市场负责人"
+            min-width="115"
+            ><template #default="{ row }">{{
+              row.marketOwnerName || row.marketOwnerId || '—'
+            }}</template></el-table-column
+          >
+          <el-table-column
+            label="技术负责人"
+            min-width="115"
           >
             <template #default="{ row }">{{ taskOwnerName(row) }}</template>
           </el-table-column>
@@ -216,14 +229,28 @@
                   >详情</el-button
                 >
                 <el-button
-                  v-if="row.status !== 'draft'"
+                  v-if="row.releasedAt"
                   link
                   type="primary"
                   @click="openOutput(row)"
                   >产出与入库</el-button
                 >
                 <el-button
-                  v-if="canTransition && mainAction(row)"
+                  v-if="!row.ownerId && canEdit(row, 'assign')"
+                  link
+                  type="primary"
+                  @click="openEditor(row, 'assign')"
+                  >分派</el-button
+                >
+                <el-button
+                  v-if="row.status === 'draft' && canEdit(row, 'technical')"
+                  link
+                  type="primary"
+                  @click="openEditor(row, 'technical')"
+                  >技术准备</el-button
+                >
+                <el-button
+                  v-if="canRun(row, primaryTaskCommand(row))"
                   link
                   type="primary"
                   :loading="actionLoadingId === row.id"
@@ -250,16 +277,22 @@
                         >登记产出</el-dropdown-item
                       >
                       <el-dropdown-item
-                        v-if="canUpdate && canOpenTaskEditor(row)"
-                        @click="openEditor(row)"
-                        >编辑</el-dropdown-item
+                        v-if="canEdit(row, 'market')"
+                        @click="openEditor(row, 'market')"
+                        >编辑市场资料</el-dropdown-item
                       >
                       <el-dropdown-item
-                        v-if="
-                          canUpdate &&
-                          row.taskType === 'mass_production' &&
-                          ['pending', 'doing'].includes(row.status)
-                        "
+                        v-if="row.ownerId && canEdit(row, 'assign')"
+                        @click="openEditor(row, 'assign')"
+                        >重新分派</el-dropdown-item
+                      >
+                      <el-dropdown-item
+                        v-if="row.status !== 'draft' && canEdit(row, 'technical')"
+                        @click="openEditor(row, 'technical')"
+                        >更正成品</el-dropdown-item
+                      >
+                      <el-dropdown-item
+                        v-if="canRun(row, 'configure-steps')"
                         @click="openCommand(row, 'configure-steps')"
                         >调整必做工序</el-dropdown-item
                       >
@@ -279,7 +312,7 @@
                         >重新打开任务</el-dropdown-item
                       >
                       <el-dropdown-item
-                        v-if="canTransition && canCancel(row)"
+                        v-if="canRun(row, 'cancel') && canCancel(row)"
                         @click="openCommand(row, 'cancel')"
                         >取消任务</el-dropdown-item
                       >
@@ -309,8 +342,6 @@
       :scope="scope"
       :loading="detailLoading"
       :failed="detailFailed"
-      :can-update="canUpdate"
-      :can-transition="canTransition"
       :can-view-work-order="canViewWorkOrder"
       :can-view-tracking="canViewTracking"
       @close="closeDetail"
@@ -325,6 +356,7 @@
     <TaskFormDialog
       v-if="mutation?.type === 'form'"
       ref="formDialog"
+      :mode="mutation.mode"
       :visible="pageActive"
       :task="mutation.task"
       :scope="scope"
@@ -373,6 +405,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTaskAccess, type TaskFormMode } from './use-task-access';
 import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
 import { materialAllocationPermissions } from '@mes/contracts/inventory';
 import {
@@ -419,7 +452,7 @@ import TaskOutputDialog from './TaskOutputDialog.vue';
 import { publishTaskChange } from './task-changes';
 import {
   canChangeTaskWorkOrder,
-  canOpenTaskEditor,
+  taskStage,
   primaryTaskCommand,
   taskCommands,
   taskMaterialLabel,
@@ -449,6 +482,12 @@ const scope: WorkOrderPageScope = {
     !disposed && auth.sessionGeneration === generation && auth.hasPermission(taskPermissions.view),
   isActive: () => pageActive.value,
 };
+const { canEdit, canRun } = useTaskAccess();
+const stageOptions = [
+  { value: 'unassigned', label: '待分派' },
+  { value: 'assigned', label: '待技术准备' },
+  ...taskStatusOptions.filter((item) => item.value !== 'draft'),
+];
 const canCreate = computed(() => auth.hasPermission(taskPermissions.create));
 const canUpdate = computed(() => auth.hasPermission(taskPermissions.update));
 const canTransition = computed(() => auth.hasPermission(taskPermissions.transition));
@@ -461,7 +500,13 @@ const canViewAllocations = computed(
     auth.hasPermission(materialAllocationPermissions.view),
 );
 const actionColumnWidth = computed(() => {
-  if (canUpdate.value || canTransition.value) return 282;
+  if (
+    canCreate.value ||
+    auth.hasPermission(taskPermissions.assign) ||
+    auth.hasPermission(taskPermissions.prepare) ||
+    canTransition.value
+  )
+    return 282;
   return canViewAllocations.value || canConfirmOutput.value ? 192 : 156;
 });
 
@@ -494,7 +539,7 @@ let needsDetailRefresh = false;
 
 type Mutation =
   | { type: 'output'; task: ProductionTaskItem }
-  | { type: 'form'; task?: ProductionTask }
+  | { type: 'form'; mode: TaskFormMode; task?: ProductionTask }
   | { type: 'command'; task: ProductionTask; command: TaskCommand };
 const mutation = shallowRef<Mutation>();
 type MutationDialog = { submitting: boolean; dirty: boolean };
@@ -526,8 +571,12 @@ function hasMoreActions(task: ProductionTaskItem): boolean {
   return (
     canRegisterOutput(task) ||
     (canViewAllocations.value && task.status !== 'draft') ||
-    (canUpdate.value && canOpenTaskEditor(task)) ||
-    (canTransition.value && (canCancel(task) || canReopen(task)))
+    canEdit(task, 'market') ||
+    (!!task.ownerId && canEdit(task, 'assign')) ||
+    (task.status !== 'draft' && canEdit(task, 'technical')) ||
+    canRun(task, 'configure-steps') ||
+    (canRun(task, 'cancel') && canCancel(task)) ||
+    (canTransition.value && canReopen(task))
   );
 }
 
@@ -658,16 +707,17 @@ async function prepareMutation(
   }
 }
 
-function openEditor(row: ProductionTaskItem): void {
-  if (!canUpdate.value) return;
+function openEditor(row: ProductionTaskItem, mode: TaskFormMode): void {
+  if (!canEdit(row, mode)) return;
   void prepareMutation(row, (task) =>
-    canOpenTaskEditor(task) ? { type: 'form', task } : undefined,
+    canEdit(task, mode) ? { type: 'form', task, mode } : undefined,
   );
 }
 function openCommand(row: ProductionTaskItem, command: TaskCommand): void {
-  if (command === 'configure-steps' ? canUpdate.value : canTransition.value) {
-    void prepareMutation(row, (task) => ({ type: 'command', task, command }));
-  }
+  if (canRun(row, command))
+    void prepareMutation(row, (task) =>
+      canRun(task, command) ? { type: 'command', task, command } : undefined,
+    );
 }
 function openPrimaryAction(row: ProductionTaskItem): void {
   const command = primaryTaskCommand(row);

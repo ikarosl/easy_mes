@@ -66,11 +66,14 @@ const taskFields = {
   workOrderNo: nullable(isText),
   workOrderStatus: nullable(oneOf(workOrderStatuses)),
   workOrderType: nullable(oneOf(workOrderTypes)),
-  productId: isDatabaseId,
-  productCode: isText,
-  productName: isText,
-  unit: isText,
-  ownerId: isDatabaseId,
+  productId: nullable(isDatabaseId),
+  productCode: nullable(isText),
+  productName: nullable(isText),
+  unit: nullable(isText),
+  productModel: nullable(isText),
+  marketOwnerId: nullable(isDatabaseId),
+  marketOwnerName: nullable(isText),
+  ownerId: nullable(isDatabaseId),
   ownerName: nullable(isText),
   ownerEnabled: nullable(isBoolean),
   routeId: nullable(isDatabaseId),
@@ -106,10 +109,6 @@ const taskFields = {
 } satisfies Record<keyof TaskDetail, Validator>;
 
 export function decodeTaskResult(value: unknown): TaskDetail {
-  // 旧的幂等结果可能缺少工单类型和分配信息。当前工单资料由详情查询读取。
-  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-    value = { workOrderAllocation: null, workOrderType: null, ...value };
-  }
   if (!matchesFields(value, taskFields)) throw new Error('生产任务操作结果格式无效');
   return value as unknown as TaskDetail;
 }

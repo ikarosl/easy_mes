@@ -1,4 +1,4 @@
-import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import type { IdentitySessionKey } from '../domain/identity.js';
 import { identityRoleStatuses } from '../domain/identity-role.js';
@@ -54,7 +54,7 @@ export async function lockSession(
 }
 
 export async function readPermissions(
-  connection: PoolConnection,
+  connection: PoolConnection | Pool,
   userId: string,
 ): Promise<string[]> {
   const [rows] = await connection.execute<PermissionRow[]>(

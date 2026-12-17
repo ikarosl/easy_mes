@@ -16,7 +16,7 @@
 
 ## 怎样支持建议单号和历史补录？
 
-工单和任务的[草稿改号和释放号码方案](../../../modules/production/docs/numbering-plan.md)尚未实施。
+任务草稿改号时在同一事务登记新序号。[释放号码](../../../modules/production/docs/numbering-plan.md)不回退当日最大序号。
 
 [工单和任务](../../../modules/production/docs/work-orders.md#工单号和任务号怎样填写)使用建议单号。各自的 `GET number-suggestion` 按创建权限读取数据库当天的最大序号，加 1 后返回，尚无记录时从 1 开始。查询不写表。其他业务直接在创建事务中分配当天的下一个号码。
 

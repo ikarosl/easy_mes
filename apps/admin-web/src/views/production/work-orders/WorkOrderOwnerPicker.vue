@@ -2,7 +2,7 @@
   <RemoteSearchSelect
     ref="ownerSelect"
     v-model="ownerId"
-    aria-label="负责人"
+    :aria-label="technical ? '技术负责人' : taskCandidates ? '市场负责人' : '负责人'"
     :placeholder="placeholder ?? '请选择工单负责人'"
     empty-text="暂无符合条件的用户"
     :options="options"
@@ -21,7 +21,10 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import type { WorkOrderOwnerOptionDto } from '../../../api/generated/api.schemas';
-import { listProductionTaskOwnerOptions } from '../../../api/generated/production-tasks';
+import {
+  listProductionTaskOwnerOptions,
+  listTechnicalOwnerOptions,
+} from '../../../api/generated/production-tasks';
 import { listWorkOrderOwnerOptions } from '../../../api/generated/work-orders';
 import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
@@ -33,6 +36,7 @@ type SelectedOwner = Omit<WorkOrderOwnerOptionDto, 'enabled'> & { enabled: boole
 const props = defineProps<{
   originalOwner?: SelectedOwner;
   taskCandidates?: boolean;
+  technical?: boolean;
   placeholder?: string;
   visible: boolean;
   scope: WorkOrderPageScope;
@@ -43,9 +47,11 @@ const rememberedOwner = shallowRef<WorkOrderOwnerOptionDto>();
 const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
   usePagedSearchOptions<WorkOrderOwnerOptionDto>({
     async fetchPage(query, signal) {
-      const searchOptions = props.taskCandidates
-        ? listProductionTaskOwnerOptions
-        : listWorkOrderOwnerOptions;
+      const searchOptions = props.technical
+        ? listTechnicalOwnerOptions
+        : props.taskCandidates
+          ? listProductionTaskOwnerOptions
+          : listWorkOrderOwnerOptions;
       const { data } = await searchOptions(query, { signal, skipErrorHandling: true });
       return data;
     },

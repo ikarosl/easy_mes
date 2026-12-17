@@ -17,6 +17,8 @@ import type {
   TaskWorkOrder,
 } from '../domain/production-task.js';
 
+import type { TaskVisibility } from '../domain/task-access.js';
+
 export interface TaskPagination {
   page: number;
   pageSize: number;
@@ -36,6 +38,8 @@ export interface TaskListFilter extends TaskSearchFilter {
   workOrderId?: string;
   ownerId?: string;
   status?: TaskStatus;
+  preparation?: 'unassigned' | 'assigned';
+  visibility?: TaskVisibility;
   taskType?: WorkOrderType;
 }
 
@@ -58,6 +62,7 @@ export interface TaskWithOrder extends TaskRecord {
 
 export interface TaskItem extends TaskWithOrder {
   finalOutput: WorkOrderFinalOutput;
+  marketOwnerName: string | null;
   ownerName: string | null;
   ownerEnabled: boolean | null;
   releasedByName: string | null;
@@ -87,6 +92,7 @@ export interface TaskCommandContext {
 export type TaskChange =
   | {
       type: 'update';
+      taskNo: string;
       plan: TaskPlan;
       product: TaskProductSnapshot;
       workOrderId: string | null;
@@ -117,9 +123,8 @@ export abstract class ProductionTaskRepository {
 
   abstract create(
     actorId: string,
-    workOrderId: string | null,
     taskNo: string,
-    prepare: (order?: TaskWorkOrder) => Promise<TaskDraft>,
+    prepare: () => Promise<TaskDraft>,
   ): Promise<TaskStoredDetail>;
 
   abstract change(

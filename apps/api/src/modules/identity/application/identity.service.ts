@@ -68,6 +68,7 @@ export class IdentityService {
 
   listUserOptions(query: Partial<IdentityUserOptionFilter>): Promise<IdentityUserOptionPage> {
     return this.repository.listUserOptions({
+      requiredPermissions: query.requiredPermissions,
       keyword: query.keyword?.trim() || undefined,
       page: query.page ?? identityUserPageDefaults.page,
       pageSize: query.pageSize ?? identityUserPageDefaults.pageSize,
@@ -79,8 +80,8 @@ export class IdentityService {
   }
 
   /** 调用方在业务事务内复核，账号行的共享锁保持到业务提交。 */
-  lockEnabledUser(id: string): Promise<boolean> {
-    return this.repository.lockEnabledUser(id);
+  lockEnabledUser(id: string, requiredPermissions?: readonly string[]): Promise<boolean> {
+    return this.repository.lockEnabledUser(id, requiredPermissions);
   }
 
   async login(username: string, password: string): Promise<IdentityGrant> {

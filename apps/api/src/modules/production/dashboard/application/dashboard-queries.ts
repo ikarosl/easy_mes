@@ -15,6 +15,7 @@ export interface DashboardRange {
   endDate: string;
 }
 export interface DashboardFilter extends Partial<WorkOrderPagination> {
+  visibility?: import('../../tasks/domain/task-access.js').TaskVisibility;
   workOrderId?: string;
   taskId?: string;
   productId?: string;

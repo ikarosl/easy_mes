@@ -32,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 import type { ApiRequest } from '../../../../../common/http/request-context.middleware.js';
 import { readIdempotencyKey } from '../../../../../common/idempotency/idempotency-key.js';
 import {
+  CurrentActor,
   CurrentActorId,
   RequirePermission,
 } from '../../../../../common/security/auth.decorators.js';
@@ -51,7 +52,7 @@ import {
   WorkOrderReasonDto,
   WorkOrderVersionDto,
 } from '../../../presentation/http/work-order.dto.js';
-import type { TaskCommandContext } from '../../application/production-task.repository.js';
+
 import { ProductionTaskService } from '../../application/production-task.service.js';
 import { taskErrorCodes } from '../../domain/production-task.js';
 import {
@@ -68,6 +69,11 @@ import {
   UpdateProductionTaskDto,
 } from './production-task.dto.js';
 
+import type { IdentityPrincipal } from '../../../../identity/public.js';
+import { taskVisibility } from '../../domain/task-access.js';
+import { RequireVisibleTask } from './visible-task.guard.js';
+
+const technicalPermissions = [taskPermissions.assign, taskPermissions.prepare];
 const taskOptionsPermissions = [
   taskPermissions.view,
   taskPermissions.create,
@@ -81,6 +87,7 @@ const taskOptionsPermissions = [
 @ApiForbiddenResponse({ type: ApiErrorDto })
 @ApiInternalServerErrorResponse({ type: ApiErrorDto })
 @Controller('production/tasks')
+@RequireVisibleTask()
 export class ProductionTaskController {
   constructor(
     private readonly tasks: ProductionTaskService,
@@ -91,8 +98,11 @@ export class ProductionTaskController {
   @RequirePermission(taskPermissions.view)
   @ApiOperation({ operationId: 'listProductionTasks', summary: '查询生产任务' })
   @ApiOkResponse({ type: ProductionTaskPageDto })
-  list(@Query() query: ProductionTaskListQueryDto): Promise<ProductionTaskPageDto> {
-    return this.tasks.list(query);
+  list(
+    @Query() query: ProductionTaskListQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<ProductionTaskPageDto> {
+    return this.tasks.list({ ...query, visibility: taskVisibility(actor) });
   }
 
   @Get('number-suggestion')
@@ -105,12 +115,23 @@ export class ProductionTaskController {
 
   @Get('owner-options')
   @RequirePermission(taskOptionsPermissions)
-  @ApiOperation({ operationId: 'listProductionTaskOwnerOptions', summary: '查询任务负责人选项' })
+  @ApiOperation({ operationId: 'listProductionTaskOwnerOptions', summary: '查询市场负责人选项' })
   @ApiOkResponse({ type: WorkOrderOwnerOptionPageDto })
   listOwnerOptions(
     @Query() query: WorkOrderOwnerOptionsQueryDto,
   ): Promise<WorkOrderOwnerOptionPageDto> {
     return this.tasks.listOwnerOptions(query);
+  }
+
+  @Get('technical-owner-options')
+  @RequirePermission(taskPermissions.assign)
+  @ApiOperation({
+    operationId: 'listTechnicalOwnerOptions',
+    summary: '查询可以接收任务的技术负责人',
+  })
+  @ApiOkResponse({ type: WorkOrderOwnerOptionPageDto })
+  listTechnicalOwners(@Query() query: WorkOrderOwnerOptionsQueryDto) {
+    return this.tasks.listTechnicalOwners(query);
   }
 
   @Get('product-options')
@@ -185,7 +206,7 @@ export class ProductionTaskController {
   @ApiOperation({
     operationId: 'createProductionTask',
     summary: '创建生产任务草稿',
-    description: '关联工单时，任务类型和成品须与工单一致。',
+    description: '填写市场资料，等待技术部主管分派。',
   })
   @ApiCreatedResponse({ type: ProductionTaskDetailDto })
   @ApiIdempotentTaskRequest()
@@ -198,30 +219,27 @@ export class ProductionTaskController {
   }
 
   @Patch(':id')
-  @RequirePermission(taskPermissions.update)
+  @RequirePermission([...technicalPermissions, taskPermissions.create, taskPermissions.update])
   @ApiOperation({
     operationId: 'updateProductionTask',
     summary: '编辑生产任务',
-    description: '一次保存任务资料、所属工单和成品。保存后任务和所属工单须使用同一类型和成品。',
+    description:
+      '按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。',
   })
   @ApiOkResponse({ type: ProductionTaskDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })
-  @ApiIdempotentTaskRequest(false)
+  @ApiIdempotentTaskRequest()
   update(
     @Param() { id }: WorkOrderIdParamDto,
     @Body() body: UpdateProductionTaskDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
   ): Promise<ProductionTaskDetailDto> {
-    const context =
-      body.workOrderId !== undefined || request.headersDistinct['idempotency-key'] !== undefined
-        ? taskCommandContext(actorId, request)
-        : { actorId };
-    return this.tasks.update(id, body, context);
+    return this.tasks.update(id, body, taskCommandContext(actorId, request));
   }
 
   @Post(':id/actions/configure-steps')
-  @RequirePermission(taskPermissions.update)
+  @RequirePermission(technicalPermissions)
   @ApiOperation({ operationId: 'configureProductionTaskSteps', summary: '调整任务必做工序' })
   @ApiProductionTaskAction()
   configureSteps(
@@ -239,7 +257,7 @@ export class ProductionTaskController {
   }
 
   @Post(':id/actions/release')
-  @RequirePermission(taskPermissions.transition)
+  @RequirePermission(technicalPermissions)
   @ApiOperation({ operationId: 'releaseProductionTask', summary: '下达生产任务' })
   @ApiProductionTaskAction()
   release(
@@ -293,7 +311,7 @@ export class ProductionTaskController {
   }
 
   @Post(':id/actions/cancel')
-  @RequirePermission(taskPermissions.transition)
+  @RequirePermission([taskPermissions.create, taskPermissions.transition])
   @ApiOperation({ operationId: 'cancelProductionTask', summary: '取消生产任务' })
   @ApiProductionTaskAction()
   cancel(
@@ -329,15 +347,14 @@ export class ProductionTaskController {
   }
 }
 
-function ApiIdempotentTaskRequest(required = true): MethodDecorator {
-  const description = '同一账号使用相同标识和请求内容重试时，返回首次成功结果。至少保留 12 小时。';
+function ApiIdempotentTaskRequest(): MethodDecorator {
+  const description =
+    '账号仍有权限时，使用相同标识和请求内容重试可取回该账号首次成功的结果。至少保留 12 小时。';
   return applyDecorators(
     ApiHeader({
       name: 'Idempotency-Key',
-      required,
-      description: required
-        ? description
-        : `提交所属工单字段或更正已下达、已结束任务的成品时必填。${description}`,
+      required: true,
+      description,
       schema: { type: 'string', minLength: 1, maxLength: 150 },
     }),
     ApiConflictResponse({ type: ApiErrorDto }),
@@ -358,10 +375,11 @@ function ApiProductionTaskAction(): MethodDecorator {
   );
 }
 
-function taskCommandContext(actorId: string, request: ApiRequest): TaskCommandContext {
+function taskCommandContext(actorId: string, request: ApiRequest) {
   const keys = request.headersDistinct['idempotency-key'];
   return {
     actorId,
+    permissions: request.principal?.permissions ?? [],
     requestId: request.requestId ?? randomUUID(),
     key: readIdempotencyKey(keys?.length === 1 ? keys[0] : keys),
   };

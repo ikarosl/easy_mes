@@ -67,6 +67,12 @@ export class TaskMaterialDemandService {
   preview(id: string): Promise<TaskMaterialPreview> {
     return this.repository.read(id, async (task, initialConfirmed) => {
       const { id: taskId, version, status, productId, workOrderId, plannedQuantity } = task;
+      if (!productId)
+        throw new BusinessRuleError(
+          'conflict',
+          'PRODUCTION_TASK_PRODUCT_REQUIRED',
+          '请先在技术准备中选择成品。',
+        );
       const summary = {
         taskId,
         version,
@@ -180,6 +186,12 @@ export class TaskMaterialDemandService {
       }));
       if (basis.lines.length > 0) return basis;
     }
+    if (!task.productId)
+      throw new BusinessRuleError(
+        'conflict',
+        'PRODUCTION_TASK_PRODUCT_REQUIRED',
+        '请先在技术准备中选择成品。',
+      );
     const bom = lock
       ? await this.productBom.lockProductBom(task.productId)
       : await this.productBom.getProductBom(task.productId);

@@ -4468,7 +4468,7 @@ export interface WorkOrderItemDto {
   productCode: string | null;
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   productName: string;
   /**
@@ -4686,7 +4686,7 @@ export interface WorkOrderDetailDto {
   productCode: string | null;
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   productName: string;
   /**
@@ -5475,13 +5475,31 @@ export interface ProductionTaskItemDto {
   workOrderNo: string | null;
   /** @nullable */
   workOrderStatus: ProductionTaskItemDtoWorkOrderStatus;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId: string;
-  productCode: string;
-  productName: string;
-  unit: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  ownerId: string;
+  /** @nullable */
+  productModel: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  marketOwnerId: string | null;
+  /** @nullable */
+  marketOwnerName: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  productId: string | null;
+  /** @nullable */
+  productCode: string | null;
+  /** @nullable */
+  productName: string | null;
+  /** @nullable */
+  unit: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  ownerId: string | null;
   /** @nullable */
   ownerName: string | null;
   /** @nullable */
@@ -5701,13 +5719,31 @@ export interface ProductionTaskDetailDto {
   workOrderNo: string | null;
   /** @nullable */
   workOrderStatus: ProductionTaskDetailDtoWorkOrderStatus;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId: string;
-  productCode: string;
-  productName: string;
-  unit: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  ownerId: string;
+  /** @nullable */
+  productModel: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  marketOwnerId: string | null;
+  /** @nullable */
+  marketOwnerName: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  productId: string | null;
+  /** @nullable */
+  productCode: string | null;
+  /** @nullable */
+  productName: string | null;
+  /** @nullable */
+  unit: string | null;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  ownerId: string | null;
   /** @nullable */
   ownerName: string | null;
   /** @nullable */
@@ -5795,30 +5831,16 @@ export interface ProductionTaskDetailDto {
 export interface CreateProductionTaskDto {
   /** 按提交的任务号保存，重复时返回 409。 */
   taskNo: string;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  workOrderId?: string | null;
-  /**
-   * 从工单建任务时可以沿用工单成品。
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  productId?: string;
-  /** 从工单建任务时可以沿用工单类型。 */
-  taskType?: ProductionTaskType;
+  /** @maxLength 50 */
+  productModel: string;
+  taskType: ProductionTaskType;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  ownerId: string;
+  marketOwnerId: string;
   /**
    * @minimum 1
    * @maximum 99999999
    */
   plannedQuantity: number;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  routeId?: string | null;
   /** @nullable */
   planStartDate?: string | null;
   /** @nullable */
@@ -5850,31 +5872,18 @@ export interface TaskMaterialDispositionDto {
 }
 
 export interface UpdateProductionTaskDto {
-  /**
-   * 省略时保留原工单。传空值解除关联。
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  workOrderId?: string | null;
-  /**
-   * 省略时保留原成品。
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  productId?: string;
-  /** 省略时保留原任务类型。 */
+  /** 按提交的任务号保存，重复时返回 409。 */
+  taskNo?: string;
+  /** @maxLength 50 */
+  productModel?: string;
   taskType?: ProductionTaskType;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  ownerId?: string;
+  marketOwnerId?: string;
   /**
    * @minimum 1
    * @maximum 99999999
    */
   plannedQuantity?: number;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  routeId?: string | null;
   /** @nullable */
   planStartDate?: string | null;
   /** @nullable */
@@ -5889,6 +5898,20 @@ export interface UpdateProductionTaskDto {
    * @maximum 4294967295
    */
   version: number;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  ownerId?: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  routeId?: string | null;
   /** 更正成品时，逐行撤回未领需求或保留给原工单备料。 */
   materialDispositions?: TaskMaterialDispositionDto[];
 }
@@ -8854,6 +8877,7 @@ export type ListProductionTasksParams = {
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
+  preparation?: ListProductionTasksPreparation;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   ownerId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -8862,7 +8886,30 @@ export type ListProductionTasksParams = {
   taskType?: ProductionTaskType;
 };
 
+export type ListProductionTasksPreparation =
+  (typeof ListProductionTasksPreparation)[keyof typeof ListProductionTasksPreparation];
+
+export const ListProductionTasksPreparation = {
+  unassigned: 'unassigned',
+  assigned: 'assigned',
+} as const;
+
 export type ListProductionTaskOwnerOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 64 */
+  keyword?: string;
+};
+
+export type ListTechnicalOwnerOptionsParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991
