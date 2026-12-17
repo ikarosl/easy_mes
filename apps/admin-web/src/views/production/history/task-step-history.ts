@@ -73,7 +73,7 @@ export function describeTaskStepChange(
       return null;
     if (original.enabled !== step.enabled) {
       fields.push({
-        label: step.enabled ? '设为必做' : '取消必做',
+        label: step.enabled ? '设为随卡' : '取消随卡',
         after: `${step.stepOrder}. ${step.stepName}（${step.stepCode}）`,
       });
     }

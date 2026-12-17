@@ -223,7 +223,7 @@ export function describeTaskChange(
     return null;
   const result = changes(title, taskFields, before, after);
   if (includesSteps && typeof after.requiredSteps === 'string' && after.requiredSteps)
-    result.fields?.push({ label: '必做工序', after: after.requiredSteps });
+    result.fields?.push({ label: '随卡工序', after: after.requiredSteps });
   if (action === 'production-task.finish') {
     const mode = lookup(taskFinishModeLabels, after.finishMode);
     if (!mode) return null;

@@ -490,7 +490,10 @@ export class MysqlTrackingRepository extends TrackingRepository {
 
         requireExecutingTrackingTask(task.task_type, task.status);
         requireMutableTrackingCard(card);
-        if (!target.enabled) throw trackingStateConflict('该工序已配置为非必做，请在辅助报工对此工序进行上报');
+        if (!target.enabled)
+          throw trackingStateConflict(
+            '该工序不随卡，不能扫码到站。如需登记工作量，请使用辅助报工。',
+          );
         if (
           (card.status === 'unused' && card.current_task_step_id !== null) ||
           (card.status === 'in_progress' &&
@@ -688,11 +691,11 @@ async function requireCreationStep(
 ) {
   requireExecutingTrackingTask(task.task_type, task.status);
   const first = (await readTrackingSteps(db, task.id)).find((step) => step.enabled);
-  if (!first) throw trackingStateConflict('本任务没有必做工序，请刷新任务并核对工序。');
+  if (!first) throw trackingStateConflict('本任务没有随卡工序，请刷新任务并核对工序。');
   if (stepId !== undefined && stepId !== first.id) {
     const message = trayNo ? `烤盘 ${trayNo} 尚未绑定追踪卡。请核对盘号。` : '';
     throw trackingStateConflict(
-      `${message}只能在首道必做工序「${first.step_name}」（序号 ${first.step_order}）建卡。`,
+      `${message}只能在首道随卡工序「${first.step_name}」（序号 ${first.step_order}）建卡。`,
     );
   }
   return first;

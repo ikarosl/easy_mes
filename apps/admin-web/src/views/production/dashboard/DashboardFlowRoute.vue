@@ -27,7 +27,7 @@
             ><small
               v-if="!node.required"
               class="optional"
-              >非必做</small
+              >不随卡</small
             ></span
           >
           <template v-if="'arrivedCardCount' in node">

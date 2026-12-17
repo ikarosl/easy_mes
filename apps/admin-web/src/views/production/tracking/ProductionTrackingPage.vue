@@ -244,7 +244,7 @@
                 v-if="!step.enabled"
                 size="small"
                 effect="plain"
-                >已取消</el-tag
+                >不随卡</el-tag
               >
             </div>
             <div class="step-metrics">

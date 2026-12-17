@@ -198,7 +198,7 @@ export function requireTaskSelection(
     throw new BusinessRuleError(
       'invalid-input',
       'VALIDATION_ERROR',
-      '请从本任务路线中至少勾选一道工序，工序不能重复',
+      '请从本任务路线中至少选择一道随卡工序，同一位置不能重复选择。',
     );
   }
 }

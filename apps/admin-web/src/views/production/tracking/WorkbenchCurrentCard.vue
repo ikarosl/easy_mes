@@ -180,7 +180,7 @@
           class="card-step"
           :class="stepState(step)"
         >
-          {{ step.stepOrder }}. {{ step.stepName }}{{ !step.enabled ? '（已取消）' : '' }} ·
+          {{ step.stepOrder }}. {{ step.stepName }}{{ !step.enabled ? '（不随卡）' : '' }} ·
           {{ stepLabel(step) }}
         </span>
       </div>
@@ -201,10 +201,10 @@
       ></span>
       <strong>{{ trayMode ? '等待扫描烤盘二维码' : '等待识别条形码标签' }}</strong>
       <p v-if="trayMode">
-        扫已绑定的烤盘到站。首道必做工序勾选「扫空盘自动建卡」后，扫空盘会按本盘数量建卡。
+        扫已绑定的烤盘到站。首道随卡工序勾选「扫空盘自动建卡」后，扫空盘会按本盘数量建卡。
       </p>
       <p v-else>
-        选择任务、工作工序与登记组长后扫码到站。现场建卡只能在首道必做工序办理，后续工序沿用同一个追踪码。
+        选择任务、工作工序与登记组长后扫码到站。现场建卡只能在首道随卡工序办理，后续工序沿用同一个追踪码。
       </p>
     </section>
     <div
@@ -307,13 +307,13 @@ const flowHint = computed(() => {
   if (props.readOnlyReason) return props.readOnlyReason;
   if (card.status === 'voided' || card.status === 'scrapped' || card.status === 'completed')
     return '可打开追踪详情查看到站、报工与异常记录。';
-  if (card.status === 'unused') return '追踪卡已生成，实物进入首道必做工序时扫码到站。';
+  if (card.status === 'unused') return '追踪卡已生成，实物进入首道随卡工序时扫码到站。';
   if (currentVisit.value?.completedAt)
     return card.requiredStepsCompleted
       ? '核对整盘合格后，由生产人员在「生产任务 → 更多 → 登记产出」扫追踪卡号或从列表选卡。'
       : '本工序已报工，可以流转至下一道工序。';
   if (!currentVisit.value?.operatorId) return '请选择操作员，再核对盘量并确认报工。';
-  return '请核对当前剩余盘量并确认报工。本盘必做工序全部报工后，系统会自动解绑烤盘。';
+  return '请核对当前剩余盘量并确认报工。本盘随卡工序全部报工后，系统会自动解绑烤盘。';
 });
 function stepState(step: TrackingStep): 'is-scrapped' | 'is-completed' | 'is-current' | '' {
   const visit = visits.value.get(step.id);

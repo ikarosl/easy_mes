@@ -67,7 +67,7 @@ export class DashboardStepDto implements DashboardStep {
   name!: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   order!: number;
-  @ApiProperty()
+  @ApiProperty({ description: '该工序是否随卡。' })
   required!: boolean;
   @ApiProperty({ type: 'integer', minimum: 0 })
   quantity!: number;
@@ -88,7 +88,7 @@ export class DashboardPeriodStepDto implements DashboardPeriodStep {
   name!: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   order!: number;
-  @ApiProperty()
+  @ApiProperty({ description: '该工序是否随卡。' })
   required!: boolean;
   @ApiProperty({ type: 'integer', minimum: 0 })
   arrivedCardCount!: number;

@@ -236,7 +236,7 @@ export class ProductionTaskController {
     operationId: 'updateProductionTask',
     summary: '编辑生产任务',
     description:
-      '按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交必做工序和全部工序的顺序。',
+      '按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交随卡工序和全部工序的顺序。',
   })
   @ApiOkResponse({ type: ProductionTaskDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })
@@ -252,7 +252,10 @@ export class ProductionTaskController {
 
   @Post(':id/actions/configure-steps')
   @RequirePermission(technicalPermissions)
-  @ApiOperation({ operationId: 'configureProductionTaskSteps', summary: '调整任务必做工序' })
+  @ApiOperation({
+    operationId: 'configureProductionTaskSteps',
+    summary: '调整随卡工序和任务工序顺序',
+  })
   @ApiProductionTaskAction()
   configureSteps(
     @Param() { id }: WorkOrderIdParamDto,

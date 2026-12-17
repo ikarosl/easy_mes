@@ -4090,6 +4090,7 @@ export interface DashboardStepDto {
   name: string;
   /** @minimum 0 */
   order: number;
+  /** 该工序是否随卡。 */
   required: boolean;
   /** @minimum 0 */
   quantity: number;
@@ -4153,6 +4154,7 @@ export interface DashboardPeriodStepDto {
   name: string;
   /** @minimum 0 */
   order: number;
+  /** 该工序是否随卡。 */
   required: boolean;
   /** @minimum 0 */
   arrivedCardCount: number;
@@ -5597,6 +5599,7 @@ export interface ProductionTaskPageDto {
 }
 
 export interface ProductionTaskStepDto {
+  /** 该工序是否随卡。 */
   enabled: boolean;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
@@ -5899,12 +5902,13 @@ export interface UpdateProductionTaskDto {
    */
   version: number;
   /**
+   * 随卡工序对应的路线步骤 ID。
    * @minItems 1
    * @maxItems 200
    */
   routeStepIds?: string[];
   /**
-   * 按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。技术准备时与必做项一起提交。下达后省略时保持原顺序。
+   * 按任务顺序排列的全部路线步骤 ID，包含不随卡的工序。技术准备时与随卡工序一起提交。下达后省略时保持原顺序。
    * @minItems 1
    * @maxItems 200
    */
@@ -5934,12 +5938,13 @@ export interface ConfigureTaskStepsDto {
    */
   version: number;
   /**
+   * 随卡工序对应的路线步骤 ID。
    * @minItems 1
    * @maxItems 200
    */
   routeStepIds: string[];
   /**
-   * 按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。技术准备时与必做项一起提交。下达后省略时保持原顺序。
+   * 按任务顺序排列的全部路线步骤 ID，包含不随卡的工序。技术准备时与随卡工序一起提交。下达后省略时保持原顺序。
    * @minItems 1
    * @maxItems 200
    */
@@ -6303,6 +6308,7 @@ export interface TrackingTaskPageDto {
 }
 
 export interface TrackingStepDto {
+  /** 该工序是否随卡。 */
   enabled: boolean;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
@@ -6814,7 +6820,7 @@ export interface ScanProductionTrackingCardDto {
   cardNo: string;
   /** tray 表示输入为烤盘二维码。 */
   scanMode?: ScanProductionTrackingCardDtoScanMode;
-  /** 仅首道必做工序扫空盘时可按本盘数量自动建卡，默认关闭。 */
+  /** 仅首道随卡工序扫空盘时可按本盘数量自动建卡，默认关闭。 */
   createIfEmpty?: boolean;
   /**
    * @minimum 1

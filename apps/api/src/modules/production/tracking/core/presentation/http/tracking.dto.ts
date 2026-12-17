@@ -369,7 +369,7 @@ export class ScanProductionTrackingCardDto
   @IsIn(['tray'])
   scanMode?: 'tray';
 
-  @ApiPropertyOptional({ description: '仅首道必做工序扫空盘时可按本盘数量自动建卡，默认关闭。' })
+  @ApiPropertyOptional({ description: '仅首道随卡工序扫空盘时可按本盘数量自动建卡，默认关闭。' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   createIfEmpty?: boolean;
@@ -862,7 +862,7 @@ export class TrackingOperatorCorrectionPageDto extends PageDto {
 }
 
 export class TrackingStepDto implements TrackingStep {
-  @ApiProperty()
+  @ApiProperty({ description: '该工序是否随卡。' })
   enabled!: boolean;
 
   @ApiProperty(databaseId)

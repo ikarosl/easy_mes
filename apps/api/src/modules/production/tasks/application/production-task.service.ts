@@ -244,7 +244,7 @@ export class ProductionTaskService {
           throw new BusinessRuleError(
             'invalid-input',
             'VALIDATION_ERROR',
-            '请在技术准备中一起保存路线、必做工序和顺序',
+            '请在技术准备中一起保存路线、随卡工序和顺序',
           );
         const route = await this.requireRoute(plan.routeId);
         steps = prepareTaskSteps(route, routeStepIds, orderedRouteStepIds);
@@ -360,7 +360,7 @@ export class ProductionTaskService {
       throw new BusinessRuleError(
         'conflict',
         taskErrorCodes.routeUnavailable,
-        '请回到技术准备，核对并保存必做工序和顺序后再下达',
+        '请回到技术准备，核对并保存随卡工序和顺序后再下达',
       );
     }
     return { type: 'release', routeCode: route.routeCode };

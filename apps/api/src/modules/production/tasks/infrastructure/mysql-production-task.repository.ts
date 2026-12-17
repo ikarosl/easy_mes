@@ -285,7 +285,7 @@ function preparedSteps(steps: TaskStoredDetail['steps']): string | null {
     steps
       .map(
         (step) =>
-          `${step.stepOrder}. ${step.stepName} (${step.stepCode}) · ${step.enabled ? '必做' : '非必做'}`,
+          `${step.stepOrder}. ${step.stepName} (${step.stepCode}) · ${step.enabled ? '随卡' : '不随卡'}`,
       )
       .join('、') || null
   );

@@ -77,7 +77,7 @@ corepack pnpm db:migrate
 
 `0037_inventory_batch_remark` 为[新批次草稿和库存批次](../../apps/api/src/modules/inventory/docs/database.md#批次档案)增加可空的批次备注。已有批次的备注留空，单据备注和明细备注保持原样。升级前停写并备份。中断或需要降级时保持停写，从升级前备份恢复。
 
-`0038_task_required_steps` 为[任务工序](../../apps/api/src/modules/production/docs/database.md#3-改用新路线后怎样查看原任务的工序)增加必做标志和任务内来源步骤唯一索引。已有任务工序默认必做。升级前停止 API 和现场写入，备份数据库。配套发布管理端和 API，刷新工作台后再建卡。执行中断或需降级时保持停写，恢复升级前备份。
+`0038_task_required_steps` 为[任务工序](../../apps/api/src/modules/production/docs/database.md#3-改用新路线后怎样查看原任务的工序)增加随卡标志和任务内来源步骤唯一索引。已有任务工序默认随卡。升级前停止 API 和现场写入，备份数据库。配套发布管理端和 API，刷新工作台后再建卡。执行中断或需降级时保持停写，恢复升级前备份。
 
 `0039_auxiliary_task_step` 在[报工明细](../../apps/api/src/modules/production/docs/database.md#怎样汇总追踪卡和辅助报工)中记录辅助报工所选的任务工序。已有报工的这项引用留空。升级前停止 API 和现场写入，备份数据库。升级后配套发布 API 和管理端，刷新工作台后再报工。执行中断或需降级时保持停写，恢复升级前备份。
 

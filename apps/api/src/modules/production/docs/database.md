@@ -106,14 +106,14 @@
 
 ### 3. 改用新路线后怎样查看原任务的工序？
 
-`production_task_step` 每行是一张批量任务的一道工序。[技术准备](../tasks/README.md#如何勾选和调整必做工序)保存路线时，同一事务写入路线中的全部可用工序。草稿换路线时替换这些行，清空路线时移除。下达只核对并沿用已保存的工序，扫码和报工使用本表的 `id`。
+`production_task_step` 每行是一张批量任务的一道工序。[技术准备](../tasks/README.md#怎样设置随卡工序和顺序)保存路线时，同一事务写入路线中的全部可用工序。草稿换路线时替换这些行，清空路线时移除。下达只核对并沿用已保存的工序，扫码和报工使用本表的 `id`。
 
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
 | `id` / `task_id` / `route_step_id` | ID | 本行、所属任务和来源路线步骤 |
 | `process_step_id` | ID | 技术准备时路线步骤对应的标准工序，报工按此 ID 跨任务汇总 |
 | `step_order` | INT UNSIGNED | 任务内顺序，从 1 开始按保存的排列连续编号 |
-| `enabled` | TINYINT，默认 1 | 1 为必做，0 为未勾选。调整必做和排序均保留任务工序 ID |
+| `enabled` | TINYINT，默认 1 | 1 表示随卡，0 表示不随卡。调整随卡设置和顺序均保留任务工序 ID |
 | `step_code` / `step_name` | VARCHAR(100) | 技术准备时的工序编码和名称 |
 | `description` | VARCHAR(255)，可空 | 历史工序说明，新保存的工序留空 |
 | `default_sop_file_id` / `override_sop_file_id` | ID，可空 | 历史默认和指定文件 ID，新保存的工序留空 |
@@ -121,9 +121,9 @@
 | `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 历史文件存储键，新保存的工序留空 |
 | `remark` | TEXT，可空 | 在路线中为该步骤填写的备注 |
 
-`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。技术准备选定路线或调整工序时，用 `routeStepIds` 指定必做项，`orderedRouteStepIds` 指定全部来源步骤的顺序。按任务 ID 和 `production-task.update` 查 `preparedSteps`，可对照保存前后的排列和必做项。下达后调整必做项可省略顺序。锁定任务并核对版本后，只更新勾选或序号变化的工序。下达后调整没有变化时，保留任务版本，不新增变更记录。查历史作业和报工时包含已取消的工序。
+`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。技术准备选定路线或调整工序时，用 `routeStepIds` 指定随卡工序，`orderedRouteStepIds` 指定全部来源步骤的顺序。按任务 ID 和 `production-task.update` 查 `preparedSteps`，可对照保存前后的排列和随卡设置。下达后调整随卡设置可省略顺序。锁定任务并核对版本后，只更新随卡设置或序号变化的工序。下达后调整没有变化时，保留任务版本，不新增变更记录。查历史作业和报工时包含已取消随卡的工序。
 
-按任务 ID 和 `production-task.configure-steps` 查[操作日志](../../../common/audit/docs/database.md)。`before_data` 和 `after_data` 分别保留调整前后的任务 ID、版本和受影响的工序（`steps`）。按任务工序 ID（`steps[].id`）对照当时的工序名称、编码、序号和是否必做。同一工序在路线里出现多次时，按 ID 区分。拖动时连带改变序号的行也会记录，包括未勾选的工序。[任务详情](../tasks/README.md#如何勾选和调整必做工序)会合并展示一次拖动引起的连续移位。
+按任务 ID 和 `production-task.configure-steps` 查[操作日志](../../../common/audit/docs/database.md)。`before_data` 和 `after_data` 分别保留调整前后的任务 ID、版本和受影响的工序（`steps`）。按任务工序 ID（`steps[].id`）对照当时的工序名称、编码、序号和是否随卡。同一工序在路线里出现多次时，按 ID 区分。拖动时连带改变序号的行也会记录，包括不随卡的工序。[任务详情](../tasks/README.md#怎样设置随卡工序和顺序)会合并展示一次拖动引起的连续移位。
 
 ### 4. 一盘实物现在走到哪一站？
 
@@ -148,9 +148,9 @@
 
 批量登记的请求回执在 `ids` 中按顺序保存本批实际分配的烤盘 ID。每只盘各有一条 `production.baking_tray.register` 操作日志，可按回执中的 ID 核对日志的 `target_id`。
 
-`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。在首道必做工序[扫空盘自动建卡](tracking.md#烤盘怎样登记和周转)时，建卡、首次到站、绑定和审计共用同一事务。解绑时将 `card_id` 置空。确认本工序报工时若满足[自动解绑条件](tracking.md#什么时候自动解绑烤盘)，报工、解绑和审计在同一事务内提交。
+`production_baking_tray` 由生产追踪模块维护，每行一只已登记的烤盘。在首道随卡工序[扫空盘自动建卡](tracking.md#烤盘怎样登记和周转)时，建卡、首次到站、绑定和审计共用同一事务。解绑时将 `card_id` 置空。确认本工序报工时若满足[自动解绑条件](tracking.md#什么时候自动解绑烤盘)，报工、解绑和审计在同一事务内提交。
 
-要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `required_steps_completed`（必做工序报工齐全）、`manual`（手动解绑）和 `voided`（作废追踪卡）。历史日志中的 `final_inspection` 表示终检完成后解绑，`scrapped` 表示整盘报废并清空后解绑。
+要查以前的占用，按烤盘 ID 在操作日志查 `production.baking_tray.bind` 和 `production.baking_tray.unbind`，分别读取绑定后的卡 ID 和解绑前的卡 ID。解绑日志的 `after_data.reason` 区分 `required_steps_completed`（随卡工序报工齐全）、`manual`（手动解绑）和 `voided`（作废追踪卡）。历史日志中的 `final_inspection` 表示终检完成后解绑，`scrapped` 表示整盘报废并清空后解绑。
 
 | 字段 | 类型和默认值 | 用途 |
 | --- | --- | --- |

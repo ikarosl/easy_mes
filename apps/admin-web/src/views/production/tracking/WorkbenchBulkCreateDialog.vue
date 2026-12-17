@@ -8,7 +8,7 @@
     :before-close="requestClose"
   >
     <p class="batch-context">{{ task.taskNo }} · 建卡组长 {{ leaderLabel }}</p>
-    <InlineHint>按本次分盘总量生成追踪卡，尚不到站；实物进入首道必做工序时扫码到站。</InlineHint>
+    <InlineHint>按本次分盘总量生成追踪卡，尚不到站；实物进入首道随卡工序时扫码到站。</InlineHint>
     <el-form
       label-position="top"
       @submit.prevent="save(true)"

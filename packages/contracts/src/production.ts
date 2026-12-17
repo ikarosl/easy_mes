@@ -183,7 +183,7 @@ export const taskHistoryActions = {
   'production-task.create': '创建任务',
   'production-task.update': '编辑任务',
   'production-task.release': '下达任务',
-  'production-task.configure-steps': '调整必做工序',
+  'production-task.configure-steps': '调整随卡工序',
   'production-task.start': '任务开工',
   'production-task.finish': '结束任务',
   'production-task.cancel': '取消任务',
