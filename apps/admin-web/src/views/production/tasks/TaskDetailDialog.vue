@@ -82,10 +82,14 @@
       </div>
 
       <InlineHint
-        v-if="canPrepare(task) && task.status === 'draft' && task.taskType === 'mass_production'"
+        v-if="
+          task.status === 'draft' &&
+          task.taskType === 'mass_production' &&
+          canEdit(task, 'technical')
+        "
         class="detail-note"
       >
-        下达时勾选必做工序，下达后可拖动调整顺序。每张卡从上到下依次办理勾选的工序。
+        在「技术准备」中选择工艺路线、勾选必做工序并拖动排序。每张卡按保存的顺序办理必做工序。
       </InlineHint>
       <el-descriptions
         class="task-descriptions"
@@ -149,13 +153,24 @@
       </el-descriptions>
 
       <section
-        v-if="task.steps.length"
+        v-if="
+          task.steps.length ||
+          (task.status === 'draft' && task.routeId && canEdit(task, 'technical'))
+        "
         class="detail-section"
         aria-label="任务工序"
       >
         <div class="step-section-header">
           <h3>任务工序</h3>
           <div class="step-section-actions">
+            <el-button
+              v-if="task.status === 'draft' && canEdit(task, 'technical')"
+              link
+              type="primary"
+              :disabled="loading || failed"
+              @click="$emit('edit', task, 'technical')"
+              >进入技术准备</el-button
+            >
             <el-button
               v-if="canConfigureSteps"
               link
@@ -201,85 +216,21 @@
             重试原请求
           </el-button>
         </el-alert>
-        <ol
-          ref="stepList"
-          class="step-list"
-          aria-label="任务工序列表"
+        <el-text
+          v-if="!task.steps.length"
+          type="info"
+          >请在技术准备中核对并保存路线工序。</el-text
         >
-          <li
-            v-for="(step, index) in displayedSteps"
-            :key="step.id"
-            class="task-step-item"
-            :class="stepItemClassName(step.id)"
-          >
-            <div class="step-item-leading">
-              <button
-                type="button"
-                v-if="canConfigureSteps"
-                class="step-drag-handle"
-                :disabled="stepChangeLocked"
-                :data-step-id="step.id"
-                :aria-label="stepDragLabel(step, index)"
-                title="拖动调整任务工序顺序，也可使用方向键、Home 和 End"
-                @pointerdown="startStepDrag($event, step.id)"
-                @pointermove="updateStepDrag"
-                @pointerup="dropStep"
-                @pointercancel="finishStepDrag"
-                @lostpointercapture="finishStepDrag"
-                @keydown="handleStepKeydown($event, step.id)"
-              >
-                <span
-                  class="step-drag-dots"
-                  aria-hidden="true"
-                ></span>
-              </button>
-              <span
-                class="step-display-index"
-                :aria-label="`显示序号 ${index + 1}`"
-                >{{ index + 1 }}</span
-              >
-            </div>
-            <div class="step-item-content">
-              <div class="step-item-heading">
-                <span class="step-item-name">{{ step.stepName }}</span>
-                <span class="step-item-code">编码 {{ step.stepCode }}</span>
-                <span
-                  v-if="hasCustomStepOrder"
-                  class="step-original-order"
-                  >原序号 {{ step.stepOrder }}</span
-                >
-              </div>
-              <div
-                v-if="step.remark"
-                class="step-item-details"
-              >
-                <span class="step-item-remark"
-                  ><span class="step-item-remark-label">备注</span>{{ step.remark }}</span
-                >
-              </div>
-            </div>
-            <span v-if="!canConfigureSteps">{{ step.enabled ? '必做' : '非必做' }}</span>
-            <div
-              v-else
-              class="step-required"
-            >
-              <span>必做</span>
-              <el-switch
-                :model-value="step.enabled"
-                :disabled="stepChangeLocked || hasCustomStepOrder"
-                :loading="submitting && changingStepId === step.id"
-                :aria-label="`原序号 ${step.stepOrder}，${step.stepName}必做`"
-                @change="toggleRequiredStep(step)"
-              />
-            </div>
-          </li>
-        </ol>
-        <span
-          class="visually-hidden"
-          role="status"
-          aria-live="polite"
-          >{{ stepOrderAnnouncement }}</span
-        >
+        <TaskStepList
+          v-else
+          :steps="displayedSteps"
+          :editable="canConfigureSteps"
+          :disabled="stepChangeLocked"
+          :toggle-disabled="hasCustomStepOrder"
+          :changing-step-id="submitting ? changingStepId : undefined"
+          @reorder="reorderSteps"
+          @toggle="toggleRequiredStep"
+        />
       </section>
 
       <section
@@ -384,11 +335,11 @@
 import { taskFinishModeLabels } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { RouteMessageBox } from '../../../utils/route-message-box';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { configureProductionTaskSteps } from '../../../api/generated/production-tasks';
 import { publishTaskChange } from './task-changes';
 import { useTaskSubmission } from './use-task-submission';
-import { useTaskStepDrag, type StepDropTarget } from './use-task-step-drag';
+import TaskStepList from './TaskStepList.vue';
 import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
 import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
 import InlineHint from '../../../components/InlineHint.vue';
@@ -408,10 +359,10 @@ import {
   type TaskCommand,
 } from './task-presentation';
 import type { ProductionTask } from './task-requests';
+import { useTaskAccess, type TaskFormMode } from './use-task-access';
 
 type TaskStep = ProductionTask['steps'][number];
-import { useTaskAccess, type TaskFormMode } from './use-task-access';
-const { canRun, canEdit, canPrepare } = useTaskAccess();
+const { canRun, canEdit } = useTaskAccess();
 const props = defineProps<{
   visible: boolean;
   task?: ProductionTask;
@@ -434,11 +385,8 @@ const emit = defineEmits<{
   'open-tracking': [id: string];
 }>();
 
-const { stepList, stepItemClassName, startStepDrag, updateStepDrag, dropStep, finishStepDrag } =
-  useTaskStepDrag(moveStep);
 const showAuxiliary = ref(false);
 const displayStepIds = ref<string[]>([]);
-const stepOrderAnnouncement = ref('');
 
 const originalStepIds = computed(() => props.task?.steps.map(({ id }) => id) ?? []);
 const stepsById = computed(() => new Map(props.task?.steps.map((step) => [step.id, step]) ?? []));
@@ -459,11 +407,11 @@ const stepChangeLocked = computed(
 );
 let savedVersion: number | undefined;
 
-async function toggleRequiredStep(step: TaskStep): Promise<void> {
+async function toggleRequiredStep(step: TaskStep, enabled: boolean): Promise<void> {
   const task = props.task;
-  if (!task || stepChangeLocked.value) return;
+  if (!task || stepChangeLocked.value || hasCustomStepOrder.value) return;
   const routeStepIds = task.steps
-    .filter((item) => (item.id === step.id ? !item.enabled : item.enabled))
+    .filter((item) => (item.id === step.id ? enabled : item.enabled))
     .map((item) => item.routeStepId);
   if (!routeStepIds.length) {
     ElMessage.warning('请至少保留一道必做工序。');
@@ -536,64 +484,13 @@ watch(
       return;
     }
     displayStepIds.value = task?.steps.map(({ id }) => id) ?? [];
-    finishStepDrag();
-    stepOrderAnnouncement.value = '';
   },
   { immediate: true },
 );
 
-function stepDragLabel(step: TaskStep, index: number): string {
-  return `拖动 ${step.stepCode} / ${step.stepName}，当前第 ${index + 1} 位`;
-}
-
-function moveStep(stepId: string, target: StepDropTarget): boolean {
-  if (stepChangeLocked.value || stepId === target.id) return false;
-  const nextStepIds = displayStepIds.value.filter((id) => id !== stepId);
-  const targetIndex = nextStepIds.indexOf(target.id);
-  if (targetIndex < 0) return false;
-  nextStepIds.splice(targetIndex + (target.position === 'after' ? 1 : 0), 0, stepId);
-  if (nextStepIds.every((id, index) => id === displayStepIds.value[index])) return false;
-  displayStepIds.value = nextStepIds;
-  announceStepOrder(stepId);
-  return true;
-}
-
-function announceStepOrder(stepId: string): void {
-  const step = stepsById.value.get(stepId);
-  const index = displayStepIds.value.indexOf(stepId);
-  if (!step || index < 0) return;
-  stepOrderAnnouncement.value = `已将 ${step.stepCode} / ${step.stepName} 移到第 ${index + 1} 位。`;
-}
-
-function focusStepHandle(stepId: string): void {
-  void nextTick(() => {
-    const handle = Array.from(
-      stepList.value?.querySelectorAll<HTMLElement>('[data-step-id]') ?? [],
-    ).find((element) => element.dataset.stepId === stepId);
-    handle?.focus();
-  });
-}
-
-function handleStepKeydown(event: KeyboardEvent, stepId: string): void {
-  const index = displayStepIds.value.indexOf(stepId);
-  if (index < 0) return;
-  let target: StepDropTarget | undefined;
-  if (event.key === 'ArrowUp') {
-    target = { id: displayStepIds.value[index - 1] ?? stepId, position: 'before' };
-  } else if (event.key === 'ArrowDown') {
-    target = { id: displayStepIds.value[index + 1] ?? stepId, position: 'after' };
-  } else if (event.key === 'Home') {
-    target = { id: displayStepIds.value[0] ?? stepId, position: 'before' };
-  } else if (event.key === 'End') {
-    target = {
-      id: displayStepIds.value[displayStepIds.value.length - 1] ?? stepId,
-      position: 'after',
-    };
-  } else {
-    return;
-  }
-  event.preventDefault();
-  if (moveStep(stepId, target)) focusStepHandle(stepId);
+function reorderSteps(steps: TaskStep[]): void {
+  if (stepChangeLocked.value) return;
+  displayStepIds.value = steps.map((step) => step.id);
 }
 
 async function allowDiscardOrder(): Promise<boolean> {
@@ -626,8 +523,6 @@ async function refreshDetail(): Promise<void> {
 }
 function restoreStepOrder(): void {
   displayStepIds.value = [...originalStepIds.value];
-  finishStepDrag();
-  stepOrderAnnouncement.value = '已恢复工序原排列。';
 }
 
 function primaryLabel(task: ProductionTask): string {
@@ -688,176 +583,9 @@ function runPrimary(task: ProductionTask): void {
   margin-left: 0;
 }
 .task-step-layout {
+  --task-step-list-max-height: 90cqh;
   container-type: size;
   block-size: var(--route-overlay-height, 100dvh);
-}
-.step-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-block-size: 90cqh;
-  margin: 0;
-  padding: 6px 4px 6px 2px;
-  overflow-y: auto;
-  list-style: none;
-  container-type: inline-size;
-}
-.task-step-item {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  background: var(--el-bg-color);
-}
-.step-item-leading,
-.step-item-heading,
-.step-item-details,
-.step-required {
-  display: flex;
-  align-items: center;
-}
-.step-item-leading {
-  gap: 4px;
-}
-.step-drag-handle {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--el-text-color-secondary);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-.step-drag-dots {
-  width: 12px;
-  height: 18px;
-  background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.7px);
-  background-size: 6px 6px;
-}
-.step-drag-handle:hover {
-  background: var(--el-fill-color-light);
-  color: var(--el-color-primary);
-}
-.step-drag-handle:focus-visible {
-  outline: 2px solid var(--el-color-primary);
-  outline-offset: 1px;
-}
-.step-drag-handle:active {
-  cursor: grabbing;
-}
-.step-display-index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.step-item-content {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.step-item-heading,
-.step-item-details {
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-.step-item-name {
-  color: var(--el-text-color-primary);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.step-item-code,
-.step-item-details,
-.step-required {
-  color: var(--el-text-color-secondary);
-  font-size: 13px;
-}
-.step-item-code,
-.step-original-order {
-  overflow-wrap: anywhere;
-}
-.step-item-remark {
-  min-width: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.step-item-remark-label {
-  margin-right: 4px;
-}
-.step-required {
-  flex: none;
-  gap: 8px;
-  white-space: nowrap;
-}
-.task-step-item.is-dragging {
-  border-style: dashed;
-  opacity: 0.55;
-}
-.task-step-item.is-drop-before,
-.task-step-item.is-drop-after {
-  background: var(--el-color-primary-light-9);
-  border-color: var(--el-color-primary-light-5);
-}
-.task-step-item.is-drop-before::before,
-.task-step-item.is-drop-after::after {
-  position: absolute;
-  right: 8px;
-  left: 8px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--el-color-primary);
-  content: '';
-}
-.task-step-item.is-drop-before::before {
-  top: -6px;
-}
-.task-step-item.is-drop-after::after {
-  bottom: -6px;
-}
-@container (max-width: 420px) {
-  .task-step-item {
-    gap: 8px;
-    padding: 8px;
-  }
-  .step-display-index {
-    min-width: 24px;
-    height: 24px;
-    padding: 0 4px;
-  }
-  .step-required {
-    gap: 4px;
-  }
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
 }
 .task-descriptions :deep(.el-descriptions__table) {
   table-layout: fixed;

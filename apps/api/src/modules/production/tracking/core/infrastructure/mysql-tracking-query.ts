@@ -514,7 +514,7 @@ export async function readTrackingWorkbench(
   includeSummary = true,
 ): Promise<TrackingWorkbench> {
   const [[taskRow]] = await db.execute<TrackingTaskRow[]>(
-    `SELECT ${taskColumns} FROM ${taskFrom} WHERE t.id = CAST(? AS UNSIGNED)`,
+    `SELECT ${taskColumns} FROM ${taskFrom} WHERE t.id = CAST(? AS UNSIGNED) AND t.released_at IS NOT NULL`,
     [taskId],
   );
   if (!taskRow) throw trackingTaskNotFound();

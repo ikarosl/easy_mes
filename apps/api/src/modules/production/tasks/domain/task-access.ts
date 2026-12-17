@@ -60,12 +60,21 @@ export function authorizeTaskEdit(actor: Actor, task: TaskRecord, input: UpdateT
     )
       throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请单独保存技术负责人');
   }
+  const preparingSteps =
+    input.routeStepIds !== undefined || input.orderedRouteStepIds !== undefined;
   if (
+    preparingSteps ||
     input.productId !== undefined ||
     input.routeId !== undefined ||
     input.materialDispositions !== undefined
   ) {
     requireAllowed(canPrepare(actor, task), '仅技术部主管和本任务的技术负责人可修改技术资料');
+    if (preparingSteps && task.status !== 'draft')
+      throw new BusinessRuleError(
+        'conflict',
+        'PRODUCTION_TASK_INVALID_STATE',
+        '仅草稿可在技术准备中保存工序。待开工或执行中的批量任务请在任务详情调整。',
+      );
     if (!task.ownerId)
       throw new BusinessRuleError(
         'conflict',

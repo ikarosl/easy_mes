@@ -94,6 +94,7 @@ export type TaskChange =
       type: 'update';
       taskNo: string;
       plan: TaskPlan;
+      steps?: TaskStepDraft[];
       product: TaskProductSnapshot;
       workOrderId: string | null;
       materialDispositions?: DemandDisposition[];
@@ -104,7 +105,7 @@ export type TaskChange =
       product: TaskProductSnapshot;
       materialDispositions?: DemandDisposition[];
     }
-  | { type: 'release'; routeCode: string | null; steps: TaskStepDraft[] }
+  | { type: 'release'; routeCode: string | null }
   | (Extract<TaskAction, { type: 'reopen' }> & { status: 'pending' | 'doing' })
   | Exclude<TaskAction, { type: 'release' | 'reopen' }>;
 

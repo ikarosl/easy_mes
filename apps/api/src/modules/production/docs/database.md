@@ -106,22 +106,22 @@
 
 ### 3. 改用新路线后怎样查看原任务的工序？
 
-`production_task_step` 每行是一张任务正式下达时保存的一道工序。批量任务下达时，在同一事务保存路线中的全部可用工序。草稿只保存路线引用，详情预览中的 id 为路线步骤 ID。下达后 id 为任务工序 ID，扫码用这个 ID。
+`production_task_step` 每行是一张批量任务的一道工序。[技术准备](../tasks/README.md#如何勾选和调整必做工序)保存路线时，同一事务写入路线中的全部可用工序。草稿换路线时替换这些行，清空路线时移除。下达只核对并沿用已保存的工序，扫码和报工使用本表的 `id`。
 
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
 | `id` / `task_id` / `route_step_id` | ID | 本行、所属任务和来源路线步骤 |
-| `process_step_id` | ID | 下达时路线步骤对应的标准工序，报工按此 ID 跨任务汇总 |
-| `step_order` | INT UNSIGNED | 任务内顺序，下达时取路线序号，调整后按任务的新排列保存 |
+| `process_step_id` | ID | 技术准备时路线步骤对应的标准工序，报工按此 ID 跨任务汇总 |
+| `step_order` | INT UNSIGNED | 任务内顺序，从 1 开始按保存的排列连续编号 |
 | `enabled` | TINYINT，默认 1 | 1 为必做，0 为未勾选。调整必做和排序均保留任务工序 ID |
-| `step_code` / `step_name` | VARCHAR(100) | 下达时的工序编码和名称 |
-| `description` | VARCHAR(255)，可空 | 历史工序说明，新下达留空 |
-| `default_sop_file_id` / `override_sop_file_id` | ID，可空 | 历史默认和指定文件 ID，新下达留空 |
-| `default_sop_name` / `override_sop_name` | VARCHAR(255)，可空 | 历史文件名，新下达留空 |
-| `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 历史文件存储键，新下达留空 |
+| `step_code` / `step_name` | VARCHAR(100) | 技术准备时的工序编码和名称 |
+| `description` | VARCHAR(255)，可空 | 历史工序说明，新保存的工序留空 |
+| `default_sop_file_id` / `override_sop_file_id` | ID，可空 | 历史默认和指定文件 ID，新保存的工序留空 |
+| `default_sop_name` / `override_sop_name` | VARCHAR(255)，可空 | 历史文件名，新保存的工序留空 |
+| `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 历史文件存储键，新保存的工序留空 |
 | `remark` | TEXT，可空 | 在路线中为该步骤填写的备注 |
 
-`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。下达和调整用 `routeStepIds` 指定勾选的来源步骤。调整时可用 `orderedRouteStepIds` 指定全部步骤的顺序。锁定任务并核对版本后，只更新勾选或序号变化的工序。没有变化时，保留任务版本，不新增变更记录。查历史作业和报工时包含已取消的工序。
+`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。技术准备选定路线或调整工序时，用 `routeStepIds` 指定必做项，`orderedRouteStepIds` 指定全部来源步骤的顺序。按任务 ID 和 `production-task.update` 查 `preparedSteps`，可对照保存前后的排列和必做项。下达后调整必做项可省略顺序。锁定任务并核对版本后，只更新勾选或序号变化的工序。下达后调整没有变化时，保留任务版本，不新增变更记录。查历史作业和报工时包含已取消的工序。
 
 按任务 ID 和 `production-task.configure-steps` 查[操作日志](../../../common/audit/docs/database.md)。`before_data` 和 `after_data` 分别保留调整前后的任务 ID、版本和受影响的工序（`steps`）。按任务工序 ID（`steps[].id`）对照当时的工序名称、编码、序号和是否必做。同一工序在路线里出现多次时，按 ID 区分。拖动时连带改变序号的行也会记录，包括未勾选的工序。[任务详情](../tasks/README.md#如何勾选和调整必做工序)会合并展示一次拖动引起的连续移位。
 

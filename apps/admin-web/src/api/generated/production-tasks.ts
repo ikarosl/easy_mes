@@ -26,8 +26,8 @@ import type {
   ProductionNumberSuggestionDto,
   ProductionTaskDetailDto,
   ProductionTaskPageDto,
+  ProductionTaskStepDto,
   ProductionTaskWorkOrderOptionPageDto,
-  ReleaseProductionTaskDto,
   TaskMaterialCloseResultDto,
   TaskMaterialDemandPageDto,
   TaskMaterialPreviewDto,
@@ -244,6 +244,21 @@ export const listProductionTaskProductOptions = (
   );
 };
 /**
+ * @summary 按路线顺序预览技术准备可选的全部工序
+ */
+export const previewProductionTaskSteps = (
+  routeId: string,
+  options?: SecondParameter<typeof apiRequest<ProductionTaskStepDto[]>>,
+) => {
+  return apiRequest<ProductionTaskStepDto[]>(
+    {
+      url: `/api/production/tasks/route-options/${encodeURIComponent(String(routeId))}/steps`,
+      method: 'GET',
+    },
+    options,
+  );
+};
+/**
  * @summary 查询全部启用的工艺路线选项
  */
 export const listProductionTaskRouteOptions = (
@@ -279,7 +294,7 @@ export const getProductionTask = (
   );
 };
 /**
- * 按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。
+ * 按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交必做工序和全部工序的顺序。
  * @summary 编辑生产任务
  */
 export const updateProductionTask = (
@@ -337,7 +352,7 @@ export const configureProductionTaskSteps = (
  */
 export const releaseProductionTask = (
   id: string,
-  releaseProductionTaskDto: ReleaseProductionTaskDto,
+  workOrderVersionDto: WorkOrderVersionDto,
   options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
 ) => {
   return apiRequest<ProductionTaskDetailDto>(
@@ -345,7 +360,7 @@ export const releaseProductionTask = (
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/release`,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      data: releaseProductionTaskDto,
+      data: workOrderVersionDto,
     },
     options,
   );
@@ -465,6 +480,9 @@ export type ListTechnicalOwnerOptionsResult = NonNullable<
 >;
 export type ListProductionTaskProductOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskProductOptions>>
+>;
+export type PreviewProductionTaskStepsResult = NonNullable<
+  Awaited<ReturnType<typeof previewProductionTaskSteps>>
 >;
 export type ListProductionTaskRouteOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskRouteOptions>>

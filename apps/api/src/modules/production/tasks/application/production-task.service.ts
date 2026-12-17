@@ -11,6 +11,7 @@ import {
   ProcessRouteService,
   ProductService,
   type WorkOrderProductOptionPage,
+  type TaskRouteDefinition,
 } from '../../../product/public.js';
 import { workOrderPageDefaults } from '../../application/work-order.service.js';
 import {
@@ -20,6 +21,8 @@ import {
 import {
   assertTaskAction,
   requireTaskSelection,
+  requireTaskStepOrder,
+  type TaskStep,
   assertTaskCanBeEdited,
   assertTaskMatchesWorkOrder,
   createTaskPlan,
@@ -94,6 +97,19 @@ export class ProductionTaskService {
       keyword: query.keyword?.trim() || undefined,
       purpose: query.includeInactive ? 'history' : 'selection',
     });
+  }
+
+  async previewSteps(routeId: string): Promise<TaskStep[]> {
+    const route = await this.requireRoute(routeId);
+    return route.steps.map(({ id, stepName, stepCode, remark }, index) => ({
+      id,
+      routeStepId: id,
+      stepOrder: index + 1,
+      enabled: true,
+      stepName,
+      stepCode,
+      remark,
+    }));
   }
 
   listRouteOptions(): ReturnType<ProcessRouteService['listOptions']> {
@@ -176,6 +192,8 @@ export class ProductionTaskService {
       version: _version,
       taskNo = before.taskNo,
       materialDispositions,
+      routeStepIds,
+      orderedRouteStepIds,
       productId = before.productId,
       workOrderId = before.workOrderId,
       ...planInput
@@ -213,11 +231,28 @@ export class ProductionTaskService {
       productChanged && productId
         ? await this.requireProduct(productId)
         : taskProductSnapshot(before);
-    if (plan.routeId !== null && plan.routeId !== before.routeId) {
-      await this.routes.readEnabledForTask(plan.routeId);
+    let steps: TaskStepDraft[] | undefined;
+    if (
+      plan.routeId !== before.routeId ||
+      routeStepIds !== undefined ||
+      orderedRouteStepIds !== undefined
+    ) {
+      if (plan.routeId === null && !routeStepIds && !orderedRouteStepIds) {
+        steps = [];
+      } else {
+        if (!plan.routeId || !routeStepIds || !orderedRouteStepIds)
+          throw new BusinessRuleError(
+            'invalid-input',
+            'VALIDATION_ERROR',
+            '请在技术准备中一起保存路线、必做工序和顺序',
+          );
+        const route = await this.requireRoute(plan.routeId);
+        steps = prepareTaskSteps(route, routeStepIds, orderedRouteStepIds);
+      }
     }
 
     if (
+      steps === undefined &&
       taskNo === before.taskNo &&
       planChanges.length === 0 &&
       workOrderChanged &&
@@ -226,6 +261,7 @@ export class ProductionTaskService {
       return { type: 'assign-work-order', workOrderId };
     }
     if (
+      steps === undefined &&
       taskNo === before.taskNo &&
       planChanges.length === 0 &&
       productChanged &&
@@ -233,7 +269,7 @@ export class ProductionTaskService {
     ) {
       return { type: 'correct-product', product, materialDispositions };
     }
-    return { type: 'update', taskNo, plan, product, workOrderId, materialDispositions };
+    return { type: 'update', taskNo, plan, product, workOrderId, materialDispositions, steps };
   }
 
   runAction(
@@ -285,7 +321,7 @@ export class ProductionTaskService {
           );
         await this.requireEnabledOwner(task.ownerId);
         await this.requireProduct(task.productId);
-        return this.prepareRelease(task, action.routeStepIds);
+        return this.prepareRelease(task);
       case 'reopen':
         return { ...action, status: task.startedAt === null ? 'pending' : 'doing' };
       default:
@@ -295,17 +331,16 @@ export class ProductionTaskService {
 
   private async prepareRelease(
     task: TaskRecord,
-    selected?: readonly string[],
   ): Promise<Extract<TaskChange, { type: 'release' }>> {
     if (task.taskType === 'research') {
-      if (task.routeId !== null || selected !== undefined) {
+      if (task.routeId !== null) {
         throw new BusinessRuleError(
           'invalid-input',
           'VALIDATION_ERROR',
           '研发任务无需设置工艺路线',
         );
       }
-      return { type: 'release', routeCode: null, steps: [] };
+      return { type: 'release', routeCode: null };
     }
     if (!task.routeId) {
       throw new BusinessRuleError(
@@ -314,7 +349,25 @@ export class ProductionTaskService {
         '批量任务下达前请选择已启用的工艺路线',
       );
     }
-    const route = await this.routes.readEnabledForTask(task.routeId);
+    const route = await this.requireRoute(task.routeId);
+    const { steps } = await this.repository.find(task.id);
+    const available = new Set(route.steps.map((step) => step.id));
+    if (
+      !steps.some((step) => step.enabled) ||
+      steps.length !== available.size ||
+      steps.some((step) => !available.has(step.routeStepId))
+    ) {
+      throw new BusinessRuleError(
+        'conflict',
+        taskErrorCodes.routeUnavailable,
+        '请回到技术准备，核对并保存必做工序和顺序后再下达',
+      );
+    }
+    return { type: 'release', routeCode: route.routeCode };
+  }
+
+  private async requireRoute(id: string) {
+    const route = await this.routes.readEnabledForTask(id);
     if (route.steps.length === 0) {
       throw new BusinessRuleError(
         'conflict',
@@ -323,18 +376,7 @@ export class ProductionTaskService {
       );
     }
 
-    const routeStepIds = new Set(route.steps.map((step) => step.id));
-    if (selected) requireTaskSelection(selected, routeStepIds);
-    const steps: TaskStepDraft[] = route.steps.map((step) => ({
-      routeStepId: step.id,
-      enabled: selected?.includes(step.id) ?? true,
-      processStepId: step.processStepId,
-      stepOrder: step.stepOrder,
-      stepCode: step.stepCode,
-      stepName: step.stepName,
-      remark: step.remark,
-    }));
-    return { type: 'release', routeCode: route.routeCode, steps };
+    return route;
   }
 
   private async requireProduct(id: string): Promise<TaskProductSnapshot> {
@@ -382,20 +424,7 @@ export class ProductionTaskService {
       ...displayTask(item, users, routes, summaries.get(item.id)!),
       workOrderType,
       workOrderAllocation,
-      steps:
-        task.status === 'draft' && task.routeId
-          ? (await this.routes.listSteps(task.routeId)).items
-              .filter((step) => step.status === 1)
-              .map(({ id, stepOrder, stepName, stepCode, remark }) => ({
-                id,
-                routeStepId: id,
-                stepOrder,
-                stepName,
-                stepCode,
-                remark,
-                enabled: true,
-              }))
-          : steps,
+      steps,
     };
   }
 
@@ -418,6 +447,30 @@ export class ProductionTaskService {
       ),
     );
   }
+}
+
+function prepareTaskSteps(
+  route: TaskRouteDefinition,
+  required: string[],
+  order: string[],
+): TaskStepDraft[] {
+  const byId = new Map(route.steps.map((step) => [step.id, step]));
+  const available = new Set(byId.keys());
+  requireTaskStepOrder(order, available);
+  requireTaskSelection(required, available);
+  const selected = new Set(required);
+  return order.map((id, index) => {
+    const { processStepId, stepCode, stepName, remark } = byId.get(id)!;
+    return {
+      routeStepId: id,
+      processStepId,
+      stepCode,
+      stepName,
+      remark,
+      enabled: selected.has(id),
+      stepOrder: index + 1,
+    };
+  });
 }
 
 function currentOpenOrder(

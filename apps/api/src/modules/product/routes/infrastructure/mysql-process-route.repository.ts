@@ -74,9 +74,8 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
   }
 
   readEnabledForTask(id: string): Promise<TaskRouteDefinition> {
-    const pool = getPool();
-    return withActiveConnection(pool, async (connection) => {
-      if (connection === pool) throw new Error('须在保存任务的事务中核对所选路线');
+    // 预览时单独读取，保存和下达时复用任务事务，直到提交前都保持路线可用。
+    return withTransaction(async (connection) => {
       const [[route]] = await connection.execute<RouteOptionRow[]>(
         `SELECT id, route_code, route_name FROM process_routes
          WHERE id = CAST(? AS UNSIGNED) AND is_deleted = 0 AND status = 'enabled' FOR SHARE`,

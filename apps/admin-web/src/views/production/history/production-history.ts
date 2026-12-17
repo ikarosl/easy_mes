@@ -180,6 +180,17 @@ export function describeTaskChange(
   }
   if (action === 'production-task.configure-steps')
     return describeTaskStepChange(title, before, after);
+  if (
+    action === 'production-task.update' &&
+    after &&
+    typeof after === 'object' &&
+    Object.hasOwn(after, 'preparedSteps')
+  ) {
+    const prepared = { ...taskResultFields, preparedSteps: nullable(text, '任务工序') };
+    if (!matches(before, prepared) || !matches(after, prepared) || before.id !== after.id)
+      return null;
+    return changes(title, prepared, before, after);
+  }
   const includesSteps =
     action === 'production-task.release' &&
     !!after &&

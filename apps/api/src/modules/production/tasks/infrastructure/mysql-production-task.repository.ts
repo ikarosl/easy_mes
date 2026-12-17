@@ -151,6 +151,26 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       if (change.type === 'finish' || change.type === 'cancel') {
         await closeTaskMaterials(db, before, actorId, change.reason, change.reviewedDemands ?? []);
       }
+      let previousSteps: TaskStoredDetail['steps'] | undefined;
+      if (change.type === 'update' && change.steps !== undefined) {
+        const previous = await readTaskDetail(db, id);
+        previousSteps = previous.steps;
+        if (change.plan.routeId !== before.routeId || !previousSteps.length) {
+          await db.execute('DELETE FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED)', [
+            id,
+          ]);
+          await writeTaskSteps(db, id, change.steps);
+        } else {
+          const changes = changedTaskSteps(previousSteps, {
+            type: 'configure-steps',
+            orderedRouteStepIds: change.steps.map((step) => step.routeStepId),
+            routeStepIds: change.steps
+              .filter((step) => step.enabled)
+              .map((step) => step.routeStepId),
+          });
+          await updateTaskSteps(db, previous, changes);
+        }
+      }
       let configured: { previous: TaskStoredDetail; changedIds: Set<string> } | undefined;
       if (change.type === 'configure-steps') {
         const previous = await readTaskDetail(db, id);
@@ -171,7 +191,6 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         )
         .catch(handleNumberConflict);
       if (result.affectedRows !== 1) throw versionConflict();
-      if (change.type === 'release') await writeTaskSteps(db, id, change.steps);
       const after = await readTaskDetail(db, id);
       if (configured) {
         await writeTransactionalAudit(db, {
@@ -192,11 +211,13 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         targetId: id,
         before: {
           ...before,
+          ...(previousSteps && { preparedSteps: preparedSteps(previousSteps) }),
           workOrderNo: originalOrder?.workOrderNo ?? null,
           workOrderStatus: originalOrder ? displayWorkOrderStatus(originalOrder.status) : null,
         },
         after: {
           ...audit,
+          ...(previousSteps && { preparedSteps: preparedSteps(after.steps) }),
           ...('reason' in change && { reason: change.reason }),
           ...(change.type === 'release' && {
             requiredSteps: requiredSteps(after.steps),
@@ -257,6 +278,17 @@ async function updateTaskSteps(
       [Number(enabled), task.id, ...ids],
     );
   }
+}
+
+function preparedSteps(steps: TaskStoredDetail['steps']): string | null {
+  return (
+    steps
+      .map(
+        (step) =>
+          `${step.stepOrder}. ${step.stepName} (${step.stepCode}) · ${step.enabled ? '必做' : '非必做'}`,
+      )
+      .join('、') || null
+  );
 }
 
 function requiredSteps(steps: TaskStoredDetail['steps']): string {

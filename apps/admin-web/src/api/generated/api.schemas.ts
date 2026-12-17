@@ -5596,6 +5596,20 @@ export interface ProductionTaskPageDto {
   items: ProductionTaskItemDto[];
 }
 
+export interface ProductionTaskStepDto {
+  enabled: boolean;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  routeStepId: string;
+  /** @minimum 1 */
+  stepOrder: number;
+  stepCode: string;
+  stepName: string;
+  /** @nullable */
+  remark: string | null;
+}
+
 export interface ProductionTaskWorkOrderOptionDto {
   /**
    * @minimum 1
@@ -5633,20 +5647,6 @@ export interface ProductionTaskWorkOrderOptionPageDto {
    */
   pageSize: number;
   items: ProductionTaskWorkOrderOptionDto[];
-}
-
-export interface ProductionTaskStepDto {
-  enabled: boolean;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  routeStepId: string;
-  /** @minimum 1 */
-  stepOrder: number;
-  stepCode: string;
-  stepName: string;
-  /** @nullable */
-  remark: string | null;
 }
 
 export interface ProductionTaskWorkOrderAllocationDto {
@@ -5899,6 +5899,17 @@ export interface UpdateProductionTaskDto {
    */
   version: number;
   /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  routeStepIds?: string[];
+  /**
+   * 按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。技术准备时与必做项一起提交。下达后省略时保持原顺序。
+   * @minItems 1
+   * @maxItems 200
+   */
+  orderedRouteStepIds?: string[];
+  /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */
@@ -5928,24 +5939,11 @@ export interface ConfigureTaskStepsDto {
    */
   routeStepIds: string[];
   /**
-   * 按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。省略时保持原顺序。
+   * 按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。技术准备时与必做项一起提交。下达后省略时保持原顺序。
    * @minItems 1
    * @maxItems 200
    */
   orderedRouteStepIds?: string[];
-}
-
-export interface ReleaseProductionTaskDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  /**
-   * @minItems 1
-   * @maxItems 200
-   */
-  routeStepIds?: string[];
 }
 
 export interface ReviewedTaskDemandDto {

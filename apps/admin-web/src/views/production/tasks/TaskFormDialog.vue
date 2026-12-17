@@ -22,6 +22,7 @@
     :disabled="
       locked ||
       numberLoading ||
+      stepsInvalid ||
       Boolean(workOrderTypeError) ||
       (correctingTask && !materials.loaded.value)
     "
@@ -209,6 +210,13 @@
             </el-select>
           </el-form-item>
         </div>
+        <el-alert
+          v-if="baseTask?.routeId && fields.taskType === 'research'"
+          class="task-identity"
+          type="warning"
+          :closable="false"
+          title="保存为研发任务会清空工艺路线、必做工序和顺序。改回批量生产后需重新做技术准备。"
+        />
         <div class="task-fields">
           <el-form-item
             label="计划开始"
@@ -297,21 +305,41 @@
             @order-selected="selectWorkOrder"
           />
         </el-form-item>
-        <el-form-item
-          label="成品"
-          :error="errors.productId"
-          required
-        >
-          <WorkOrderProductPicker
-            v-model="fields.productId"
-            task-candidates
-            :disabled="Boolean(fields.workOrderId)"
-            :original-product="selectedProduct"
-            :visible="visible"
-            :scope="scope"
-            @select="selectProduct"
-          />
-        </el-form-item>
+        <div :class="{ 'task-fields': canEditRoute }">
+          <el-form-item
+            label="成品"
+            :error="errors.productId"
+            required
+          >
+            <WorkOrderProductPicker
+              v-model="fields.productId"
+              task-candidates
+              :disabled="Boolean(fields.workOrderId)"
+              :original-product="selectedProduct"
+              :visible="visible"
+              :scope="scope"
+              @select="selectProduct"
+            />
+          </el-form-item>
+          <el-form-item
+            v-if="canEditRoute"
+            label="工艺路线"
+          >
+            <TaskCandidatePicker
+              v-model="fields.routeId"
+              mode="route"
+              :original-label="originalRouteLabel"
+              :visible="visible"
+              :scope="scope"
+            />
+          </el-form-item>
+        </div>
+        <el-alert
+          v-if="canEditRoute && baseTask?.routeId && !fields.routeId"
+          type="warning"
+          :closable="false"
+          title="保存后将清空本任务的工艺路线、必做工序和顺序。"
+        />
         <section
           v-if="correctingTask"
           class="material-dispositions"
@@ -369,18 +397,64 @@
           </p>
         </section>
 
-        <el-form-item
-          v-if="canEditRoute"
-          label="工艺路线"
+        <section
+          v-if="preparationRoute"
+          class="preparation-steps"
+          aria-label="任务工序"
         >
-          <TaskCandidatePicker
-            v-model="fields.routeId"
-            mode="route"
-            :original-label="originalRouteLabel"
-            :visible="visible"
-            :scope="scope"
-          />
-        </el-form-item>
+          <div class="detail-section-heading">
+            <div class="detail-section-label">
+              任务工序
+              <small v-if="steps.length">必做 {{ requiredCount }} / {{ steps.length }}</small>
+              <el-text
+                v-if="steps.length"
+                size="small"
+                >拖动左侧手柄排序，保存后仅对本任务生效。</el-text
+              >
+            </div>
+            <el-button
+              v-if="stepsEdited"
+              link
+              type="primary"
+              :disabled="locked"
+              @click="restoreSteps"
+              >恢复原设置</el-button
+            >
+          </div>
+          <el-text
+            v-if="stepsLoading"
+            type="info"
+            >正在加载工序…</el-text
+          >
+          <div
+            v-else-if="stepsFailed"
+            role="alert"
+          >
+            工序未加载，请重试或更换工艺路线。
+            <el-button
+              link
+              type="primary"
+              :disabled="locked"
+              @click="loadSteps"
+              >重试</el-button
+            >
+          </div>
+          <template v-else>
+            <TaskStepList
+              :steps="steps"
+              editable
+              :disabled="locked"
+              @reorder="steps = $event"
+              @toggle="toggleStep"
+            />
+            <el-text
+              v-if="stepsInvalid"
+              type="danger"
+              role="alert"
+              >请至少保留一道必做工序。</el-text
+            >
+          </template>
+        </section>
       </template>
     </el-form>
     <template #recovery>
@@ -434,6 +508,8 @@ import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskCandidatePicker from './TaskCandidatePicker.vue';
+import TaskStepList from './TaskStepList.vue';
+import { useTaskPreparationSteps } from './use-task-preparation-steps';
 import TaskMutationDialog from './TaskMutationDialog.vue';
 import TaskOpenMaterialTable from './TaskOpenMaterialTable.vue';
 import { taskMaterialDecisionRequired, useTaskOpenDemands } from './task-material-demand';
@@ -524,6 +600,25 @@ const blockedReason = computed(() => {
 });
 const isDraft = computed(() => !baseTask.value || baseTask.value.status === 'draft');
 const canEditRoute = computed(() => isDraft.value && fields.taskType === 'mass_production');
+const preparationRoute = computed(() =>
+  props.mode === 'technical' && canEditRoute.value ? fields.routeId : null,
+);
+const {
+  steps,
+  requiredCount,
+  edited: stepsEdited,
+  invalid: stepsInvalid,
+  loading: stepsLoading,
+  failed: stepsFailed,
+  load: loadSteps,
+  toggle: toggleStep,
+  selection: stepSelection,
+  restore: restoreSteps,
+} = useTaskPreparationSteps(
+  baseTask,
+  preparationRoute,
+  () => props.visible && props.scope.isCurrent(),
+);
 const canEditTaskType = computed(() => isDraft.value && !fields.workOrderId);
 const canEditPlan = computed(() => !baseTask.value || canEditTaskPlan(baseTask.value));
 const locked = computed(
@@ -536,6 +631,7 @@ const dirty = computed(
   () =>
     failure.value?.kind === 'unconfirmed' ||
     failure.value?.kind === 'blocked' ||
+    stepsEdited.value ||
     changedFields.value.length > 0,
 );
 defineExpose({ submitting, dirty });
@@ -654,7 +750,14 @@ function chooseDisposition(row: TaskMaterialDemandLineDto, disposition: unknown)
 }
 
 async function save(): Promise<void> {
-  if (locked.value || numberLoading.value || !props.visible || workOrderTypeError.value) return;
+  if (
+    locked.value ||
+    numberLoading.value ||
+    stepsInvalid.value ||
+    !props.visible ||
+    workOrderTypeError.value
+  )
+    return;
   clearErrors();
   const task = baseTask.value;
   const { productId, workOrderId, ownerId, taskType, routeId, marketOwnerId } = fields;
@@ -730,6 +833,7 @@ async function save(): Promise<void> {
             workOrderId: changedValue(task.workOrderId, workOrderId),
             productId: productId ? changedValue(task.productId, productId) : undefined,
             routeId: changedValue(task.routeId, routeId),
+            ...stepSelection(),
             materialDispositions: correctingTask.value ? materialDispositions : undefined,
           }
         : {
@@ -874,6 +978,12 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
 </script>
 
 <style scoped>
+.preparation-steps {
+  --task-step-list-max-height: min(35dvh, 320px);
+}
+.preparation-steps .detail-section-heading {
+  margin-top: 0;
+}
 .task-identity {
   display: flex;
   align-items: center;
@@ -973,6 +1083,7 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
   color: var(--el-color-danger);
 }
 @container (max-width: 570px) {
+  .task-fields,
   .allocation-grid {
     grid-template-columns: minmax(0, 1fr);
   }

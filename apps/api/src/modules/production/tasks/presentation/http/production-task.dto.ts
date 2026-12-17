@@ -156,12 +156,54 @@ export class TaskMaterialDispositionDto extends ReviewedTaskDemandDto implements
   disposition!: DemandDisposition['disposition'];
 }
 
+export class TaskRouteParamDto {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  routeId!: string;
+}
+
+class RequiredStepsDto {
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 200 })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateBy({
+    name: 'routeStepIds',
+    validator: {
+      validate: (ids: unknown) => Array.isArray(ids) && ids.length > 0 && ids.every(isDatabaseId),
+    },
+  })
+  routeStepIds!: string[];
+}
+
+class TaskStepsDto extends RequiredStepsDto {
+  @ApiPropertyOptional({
+    type: [String],
+    minItems: 1,
+    maxItems: 200,
+    description:
+      '按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。技术准备时与必做项一起提交。下达后省略时保持原顺序。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateBy({
+    name: 'orderedRouteStepIds',
+    validator: {
+      validate: (ids: unknown) => Array.isArray(ids) && ids.length > 0 && ids.every(isDatabaseId),
+    },
+  })
+  orderedRouteStepIds?: string[];
+}
+
+export class ConfigureTaskStepsDto extends IntersectionType(WorkOrderVersionDto, TaskStepsDto) {}
+
 export class UpdateProductionTaskDto
   extends IntersectionType(
     PartialType(CreateProductionTaskDto, {
       skipNullProperties: false,
     }),
     WorkOrderVersionDto,
+    PartialType(TaskStepsDto, { skipNullProperties: false }),
   )
   implements UpdateTaskInput
 {
@@ -196,42 +238,6 @@ export class UpdateProductionTaskDto
   @Type(() => TaskMaterialDispositionDto)
   materialDispositions?: TaskMaterialDispositionDto[];
 }
-
-class RequiredStepsDto {
-  @ApiProperty({ type: [String], minItems: 1, maxItems: 200 })
-  @IsArray()
-  @ArrayMaxSize(200)
-  @ValidateBy({
-    name: 'routeStepIds',
-    validator: {
-      validate: (ids: unknown) => Array.isArray(ids) && ids.length > 0 && ids.every(isDatabaseId),
-    },
-  })
-  routeStepIds!: string[];
-}
-
-export class ConfigureTaskStepsDto extends IntersectionType(WorkOrderVersionDto, RequiredStepsDto) {
-  @ApiPropertyOptional({
-    type: [String],
-    minItems: 1,
-    maxItems: 200,
-    description: '按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。省略时保持原顺序。',
-  })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsArray()
-  @ArrayMaxSize(200)
-  @ValidateBy({
-    name: 'orderedRouteStepIds',
-    validator: {
-      validate: (ids: unknown) => Array.isArray(ids) && ids.length > 0 && ids.every(isDatabaseId),
-    },
-  })
-  orderedRouteStepIds?: string[];
-}
-export class ReleaseProductionTaskDto extends IntersectionType(
-  WorkOrderVersionDto,
-  PartialType(RequiredStepsDto, { skipNullProperties: false }),
-) {}
 
 export class CloseTaskWithMaterialsDto extends WorkOrderReasonDto {
   @ApiPropertyOptional({

@@ -141,7 +141,7 @@ export interface ReviewedTaskDemand {
 }
 
 export type TaskAction =
-  | { type: 'release'; routeStepIds?: readonly string[] }
+  | { type: 'release' }
   | {
       type: 'configure-steps';
       routeStepIds: readonly string[];

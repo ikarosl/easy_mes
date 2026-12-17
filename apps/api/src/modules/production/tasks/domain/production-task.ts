@@ -63,6 +63,8 @@ export type TaskMaterialStatus = (typeof taskMaterialStatuses)[number];
 export type UpdateTaskInput = Partial<CreateTaskInput> & {
   ownerId?: string;
   routeId?: string | null;
+  routeStepIds?: string[];
+  orderedRouteStepIds?: string[];
   productId?: string;
   workOrderId?: string | null;
   version: number;
@@ -156,19 +158,8 @@ export function changedTaskSteps(
   const available = new Set(steps.map((step) => step.routeStepId));
   requireTaskSelection(routeStepIds, available);
   const selected = new Set(routeStepIds);
+  if (orderedRouteStepIds) requireTaskStepOrder(orderedRouteStepIds, available);
   const orders = new Map(orderedRouteStepIds?.map((id, index) => [id, index + 1]));
-  if (
-    orderedRouteStepIds &&
-    (orderedRouteStepIds.length !== available.size ||
-      orders.size !== available.size ||
-      steps.some((step) => !orders.has(step.routeStepId)))
-  ) {
-    throw new BusinessRuleError(
-      'invalid-input',
-      'VALIDATION_ERROR',
-      '请刷新任务，核对工序是否有遗漏或重复。',
-    );
-  }
   return steps.flatMap((step) => {
     const enabled = selected.has(step.routeStepId);
     const stepOrder = orders.get(step.routeStepId) ?? step.stepOrder;
@@ -176,6 +167,23 @@ export function changedTaskSteps(
       ? []
       : [{ step, enabled, stepOrder }];
   });
+}
+
+export function requireTaskStepOrder(
+  ordered: readonly string[],
+  available: ReadonlySet<string>,
+): void {
+  if (
+    ordered.length !== available.size ||
+    new Set(ordered).size !== available.size ||
+    ordered.some((id) => !available.has(id))
+  ) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '请核对所选路线，工序不能遗漏或重复。',
+    );
+  }
 }
 
 export function requireTaskSelection(
