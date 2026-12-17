@@ -20,7 +20,7 @@ export interface PurchaseListQuery extends PurchasePageQuery {
 }
 
 export interface PurchaseHistoryQuery extends Pick<PurchasePageQuery, 'page' | 'pageSize'> {
-  materialVariantId?: string;
+  materialId?: string;
 }
 
 export interface PurchaseOrderHistoryItem extends PurchaseOrderHistoryRecord {
@@ -40,12 +40,10 @@ export interface PurchaseSupplierOption {
 }
 
 export interface PurchaseMaterialOption {
-  materialVariantId: string;
+  materialId: string;
   materialCode: string;
   materialName: string;
-  variantCode: string;
   unit: string;
-  variantStatus: number;
 }
 
 export interface PurchaseVersion {

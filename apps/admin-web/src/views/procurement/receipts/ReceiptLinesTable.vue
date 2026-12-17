@@ -12,7 +12,7 @@
     />
     <el-table-column
       prop="materialName"
-      :label="showDetails ? '物料与版本' : '物料名称'"
+      :label="showDetails ? '物料名称 / 编码' : '物料名称'"
       min-width="138"
     >
       <template #default="{ row }">
@@ -23,16 +23,16 @@
         >
         <div
           v-if="showDetails"
-          class="version"
+          class="material-code"
         >
-          {{ row.variantCode }}
+          {{ row.materialCode }}
         </div>
       </template>
     </el-table-column>
     <el-table-column
       v-if="!showDetails"
-      prop="variantCode"
-      label="精确版本"
+      prop="materialCode"
+      label="物料编码"
       min-width="175"
     />
     <el-table-column
@@ -104,7 +104,7 @@ function rowClass({ row }: { row: ReceiptLineDto }): string {
 </script>
 
 <style scoped>
-.version {
+.material-code {
   color: var(--el-text-color-secondary);
   font-size: var(--el-font-size-small);
   overflow-wrap: anywhere;

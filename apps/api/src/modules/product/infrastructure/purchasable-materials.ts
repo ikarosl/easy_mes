@@ -3,62 +3,74 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 
 interface MaterialRow extends RowDataPacket {
-  materialVariantId: string;
+  materialId: string;
   materialCode: string;
   materialName: string;
-  variantCode: string;
   unit: string;
-  variantStatus: number;
 }
 
-const materialSelection = `SELECT CAST(v.id AS CHAR) AS materialVariantId,
+const materialSelection = `SELECT CAST(m.id AS CHAR) AS materialId,
   m.material_code AS materialCode, m.material_name AS materialName,
-  v.variant_code AS variantCode, m.unit, v.status AS variantStatus
-  FROM material_variants v JOIN materials m ON m.id = v.material_id
+  m.unit
+  FROM materials m
   JOIN item_categories c ON c.id = m.category_id
-  WHERE m.status = 1 AND c.status = 1 AND c.item_kind = 'material'`;
+  WHERE c.status = 1 AND c.item_kind = 'material'`;
 
 export function purchaseMaterialOptions(keyword: string, page: number, pageSize: number) {
   return withActiveConnection(getPool(), async (db) => {
     const query = '%' + keyword.replace(/[!%_]/g, '!$&') + '%';
-    const filter = " AND (v.variant_code LIKE ? ESCAPE '!' OR m.material_name LIKE ? ESCAPE '!')";
+    const filter =
+      " AND m.status = 1 AND (m.material_code LIKE ? ESCAPE '!' OR m.material_name LIKE ? ESCAPE '!')";
     const [[count]] = await db.query<RowDataPacket[]>(
       `SELECT COUNT(*) total FROM (${materialSelection}${filter}) options`,
       [query, query],
     );
     const [items] = await db.query<MaterialRow[]>(
-      materialSelection + filter + ' ORDER BY v.variant_code, v.id LIMIT ? OFFSET ?',
+      materialSelection + filter + ' ORDER BY m.material_code, m.id LIMIT ? OFFSET ?',
       [query, query, pageSize, (page - 1) * pageSize],
     );
     return { items, total: Number(count.total), page, pageSize };
   });
 }
 
-export function requirePurchaseMaterial(id: string) {
+export function requirePurchaseMaterial(
+  id: string,
+  lineNo: number,
+  stage: 'draft' | 'place' | 'receipt',
+) {
   return withActiveConnection(getPool(), async (db) => {
-    const [[row]] = await db.execute<MaterialRow[]>(materialSelection + ' AND v.id = ? FOR SHARE', [
-      id,
-    ]);
-    if (!row)
+    const allowDisabled = stage === 'receipt';
+    const [[row]] = await db.execute<MaterialRow[]>(
+      materialSelection + (allowDisabled ? '' : ' AND m.status = 1') + ' AND m.id = ? FOR SHARE',
+      [id],
+    );
+    if (!row) {
+      const action =
+        stage === 'place'
+          ? '本单未下单，请核对启用状态或编辑草稿更换物料。'
+          : '请核对启用状态或更换物料。';
       throw new BusinessRuleError(
         'invalid-input',
         'INVALID_PURCHASE_MATERIAL',
-        '物料版本不存在，或基础物料、分类已停用',
+        allowDisabled
+          ? `采购单第 ${lineNo} 行物料不存在或直属分类已停用，请核对物料资料。`
+          : `采购单第 ${lineNo} 行物料不存在，或物料、直属分类已停用。${action}`,
       );
+    }
     return row;
   });
 }
 
 export async function purchaseMaterialNames(
-  variantIds: readonly string[],
+  materialIds: readonly string[],
 ): Promise<Map<string, string>> {
-  if (!variantIds.length) return new Map();
+  if (!materialIds.length) return new Map();
   return withActiveConnection(getPool(), async (db) => {
     const [rows] = await db.query<RowDataPacket[]>(
-      `SELECT CAST(v.id AS CHAR) AS id, m.material_name AS name
-       FROM material_variants v JOIN materials m ON m.id = v.material_id
-       WHERE v.id IN (?)`,
-      [[...new Set(variantIds)]],
+      `SELECT CAST(m.id AS CHAR) AS id, m.material_name AS name
+       FROM materials m
+       WHERE m.id IN (?)`,
+      [[...new Set(materialIds)]],
     );
     return new Map(rows.map((row) => [String(row.id), String(row.name)]));
   });

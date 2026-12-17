@@ -8,14 +8,14 @@
         class="query-form"
         inline
         :model="query"
-        @submit.prevent="runSearch"
+        @submit.prevent="search"
       >
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
             class="product-keyword"
             maxlength="255"
-            placeholder="名称、基础编码或完整编码"
+            placeholder="物料名称或编码"
             clearable
           />
         </el-form-item>
@@ -69,27 +69,13 @@
             >继续编辑</el-button
           >
           <el-button
-            v-else-if="canCreateMaterial"
+            v-else-if="canCreate"
             type="primary"
             :icon="Plus"
             :disabled="busy || Boolean(draft)"
-            @click="openDraft({ kind: 'create' })"
+            @click="openDraft()"
             >新增物料</el-button
           >
-          <el-button
-            text
-            :disabled="loading || !expandedIds.length"
-            @click="expandedIds = []"
-          >
-            收起全部
-          </el-button>
-          <el-button
-            text
-            :disabled="loading || !items.length"
-            @click="expandAll"
-          >
-            展开所有
-          </el-button>
         </template>
         <template #tools>
           <el-tooltip
@@ -111,40 +97,11 @@
         v-loading="loading"
         :data="items"
         row-key="id"
-        :expand-row-keys="expandedIds"
         class="data-table"
         :empty-text="listFailed ? '物料列表未加载' : loading ? '正在加载' : '暂无物料'"
-        @expand-change="changeExpanded"
       >
         <el-table-column
-          type="expand"
-          width="48"
-        >
-          <template #default="{ row }">
-            <div
-              v-if="expandedIds.includes(row.id)"
-              class="expanded-panel"
-            >
-              <MaterialVariantsPanel
-                :key="row.id"
-                :material-id="row.id"
-                :matched-variant-id="row.matchedVariantId"
-                :snapshot-revision="snapshotRevision"
-                :active="active && scope.isCurrent()"
-                :busy="busy || Boolean(draft)"
-                :can-edit-specification="canEditSpecification"
-                :can-change-status="canChangeVariantStatus"
-                :can-download="canDownload"
-                @edit-specification="
-                  openDraft({ kind: 'edit-specification', material: row, variant: $event })
-                "
-                @change-status="toggleStatus"
-              />
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="基础物料"
+          label="物料"
           min-width="230"
         >
           <template #default="{ row }">
@@ -167,10 +124,33 @@
           show-overflow-tooltip
         />
         <el-table-column
-          prop="variantCount"
-          label="版本数"
-          width="90"
-        />
+          label="规格摘要"
+          min-width="170"
+        >
+          <template #default="{ row }">
+            <el-tooltip
+              :content="specSummaries.get(row.id)"
+              :disabled="!row.specValues.rows.length"
+              :show-after="300"
+              :popper-style="{ maxWidth: '480px', whiteSpace: 'normal', overflowWrap: 'anywhere' }"
+              placement="top"
+            >
+              <div class="product-spec-summary">{{ specSummaries.get(row.id) }}</div>
+            </el-tooltip>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="规格书"
+          min-width="210"
+        >
+          <template #default="{ row }">
+            <SpecificationFileList
+              :files="specificationFilesFor(row)"
+              :can-download="canDownload"
+              :active="active && scope.isCurrent()"
+            />
+          </template>
+        </el-table-column>
         <el-table-column
           label="物料状态"
           width="100"
@@ -182,7 +162,7 @@
           </template>
         </el-table-column>
         <el-table-column
-          v-if="canUpdate || canAddVariant || canChangeStatus"
+          v-if="canUpdate || canCreate || canChangeStatus"
           label="操作"
           :width="actionColumnWidth"
           fixed="right"
@@ -194,28 +174,22 @@
                 link
                 type="primary"
                 :disabled="busy || Boolean(draft)"
-                @click="openDraft({ kind: 'edit', material: row })"
+                @click="openDraft(row)"
                 >编辑</el-button
               >
-              <el-tooltip
-                v-if="canAddVariant"
-                content="请先启用此物料，再新增版本"
-                :disabled="row.status === 1"
+              <el-button
+                v-if="canCreate"
+                link
+                type="primary"
+                :disabled="busy || Boolean(draft)"
+                @click="openDraft(undefined, copyMaterialFields(row))"
+                >复制新增</el-button
               >
-                <span>
-                  <el-button
-                    link
-                    type="primary"
-                    :disabled="row.status !== 1 || busy || Boolean(draft)"
-                    @click="openDraft({ kind: 'add-version', material: row })"
-                    >新增版本</el-button
-                  >
-                </span>
-              </el-tooltip>
               <el-button
                 v-if="canChangeStatus"
                 link
                 :type="row.status === 1 ? 'danger' : 'success'"
+                :loading="changingStatusId === row.id"
                 :disabled="busy || Boolean(draft)"
                 @click="toggleStatus(row)"
                 >{{ row.status === 1 ? '停用' : '启用' }}</el-button
@@ -230,8 +204,8 @@
         :total="total"
         :disabled="loading"
         total-suffix="种物料"
-        @page-change="goToPage"
-        @update:page-size="setPageSize"
+        @page-change="changePage"
+        @update:page-size="changePageSize"
       />
     </section>
 
@@ -240,7 +214,6 @@
       :active="active && scope.isCurrent()"
       :draft="draft"
       :errors="fieldErrors"
-      :existing-material="existingMaterial"
       :notice="saveNotice?.message"
       :reviewing="reviewingList"
       :can-save="canSave"
@@ -253,7 +226,6 @@
       @review="reviewList"
       @save="saveDraft"
       @clear-error="clearFieldError"
-      @select-existing="selectExistingMaterial"
       @uploading="uploading = $event"
     />
   </div>
@@ -261,22 +233,24 @@
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
-import { computed, reactive, ref, watch } from 'vue';
-import type { ListMaterialsParams, MaterialListItemDto } from '../../api/generated/api.schemas';
+import { computed, reactive } from 'vue';
+import type { ListMaterialsParams, MaterialDto } from '../../api/generated/api.schemas';
 import { listMaterials } from '../../api/generated/materials';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import CatalogCategorySelect from './CatalogCategorySelect.vue';
-import { catalogStatusLabel } from './catalog-presentation';
+import { catalogStatusLabel, formatSpecSummary } from './catalog-presentation';
 import MaterialFormDialog from './components/MaterialFormDialog.vue';
-import MaterialVariantsPanel from './components/MaterialVariantsPanel.vue';
+import SpecificationFileList from './components/SpecificationFileList.vue';
+import { copyMaterialFields } from './material-fields';
+import { specificationFilesFor } from './specification-files';
 import { useCatalogList, useCatalogPageScope } from './use-catalog-list';
 import { useMaterialEditor } from './use-material-editor';
 
 defineOptions({ name: 'MaterialsPage' });
 
 const scope = useCatalogPageScope('product-products', 'product:materials');
-const { active, canUpdate, canChangeStatus } = scope;
+const { active, canCreate, canUpdate, canChangeStatus } = scope;
 const query = reactive<{ keyword: string; categoryId: string; status: '' | 0 | 1 }>({
   keyword: '',
   categoryId: '',
@@ -293,7 +267,7 @@ const {
   search,
   changePage,
   changePageSize,
-} = useCatalogList<MaterialListItemDto, ListMaterialsParams>(
+} = useCatalogList<MaterialDto, ListMaterialsParams>(
   scope,
   '物料',
   () => ({
@@ -303,110 +277,40 @@ const {
   }),
   listMaterials,
 );
-const expandedIds = ref<string[]>([]);
-const snapshotRevision = ref(0);
-let expandOnNextPage = true;
-let expandAfterSave: string | undefined;
-watch(items, (materials) => {
-  if (loading.value || listFailed.value) return;
-  const rowIds = materials.map(({ id }) => id);
-  if (expandOnNextPage) {
-    const matched = materials
-      .filter(({ matchedVariantId }) => matchedVariantId)
-      .map(({ id }) => id);
-    expandedIds.value = matched.length ? matched : rowIds.slice(0, 1);
-    expandOnNextPage = false;
-  } else {
-    expandedIds.value = expandedIds.value.filter((id) => rowIds.includes(id));
-  }
-  if (
-    expandAfterSave &&
-    rowIds.includes(expandAfterSave) &&
-    !expandedIds.value.includes(expandAfterSave)
-  ) {
-    expandedIds.value = [...expandedIds.value, expandAfterSave];
-  }
-  expandAfterSave = undefined;
-  snapshotRevision.value++;
-});
+const specSummaries = computed(
+  () => new Map(items.value.map((row) => [row.id, formatSpecSummary(row.specValues)])),
+);
 
 const {
   draft,
   fieldErrors,
   saveNotice,
   reviewingList,
-  existingMaterial,
+  changingStatusId,
   canSave,
   submitting,
   uploading,
   busy,
-  canCreateMaterial,
-  canAddVariant,
-  canChangeVariantStatus,
-  canEditSpecification,
   canAttach,
   canUpload,
   canDownload,
   openDraft,
   closeDraft,
   clearFieldError,
-  selectExistingMaterial,
   saveDraft,
   reviewList,
   returnToDraft,
   toggleStatus,
-} = useMaterialEditor(scope, (materialId) => {
-  if (materialId) expandAfterSave = materialId;
-  return loadPage();
-});
+} = useMaterialEditor(scope, loadPage);
 const actionColumnWidth = computed(
   () =>
-    38 +
-    (canUpdate.value ? 40 : 0) +
-    (canAddVariant.value ? 64 : 0) +
-    (canChangeStatus.value ? 40 : 0),
+    38 + (canUpdate.value ? 40 : 0) + (canCreate.value ? 64 : 0) + (canChangeStatus.value ? 40 : 0),
 );
-
-function runSearch(): void {
-  prepareNavigation();
-  search();
-}
 
 function resetQuery(): void {
   Object.assign(query, { keyword: '', categoryId: '', status: '' });
-  runSearch();
-}
-
-function prepareNavigation(): void {
-  expandOnNextPage = true;
-  expandedIds.value = [];
-}
-
-function goToPage(value: number): void {
-  if (value === currentPage.value) return;
-  prepareNavigation();
-  changePage(value);
-}
-
-function setPageSize(value: number): void {
-  if (value === pageSize.value) return;
-  prepareNavigation();
-  changePageSize(value);
-}
-
-function changeExpanded(_row: MaterialListItemDto, rows: MaterialListItemDto[]): void {
-  expandedIds.value = rows.map(({ id }) => id);
-}
-
-function expandAll(): void {
-  expandedIds.value = items.value.map(({ id }) => id);
+  search();
 }
 </script>
 
 <style scoped src="./catalog.css"></style>
-
-<style scoped>
-.expanded-panel {
-  padding: 12px 16px 12px 40px;
-}
-</style>

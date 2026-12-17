@@ -215,7 +215,7 @@
           class="task-identity"
           type="warning"
           :closable="false"
-          title="保存为研发任务会清空工艺路线、必做工序和顺序。改回批量生产后需重新做技术准备。"
+          title="保存为研发任务会清空工艺路线、随卡工序和顺序。改回批量生产后需重新做技术准备。"
         />
         <div class="task-fields">
           <el-form-item
@@ -338,7 +338,7 @@
           v-if="canEditRoute && baseTask?.routeId && !fields.routeId"
           type="warning"
           :closable="false"
-          title="保存后将清空本任务的工艺路线、必做工序和顺序。"
+          title="保存后将清空本任务的工艺路线、随卡工序和顺序。"
         />
         <section
           v-if="correctingTask"
@@ -376,7 +376,7 @@
             <template #action="{ row }">
               <el-radio-group
                 :model-value="dispositionFor(row)"
-                :aria-label="`${row.variantCode} 处理方式`"
+                :aria-label="`${row.materialCode} 处理方式`"
                 @change="chooseDisposition(row, $event)"
               >
                 <el-radio value="withdraw">撤回</el-radio>
@@ -405,7 +405,7 @@
           <div class="detail-section-heading">
             <div class="detail-section-label">
               任务工序
-              <small v-if="steps.length">必做 {{ requiredCount }} / {{ steps.length }}</small>
+              <small v-if="steps.length">随卡 {{ requiredCount }} / {{ steps.length }}</small>
               <el-text
                 v-if="steps.length"
                 size="small"
@@ -440,6 +440,9 @@
             >
           </div>
           <template v-else>
+            <InlineHint v-if="steps.length"
+              >随卡工序需逐盘确认报工，辅助报工可选择全部任务工序。</InlineHint
+            >
             <TaskStepList
               :steps="steps"
               editable
@@ -451,7 +454,7 @@
               v-if="stepsInvalid"
               type="danger"
               role="alert"
-              >请至少保留一道必做工序。</el-text
+              >请至少保留一道随卡工序。</el-text
             >
           </template>
         </section>

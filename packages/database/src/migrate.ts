@@ -84,6 +84,9 @@ const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
   ],
 ]);
 
+const singleMaterialsMigration = '0046_single_materials';
+const obsoleteMaterialTables = ['material_variants', 'production_work_order_bom_line', 'inventory_material_variant_balance'];
+
 const migrationsKeepingInitialTables = new Set([
   '0004_identity_users_view',
   '0005_identity_user_management',
@@ -106,6 +109,7 @@ const migrationsKeepingInitialTables = new Set([
   '0043_manual_production_output',
   '0044_catalog_text_limits',
   '0045_task_preparation',
+  singleMaterialsMigration,
 ]);
 
 // 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。
@@ -212,6 +216,11 @@ async function readHistory(
       !mixedMigrationTables.has(name) && !migrationsKeepingInitialTables.has(name),
   );
   if (!hasLaterSchemaChanges) {
+    const singleMaterials = records.find(({ name }) => name === singleMaterialsMigration);
+    if (singleMaterials?.state === 'applied' &&
+        (tables.get('inventory_material_balance') !== 'InnoDB' || obsoleteMaterialTables.some((table) => tables.has(table)))) {
+      throw new MigrationError('物料表结构与 0046 不符，请核对目标库和备份。');
+    }
     const workReport = records.find(({ name }) => name === '0034_production_work_report');
     if (workReport?.state === 'applied' && tables.has('production_auxiliary_report')) {
       throw new MigrationError('0034 已执行，目标库仍有旧辅助报工表，请核对备份和目标库。');
@@ -219,7 +228,8 @@ async function readHistory(
     for (const [index, migration] of migrations.entries()) {
       if (migration.name === '0033_production_auxiliary_reports' &&
           (workReport?.state === 'applied' || workReport?.state === 'applying')) continue;
-      const tableNames = mixedMigrationTables.get(migration.name) ?? migration.tableNames;
+      const tableNames = (mixedMigrationTables.get(migration.name) ?? migration.tableNames)
+        .filter((table) => !singleMaterials || !obsoleteMaterialTables.includes(table));
       if (tableNames.length === 0) continue;
       const state = records[index]?.state;
       const existing = tableNames.filter((table) => tables.has(table));
@@ -391,6 +401,25 @@ async function applyMigration(
     );
     if (conflicts.length) {
       throw new MigrationError('批次取价与实际采购归属不符、采购归属不唯一或其他入库关联了采购，请换用新开发库执行 0036。');
+    }
+  }
+  if (migration.name === singleMaterialsMigration) {
+    const [dependencies] = await connection.query<RowDataPacket[]>(
+      `SELECT 1 FROM production_work_order_bom_line
+       UNION ALL SELECT 1 FROM product_bom_line
+       UNION ALL SELECT 1 FROM procurement_order_line
+       UNION ALL SELECT 1 FROM production_material_demand
+       UNION ALL SELECT 1 FROM inbound_detail WHERE material_variant_id IS NOT NULL
+       UNION ALL SELECT 1 FROM outbound_detail WHERE material_variant_id IS NOT NULL
+       UNION ALL SELECT 1 FROM item_batch WHERE material_variant_id IS NOT NULL
+       UNION ALL SELECT 1 FROM inventory_material_variant_balance
+       UNION ALL SELECT 1 FROM attachment_references WHERE owner_type = 'material_variant'
+       UNION ALL SELECT 1 FROM material_variants WHERE major_version <> 0 OR minor_version <> 0
+         OR specification_file_ids IS NOT NULL OR remark IS NOT NULL OR status <> 1
+       LIMIT 1`,
+    );
+    if (dependencies.length) {
+      throw new MigrationError('目标库已有物料选版、用料或版本资料，请使用空的开发库执行 0046。');
     }
   }
   const firstUserId =

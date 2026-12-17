@@ -56,16 +56,16 @@
           >
         </div>
       </div>
-      <span v-if="!editable">{{ step.enabled ? '必做' : '非必做' }}</span>
+      <span v-if="!editable">{{ step.enabled ? '随卡' : '不随卡' }}</span>
       <div
         v-else
         class="step-required"
       >
-        <span>必做</span>
+        <span>随卡</span>
         <el-switch
           :model-value="step.enabled"
           :disabled="disabled"
-          :aria-label="`第 ${index + 1} 道工序，${step.stepName}必做`"
+          :aria-label="`第 ${index + 1} 道工序，${step.stepName}随卡`"
           @change="toggleRequiredStep(step, $event)"
         />
       </div>

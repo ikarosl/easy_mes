@@ -30,9 +30,7 @@ try {
     );
   }
   const material = await seedDemoMaterial(readEnabledInitialAdministratorId);
-  console.info(
-    `${material.created ? '已新建' : '已有'}演示物料 ${material.materialCode}，版本 ${material.variantCodes.join('、')}。`,
-  );
+  console.info(`${material.created ? '已新建' : '已有'}演示物料 ${material.materialCode}。`);
   const { created, existing, linked } = await seedDemoWorkOrders(readEnabledInitialAdministratorId);
   console.info(`新建演示工单 ${created} 张，已有 ${existing} 张，其中本次补选成品 ${linked} 张。`);
   const routeCreated = await seedDemoRoute(readEnabledInitialAdministratorId);

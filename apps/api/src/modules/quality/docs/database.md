@@ -19,7 +19,7 @@
 | `result_note` | `TEXT`，可空 | 本版报告的备注 |
 | `evidence_reference` | `TEXT`，可空 | 检验凭据，后端未使用 |
 | `inspection_details` | `JSON` | `columns` 按顺序保存列标识和列名，`rows` 按顺序保存以列标识为键的单元格文本 |
-| `header_snapshot` | `JSON` | 保存 `supplierName`、`purchaseNo`、`receiptNo`、`materialName`、`materialCode`、`variantCode` 和 `unit`，用于按该版内容打印 |
+| `header_snapshot` | `JSON` | 保存 `supplierName`、`purchaseNo`、`receiptNo`、`materialName`、`materialCode` 和 `unit`，用于按该版内容打印 |
 | `created_by` | `BIGINT UNSIGNED` | 登记本版的登录用户，对应 `identity_user.id` |
 | `created_at` | `DATETIME(3)`，默认 `CURRENT_TIMESTAMP(3)` | 登记本版的北京时间 |
 

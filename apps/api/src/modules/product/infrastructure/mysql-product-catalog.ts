@@ -10,6 +10,7 @@ interface CatalogPageQuery {
   conditions: string[];
   parameters: (string | number)[];
   order: string;
+  orderParameters?: string[];
 }
 
 export function queryCatalogPage<Row extends RowDataPacket, Item>(
@@ -29,7 +30,7 @@ export function queryCatalogPage<Row extends RowDataPacket, Item>(
     const [rows] = await connection.execute<Row[]>(
       `SELECT ${query.columns} FROM ${query.from} WHERE ${where}
        ORDER BY ${query.order} LIMIT ? OFFSET ?`,
-      [...query.parameters, pageSize, (page - 1) * pageSize],
+      [...query.parameters, ...(query.orderParameters ?? []), pageSize, (page - 1) * pageSize],
     );
     return { items: rows.map(map), total, page, pageSize };
   });

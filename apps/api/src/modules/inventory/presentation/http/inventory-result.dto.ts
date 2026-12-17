@@ -11,7 +11,7 @@ import type {
 
 export class InventoryBalanceDto implements InventoryBalance {
   @ApiProperty({ type: String })
-  materialVariantId!: string;
+  materialId!: string;
   @ApiProperty({ type: String })
   code!: string;
   @ApiProperty({ type: String })
@@ -20,15 +20,15 @@ export class InventoryBalanceDto implements InventoryBalance {
   unit!: string;
   @ApiProperty({ type: String })
   availableQuantity!: string;
-  @ApiProperty({ type: Boolean, description: '该版本、基础物料及直属物料分类均已启用。' })
+  @ApiProperty({ type: Boolean, description: '物料及直属物料分类均已启用。' })
   issuable!: boolean;
   @ApiProperty({ type: String, description: '可供生产领用的账面数量。' })
   issuableQuantity!: string;
   @ApiProperty({ type: String, description: '已分配且尚未领用或释放的数量，含冻结或停用批次。' })
   reservedQuantity!: string;
-  @ApiProperty({ type: String, description: '精确版本下各可用批次尚可分配的数量合计。' })
+  @ApiProperty({ type: String, description: '物料下各可用批次尚可分配的数量合计。' })
   availableToAllocateQuantity!: string;
-  @ApiProperty({ type: String, description: '各任务对此精确版本的有效未领取量合计。' })
+  @ApiProperty({ type: String, description: '各任务对此物料的有效未领取量合计。' })
   outstandingQuantity!: string;
   @ApiProperty({ type: String, description: '未完成需求减可领用账面量，最小为零。' })
   shortageQuantity!: string;
@@ -89,7 +89,7 @@ export class InventoryBatchDto extends BatchDetailsDto {
   @ApiProperty({ type: String, enum: ['material', 'finished_product'] })
   kind!: InventoryKind;
   @ApiProperty({ type: String, nullable: true })
-  materialVariantId!: string | null;
+  materialId!: string | null;
   @ApiProperty({ type: String, nullable: true })
   productId!: string | null;
   @ApiProperty({ type: String })
@@ -192,7 +192,7 @@ export class PurchaseInboundSourceDto {
   @ApiProperty({ type: String, format: 'date-time' })
   receivedAt!: string;
   @ApiProperty({ type: String })
-  materialVariantId!: string;
+  materialId!: string;
   @ApiProperty({ type: String })
   code!: string;
   @ApiProperty({ type: String })
@@ -248,8 +248,8 @@ export class InventoryPurchaseSourceDto {
   @ApiProperty() purchaseNo!: string;
   @ApiProperty() supplierId!: string;
   @ApiProperty() supplierName!: string;
-  @ApiProperty() materialVariantId!: string;
-  @ApiProperty() variantCode!: string;
+  @ApiProperty() materialId!: string;
+  @ApiProperty() materialCode!: string;
   @ApiProperty() unit!: string;
 }
 
@@ -260,7 +260,7 @@ export class InventoryLineDto extends BatchDetailsDto {
   @ApiProperty({ type: Number })
   lineNo!: number;
   @ApiProperty({ type: String, nullable: true })
-  materialVariantId!: string | null;
+  materialId!: string | null;
   @ApiProperty({ type: String, nullable: true })
   productId!: string | null;
   @ApiProperty({ type: String })

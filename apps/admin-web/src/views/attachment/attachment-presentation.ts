@@ -29,7 +29,7 @@ export const ownerTypeLabels: Readonly<Record<string, string>> = {
   product_process_step: '工序',
   product_route_step: '路线步骤',
   product: '成品',
-  material_variant: '精确物料版本',
+  material: '物料',
   production_batch_step: '生产任务步骤',
 };
 

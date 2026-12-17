@@ -132,7 +132,7 @@ export class PurchaseOrderController {
 
   @Get('purchase-orders/material-options')
   @RequirePermission(purchaseOrderPermissions.view)
-  @ApiOperation({ operationId: 'listPurchaseMaterialOptions', summary: '查询采购物料版本选项' })
+  @ApiOperation({ operationId: 'listPurchaseMaterialOptions', summary: '查询采购物料选项' })
   @ApiOkResponse({ type: PurchaseMaterialPageDto })
   listMaterials(@Query() query: SupplierQueryDto): Promise<PurchaseMaterialPageDto> {
     return this.service.listMaterials(query);

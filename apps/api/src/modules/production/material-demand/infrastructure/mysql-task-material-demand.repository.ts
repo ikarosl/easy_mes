@@ -15,10 +15,7 @@ import type {
   TaskPagination,
 } from '../../tasks/application/production-task.repository.js';
 import { taskErrorCodes } from '../../tasks/domain/production-task.js';
-import {
-  lockTask,
-  lockTaskWorkOrders,
-} from '../../tasks/infrastructure/mysql-production-task-query.js';
+import { lockTask } from '../../tasks/infrastructure/mysql-production-task-query.js';
 import {
   TaskMaterialDemandRepository,
   type CreateTaskMaterialRequest,
@@ -74,8 +71,8 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
           CAST(r.task_id AS CHAR) AS taskId, CAST(r.product_id AS CHAR) AS productId,
           CAST(r.work_order_id AS CHAR) AS workOrderId, r.request_kind AS requestKind,
           r.planned_quantity AS plannedQuantity, r.reason, CAST(r.created_by AS CHAR) AS createdBy,
-          r.created_at AS createdAt, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
-          d.variant_code AS variantCode, d.unit, d.quantity_per_unit AS quantityPerUnit,
+          r.created_at AS createdAt, CAST(d.material_id AS CHAR) AS materialId,
+          d.material_code AS materialCode, d.unit, d.quantity_per_unit AS quantityPerUnit,
           d.requested_quantity AS requestedQuantity,
           COALESCE(issued.issued_quantity, 0) AS issuedQuantity,
           d.closed_quantity AS closedQuantity, d.status,
@@ -112,7 +109,7 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
       if (page.page > Math.ceil(total / page.pageSize)) return { total, items: [], ...page };
       const [items] = await db.execute<(RowDataPacket & RetainedWorkOrderMaterial)[]>(
         `SELECT CAST(d.id AS CHAR) AS id, CAST(t.id AS CHAR) AS taskId, t.task_no AS taskNo,
-          CAST(d.material_variant_id AS CHAR) AS materialVariantId, d.variant_code AS variantCode,
+          CAST(d.material_id AS CHAR) AS materialId, d.material_code AS materialCode,
           d.unit, d.closed_quantity AS retainedQuantity
          ${from} ${scope} ORDER BY d.id DESC LIMIT ? OFFSET ?`,
         [id, page.pageSize, (page.page - 1) * page.pageSize],
@@ -145,10 +142,7 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
           }
           requireTaskOpenForMaterials(task.status);
 
-          // 和任务生命周期保持先任务、后工单的顺序。取得工单锁后再建立一致性读视图。
           const initial = input.kind === 'initial';
-          if (initial && task.workOrderId !== null)
-            await lockTaskWorkOrders(db, [task.workOrderId]);
           const lines = await prepare(task, initial && (await hasInitialRequest(db, taskId)));
           const plannedQuantity = initial ? task.plannedQuantity : null;
           const reason = input.kind === 'manual_addition' ? input.reason : null;
@@ -208,7 +202,7 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
           const task = await lockTask(db, taskId);
           requireTaskOpenForMaterials(task.status);
           const [[demand]] = await db.execute<DemandToClose[]>(
-            `SELECT CAST(d.id AS CHAR) AS id, d.version, d.variant_code AS variantCode,
+            `SELECT CAST(d.id AS CHAR) AS id, d.version, d.material_code AS materialCode,
             d.unit, d.requested_quantity AS requestedQuantity, d.status
            ${demandFrom} ${taskScope} AND d.id = CAST(? AS UNSIGNED) FOR UPDATE OF d`,
             [taskId, demandId],
@@ -280,13 +274,13 @@ async function writeDemandLines(
     const batch = lines.slice(start, start + batchSize);
     await db.query(
       `INSERT INTO production_material_demand
-       (request_id, material_variant_id, variant_code, unit, quantity_per_unit, requested_quantity)
+       (request_id, material_id, material_code, unit, quantity_per_unit, requested_quantity)
        VALUES ?`,
       [
         batch.map((line) => [
           requestId,
-          line.materialVariantId,
-          line.variantCode,
+          line.materialId,
+          line.materialCode,
           line.unit,
           line.quantityPerUnit,
           line.requestedQuantity,

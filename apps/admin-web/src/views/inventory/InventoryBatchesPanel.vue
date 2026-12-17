@@ -2,16 +2,16 @@
   <InventoryListPanel
     v-model:keyword="keyword"
     label="库存批次"
-    :keyword-label="materialVariantId ? undefined : '库存批次'"
+    :keyword-label="materialId ? undefined : '库存批次'"
     :placeholder="
-      kind === 'material' ? '搜索批号、供应商、物料名称或完整编码' : '搜索批号、成品编码或名称'
+      kind === 'material' ? '搜索批号、供应商、物料编码或名称' : '搜索批号、成品编码或名称'
     "
     :loading="loading"
     :error="error"
     :page="page"
     :page-size="pageSize"
     :total="result?.total"
-    :compact="Boolean(materialVariantId)"
+    :compact="Boolean(materialId)"
     total-suffix="个批次"
     @search="search"
     @reset="reset"
@@ -48,11 +48,11 @@
       :row-class-name="expiryRowClass"
       row-key="id"
       :empty-text="
-        error ? '库存批次未加载' : materialVariantId ? '暂无可用库存批次' : '当前筛选下暂无库存批次'
+        error ? '库存批次未加载' : materialId ? '暂无可用库存批次' : '当前筛选下暂无库存批次'
       "
     >
       <el-table-column
-        v-if="!materialVariantId"
+        v-if="!materialId"
         :label="inventoryItemKindLabels[kind]"
         min-width="182"
         show-overflow-tooltip
@@ -60,10 +60,10 @@
         <template #default="{ row }">
           <div>{{ row.name }}</div>
           <el-button
-            v-if="row.materialVariantId"
+            v-if="row.materialId"
             link
             type="primary"
-            @click="$emit('open-material', row.materialVariantId, 'available')"
+            @click="$emit('open-material', row.materialId, 'available')"
           >
             {{ row.code }}
           </el-button>
@@ -195,7 +195,7 @@ const props = withDefaults(
   defineProps<{
     kind: InventoryItemKind;
     revision: number;
-    materialVariantId?: string;
+    materialId?: string;
     enabled?: boolean;
     showAllocations?: boolean;
   }>(),
@@ -221,9 +221,9 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
           ...page,
           ...filters,
           kind: props.kind,
-          materialVariantId: props.materialVariantId,
-          batchStatus: props.materialVariantId ? 'available' : filters.batchStatus,
-          positiveAvailableOnly: props.materialVariantId ? true : undefined,
+          materialId: props.materialId,
+          batchStatus: props.materialId ? 'available' : filters.batchStatus,
+          positiveAvailableOnly: props.materialId ? true : undefined,
         },
         { signal },
       );

@@ -310,14 +310,7 @@
                 >
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item
-                      v-if="canConfigureBom(row)"
-                      @click="openBom(row, 'configure')"
-                      >配置 BOM</el-dropdown-item
-                    >
-                    <el-dropdown-item @click="openBom(row, 'reference')">
-                      查看备料参考
-                    </el-dropdown-item>
+                    <el-dropdown-item @click="openBom(row)"> 查看备料参考 </el-dropdown-item>
                     <el-dropdown-item
                       v-if="canTransition && row.status === 'released'"
                       divided
@@ -388,7 +381,6 @@
       :detail-failed="detailFailed"
       :scope="scope"
       :can-view-task="canViewTask"
-      :can-configure-bom="Boolean(activeOrder && canConfigureBom(activeOrder))"
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
       @open-task="openTask"
@@ -396,13 +388,11 @@
     />
     <WorkOrderBomDialog
       v-if="bomTarget"
-      :key="bomTarget.order.id"
-      :order="bomTarget.order"
-      :mode="bomTarget.mode"
+      :key="bomTarget.id"
+      :order="bomTarget"
       :visible="pageActive"
       :current="scope.isCurrent"
       @close="bomTarget = undefined"
-      @saved="onBomSaved"
     />
     <WorkOrderTransitionDialog
       v-if="transition"
@@ -476,8 +466,6 @@ import {
 
 defineOptions({ name: 'ProductionOrdersPage' });
 
-type BomMode = 'configure' | 'reference';
-
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
@@ -516,7 +504,7 @@ const {
 const detailId = ref<string>();
 const detailHistory = useProductionHistory('work-order', detailId, scope);
 const activeOrder = shallowRef<WorkOrderDetailDto>();
-const bomTarget = shallowRef<{ order: WorkOrderItemDto; mode: BomMode }>();
+const bomTarget = shallowRef<WorkOrderItemDto>();
 const detailLoading = ref(false);
 const detailFailed = ref(false);
 const loadingEditId = ref<string>();
@@ -565,27 +553,14 @@ function orderRowClass({ row }: { row: WorkOrderItemDto }): string {
   return orderDeadline(row).tone === 'overdue' ? 'deadline-overdue-row' : '';
 }
 
-function canConfigureBom(row: WorkOrderItemDto): boolean {
-  return canUpdate.value && row.status === 'released' && row.productId !== null;
-}
-
-function openBom(order: WorkOrderItemDto, mode: BomMode): void {
+function openBom(order: WorkOrderItemDto): void {
   if (!scope.isCurrent() || draft.value || transition.value || bomTarget.value) return;
-  if (mode === 'configure' && !canConfigureBom(order)) return;
   stopEditRead();
-  bomTarget.value = { order, mode };
+  bomTarget.value = order;
 }
 
-function openDetailBom(mode: BomMode): void {
-  if (activeOrder.value) openBom(activeOrder.value, mode);
-}
-
-function onBomSaved(): void {
-  const id = bomTarget.value?.order.id;
-  bomTarget.value = undefined;
-  if (pageActive.value) ElMessage.success('工单 BOM 选版已保存。');
-  if (detailId.value === id) refreshDetailAndHistory();
-  void loadOrders();
+function openDetailBom(): void {
+  if (activeOrder.value) openBom(activeOrder.value);
 }
 
 function applySavedOrder(order: WorkOrderDetailDto): void {

@@ -89,7 +89,7 @@
         "
         class="detail-note"
       >
-        在「技术准备」中选择工艺路线、勾选必做工序并拖动排序。每张卡按保存的顺序办理必做工序。
+        在「技术准备」中选择工艺路线、设置随卡工序并拖动排序。
       </InlineHint>
       <el-descriptions
         class="task-descriptions"
@@ -164,7 +164,7 @@
         <div class="step-section-header">
           <div class="detail-section-label">
             <h3>任务工序</h3>
-            <small v-if="steps.length">必做 {{ requiredCount }} / {{ steps.length }}</small>
+            <small v-if="steps.length">随卡 {{ requiredCount }} / {{ steps.length }}</small>
           </div>
           <div class="step-section-actions">
             <el-button
@@ -186,7 +186,7 @@
           </div>
         </div>
         <InlineHint v-if="canConfigureSteps"
-          >切换「必做」或拖动排序后，点「保存」一起生效。已到站的盘先完成本站报工。</InlineHint
+          >随卡工序需逐盘确认报工，辅助报工可选择全部任务工序。调整后点「保存」生效。已到站的盘须完成本站报工。</InlineHint
         >
         <el-alert
           v-if="failure"
@@ -221,7 +221,7 @@
           v-if="canConfigureSteps && !requiredCount"
           type="danger"
           role="alert"
-          >请至少保留一道必做工序。</el-text
+          >请至少保留一道随卡工序。</el-text
         >
       </section>
 

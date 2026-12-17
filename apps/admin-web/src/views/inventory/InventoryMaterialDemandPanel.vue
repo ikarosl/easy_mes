@@ -109,7 +109,7 @@ import { formatInventoryQuantity } from './inventory-presentation';
 import { useInventoryList } from './use-inventory-list';
 
 const props = defineProps<{
-  materialVariantId: string;
+  materialId: string;
   unit: string;
   enabled: boolean;
   revision: number;
@@ -128,7 +128,7 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
     enabled: () => props.enabled,
     async fetchPage(pagination, signal) {
       const { data } = await listInventoryMaterialDemands(
-        props.materialVariantId,
+        props.materialId,
         { ...pagination, workOrderId: selectedOrder.value?.id },
         { signal },
       );

@@ -15,6 +15,10 @@
         <col style="width: 30.6%" />
       </colgroup>
       <tbody>
+        <tr>
+          <th scope="row">物料编码</th>
+          <td colspan="3">{{ report.header.materialCode }}</td>
+        </tr>
         <tr
           v-for="[leftLabel, leftValue, rightLabel, rightValue] in headerRows"
           :key="leftLabel"
@@ -106,10 +110,9 @@ const headerRows = computed<Array<[string, string, string, string]>>(() => {
     unqualifiedQuantity,
   } = props.report;
   return [
-    ['材料名称', header.materialName, '供应商', header.supplierName],
-    ['规格型号', header.variantCode, '采购单号', header.purchaseNo],
-    ['批次号', header.receiptNo, '有效期', expiresOn ?? ''],
-    ['材料编码', header.materialCode, '计量单位', header.unit],
+    ['物料名称', header.materialName, '供应商', header.supplierName],
+    ['采购单号', header.purchaseNo, '批次号', header.receiptNo],
+    ['有效期', expiresOn ?? '', '计量单位', header.unit],
     [
       '检验方式',
       incomingInspectionMethodLabels[inspectionMethod],

@@ -63,7 +63,7 @@ export function createProductionReturn(
         direction,
         'material',
         input.lines.map((line, index) => ({
-          materialVariantId: selected[index].materialVariantId,
+          materialId: selected[index].materialId,
           batchId: selected[index].batchId,
           targetMode: 'existing',
           quantity: line.quantity,
@@ -119,7 +119,7 @@ export function confirmProductionReturn(
         if (
           !source ||
           line.batchId !== source.batchId ||
-          line.materialVariantId !== source.materialVariantId ||
+          line.materialId !== source.materialId ||
           line.code !== source.code ||
           line.unit !== source.unit
         ) {

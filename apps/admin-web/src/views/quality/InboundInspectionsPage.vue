@@ -10,7 +10,7 @@
             v-model="searchKeyword"
             clearable
             maxlength="100"
-            placeholder="单号、供应商、物料或版本"
+            placeholder="单号、供应商、物料名称或编码"
             class="keyword"
           />
         </el-form-item>

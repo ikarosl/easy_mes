@@ -44,14 +44,13 @@ function pageOf<T>(
 
 function issueSourcesSql(filter = '') {
   return `SELECT a.id AS allocation_id, a.demand_id, demand.task_id,
-           b.id AS batch_id, b.batch_code, demand.material_variant_id,
+           b.id AS batch_id, b.batch_code, demand.material_id,
            b.item_code_snapshot AS code, m.material_name AS name, b.unit_snapshot AS unit,
            a.allocated_quantity AS available_quantity
       FROM (${materialAllocationsQuery()}) a
       JOIN (${stockMaterialDemandsQuery()}) demand ON demand.demand_id = a.demand_id
-      JOIN item_batch b ON b.id = a.batch_id AND b.material_variant_id = demand.material_variant_id
-      JOIN material_variants variant ON variant.id = demand.material_variant_id AND variant.status = 1
-      JOIN materials m ON m.id = variant.material_id AND m.status = 1
+      JOIN item_batch b ON b.id = a.batch_id AND b.material_id = demand.material_id
+      JOIN materials m ON m.id = demand.material_id AND m.status = 1
       JOIN item_categories category ON category.id = m.category_id AND category.status = 1 AND category.item_kind = 'material'
       LEFT JOIN inventory_batch_balance balance ON balance.batch_id = b.id AND balance.stock_status = 'available'
       WHERE b.batch_status = 'available' AND a.status = 'allocated' AND a.pending_order_id IS NULL
@@ -61,7 +60,7 @@ function issueSourcesSql(filter = '') {
 
 const originalIssueFrom = `FROM outbound_detail issue_line
     JOIN outbound_order issue_order ON issue_order.id = issue_line.outbound_id
-    JOIN item_batch b ON b.id = issue_line.batch_id AND b.material_variant_id = issue_line.material_variant_id
+    JOIN item_batch b ON b.id = issue_line.batch_id AND b.material_id = issue_line.material_id
     WHERE issue_order.source_type = 'production_issue' AND issue_order.status = 'completed'
       AND issue_line.is_removed = 0
       AND issue_line.material_allocation_id IS NOT NULL AND issue_line.production_task_id IS NOT NULL`;
@@ -77,7 +76,7 @@ function returnSourcesSql(filter = '') {
   return `SELECT issue_line.id AS original_issue_detail_id, issue_line.outbound_id AS original_issue_order_id,
            issue_order.outbound_no AS original_issue_order_no, issue_line.line_no AS original_issue_line_no,
            issue_line.production_task_id AS task_id, issue_line.batch_id, b.batch_code,
-           issue_line.material_variant_id, issue_line.item_code_snapshot AS code,
+           issue_line.material_id, issue_line.item_code_snapshot AS code,
            issue_line.item_name_snapshot AS name, issue_line.unit_snapshot AS unit,
            CAST(issue_line.effective_quantity AS SIGNED) AS issued_quantity,
            ${returned} AS returned_quantity, ${pending} AS pending_return_quantity
@@ -86,7 +85,7 @@ function returnSourcesSql(filter = '') {
 
 const returnAvailable = 'issued_quantity - returned_quantity - pending_return_quantity';
 const candidateColumns = `CAST(batch_id AS CHAR) AS batchId, batch_code AS batchCode,
-    CAST(material_variant_id AS CHAR) AS materialVariantId, code, name, unit`;
+    CAST(material_id AS CHAR) AS materialId, code, name, unit`;
 const returnCandidateColumns = `CAST(original_issue_detail_id AS CHAR) AS originalIssueDetailId,
     CAST(original_issue_order_id AS CHAR) AS originalIssueOrderId, original_issue_order_no AS originalIssueOrderNo,
     original_issue_line_no AS originalIssueLineNo, ${candidateColumns},
@@ -179,7 +178,7 @@ export async function readReturnSources(db: PoolConnection, detailIds: readonly 
 
 type CurrentIssueSource = Pick<
   ProductionReturnCandidate,
-  'originalIssueDetailId' | 'batchId' | 'materialVariantId' | 'code' | 'name' | 'unit'
+  'originalIssueDetailId' | 'batchId' | 'materialId' | 'code' | 'name' | 'unit'
 > & { taskId: string; availableQuantity: bigint };
 
 /** 办理时先锁原领料行，再读取领料和各退料单的当前数量。 */
@@ -195,7 +194,7 @@ export async function readCurrentReturnSources(db: PoolConnection, detailIds: re
   >(
     `SELECT CAST(issue_line.id AS CHAR) AS originalIssueDetailId,
             CAST(issue_line.production_task_id AS CHAR) AS taskId, CAST(issue_line.batch_id AS CHAR) AS batchId,
-            CAST(issue_line.material_variant_id AS CHAR) AS materialVariantId, issue_line.item_code_snapshot AS code,
+            CAST(issue_line.material_id AS CHAR) AS materialId, issue_line.item_code_snapshot AS code,
             issue_line.item_name_snapshot AS name, issue_line.unit_snapshot AS unit,
             issue_line.effective_quantity AS quantity
        ${originalIssueFrom} AND issue_line.id IN (${placeholders})

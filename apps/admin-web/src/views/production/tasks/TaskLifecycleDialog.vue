@@ -75,7 +75,7 @@
       v-if="mode === 'release' && currentTask.taskType === 'mass_production' && !blockedReason"
       class="instruction"
     >
-      <strong>任务工序（必做 {{ requiredCount }} / {{ currentTask.steps.length }}）</strong>
+      <strong>任务工序（随卡 {{ requiredCount }} / {{ currentTask.steps.length }}）</strong>
       <TaskStepList :steps="currentTask.steps" />
     </section>
     <InlineHint
@@ -260,7 +260,7 @@ const blockedReason = computed(() => {
       if (task.taskType === 'mass_production' && !task.routeId)
         return '下达前，请在技术准备中选择启用的工艺路线。';
       if (task.taskType === 'mass_production' && !requiredCount.value)
-        return '请回到技术准备，核对并保存必做工序和顺序后再下达。';
+        return '请回到技术准备，核对并保存随卡工序和顺序后再下达。';
       break;
     case 'start':
       if (status !== 'pending') return `请核对任务状态。${taskStatusLabels.pending}的任务可开工。`;
@@ -288,7 +288,7 @@ const instruction = computed(() => {
   switch (props.mode) {
     case 'release':
       return currentTask.value.taskType === 'mass_production'
-        ? '每张卡按以上顺序办理必做工序。下达后仍可在任务详情调整必做项和顺序。'
+        ? '每张追踪卡按以上顺序完成随卡工序。下达后仍可在任务详情调整随卡工序和顺序。'
         : '下达后研发任务进入待开工状态。';
     case 'start':
       return `${taskMaterialLabel(currentTask.value.materialStatus)}。确认后记录本次开工时间和办理人。`;

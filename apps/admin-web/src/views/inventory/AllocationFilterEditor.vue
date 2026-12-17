@@ -7,14 +7,14 @@
     layout="dialog"
     @apply="apply"
     @cancel="emit('cancel')"
-    @clear="emit('apply', { variantCode: '', batchCode: '', demandId: '' })"
+    @clear="emit('apply', { materialCode: '', batchCode: '', demandId: '' })"
   >
-    <el-form-item label="完整物料编码">
+    <el-form-item label="物料编码">
       <el-input
-        :id="fieldId('variantCode')"
-        v-model="draft.variantCode"
+        :id="fieldId('materialCode')"
+        v-model="draft.materialCode"
         placeholder="精确匹配"
-        :maxlength="122"
+        :maxlength="50"
         :count-graphemes="codePointLength"
         clearable
       />
@@ -75,7 +75,7 @@ function fieldId(key: string): string {
   return `${id}-${key}`;
 }
 
-async function focusField(key = props.focusKey ?? 'variantCode'): Promise<void> {
+async function focusField(key = props.focusKey ?? 'materialCode'): Promise<void> {
   await nextTick();
   if (!props.disabled) document.getElementById(fieldId(key))?.focus();
 }
@@ -93,7 +93,7 @@ function apply(): void {
     return;
   }
   emit('apply', {
-    variantCode: draft.variantCode.trim(),
+    materialCode: draft.materialCode.trim(),
     batchCode: draft.batchCode.trim(),
     demandId: demandId ?? '',
   });

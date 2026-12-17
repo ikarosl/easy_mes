@@ -56,14 +56,11 @@ export const purchaseQuoteFields = [
   },
 ] as const;
 
-type PurchaseMaterial = Pick<PurchaseLineDto, 'materialCode' | 'variantCode' | 'demandSources'>;
-export function purchaseLineCode(item: PurchaseMaterial): string {
-  return item.demandSources?.length ? item.materialCode : item.variantCode;
-}
-export function purchaseMaterialLabel(
-  item: PurchaseMaterial & { materialName: string | null },
-): string {
-  return [item.materialName, purchaseLineCode(item)].filter(Boolean).join(' / ');
+export function purchaseMaterialLabel(item: {
+  materialName: string | null;
+  materialCode: string;
+}): string {
+  return [item.materialName, item.materialCode].filter(Boolean).join(' / ');
 }
 
 export function purchaseQuote(line?: PurchaseLineDto): PurchaseQuoteFields {
@@ -77,7 +74,7 @@ export function draftLine(key: number, line?: PurchaseLineDto): DraftLine {
   return {
     key,
     material: line
-      ? { id: line.materialVariantId, label: purchaseMaterialLabel(line), unit: line.unit }
+      ? { id: line.materialId, label: purchaseMaterialLabel(line), unit: line.unit }
       : null,
     plannedQuantity: line ? String(line.plannedQuantity) : '',
     quote: purchaseQuote(line),
@@ -86,18 +83,18 @@ export function draftLine(key: number, line?: PurchaseLineDto): DraftLine {
 
 export function orderDraftPayload(lines: DraftLine[]): PurchaseDraftLineDto[] {
   if (!lines.length) throw new Error('请至少添加一条采购明细。');
-  const variants = new Set<string>();
+  const materialIds = new Set<string>();
   return lines.map((line, index) => {
-    if (!line.material) throw new Error(`第 ${index + 1} 行请选择物料版本。`);
-    if (variants.has(line.material.id)) throw new Error(`第 ${index + 1} 行物料版本重复。`);
-    variants.add(line.material.id);
+    if (!line.material) throw new Error(`第 ${index + 1} 行请选择物料。`);
+    if (materialIds.has(line.material.id)) throw new Error(`第 ${index + 1} 行物料重复。`);
+    materialIds.add(line.material.id);
     try {
       const amount = calculatePurchaseLineAmount({
         plannedQuantity: line.plannedQuantity,
         ...line.quote,
       });
       return {
-        materialVariantId: line.material.id,
+        materialId: line.material.id,
         plannedQuantity: Number(line.plannedQuantity),
         taxExclusiveAmount: amount.taxExclusiveAmount,
         taxRatePercent: amount.taxRatePercent,

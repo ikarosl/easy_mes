@@ -96,7 +96,7 @@
         :missing-selection-label="selectedBatch ? purchaseBatchLabel(selectedBatch) : undefined"
         :selected-label="selectedBatch?.batchCode"
         :aria-label="`第 ${index + 1} 行库存批次`"
-        placeholder="搜索批号、供应商或物料完整编码"
+        placeholder="搜索批号、供应商或物料编码"
         @open="batches.open"
         @search="batches.search"
         @refresh="batches.refresh"
@@ -174,7 +174,7 @@ function purchaseLabel(p: DraftPurchase) {
   return p.purchaseNo + ' · 行 ID ' + p.purchaseOrderLineId;
 }
 function purchaseCandidateLabel(p: DraftPurchase) {
-  return [purchaseLabel(p), p.variantCode, p.supplierName].join(' · ');
+  return [purchaseLabel(p), p.materialCode, p.supplierName].join(' · ');
 }
 const purchaseOptions = computed(() =>
   purchases.items.value.map((p) => ({

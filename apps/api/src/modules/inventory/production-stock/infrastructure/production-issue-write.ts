@@ -62,7 +62,7 @@ export function createProductionIssue(
         const reference = references.get(allocationId)!;
         return {
           allocationId,
-          materialVariantId: task.demands.get(reference.demandId)!.materialVariantId,
+          materialId: task.demands.get(reference.demandId)!.materialId,
           batchId: reference.batchId,
           quantity: reference.allocatedQuantity,
           remark,
@@ -134,7 +134,7 @@ export function confirmProductionIssue(
           line.productionWorkOrderId !== task.workOrderId ||
           line.productionProductId !== task.productId ||
           line.batchId !== reference.batchId ||
-          line.materialVariantId !== task.demands.get(reference.demandId)!.materialVariantId
+          line.materialId !== task.demands.get(reference.demandId)!.materialId
         )
           issueSourceUnavailable();
       }

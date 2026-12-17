@@ -25,8 +25,8 @@
         min-width="115"
       />
       <el-table-column
-        prop="variantCode"
-        label="精确版本"
+        prop="materialCode"
+        label="物料编码"
         min-width="140"
       />
       <el-table-column

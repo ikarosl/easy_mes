@@ -63,7 +63,7 @@ import {
   InventoryDirectionDto,
   InventoryLedgerQueryDto,
   InventoryMaterialDemandQueryDto,
-  InventoryMaterialVariantParamDto,
+  InventoryMaterialParamDto,
   InventoryOptionQueryDto,
   InventoryOrderIdDto,
   InventoryOrderLineParamDto,
@@ -188,24 +188,24 @@ export class InventoryController {
 
   @Get('balances')
   @RequirePermission(inventoryPermissions.view)
-  @ApiOperation({ operationId: 'listInventoryBalances', summary: '按物料版本查询库存余额' })
+  @ApiOperation({ operationId: 'listInventoryBalances', summary: '按物料查询库存余额' })
   @ApiOkResponse({ type: InventoryBalancePageDto })
   balances(@Query() query: InventoryBalanceQueryDto) {
     return this.inventory.listBalances(query);
   }
 
-  @Get('balances/:materialVariantId/demands')
+  @Get('balances/:materialId/demands')
   @RequirePermission(inventoryPermissions.view)
   @ApiOperation({
     operationId: 'listInventoryMaterialDemands',
-    summary: '查询物料版本的未完成需求',
+    summary: '查询物料的未完成需求',
   })
   @ApiOkResponse({ type: InventoryMaterialDemandPageDto })
   materialDemands(
-    @Param() { materialVariantId }: InventoryMaterialVariantParamDto,
+    @Param() { materialId }: InventoryMaterialParamDto,
     @Query() query: InventoryMaterialDemandQueryDto,
   ): Promise<InventoryMaterialDemandPageDto> {
-    return this.inventory.listMaterialDemands(materialVariantId, query);
+    return this.inventory.listMaterialDemands(materialId, query);
   }
 
   @Get('batches')
@@ -251,7 +251,7 @@ export class InventoryController {
   ])
   @ApiOperation({
     operationId: 'listInventoryItemOptions',
-    summary: '查找可以新建库存批次的物料版本和成品',
+    summary: '查找可以新建库存批次的物料和成品',
   })
   @ApiOkResponse({ type: InventoryItemOptionPageDto })
   options(@Query() query: InventoryOptionQueryDto) {

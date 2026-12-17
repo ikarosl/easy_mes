@@ -19,7 +19,7 @@ import type {
   ListProductionTaskWorkOrderOptionsParams,
   ListProductionTasksParams,
   ListTaskMaterialDemandsParams,
-  ListTaskMaterialVariantOptionsParams,
+  ListTaskMaterialOptionsParams,
   ListTechnicalOwnerOptionsParams,
   ProcessRouteOptionDto,
   ProductionHistoryPageDto,
@@ -30,9 +30,9 @@ import type {
   ProductionTaskWorkOrderOptionPageDto,
   TaskMaterialCloseResultDto,
   TaskMaterialDemandPageDto,
+  TaskMaterialOptionPageDto,
   TaskMaterialPreviewDto,
   TaskMaterialRequestResultDto,
-  TaskMaterialVariantOptionPageDto,
   UpdateProductionTaskDto,
   WorkOrderOutputPageDto,
   WorkOrderOwnerOptionPageDto,
@@ -95,16 +95,16 @@ export const previewTaskInitialMaterials = (
   );
 };
 /**
- * @summary 查询任务用料的启用版本候选
+ * @summary 查询任务可选的物料
  */
-export const listTaskMaterialVariantOptions = (
+export const listTaskMaterialOptions = (
   id: string,
-  params?: ListTaskMaterialVariantOptionsParams,
-  options?: SecondParameter<typeof apiRequest<TaskMaterialVariantOptionPageDto>>,
+  params?: ListTaskMaterialOptionsParams,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialOptionPageDto>>,
 ) => {
-  return apiRequest<TaskMaterialVariantOptionPageDto>(
+  return apiRequest<TaskMaterialOptionPageDto>(
     {
-      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/variant-options`,
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/material-options`,
       method: 'GET',
       params,
     },
@@ -294,7 +294,7 @@ export const getProductionTask = (
   );
 };
 /**
- * 按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交必做工序和全部工序的顺序。
+ * 按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交随卡工序和全部工序的顺序。
  * @summary 编辑生产任务
  */
 export const updateProductionTask = (
@@ -330,7 +330,7 @@ export const listProductionTaskHistory = (
   );
 };
 /**
- * @summary 调整任务必做工序
+ * @summary 调整随卡工序和任务工序顺序
  */
 export const configureProductionTaskSteps = (
   id: string,
@@ -451,8 +451,8 @@ export type ListTaskMaterialDemandsResult = NonNullable<
 export type PreviewTaskInitialMaterialsResult = NonNullable<
   Awaited<ReturnType<typeof previewTaskInitialMaterials>>
 >;
-export type ListTaskMaterialVariantOptionsResult = NonNullable<
-  Awaited<ReturnType<typeof listTaskMaterialVariantOptions>>
+export type ListTaskMaterialOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listTaskMaterialOptions>>
 >;
 export type ConfirmTaskInitialMaterialsResult = NonNullable<
   Awaited<ReturnType<typeof confirmTaskInitialMaterials>>

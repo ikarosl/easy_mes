@@ -19,18 +19,15 @@ export type TaskMaterialTask = Pick<
   'id' | 'status' | 'productId' | 'workOrderId' | 'plannedQuantity' | 'version'
 >;
 
-export type StoredTaskMaterialDemand = Omit<
-  TaskMaterialDemandLine,
-  'materialId' | 'materialCode' | 'materialName'
->;
+export type StoredTaskMaterialDemand = Omit<TaskMaterialDemandLine, 'materialName'>;
 
 export type CreateTaskMaterialRequest =
   | ({ kind: 'initial' } & ConfirmTaskMaterials)
   | ({ kind: 'manual_addition' } & AddTaskMaterials);
 
 export interface PreparedTaskMaterialLine {
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   unit: string;
   quantityPerUnit: number | null;
   requestedQuantity: number;

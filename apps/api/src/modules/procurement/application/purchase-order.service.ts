@@ -46,7 +46,7 @@ export class PurchaseOrderService {
     const history = await this.repository.listHistory(id, {
       page,
       pageSize,
-      materialVariantId: query.materialVariantId,
+      materialId: query.materialId,
     });
     const actorIds = history.items
       .map(({ actorId }) => actorId)

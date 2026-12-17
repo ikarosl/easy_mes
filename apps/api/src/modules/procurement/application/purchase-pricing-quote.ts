@@ -4,8 +4,8 @@ export interface PurchaseSourceLine {
   purchaseNo: string;
   supplierId: string;
   supplierName: string;
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   unit: string;
 }
 

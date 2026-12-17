@@ -49,7 +49,7 @@
           >
           <el-descriptions-item label="基本单位">{{ batch.unit }}</el-descriptions-item>
           <el-descriptions-item
-            v-if="batch.materialVariantId"
+            v-if="batch.materialId"
             label="供应商"
             :span="2"
           >
@@ -86,7 +86,7 @@
             {{ formatInventoryQuantity(batch.availableToAllocateQuantity) }} {{ batch.unit }}
           </el-descriptions-item>
           <el-descriptions-item
-            v-if="showAllocations && batch.materialVariantId"
+            v-if="showAllocations && batch.materialId"
             label="库存分配"
           >
             <el-button
@@ -94,7 +94,7 @@
               type="primary"
               @click="
                 $emit('open-allocations', {
-                  variantCode: batch.code,
+                  materialCode: batch.code,
                   batchCode: batch.batchCode,
                 })
               "
@@ -124,7 +124,7 @@
         />
       </template>
       <div
-        v-if="material && material.materialVariantId === contentLocation?.materialVariantId"
+        v-if="material && material.materialId === contentLocation?.materialId"
         v-show="!contentLocation.batchId"
         class="material-detail inline-compact-pagination"
       >
@@ -133,7 +133,7 @@
           aria-label="物料资料与库存"
         >
           <div>
-            <dt>完整物料编码</dt>
+            <dt>物料编码</dt>
             <dd>{{ material.code }}</dd>
           </div>
           <div>
@@ -202,7 +202,7 @@
                 type="primary"
                 @click="
                   $emit('open-allocations', {
-                    variantCode: material.code,
+                    materialCode: material.code,
                   })
                 "
                 >查看物料分配</el-button
@@ -220,9 +220,9 @@
             lazy
           >
             <InventoryBatchesPanel
-              :key="material.materialVariantId"
+              :key="material.materialId"
               kind="material"
-              :material-variant-id="material.materialVariantId"
+              :material-id="material.materialId"
               :enabled="
                 visible && !contentLocation.batchId && contentLocation.materialView === 'available'
               "
@@ -237,8 +237,8 @@
             lazy
           >
             <InventoryMaterialDemandPanel
-              :key="material.materialVariantId"
-              :material-variant-id="material.materialVariantId"
+              :key="material.materialId"
+              :material-id="material.materialId"
               :unit="material.unit"
               :enabled="
                 visible && !contentLocation.batchId && contentLocation.materialView === 'demand'
@@ -357,7 +357,7 @@ onDeactivated(() => (active.value = false));
 
 function contentKey(location?: StockLocation): string {
   if (location?.batchId) return `batch:${location.batchId}`;
-  return location?.materialVariantId ? `material:${location.materialVariantId}` : '';
+  return location?.materialId ? `material:${location.materialId}` : '';
 }
 
 function hasCurrentTarget(): boolean {
@@ -365,14 +365,14 @@ function hasCurrentTarget(): boolean {
   if (!location) return false;
   return location.batchId
     ? batch.value?.id === location.batchId && loadedBatchRevision === props.revision
-    : material.value?.materialVariantId === location.materialVariantId &&
+    : material.value?.materialId === location.materialId &&
         loadedMaterialRevision === props.revision;
 }
 
 async function load(): Promise<InventoryBatchDto | undefined> {
   const location = props.location;
   if (!location || !visible.value || !reads.isActive()) return;
-  const { batchId, materialVariantId } = location;
+  const { batchId, materialId } = location;
   const key = targetKey.value;
   const revision = props.revision;
   const read = reads.begin(
@@ -383,7 +383,7 @@ async function load(): Promise<InventoryBatchDto | undefined> {
   try {
     if (batchId) {
       const { data } = await listInventoryBatches(
-        { kind: props.kind, batchId, materialVariantId, page: 1, pageSize: 1 },
+        { kind: props.kind, batchId, materialId, page: 1, pageSize: 1 },
         { signal: read.signal },
       );
       if (!read.isCurrent()) return;
@@ -391,15 +391,15 @@ async function load(): Promise<InventoryBatchDto | undefined> {
       loadedBatchRevision = revision;
       if (!batch.value) error.value = '找不到该库存批次。';
       return batch.value;
-    } else if (materialVariantId) {
+    } else if (materialId) {
       const { data } = await listInventoryBalances(
-        { materialVariantId, page: 1, pageSize: 1 },
+        { materialId, page: 1, pageSize: 1 },
         { signal: read.signal },
       );
       if (!read.isCurrent()) return;
       material.value = data.items[0];
       loadedMaterialRevision = revision;
-      if (!material.value) error.value = '找不到该物料版本。';
+      if (!material.value) error.value = '找不到该物料。';
     }
   } catch (cause) {
     if (read.isCurrent()) error.value = inventoryReadError(cause, '库存明细未加载，请重试。');
@@ -415,7 +415,7 @@ function changeMaterialView(value: string | number): void {
 function openTaskAllocations(taskId: string, taskNo: string): void {
   if (!material.value) return;
   emit('open-allocations', {
-    variantCode: material.value.code,
+    materialCode: material.value.code,
     taskId,
     taskNo,
   });

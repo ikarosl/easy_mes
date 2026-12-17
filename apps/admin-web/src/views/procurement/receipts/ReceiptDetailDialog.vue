@@ -76,7 +76,7 @@
             <el-input
               v-model="lineSearch"
               clearable
-              placeholder="搜索物料、编码或版本"
+              placeholder="搜索物料名称或编码"
               aria-label="筛选到货明细"
             />
             <button
@@ -94,7 +94,7 @@
                 >本次到货 {{ line.receivedQuantity }} {{ line.unit }} · 累计入库
                 {{ line.cumulativeInboundQuantity }} {{ line.unit }}</span
               >
-              <span class="muted">{{ line.materialCode }} · {{ line.variantCode }}</span>
+              <span class="muted">{{ line.materialCode }}</span>
             </button>
             <span
               v-if="!filteredLines.length"
@@ -107,7 +107,7 @@
             class="receipt-handling"
           >
             <strong v-if="!filteredLines.some((line) => line.id === selectedLineId)">
-              {{ selectedLine.materialName }} · {{ selectedLine.variantCode }}
+              {{ selectedLine.materialName }} · {{ selectedLine.materialCode }}
             </strong>
             <div class="inbound-actions">
               <template v-if="selectedLine.inboundOrderCount !== undefined">
@@ -300,9 +300,7 @@ const selectedLine = computed(() =>
 const filteredLines = computed(() => {
   const keyword = lineSearch.value.trim().toLowerCase();
   return (detail.value?.lines ?? []).filter((line) =>
-    [line.materialName, line.materialCode, line.variantCode].some((value) =>
-      value.toLowerCase().includes(keyword),
-    ),
+    [line.materialName, line.materialCode].some((value) => value.toLowerCase().includes(keyword)),
   );
 });
 const detailRead = useLatestReadRequest(() => (loading.value = false));

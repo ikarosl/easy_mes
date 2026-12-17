@@ -67,7 +67,7 @@ corepack pnpm image:build:web
 | 怎样维护供应商、下采购单、确认报价和免收费件数？ | [采购模块](apps/api/src/modules/procurement/README.md) |
 | 库存批次怎样取价，每只合格品分摊多少材料费？ | [材料单价核算方案](apps/api/src/modules/procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算) |
 | 怎样建成品档案、维护分类，哪些成品能开工单？ | [产品资料](apps/api/src/modules/product/README.md) |
-| 怎样给物料建码、加版本或补规格书？ | [物料和版本](apps/api/src/modules/product/materials/README.md) |
+| 怎样给物料建码、复制新增或补规格书？ | [物料档案](apps/api/src/modules/product/materials/README.md) |
 | 怎样维护标准工序和默认 SOP？ | [标准工序](apps/api/src/modules/product/processes/README.md) |
 | 怎样配置和发布工艺路线？ | [工艺路线](apps/api/src/modules/product/routes/README.md) |
 | 怎样查附件被谁使用、下载文件、回收和清理附件？ | [附件管理](apps/api/src/modules/attachment/README.md) |
@@ -78,7 +78,7 @@ corepack pnpm image:build:web
 | 怎样分料、释放预留和退料，领料单填错了怎么办？ | [库存分配与领退料](apps/api/src/modules/inventory/docs/material-issues.md) |
 | 市场部怎样建任务，技术部怎样分派、关联成品和下达，生产管理员怎样开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
 | 有卡或无卡的成品怎样登记产出、交给仓库或纠错？ | [登记和撤销产出](apps/api/src/modules/production/docs/output.md) · [按产出入库](apps/api/src/modules/inventory/README.md#成品怎样按产出入库) |
-| 工单怎样选 BOM 版本供采购备料，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
+| 工单怎样查备料参考，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
 | 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转) |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/docs/tracking.md#一盘实物怎样报工) |
 | 怎样按工序或操作员汇总报工量、核对报废率？ | [生产追踪与报工 → 报工汇总](apps/api/src/modules/production/docs/workbench-reporting.md#报工汇总的数量怎么算) |

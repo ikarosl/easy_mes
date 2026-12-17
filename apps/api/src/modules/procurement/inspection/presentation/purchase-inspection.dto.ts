@@ -135,7 +135,6 @@ class InspectionReportHeaderDto implements IncomingInspectionHeader {
   @ApiProperty() receiptNo!: string;
   @ApiProperty() materialName!: string;
   @ApiProperty() materialCode!: string;
-  @ApiProperty() variantCode!: string;
   @ApiProperty() unit!: string;
 }
 

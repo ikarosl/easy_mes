@@ -14,7 +14,7 @@ import {
 
 type DraftPurchase = Pick<
   InventoryPurchaseSourceDto,
-  'purchaseOrderLineId' | 'purchaseNo' | 'supplierName' | 'variantCode' | 'unit'
+  'purchaseOrderLineId' | 'purchaseNo' | 'supplierName' | 'materialCode' | 'unit'
 >;
 
 type DraftBatch = Pick<
@@ -54,7 +54,7 @@ export function purchaseFromReceipt(source: PurchaseInboundSourceDto): DraftPurc
     purchaseOrderLineId: source.purchaseOrderLineId,
     purchaseNo: source.purchaseNo,
     supplierName: source.supplierName,
-    variantCode: source.code,
+    materialCode: source.code,
     unit: source.unit,
   };
 }

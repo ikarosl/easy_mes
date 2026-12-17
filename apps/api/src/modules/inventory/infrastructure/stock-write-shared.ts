@@ -50,7 +50,7 @@ export interface StockLineRow extends RowDataPacket, BatchDetails {
   receivedAt: string | null;
   id: string;
   lineNo: number;
-  materialVariantId: string | null;
+  materialId: string | null;
   productId: string | null;
   code: string;
   name: string;
@@ -223,7 +223,7 @@ async function readStockLines(
          CAST(production_product_id AS CHAR) AS productionProductId`;
   const [lines] = await db.execute<StockLineRow[]>(
     `SELECT CAST(id AS CHAR) AS id, line_no AS lineNo, ${targetColumns}, CAST(batch_id AS CHAR) AS batchId,
-       CAST(material_variant_id AS CHAR) AS materialVariantId, CAST(product_id AS CHAR) AS productId,
+       CAST(material_id AS CHAR) AS materialId, CAST(product_id AS CHAR) AS productId,
        quantity, effective_quantity AS effectiveQuantity, item_code_snapshot AS code,
        item_name_snapshot AS name, unit_snapshot AS unit, remark, is_removed AS isRemoved
      FROM ${tables.detail} WHERE ${tables.parent} = CAST(? AS UNSIGNED)

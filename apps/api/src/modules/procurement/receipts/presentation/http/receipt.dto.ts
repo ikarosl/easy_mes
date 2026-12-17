@@ -253,8 +253,6 @@ export class ReceiptLineDto extends ReceiptVersionDto implements ReceiptLine {
   @ApiProperty()
   materialCode!: string;
   @ApiProperty()
-  variantCode!: string;
-  @ApiProperty()
   unit!: string;
   @ApiProperty({ type: 'integer' })
   receivedQuantity!: number;
@@ -341,8 +339,6 @@ class ReceiptPurchaseOrderLineDto extends ReceiptVersionDto implements ReceiptPu
   materialName!: string;
   @ApiProperty()
   materialCode!: string;
-  @ApiProperty()
-  variantCode!: string;
   @ApiProperty()
   unit!: string;
   @ApiProperty({ type: 'integer' })

@@ -16,7 +16,7 @@
       <p class="action-target">
         <strong>{{ target.order.purchaseNo }}</strong> · {{ target.order.supplierName }}
         <template v-if="target.line">
-          · {{ purchaseLineCode(target.line) }} · 计划 {{ target.line.plannedQuantity }}
+          · {{ target.line.materialCode }} · 计划 {{ target.line.plannedQuantity }}
           {{ target.line.unit }}</template
         >
       </p>
@@ -82,7 +82,7 @@
           size="small"
         >
           <el-table-column
-            :formatter="purchaseLineCode"
+            prop="materialCode"
             label="物料编码"
             min-width="130"
           />
@@ -153,7 +153,7 @@
               min-width="150"
             >
               <template #default="{ row }">
-                <strong>{{ purchaseLineCode(row) }}</strong>
+                <strong>{{ row.materialCode }}</strong>
                 <div>计划 {{ row.plannedQuantity }} {{ row.unit }}</div>
               </template>
             </el-table-column>
@@ -263,7 +263,6 @@ import PurchaseNumberInput from './PurchaseNumberInput.vue';
 import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
   giftQuantityWarning,
-  purchaseLineCode,
   purchaseQuote,
   purchaseQuoteFields,
   type PurchaseAction,

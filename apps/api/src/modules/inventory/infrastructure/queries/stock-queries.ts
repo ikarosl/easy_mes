@@ -35,79 +35,71 @@ import { like, pageOf, searchText } from './stock-page.js';
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
 
-export async function readAvailableMaterialVariantQuantities(
-  materialVariantIds: readonly string[],
+export async function readAvailableMaterialQuantities(
+  materialIds: readonly string[],
 ): Promise<Map<string, string>> {
-  const ids = [...new Set(materialVariantIds)];
+  const ids = [...new Set(materialIds)];
   if (ids.length === 0) return new Map();
   const placeholders = ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
   return withActiveConnection(getPool(), async (connection) => {
     const [rows] = await connection.execute<
-      (RowDataPacket & Pick<InventoryBalance, 'materialVariantId' | 'availableQuantity'>)[]
+      (RowDataPacket & Pick<InventoryBalance, 'materialId' | 'availableQuantity'>)[]
     >(
-      `SELECT CAST(q.material_variant_id AS CHAR) AS materialVariantId,
+      `SELECT CAST(q.material_id AS CHAR) AS materialId,
          CAST(q.current_quantity AS CHAR) AS availableQuantity
-       FROM inventory_material_variant_balance AS q
-       WHERE q.material_variant_id IN (${placeholders}) AND ${isAvailable}`,
+       FROM inventory_material_balance AS q
+       WHERE q.material_id IN (${placeholders}) AND ${isAvailable}`,
       ids,
     );
     return new Map(
-      rows.map(({ materialVariantId, availableQuantity }) => [
-        materialVariantId,
-        availableQuantity,
-      ]),
+      rows.map(({ materialId, availableQuantity }) => [materialId, availableQuantity]),
     );
   });
 }
 
-const enabledMaterialVariant =
-  "m.status = 1 AND v.status = 1 AND c.status = 1 AND c.item_kind = 'material'";
+const enabledMaterial = "m.status = 1 AND c.status = 1 AND c.item_kind = 'material'";
 
 export function listBalances(query: StockSearch): Promise<InventoryPage<InventoryBalance>> {
-  const outstanding = outstandingMaterialTotalsQuery(query.materialVariantId);
+  const outstanding = outstandingMaterialTotalsQuery(query.materialId);
   const values = [...outstanding.values];
   let where = ' WHERE 1 = 1';
-  if (query.materialVariantId) {
-    where += ' AND v.id = CAST(? AS UNSIGNED)';
-    values.push(query.materialVariantId);
+  if (query.materialId) {
+    where += ' AND m.id = CAST(? AS UNSIGNED)';
+    values.push(query.materialId);
   }
-  where += searchText(
-    ['v.variant_code', 'm.material_code', 'm.material_name'],
-    query.keyword,
-    values,
-  );
+  where += searchText(['m.material_code', 'm.material_name'], query.keyword, values);
   const available = `COALESCE(SUM(CASE WHEN ${isAvailable} THEN q.current_quantity ELSE 0 END), 0)`;
-  const issuable = `CASE WHEN ${enabledMaterialVariant} THEN ${available} ELSE 0 END`;
-  const allocatable = `CASE WHEN ${enabledMaterialVariant}
+  const issuable = `CASE WHEN ${enabledMaterial} THEN ${available} ELSE 0 END`;
+  const allocatable = `CASE WHEN ${enabledMaterial}
     THEN GREATEST(${available} - COALESCE(reserved.available_batch_quantity, 0), 0) ELSE 0 END`;
   const demand = 'COALESCE(d.outstanding_quantity, 0)';
-  const sql = `SELECT CAST(v.id AS CHAR) AS materialVariantId, v.variant_code AS code,
+  const sql = `SELECT CAST(m.id AS CHAR) AS materialId, m.material_code AS code,
     m.material_name AS name, m.unit,
     CAST(${available} AS CHAR) AS availableQuantity,
-    CASE WHEN ${enabledMaterialVariant} THEN 1 ELSE 0 END AS issuable,
+    CASE WHEN ${enabledMaterial} THEN 1 ELSE 0 END AS issuable,
     CAST(${issuable} AS CHAR) AS issuableQuantity,
     CAST(COALESCE(reserved.quantity, 0) AS CHAR) AS reservedQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity,
     CAST(${demand} AS CHAR) AS outstandingQuantity,
     CAST(GREATEST(${demand} - ${issuable}, 0) AS CHAR) AS shortageQuantity
-    FROM material_variants v JOIN materials m ON m.id = v.material_id
+    FROM materials m
     LEFT JOIN item_categories c ON c.id = m.category_id
-    LEFT JOIN inventory_material_variant_balance q ON q.material_variant_id = v.id
-    LEFT JOIN (SELECT b.material_variant_id, SUM(a.reserved_quantity) AS quantity,
+    LEFT JOIN inventory_material_balance q ON q.material_id = m.id
+    LEFT JOIN (SELECT b.material_id, SUM(a.reserved_quantity) AS quantity,
       SUM(CASE WHEN b.batch_status = 'available' THEN a.reserved_quantity ELSE 0 END) AS available_batch_quantity
       FROM (${materialReservedByBatchQuery()}) a JOIN item_batch b ON b.id = a.batch_id
-      GROUP BY b.material_variant_id) reserved
-      ON reserved.material_variant_id = v.id
-    LEFT JOIN (${outstanding.sql}) d ON d.material_variant_id = v.id
-    ${where} GROUP BY v.id, v.variant_code, m.material_name, m.unit, m.status, v.status,
+      GROUP BY b.material_id) reserved
+      ON reserved.material_id = m.id
+    LEFT JOIN (${outstanding.sql}) d ON d.material_id = m.id
+    ${where} GROUP BY m.id, m.material_code, m.material_name, m.unit, m.status,
       c.status, c.item_kind, d.outstanding_quantity, reserved.quantity, reserved.available_batch_quantity
-    ${query.materialVariantId ? '' : `HAVING SUM(q.current_quantity) > 0 OR ${demand} > 0`}`;
+    ${query.materialId ? '' : `HAVING SUM(q.current_quantity) > 0 OR ${demand} > 0`}`;
   return withTransaction(async (db) => {
     const result = await pageOf<Omit<InventoryBalance, 'issuable'> & { issuable: number | string }>(
       db,
       sql,
       values,
-      'v.variant_code, v.id',
+      'm.material_code, m.id',
       query,
     );
     return {
@@ -121,10 +113,10 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
   const values: string[] = [];
   let where =
     query.kind === 'material'
-      ? ' WHERE b.material_variant_id IS NOT NULL'
+      ? ' WHERE b.material_id IS NOT NULL'
       : ' WHERE b.product_id IS NOT NULL';
   for (const [column, value] of [
-    ['b.material_variant_id', query.materialVariantId],
+    ['b.material_id', query.materialId],
     ['b.product_id', query.productId],
     ['b.id', query.batchId],
     ['b.batch_code', query.batchCode],
@@ -142,14 +134,9 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
     const source = await readPurchasePricingQuote(query.purchaseOrderLineId, true);
     if (!source)
       return { items: [], total: 0, page: query.page ?? 1, pageSize: query.pageSize ?? 10 };
-    where += ` AND b.material_variant_id=CAST(? AS UNSIGNED) AND b.unit_snapshot=? AND b.supplier_id=CAST(? AS UNSIGNED)
+    where += ` AND b.material_id=CAST(? AS UNSIGNED) AND b.unit_snapshot=? AND b.supplier_id=CAST(? AS UNSIGNED)
       AND EXISTS (SELECT 1 ${purchaseOrigins} AND d.purchase_order_line_id=CAST(? AS UNSIGNED))`;
-    values.push(
-      source.materialVariantId,
-      source.unit,
-      source.supplierId,
-      query.purchaseOrderLineId,
-    );
+    values.push(source.materialId, source.unit, source.supplierId, query.purchaseOrderLineId);
   }
   where += searchText(
     [
@@ -164,14 +151,14 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
   );
   const usable = "b.batch_status = 'available' AND q.stock_status = 'available'";
   const availableQuantity = `COALESCE(SUM(CASE WHEN ${usable} THEN q.current_quantity ELSE 0 END),0)`;
-  const allocatable = `CASE WHEN ${enabledMaterialVariant}
+  const allocatable = `CASE WHEN ${enabledMaterial}
     THEN GREATEST(${availableQuantity} - COALESCE(a.reserved_quantity, 0), 0) ELSE 0 END`;
   const conditions = [];
   if (query.positiveAvailableOnly) conditions.push('availableQuantity > 0');
   if (query.positiveAvailableToAllocateOnly) conditions.push('availableToAllocateQuantity > 0');
   const sql = `SELECT CAST(b.id AS CHAR) AS id, b.batch_code AS batchCode, '${query.kind}' AS kind,
     b.version, CAST(b.supplier_id AS CHAR) AS supplierId, s.supplier_name AS supplierName,
-    CAST(b.material_variant_id AS CHAR) AS materialVariantId, CAST(b.product_id AS CHAR) AS productId,
+    CAST(b.material_id AS CHAR) AS materialId, CAST(b.product_id AS CHAR) AS productId,
     b.item_code_snapshot AS code, COALESCE(m.material_name,p.product_name,b.item_code_snapshot) AS name,
     b.unit_snapshot AS unit, b.batch_status AS batchStatus,
     b.storage_location AS storageLocation, b.expires_on AS expiresOn, b.batch_parameter AS batchParameter,
@@ -181,11 +168,11 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity
     FROM item_batch b LEFT JOIN inventory_batch_balance q ON q.batch_id = b.id
     LEFT JOIN procurement_supplier s ON s.id = b.supplier_id
-    LEFT JOIN material_variants v ON v.id = b.material_variant_id LEFT JOIN materials m ON m.id = v.material_id
+    LEFT JOIN materials m ON m.id = b.material_id
     LEFT JOIN item_categories c ON c.id = m.category_id
     LEFT JOIN (${materialReservedByBatchQuery()}) a ON a.batch_id = b.id
     LEFT JOIN products p ON p.id = b.product_id ${where}
-    GROUP BY b.id, s.supplier_name, m.material_name, p.product_name, m.status, v.status, c.status, c.item_kind, a.reserved_quantity
+    GROUP BY b.id, s.supplier_name, m.material_name, p.product_name, m.status, c.status, c.item_kind, a.reserved_quantity
     ${conditions.length ? 'HAVING ' + conditions.join(' AND ') : ''}`;
   return withTransaction(async (db) => {
     const order = `CASE WHEN expiryDays BETWEEN 0 AND ${inventoryExpiryWarningDays} THEN 0
@@ -236,10 +223,10 @@ export function listItemOptions(query: StockSearch & { kind: InventoryKind }) {
   const values: string[] = [];
   const sql =
     query.kind === 'material'
-      ? `SELECT CAST(v.id AS CHAR) AS id, v.variant_code AS code, m.material_name AS name, m.unit
-       FROM material_variants v JOIN materials m ON m.id = v.material_id JOIN item_categories c ON c.id = m.category_id
-       WHERE ${enabledMaterialVariant}` +
-        searchText(['v.variant_code', 'm.material_code', 'm.material_name'], query.keyword, values)
+      ? `SELECT CAST(m.id AS CHAR) AS id, m.material_code AS code, m.material_name AS name, m.unit
+       FROM materials m JOIN item_categories c ON c.id = m.category_id
+       WHERE ${enabledMaterial}` +
+        searchText(['m.material_code', 'm.material_name'], query.keyword, values)
       : `SELECT CAST(p.id AS CHAR) AS id, p.item_code AS code, p.product_name AS name, p.unit FROM products p
        JOIN item_categories c ON c.id = p.category_id WHERE p.status = 1 AND c.status = 1 AND c.item_kind = 'finished_product'` +
         searchText(['p.item_code', 'p.product_name'], query.keyword, values);
@@ -344,7 +331,7 @@ export function readOrder(
       (RowDataPacket &
         Omit<InventoryLine, 'source' | 'purchaseSource' | 'productionSource' | 'outputSource'>)[]
     >(
-      `SELECT CAST(d.id AS CHAR) AS id, d.line_no AS lineNo, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
+      `SELECT CAST(d.id AS CHAR) AS id, d.line_no AS lineNo, CAST(d.material_id AS CHAR) AS materialId,
        CAST(d.product_id AS CHAR) AS productId, d.item_code_snapshot AS code, d.item_name_snapshot AS name, d.unit_snapshot AS unit,
        CAST(d.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode, s.supplier_name AS batchSupplierName,
        ${inbound ? 'd.received_at' : 'NULL'} AS receivedAt,

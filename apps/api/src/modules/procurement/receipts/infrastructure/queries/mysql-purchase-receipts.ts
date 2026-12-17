@@ -48,10 +48,9 @@ const receiptOrderJoin = `FROM procurement_receipt r
     JOIN procurement_supplier s ON s.id = o.supplier_id`;
 
 const materialName = 'COALESCE(m.material_name, p.material_code_snapshot)';
-const materialJoin = `LEFT JOIN material_variants v ON v.id = p.material_variant_id
-    LEFT JOIN materials m ON m.id = v.material_id`;
+const materialJoin = `LEFT JOIN materials m ON m.id = p.material_id`;
 const materialColumns = `${materialName} AS materialName, p.material_code_snapshot AS materialCode,
-    p.variant_code_snapshot AS variantCode, p.unit_snapshot AS unit`;
+    p.unit_snapshot AS unit`;
 
 const receiptLineJoin = `FROM procurement_receipt_line l
     JOIN procurement_order_line p ON p.id = l.purchase_order_line_id
@@ -66,7 +65,7 @@ const inboundReceiptColumns = `CAST(r.id AS CHAR) AS receiptId, r.receipt_no AS 
     CAST(l.id AS CHAR) AS receiptLineId, CAST(o.id AS CHAR) AS purchaseOrderId,
     CAST(p.id AS CHAR) AS purchaseOrderLineId, o.purchase_no AS purchaseNo,
     s.supplier_name AS supplierName, r.received_at AS receivedAt, r.is_voided AS isVoided,
-    CAST(p.material_variant_id AS CHAR) AS materialVariantId, p.variant_code_snapshot AS code,
+    CAST(p.material_id AS CHAR) AS materialId, p.material_code_snapshot AS code,
     ${materialName} AS name, p.unit_snapshot AS unit, l.received_quantity AS receivedQuantity`;
 const inboundReceiptJoin = `${receiptOrderJoin}
     JOIN procurement_receipt_line l ON l.receipt_id = r.id
@@ -95,7 +94,6 @@ export function listPurchaseInboundReceiptSources(
       's.supplier_name',
       materialName,
       'p.material_code_snapshot',
-      'p.variant_code_snapshot',
     ];
     where += ` AND (${columns.map((column) => `${column} LIKE ? ESCAPE '!'`).join(' OR ')})`;
     params.push(...columns.map(() => keyword));
@@ -161,11 +159,10 @@ export function listPurchaseReceipts(query: ReceiptQuery): Promise<PurchaseRecei
     conditions.push(`(r.receipt_no LIKE ? ESCAPE '!' OR o.purchase_no LIKE ? ESCAPE '!'
       OR s.supplier_name LIKE ? ESCAPE '!' OR EXISTS (
         SELECT 1 ${receiptLineJoin} WHERE l.receipt_id = r.id
-          AND (${materialName} LIKE ? ESCAPE '!' OR p.material_code_snapshot LIKE ? ESCAPE '!'
-               OR p.variant_code_snapshot LIKE ? ESCAPE '!')
+          AND (${materialName} LIKE ? ESCAPE '!' OR p.material_code_snapshot LIKE ? ESCAPE '!')
       ))`);
     const keyword = likePattern(query.keyword);
-    params.push(keyword, keyword, keyword, keyword, keyword, keyword);
+    params.push(keyword, keyword, keyword, keyword, keyword);
   }
   if (query.voided !== undefined) {
     conditions.push('r.is_voided = ?');
@@ -262,7 +259,7 @@ export function listReceiptLineHandling(
 
 const receivingStatuses = `((o.status = 'ordered' AND p.status = 'open')
     OR (o.status IN ('ordered', 'completed') AND p.status = 'closed'))`;
-const canReceiveMaterial = "m.status = 1 AND c.status = 1 AND c.item_kind = 'material'";
+const canReceiveMaterial = "c.status = 1 AND c.item_kind = 'material'";
 const candidateLineJoin = `FROM procurement_order_line p
     ${materialJoin} LEFT JOIN item_categories c ON c.id = m.category_id`;
 const receivableLines = `${candidateLineJoin}
@@ -458,16 +455,8 @@ function mapInspectionSource(
 ): ReceiptInspectionSource {
   const { purchaseOrderId, purchaseNo, supplierName, receiptNo, receivedAt, isVoided, voidReason } =
     header;
-  const {
-    id,
-    receiptId,
-    purchaseOrderLineId,
-    materialName,
-    materialCode,
-    variantCode,
-    unit,
-    receivedQuantity,
-  } = line;
+  const { id, receiptId, purchaseOrderLineId, materialName, materialCode, unit, receivedQuantity } =
+    line;
   return {
     receiptLineId: id,
     receiptId,
@@ -481,7 +470,6 @@ function mapInspectionSource(
     voidReason,
     materialName,
     materialCode,
-    variantCode,
     unit,
     receivedQuantity,
   };

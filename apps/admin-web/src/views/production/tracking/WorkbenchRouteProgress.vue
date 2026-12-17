@@ -61,7 +61,7 @@
                     size="small"
                     type="info"
                     effect="plain"
-                    >已取消</el-tag
+                    >不随卡</el-tag
                   >
                 </div>
               </div>

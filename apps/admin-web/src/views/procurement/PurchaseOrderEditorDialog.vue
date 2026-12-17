@@ -64,7 +64,7 @@
           size="small"
         >
           <el-table-column
-            :formatter="purchaseLineCode"
+            prop="materialCode"
             label="物料编码"
             min-width="125"
           />
@@ -135,7 +135,7 @@
           >
         </div>
         <p class="form-hint">
-          同一物料版本只列一行。计划含税总额按计划量 × 无税单价 ×（1 + 税率）推算。
+          同一物料只列一行。计划含税总额按计划量 × 无税单价 ×（1 + 税率）推算。
         </p>
         <el-table
           :data="editing.lines"
@@ -258,7 +258,6 @@ import PurchaseNumberInput from './PurchaseNumberInput.vue';
 import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
   draftLine,
-  purchaseLineCode,
   orderDraftPayload,
   purchaseQuoteFields,
   type DraftLine,

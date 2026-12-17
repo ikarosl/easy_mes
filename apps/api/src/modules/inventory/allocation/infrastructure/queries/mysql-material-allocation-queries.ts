@@ -53,16 +53,16 @@ function demandFilter(query: MaterialAllocationScope, values: string[]) {
     ['d.task_id', query.taskId],
     ['d.work_order_id', query.workOrderId],
     ['d.demand_id', query.demandId],
-    ['d.material_variant_id', query.materialVariantId],
+    ['d.material_id', query.materialId],
   ]) {
     if (value) {
       where += ` AND ${column} = CAST(? AS UNSIGNED)`;
       values.push(value);
     }
   }
-  if (query.variantCode) {
-    where += ' AND d.variant_code = ?';
-    values.push(query.variantCode);
+  if (query.materialCode) {
+    where += ' AND d.material_code = ?';
+    values.push(query.materialCode);
   }
   return where;
 }
@@ -85,7 +85,7 @@ function allocationDemandFilter(query: MaterialAllocationScope, values: string[]
     return `${where} AND (${openDemand} OR EXISTS (${recordedAllocation}))`;
   }
   return `${where} AND EXISTS (SELECT 1 FROM item_batch batch_scope
-    WHERE ${batchConditions.join(' AND ')} AND batch_scope.material_variant_id = d.material_variant_id
+    WHERE ${batchConditions.join(' AND ')} AND batch_scope.material_id = d.material_id
       AND (${openDemand} OR EXISTS (${recordedAllocation} AND a.batch_id = batch_scope.id)))`;
 }
 
@@ -130,17 +130,17 @@ export async function listMaterialAllocationDemands(
     allocationDemandFilter(query, values) +
     keywordFilter(
       query.keyword,
-      ['d.work_order_no', 'd.task_no', 'd.variant_code', 'm.material_name'],
+      ['d.work_order_no', 'd.task_no', 'd.material_code', 'm.material_name'],
       values,
     );
   const sql = `SELECT CAST(d.demand_id AS CHAR) AS demandId, d.request_kind AS requestKind, CAST(d.task_id AS CHAR) AS taskId,
       d.task_no AS taskNo, CAST(d.work_order_id AS CHAR) AS workOrderId, d.work_order_no AS workOrderNo,
-      CAST(d.material_variant_id AS CHAR) AS materialVariantId, d.variant_code AS variantCode,
+      CAST(d.material_id AS CHAR) AS materialId, d.material_code AS materialCode,
       m.material_name AS materialName, d.unit, d.version, d.requested_quantity AS requestedQuantity,
       d.issued_quantity AS issuedQuantity, ${outstandingQuantity} AS outstandingQuantity,
       ${reservedQuantity} AS reservedQuantity, ${availableToAllocate} AS availableToAllocateQuantity
     ${demandsWithReservations()}
-    JOIN material_variants v ON v.id = d.material_variant_id JOIN materials m ON m.id = v.material_id
+    JOIN materials m ON m.id = d.material_id
     ${where}`;
   const page = await pageOf<MaterialAllocationDemand>(sql, values, 'd.demand_id DESC', query);
   return {
@@ -192,7 +192,7 @@ export async function listMaterialAllocationRows(
       [
         'd.work_order_no',
         'd.task_no',
-        'd.variant_code',
+        'd.material_code',
         'b.batch_code',
         'a.pending_order_no',
         'a.issued_order_no',
@@ -213,7 +213,7 @@ export async function listMaterialAllocationRows(
   }
   const sql = `SELECT CAST(a.id AS CHAR) AS id, CAST(a.demand_id AS CHAR) AS demandId,
       CAST(d.task_id AS CHAR) AS taskId, CAST(a.batch_id AS CHAR) AS batchId, b.batch_code AS batchCode,
-      d.task_no AS taskNo, d.work_order_no AS workOrderNo, d.variant_code AS variantCode, d.unit,
+      d.task_no AS taskNo, d.work_order_no AS workOrderNo, d.material_code AS materialCode, d.unit,
       a.allocated_quantity AS allocatedQuantity, a.issued_quantity AS issuedQuantity, a.status,
       CAST(a.pending_order_id AS CHAR) AS pendingOrderId, a.pending_order_no AS pendingOrderNo,
       CAST(a.issued_order_id AS CHAR) AS issuedOrderId, a.issued_order_no AS issuedOrderNo,

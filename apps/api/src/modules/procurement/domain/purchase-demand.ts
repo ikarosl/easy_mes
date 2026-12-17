@@ -29,9 +29,7 @@ export interface DemandPurchaseLine {
   plannedQuantity: number;
 }
 
-export type CurrentDemand = PurchaseDemand & { materialVariantId: string };
-
-export function groupDemandDrafts(lines: DemandPurchaseLine[], demands: CurrentDemand[]) {
+export function groupDemandDrafts(lines: DemandPurchaseLine[], demands: PurchaseDemand[]) {
   const byCode = new Map(demands.map((d) => [d.materialCode, d]));
   const drafts = new Map<string, PurchaseDraftInput>();
   for (const line of lines) {
@@ -48,7 +46,7 @@ export function groupDemandDrafts(lines: DemandPurchaseLine[], demands: CurrentD
       remark: '按需求采购',
       lines: [],
     };
-    if (draft.lines.some((item) => item.materialVariantId === current.materialVariantId)) {
+    if (draft.lines.some((item) => item.materialId === current.materialId)) {
       throw new BusinessRuleError(
         'invalid-input',
         'INVALID_DOCUMENT',
@@ -56,7 +54,7 @@ export function groupDemandDrafts(lines: DemandPurchaseLine[], demands: CurrentD
       );
     }
     draft.lines.push({
-      materialVariantId: current.materialVariantId,
+      materialId: current.materialId,
       plannedQuantity: line.plannedQuantity,
     });
     drafts.set(line.supplierId, draft);

@@ -9,7 +9,7 @@ import type { PurchasePage } from '../../application/ports/purchase-order.reposi
 const sourceColumns = `CAST(l.id AS CHAR) AS purchaseOrderLineId,
   CAST(o.id AS CHAR) AS purchaseOrderId, o.purchase_no AS purchaseNo, s.supplier_name AS supplierName,
   CAST(o.supplier_id AS CHAR) AS supplierId,
-  CAST(l.material_variant_id AS CHAR) AS materialVariantId, l.variant_code_snapshot AS variantCode,
+  CAST(l.material_id AS CHAR) AS materialId, l.material_code_snapshot AS materialCode,
   l.unit_snapshot AS unit`;
 const quoteColumns = `${sourceColumns}, l.tax_exclusive_amount AS taxExclusiveAmount,
   CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent, CAST(l.gift_quantity AS CHAR) AS giftQuantity`;
@@ -50,7 +50,7 @@ export function readPurchasePricingQuote(
 /** 验证新关联时按采购写入顺序锁住主单、采购行。 */
 export function lockEligiblePurchasePricingReference(
   id: string,
-): Promise<Pick<PurchasePricingQuote, 'materialVariantId' | 'unit' | 'supplierId'> | null> {
+): Promise<Pick<PurchasePricingQuote, 'materialId' | 'unit' | 'supplierId'> | null> {
   return withTransaction(async (db) => {
     const [[line]] = await db.execute<(RowDataPacket & { orderId: string })[]>(
       `SELECT CAST(purchase_order_id AS CHAR) AS orderId
@@ -65,9 +65,9 @@ export function lockEligiblePurchasePricingReference(
     );
     if (!order) return null;
     const [[reference]] = await db.execute<
-      (RowDataPacket & Pick<PurchasePricingQuote, 'materialVariantId' | 'unit'>)[]
+      (RowDataPacket & Pick<PurchasePricingQuote, 'materialId' | 'unit'>)[]
     >(
-      `SELECT CAST(material_variant_id AS CHAR) AS materialVariantId, unit_snapshot AS unit
+      `SELECT CAST(material_id AS CHAR) AS materialId, unit_snapshot AS unit
        FROM procurement_order_line WHERE id = CAST(? AS UNSIGNED)
          AND purchase_order_id = CAST(? AS UNSIGNED) AND status IN ('open', 'closed') FOR SHARE`,
       [id, line.orderId],
@@ -77,19 +77,19 @@ export function lockEligiblePurchasePricingReference(
 }
 
 export function listPurchasePricingQuotes(query: {
-  materialVariantId?: string;
+  materialId?: string;
   supplierId?: string;
   unit?: string;
   keyword?: string;
   page?: number;
   pageSize?: number;
 }): Promise<PurchasePage<PurchasePricingQuote>> {
-  const { materialVariantId, keyword, page = 1, pageSize = 10 } = query;
+  const { materialId, keyword, page = 1, pageSize = 10 } = query;
   const parameters: (string | number)[] = [];
   let where = `WHERE ${eligible}`;
-  if (materialVariantId) {
-    where += ' AND l.material_variant_id = CAST(? AS UNSIGNED)';
-    parameters.push(materialVariantId);
+  if (materialId) {
+    where += ' AND l.material_id = CAST(? AS UNSIGNED)';
+    parameters.push(materialId);
   }
   if (query.supplierId) {
     where += ' AND o.supplier_id = CAST(? AS UNSIGNED)';
@@ -102,7 +102,7 @@ export function listPurchasePricingQuotes(query: {
   if (keyword) {
     const term = `%${keyword.replace(/[!%_]/g, '!$&')}%`;
     where +=
-      " AND (o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!' OR l.variant_code_snapshot LIKE ? ESCAPE '!' OR CAST(l.id AS CHAR) = ?)";
+      " AND (o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!' OR l.material_code_snapshot LIKE ? ESCAPE '!' OR CAST(l.id AS CHAR) = ?)";
     parameters.push(term, term, term, keyword);
   }
   return withTransaction(async (db) => {

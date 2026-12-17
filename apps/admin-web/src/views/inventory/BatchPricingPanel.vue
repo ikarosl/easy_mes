@@ -95,7 +95,7 @@
         v-if="latest"
         tone="warning"
       >
-        当前版本的单价来源
+        当前批次的单价来源
         {{ latest.purchasePrice ? batchPurchaseLineLabel(latest.purchasePrice) : '手动单价' }}，
         手动单价 {{ batchUnitPriceLabel(latest.manualUnitPrice, unit) }}， 默认采用
         {{ latest.priceSource ? batchPriceSourceLabels[latest.priceSource] : '未选择' }}。

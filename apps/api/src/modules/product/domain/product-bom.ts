@@ -29,9 +29,3 @@ export interface UpdateProductBom {
   version: number;
   lines: ProductBomLineInput[];
 }
-
-export interface BomMaterialVariantOption extends ProductBomMaterial {
-  materialVariantId: string;
-  variantCode: string;
-  selectable: boolean;
-}

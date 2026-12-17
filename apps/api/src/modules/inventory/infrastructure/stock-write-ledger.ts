@@ -30,13 +30,11 @@ interface StockPosting {
 interface StockBalanceChange {
   batchId: string;
   batchStatus: InventoryBatchStatus;
-  materialVariantId: string | null;
   materialId: string | null;
   quantityChange: number;
 }
 
-interface VariantBalanceChange {
-  variantId: string;
+interface MaterialBalanceChange {
   batchStatus: InventoryBatchStatus;
   materialId: string;
   quantityChange: number;
@@ -56,7 +54,7 @@ export async function confirmStockLines(
   for (const [index, line] of lines.entries()) {
     const stored = active[index];
     if (
-      line.materialVariantId !== stored.materialVariantId ||
+      line.materialId !== stored.materialId ||
       line.productId !== stored.productId ||
       line.code !== stored.code ||
       line.unit !== stored.unit
@@ -91,7 +89,6 @@ export async function confirmStockLines(
     balanceChanges.push({
       batchId,
       batchStatus: line.batchStatus,
-      materialVariantId: line.materialVariantId,
       materialId: line.materialId,
       quantityChange,
     });
@@ -145,12 +142,12 @@ async function createStockBatch(
     const batchCode = await allocateBusinessNumber(db, 'inventory_batch');
     await db.execute(
       `INSERT INTO item_batch
-         (batch_code, material_variant_id, product_id, item_code_snapshot, unit_snapshot,
+         (batch_code, material_id, product_id, item_code_snapshot, unit_snapshot,
           supplier_id, price_source, storage_location, expires_on, batch_parameter, batch_remark, batch_status, created_by, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', CAST(? AS UNSIGNED), CURRENT_TIMESTAMP(3))`,
       [
         batchCode,
-        line.materialVariantId,
+        line.materialId,
         line.productId,
         line.code,
         line.unit,
@@ -181,15 +178,14 @@ export async function updateStockBalances(
   checkUnreserved: boolean,
 ): Promise<void> {
   const batchChanges = new Map<string, number>();
-  const variantChanges = new Map<string, VariantBalanceChange>();
+  const materialChanges = new Map<string, MaterialBalanceChange>();
   for (const change of changes) {
-    const { batchId, batchStatus, materialVariantId, materialId, quantityChange } = change;
+    const { batchId, batchStatus, materialId, quantityChange } = change;
     batchChanges.set(batchId, (batchChanges.get(batchId) ?? 0) + quantityChange);
-    if (materialVariantId !== null && materialId !== null) {
-      const key = materialVariantId + '/' + batchStatus;
-      const previous = variantChanges.get(key);
-      variantChanges.set(key, {
-        variantId: materialVariantId,
+    if (materialId !== null) {
+      const key = materialId + '/' + batchStatus;
+      const previous = materialChanges.get(key);
+      materialChanges.set(key, {
         batchStatus,
         materialId,
         quantityChange: (previous?.quantityChange ?? 0) + quantityChange,
@@ -230,31 +226,31 @@ export async function updateStockBalances(
     }
   }
 
-  // 同一精确版本的不同批次状态分别更新，整单始终按同一顺序上锁。
-  for (const key of [...variantChanges.keys()].sort()) {
-    const { variantId, batchStatus, materialId, quantityChange } = variantChanges.get(key)!;
+  // 同一物料的不同批次状态分别更新，整单始终按同一顺序上锁。
+  for (const key of [...materialChanges.keys()].sort()) {
+    const { batchStatus, materialId, quantityChange } = materialChanges.get(key)!;
     if (quantityChange > 0) {
       await db.execute(
-        `INSERT INTO inventory_material_variant_balance
-         (material_variant_id, material_id, stock_status, batch_status, current_quantity)
-         VALUES (CAST(? AS UNSIGNED), CAST(? AS UNSIGNED), 'available', ?, 0)
+        `INSERT INTO inventory_material_balance
+         (material_id, stock_status, batch_status, current_quantity)
+         VALUES (CAST(? AS UNSIGNED), 'available', ?, 0)
          ON DUPLICATE KEY UPDATE current_quantity = current_quantity`,
-        [variantId, materialId, batchStatus],
+        [materialId, batchStatus],
       );
     }
     const [updated] = await db.execute<ResultSetHeader>(
-      `UPDATE inventory_material_variant_balance
+      `UPDATE inventory_material_balance
           SET current_quantity = current_quantity + CAST(? AS SIGNED)
-        WHERE material_variant_id = CAST(? AS UNSIGNED) AND material_id = CAST(? AS UNSIGNED)
+        WHERE material_id = CAST(? AS UNSIGNED)
           AND stock_status = 'available' AND batch_status = ?
           AND current_quantity >= CAST(? AS SIGNED)`,
-      [quantityChange, variantId, materialId, batchStatus, Math.max(0, -quantityChange)],
+      [quantityChange, materialId, batchStatus, Math.max(0, -quantityChange)],
     );
     if (updated.affectedRows !== 1) {
       throw new BusinessRuleError(
         'conflict',
         'STOCK_BALANCE_MISMATCH',
-        '物料版本余额与批次库存不一致，请先核对库存流水',
+        '物料余额与批次库存不一致，请先核对库存流水',
       );
     }
   }

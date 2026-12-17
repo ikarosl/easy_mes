@@ -36,8 +36,8 @@
           :column="3"
           size="small"
         >
-          <el-descriptions-item label="材料名称">{{ line.materialName }}</el-descriptions-item>
-          <el-descriptions-item label="物料版本">{{ line.variantCode }}</el-descriptions-item>
+          <el-descriptions-item label="物料名称">{{ line.materialName }}</el-descriptions-item>
+          <el-descriptions-item label="物料编码">{{ line.materialCode }}</el-descriptions-item>
           <el-descriptions-item label="供应商">{{ line.supplierName }}</el-descriptions-item>
           <el-descriptions-item label="采购单号">{{ line.purchaseNo }}</el-descriptions-item>
           <el-descriptions-item label="到货单号">{{ line.receiptNo }}</el-descriptions-item>

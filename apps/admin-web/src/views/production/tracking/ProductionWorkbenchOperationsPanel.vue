@@ -286,7 +286,7 @@
                 </el-button>
                 <el-tooltip
                   v-if="development && !trayMode"
-                  content="仅跳过打印，仍会登记首道工序到站"
+                  content="仅跳过打印，仍会登记首道随卡工序到站"
                 >
                   <el-button
                     :loading="creating"
@@ -1061,7 +1061,7 @@ function acceptVisit(card: TrackingCard | undefined): void {
   const visit = currentVisit.value;
   if (visit?.completedAt) {
     scanResult.value = card.requiredStepsCompleted
-      ? '本盘必做工序已全部报工，追踪卡不再占用烤盘。'
+      ? '本盘随卡工序已全部报工，追踪卡不再占用烤盘。'
       : '已确认本工序报工。';
   } else if (visit?.operatorId && visit.operatorCode && visit.operatorName) {
     rememberOperator({ id: visit.operatorId, code: visit.operatorCode, name: visit.operatorName });

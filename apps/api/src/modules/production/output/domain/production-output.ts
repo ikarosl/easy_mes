@@ -46,7 +46,7 @@ export function requireOutputCard(
     );
   if (card.quantity <= 0) throw outputConflict(`${name} 没有剩余数量，不能登记产出。`);
   if (!card.ready)
-    throw outputConflict(`${name} 还有待报工或未完成的必做工序，请查看追踪卡详情并补齐报工。`);
+    throw outputConflict(`${name} 还有待报工或未完成的随卡工序，请查看追踪卡详情并补齐报工。`);
   if (!selected) return;
   if (selected.trayNo !== card.trayNo)
     throw outputChanged(`${name} 绑定的烤盘已变，请刷新后重新核对盘号。`);

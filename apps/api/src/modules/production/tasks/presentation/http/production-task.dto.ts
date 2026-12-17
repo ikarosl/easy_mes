@@ -163,7 +163,12 @@ export class TaskRouteParamDto {
 }
 
 class RequiredStepsDto {
-  @ApiProperty({ type: [String], minItems: 1, maxItems: 200 })
+  @ApiProperty({
+    type: [String],
+    minItems: 1,
+    maxItems: 200,
+    description: '随卡工序对应的路线步骤 ID。',
+  })
   @IsArray()
   @ArrayMaxSize(200)
   @ValidateBy({
@@ -181,7 +186,7 @@ class TaskStepsDto extends RequiredStepsDto {
     minItems: 1,
     maxItems: 200,
     description:
-      '按任务执行顺序排列的全部路线步骤 ID，包含未勾选项。技术准备时与必做项一起提交。下达后省略时保持原顺序。',
+      '按任务顺序排列的全部路线步骤 ID，包含不随卡的工序。技术准备时与随卡工序一起提交。下达后省略时保持原顺序。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
@@ -390,7 +395,7 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
 }
 
 export class ProductionTaskStepDto implements TaskStep {
-  @ApiProperty()
+  @ApiProperty({ description: '该工序是否随卡。' })
   enabled!: boolean;
 
   @ApiProperty(databaseId)

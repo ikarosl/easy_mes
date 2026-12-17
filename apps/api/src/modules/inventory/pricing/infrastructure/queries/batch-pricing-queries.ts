@@ -26,7 +26,7 @@ interface BatchInboundQuantities {
 
 const pricingColumns = `CAST(b.id AS CHAR) AS batchId, b.batch_code AS batchCode, b.version,
   CAST(b.supplier_id AS CHAR) AS supplierId,
-  CAST(b.material_variant_id AS CHAR) AS materialVariantId, b.batch_status AS batchStatus,
+  CAST(b.material_id AS CHAR) AS materialId, b.batch_status AS batchStatus,
   b.unit_snapshot AS unit,
   b.manual_unit_price AS manualUnitPrice, b.price_source AS priceSource`;
 const batchInboundFrom = `${confirmedInboundFrom} AND io.source_type IN ('purchase', 'other')`;
@@ -40,7 +40,7 @@ export async function readPricingBatch(
 ): Promise<BatchPricingRow> {
   const [[batch]] = await db.execute<(RowDataPacket & BatchPricingRow)[]>(
     `SELECT ${pricingColumns} FROM item_batch b
-     WHERE b.id = CAST(? AS UNSIGNED) AND b.material_variant_id IS NOT NULL
+     WHERE b.id = CAST(? AS UNSIGNED) AND b.material_id IS NOT NULL
      ${lock ? 'FOR UPDATE' : ''}`,
     [batchId],
   );

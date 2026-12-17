@@ -520,18 +520,18 @@ const canPrice = computed(() => auth.hasPermission(purchaseOrderPermissions.pric
 interface PurchaseHistoryTarget {
   orderId: string;
   purchaseNo: string;
-  materialVariantId?: string;
-  variantCode?: string;
+  materialId?: string;
+  materialCode?: string;
 }
 const historyTarget = shallowRef<PurchaseHistoryTarget>();
 const inboundTarget = shallowRef<PurchaseLineDto>();
 const batchTarget = shallowRef<
-  Pick<PurchaseLineDto, 'id' | 'variantCode' | 'unit' | 'status'> & { purchaseNo: string }
+  Pick<PurchaseLineDto, 'id' | 'materialCode' | 'unit' | 'status'> & { purchaseNo: string }
 >();
 const historyTitle = computed(() => {
   const target = historyTarget.value;
   return target
-    ? [target.purchaseNo, target.variantCode, '变更记录'].filter(Boolean).join(' · ')
+    ? [target.purchaseNo, target.materialCode, '变更记录'].filter(Boolean).join(' · ')
     : '变更记录';
 });
 const history = useChangeHistory(
@@ -541,7 +541,7 @@ const history = useChangeHistory(
     (
       await listPurchaseOrderHistory(
         target.orderId,
-        { ...page, materialVariantId: target.materialVariantId },
+        { ...page, materialId: target.materialId },
         { signal, skipErrorHandling: true },
       )
     ).data,
@@ -552,8 +552,8 @@ function openHistory(order: PurchaseSummaryDto, line?: PurchaseLineDto): void {
   historyTarget.value = {
     orderId: order.id,
     purchaseNo: order.purchaseNo,
-    materialVariantId: line?.materialVariantId,
-    variantCode: line?.variantCode,
+    materialId: line?.materialId,
+    materialCode: line?.materialCode,
   };
 }
 
@@ -591,7 +591,7 @@ function openLineBatches(
   batchTarget.value = {
     id: line.id,
     purchaseNo: order.purchaseNo,
-    variantCode: line.variantCode,
+    materialCode: line.materialCode,
     unit: line.unit,
     status: line.status,
   };

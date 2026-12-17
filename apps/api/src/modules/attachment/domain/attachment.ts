@@ -19,7 +19,7 @@ export const attachmentOwnerTypes = [
   'product_process_step',
   'product_route_step',
   'product',
-  'material_variant',
+  'material',
   'production_batch_step',
 ] as const;
 export const attachmentReferenceSlots = [

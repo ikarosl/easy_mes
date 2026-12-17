@@ -189,13 +189,12 @@ watch(
 
 const stockLocation = computed((): StockLocation | undefined => {
   if (!canViewStock.value) return;
-  const materialVariantId =
-    props.kind === 'material' ? inventoryId(query.value.materialVariantId) : undefined;
+  const materialId = props.kind === 'material' ? inventoryId(query.value.materialId) : undefined;
   const batchId = inventoryId(query.value.batchId);
-  if (!materialVariantId && !batchId) return;
+  if (!materialId && !batchId) return;
   const materialView = query.value.materialView;
   return {
-    materialVariantId,
+    materialId,
     batchId,
     materialView: isMaterialStockView(materialView) ? materialView : 'available',
     transactionId: inventoryId(query.value.transactionId),
@@ -280,9 +279,7 @@ async function closeLocation(): Promise<void> {
 
 function openMaterial(id: string, view: MaterialStockView): void {
   if (!canViewStock.value) return;
-  openLocation(
-    inventoryLocation(props.kind, tab.value, { materialVariantId: id, materialView: view }),
-  );
+  openLocation(inventoryLocation(props.kind, tab.value, { materialId: id, materialView: view }));
 }
 
 function openAllocations(scope: MaterialAllocationScope): void {
@@ -313,7 +310,7 @@ function openBatch(id: string, transactionId?: string): void {
   openLocation(
     inventoryLocation(props.kind, tab.value, {
       ...inboundFilters.value,
-      materialVariantId: stockLocation.value?.materialVariantId,
+      materialId: stockLocation.value?.materialId,
       materialView: stockLocation.value?.materialView,
       batchId: id,
       transactionId,
@@ -322,12 +319,12 @@ function openBatch(id: string, transactionId?: string): void {
 }
 
 function changeMaterialView(view: MaterialStockView): void {
-  const id = stockLocation.value?.materialVariantId;
+  const id = stockLocation.value?.materialId;
   if (!id || !canViewStock.value) return;
   void router.replace(
     inventoryLocation(props.kind, tab.value, {
       ...inboundFilters.value,
-      materialVariantId: id,
+      materialId: id,
       materialView: view,
     }),
   );

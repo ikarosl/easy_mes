@@ -6,9 +6,9 @@
 
 采购入库每行默认新建批次，选已有批次的条件见[采购入库怎样选批次](../README.md#送货分两次来仓库怎样收)。更正已入账数量时沿用原批次。
 
-其他入库的每行默认新建独立批次。仓管员认定是同一批货时，可选由其他入库创建的可用批次，也可以把同单中同一精确物料版本、同单位的几行放进同一个新批次。成品按同一成品和单位核对。保存草稿只记录选择，确认时才取正式批号。其他出库可选已有的可用批次，包括采购批次。同单多行选同一批时，按合计数量检查余额。
+其他入库的每行默认新建独立批次。仓管员认定是同一批货时，可选由其他入库创建的可用批次，也可以把同单中同一物料、同单位的几行放进同一个新批次。成品按同一成品和单位核对。保存草稿只记录选择，确认时才取正式批号。其他出库可选已有的可用批次，包括采购批次。同单多行选同一批时，按合计数量检查余额。
 
-新建批次时由产品模块核对档案当前可用于其他入库。选已有批次时沿用批次的对象和单位，对应档案后来停用也可按上述规则办理其他出入库。物料单可有多个物料版本，成品单可有多个成品，一张单使用一种对象类型。
+新建批次时由产品模块核对档案当前可用于其他入库。选已有批次时沿用批次的对象和单位，对应档案后来停用也可按上述规则办理其他出入库。物料单可有多种物料，成品单可有多个成品，一张单使用一种对象类型。
 
 ## 单据、批次和库存流水怎样关联？
 
@@ -35,7 +35,7 @@
 | `inbound_detail` | `inbound_id`、`target_mode VARCHAR(16)`、`new_batch_key VARCHAR(100)`（可空）、`batch_id`（新批草稿可空） | 一项入库数量。已有批次选 `existing` 并保存批次 ID，分组值为空。新批选 `new`，每行默认有独立的非空分组值，指定共批才复用同组值，确认时回填批次 ID。分组值区分大小写。 |
 | `outbound_detail` | `outbound_id`、`batch_id` | 一项出库数量，保存草稿时就指定从哪个批次出。 |
 
-两表均有 `id`、`line_no INT UNSIGNED`、`material_variant_id` 和 `product_id`（二选一，其余为空）。`quantity INT UNSIGNED` 保存填单数量，确认后保留首次确认值。`effective_quantity INT UNSIGNED` 保存当前有效数量，首次确认时，未移除行取 `quantity`，此后随更正变化，允许 0 至 99,999,999。待确认、已取消以及草稿中已移除的行，此字段均为空。`item_code_snapshot VARCHAR(122)`、`item_name_snapshot VARCHAR(200)` 和 `unit_snapshot VARCHAR(20)` 保留办理时的完整编码、名称和单位。另存 `remark TEXT`（可空）、`is_removed TINYINT`（默认 0）。
+两表均有 `id`、`line_no INT UNSIGNED`、`material_id` 和 `product_id`（二选一，其余为空）。`quantity INT UNSIGNED` 保存填单数量，确认后保留首次确认值。`effective_quantity INT UNSIGNED` 保存当前有效数量，首次确认时，未移除行取 `quantity`，此后随更正变化，允许 0 至 99,999,999。待确认、已取消以及草稿中已移除的行，此字段均为空。`item_code_snapshot VARCHAR(122)`、`item_name_snapshot VARCHAR(200)` 和 `unit_snapshot VARCHAR(20)` 保留办理时的编码、名称和单位。另存 `remark TEXT`（可空）、`is_removed TINYINT`（默认 0）。
 
 入库明细的 `purchase_order_line_id` 和 `procurement_receipt_line_id` 分别引用 `procurement_order_line.id` 和 `procurement_receipt_line.id`。采购入库必填采购行，到货行可空。其他入库和生产退料两项均为空。确认后采购行、到货行和批次固定，入库量更正为 0 仍保留原关联。两个来源字段各与明细 ID 建一个索引，用于追溯历次实收。
 
@@ -52,9 +52,9 @@
 | 字段 | 含义 |
 | --- | --- |
 | `id`、`batch_code VARCHAR(100)` | 批次 ID、唯一库存批号。与出入库单号分别取号。 |
-| `material_variant_id`、`product_id` | 二选一，其余为空。分别引用 `material_variants.id`、`products.id`。基础物料由版本的 `material_id` 确定。 |
-| `item_code_snapshot VARCHAR(122)`、`unit_snapshot VARCHAR(20)` | 建批时的完整编码和基本单位。 |
-| `supplier_id BIGINT UNSIGNED`（可空） | 物料批次独立保存的供应商 ID。按物料版本、供应商、批次状态和 ID 建索引。批次列表按 ID 读取采购供应商的当前名称。成品批次留空。 |
+| `material_id`、`product_id` | 二选一，其余为空。分别引用 `materials.id`、`products.id`。 |
+| `item_code_snapshot VARCHAR(122)`、`unit_snapshot VARCHAR(20)` | 建批时的编码和基本单位。 |
+| `supplier_id BIGINT UNSIGNED`（可空） | 物料批次独立保存的供应商 ID。按物料、供应商、批次状态和 ID 建索引。批次列表按 ID 读取采购供应商的当前名称。成品批次留空。 |
 | `storage_location TEXT`、`expires_on DATE`、`batch_parameter VARCHAR(50)`、`batch_remark TEXT`（均可空） | 整批共用的库位、有效期至、参数和批次备注。明细备注单独保存在明细行的 `remark`。只存到期日，按[查询当天日期判断是否临期](purchase-inbound-design.md#哪些批次快到期了)。 |
 | `manual_unit_price VARCHAR(100)`（可空）、`price_source VARCHAR(16)`（可空） | 手动单价沿用采购报价的非负十进制输入。默认采用 `manual` 手动价或 `purchase` 采购推算价，未选择时留空。采购推算价按[采购取价公式](../../procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算)实时计算，批次修改用版本号核对。 |
 | `batch_status VARCHAR(24)`、`version INT UNSIGNED`、`created_by`、`created_at` | 初始 `available`，冻结为 `frozen`，停用为 `disabled`。版本默认 1。保留建批人和建批时间。 |
@@ -67,13 +67,13 @@
 | --- | --- | --- |
 | `inventory_transaction` | `id`、`batch_id`、`stock_status VARCHAR(24)`、`quantity_change INT`、`detail_type VARCHAR(24)`、`detail_id`、`posted_by`、`posted_at` | 每笔是一次已确认的数量增减。库存增加为正，减少为负。明细类型取 `inbound_detail`、`outbound_detail` 或 `quantity_correction`，后者的明细 ID 引用更正记录。类型与明细 ID 组合唯一，防止同一行或同一更正重复入账。按批次和流水 ID 查历史，沿明细和更正记录可找回原单。 |
 | `inventory_batch_balance` | `batch_id`、`stock_status VARCHAR(24)`、`current_quantity BIGINT` | 前两列作主键，一行是一个批次在一种库存状态下的余额。物料、成品共用。 |
-| `inventory_material_variant_balance` | `material_variant_id`、`material_id`、`stock_status VARCHAR(24)`、`batch_status VARCHAR(24)`、`current_quantity BIGINT` | 版本、库存状态、批次状态作主键。保留基础物料 ID 供跨版本合计。 |
+| `inventory_material_balance` | `material_id`、`stock_status VARCHAR(24)`、`batch_status VARCHAR(24)`、`current_quantity BIGINT` | 物料 ID、库存状态、批次状态作主键。物料 ID 对应 `materials.id`。 |
 
 库存状态区分可用、待检、冻结和不良。采购入库确认后记入可用库存。其他出入库办理可用批次的可用库存。两个余额字段创建时从 0 起累计，确认后不得为负。更正时追加差额流水，保留原记录。
 
-仓库在同一事务内追加流水并更新对应缓存。物料记账更新两张缓存，成品记账只更新批次余额。核对或重建时按流水汇总数量，物料版本余额按批次当前状态归类。查不到对应的余额行时，数量按零计。按基础物料查合计时，汇总各版本余额。
+仓库在同一事务内追加流水并更新对应缓存。物料记账更新两张缓存，成品记账只更新批次余额。核对或重建时按流水汇总数量，物料余额按批次当前状态归类。查不到对应的余额行时，数量按零计。
 
-冻结物料批次时，批次账面数量不变。库存模块在变更状态的同一事务内，将这批数量从版本余额的可用批次移到冻结批次。页面上可用库存和可领用账面量的区别见[库存余额](../README.md#库存历史和当前余额分别查哪里)。
+冻结物料批次时，批次账面数量不变。库存模块在变更状态的同一事务内，将这批数量从物料余额的可用批次移到冻结批次。页面上可用库存和可领用账面量的区别见[库存余额](../README.md#库存历史和当前余额分别查哪里)。
 
 ### 数量更正
 
@@ -118,21 +118,21 @@
 
 | 表 | 新增字段 | 为什么要保存 |
 | --- | --- | --- |
-| `outbound_detail` | `material_allocation_id`、`production_task_id`、`production_work_order_id`、`production_product_id` | 每条原领料明细对应一笔分配。保存领料时的任务、当时所属工单及当时生产的成品。独立任务的工单为空。物料精确版本、批次和单位沿用单据明细。 |
+| `outbound_detail` | `material_allocation_id`、`production_task_id`、`production_work_order_id`、`production_product_id` | 每条原领料明细对应一笔分配。保存领料时的任务、当时所属工单及当时生产的成品。独立任务的工单为空。物料、批次和单位沿用单据明细。 |
 | `inbound_detail` | `original_issue_detail_id` | 每条实际退料明细指向一条已确认的原领料出库明细，带回该批次。同一领料行可分次退。 |
 
 这些字段都是可空 ID，默认 NULL。出库明细按分配查待领、实领，按任务和工单查领料历史。入库明细按原领料行查待确认和已确认的退料。查询待确认占用取填单数量，已确认的领退按有效数量累计。数量控制由仓库在同一事务内检查。单据详情按领料行保存的任务、工单 ID 只读 `production_task.task_no`、`production_work_order.work_order_no` 展示单号。
 
 ## 物料库存汇总读取哪些资料？
 
-[库存余额查询](../infrastructure/queries/stock-queries.ts)按版本合并库存余额和[生产提供的未完成需求汇总](../../production/material-demand/infrastructure/task-material-outstanding.ts)，合并后在数据库内分页。生产查询读取 `production_material_demand` 的 `request_id`、`material_variant_id`、`status` 和 `requested_quantity`，以 `production_material_request` 的 `id`、`task_id` 关联 `production_task` 的 `id` 和 `status`。任务和工单明细另读取任务的 `task_no`、`work_order_id` 以及 `production_work_order` 的 `id`、`work_order_no`。
+[库存余额查询](../infrastructure/queries/stock-queries.ts)按物料 ID 合并库存余额和[生产提供的未完成需求汇总](../../production/material-demand/infrastructure/task-material-outstanding.ts)，合并后在数据库内分页。生产查询读取 `production_material_demand` 的 `request_id`、`material_id`、`status` 和 `requested_quantity`，以 `production_material_request` 的 `id`、`task_id` 关联 `production_task` 的 `id` 和 `status`。任务和工单明细另读取任务的 `task_no`、`work_order_id` 以及 `production_work_order` 的 `id`、`work_order_no`。
 
-库存余额查询只读 `material_variants` 的 `id`、`material_id`、`variant_code` 和 `status`，`materials` 的 `id`、`material_code`、`material_name`、`unit`、`category_id` 和 `status`，以及 `item_categories` 的 `id`、`item_kind` 和 `status`。计算口径见[库存缺口](../README.md#库存缺口和可分配库存怎么算)。
+库存余额查询只读 `materials` 的 `id`、`material_code`、`material_name`、`unit`、`category_id` 和 `status`，以及 `item_categories` 的 `id`、`item_kind` 和 `status`。计算口径见[库存缺口](../README.md#库存缺口和可分配库存怎么算)。
 
-[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、需求行编号（`production_material_demand.id`）、需求类型（`production_material_request.request_kind`）、精确版本及尚未领取的数量。[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或成品选择单据来源。
+[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、需求行编号（`production_material_demand.id`）、需求类型（`production_material_request.request_kind`）、物料 ID、物料编码及尚未领取的数量。[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或成品选择单据来源。
 
 ## 怎样保证确认和更正后能对上账？
 
 - 入库单使用 `RK`，出库单使用 `CK`，物料和成品的库存批号都使用 `KC`。前缀统一在[业务单号取号器](../../../common/numbering/mysql-business-number.ts)中维护。确认时锁定主单、核对状态与版本，按固定顺序锁定涉及的批次及余额，核对整单出库数量。建批、写流水、更新缓存、确认主单、成功审计和请求去重在同一事务内提交。操作失败时整单回滚。
 - 更正时锁定原主单和原明细，核对提交时看到的主单版本与有效数量。扣减核对批次余额和生产预留。领退更正同时核对原分配、已退和待确认退料。更正记录、差额流水、有效数量和主单版本更新、缓存、成功审计与去重结果同一事务提交。重复请求返回原更正记录 ID。
-- 在事务中按实际 ID 核对主单、明细、批次和产品资料的一致性。按物料版本或成品查批次、按单号查单、按对象类型和主单 ID 分页、按批次查流水、按原明细查更正记录均有对应索引。跨模块引用由负责模块核验。[数据库约定](../../../../../../docs/database-conventions.md)
+- 在事务中按实际 ID 核对主单、明细、批次和产品资料的一致性。按物料或成品查批次、按单号查单、按对象类型和主单 ID 分页、按批次查流水、按原明细查更正记录均有对应索引。跨模块引用由负责模块核验。[数据库约定](../../../../../../docs/database-conventions.md)

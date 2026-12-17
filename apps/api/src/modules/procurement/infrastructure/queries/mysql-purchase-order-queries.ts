@@ -120,7 +120,7 @@ export function getPurchaseOrder(
       !inbound.size &&
       !(await hasPurchaseReceiptHistory(db, id));
     const sources = includeDemandSources ? await readOriginalDemandSources(db, id) : undefined;
-    const names = await purchaseMaterialNames(lines.map((line) => line.materialVariantId));
+    const names = await purchaseMaterialNames(lines.map((line) => line.materialId));
     return {
       ...order,
       canCancel,
@@ -129,8 +129,8 @@ export function getPurchaseOrder(
         const facts = receipts.get(line.id);
         return {
           ...line,
-          demandSources: sources?.get(line.materialVariantId),
-          materialName: names.get(line.materialVariantId) ?? null,
+          demandSources: sources?.get(line.materialId),
+          materialName: names.get(line.materialId) ?? null,
           ...purchaseBilling(line, facts?.quantity ?? '0', inbound.get(line.id) ?? '0'),
           ...(includeReceiptHistory && (line.status === 'open' || line.status === 'closed')
             ? {

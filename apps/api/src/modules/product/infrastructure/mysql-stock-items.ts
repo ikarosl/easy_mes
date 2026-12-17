@@ -11,7 +11,6 @@ interface StockItemReference {
 
 interface StockItemSnapshot {
   id: string;
-  materialId: string | null;
   code: string;
   name: string;
   unit: string;
@@ -20,10 +19,9 @@ interface StockItemSnapshot {
 interface StockItemRow extends RowDataPacket, StockItemSnapshot {
   itemEnabled: number | string;
   categoryEnabled: number | string;
-  variantEnabled: number | string | null;
 }
 
-/** 复用仓库事务，建批资格保持到事务提交。已有批次仅核对档案引用。 */
+/** 在仓库事务中锁定档案和直属分类，按本次操作的要求校验启用状态。 */
 export function lockStockItems(
   kind: ProductCategoryKind,
   references: readonly StockItemReference[],
@@ -37,15 +35,15 @@ export function lockStockItems(
       throw new BusinessRuleError('invalid-input', 'INVALID_STOCK_ITEM', '请选择有效的库存对象');
     }
     const idParams = ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
-    const materialQuery = `SELECT CAST(v.id AS CHAR) AS id, CAST(m.id AS CHAR) AS materialId,
-        v.variant_code AS code, m.material_name AS name, m.unit,
-        m.status AS itemEnabled, c.status AS categoryEnabled, v.status AS variantEnabled
-      FROM material_variants v JOIN materials m ON m.id = v.material_id
+    const materialQuery = `SELECT CAST(m.id AS CHAR) AS id,
+        m.material_code AS code, m.material_name AS name, m.unit,
+        m.status AS itemEnabled, c.status AS categoryEnabled
+      FROM materials m
       JOIN item_categories c ON c.id = m.category_id
-      WHERE v.id IN (${idParams}) AND c.item_kind = ? ORDER BY v.id FOR SHARE`;
-    const productQuery = `SELECT CAST(p.id AS CHAR) AS id, NULL AS materialId,
+      WHERE m.id IN (${idParams}) AND c.item_kind = ? ORDER BY m.id FOR SHARE`;
+    const productQuery = `SELECT CAST(p.id AS CHAR) AS id,
         p.item_code AS code, p.product_name AS name, p.unit,
-        p.status AS itemEnabled, c.status AS categoryEnabled, NULL AS variantEnabled
+        p.status AS itemEnabled, c.status AS categoryEnabled
       FROM products p JOIN item_categories c ON c.id = p.category_id
       WHERE p.id IN (${idParams}) AND c.item_kind = ? ORDER BY p.id FOR SHARE`;
     const [rows] = await db.execute<StockItemRow[]>(
@@ -60,14 +58,12 @@ export function lockStockItems(
       }
       if (
         reference.requireEnabled &&
-        (!isEnabled(item.itemEnabled) ||
-          !isEnabled(item.categoryEnabled) ||
-          (kind === 'material' && !isEnabled(item.variantEnabled)))
+        (!isEnabled(item.itemEnabled) || !isEnabled(item.categoryEnabled))
       ) {
         throw new BusinessRuleError(
           'conflict',
           'STOCK_ITEM_DISABLED',
-          '只能为已启用的对象建批，请核对档案、分类和物料版本的状态',
+          `${kind === 'material' ? '物料' : '成品'} ${item.code} 或其直属分类已停用，请核对并启用后再办理。`,
         );
       }
     }

@@ -26,8 +26,8 @@ export class PurchaseStockPriceDto implements PurchaseStockPrice {
   @ApiProperty(text) purchaseNo!: string;
   @ApiProperty(text) supplierName!: string;
   @ApiProperty(text) supplierId!: string;
-  @ApiProperty(text) materialVariantId!: string;
-  @ApiProperty(text) variantCode!: string;
+  @ApiProperty(text) materialId!: string;
+  @ApiProperty(text) materialCode!: string;
   @ApiProperty(text) unit!: string;
   @ApiProperty(nullableText) taxExclusiveAmount!: string | null;
   @ApiProperty(text) taxRatePercent!: string;
@@ -50,7 +50,7 @@ class PricingPageDto {
 export class InventoryBatchPricingDto implements InventoryBatchPricing {
   @ApiProperty(text) batchId!: string;
   @ApiProperty({ type: Number }) version!: number;
-  @ApiProperty(text) materialVariantId!: string;
+  @ApiProperty(text) materialId!: string;
   @ApiProperty(nullableText) purchaseOrderLineId!: string | null;
   @ApiProperty(nullableText) manualUnitPrice!: string | null;
   @ApiProperty(source) priceSource!: BatchPriceSource | null;

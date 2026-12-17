@@ -24,7 +24,6 @@ import { attachmentPermissions } from '../../attachment/public-permissions.js';
 import { supplierPermissions } from '../../procurement/public.js';
 import {
   materialPermissions,
-  materialVariantPermissions,
   processRoutePermissions,
   processStepPermissions,
   productCategoryPermissions,
@@ -389,18 +388,6 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     group: '产品与物料',
     name: '启用和停用物料',
     code: materialPermissions.changeStatus,
-  },
-  {
-    parentGroup: '产品资料',
-    group: '产品与物料',
-    name: '新增物料版本',
-    code: materialVariantPermissions.create,
-  },
-  {
-    parentGroup: '产品资料',
-    group: '产品与物料',
-    name: '启用和停用物料版本',
-    code: materialVariantPermissions.changeStatus,
   },
   {
     parentGroup: '产品资料',

@@ -55,11 +55,11 @@
         :scrollbar-tabindex="0"
       >
         <el-table-column
-          label="精确版本"
+          label="物料"
           min-width="160"
         >
           <template #default="{ row }">
-            <strong>{{ row.variantCode }}</strong>
+            <strong>{{ row.materialCode }}</strong>
             <div class="secondary">{{ row.materialName }}</div>
           </template>
         </el-table-column>
@@ -137,7 +137,7 @@
               type="primary"
               :disabled="listLoading || listFailed"
               @click="openAction('manual', row)"
-              >按此版本追加</el-button
+              >按此物料追加</el-button
             >
             <el-button
               v-if="row.status === 'open' && row.outstandingQuantity > 0"
@@ -183,33 +183,79 @@
       </InlineHint>
       <template v-if="mode === 'initial' && basis?.lines.length && !basis.initialConfirmed">
         <InlineHint class="message">
-          {{ basis.source === 'work_order' ? '取自工单保存的物料清单。' : '取自成品物料清单。' }}
-          当前任务计划
+          任务计划量为
           {{
             formatQuantity(basis.plannedQuantity, taskInfo.unit)
-          }}。同种基础物料的各版本数量合计须等于计划量乘以单耗。
+          }}。初始需求按当前成品物料清单的单耗计算，确认后只能人工追加或关闭剩余需求。
         </InlineHint>
-        <TaskMaterialRequestEditor
-          :key="editorVersion"
-          ref="editor"
-          :task-id="task.id"
-          :initial="basis.lines"
-          :visible="visible"
-          :disabled="actionLocked"
-        />
+        <el-table
+          :data="basis.lines"
+          row-key="materialId"
+          max-height="50vh"
+        >
+          <el-table-column
+            prop="materialCode"
+            label="物料编码"
+            min-width="180"
+          />
+          <el-table-column
+            prop="materialName"
+            label="物料名称"
+            min-width="150"
+          />
+          <el-table-column
+            prop="unit"
+            label="单位"
+            width="84"
+          />
+          <el-table-column
+            prop="quantityPerUnit"
+            label="单耗"
+            min-width="100"
+            align="right"
+          />
+          <el-table-column
+            label="需求量"
+            min-width="140"
+            align="right"
+          >
+            <template #default="{ row }">
+              {{ formatAmount(row.requiredQuantity) }}
+            </template>
+          </el-table-column>
+          <el-table-column
+            v-if="initialError"
+            label="核对结果"
+            min-width="160"
+          >
+            <template #default="{ row }">
+              <el-text
+                v-if="!row.selectable"
+                type="danger"
+                >物料或直属分类已停用</el-text
+              >
+              <el-text
+                v-else-if="exceedsLimit(row.requiredQuantity)"
+                type="danger"
+                >需求量超出上限</el-text
+              >
+              <span v-else>—</span>
+            </template>
+          </el-table-column>
+        </el-table>
       </template>
       <template v-else-if="mode === 'manual' && manualReady">
         <InlineHint
-          v-if="repeatFrom && !repeatVariant"
+          v-if="repeatFrom && !repeatMaterial"
           tone="warning"
           class="message"
-          >原版本 {{ repeatFrom.variantCode }} 当前不可选，请改选启用版本。</InlineHint
+          >物料 {{ repeatFrom.materialCode }} 当前不可选，请改选其他物料。</InlineHint
         >
         <TaskMaterialRequestEditor
           key="manual"
           ref="editor"
           :task-id="task.id"
-          :repeat-variant="repeatVariant"
+          :repeat-material="repeatMaterial"
           :visible="visible"
           :disabled="actionLocked"
         />
@@ -219,7 +265,7 @@
           tone="warning"
           class="message"
         >
-          确认后关闭 {{ closeLine.variantCode }} 的剩余需求
+          确认后关闭 {{ closeLine.materialCode }} 的剩余需求
           {{ formatQuantity(closeLine.outstandingQuantity, closeLine.unit) }}。
         </InlineHint>
         <el-form
@@ -252,7 +298,9 @@
         >刷新用料需求</el-button
       >
       <el-button
-        v-else-if="actionReadError || submission.failure.value"
+        v-else-if="
+          actionReadError || submission.failure.value || (mode === 'initial' && blockedReason)
+        "
         :loading="actionLoading"
         :disabled="submitting"
         @click="refreshAction"
@@ -263,7 +311,11 @@
 </template>
 
 <script setup lang="ts">
-import { materialRequestKindLabels, workOrderMaxLength } from '@mes/contracts/production';
+import {
+  materialRequestKindLabels,
+  workOrderMaxLength,
+  workOrderQuantityMax,
+} from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type {
@@ -274,7 +326,7 @@ import type {
   TaskMaterialDemandPageDto,
   TaskMaterialPreviewDto,
   TaskMaterialRequestResultDto,
-  TaskMaterialVariantOptionDto,
+  TaskMaterialOptionDto,
 } from '../../../api/generated/api.schemas';
 import {
   addTaskMaterialDemands,
@@ -296,7 +348,7 @@ import {
   canWriteTaskMaterials,
   materialDemandStatusLabels,
   readOpenDemands,
-  readRepeatVariant,
+  readRepeatMaterial,
   readTaskMaterialPage,
 } from './task-material-demand';
 import { readProductionTask, type ProductionTask, type ProductionTaskItem } from './task-requests';
@@ -332,12 +384,12 @@ const editTask = shallowRef<ProductionTask>();
 const taskInfo = computed(() => editTask.value ?? props.task);
 const manualReady = ref(false);
 const repeatFrom = shallowRef<TaskMaterialDemandLineDto>();
-const repeatVariant = shallowRef<TaskMaterialVariantOptionDto>();
+const repeatMaterial = shallowRef<TaskMaterialOptionDto>();
 const closeLine = shallowRef<TaskMaterialDemandLineDto>();
 const closeReason = ref('');
 const closeReasonError = ref('');
 const editor = useTemplateRef<InstanceType<typeof TaskMaterialRequestEditor>>('editor');
-const editorVersion = ref(0);
+const numberFormatter = new Intl.NumberFormat('zh-CN');
 const actionLoading = ref(false);
 const actionPending = ref(false);
 const actionReadError = ref('');
@@ -375,11 +427,26 @@ const canWrite = computed(
         : taskInfo.value.status,
     ),
 );
+function formatAmount(quantity: string): string {
+  return numberFormatter.format(BigInt(quantity));
+}
+
+function exceedsLimit(quantity: string): boolean {
+  return BigInt(quantity) > BigInt(workOrderQuantityMax);
+}
+const initialError = computed(() => {
+  const lines = basis.value?.lines;
+  if (lines?.some((line) => !line.selectable)) return '物料或直属分类已停用，请核对成品物料清单。';
+  if (lines?.some((line) => exceedsLimit(line.requiredQuantity)))
+    return '单行需求量超过 99,999,999，请核对计划量和单耗。';
+  return '';
+});
 const blockedReason = computed(() => {
   if (!canWrite.value) return '已下达或正在执行的任务可以办理用料需求。';
   if (mode.value === 'initial') {
     if (basis.value?.initialConfirmed) return '任务已确认初始需求，缺料时可人工追加。';
     if (basis.value && !basis.value.lines.length) return '当前成品没有可带出的物料清单。';
+    return initialError.value;
   }
   if (mode.value === 'close' && !closeLine.value) return '当前需求已关闭或领齐。';
   return '';
@@ -395,7 +462,7 @@ const actionLocked = computed(
 );
 const canSubmit = computed(() => {
   if (actionLocked.value) return false;
-  if (mode.value === 'initial') return Boolean(editor.value && basis.value?.sourceVersion != null);
+  if (mode.value === 'initial') return basis.value?.productBomVersion != null;
   if (mode.value === 'manual') return Boolean(editor.value && editTask.value);
   return mode.value === 'close' && Boolean(closeLine.value);
 });
@@ -435,8 +502,9 @@ function changePageSize(size: number): void {
 function openAction(next: 'initial' | 'manual', previousDemand?: TaskMaterialDemandLineDto): void {
   if (!active() || !canWrite.value) return;
   manualReady.value = false;
+  basis.value = undefined;
   repeatFrom.value = previousDemand;
-  repeatVariant.value = undefined;
+  repeatMaterial.value = undefined;
   mode.value = next;
   void loadAction();
 }
@@ -479,7 +547,10 @@ async function loadAction(): Promise<void> {
       if (
         data?.taskId !== props.task.id ||
         !Array.isArray(data.lines) ||
-        !Number.isInteger(data.version)
+        !Number.isInteger(data.version) ||
+        (!data.initialConfirmed &&
+          (!Number.isInteger(data.productBomVersion) ||
+            data.lines.some((line) => !/^[1-9][0-9]*$/.test(line.requiredQuantity))))
       ) {
         throw new ApiRequestError('初始需求未加载完整。');
       }
@@ -493,15 +564,14 @@ async function loadAction(): Promise<void> {
       }
       basis.value = data;
       initialConfirmed.value = data.initialConfirmed;
-      editorVersion.value++;
     } else if (action === 'manual') {
       const task = await readProductionTask(props.task.id, read.signal);
       if (!read.isCurrent()) return;
       if (repeatFrom.value?.productId !== task.productId) repeatFrom.value = undefined;
       if (!manualReady.value && repeatFrom.value && canWriteTaskMaterials(task.status)) {
-        const variant = await readRepeatVariant(repeatFrom.value, read.signal);
+        const material = await readRepeatMaterial(repeatFrom.value, read.signal);
         if (!read.isCurrent()) return;
-        repeatVariant.value = variant;
+        repeatMaterial.value = material;
       }
       editTask.value = task;
       manualReady.value = true;
@@ -529,16 +599,16 @@ async function loadAction(): Promise<void> {
 
 async function refreshAction(): Promise<void> {
   if (submitting.value || actionLoading.value || refreshingDraft.value) return;
-  if (mode.value === 'initial' && dirty.value) {
+  if (mode.value === 'initial' && unconfirmed.value) {
     refreshingDraft.value = true;
     try {
       await RouteMessageBox.confirm(
-        '重新读取会放弃当前填写的版本和数量，确定继续吗？',
+        '还不能确认初始需求是否已保存。重新读取后将无法重试原请求，确定继续吗？',
         '重新读取初始需求',
         {
           type: 'warning',
           confirmButtonText: '重新读取',
-          cancelButtonText: '保留输入',
+          cancelButtonText: '返回核对',
         },
       );
     } catch {
@@ -569,23 +639,17 @@ async function save(): Promise<void> {
     );
     return;
   }
-  const request = editor.value?.prepare();
-  if (!request) return;
   const initial = basis.value;
-  if (
-    mode.value === 'initial' &&
-    initial &&
-    initial.source !== 'none' &&
-    initial.sourceVersion !== null
-  ) {
-    const { version, source, sourceVersion } = initial;
-    const { lines } = request;
+  if (mode.value === 'initial' && initial?.productBomVersion != null) {
+    const { version, productBomVersion } = initial;
     finish(
       await submission.submit((options) =>
-        confirmTaskInitialMaterials(id, { version, source, sourceVersion, lines }, options),
+        confirmTaskInitialMaterials(id, { version, productBomVersion }, options),
       ),
     );
   } else if (mode.value === 'manual' && editTask.value) {
+    const request = editor.value?.prepare();
+    if (!request) return;
     const payload = { version: editTask.value.version, ...request };
     finish(await submission.submit((options) => addTaskMaterialDemands(id, payload, options)));
   }

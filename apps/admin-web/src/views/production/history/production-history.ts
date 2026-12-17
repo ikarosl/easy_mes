@@ -94,23 +94,6 @@ const taskResultFields = {
   workOrderStatus: nullable(named(workOrderStatusLabels)),
 };
 
-function bomHistoryVersions(snapshot: unknown): Map<string, string> | null {
-  if (
-    !snapshot ||
-    typeof snapshot !== 'object' ||
-    !('lines' in snapshot) ||
-    !Array.isArray(snapshot.lines)
-  )
-    return null;
-  const versions = new Map<string, string>();
-  for (const line of snapshot.lines) {
-    if (!line || typeof line.materialCode !== 'string' || typeof line.variantCode !== 'string')
-      return null;
-    versions.set(line.materialCode, line.variantCode);
-  }
-  return versions;
-}
-
 export function describeWorkOrderChange(
   action: string,
   before: unknown,
@@ -118,17 +101,6 @@ export function describeWorkOrderChange(
 ): ChangeHistoryDescription | null {
   const title = lookup(workOrderHistoryActions, action);
   if (!title) return null;
-  if (action === 'work-order.bom.update') {
-    const oldVersions = bomHistoryVersions(before);
-    const newVersions = bomHistoryVersions(after);
-    if (!oldVersions || !newVersions) return null;
-    return {
-      title,
-      fields: Array.from(newVersions)
-        .filter(([code, variant]) => oldVersions.get(code) !== variant)
-        .map(([code, variant]) => ({ label: code, before: oldVersions.get(code), after: variant })),
-    };
-  }
   if (
     action === 'work-order.demo.mass-production.initialize' ||
     action === 'work-order.demo.research.initialize'
@@ -223,7 +195,7 @@ export function describeTaskChange(
     return null;
   const result = changes(title, taskFields, before, after);
   if (includesSteps && typeof after.requiredSteps === 'string' && after.requiredSteps)
-    result.fields?.push({ label: '必做工序', after: after.requiredSteps });
+    result.fields?.push({ label: '随卡工序', after: after.requiredSteps });
   if (action === 'production-task.finish') {
     const mode = lookup(taskFinishModeLabels, after.finishMode);
     if (!mode) return null;

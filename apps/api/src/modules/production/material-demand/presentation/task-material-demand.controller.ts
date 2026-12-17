@@ -33,6 +33,7 @@ import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
 import {
   WorkOrderIdParamDto,
   WorkOrderPageQueryDto,
+  WorkOrderSearchQueryDto,
 } from '../../presentation/http/work-order.dto.js';
 import type { TaskCommandContext } from '../../tasks/application/production-task.repository.js';
 import { TaskMaterialDemandService } from '../application/task-material-demand.service.js';
@@ -46,8 +47,7 @@ import {
   TaskMaterialDemandPageDto,
   TaskMaterialPreviewDto,
   TaskMaterialRequestResultDto,
-  TaskMaterialVariantOptionPageDto,
-  TaskMaterialVariantOptionsQueryDto,
+  TaskMaterialOptionPageDto,
 } from './task-material-demand.dto.js';
 
 const idempotencyHeader = {
@@ -87,18 +87,18 @@ export class TaskMaterialDemandController {
     return this.service.preview(id);
   }
 
-  @Get('variant-options')
+  @Get('material-options')
   @RequirePermission(taskPermissions.view)
   @ApiOperation({
-    operationId: 'listTaskMaterialVariantOptions',
-    summary: '查询任务用料的启用版本候选',
+    operationId: 'listTaskMaterialOptions',
+    summary: '查询任务可选的物料',
   })
-  @ApiOkResponse({ type: TaskMaterialVariantOptionPageDto })
-  listVariantOptions(
+  @ApiOkResponse({ type: TaskMaterialOptionPageDto })
+  listMaterialOptions(
     @Param() { id }: WorkOrderIdParamDto,
-    @Query() query: TaskMaterialVariantOptionsQueryDto,
-  ): Promise<TaskMaterialVariantOptionPageDto> {
-    return this.service.listVariantOptions(id, query);
+    @Query() query: WorkOrderSearchQueryDto,
+  ): Promise<TaskMaterialOptionPageDto> {
+    return this.service.listMaterialOptions(id, query);
   }
 
   @Post('actions/confirm-initial')

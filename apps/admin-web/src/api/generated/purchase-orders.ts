@@ -73,7 +73,7 @@ export const listPurchaseSupplierOptions = (
   );
 };
 /**
- * @summary 查询采购物料版本选项
+ * @summary 查询采购物料选项
  */
 export const listPurchaseMaterialOptions = (
   params?: ListPurchaseMaterialOptionsParams,

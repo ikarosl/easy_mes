@@ -15,7 +15,7 @@ export interface StockSearch {
   pageSize?: number;
   keyword?: string;
   kind?: InventoryKind;
-  materialVariantId?: string;
+  materialId?: string;
   productId?: string;
   batchId?: string;
   batchCode?: string;
@@ -39,7 +39,7 @@ export interface InventoryPage<T> {
 }
 
 export interface InventoryBalance {
-  materialVariantId: string;
+  materialId: string;
   code: string;
   name: string;
   unit: string;
@@ -77,7 +77,7 @@ export interface InventoryBatch extends BatchDetails {
   id: string;
   batchCode: string;
   kind: InventoryKind;
-  materialVariantId: string | null;
+  materialId: string | null;
   productId: string | null;
   code: string;
   name: string;
@@ -128,7 +128,7 @@ export interface InventoryLine extends BatchDetails {
   receivedAt: string | null;
   id: string;
   lineNo: number;
-  materialVariantId: string | null;
+  materialId: string | null;
   productId: string | null;
   code: string;
   name: string;

@@ -102,12 +102,12 @@ export function isMaterialStockView(value: unknown): value is MaterialStockView 
 }
 
 export interface MaterialStockSelection {
-  materialVariantId: string;
+  materialId: string;
   materialView: MaterialStockView;
 }
 
 export interface MaterialAllocationScope {
-  variantCode?: string;
+  materialCode?: string;
   batchCode?: string;
   taskId?: string;
   taskNo?: string;
@@ -121,7 +121,7 @@ export interface OrderLocation {
 }
 
 export interface StockLocation {
-  materialVariantId?: string;
+  materialId?: string;
   materialView: MaterialStockView;
   batchId?: string;
   transactionId?: string;
@@ -167,11 +167,11 @@ export type InboundFilters = {
 };
 
 export function materialStockLocation(
-  materialVariantId: string,
+  materialId: string,
   view: MaterialStockView = 'available',
 ): RouteLocationNamedRaw {
   return inventoryLocation('material', 'summary', {
-    materialVariantId,
+    materialId,
     materialView: view === 'available' ? undefined : view,
   });
 }

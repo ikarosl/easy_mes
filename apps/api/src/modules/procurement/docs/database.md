@@ -18,9 +18,9 @@
 
 ## 怎样从采购行查制单时的任务需求？
 
-按需求采购复用采购单和采购行。按采购单 ID 查 [操作日志](../../../common/audit/docs/database.md) 中 `action = 'purchase-order.create'` 的 `target_id`，在 `after_data.demandSources` 中按 `materialVariantId` 匹配采购行。每项记录物料编码和制单时的需求明细，含需求 ID、任务号和当时的未完成需求量。编辑草稿不会改写创建记录。这个数量不能当作向某家供应商订购的数量，实际采购量查采购行。
+按需求采购复用采购单和采购行。按采购单 ID 查 [操作日志](../../../common/audit/docs/database.md) 中 `action = 'purchase-order.create'` 的 `target_id`，在 `after_data.demandSources` 中按 `materialId` 匹配采购行。每项记录物料编码和制单时的需求明细，含需求 ID、任务号和当时的未完成需求量。编辑草稿不会改写创建记录。这个数量不能当作向某家供应商订购的数量，实际采购量查采购行。
 
-[采购需求查询](../infrastructure/queries/mysql-purchase-demands.ts)通过生产模块公开的任务需求查询取未完成需求，通过库存模块查询可用库存和入库量。只读 `material_variants.id/material_id`、`materials.id/material_code/material_name/unit/status/category_id` 和 `item_categories.id/item_kind/status`，用于按编码汇总和判断资料是否启用。保存草稿时由产品模块再次核对资料。
+[采购需求查询](../infrastructure/queries/mysql-purchase-demands.ts)通过生产模块公开的任务需求查询取未完成需求，通过库存模块查询可用库存和入库量。只读 `materials.id/material_code/material_name/unit/status/category_id` 和 `item_categories.id/item_kind/status`，用于按编码汇总和判断资料是否启用。保存草稿时由产品模块再次核对资料。
 
 ## 一张采购单向哪家供应商采购？
 
@@ -39,14 +39,14 @@
 
 ## 每种物料订多少，按什么价格计算？
 
-`procurement_order_line` 每行保存一个精确物料版本的采购约定。同单行号、同单物料版本各自唯一。采购依据及引用由写入事务核验，行状态和主单同步更新。
+`procurement_order_line` 每行保存一种物料的采购约定。同一采购单内，行号和物料 ID 各自唯一。采购依据及引用由写入事务核验，行状态和主单同步更新。
 
 | 字段 | 类型 | 空值及默认 | 含义 |
 | --- | --- | --- | --- |
 | id / purchase_order_id | BIGINT UNSIGNED | 自增主键 / 必填 | 明细及所属采购单 |
 | line_no | INT UNSIGNED | 必填 | 单内顺序 |
-| material_variant_id | BIGINT UNSIGNED | 必填 | 物料版本 ID |
-| material_code_snapshot / variant_code_snapshot / unit_snapshot | VARCHAR(100) / VARCHAR(122) / VARCHAR(20) | 必填 | 基础编码、完整版本编码和单位，下单后固定 |
+| material_id | BIGINT UNSIGNED | 必填 | 物料的 `materials.id` |
+| material_code_snapshot / unit_snapshot | VARCHAR(50) / VARCHAR(20) | 必填 | 物料编码和单位，下单后固定 |
 | planned_quantity | INT UNSIGNED | 必填 | 计划量，下单后固定 |
 | gift_quantity | BIGINT UNSIGNED | 默认 0 | 已确认的累计免收费件数，含赠送和免费补发 |
 | pricing_status | VARCHAR(24) | 默认 standard | 保留列，业务停用 |
