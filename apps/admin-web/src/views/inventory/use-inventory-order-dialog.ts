@@ -167,21 +167,34 @@ export function useInventoryOrderDialog(options: {
         ? 'dirty'
         : 'clean',
   );
+  const actions = computed(() =>
+    order.value
+      ? inventoryOrderActions(
+          direction,
+          order.value.status,
+          auth.hasPermission,
+          order.value.sourceType,
+        )
+      : [],
+  );
+  const submissionIntent = computed((): InventoryOrderIntent | undefined => {
+    const target = intent.value;
+    if (
+      target?.mode === 'detail' &&
+      order.value?.sourceType === 'purchase' &&
+      actions.value.includes('confirm')
+    ) {
+      return { ...target, mode: 'confirm' };
+    }
+    return target;
+  });
   const canSubmit = computed(() => {
     if (locked.value || readError.value || !isCurrent()) return false;
-    const target = intent.value;
+    const target = submissionIntent.value;
     if (!target || target.mode === 'detail') return false;
     if (target.mode === 'create')
       return Boolean(draft.value || purchaseDraft.value || productionDraft.value);
-    return Boolean(
-      order.value &&
-      inventoryOrderActions(
-        direction,
-        order.value.status,
-        auth.hasPermission,
-        order.value.sourceType,
-      ).includes(target.mode),
-    );
+    return actions.value.includes(target.mode);
   });
 
   watch(
@@ -329,7 +342,7 @@ export function useInventoryOrderDialog(options: {
   }
 
   async function save(): Promise<void> {
-    const target = intent.value;
+    const target = submissionIntent.value;
     if (!target || target.mode === 'detail' || !canSubmit.value) return;
     showErrors.value = true;
     const entry = order.value;
@@ -406,7 +419,7 @@ export function useInventoryOrderDialog(options: {
   }
 
   async function retry(): Promise<void> {
-    const target = intent.value;
+    const target = submissionIntent.value;
     if (target && target.mode !== 'detail') {
       const sourceType = order.value?.sourceType ?? target.sourceType;
       finish(target.mode, await submission.retry(), sourceType);
@@ -442,6 +455,8 @@ export function useInventoryOrderDialog(options: {
 
   return {
     active,
+    actions,
+    submissionIntent,
     loading,
     readError,
     order,

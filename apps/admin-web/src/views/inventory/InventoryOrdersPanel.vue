@@ -613,8 +613,19 @@ function completeAction({ mode, id, sourceType }: OrderCompletion): void {
   if (mode === 'confirm') emit('changed-balance');
   if (sourceType === 'production_issue' && (mode === 'create' || mode === 'cancel'))
     emit('changed-allocations');
+  if (mode === 'confirm' && sourceType === 'purchase' && !localIntent.value) {
+    emit('close-location');
+    return;
+  }
   localIntent.value = undefined;
-  if (mode === 'create' && sourceType === 'purchase') {
+  if (
+    mode === 'edit' &&
+    sourceType === 'purchase' &&
+    !props.orderLocation &&
+    auth.hasPermission(purchaseInboundPermissions.confirm)
+  ) {
+    localIntent.value = { mode: 'confirm', id, sourceType };
+  } else if (mode === 'create' && sourceType === 'purchase') {
     if (props.createFromReceiptLineId) {
       completedPurchase.value = { receiptLineId: props.createFromReceiptLineId, id };
     } else if (active.value) {

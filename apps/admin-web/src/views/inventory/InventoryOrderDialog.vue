@@ -2,7 +2,7 @@
   <RouteDialog
     :model-value="active && Boolean(intent)"
     :title="title"
-    :width="correctionId ? 'min(660px, calc(100% - 24px))' : 'min(1100px, calc(100% - 24px))'"
+    :width="dialogWidth"
     :show-close="closeStatus !== 'saving'"
     :close-on-press-escape="closeStatus !== 'saving'"
     :before-close="() => void closeDialog()"
@@ -104,11 +104,15 @@
           {{ duplicateConfirmation }} 在本单中重复，请先编辑草稿，移除重复行并核对本次实收总数。
         </InlineHint>
         <InlineHint
-          v-else-if="intent?.mode === 'confirm' && order.status === pendingOrderStatus[direction]"
+          v-else-if="
+            submissionIntent?.mode === 'confirm' && order.status === pendingOrderStatus[direction]
+          "
           tone="warning"
         >
-          确认后，本单
-          {{ order.lineCount }} 条明细将一并入账。{{ confirmHint }}
+          <template v-if="order.sourceType !== 'purchase'">
+            确认后，本单 {{ order.lineCount }} 条明细将一并入账。
+          </template>
+          {{ confirmHint }}
         </InlineHint>
         <InlineHint
           v-else-if="intent?.mode === 'cancel' && order.status === pendingOrderStatus[direction]"
@@ -129,7 +133,7 @@
           ref="details"
           :order="order"
           :line-id="lineId"
-          :browse="intent?.mode === 'detail'"
+          :browse="intent?.mode === 'detail' && !(submissionIntent?.mode === 'confirm' && locked)"
           @open-batch="(id, transactionId) => $emit('open-batch', id, transactionId)"
           @correct="openLineCorrections"
           @open-order="(target, location) => $emit('open-order', target, location)"
@@ -196,44 +200,36 @@
         @click="closeDialog"
         >关闭</el-button
       >
-      <template v-if="intent?.mode === 'detail' && order && !directCorrectionId">
+      <template v-if="submissionIntent?.mode === 'detail' && order && !directCorrectionId">
         <el-button
-          v-for="action in inventoryOrderActions(
-            direction,
-            order.status,
-            auth.hasPermission,
-            order.sourceType,
-          )"
+          v-for="action in actions"
           :key="action"
           :type="action === 'confirm' ? 'primary' : undefined"
           @click="$emit('act', action, order.id, order.sourceType)"
           >{{ actionLabel(action, order.sourceType) }}</el-button
         >
       </template>
-      <el-button
-        v-else-if="
-          duplicateConfirmation &&
-          order &&
-          inventoryOrderActions(
-            direction,
-            order.status,
-            auth.hasPermission,
-            order.sourceType,
-          ).includes('edit')
-        "
-        type="primary"
-        @click="$emit('act', 'edit', order.id, order.sourceType)"
-        >编辑草稿</el-button
-      >
-      <el-button
-        v-else-if="canSubmit || submission.submitting.value"
-        :disabled="Boolean(duplicateConfirmation)"
-        type="primary"
-        :loading="submission.submitting.value"
-        @click="save"
-      >
-        {{ primaryLabel }}
-      </el-button>
+      <template v-else-if="!directCorrectionId">
+        <el-button
+          v-if="
+            submissionIntent?.mode === 'confirm' &&
+            order?.sourceType === 'purchase' &&
+            actions.includes('edit')
+          "
+          :disabled="locked"
+          @click="$emit('act', 'edit', order.id, order.sourceType)"
+          >编辑草稿</el-button
+        >
+        <el-button
+          v-if="canSubmit || submission.submitting.value"
+          :disabled="Boolean(duplicateConfirmation)"
+          type="primary"
+          :loading="submission.submitting.value"
+          @click="save"
+        >
+          {{ primaryLabel }}
+        </el-button>
+      </template>
     </template>
   </RouteDialog>
 </template>
@@ -249,7 +245,6 @@ import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import InlineHint from '../../components/InlineHint.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
-import { useAuthStore } from '../../stores/auth';
 import InventoryDraftForm from './InventoryDraftForm.vue';
 import InventoryLineCorrections from './InventoryLineCorrections.vue';
 import InventoryOrderDetails from './InventoryOrderDetails.vue';
@@ -268,7 +263,6 @@ import {
   pendingOrderStatus,
 } from './inventory-presentation';
 import {
-  inventoryOrderActions,
   useInventoryOrderDialog,
   type InventoryOrderAction,
   type InventoryOrderIntent,
@@ -291,7 +285,6 @@ const emit = defineEmits<{
   'open-order': [direction: InventoryDirection, order: OrderLocation];
   'line-corrected': [];
 }>();
-const auth = useAuthStore();
 const directionLabel = inventoryDirectionLabels[props.direction];
 const details = useTemplateRef('details');
 const lineCorrections =
@@ -299,6 +292,8 @@ const lineCorrections =
 const productionForm = useTemplateRef('productionForm');
 const {
   active,
+  actions,
+  submissionIntent,
   loading,
   readError,
   order,
@@ -357,8 +352,13 @@ watch(
   { immediate: true },
 );
 
+const dialogWidth = computed(() => {
+  if (correctionId.value) return 'min(660px, calc(100% - 24px))';
+  if ((order.value?.sourceType ?? props.intent?.sourceType) === 'purchase') return '98%';
+  return 'min(1100px, calc(100% - 24px))';
+});
 const title = computed(() => {
-  const intent = props.intent;
+  const intent = submissionIntent.value;
   const suffix = order.value ? ` · ${order.value.orderNo}` : '';
   if (correctionId.value) return `数量更正${suffix}`;
   const sourceType =
@@ -383,10 +383,10 @@ const title = computed(() => {
   }
 });
 const primaryLabel = computed(() => {
-  if (props.intent?.mode === 'confirm')
+  if (submissionIntent.value?.mode === 'confirm')
     return inventoryOrderConfirmLabel(
       props.direction,
-      order.value?.sourceType ?? props.intent.sourceType,
+      order.value?.sourceType ?? submissionIntent.value.sourceType,
     );
   if (props.intent?.mode === 'cancel') return '确认取消';
   return '保存草稿';
@@ -401,7 +401,7 @@ const isProductionDocument = computed(() =>
 const duplicateConfirmation = computed(() => {
   const current = order.value;
   if (
-    props.intent?.mode !== 'confirm' ||
+    submissionIntent.value?.mode !== 'confirm' ||
     current?.sourceType !== 'purchase' ||
     current.status !== 'pending'
   )
@@ -418,7 +418,7 @@ const confirmHint = computed(() => {
   }
   if (props.direction === 'inbound') {
     if (order.value?.sourceType === 'purchase') {
-      return '请核对到货行、采购行和库存批次。确认后不能补选或改选，入库量填错可在原行更正。';
+      return '请核对到货行、采购行和库存批次，入库后不能再修改或补选。';
     }
     return props.kind === 'material'
       ? '请核对库存批次。确认后不能更换批次或补选采购行，入库量填错可在原行更正。'

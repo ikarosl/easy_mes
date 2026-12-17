@@ -173,7 +173,7 @@
               type="primary"
               :disabled="loading || failed"
               @click="$emit('edit', task, 'technical')"
-              >进入技术准备</el-button
+              >技术准备</el-button
             >
             <el-button
               v-if="dirty && canConfigureSteps"

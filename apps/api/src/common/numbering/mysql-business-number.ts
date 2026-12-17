@@ -66,7 +66,7 @@ export function handleNumberConflict(error: unknown): never {
     throw new BusinessRuleError(
       'conflict',
       'NUMBER_ALREADY_USED',
-      '该单号已被他人使用，请重新生成或修改单号。',
+      '该单号已被使用，请重新生成或修改单号。',
     );
   }
   throw error;

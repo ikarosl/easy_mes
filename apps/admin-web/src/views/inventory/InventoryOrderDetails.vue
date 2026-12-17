@@ -45,6 +45,7 @@
     <h3 v-if="!embedded">单据明细</h3>
     <el-table
       ref="detailsTable"
+      :class="{ 'purchase-details': compactPurchase }"
       :data="order.lines"
       row-key="id"
       :row-class-name="rowClass"
@@ -61,12 +62,12 @@
         v-if="order.direction === 'inbound'"
         label="ID"
         prop="id"
-        width="90"
+        :width="compactPurchase ? 42 : 90"
         show-overflow-tooltip
       />
       <el-table-column
         :label="inventoryItemKindLabels[order.kind]"
-        min-width="150"
+        :min-width="compactPurchase ? 108 : 150"
         show-overflow-tooltip
       >
         <template #default="{ row }">
@@ -77,7 +78,7 @@
       <el-table-column
         v-if="showPurchaseColumns"
         label="到货单"
-        min-width="160"
+        :min-width="compactPurchase ? 140 : 160"
         show-overflow-tooltip
       >
         <template #default="{ row }">
@@ -102,7 +103,7 @@
       <el-table-column
         v-if="showPurchaseColumns"
         label="采购单"
-        min-width="160"
+        :min-width="compactPurchase ? 134 : 160"
         show-overflow-tooltip
       >
         <template #default="{ row }">
@@ -125,7 +126,7 @@
       <el-table-column
         v-if="showPurchaseColumns"
         label="供应商"
-        min-width="108"
+        :min-width="compactPurchase ? 96 : 108"
         show-overflow-tooltip
       >
         <template #default="{ row }">{{ row.purchaseSource?.supplierName || '—' }}</template>
@@ -216,7 +217,7 @@
       </el-table-column>
       <el-table-column
         label="库存批次"
-        min-width="142"
+        :min-width="compactPurchase ? 126 : 142"
         show-overflow-tooltip
       >
         <template #default="{ row }">
@@ -234,7 +235,7 @@
       <el-table-column
         v-if="showInboundDetails"
         label="实际入库时间"
-        min-width="162"
+        :min-width="compactPurchase ? 98 : 162"
       >
         <template #default="{ row }">{{
           row.receivedAt ? formatInventoryTime(row.receivedAt) : '—'
@@ -243,7 +244,7 @@
       <el-table-column
         v-if="!completed || (!embedded && order.direction === 'outbound')"
         :label="completed ? '首次' + quantityLabel : '本次数量'"
-        min-width="123"
+        :min-width="compactPurchase ? 76 : 123"
         align="right"
       >
         <template #default="{ row }"
@@ -253,7 +254,7 @@
       <el-table-column
         v-if="completed"
         :label="quantityLabel"
-        min-width="125"
+        :min-width="compactPurchase ? 76 : 125"
         align="right"
       >
         <template #default="{ row }">
@@ -439,6 +440,7 @@ const canBrowseIssue = computed(
 const showPurchaseColumns = computed(
   () => props.order.direction === 'inbound' && props.order.sourceType === 'purchase',
 );
+const compactPurchase = computed(() => showPurchaseColumns.value && !props.embedded);
 const showInboundDetails = computed(
   () => props.order.direction === 'inbound' && props.order.sourceType !== 'production_return',
 );
@@ -540,6 +542,9 @@ function openOriginalIssue(line: InventoryLineDto): void {
 }
 .inventory-order-details {
   min-width: 0;
+}
+.purchase-details :deep(.el-table__cell .cell) {
+  padding-inline: 6px;
 }
 .inventory-order-details h3 {
   margin: 16px 0 10px;
