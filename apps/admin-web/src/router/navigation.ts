@@ -2,6 +2,7 @@ import type { RouteMeta, Router } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import type { ViewTab } from '../stores/tabs';
 import { inventoryRouteNames } from '../views/inventory/inventory-navigation';
+import { showWorkOrderControls } from '../views/production/work-order-visibility';
 
 interface NavigationItem {
   path: string;
@@ -62,7 +63,7 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
   );
   if (procurementItems.length)
     groups.push({ key: 'procurement', title: '采购管理', items: procurementItems });
-  const orders = resolveItem('production-orders');
+  const orders = showWorkOrderControls ? resolveItem('production-orders') : undefined;
   const tasks = resolveItem('production-tasks');
   const workbench = resolveItem('production-workbench');
   const tracking = resolveItem('production-tracking');

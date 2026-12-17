@@ -58,6 +58,7 @@
         @update:model-value="clearNumberError"
       />
       <el-form-item
+        v-if="showWorkOrderControls"
         label="所属工单"
         :error="workOrderTypeError"
       >
@@ -345,6 +346,7 @@ import InlineHint from '../../../components/InlineHint.vue';
 import ProductionNumberInput from '../ProductionNumberInput.vue';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
+import { showWorkOrderControls } from '../work-order-visibility';
 import WorkOrderOwnerPicker from '../work-orders/WorkOrderOwnerPicker.vue';
 import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
@@ -433,6 +435,7 @@ const blockedReason = computed(() => {
   const task = baseTask.value;
   if (!task || canOpenTaskEditor(task)) return '';
   if (task.status === 'cancelled') return '任务已取消，请在详情中查看任务资料。';
+  if (task.status === 'completed') return '任务已结束，请在详情中查看任务资料。';
   return '所属工单未开放，请在详情中查看任务资料。';
 });
 const isDraft = computed(() => !baseTask.value || baseTask.value.status === 'draft');

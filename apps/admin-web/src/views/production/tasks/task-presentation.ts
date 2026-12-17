@@ -7,6 +7,7 @@ import {
   type WorkOrderType,
 } from '@mes/contracts/production';
 import type { ProductionTaskItem } from './task-requests';
+import { showWorkOrderControls } from '../work-order-visibility';
 
 const taskStatusTags = {
   draft: 'info',
@@ -44,6 +45,7 @@ export function canEditTaskPlan(task: ProductionTaskItem): boolean {
 }
 
 export function canOpenTaskEditor(task: ProductionTaskItem): boolean {
+  if (!showWorkOrderControls && task.status === 'completed' && task.workOrderId) return false;
   return task.status !== 'cancelled' && canChangeTaskWorkOrder(task);
 }
 
