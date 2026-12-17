@@ -31,7 +31,7 @@
       >
     </el-form>
     <p>
-      按物料汇总全部来源任务。建议采购量从未完成需求中扣除可用库存、进行中采购行的未入库量和已有草稿量。入库后由仓库分配。
+      按物料汇总所有来源任务。首次加入采购时，系统从未完成需求中扣除可用库存、未入库量和已有草稿量，有缺口时自动填入本次采购量。
     </p>
     <el-alert
       v-if="readError"
@@ -49,30 +49,31 @@
       empty-text="没有匹配的未完成需求"
     >
       <el-table-column
-        type="expand"
-        width="45"
-      >
-        <template #default="{ row }">
-          <div class="sources">
-            <div
-              v-for="source in row.sources"
-              :key="source.demandId"
-            >
-              任务 {{ source.taskNo }} · 需求 ID {{ source.demandId }} · 未完成
-              {{ source.outstandingQuantity }} {{ row.unit }}
-            </div>
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column
         label="物料"
-        min-width="180"
+        min-width="220"
       >
         <template #default="{ row }"
           ><strong>{{ row.materialCode }}</strong> · {{ row.materialName }}（{{
             row.unit
           }}）</template
         >
+      </el-table-column>
+      <el-table-column
+        label="来源任务"
+        min-width="230"
+      >
+        <template #default="{ row }">
+          <div
+            v-for="source in row.sources"
+            :key="source.demandId"
+            class="demand-source"
+          >
+            <span>{{ source.taskNo }} · 需求 #{{ source.demandId }}</span>
+            <span v-if="row.sources.length > 1"
+              >{{ source.outstandingQuantity }} {{ row.unit }}</span
+            >
+          </div>
+        </template>
       </el-table-column>
       <el-table-column
         prop="outstandingQuantity"
@@ -85,13 +86,13 @@
         :key="column.key"
         :label="column.label"
         align="right"
-        min-width="110"
+        min-width="95"
       >
         <template #default="{ row }">{{ row.blockedReason ? '—' : row[column.key] }}</template>
       </el-table-column>
       <el-table-column
         label="操作"
-        min-width="150"
+        min-width="100"
       >
         <template #default="{ row }">
           <span v-if="row.blockedReason">{{ row.blockedReason }}</span>
@@ -165,17 +166,16 @@
       <el-table-column
         label="物料"
         min-width="200"
-        ><template #default="{ row }"
-          >{{ row.item.materialCode }} · {{ row.item.materialName }}</template
-        ></el-table-column
       >
-      <el-table-column
-        label="建议采购量（合计）"
-        width="160"
-        ><template #default="{ row }">{{
-          row.warning || row.item.suggestedQuantity
-        }}</template></el-table-column
-      >
+        <template #default="{ row }">
+          <div>{{ row.item.materialCode }} · {{ row.item.materialName }}</div>
+          <el-text
+            v-if="row.warning"
+            type="danger"
+            >{{ row.warning }}</el-text
+          >
+        </template>
+      </el-table-column>
       <el-table-column
         label="供应商"
         min-width="230"
@@ -263,7 +263,6 @@ const quantities = [
   { key: 'availableQuantity', label: '可用库存' },
   { key: 'pendingQuantity', label: '未入库量' },
   { key: 'draftQuantity', label: '已有草稿量' },
-  { key: 'suggestedQuantity', label: '建议采购量' },
 ];
 const props = defineProps<{ active: boolean; scope: SubmissionScope }>();
 const emit = defineEmits<{ saved: [ids: string[]]; review: [] }>();
@@ -357,7 +356,7 @@ async function refreshSelected() {
       if (current) line.item = current;
     }
     command.reset();
-    fieldError.value = '已刷新建议采购量。请核对保留的采购量和供应商。';
+    fieldError.value = '已刷新需求。请核对保留的本次采购量和供应商。';
     void load(page.value);
   } catch (error) {
     if (read.isCurrent()) fieldError.value = getRequestError(error).message;
@@ -431,9 +430,15 @@ function closeStatus() {
 defineExpose({ open, visible, closeStatus, reviewing, resume });
 </script>
 <style scoped>
-.sources {
-  padding: 8px 18px;
-  line-height: 1.8;
+.demand-source {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.demand-source > span + span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .el-pagination {
   margin: 12px 0;

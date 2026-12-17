@@ -101,6 +101,7 @@
           ref="orderTable"
           v-loading="loading"
           :data="orders"
+          :row-class-name="orderRowClass"
           :expand-row-keys="expanded"
           row-key="id"
           class="purchase-table"
@@ -611,6 +612,8 @@ const keyword = ref('');
 const status = ref<ListPurchaseOrdersParams['status']>();
 const filter = shallowRef<ListPurchaseOrdersParams>({});
 const orders = shallowRef<PurchaseSummaryDto[]>([]);
+const newDraftIds = shallowRef(new Set<string>());
+let draftHighlightTimer: number | undefined;
 const total = ref(0);
 const page = ref(1);
 const pageSize = ref(10);
@@ -706,6 +709,12 @@ async function refreshList(): Promise<void> {
     orders.value = data.items;
     total.value = data.total;
     refreshOnReturn = false;
+    if (newDraftIds.value.size && draftHighlightTimer === undefined) {
+      draftHighlightTimer = window.setTimeout(() => {
+        newDraftIds.value = new Set();
+        draftHighlightTimer = undefined;
+      }, 5000);
+    }
     const visible = new Set(data.items.map((item) => item.id));
     for (const id of details.keys()) {
       if (!visible.has(id)) {
@@ -938,11 +947,16 @@ function changed(id: string, type: PurchaseAction): void {
     ElMessage.success(type === 'place' ? '已正式下单。' : '已保存采购办理结果。');
   refreshChanged(id);
 }
-function savedDemandDrafts(ids: string[]) {
-  keyword.value = '';
-  status.value = 'draft';
-  search();
-  if (scope.isActive()) ElMessage.success(`已按供应商生成 ${ids.length} 张采购草稿。`);
+function orderRowClass({ row }: { row: PurchaseSummaryDto }): string {
+  return newDraftIds.value.has(row.id) ? 'new-draft-row' : '';
+}
+function savedDemandDrafts(ids: string[]): void {
+  window.clearTimeout(draftHighlightTimer);
+  draftHighlightTimer = undefined;
+  newDraftIds.value = new Set(ids);
+  page.value = 1;
+  void refreshList();
+  if (scope.isActive()) ElMessage.success(`已生成 ${ids.length} 张采购草稿。`);
 }
 function savedDraft(id: string, created: boolean): void {
   if (scope.isActive()) ElMessage.success('采购草稿已保存。');
@@ -987,6 +1001,7 @@ onDeactivated(() => {
 });
 onScopeDispose(() => {
   disposed = true;
+  window.clearTimeout(draftHighlightTimer);
   for (const id of expandedRequests.keys()) stopExpanded(id);
   unregister();
   window.removeEventListener('beforeunload', beforeUnload);
@@ -1022,6 +1037,13 @@ onScopeDispose(() => {
 }
 .purchase-table :deep(.el-table__header th) {
   background: var(--el-fill-color-light);
+}
+.purchase-table :deep(.el-table__row) {
+  transition: background-color 0.4s ease-out;
+}
+.purchase-table :deep(.new-draft-row) {
+  --el-table-tr-bg-color: var(--el-color-primary-light-9);
+  --el-table-row-hover-bg-color: var(--el-color-primary-light-8);
 }
 .expanded-lines {
   padding: 8px 16px 16px;
