@@ -14,8 +14,8 @@ export const acquireMethodLabels: Record<ProductDto['acquireMethod'], string> = 
 export const catalogTextLengths = {
   categoryCode: 64,
   categoryName: 100,
-  itemCode: 100,
-  productName: 200,
+  itemCode: 50,
+  productName: 50,
   unit: 20,
   remark: 5000,
 };

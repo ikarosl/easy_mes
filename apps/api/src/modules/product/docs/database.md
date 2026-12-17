@@ -32,8 +32,8 @@
 | 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | 否 | 自增 | 成品 ID，主键 |
-| `item_code` | `VARCHAR(100)` | 否 | 创建时提供 | 成品编码，创建后固定 |
-| `product_name` | `VARCHAR(200)` | 否 | 创建时提供 | 成品名称，可重名 |
+| `item_code` | `VARCHAR(50)` | 否 | 创建时提供 | 成品编码，创建后固定 |
+| `product_name` | `VARCHAR(50)` | 否 | 创建时提供 | 成品名称，可重名 |
 | `category_id` | `BIGINT UNSIGNED` | 否 | 创建时提供 | 直属分类的 `item_categories.id` |
 | `unit` | `VARCHAR(20)` | 否 | 创建时提供 | 基本单位，创建后固定 |
 | `acquire_method` | `VARCHAR(32)` | 否 | 创建时提供 | `self_made` 自制、`outsourced` 委外、`purchased` 外购 |

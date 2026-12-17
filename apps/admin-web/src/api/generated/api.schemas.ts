@@ -3079,12 +3079,12 @@ export interface ProductDto {
   id: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   itemCode: string;
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   productName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -3209,7 +3209,7 @@ export interface UpdateProductBomDto {
 export interface CreateProductDto {
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   productName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -3229,7 +3229,7 @@ export interface CreateProductDto {
   remark?: string | null;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   itemCode: string;
   /**
@@ -3243,7 +3243,7 @@ export interface CreateProductDto {
 export interface UpdateProductDto {
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   productName?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -3304,12 +3304,12 @@ export interface MaterialListItemDto {
   id: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   materialCode: string;
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   materialName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -3368,12 +3368,12 @@ export interface MaterialDto {
   id: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   materialCode: string;
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   materialName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -3411,12 +3411,12 @@ export interface MaterialVariantDto {
   materialId: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   materialCode: string;
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   materialName: string;
   /**
@@ -3431,7 +3431,7 @@ export interface MaterialVariantDto {
   minorVersion: number;
   /**
    * @minLength 1
-   * @maxLength 122
+   * @maxLength 50
    */
   variantCode: string;
   /**
@@ -3478,7 +3478,7 @@ export interface CreateFirstMaterialVariantDto {
 export interface CreateMaterialDto {
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   materialName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -3492,7 +3492,7 @@ export interface CreateMaterialDto {
   remark?: string | null;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   materialCode: string;
   /**
@@ -3512,7 +3512,7 @@ export interface CreateMaterialResultDto {
 export interface UpdateMaterialDto {
   /**
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 50
    */
   materialName?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -8379,7 +8379,7 @@ export type ListMaterialsParams = {
   /**
    * 精确查询基础编码。
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   materialCode?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */

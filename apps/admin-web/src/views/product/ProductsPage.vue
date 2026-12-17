@@ -235,7 +235,6 @@
           >
             <el-input
               v-model="draft.fields.itemCode"
-              :maxlength="catalogTextLengths.itemCode"
               :disabled="Boolean(draft.row)"
               placeholder="请输入产品编码"
               @input="clearFieldError('itemCode')"
@@ -248,7 +247,6 @@
           >
             <el-input
               v-model="draft.fields.productName"
-              :maxlength="catalogTextLengths.productName"
               placeholder="请输入产品名称"
               @input="clearFieldError('productName')"
             />

@@ -9,8 +9,8 @@
 | 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | 否 | 自增 | 基础物料 ID，主键 |
-| `material_code` | `VARCHAR(100)` | 否 | 建档时提供 | 基础编码，建档后固定 |
-| `material_name` | `VARCHAR(200)` | 否 | 建档时提供 | 物料名称，可重名 |
+| `material_code` | `VARCHAR(50)` | 否 | 建档时提供 | 基础编码，建档后固定 |
+| `material_name` | `VARCHAR(50)` | 否 | 建档时提供 | 物料名称，可重名 |
 | `category_id` | `BIGINT UNSIGNED` | 否 | 建档时提供 | 直属物料分类的 `item_categories.id` |
 | `unit` | `VARCHAR(20)` | 否 | 建档时提供 | 基本单位，建档后固定 |
 | `acquire_method` | `VARCHAR(32)` | 否 | 建档时提供 | `self_made` 自制、`outsourced` 委外、`purchased` 外购 |
@@ -35,7 +35,7 @@
 | `material_id` | `BIGINT UNSIGNED` | 否 | 建档时写入 | 所属 `materials.id` |
 | `major_version` | `INT UNSIGNED` | 否 | 建档时提供 | 大版本，范围 0 至 4,294,967,295 |
 | `minor_version` | `INT UNSIGNED` | 否 | 建档时提供 | 小版本，范围同大版本 |
-| `variant_code` | `VARCHAR(122)` | 否 | 由应用按基础编码和大小版本生成 | 完整编码，形如 `m721.022.312-1-2` |
+| `variant_code` | `VARCHAR(50)` | 否 | 由应用按基础编码和大小版本生成 | 完整编码，形如 `m721.022.312-1-2` |
 | `specification_file_ids` | `JSON` | 是 | `NULL` | 当前规格书附件的 ID 数组，ID 保存为十进制字符串，`NULL` 和空数组均表示无关联 |
 | `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，由应用校验 |
 | `remark` | `TEXT` | 是 | `NULL` | 此版本的备注 |

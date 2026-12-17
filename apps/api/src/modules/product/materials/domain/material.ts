@@ -8,8 +8,7 @@ import type { ProductSpecValues } from '../../domain/product-spec-values.js';
 
 export const materialKind = 'material';
 export const materialVariantVersionMax = 4_294_967_295;
-export const materialVariantCodeMaxLength =
-  productMaxLength.itemCode + 2 + 2 * String(materialVariantVersionMax).length;
+export const materialVariantCodeMaxLength = productMaxLength.itemCode;
 
 export const materialPermissions = {
   view: 'product:materials:view',
@@ -84,7 +83,14 @@ export function materialVariantCode(
   materialCode: string,
   { majorVersion, minorVersion }: Pick<MaterialVariantFields, 'majorVersion' | 'minorVersion'>,
 ): string {
-  return `${materialCode}-${majorVersion}-${minorVersion}`;
+  const code = `${materialCode}-${majorVersion}-${minorVersion}`;
+  if ([...code].length > materialVariantCodeMaxLength)
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      `完整编码含大小版本号和连字符，最多 ${materialVariantCodeMaxLength} 个字符。`,
+    );
+  return code;
 }
 
 export function requireMaterialVersionNumbers(majorVersion: number, minorVersion: number): void {

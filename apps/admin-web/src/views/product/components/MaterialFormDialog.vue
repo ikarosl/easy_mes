@@ -27,7 +27,6 @@
             <el-input
               v-model="draft.fields.materialCode"
               :disabled="draft.target.kind === 'edit'"
-              :maxlength="catalogTextLengths.itemCode"
               placeholder="例如 m721.022.312"
               @input="$emit('clear-error', 'materialCode')"
             />
@@ -39,7 +38,6 @@
           >
             <el-input
               v-model="draft.fields.materialName"
-              :maxlength="catalogTextLengths.productName"
               placeholder="请输入物料名称"
               @input="$emit('clear-error', 'materialName')"
             />

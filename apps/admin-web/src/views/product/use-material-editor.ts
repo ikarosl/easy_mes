@@ -153,7 +153,8 @@ export function useMaterialEditor(
 
   function clearFieldError(field: MaterialField): void {
     delete fieldErrors.value[field];
-    if (field === 'majorVersion' || field === 'minorVersion') delete fieldErrors.value.variantCode;
+    if (field === 'materialCode' || field === 'majorVersion' || field === 'minorVersion')
+      delete fieldErrors.value.variantCode;
   }
 
   function reviewList(): void {
@@ -237,6 +238,8 @@ export function useMaterialEditor(
     }
     if (target.kind === 'create' || target.kind === 'add-version') {
       const { majorVersion, minorVersion } = readMaterialVersion(editing);
+      if ([...materialVariantCode(editing)].length > catalogTextLengths.itemCode)
+        errors.variantCode = `完整编码含大小版本号和连字符，最多 ${catalogTextLengths.itemCode} 个字符。`;
       if (majorVersion === undefined)
         errors.majorVersion = versionFieldError(fields.majorVersion, '大版本');
       if (minorVersion === undefined)

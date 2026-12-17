@@ -104,6 +104,7 @@ const migrationsKeepingInitialTables = new Set([
   '0041_output_inbound',
   '0042_production_operation_quantities',
   '0043_manual_production_output',
+  '0044_catalog_text_limits',
 ]);
 
 // 这类迁移既建表也改已有表。核对其新增表，部分执行后按备份恢复。
