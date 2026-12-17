@@ -10,6 +10,7 @@ import {
 import {
   finishedProductKind,
   type ProductCategory,
+  type ProductCategoryDetail,
   type ProductCategoryOption,
   type ProductStatusChange,
 } from '../domain/product.js';
@@ -38,7 +39,10 @@ import {
 } from './ports/product.repository.js';
 import { uploadProductTechnicalFile } from './upload-product-technical-file.js';
 
-type CreateProductCategoryInput = Pick<CreateProductCategory, 'categoryCode' | 'categoryName'> &
+type CreateProductCategoryInput = Pick<
+  CreateProductCategory,
+  'categoryCode' | 'categoryName' | 'itemKind'
+> &
   Partial<CreateProductCategory>;
 type CreateProductInput = Pick<
   CreateProduct,
@@ -81,7 +85,7 @@ export class ProductService {
     });
   }
 
-  getCategory(id: string): Promise<ProductCategory> {
+  getCategory(id: string): Promise<ProductCategoryDetail> {
     return this.categories.get(id);
   }
 
@@ -91,7 +95,7 @@ export class ProductService {
         categoryCode: input.categoryCode.trim(),
         categoryName: input.categoryName.trim(),
         parentId: input.parentId ?? null,
-        itemKind: input.itemKind ?? finishedProductKind,
+        itemKind: input.itemKind,
         status: input.status ?? 1,
         remark: input.remark?.trim() || null,
       },

@@ -8,6 +8,7 @@ import type {
   CreateProductCategoryDto,
   ListProductCategoriesParams,
   ListProductCategoryOptionsParams,
+  ProductCategoryDetailDto,
   ProductCategoryDto,
   ProductCategoryOptionPageDto,
   ProductCategoryPageDto,
@@ -66,14 +67,15 @@ export const listProductCategoryOptions = (
  */
 export const getProductCategory = (
   id: string,
-  options?: SecondParameter<typeof apiRequest<ProductCategoryDto>>,
+  options?: SecondParameter<typeof apiRequest<ProductCategoryDetailDto>>,
 ) => {
-  return apiRequest<ProductCategoryDto>(
+  return apiRequest<ProductCategoryDetailDto>(
     { url: `/api/product/categories/${encodeURIComponent(String(id))}`, method: 'GET' },
     options,
   );
 };
 /**
+ * 修改对象类型时，分类不能关联产品、物料、上级或下级分类。停用的关联也计入。
  * @summary 编辑分类
  */
 export const updateProductCategory = (

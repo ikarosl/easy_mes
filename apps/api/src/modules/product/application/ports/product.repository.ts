@@ -4,6 +4,7 @@ import type {
   Product,
   ProductAcquireMethod,
   ProductCategory,
+  ProductCategoryDetail,
   ProductCategoryFields,
   ProductCategoryKind,
   ProductCategoryOption,
@@ -56,10 +57,7 @@ export interface WorkOrderProductOptionFilter extends CatalogPageFilter {
 
 export type WorkOrderProductOptionPage = CatalogPage<WorkOrderProductOption>;
 
-export type CreateProductCategory = ProductCategoryFields & {
-  itemKind: ProductCategoryKind;
-  status: ProductStatus;
-};
+export type CreateProductCategory = ProductCategoryFields & { status: ProductStatus };
 export type UpdateProductCategory = Partial<ProductCategoryFields> & { version: number };
 export type CreateProduct = Omit<ProductFields, 'specificationFileIds'> & {
   itemCode: string;
@@ -78,7 +76,7 @@ export abstract class ProductCategoryRepository {
   abstract listOptions(
     filter: ProductCategoryOptionFilter,
   ): Promise<CatalogPage<ProductCategoryOption>>;
-  abstract get(id: string): Promise<ProductCategory>;
+  abstract get(id: string): Promise<ProductCategoryDetail>;
   abstract create(input: CreateProductCategory, actorId: string): Promise<ProductCategory>;
   abstract update(
     id: string,

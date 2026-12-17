@@ -148,6 +148,7 @@
               <el-button
                 link
                 type="primary"
+                :disabled="Boolean(loadingCategoryId)"
                 @click="detail = row"
                 >查看</el-button
               >
@@ -155,8 +156,9 @@
                 v-if="canUpdate"
                 link
                 type="primary"
+                :loading="loadingCategoryId === row.id"
                 :disabled="busy || Boolean(draft)"
-                @click="openDraft(row)"
+                @click="editCategory(row.id)"
               >
                 编辑
               </el-button>
@@ -199,6 +201,27 @@
       @review="reviewList"
     >
       <el-form-item
+        label="对象类型"
+        :error="fieldErrors.itemKind"
+        required
+      >
+        <div>
+          <el-radio-group
+            v-model="draft.fields.itemKind"
+            :disabled="Boolean(draft.row && kindBlockedReason)"
+            @change="clearFieldError('itemKind')"
+          >
+            <el-radio
+              v-for="(label, value) in itemKindLabels"
+              :key="value"
+              :value="value"
+              >{{ label }}</el-radio
+            >
+          </el-radio-group>
+          <InlineHint v-if="draft.row && kindBlockedReason">{{ kindBlockedReason }}</InlineHint>
+        </div>
+      </el-form-item>
+      <el-form-item
         label="分类编码"
         :error="fieldErrors.categoryCode"
         required
@@ -221,22 +244,6 @@
           placeholder="请输入分类名称"
           @input="clearFieldError('categoryName')"
         />
-      </el-form-item>
-      <el-form-item
-        label="对象类型"
-        required
-      >
-        <el-select
-          v-model="draft.fields.itemKind"
-          :disabled="Boolean(draft.row)"
-        >
-          <el-option
-            v-for="(label, value) in itemKindLabels"
-            :key="value"
-            :label="label"
-            :value="value"
-          />
-        </el-select>
       </el-form-item>
       <el-form-item label="状态">
         <span v-if="draft.row">{{ catalogStatusLabel(draft.row.status) }}</span>
@@ -299,6 +306,7 @@
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
 import { computed, reactive, shallowRef } from 'vue';
 import type {
   ListProductCategoriesParams,
@@ -306,13 +314,17 @@ import type {
 } from '../../api/generated/api.schemas';
 import {
   createProductCategory,
+  getProductCategory,
   listProductCategories,
   setProductCategoryStatus,
   updateProductCategory,
 } from '../../api/generated/product-categories';
+import { getRequestError } from '../../api/http';
+import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
+import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import CatalogFormDialog from './CatalogFormDialog.vue';
 import {
   catalogDateTime,
@@ -321,7 +333,7 @@ import {
   checkCatalogText,
 } from './catalog-presentation';
 import { useCatalogActions } from './use-catalog-actions';
-import { useCatalogList, useCatalogPageScope } from './use-catalog-list';
+import { canShowCatalogError, useCatalogList, useCatalogPageScope } from './use-catalog-list';
 
 defineOptions({ name: 'ProductCategoriesPage' });
 
@@ -331,7 +343,7 @@ const itemKindLabels: Record<CategoryKind, string> = { finished_product: '产品
 interface CategoryFields {
   categoryCode: string;
   categoryName: string;
-  itemKind: CategoryKind;
+  itemKind: CategoryKind | undefined;
   enabled: boolean;
   remark: string;
 }
@@ -347,6 +359,9 @@ const query = reactive<{ categoryCode: string; categoryName: string; status: '' 
   status: '',
 });
 const detail = shallowRef<ProductCategoryDto>();
+const loadingCategoryId = shallowRef<string>();
+const editReads = useLatestReadRequest(() => (loadingCategoryId.value = undefined));
+const kindBlockedReason = shallowRef<string | null>(null);
 const {
   items,
   total,
@@ -387,6 +402,7 @@ const {
   toggleStatus,
 } = useCatalogActions<ProductCategoryDto, CategoryFields>(scope, {
   label: '分类',
+  draftPending: () => loadingCategoryId.value !== undefined,
   disableDescription:
     '停用后，新增或编辑资料时无法选择此分类。若为产品分类，直接归入它的产品也会从工单选项中移除。可重新启用。',
   recordLabel: (row) => `分类「${row.categoryName}（${row.categoryCode}）」`,
@@ -394,13 +410,14 @@ const {
     return {
       categoryCode: row?.categoryCode ?? '',
       categoryName: row?.categoryName ?? '',
-      itemKind: row?.itemKind ?? 'finished_product',
+      itemKind: row?.itemKind,
       enabled: row ? row.status === 1 : true,
       remark: row?.remark ?? '',
     };
   },
   validate(fields) {
     const errors: Partial<Record<keyof CategoryFields, string>> = {};
+    if (!fields.itemKind) errors.itemKind = '请选择对象类型。';
     const codeError = checkCatalogText(
       fields.categoryCode,
       '分类编码',
@@ -418,23 +435,46 @@ const {
   fieldFailure(error) {
     if (error.code === 'PRODUCT_CATEGORY_CODE_TAKEN')
       return { categoryCode: '此分类编码已使用，请输入其他编码。' };
+    if (error.code === 'PRODUCT_CATEGORY_KIND_IN_USE' && draft.value?.row) {
+      draft.value.fields.itemKind = draft.value.row.itemKind;
+      kindBlockedReason.value = error.message;
+      return { itemKind: '分类未保存。已恢复原对象类型，请核对后重新保存。' };
+    }
   },
   save(fields, row, options) {
     const payload = {
+      itemKind: fields.itemKind!,
       categoryCode: fields.categoryCode.trim(),
       categoryName: fields.categoryName.trim(),
       remark: fields.remark.trim() || null,
     };
     return row
       ? updateProductCategory(row.id, { ...payload, version: row.version }, options)
-      : createProductCategory(
-          { ...payload, itemKind: fields.itemKind, status: fields.enabled ? 1 : 0 },
-          options,
-        );
+      : createProductCategory({ ...payload, status: fields.enabled ? 1 : 0 }, options);
   },
   setStatus: setProductCategoryStatus,
   refreshList: loadPage,
 });
+
+async function editCategory(id: string): Promise<void> {
+  if (busy.value || draft.value || !canUpdate.value) return;
+  const { signal, isCurrent } = editReads.begin(scope.isCurrent);
+  loadingCategoryId.value = id;
+  try {
+    const { data } = await getProductCategory(id, { signal, skipErrorHandling: true });
+    if (!isCurrent()) return;
+    if (data?.id !== id) throw new Error('Invalid category');
+    kindBlockedReason.value = data.itemKindChangeBlockedReason;
+    editReads.invalidate();
+    openDraft(data);
+  } catch (cause) {
+    if (!isCurrent()) return;
+    editReads.invalidate();
+    const error = getRequestError(cause);
+    if (error.status === 403) scope.rejectViewPermission();
+    else if (canShowCatalogError(error)) ElMessage.error('分类详情未加载，请重新点击编辑。');
+  }
+}
 
 function resetQuery(): void {
   query.categoryCode = '';

@@ -15,11 +15,11 @@ import type {
   UpdateProductCategory,
 } from '../../application/ports/product.repository.js';
 import {
-  finishedProductKind,
   productCategoryKinds,
   productMaxLength,
   productStatuses,
   type ProductCategory,
+  type ProductCategoryDetail,
   type ProductCategoryKind,
   type ProductCategoryOption,
   type ProductStatus,
@@ -73,6 +73,10 @@ export class ProductCategoryOptionsQueryDto extends ProductCategoryKindQueryDto 
 }
 
 class ProductCategoryFieldsDto {
+  @ApiProperty(categoryItemKind)
+  @IsIn(productCategoryKinds)
+  itemKind!: ProductCategoryKind;
+
   @ApiProperty(categoryCode)
   @Transform(trimString)
   @IsString()
@@ -101,11 +105,6 @@ class ProductCategoryFieldsDto {
 }
 
 export class CreateProductCategoryDto extends ProductCategoryFieldsDto {
-  @ApiPropertyOptional({ ...categoryItemKind, default: finishedProductKind })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsIn(productCategoryKinds)
-  itemKind?: ProductCategoryKind;
-
   @ApiPropertyOptional({ ...catalogStatus, default: 1 })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(productStatuses)
@@ -151,6 +150,15 @@ export class ProductCategoryDto
 
   @ApiProperty(catalogDateTime)
   updatedAt!: string;
+}
+
+export class ProductCategoryDetailDto extends ProductCategoryDto implements ProductCategoryDetail {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '不能修改对象类型的原因。可修改时为 null。',
+  })
+  itemKindChangeBlockedReason!: string | null;
 }
 
 export class ProductCategoryPageDto extends CatalogPageDto implements CatalogPage<ProductCategory> {

@@ -2930,7 +2930,47 @@ export interface ProductCategoryOptionPageDto {
   items: ProductCategoryOptionDto[];
 }
 
+export interface ProductCategoryDetailDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  parentId: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  categoryCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  categoryName: string;
+  itemKind: ProductCategoryKind;
+  status: ProductStatus;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  remark: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /**
+   * 不能修改对象类型的原因。可修改时为 null。
+   * @nullable
+   */
+  itemKindChangeBlockedReason: string | null;
+}
+
 export interface CreateProductCategoryDto {
+  itemKind: ProductCategoryKind;
   /**
    * @minLength 1
    * @maxLength 64
@@ -2951,11 +2991,11 @@ export interface CreateProductCategoryDto {
    * @nullable
    */
   remark?: string | null;
-  itemKind?: ProductCategoryKind;
   status?: ProductStatus;
 }
 
 export interface UpdateProductCategoryDto {
+  itemKind?: ProductCategoryKind;
   /**
    * @minLength 1
    * @maxLength 64

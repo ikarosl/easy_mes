@@ -12,7 +12,7 @@
 | `parent_id` | `BIGINT UNSIGNED` | 是 | `NULL` | 上一级分类的 `id`，顶级分类为空 |
 | `category_code` | `VARCHAR(64)` | 否 | 创建时提供 | 分类编码，允许编辑 |
 | `category_name` | `VARCHAR(100)` | 否 | 创建时提供 | 分类名称 |
-| `item_kind` | `VARCHAR(30)` | 否 | `finished_product` | `finished_product` 表示产品分类，`material` 表示物料分类。建档后固定 |
+| `item_kind` | `VARCHAR(30)` | 否 | `finished_product` | `finished_product` 表示产品分类，`material` 表示物料分类。新增时必须指定，见[修改对象类型的条件](../README.md#分类的对象类型选错了怎么办) |
 | `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，受检查约束保护 |
 | `remark` | `TEXT` | 是 | `NULL` | 分类备注 |
 | `created_by` | `BIGINT UNSIGNED` | 否 | 创建时提供 | 创建人 ID，引用 `identity_user.id` |
@@ -21,7 +21,7 @@
 | `updated_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)`，修改时由数据库刷新 | 最近修改时间 |
 | `version` | `INT UNSIGNED` | 否 | `1` | 编辑与启停的并发校验版本 |
 
-唯一索引 `uk_item_categories_code` 按 `utf8mb4_0900_ai_ci` 比较分类编码。建立父子关系时，直属父分类须已启用，且与子分类的对象类型相同。应用在事务内锁定涉及的上级链，保证并发编辑也不能形成循环。父分类与办理人使用 ID 关联，由应用核对。
+唯一索引 `uk_item_categories_code` 按 `utf8mb4_0900_ai_ci` 比较分类编码。建立父子关系时，直属父分类须已启用，且与子分类的对象类型相同。应用在事务内锁定涉及的上级链，保证并发编辑也不能形成循环。父分类与办理人使用 ID 关联，由应用核对。修改对象类型时，先锁定分类，再查 `products.category_id`、`materials.category_id` 和 `item_categories.parent_id`。不能在同一次修改中换类型并设置或移除上级分类。
 
 ## `products` 怎样记录成品？
 

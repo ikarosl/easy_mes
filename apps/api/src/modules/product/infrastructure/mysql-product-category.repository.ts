@@ -1,6 +1,6 @@
-import { getPool } from '@mes/database';
+import { withTransaction } from '@mes/database';
 import { Injectable } from '@nestjs/common';
-import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
@@ -17,6 +17,7 @@ import {
   productErrorCodes,
   productVersionConflict,
   type ProductCategory,
+  type ProductCategoryDetail,
   type ProductCategoryKind,
   type ProductCategoryOption,
   type ProductStatus,
@@ -104,8 +105,12 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
     );
   }
 
-  get(id: string): Promise<ProductCategory> {
-    return readCategory(getPool(), id);
+  get(id: string): Promise<ProductCategoryDetail> {
+    return withTransaction(async (connection) => {
+      const category = await readCategory(connection, id);
+      const itemKindChangeBlockedReason = await readKindChangeBlockedReason(connection, category);
+      return { ...category, itemKindChangeBlockedReason };
+    });
   }
 
   create(input: CreateProductCategory, actorId: string): Promise<ProductCategory> {
@@ -145,14 +150,24 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
       const before = await readCategory(connection, id, 'FOR UPDATE');
       if (before.version !== input.version) throw productVersionConflict();
       const parentId = input.parentId === undefined ? before.parentId : input.parentId;
-      await assertAcyclicParent(connection, id, parentId, before.itemKind);
+      const itemKind = input.itemKind ?? before.itemKind;
+      if (itemKind !== before.itemKind) {
+        // 转入产品、物料和下级分类时都会对目标分类加共享锁。先锁定本行，再查当前关联。
+        const reason = await readKindChangeBlockedReason(connection, before);
+        if (reason) {
+          throw new BusinessRuleError('conflict', productErrorCodes.categoryKindInUse, reason);
+        }
+        if (parentId !== null) throw invalidCategory('修改对象类型时不能同时设置上级分类。');
+      }
+      await assertAcyclicParent(connection, id, parentId, itemKind);
 
       const [result] = await connection.execute<ResultSetHeader>(
-        `UPDATE item_categories SET parent_id = CAST(? AS UNSIGNED), category_code = ?, category_name = ?,
+        `UPDATE item_categories SET parent_id = CAST(? AS UNSIGNED), item_kind = ?, category_code = ?, category_name = ?,
          remark = ?, updated_by = CAST(? AS UNSIGNED), version = version + 1
          WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
         [
           parentId,
+          itemKind,
           input.categoryCode ?? before.categoryCode,
           input.categoryName ?? before.categoryName,
           input.remark === undefined ? before.remark : input.remark,
@@ -198,7 +213,7 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
 }
 
 async function readCategory(
-  connection: Pool | PoolConnection,
+  connection: PoolConnection,
   id: string | null,
   lock: 'FOR UPDATE' | 'FOR SHARE' | '' = '',
 ): Promise<ProductCategory> {
@@ -212,6 +227,29 @@ async function readCategory(
     throw new BusinessRuleError('not-found', productErrorCodes.categoryNotFound, '分类不存在');
   }
   return mapCategory(row);
+}
+
+async function readKindChangeBlockedReason(
+  connection: PoolConnection,
+  category: ProductCategory,
+): Promise<string | null> {
+  const [[counts]] = await connection.execute<RowDataPacket[]>(
+    `SELECT
+       (SELECT COUNT(*) FROM products WHERE category_id = CAST(? AS UNSIGNED)) AS products,
+       (SELECT COUNT(*) FROM materials WHERE category_id = CAST(? AS UNSIGNED)) AS materials,
+       (SELECT COUNT(*) FROM item_categories WHERE parent_id = CAST(? AS UNSIGNED)) AS children`,
+    [category.id, category.id, category.id],
+  );
+  const links: string[] = [];
+  if (Number(counts.products)) links.push(`${counts.products} 个产品`);
+  if (Number(counts.materials)) links.push(`${counts.materials} 种物料`);
+  if (category.parentId !== null) links.push('1 个上级分类');
+  if (Number(counts.children)) links.push(`${counts.children} 个下级分类`);
+  if (!links.length) return null;
+  if (category.parentId !== null || Number(counts.children)) {
+    return `已关联 ${links.join('、')}，不能修改对象类型。`;
+  }
+  return `已关联 ${links.join('、')}。全部移到其他同类型分类后，重新打开「编辑」即可修改对象类型。`;
 }
 
 export async function requireEnabledCatalogCategory(

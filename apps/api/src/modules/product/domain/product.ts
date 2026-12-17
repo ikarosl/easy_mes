@@ -25,6 +25,7 @@ export const technicalFilePermissions = {
 export const productErrorCodes = {
   categoryNotFound: 'PRODUCT_CATEGORY_NOT_FOUND',
   categoryCodeTaken: 'PRODUCT_CATEGORY_CODE_TAKEN',
+  categoryKindInUse: 'PRODUCT_CATEGORY_KIND_IN_USE',
   invalidCategory: 'PRODUCT_CATEGORY_INVALID',
   notFound: 'PRODUCT_NOT_FOUND',
   codeTaken: 'PRODUCT_CODE_TAKEN',
@@ -51,6 +52,7 @@ export type ProductCategoryKind = (typeof productCategoryKinds)[number];
 export type ProductStatus = (typeof productStatuses)[number];
 
 export interface ProductCategoryFields {
+  itemKind: ProductCategoryKind;
   categoryCode: string;
   categoryName: string;
   parentId: string | null;
@@ -59,11 +61,14 @@ export interface ProductCategoryFields {
 
 export interface ProductCategory extends ProductCategoryFields {
   id: string;
-  itemKind: ProductCategoryKind;
   status: ProductStatus;
   version: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProductCategoryDetail extends ProductCategory {
+  itemKindChangeBlockedReason: string | null;
 }
 
 export type ProductCategoryOption = Pick<

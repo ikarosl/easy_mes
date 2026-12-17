@@ -25,6 +25,7 @@ import { materialPermissions } from '../../materials/domain/material.js';
 import { CatalogIdParamDto, ProductStatusUpdateDto } from './catalog.dto.js';
 import {
   CreateProductCategoryDto,
+  ProductCategoryDetailDto,
   ProductCategoryDto,
   ProductCategoryOptionPageDto,
   ProductCategoryOptionsQueryDto,
@@ -73,9 +74,9 @@ export class ProductCategoryController {
   @Get(':id')
   @RequirePermission(productCategoryPermissions.view)
   @ApiOperation({ operationId: 'getProductCategory', summary: '查询分类详情' })
-  @ApiOkResponse({ type: ProductCategoryDto })
+  @ApiOkResponse({ type: ProductCategoryDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
-  get(@Param() { id }: CatalogIdParamDto): Promise<ProductCategoryDto> {
+  get(@Param() { id }: CatalogIdParamDto): Promise<ProductCategoryDetailDto> {
     return this.productService.getCategory(id);
   }
 
@@ -95,7 +96,11 @@ export class ProductCategoryController {
 
   @Patch(':id')
   @RequirePermission(productCategoryPermissions.update)
-  @ApiOperation({ operationId: 'updateProductCategory', summary: '编辑分类' })
+  @ApiOperation({
+    operationId: 'updateProductCategory',
+    summary: '编辑分类',
+    description: '修改对象类型时，分类不能关联产品、物料、上级或下级分类。停用的关联也计入。',
+  })
   @ApiOkResponse({ type: ProductCategoryDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto })
