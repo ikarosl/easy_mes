@@ -32,7 +32,7 @@ export function purchaseUnitPriceLabel(value: string, unit: string): string {
 }
 
 export function batchPurchaseLineLabel(line: PurchaseStockPriceDto): string {
-  return [line.purchaseNo, line.variantCode, line.supplierName].join(' · ');
+  return [line.purchaseNo, line.materialCode, line.supplierName].join(' · ');
 }
 
 export function batchPurchaseLineLocation(line: PurchaseStockPriceDto) {

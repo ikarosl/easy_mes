@@ -51,7 +51,6 @@ export interface ReceiptLine {
   lineNo: number;
   materialName: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
   receivedQuantity: number;
   version: number;
@@ -99,7 +98,6 @@ export interface ReceiptPurchaseOrderLine {
   lineNo: number;
   materialName: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
   plannedQuantity: number;
   receivedQuantity: string;
@@ -118,7 +116,6 @@ export interface ReceiptInspectionSource extends Omit<ReceiptSummary, 'id' | 'li
   purchaseOrderLineId: string;
   materialName: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
   receivedQuantity: number;
   voidReason: string | null;
@@ -134,7 +131,7 @@ export interface PurchaseInboundReceiptSource extends Omit<ReceiptSummary, 'id' 
   receiptId: string;
   receiptLineId: string;
   purchaseOrderLineId: string;
-  materialVariantId: string;
+  materialId: string;
   code: string;
   name: string;
   unit: string;

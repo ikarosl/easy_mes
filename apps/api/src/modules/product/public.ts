@@ -5,13 +5,8 @@ export type {
 } from './application/ports/product.repository.js';
 export { ProductService } from './application/product.service.js';
 export { ProductBomService } from './application/product-bom.service.js';
-export type { BomMaterialVariantFilter } from './application/ports/product-bom.repository.js';
-export type {
-  BomMaterialVariantOption,
-  ProductBom,
-  ProductBomLine,
-  ProductBomMaterial,
-} from './domain/product-bom.js';
+export type { BomMaterialFilter } from './application/ports/product-bom.repository.js';
+export type { ProductBom, ProductBomLine, ProductBomMaterial } from './domain/product-bom.js';
 export {
   productCategoryPermissions,
   productPermissions,
@@ -33,5 +28,9 @@ export {
   DemoMaterialSeedError,
   seedDemoMaterial,
 } from './infrastructure/mysql-seed-demo-materials.js';
-export { purchaseMaterialNames, purchaseMaterialOptions, requirePurchaseMaterial } from './infrastructure/purchasable-materials.js';
+export {
+  purchaseMaterialNames,
+  purchaseMaterialOptions,
+  requirePurchaseMaterial,
+} from './infrastructure/purchasable-materials.js';
 export { lockStockItems } from './infrastructure/mysql-stock-items.js';

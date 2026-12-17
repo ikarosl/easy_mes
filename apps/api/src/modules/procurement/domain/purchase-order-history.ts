@@ -34,7 +34,6 @@ const orderFields = {
 };
 const lineFields = {
   materialCode: text,
-  variantCode: text,
   unit: text,
   plannedQuantity: (value: unknown) =>
     typeof value === 'number' &&
@@ -70,9 +69,8 @@ export interface PurchaseHistoryFieldChange {
 }
 
 export interface PurchaseLineHistoryChange {
-  materialVariantId: string;
+  materialId: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
   kind: 'added' | 'removed' | 'updated';
   fields: PurchaseHistoryFieldChange[];
@@ -111,7 +109,7 @@ function readFields<Schema extends Record<string, ReadField>>(
   return Object.fromEntries(entries) as ReadFields<Schema>;
 }
 
-function readSnapshot(value: unknown, id: string, materialVariantId?: string) {
+function readSnapshot(value: unknown, id: string, materialId?: string) {
   const snapshot = asSnapshot(value);
   const order = asSnapshot(snapshot?.order);
   const orderValues = order?.id === id ? readFields(order, orderFields) : undefined;
@@ -120,11 +118,11 @@ function readSnapshot(value: unknown, id: string, materialVariantId?: string) {
   if (Array.isArray(snapshot?.lines)) {
     for (const entry of snapshot.lines) {
       const line = asSnapshot(entry);
-      const variant = line?.materialVariantId;
-      if (line?.orderId !== id || !isDatabaseId(variant)) continue;
-      if (materialVariantId !== undefined && materialVariantId !== variant) continue;
+      const lineMaterialId = line?.materialId;
+      if (line?.orderId !== id || !isDatabaseId(lineMaterialId)) continue;
+      if (materialId !== undefined && materialId !== lineMaterialId) continue;
       const values = readFields(line, lineFields);
-      if (values) lines.set(variant, values);
+      if (values) lines.set(lineMaterialId, values);
     }
   }
   return { orderValues, supplierId, lines, reason: snapshot?.reason };
@@ -157,16 +155,16 @@ function diffLines(
   after: Map<string, LineValues>,
 ): PurchaseLineHistoryChange[] {
   const result: PurchaseLineHistoryChange[] = [];
-  for (const materialVariantId of new Set([...after.keys(), ...before.keys()])) {
-    const previous = before.get(materialVariantId);
-    const next = after.get(materialVariantId);
+  for (const materialId of new Set([...after.keys(), ...before.keys()])) {
+    const previous = before.get(materialId);
+    const next = after.get(materialId);
     const identity = next ?? previous;
     if (!identity) continue;
     const fields = changes(purchaseLineHistoryFields, previous, next);
     if (!fields.length) continue;
-    const { materialCode, variantCode, unit } = identity;
+    const { materialCode, unit } = identity;
     const kind = previous === undefined ? 'added' : next === undefined ? 'removed' : 'updated';
-    result.push({ materialVariantId, materialCode, variantCode, unit, kind, fields });
+    result.push({ materialId, materialCode, unit, kind, fields });
   }
   return result;
 }
@@ -183,10 +181,10 @@ interface PurchaseOrderAuditEntry {
 export function describePurchaseOrderHistory(
   orderId: string,
   { beforeData, afterData, ...entry }: PurchaseOrderAuditEntry,
-  materialVariantId?: string,
+  materialId?: string,
 ): PurchaseOrderHistoryRecord {
-  const before = readSnapshot(beforeData, orderId, materialVariantId);
-  const after = readSnapshot(afterData, orderId, materialVariantId);
+  const before = readSnapshot(beforeData, orderId, materialId);
+  const after = readSnapshot(afterData, orderId, materialId);
   const orderFields =
     before.supplierId === after.supplierId
       ? orderHistoryFields.filter((field) => field !== 'supplierName')

@@ -21,9 +21,13 @@
       :column="3"
       size="small"
     >
-      <el-descriptions-item label="材料名称">{{ report.header.materialName }}</el-descriptions-item>
-      <el-descriptions-item label="材料编码">{{ report.header.materialCode }}</el-descriptions-item>
-      <el-descriptions-item label="规格型号">{{ report.header.variantCode }}</el-descriptions-item>
+      <el-descriptions-item label="物料名称">{{ report.header.materialName }}</el-descriptions-item>
+      <el-descriptions-item
+        label="物料编码"
+        :span="2"
+      >
+        <span class="report-text">{{ report.header.materialCode }}</span>
+      </el-descriptions-item>
       <el-descriptions-item label="供应商">{{ report.header.supplierName }}</el-descriptions-item>
       <el-descriptions-item label="采购单号">{{ report.header.purchaseNo }}</el-descriptions-item>
       <el-descriptions-item label="来料批次号">{{ report.header.receiptNo }}</el-descriptions-item>

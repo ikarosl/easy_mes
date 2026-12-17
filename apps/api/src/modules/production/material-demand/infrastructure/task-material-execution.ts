@@ -8,8 +8,8 @@ import { type MaterialDemandStatus } from '../domain/task-material-demand.js';
 
 export interface StockTaskMaterialDemand {
   id: string;
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   unit: string;
   requestedQuantity: number;
   issuedQuantity: number;
@@ -37,8 +37,8 @@ export function lockTaskMaterialDemandsForStock(taskId: string, demandIds: reado
       const [rows] = await db.execute<
         (RowDataPacket & Omit<StockTaskMaterialDemand, 'issuedQuantity'>)[]
       >(
-        `SELECT CAST(d.id AS CHAR) AS id, CAST(d.material_variant_id AS CHAR) AS materialVariantId,
-                d.variant_code AS variantCode, d.unit, d.requested_quantity AS requestedQuantity,
+        `SELECT CAST(d.id AS CHAR) AS id, CAST(d.material_id AS CHAR) AS materialId,
+                d.material_code AS materialCode, d.unit, d.requested_quantity AS requestedQuantity,
                 d.closed_quantity AS closedQuantity, d.version, d.status,
                 CAST(r.product_id AS CHAR) AS requestedForProductId
            FROM production_material_demand d JOIN production_material_request r ON r.id = d.request_id

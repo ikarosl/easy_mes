@@ -120,12 +120,12 @@ async function snapshot(db: PoolConnection, orderId: string) {
 
 async function prepareDraft(db: PoolConnection, draft: PurchaseDraftInput) {
   await requirePurchaseSupplier(db, draft.supplierId);
-  const versions = new Set<string>();
+  const materialIds = new Set<string>();
   const lines = [];
   for (const line of draft.lines) {
-    if (versions.has(line.materialVariantId)) invalidDocument('同一物料版本只能列一条采购行');
-    versions.add(line.materialVariantId);
-    const material = await requirePurchaseMaterial(line.materialVariantId);
+    if (materialIds.has(line.materialId)) invalidDocument('同一物料只能列一条采购行');
+    materialIds.add(line.materialId);
+    const material = await requirePurchaseMaterial(line.materialId, lines.length + 1, 'draft');
     lines.push({ ...line, material, amounts: normalizePurchaseAmounts(line) });
   }
   return lines;
@@ -142,15 +142,14 @@ async function insertDraftLines(
     lineNo += 1;
     await db.execute(
       `INSERT INTO procurement_order_line
-       (purchase_order_id, line_no, material_variant_id, material_code_snapshot, variant_code_snapshot,
+       (purchase_order_id, line_no, material_id, material_code_snapshot,
         unit_snapshot, planned_quantity, tax_exclusive_amount, tax_rate_percent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         lineNo,
-        material.materialVariantId,
+        material.materialId,
         material.materialCode,
-        material.variantCode,
         material.unit,
         line.plannedQuantity,
         amounts.taxExclusiveAmount,
@@ -207,12 +206,12 @@ async function executeOrderCommand(
       requirePurchaseState(order.status, ['draft']);
       await requirePurchaseSupplier(db, order.supplierId);
       for (const line of lines) {
-        const material = await requirePurchaseMaterial(line.materialVariantId);
+        const material = await requirePurchaseMaterial(line.materialId, line.lineNo, 'place');
         const [saved] = await db.execute<ResultSetHeader>(
-          `UPDATE procurement_order_line SET material_code_snapshot = ?, variant_code_snapshot = ?,
+          `UPDATE procurement_order_line SET material_code_snapshot = ?,
              unit_snapshot = ?, status = 'open', version = version + 1
            WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
-          [material.materialCode, material.variantCode, material.unit, line.id, line.version],
+          [material.materialCode, material.unit, line.id, line.version],
         );
         requireVersion(saved.affectedRows, 1);
       }

@@ -38,14 +38,14 @@ const label = computed(
   () =>
     ({
       supplier: '供应商',
-      material: '物料版本',
+      material: '物料',
     })[props.kind],
 );
 const placeholder = computed(
   () =>
     ({
       supplier: '搜索供应商',
-      material: '搜索物料名称或版本编码',
+      material: '搜索物料名称或编码',
     })[props.kind],
 );
 
@@ -67,8 +67,8 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
           return {
             total: data.total,
             items: data.items.map((item) => ({
-              id: item.materialVariantId,
-              label: `${purchaseMaterialLabel(item)}${item.variantStatus === 0 ? '（版本已停用）' : ''}`,
+              id: item.materialId,
+              label: purchaseMaterialLabel(item),
               unit: item.unit,
             })),
           };

@@ -106,10 +106,6 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
-    path: 'product/material-variants',
-    redirect: { name: 'product-products', query: { tab: 'materials' } },
-  },
-  {
     path: 'product/categories',
     name: 'product-categories',
     component: () => import('../views/product/ProductCategoriesPage.vue'),

@@ -39,7 +39,7 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 class MaterialAllocationScopeDto extends InventoryPageQueryDto {
   @ApiPropertyOptional(idField) @optional() @validId() workOrderId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() demandId?: string;
-  @ApiPropertyOptional(idField) @optional() @validId() materialVariantId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
   @ApiPropertyOptional({ type: String, maxLength: 200 })
   @optional()
@@ -70,15 +70,15 @@ export class MaterialAllocationDemandQueryDto extends IntersectionType(
   @ApiPropertyOptional({
     type: String,
     minLength: 1,
-    maxLength: 122,
-    description: '精确匹配完整物料编码',
+    maxLength: 50,
+    description: '精确匹配物料编码',
   })
   @optional()
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(122)
-  variantCode?: string;
+  @MaxLength(50)
+  materialCode?: string;
 }
 
 export class MaterialAllocationQueryDto extends MaterialAllocationDemandQueryDto {
@@ -136,8 +136,8 @@ class MaterialAllocationDemandDto {
   @ApiProperty() taskNo!: string;
   @ApiProperty({ type: String, nullable: true }) workOrderId!: string | null;
   @ApiProperty({ type: String, nullable: true }) workOrderNo!: string | null;
-  @ApiProperty() materialVariantId!: string;
-  @ApiProperty() variantCode!: string;
+  @ApiProperty() materialId!: string;
+  @ApiProperty() materialCode!: string;
   @ApiProperty() materialName!: string;
   @ApiProperty() unit!: string;
   @ApiProperty() version!: number;
@@ -161,7 +161,7 @@ class MaterialAllocationDto {
   @ApiProperty() taskId!: string;
   @ApiProperty() taskNo!: string;
   @ApiProperty({ type: String, nullable: true }) workOrderNo!: string | null;
-  @ApiProperty() variantCode!: string;
+  @ApiProperty() materialCode!: string;
   @ApiProperty() unit!: string;
   @ApiProperty() batchId!: string;
   @ApiProperty() batchCode!: string;

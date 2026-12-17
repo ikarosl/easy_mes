@@ -1,4 +1,4 @@
-import { getPool, withTransaction } from '@mes/database';
+import { getPool } from '@mes/database';
 import { Injectable } from '@nestjs/common';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../common/audit/transactional-audit-writer.js';
@@ -29,22 +29,11 @@ import {
 import {
   MaterialRepository,
   type CreateMaterial,
-  type CreateMaterialVariant,
-  type CreatedMaterial,
   type MaterialFilter,
-  type MaterialVariantWithSpecificationFiles,
+  type MaterialWithFiles,
   type UpdateMaterial,
 } from '../application/material.repository.js';
-import {
-  materialErrorCodes,
-  materialKind,
-  materialVariantCode,
-  type Material,
-  type MaterialListItem,
-  type MaterialVariant,
-  type MaterialVariantFields,
-  type MaterialVariantSpecificationChange,
-} from '../domain/material.js';
+import { materialErrorCodes, materialKind, type Material } from '../domain/material.js';
 
 interface MaterialRow extends RowDataPacket {
   id: string;
@@ -56,26 +45,6 @@ interface MaterialRow extends RowDataPacket {
   unit: string;
   acquire_method: ProductAcquireMethod;
   spec_values: unknown;
-  status: ProductStatus;
-  remark: string | null;
-  version: number;
-  created_at: string;
-  updated_at: string;
-}
-
-interface MaterialListRow extends MaterialRow {
-  variant_count: string | number;
-  matched_variant_id: string | null;
-}
-
-interface MaterialVariantRow extends RowDataPacket {
-  id: string;
-  material_id: string;
-  material_code: string;
-  material_name: string;
-  major_version: number;
-  minor_version: number;
-  variant_code: string;
   specification_file_ids: unknown;
   status: ProductStatus;
   remark: string | null;
@@ -86,13 +55,8 @@ interface MaterialVariantRow extends RowDataPacket {
 
 const materialsWithCategory = 'materials AS m JOIN item_categories AS c ON c.id = m.category_id';
 const materialColumns = `m.id, m.material_code, m.material_name, m.category_id, c.category_code,
-  c.category_name, m.unit, m.acquire_method, m.spec_values, m.status, m.remark,
+  c.category_name, m.unit, m.acquire_method, m.spec_values, m.specification_file_ids, m.status, m.remark,
   m.version, m.created_at, m.updated_at`;
-const variantsWithMaterial = 'material_variants AS v JOIN materials AS m ON m.id = v.material_id';
-const variantColumns = `v.id, v.material_id, m.material_code, m.material_name, v.major_version,
-  v.minor_version, v.variant_code, v.specification_file_ids, v.status, v.remark, v.version,
-  v.created_at, v.updated_at`;
-
 @Injectable()
 export class MysqlMaterialRepository extends MaterialRepository {
   constructor(
@@ -102,21 +66,17 @@ export class MysqlMaterialRepository extends MaterialRepository {
     super();
   }
 
-  list(filter: MaterialFilter): Promise<CatalogPage<MaterialListItem>> {
+  async list(filter: MaterialFilter): Promise<CatalogPage<MaterialWithFiles>> {
     const conditions = ['c.item_kind = ?'];
     const parameters: (string | number)[] = [materialKind];
-    let from = materialsWithCategory;
-    let matchedVariantId = 'NULL';
     if (filter.keyword) {
-      from += ` LEFT JOIN material_variants AS matched
-                ON matched.variant_code = ? AND matched.material_id = m.id`;
-      matchedVariantId = 'matched.id';
-      parameters.unshift(filter.keyword);
-      conditions.push(`(m.material_code LIKE ? ESCAPE '!' OR m.material_name LIKE ? ESCAPE '!'
-        OR EXISTS (SELECT 1 FROM material_variants AS search_variant
-          WHERE search_variant.material_id = m.id AND search_variant.variant_code LIKE ? ESCAPE '!'))`);
+      conditions.push("(m.material_code LIKE ? ESCAPE '!' OR m.material_name LIKE ? ESCAPE '!')");
       const keyword = catalogLikePattern(filter.keyword);
-      parameters.push(keyword, keyword, keyword);
+      parameters.push(keyword, keyword);
+    }
+    if (filter.codePrefix) {
+      conditions.push("m.material_code LIKE ? ESCAPE '!'");
+      parameters.push(catalogLikePattern(filter.codePrefix).slice(1));
     }
     if (filter.materialCode !== undefined) {
       conditions.push('m.material_code = ?');
@@ -135,38 +95,37 @@ export class MysqlMaterialRepository extends MaterialRepository {
       parameters.push(filter.status);
     }
 
-    return queryCatalogPage(
+    const page = await queryCatalogPage(
       {
-        columns: `${materialColumns}, ${matchedVariantId} AS matched_variant_id,
-          (SELECT COUNT(*) FROM material_variants AS v WHERE v.material_id = m.id) AS variant_count`,
-        from,
+        columns: materialColumns,
+        from: materialsWithCategory,
         conditions,
         parameters,
         order: filter.keyword
-          ? 'matched.id IS NULL, m.material_code, m.id'
+          ? '(m.material_code = ?) DESC, m.material_code, m.id'
           : 'm.material_code, m.id',
+        orderParameters: filter.keyword ? [filter.keyword] : [],
       },
       filter,
-      (row: MaterialListRow) => ({
-        ...mapMaterial(row),
-        variantCount: Number(row.variant_count),
-        matchedVariantId: row.matched_variant_id,
-      }),
+      mapMaterial,
     );
+    return { ...page, items: await includeSpecificationFiles(this.attachments, page.items) };
   }
 
-  get(id: string): Promise<Material> {
-    return readMaterial(getPool(), id);
+  async get(id: string): Promise<MaterialWithFiles> {
+    return this.withSpecificationFiles(await readMaterial(getPool(), id));
   }
 
-  create(input: CreateMaterial, actor: ProductEditor): Promise<CreatedMaterial> {
+  create(input: CreateMaterial, actor: ProductEditor): Promise<MaterialWithFiles> {
+    const ids = input.specificationFileIds;
+    if (ids.length) requireSpecificationFilePermission(actor.permissions);
     return writeCatalog(
       async (connection) => {
         await requireEnabledCatalogCategory(connection, input.categoryId, materialKind);
         await connection.execute(
           `INSERT INTO materials
-          (material_code, material_name, category_id, unit, acquire_method, spec_values, remark, created_by, updated_by)
-         VALUES (?, ?, CAST(? AS UNSIGNED), ?, ?, ?, ?, CAST(? AS UNSIGNED), CAST(? AS UNSIGNED))`,
+          (material_code, material_name, category_id, unit, acquire_method, spec_values, specification_file_ids, remark, created_by, updated_by)
+         VALUES (?, ?, CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, CAST(? AS UNSIGNED), CAST(? AS UNSIGNED))`,
           [
             input.materialCode,
             input.materialName,
@@ -174,12 +133,21 @@ export class MysqlMaterialRepository extends MaterialRepository {
             input.unit,
             input.acquireMethod,
             JSON.stringify(input.specValues),
+            ids.length ? JSON.stringify(ids) : null,
             input.remark,
             actor.userId,
             actor.userId,
           ],
         );
         const material = await readMaterial(connection, null, true);
+        if (ids.length)
+          await this.references.setReferences(
+            'material',
+            material.id,
+            'specification',
+            ids,
+            actor.userId,
+          );
         await writeTransactionalAudit(connection, {
           actorId: actor.userId,
           action: 'material.create',
@@ -187,33 +155,37 @@ export class MysqlMaterialRepository extends MaterialRepository {
           before: null,
           after: material,
         });
-        const variant = await this.insertVariant(connection, material, input.firstVariant, actor);
-        return { material, variant: await this.withSpecificationFiles(variant) };
+        return this.withSpecificationFiles(material);
       },
       () =>
         new BusinessRuleError(
           'conflict',
           materialErrorCodes.codeTaken,
-          `基础编码“${input.materialCode}”已存在，请核对物料后新增版本`,
+          `物料编码“${input.materialCode}”已存在，请使用其他编码`,
         ),
     );
   }
 
-  update(id: string, input: UpdateMaterial, actorId: string): Promise<Material> {
+  update(id: string, input: UpdateMaterial, actor: ProductEditor): Promise<MaterialWithFiles> {
+    const actorId = actor.userId;
     return writeCatalog(async (connection) => {
       const before = await readMaterial(connection, id, true);
       if (before.version !== input.version) throw productVersionConflict();
+      const ids = input.specificationFileIds ?? before.specificationFileIds;
+      const filesChanged = !sameSpecificationFileIds(ids, before.specificationFileIds);
+      if (filesChanged) requireSpecificationFilePermission(actor.permissions);
       const categoryId = input.categoryId ?? before.categoryId;
       await requireEnabledCatalogCategory(connection, categoryId, materialKind);
       const [result] = await connection.execute<ResultSetHeader>(
         `UPDATE materials SET material_name = ?, category_id = CAST(? AS UNSIGNED), acquire_method = ?,
-         spec_values = ?, remark = ?, updated_by = CAST(? AS UNSIGNED), version = version + 1
+         spec_values = ?, specification_file_ids = ?, remark = ?, updated_by = CAST(? AS UNSIGNED), version = version + 1
          WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
         [
           input.materialName ?? before.materialName,
           categoryId,
           input.acquireMethod ?? before.acquireMethod,
           JSON.stringify(input.specValues ?? before.specValues),
+          ids.length ? JSON.stringify(ids) : null,
           input.remark === undefined ? before.remark : input.remark,
           actorId,
           id,
@@ -221,6 +193,8 @@ export class MysqlMaterialRepository extends MaterialRepository {
         ],
       );
       if (result.affectedRows !== 1) throw productVersionConflict();
+      if (filesChanged)
+        await this.references.setReferences('material', id, 'specification', ids, actorId);
       const after = await readMaterial(connection, id);
       await writeTransactionalAudit(connection, {
         actorId,
@@ -229,11 +203,11 @@ export class MysqlMaterialRepository extends MaterialRepository {
         before,
         after,
       });
-      return after;
+      return this.withSpecificationFiles(after);
     });
   }
 
-  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<Material> {
+  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<MaterialWithFiles> {
     return writeCatalog(async (connection) => {
       const before = await readMaterial(connection, id, true);
       if (before.version !== input.version) throw productVersionConflict();
@@ -251,170 +225,12 @@ export class MysqlMaterialRepository extends MaterialRepository {
         before,
         after,
       });
-      return after;
-    });
-  }
-
-  listVariants(materialId: string): Promise<MaterialVariantWithSpecificationFiles[]> {
-    return withTransaction(async (connection) => {
-      await readMaterial(connection, materialId);
-      const [rows] = await connection.execute<MaterialVariantRow[]>(
-        `SELECT ${variantColumns} FROM ${variantsWithMaterial}
-         WHERE v.material_id = CAST(? AS UNSIGNED) ORDER BY v.major_version, v.minor_version, v.id`,
-        [materialId],
-      );
-      return includeSpecificationFiles(this.attachments, rows.map(mapVariant));
-    });
-  }
-
-  createVariant(
-    input: CreateMaterialVariant,
-    actor: ProductEditor,
-  ): Promise<MaterialVariantWithSpecificationFiles> {
-    return writeCatalog(async (connection) => {
-      const material = await readMaterial(connection, input.materialId, true);
-      if (material.status !== 1) {
-        throw new BusinessRuleError(
-          'conflict',
-          materialErrorCodes.notEnabled,
-          '请先启用该物料再新增版本',
-        );
-      }
-      return this.withSpecificationFiles(
-        await this.insertVariant(connection, material, input, actor),
-      );
-    });
-  }
-
-  setVariantSpecification(
-    id: string,
-    input: MaterialVariantSpecificationChange,
-    actor: ProductEditor,
-  ): Promise<MaterialVariantWithSpecificationFiles> {
-    return writeCatalog(async (connection) => {
-      const before = await readVariant(connection, id, true);
-      if (before.version !== input.version) throw productVersionConflict();
-      const ids = input.specificationFileIds;
-      if (ids === undefined || sameSpecificationFileIds(ids, before.specificationFileIds)) {
-        return this.withSpecificationFiles(before);
-      }
-      requireSpecificationFilePermission(actor.permissions);
-      const [result] = await connection.execute<ResultSetHeader>(
-        `UPDATE material_variants SET specification_file_ids = ?, updated_by = CAST(? AS UNSIGNED),
-         version = version + 1 WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
-        [JSON.stringify(ids), actor.userId, id, input.version],
-      );
-      if (result.affectedRows !== 1) throw productVersionConflict();
-      await this.references.setReferences(
-        'material_variant',
-        id,
-        'specification',
-        ids,
-        actor.userId,
-      );
-      const after = await readVariant(connection, id);
-      await writeTransactionalAudit(connection, {
-        actorId: actor.userId,
-        action: 'material-variant.specification',
-        targetId: id,
-        before,
-        after,
-      });
       return this.withSpecificationFiles(after);
     });
   }
 
-  setVariantStatus(
-    id: string,
-    input: ProductStatusChange,
-    actorId: string,
-  ): Promise<MaterialVariantWithSpecificationFiles> {
-    return writeCatalog(async (connection) => {
-      const before = await readVariant(connection, id, true);
-      if (before.version !== input.version) throw productVersionConflict();
-      if (before.status === input.status) return this.withSpecificationFiles(before);
-      const [result] = await connection.execute<ResultSetHeader>(
-        `UPDATE material_variants SET status = ?, updated_by = CAST(? AS UNSIGNED), version = version + 1
-         WHERE id = CAST(? AS UNSIGNED) AND version = ?`,
-        [input.status, actorId, id, input.version],
-      );
-      if (result.affectedRows !== 1) throw productVersionConflict();
-      const after = await readVariant(connection, id);
-      await writeTransactionalAudit(connection, {
-        actorId,
-        action: 'material-variant.status',
-        targetId: id,
-        before,
-        after,
-      });
-      return this.withSpecificationFiles(after);
-    });
-  }
-
-  private async insertVariant(
-    connection: PoolConnection,
-    material: Material,
-    input: MaterialVariantFields,
-    actor: ProductEditor,
-  ): Promise<MaterialVariant> {
-    const variantCode = materialVariantCode(material.materialCode, input);
-    const ids = input.specificationFileIds;
-    if (ids.length) requireSpecificationFilePermission(actor.permissions);
-    try {
-      await connection.execute(
-        `INSERT INTO material_variants
-          (material_id, major_version, minor_version, variant_code, specification_file_ids, remark, created_by, updated_by)
-         VALUES (CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, CAST(? AS UNSIGNED), CAST(? AS UNSIGNED))`,
-        [
-          material.id,
-          input.majorVersion,
-          input.minorVersion,
-          variantCode,
-          ids.length ? JSON.stringify(ids) : null,
-          input.remark,
-          actor.userId,
-          actor.userId,
-        ],
-      );
-    } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'ER_DUP_ENTRY'
-      ) {
-        throw new BusinessRuleError(
-          'conflict',
-          materialErrorCodes.variantCodeTaken,
-          `完整编码“${variantCode}”已存在`,
-        );
-      }
-      throw error;
-    }
-    const variant = await readVariant(connection, null, true);
-    if (ids.length) {
-      await this.references.setReferences(
-        'material_variant',
-        variant.id,
-        'specification',
-        ids,
-        actor.userId,
-      );
-    }
-    await writeTransactionalAudit(connection, {
-      actorId: actor.userId,
-      action: 'material-variant.create',
-      targetId: variant.id,
-      before: null,
-      after: variant,
-    });
-    return variant;
-  }
-
-  private async withSpecificationFiles(
-    variant: MaterialVariant,
-  ): Promise<MaterialVariantWithSpecificationFiles> {
-    const [result] = await includeSpecificationFiles(this.attachments, [variant]);
+  private async withSpecificationFiles(material: Material): Promise<MaterialWithFiles> {
+    const [result] = await includeSpecificationFiles(this.attachments, [material]);
     return result;
   }
 }
@@ -434,21 +250,6 @@ async function readMaterial(
   return mapMaterial(row);
 }
 
-async function readVariant(
-  connection: PoolConnection,
-  id: string | null,
-  lock = false,
-): Promise<MaterialVariant> {
-  const lookup = id === null ? 'LAST_INSERT_ID()' : 'CAST(? AS UNSIGNED)';
-  const [[row]] = await connection.execute<MaterialVariantRow[]>(
-    `SELECT ${variantColumns} FROM ${variantsWithMaterial} WHERE v.id = ${lookup} ${lock ? 'FOR UPDATE OF v' : ''}`,
-    id === null ? [] : [id],
-  );
-  if (!row)
-    throw new BusinessRuleError('not-found', materialErrorCodes.variantNotFound, '物料版本不存在');
-  return mapVariant(row);
-}
-
 function mapMaterial(row: MaterialRow): Material {
   const specValues: unknown =
     typeof row.spec_values === 'string' ? JSON.parse(row.spec_values) : row.spec_values;
@@ -462,23 +263,6 @@ function mapMaterial(row: MaterialRow): Material {
     unit: row.unit,
     acquireMethod: row.acquire_method,
     specValues: normalizeProductSpecValues(specValues),
-    status: row.status,
-    remark: row.remark,
-    version: row.version,
-    createdAt: row.created_at.replace(' ', 'T') + '+08:00',
-    updatedAt: row.updated_at.replace(' ', 'T') + '+08:00',
-  };
-}
-
-function mapVariant(row: MaterialVariantRow): MaterialVariant {
-  return {
-    id: row.id,
-    materialId: row.material_id,
-    materialCode: row.material_code,
-    materialName: row.material_name,
-    majorVersion: row.major_version,
-    minorVersion: row.minor_version,
-    variantCode: row.variant_code,
     specificationFileIds: readSpecificationFileIds(row.specification_file_ids),
     status: row.status,
     remark: row.remark,

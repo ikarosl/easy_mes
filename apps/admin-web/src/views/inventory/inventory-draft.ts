@@ -104,7 +104,7 @@ function itemFromLine(
   line: InventoryLineDto,
   kind: InventoryItemKind,
 ): InventoryItemOptionDto | null {
-  const id = kind === 'material' ? line.materialVariantId : line.productId;
+  const id = kind === 'material' ? line.materialId : line.productId;
   return id ? { id, code: line.code, name: line.name, unit: line.unit } : null;
 }
 
@@ -182,7 +182,7 @@ export function inventoryDraftBody(
     lines.push({
       ...(direction === 'inbound' && inboundFieldsBody(line, line.mode === 'existing')),
       id: line.id,
-      materialVariantId: kind === 'material' ? line.item.id : undefined,
+      materialId: kind === 'material' ? line.item.id : undefined,
       productId: kind === 'finished_product' ? line.item.id : undefined,
       quantity: line.quantity,
       batchId: line.mode === 'existing' ? line.batch?.id : undefined,

@@ -15,7 +15,7 @@ export const referenceFileType = (
     (ownerType === 'production_batch_step' && (slot === 'default_sop' || slot === 'actual_sop'))
   )
     return 'sop';
-  if ((ownerType === 'product' || ownerType === 'material_variant') && slot === 'specification') {
+  if ((ownerType === 'product' || ownerType === 'material') && slot === 'specification') {
     return 'specification';
   }
   throw new AttachmentError('INVALID_ATTACHMENT_REFERENCE', '此业务对象不支持该附件用途');

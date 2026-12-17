@@ -4,28 +4,25 @@ import {
   workOrderQuantityMax,
   type TaskStatus,
 } from '@mes/contracts/production';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsIn,
   IsInt,
   IsObject,
   Max,
   Min,
   ValidateBy,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
-import type { BomMaterialVariantOption } from '../../../product/public.js';
+import type { ProductBomMaterial } from '../../../product/public.js';
 import { workOrderVersionMax } from '../../domain/work-order.js';
 import {
   PageDto,
   WorkOrderIdParamDto,
   WorkOrderReasonDto,
-  WorkOrderSearchQueryDto,
   WorkOrderVersionDto,
   databaseId,
   dateTime,
@@ -34,7 +31,6 @@ import {
 } from '../../presentation/http/work-order.dto.js';
 import {
   materialDemandStatuses,
-  taskMaterialSources,
   type AddTaskMaterials,
   type CloseTaskMaterial,
   type ConfirmTaskMaterials,
@@ -50,7 +46,6 @@ import {
 const quantity = { type: 'integer' as const, minimum: 1, maximum: workOrderQuantityMax };
 const nonNegativeQuantity = { ...quantity, minimum: 0 };
 const version = { type: 'integer' as const, minimum: 1, maximum: workOrderVersionMax };
-const initialSources = ['work_order', 'product'] as const;
 
 export class TaskMaterialDemandIdParamDto extends WorkOrderIdParamDto {
   @ApiProperty(databaseId)
@@ -58,17 +53,10 @@ export class TaskMaterialDemandIdParamDto extends WorkOrderIdParamDto {
   demandId!: string;
 }
 
-export class TaskMaterialVariantOptionsQueryDto extends WorkOrderSearchQueryDto {
-  @ApiPropertyOptional(databaseId)
-  @ValidateIf((_object, value) => value !== undefined)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  materialId?: string;
-}
-
 class TaskMaterialEntryDto implements TaskMaterialEntry {
   @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  materialVariantId!: string;
+  materialId!: string;
 
   @ApiProperty(quantity)
   @IsInt()
@@ -81,23 +69,11 @@ export class ConfirmTaskInitialMaterialsDto
   extends WorkOrderVersionDto
   implements ConfirmTaskMaterials
 {
-  @ApiProperty({ enum: [...initialSources] })
-  @IsIn(initialSources)
-  source!: ConfirmTaskMaterials['source'];
-
   @ApiProperty(version)
   @IsInt()
   @Min(1)
   @Max(workOrderVersionMax)
-  sourceVersion!: number;
-
-  @ApiProperty({ type: [TaskMaterialEntryDto], minItems: 1 })
-  @IsArray()
-  @ArrayMinSize(1)
-  @IsObject({ each: true })
-  @ValidateNested({ each: true })
-  @Type(() => TaskMaterialEntryDto)
-  lines!: TaskMaterialEntryDto[];
+  productBomVersion!: number;
 }
 
 export class AddTaskMaterialDemandsDto extends WorkOrderReasonDto implements AddTaskMaterials {
@@ -144,14 +120,8 @@ class TaskMaterialBasisLineDto implements TaskMaterialBasisLine {
   @ApiProperty({ type: String, pattern: '^[1-9][0-9]*$', example: '200' })
   requiredQuantity!: string;
 
-  @ApiProperty(nullableId)
-  defaultVariantId!: string | null;
-
-  @ApiProperty(nullableString)
-  defaultVariantCode!: string | null;
-
   @ApiProperty({ type: Boolean })
-  defaultVariantSelectable!: boolean;
+  selectable!: boolean;
 }
 
 export class TaskMaterialPreviewDto extends WorkOrderVersionDto implements TaskMaterialPreview {
@@ -173,17 +143,14 @@ export class TaskMaterialPreviewDto extends WorkOrderVersionDto implements TaskM
   @ApiProperty({ type: Boolean })
   initialConfirmed!: boolean;
 
-  @ApiProperty({ enum: [...taskMaterialSources], enumName: 'TaskMaterialSource' })
-  source!: TaskMaterialPreview['source'];
-
   @ApiProperty({ ...version, nullable: true })
-  sourceVersion!: number | null;
+  productBomVersion!: number | null;
 
   @ApiProperty({ type: [TaskMaterialBasisLineDto] })
   lines!: TaskMaterialBasisLineDto[];
 }
 
-class TaskMaterialVariantOptionDto implements BomMaterialVariantOption {
+class TaskMaterialOptionDto implements ProductBomMaterial {
   @ApiProperty(databaseId)
   materialId!: string;
 
@@ -193,22 +160,13 @@ class TaskMaterialVariantOptionDto implements BomMaterialVariantOption {
   @ApiProperty({ type: String })
   materialName!: string;
 
-  @ApiProperty(databaseId)
-  materialVariantId!: string;
-
-  @ApiProperty({ type: String })
-  variantCode!: string;
-
   @ApiProperty({ type: String })
   unit!: string;
-
-  @ApiProperty({ type: Boolean })
-  selectable!: boolean;
 }
 
-export class TaskMaterialVariantOptionPageDto extends PageDto {
-  @ApiProperty({ type: [TaskMaterialVariantOptionDto] })
-  items!: TaskMaterialVariantOptionDto[];
+export class TaskMaterialOptionPageDto extends PageDto {
+  @ApiProperty({ type: [TaskMaterialOptionDto] })
+  items!: TaskMaterialOptionDto[];
 }
 
 class TaskMaterialDemandLineDto extends WorkOrderVersionDto implements TaskMaterialDemandLine {
@@ -251,12 +209,6 @@ class TaskMaterialDemandLineDto extends WorkOrderVersionDto implements TaskMater
   @ApiProperty({ type: String })
   materialName!: string;
 
-  @ApiProperty(databaseId)
-  materialVariantId!: string;
-
-  @ApiProperty({ type: String })
-  variantCode!: string;
-
   @ApiProperty({ type: String })
   unit!: string;
 
@@ -298,10 +250,10 @@ class RetainedWorkOrderMaterialDto implements RetainedWorkOrderMaterial {
   taskNo!: string;
 
   @ApiProperty(databaseId)
-  materialVariantId!: string;
+  materialId!: string;
 
   @ApiProperty({ type: String })
-  variantCode!: string;
+  materialCode!: string;
 
   @ApiProperty({ type: String })
   unit!: string;

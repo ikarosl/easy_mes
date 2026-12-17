@@ -72,10 +72,10 @@ export class InventoryKindDto {
 }
 export class InventoryOptionQueryDto extends IntersectionType(SearchDto, InventoryKindDto) {}
 export class InventoryBalanceQueryDto extends SearchDto {
-  @ApiPropertyOptional(idField) @optional() @validId() materialVariantId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
 }
-export class InventoryMaterialVariantParamDto {
-  @ApiProperty(idField) @validId() materialVariantId!: string;
+export class InventoryMaterialParamDto {
+  @ApiProperty(idField) @validId() materialId!: string;
 }
 export class InventoryMaterialDemandQueryDto extends InventoryPageQueryDto {
   @ApiPropertyOptional({
@@ -87,7 +87,7 @@ export class InventoryMaterialDemandQueryDto extends InventoryPageQueryDto {
   workOrderId?: string;
 }
 export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
-  @ApiPropertyOptional(idField) @optional() @validId() materialVariantId?: string;
+  @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() productId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
   @ApiPropertyOptional({ enum: inventoryBatchStatuses })
@@ -249,7 +249,7 @@ export class InventoryDraftLineDto extends BatchDetailsInputDto {
   })
   receivedAt?: string | null;
   @ApiPropertyOptional(idField) @optional() @validId() id?: string;
-  @ApiPropertyOptional({ ...idField, nullable: true }) @IsOptional() @validId() materialVariantId?:
+  @ApiPropertyOptional({ ...idField, nullable: true }) @IsOptional() @validId() materialId?:
     | string
     | null;
   @ApiPropertyOptional({ ...idField, nullable: true }) @IsOptional() @validId() productId?:

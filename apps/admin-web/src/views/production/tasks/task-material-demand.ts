@@ -1,11 +1,11 @@
 import { ref, shallowRef, watch } from 'vue';
 import type {
   TaskMaterialDemandLineDto,
-  TaskMaterialVariantOptionDto,
+  TaskMaterialOptionDto,
 } from '../../../api/generated/api.schemas';
 import {
   listTaskMaterialDemands,
-  listTaskMaterialVariantOptions,
+  listTaskMaterialOptions,
 } from '../../../api/generated/production-tasks';
 import { ApiRequestError } from '../../../api/http';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
@@ -62,23 +62,23 @@ export async function readOpenDemands(taskId: string, signal: AbortSignal) {
   return rows.filter((row) => row.status === 'open' && row.outstandingQuantity > 0);
 }
 
-export async function readRepeatVariant(
+export async function readRepeatMaterial(
   demand: TaskMaterialDemandLineDto,
   signal: AbortSignal,
-): Promise<TaskMaterialVariantOptionDto | undefined> {
+): Promise<TaskMaterialOptionDto | undefined> {
   const pageSize = 100;
-  const keyword = [...demand.variantCode].slice(0, 100).join('');
+  const keyword = demand.materialCode;
   let pageCount = 1;
   for (let page = 1; page <= pageCount; page++) {
-    const { data } = await listTaskMaterialVariantOptions(
+    const { data } = await listTaskMaterialOptions(
       demand.taskId,
-      { materialId: demand.materialId, keyword, page, pageSize },
+      { keyword, page, pageSize },
       { signal, skipErrorHandling: true },
     );
     if (!Array.isArray(data?.items) || !Number.isSafeInteger(data.total) || data.total < 0)
-      throw new ApiRequestError('物料版本未加载完整。');
-    const option = data.items.find((entry) => entry.materialVariantId === demand.materialVariantId);
-    if (option?.selectable) return option;
+      throw new ApiRequestError('物料未加载完整。');
+    const option = data.items.find((entry) => entry.materialId === demand.materialId);
+    if (option) return option;
     if (page === 1) pageCount = Math.ceil(data.total / pageSize);
   }
 }

@@ -76,10 +76,10 @@ export class PurchaseQueryDto extends SupplierQueryDto {
 }
 
 export class PurchaseHistoryQueryDto extends PurchasePageQueryDto {
-  @ApiPropertyOptional({ ...databaseId, description: '只查询本单内该物料版本发生变化的记录。' })
+  @ApiPropertyOptional({ ...databaseId, description: '只查询本单内该物料发生变化的记录。' })
   @IsOptional()
   @validateDatabaseId()
-  materialVariantId?: string;
+  materialId?: string;
 }
 
 export class PurchaseAmountsDto {
@@ -105,7 +105,7 @@ export class PurchaseAmountsDto {
 export class PurchaseDraftLineDto extends PurchaseAmountsDto {
   @ApiProperty(databaseId)
   @validateDatabaseId()
-  materialVariantId!: string;
+  materialId!: string;
 
   @ApiProperty(quantityField)
   @IsInt()
@@ -248,16 +248,13 @@ export class PurchaseLineDto extends DocumentResultDto implements PurchaseLineDe
   lineNo!: number;
 
   @ApiProperty(databaseId)
-  materialVariantId!: string;
+  materialId!: string;
 
   @ApiProperty()
   materialCode!: string;
 
   @ApiProperty(nullableText)
   materialName!: string | null;
-
-  @ApiProperty()
-  variantCode!: string;
 
   @ApiProperty()
   unit!: string;
@@ -339,13 +336,10 @@ export class PurchaseHistoryFieldChangeDto implements PurchaseHistoryFieldChange
 
 export class PurchaseLineHistoryChangeDto implements PurchaseLineHistoryChange {
   @ApiProperty(databaseId)
-  materialVariantId!: string;
+  materialId!: string;
 
   @ApiProperty()
   materialCode!: string;
-
-  @ApiProperty()
-  variantCode!: string;
 
   @ApiProperty()
   unit!: string;
@@ -403,7 +397,7 @@ export class PurchaseSupplierPageDto extends PurchasePaginationDto {
 
 export class PurchaseMaterialOptionDto {
   @ApiProperty(databaseId)
-  materialVariantId!: string;
+  materialId!: string;
 
   @ApiProperty()
   materialCode!: string;
@@ -412,13 +406,7 @@ export class PurchaseMaterialOptionDto {
   materialName!: string;
 
   @ApiProperty()
-  variantCode!: string;
-
-  @ApiProperty()
   unit!: string;
-
-  @ApiProperty({ type: 'integer', enum: [0, 1] })
-  variantStatus!: number;
 }
 
 export class PurchaseMaterialPageDto extends PurchasePaginationDto {

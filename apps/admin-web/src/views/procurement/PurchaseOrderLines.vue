@@ -14,26 +14,26 @@
       show-overflow-tooltip
     />
     <el-table-column
-      label="物料与版本"
+      label="物料名称 / 编码"
       min-width="190"
     >
       <template #default="{ row }">
-        <strong :id="lineAnchor(row.id)">{{ row.materialName || row.materialCode }}</strong>
+        <strong :id="lineAnchor(row.id)">{{ row.materialName || '—' }}</strong>
         <div>
-          <span v-if="!canViewStock">{{ row.variantCode }}</span>
+          <span v-if="!canViewStock">{{ row.materialCode }}</span>
           <RouterLink
             v-else-if="inDialog"
-            :to="stockLocationFromDetail(row.materialVariantId)"
+            :to="stockLocationFromDetail(row.materialId)"
             class="receipt-history-link"
-            >{{ row.variantCode }}</RouterLink
+            >{{ row.materialCode }}</RouterLink
           >
           <el-button
             v-else
             link
             type="primary"
-            :aria-label="`查看 ${row.variantCode} 的库存`"
-            @click="stock = { materialVariantId: row.materialVariantId, materialView: 'available' }"
-            >{{ row.variantCode }}</el-button
+            :aria-label="`查看 ${row.materialCode} 的库存`"
+            @click="stock = { materialId: row.materialId, materialView: 'available' }"
+            >{{ row.materialCode }}</el-button
           >
         </div>
       </template>
@@ -165,7 +165,7 @@
           <el-button
             type="primary"
             link
-            :aria-label="`查看 ${row.variantCode} 的变更记录`"
+            :aria-label="`查看 ${row.materialCode} 的变更记录`"
             @click="emit('history', row)"
             >变更记录</el-button
           >
@@ -267,9 +267,9 @@ const canViewInbound = computed(() => purchaseInboundRecordPermissions.some(auth
 const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
 const canViewBatchPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
 
-function stockLocationFromDetail(materialVariantId: string) {
+function stockLocationFromDetail(materialId: string) {
   return {
-    ...materialStockLocation(materialVariantId),
+    ...materialStockLocation(materialId),
     state: { inventoryParent: route.fullPath },
   };
 }

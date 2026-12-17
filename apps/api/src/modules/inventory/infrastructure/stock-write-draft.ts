@@ -38,7 +38,7 @@ import {
 interface StockBatchRow extends RowDataPacket {
   supplierId: string | null;
   batchStatus: InventoryBatchStatus;
-  materialVariantId: string | null;
+  materialId: string | null;
   productId: string | null;
   code: string;
   unit: string;
@@ -59,7 +59,6 @@ export interface StockPreparedLine extends Omit<StockDraftLine, 'itemId' | 'newB
   supplierId: string | null;
   batchStatus: InventoryBatchStatus;
   newBatchKey: string | null;
-  materialVariantId: string | null;
   materialId: string | null;
   productId: string | null;
   code: string;
@@ -125,7 +124,7 @@ export async function prepareStockLines(
       newBatchKey = chooseStockBatchKey(line, previous, id, unit, groupKeys);
       const existing = groups.get(newBatchKey);
       if (existing && (existing.itemId !== id || existing.unit !== unit)) {
-        invalidStockDraft('同一新增批次组必须使用同一精确物料版本或成品及单位');
+        invalidStockDraft('同一新增批次组必须使用同一物料或成品及单位');
       }
       if (
         existing &&
@@ -151,8 +150,7 @@ export async function prepareStockLines(
       targetMode: line.targetMode,
       newBatchKey,
       remark: line.remark,
-      materialId: item.materialId,
-      materialVariantId: kind === 'material' ? id : null,
+      materialId: kind === 'material' ? id : null,
       productId: kind === 'finished_product' ? id : null,
       code: batch?.code ?? item.code,
       name: item.name,
@@ -210,7 +208,7 @@ export async function preparePurchaseInboundLines(
       retainedReceipts.get(line.procurementReceiptLineId) ??
       (await lockValidReceiptLine(db, line.procurementReceiptLineId));
     if (receipt.purchaseOrderLineId !== line.purchaseOrderLineId || receipt.unit !== purchase.unit)
-      invalidStockDraft('到货行须属于所选采购行，且物料版本和单位一致');
+      invalidStockDraft('到货行须属于所选采购行，且物料和单位一致');
   }
   const prepared = await prepareStockLines(
     db,
@@ -218,7 +216,7 @@ export async function preparePurchaseInboundLines(
     'material',
     input.map((line) => ({
       ...line,
-      materialVariantId: purchases.get(line.purchaseOrderLineId)!.materialVariantId,
+      materialId: purchases.get(line.purchaseOrderLineId)!.materialId,
     })),
     previousLines,
     'purchase',
@@ -238,10 +236,7 @@ export async function validatePurchaseInboundForPosting(
   const purchaseIds = sortedStockIds(
     lines.flatMap((line) => (line.purchaseOrderLineId ? [line.purchaseOrderLineId] : [])),
   );
-  const purchases = new Map<
-    string,
-    { materialVariantId: string; unit: string; supplierId: string }
-  >();
+  const purchases = new Map<string, { materialId: string; unit: string; supplierId: string }>();
   for (const id of purchaseIds) {
     const target = await lockEligiblePurchasePricingReference(id);
     if (!target)
@@ -256,20 +251,15 @@ export async function validatePurchaseInboundForPosting(
 async function validatePurchaseInboundTargets(
   db: PoolConnection,
   lines: StockPreparedLine[],
-  purchases: ReadonlyMap<string, { materialVariantId: string; unit: string; supplierId: string }>,
+  purchases: ReadonlyMap<string, { materialId: string; unit: string; supplierId: string }>,
 ) {
   const batchIds = sortedStockIds(lines.flatMap((line) => (line.batchId ? [line.batchId] : [])));
   const owners = await readPostedBatchPurchases(db, batchIds, true);
   for (const line of lines) {
     const id = line.purchaseOrderLineId;
     const purchase = purchases.get(id ?? '');
-    if (
-      !id ||
-      !purchase ||
-      purchase.materialVariantId !== line.materialVariantId ||
-      purchase.unit !== line.unit
-    )
-      invalidStockDraft('采购行的物料版本和单位须与入库行一致');
+    if (!id || !purchase || purchase.materialId !== line.materialId || purchase.unit !== line.unit)
+      invalidStockDraft('采购行的物料和单位须与入库行一致');
     if (line.batchId) {
       if (line.supplierId !== purchase.supplierId)
         invalidStockDraft('已有批次的供应商须与采购行一致，请重新选择批次');
@@ -294,7 +284,7 @@ function chooseStockBatchKey(
     line.newBatchKey === undefined &&
     previous?.targetMode === 'new' &&
     previous.newBatchKey &&
-    (previous.materialVariantId ?? previous.productId) === itemId &&
+    (previous.materialId ?? previous.productId) === itemId &&
     previous.unit === unit
   ) {
     return previous.newBatchKey;
@@ -330,7 +320,7 @@ export async function saveStockLines(
   for (const line of lines) {
     const values = [
       line.batchId,
-      line.materialVariantId,
+      line.materialId,
       line.productId,
       line.quantity,
       line.code,
@@ -355,7 +345,7 @@ export async function saveStockLines(
     if (line.id !== null) {
       await db.execute(
         `UPDATE ${tables.detail}
-         SET batch_id = ?, material_variant_id = ?, product_id = ?, quantity = ?,
+         SET batch_id = ?, material_id = ?, product_id = ?, quantity = ?,
              item_code_snapshot = ?, item_name_snapshot = ?, unit_snapshot = ?, remark = ?${
                inbound
                  ? `, target_mode = ?, new_batch_key = ?,
@@ -371,7 +361,7 @@ export async function saveStockLines(
     if (++lineNo > 4_294_967_295) invalidStockDraft('单据行号已达上限，请新建单据');
     await db.execute(
       `INSERT INTO ${tables.detail}
-         (${tables.parent}, line_no, batch_id, material_variant_id, product_id, quantity,
+         (${tables.parent}, line_no, batch_id, material_id, product_id, quantity,
           item_code_snapshot, item_name_snapshot, unit_snapshot, remark
           ${
             inbound
@@ -401,15 +391,15 @@ function parseStockDraftLine(
   line: StockDraftLineInput,
 ): StockDraftLine {
   const id = optionalStockId(line.id, '明细');
-  const materialVariantId = optionalStockId(line.materialVariantId, '物料版本');
+  const materialId = optionalStockId(line.materialId, '物料');
   const productId = optionalStockId(line.productId, '成品');
   if (
     (kind === 'material' && productId !== null) ||
-    (kind === 'finished_product' && materialVariantId !== null)
+    (kind === 'finished_product' && materialId !== null)
   ) {
     invalidStockDraft('库存对象类型须与主单一致');
   }
-  const itemId = materialVariantId ?? productId;
+  const itemId = materialId ?? productId;
   const batchId = optionalStockId(line.batchId, '库存批次');
   const targetMode =
     line.targetMode ?? (direction === 'inbound' && batchId === null ? 'new' : 'existing');
@@ -419,7 +409,7 @@ function parseStockDraftLine(
   }
   if (targetMode === 'new') {
     if (direction !== 'inbound' || itemId === null || batchId !== null) {
-      invalidStockDraft('新批次只能用于入库，请选用物料版本或成品');
+      invalidStockDraft('新批次只能用于入库，请选用物料或成品');
     }
   } else if (targetMode !== 'existing' || batchId === null || newBatchKey != null) {
     invalidStockDraft('请选择已有库存批次');
@@ -473,7 +463,7 @@ export async function lockStockBatches(
   for (const id of sortedStockIds(ids)) {
     const [[batch]] = await db.execute<StockBatchRow[]>(
       `SELECT batch_status AS batchStatus, CAST(supplier_id AS CHAR) AS supplierId,
-         CAST(material_variant_id AS CHAR) AS materialVariantId, CAST(product_id AS CHAR) AS productId,
+         CAST(material_id AS CHAR) AS materialId, CAST(product_id AS CHAR) AS productId,
          item_code_snapshot AS code, unit_snapshot AS unit
        FROM item_batch WHERE id = CAST(? AS UNSIGNED) FOR UPDATE`,
       [id],
@@ -497,13 +487,13 @@ function stockItemId(
 ): string {
   if (line.targetMode === 'new' && line.itemId !== null) return line.itemId;
   if (!batch) invalidStockDraft('请选择已有库存批次');
-  const batchItemId = kind === 'material' ? batch.materialVariantId : batch.productId;
+  const batchItemId = kind === 'material' ? batch.materialId : batch.productId;
   if (
     !batchItemId ||
-    (batch.materialVariantId !== null && batch.productId !== null) ||
+    (batch.materialId !== null && batch.productId !== null) ||
     (line.itemId !== null && line.itemId !== batchItemId)
   ) {
-    invalidStockDraft('库存批次与单据的精确物料版本或成品不一致');
+    invalidStockDraft('库存批次与单据的物料或成品不一致');
   }
   return batchItemId;
 }

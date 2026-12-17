@@ -265,13 +265,8 @@
 
     <template #footer>
       <el-button
-        v-if="canConfigureBom"
-        @click="$emit('open-bom', 'configure')"
-        >配置 BOM</el-button
-      >
-      <el-button
         v-if="order"
-        @click="$emit('open-bom', 'reference')"
+        @click="$emit('open-bom')"
         >查看备料参考</el-button
       >
       <el-button @click="$emit('close')">关闭</el-button>
@@ -314,13 +309,12 @@ defineProps<{
   detailFailed: boolean;
   scope: WorkOrderPageScope;
   canViewTask: boolean;
-  canConfigureBom: boolean;
 }>();
 defineEmits<{
   close: [];
   refresh: [];
   'open-task': [id: string];
-  'open-bom': [mode: 'configure' | 'reference'];
+  'open-bom': [];
 }>();
 </script>
 

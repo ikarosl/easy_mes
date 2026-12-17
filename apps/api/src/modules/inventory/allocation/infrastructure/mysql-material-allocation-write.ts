@@ -22,7 +22,7 @@ import {
 
 interface AllocationBatchRow extends RowDataPacket {
   batchCode: string;
-  materialVariantId: string | null;
+  materialId: string | null;
   productId: string | null;
   unit: string;
   status: string;
@@ -30,7 +30,7 @@ interface AllocationBatchRow extends RowDataPacket {
 
 async function lockBatch(db: PoolConnection, batchId: string): Promise<AllocationBatchRow> {
   const [[row]] = await db.execute<AllocationBatchRow[]>(
-    `SELECT batch_code AS batchCode, CAST(material_variant_id AS CHAR) AS materialVariantId,
+    `SELECT batch_code AS batchCode, CAST(material_id AS CHAR) AS materialId,
             CAST(product_id AS CHAR) AS productId, unit_snapshot AS unit, batch_status AS status
        FROM item_batch WHERE id = CAST(? AS UNSIGNED) FOR UPDATE`,
     [batchId],
@@ -114,19 +114,19 @@ export function allocateMaterial(input: AllocateMaterial, context: MaterialAlloc
           const batch = await lockBatch(db, batchId);
           if (
             batch.status !== 'available' ||
-            batch.materialVariantId !== demand.materialVariantId ||
+            batch.materialId !== demand.materialId ||
             batch.productId !== null ||
             batch.unit !== demand.unit
           ) {
             throw new BusinessRuleError(
               'conflict',
               'STOCK_BATCH_UNAVAILABLE',
-              '请选择与需求的物料版本、单位相同的可用批次。',
+              '请选择与需求的物料、单位相同的可用批次。',
             );
           }
           batches.set(batchId, batch);
         }
-        await lockStockItems('material', [{ id: demand.materialVariantId, requireEnabled: true }]);
+        await lockStockItems('material', [{ id: demand.materialId, requireEnabled: true }]);
 
         const current = await readMaterialDemandAllocations(db, [demandId]);
         const reserved = [...current.values()].reduce(

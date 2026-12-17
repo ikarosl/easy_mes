@@ -29,7 +29,7 @@ export interface ProductionStockTaskOption {
 interface ProductionStockCandidate {
   batchId: string;
   batchCode: string;
-  materialVariantId: string;
+  materialId: string;
   code: string;
   name: string;
   unit: string;

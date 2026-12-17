@@ -9,18 +9,12 @@ import type {
   ProductStatus,
   ProductStatusChange,
 } from '../../domain/product.js';
-import type {
-  Material,
-  MaterialFields,
-  MaterialListItem,
-  MaterialVariant,
-  MaterialVariantFields,
-  MaterialVariantSpecificationChange,
-} from '../domain/material.js';
+import type { Material, MaterialFields } from '../domain/material.js';
 
 export interface MaterialFilter extends CatalogPageFilter {
   keyword?: string;
   materialCode?: string;
+  codePrefix?: string;
   categoryId?: string;
   acquireMethod?: ProductAcquireMethod;
   status?: ProductStatus;
@@ -29,41 +23,26 @@ export interface MaterialFilter extends CatalogPageFilter {
 export type CreateMaterial = MaterialFields & {
   materialCode: string;
   unit: string;
-  firstVariant: MaterialVariantFields;
 };
 
 export type UpdateMaterial = Partial<MaterialFields> & { version: number };
 
-export type CreateMaterialVariant = MaterialVariantFields & { materialId: string };
-
-export interface MaterialVariantWithSpecificationFiles extends MaterialVariant {
+export interface MaterialWithFiles extends Material {
   specificationFiles: TechnicalFileListItem[];
 }
 
-export interface CreatedMaterial {
-  material: Material;
-  variant: MaterialVariantWithSpecificationFiles;
-}
-
 export abstract class MaterialRepository {
-  abstract list(filter: MaterialFilter): Promise<CatalogPage<MaterialListItem>>;
-  abstract get(id: string): Promise<Material>;
-  abstract create(input: CreateMaterial, actor: ProductEditor): Promise<CreatedMaterial>;
-  abstract update(id: string, input: UpdateMaterial, actorId: string): Promise<Material>;
-  abstract setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<Material>;
-  abstract listVariants(materialId: string): Promise<MaterialVariantWithSpecificationFiles[]>;
-  abstract createVariant(
-    input: CreateMaterialVariant,
-    actor: ProductEditor,
-  ): Promise<MaterialVariantWithSpecificationFiles>;
-  abstract setVariantSpecification(
+  abstract list(filter: MaterialFilter): Promise<CatalogPage<MaterialWithFiles>>;
+  abstract get(id: string): Promise<MaterialWithFiles>;
+  abstract create(input: CreateMaterial, actor: ProductEditor): Promise<MaterialWithFiles>;
+  abstract update(
     id: string,
-    input: MaterialVariantSpecificationChange,
+    input: UpdateMaterial,
     actor: ProductEditor,
-  ): Promise<MaterialVariantWithSpecificationFiles>;
-  abstract setVariantStatus(
+  ): Promise<MaterialWithFiles>;
+  abstract setStatus(
     id: string,
     input: ProductStatusChange,
     actorId: string,
-  ): Promise<MaterialVariantWithSpecificationFiles>;
+  ): Promise<MaterialWithFiles>;
 }

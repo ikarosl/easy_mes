@@ -51,7 +51,7 @@ export const createProduct = (
   );
 };
 /**
- * @summary 查询 BOM 基础物料候选
+ * @summary 查询 BOM 物料候选
  */
 export const listBomMaterialOptions = (
   params?: ListBomMaterialOptionsParams,

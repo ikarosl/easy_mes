@@ -179,7 +179,7 @@
           <template #default="{ row }">
             <el-checkbox
               :model-value="row.selected"
-              :aria-label="`${row.line.variantCode} ${row.line.status === 'closed' ? '免费补发' : '本次到货'}`"
+              :aria-label="`${row.line.materialCode} ${row.line.status === 'closed' ? '免费补发' : '本次到货'}`"
               :disabled="!row.line.canReceive && !row.selected"
               @change="selectLine(row, $event === true)"
               >{{ row.line.status === 'closed' ? '免费补发' : '本次到货' }}</el-checkbox
@@ -187,12 +187,12 @@
           </template>
         </el-table-column>
         <el-table-column
-          label="物料 / 精确版本"
+          label="物料名称 / 编码"
           min-width="205"
         >
           <template #default="{ row }">
             <strong>{{ row.line.materialName }}</strong>
-            <div class="receipt-help">{{ row.line.materialCode }} · {{ row.line.variantCode }}</div>
+            <div class="receipt-help">{{ row.line.materialCode }}</div>
             <div
               v-if="!row.line.canReceive"
               class="line-error"
@@ -237,7 +237,7 @@
             <el-input-number
               class="receipt-quantity"
               :model-value="parseQuantity(row.quantity)"
-              :aria-label="`${row.line.variantCode} 本次到货数量`"
+              :aria-label="`${row.line.materialCode} 本次到货数量`"
               :min="1"
               :max="purchaseReceiptMaxQuantity"
               :precision="0"

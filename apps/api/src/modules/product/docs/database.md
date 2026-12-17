@@ -51,17 +51,17 @@
 
 规格书 ID 保存在成品行上，每个 ID 由[附件模块](../../attachment/README.md)检查绑定资格。成品记录、对应的 `product/specification` 保留引用和新增或编辑审计在同一事务内保存。启停成品时保留当前规格书关联。关联规则见[怎样关联规格书](../README.md#成品怎样关联规格书)。
 
-## 成品 BOM 怎样保存基础物料和单耗？
+## 成品 BOM 怎样保存物料和单耗？
 
-产品模块维护每个成品的 BOM。`product_bom_line` 的一行表示该成品采用的一种基础物料。
+产品模块维护每个成品的 BOM。`product_bom_line` 的一行表示该成品采用的一种物料。
 
 | 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | 否 | 自增 | 主键 |
 | `product_id` | `BIGINT UNSIGNED` | 否 | 保存时提供 | 所属 `products.id` |
-| `material_id` | `BIGINT UNSIGNED` | 否 | 保存时提供 | 基础物料的 `materials.id`，单位取建档后固定的基本单位 |
+| `material_id` | `BIGINT UNSIGNED` | 否 | 保存时提供 | 物料的 `materials.id`，单位取建档后固定的基本单位 |
 | `quantity_per_unit` | `INT UNSIGNED` | 否 | 保存时提供 | 每生产一件成品所需的物料数量 |
 
-`uk_product_bom_material` 由成品和基础物料组成，支持按成品读取整份清单并保证同一基础物料只占一行。成品和物料使用 ID 关联，由应用在保存事务中锁定并核对。保存时校验 `products.version`，递增该版本并一起保存明细和操作日志。同一账号使用原 `Idempotency-Key`、成品 ID 和完整请求体重试，12 小时内可重获首次保存结果。
+`uk_product_bom_material` 由成品和物料组成，支持按成品读取整份清单并保证同一物料只占一行。成品和物料使用 ID 关联，由应用在保存事务中锁定并核对。保存时校验 `products.version`，递增该版本并一起保存明细和操作日志。同一账号使用原 `Idempotency-Key`、成品 ID 和完整请求体重试，12 小时内可重获首次保存结果。
 
-工单保存自己采用的单耗与默认版本，见[生产表设计](../../production/docs/database.md#工单怎样保存默认的物料版本)。
+工单按当前成品 BOM 查看备料参考，见[生产表设计](../../production/docs/database.md#工单怎样查备料参考)。

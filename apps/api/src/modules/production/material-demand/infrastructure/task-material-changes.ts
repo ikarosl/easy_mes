@@ -11,7 +11,7 @@ import type { DemandDisposition } from '../../tasks/domain/production-task.js';
 export interface OpenMaterialDemand {
   id: string;
   version: number;
-  variantCode: string;
+  materialCode: string;
   unit: string;
   requestedQuantity: number;
 }
@@ -22,7 +22,7 @@ export async function readTaskOpenDemands(
   lock: boolean,
 ): Promise<OpenMaterialDemand[]> {
   const [rows] = await db.execute<(RowDataPacket & OpenMaterialDemand)[]>(
-    `SELECT CAST(d.id AS CHAR) AS id, d.version, d.variant_code AS variantCode,
+    `SELECT CAST(d.id AS CHAR) AS id, d.version, d.material_code AS materialCode,
       d.unit, d.requested_quantity AS requestedQuantity
      FROM production_material_request r JOIN production_material_demand d ON d.request_id = r.id
      WHERE r.task_id = ? AND d.status = 'open' ORDER BY d.id ${lock ? 'FOR UPDATE' : ''}`,

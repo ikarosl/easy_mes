@@ -1,17 +1,8 @@
-import type {
-  BomMaterialVariantOption,
-  ProductBom,
-  ProductBomMaterial,
-  UpdateProductBom,
-} from '../../domain/product-bom.js';
+import type { ProductBom, ProductBomMaterial, UpdateProductBom } from '../../domain/product-bom.js';
 import type { CatalogPage, CatalogPageFilter } from './product.repository.js';
 
 export interface BomMaterialFilter extends CatalogPageFilter {
   keyword?: string;
-}
-
-export interface BomMaterialVariantFilter extends BomMaterialFilter {
-  materialId?: string;
 }
 
 export interface ProductBomUpdateContext {
@@ -31,13 +22,6 @@ export abstract class ProductBomRepository {
   abstract listBomMaterialOptions(
     filter: BomMaterialFilter,
   ): Promise<CatalogPage<ProductBomMaterial>>;
-  abstract listBomMaterialVariantOptions(
-    filter: BomMaterialVariantFilter,
-  ): Promise<CatalogPage<BomMaterialVariantOption>>;
-  abstract getBomMaterialVariants(
-    materialVariantIds: readonly string[],
-  ): Promise<BomMaterialVariantOption[]>;
-  abstract lockBomMaterialVariants(
-    materialVariantIds: readonly string[],
-  ): Promise<BomMaterialVariantOption[]>;
+  abstract getBomMaterials(materialIds: readonly string[]): Promise<ProductBomMaterial[]>;
+  abstract lockBomMaterials(materialIds: readonly string[]): Promise<ProductBomMaterial[]>;
 }

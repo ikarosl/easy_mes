@@ -23,9 +23,7 @@ import { ProductionOutputs } from './output/application/production-outputs.js';
 import { MysqlProductionOutputs } from './output/infrastructure/mysql-production-outputs.js';
 import { ProductionOutputController } from './output/presentation/production-output.controller.js';
 import { MysqlOutputReadRepository } from './output/infrastructure/queries/mysql-output-read.repository.js';
-import { WorkOrderBomRepository } from './work-order-bom/application/work-order-bom.repository.js';
 import { WorkOrderBomService } from './work-order-bom/application/work-order-bom.service.js';
-import { MysqlWorkOrderBomRepository } from './work-order-bom/infrastructure/mysql-work-order-bom.repository.js';
 import { WorkOrderBomController } from './work-order-bom/presentation/work-order-bom.controller.js';
 
 @Module({
@@ -52,7 +50,6 @@ import { WorkOrderBomController } from './work-order-bom/presentation/work-order
     { provide: WorkOrderRepository, useClass: MysqlWorkOrderRepository },
     { provide: OutputReadRepository, useClass: MysqlOutputReadRepository },
     { provide: ProductionOutputs, useClass: MysqlProductionOutputs },
-    { provide: WorkOrderBomRepository, useClass: MysqlWorkOrderBomRepository },
     { provide: TaskMaterialDemandRepository, useClass: MysqlTaskMaterialDemandRepository },
   ],
 })

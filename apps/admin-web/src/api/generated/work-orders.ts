@@ -6,7 +6,6 @@
  */
 import type {
   CreateWorkOrderDto,
-  ListWorkOrderBomVariantOptionsParams,
   ListWorkOrderHistoryParams,
   ListWorkOrderOutputsParams,
   ListWorkOrderOwnerOptionsParams,
@@ -16,11 +15,8 @@ import type {
   ProductionHistoryPageDto,
   ProductionNumberSuggestionDto,
   RetainedWorkOrderMaterialPageDto,
-  UpdateWorkOrderBomDto,
   UpdateWorkOrderDto,
   WorkOrderBomDto,
-  WorkOrderBomUpdateResultDto,
-  WorkOrderBomVariantOptionPageDto,
   WorkOrderCloseDto,
   WorkOrderDetailDto,
   WorkOrderOutputPageDto,
@@ -251,41 +247,6 @@ export const getWorkOrderBom = (
   );
 };
 /**
- * @summary 保存工单 BOM 选版
- */
-export const updateWorkOrderBom = (
-  id: string,
-  updateWorkOrderBomDto: UpdateWorkOrderBomDto,
-  options?: SecondParameter<typeof apiRequest<WorkOrderBomUpdateResultDto>>,
-) => {
-  return apiRequest<WorkOrderBomUpdateResultDto>(
-    {
-      url: `/api/production/work-orders/${encodeURIComponent(String(id))}/bom`,
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      data: updateWorkOrderBomDto,
-    },
-    options,
-  );
-};
-/**
- * @summary 查询工单物料版本选项
- */
-export const listWorkOrderBomVariantOptions = (
-  id: string,
-  params: ListWorkOrderBomVariantOptionsParams,
-  options?: SecondParameter<typeof apiRequest<WorkOrderBomVariantOptionPageDto>>,
-) => {
-  return apiRequest<WorkOrderBomVariantOptionPageDto>(
-    {
-      url: `/api/production/work-orders/${encodeURIComponent(String(id))}/bom/variant-options`,
-      method: 'GET',
-      params,
-    },
-    options,
-  );
-};
-/**
  * @summary 查询留给原工单备料的需求
  */
 export const listWorkOrderRetainedMaterialDemands = (
@@ -331,10 +292,6 @@ export type CancelWorkOrderResult = NonNullable<Awaited<ReturnType<typeof cancel
 export type CompleteWorkOrderResult = NonNullable<Awaited<ReturnType<typeof completeWorkOrder>>>;
 export type CloseWorkOrderResult = NonNullable<Awaited<ReturnType<typeof closeWorkOrder>>>;
 export type GetWorkOrderBomResult = NonNullable<Awaited<ReturnType<typeof getWorkOrderBom>>>;
-export type UpdateWorkOrderBomResult = NonNullable<Awaited<ReturnType<typeof updateWorkOrderBom>>>;
-export type ListWorkOrderBomVariantOptionsResult = NonNullable<
-  Awaited<ReturnType<typeof listWorkOrderBomVariantOptions>>
->;
 export type ListWorkOrderRetainedMaterialDemandsResult = NonNullable<
   Awaited<ReturnType<typeof listWorkOrderRetainedMaterialDemands>>
 >;

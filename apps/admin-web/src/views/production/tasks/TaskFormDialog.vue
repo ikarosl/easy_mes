@@ -376,7 +376,7 @@
             <template #action="{ row }">
               <el-radio-group
                 :model-value="dispositionFor(row)"
-                :aria-label="`${row.variantCode} 处理方式`"
+                :aria-label="`${row.materialCode} 处理方式`"
                 @change="chooseDisposition(row, $event)"
               >
                 <el-radio value="withdraw">撤回</el-radio>

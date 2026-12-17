@@ -25,14 +25,14 @@ function demandFrom(): string {
 
 const activeDemand =
   "d.status = 'open' AND t.status IN ('pending', 'doing') AND r.product_id = t.product_id";
-const materialCondition = 'd.material_variant_id = CAST(? AS UNSIGNED)';
+const materialCondition = 'd.material_id = CAST(? AS UNSIGNED)';
 const remaining =
   'GREATEST(CAST(d.requested_quantity AS SIGNED) - COALESCE(issued.issued_quantity, 0), 0)';
 const sumRemaining = `SUM(${remaining})`;
 
 /** 仓库按当前任务归属查询正式需求，查分配记录时可包含历史需求。 */
 export function stockMaterialDemandsQuery({ includeClosed = false } = {}): string {
-  return `SELECT d.id AS demand_id, r.request_kind, d.version, d.material_variant_id, d.variant_code, d.unit,
+  return `SELECT d.id AS demand_id, r.request_kind, d.version, d.material_id, d.material_code, d.unit,
       d.requested_quantity, COALESCE(issued.issued_quantity, 0) AS issued_quantity,
       ${remaining} AS outstanding_quantity, (${activeDemand}) AS is_active,
       t.id AS task_id, t.task_no, t.work_order_id, w.work_order_no, t.product_id, t.product_code, t.product_name
@@ -40,26 +40,26 @@ export function stockMaterialDemandsQuery({ includeClosed = false } = {}): strin
     ${includeClosed ? '' : `WHERE ${activeDemand} AND ${remaining} > 0`}`;
 }
 
-/** 每个精确版本一行，供仓库在数据库内合并余额再分页。 */
-export function outstandingMaterialTotalsQuery(variantId?: string): {
+/** 每种物料一行，供仓库在数据库内合并余额再分页。 */
+export function outstandingMaterialTotalsQuery(materialId?: string): {
   sql: string;
   values: string[];
 } {
   return {
-    sql: `SELECT d.material_variant_id, ${sumRemaining} AS outstanding_quantity
+    sql: `SELECT d.material_id, ${sumRemaining} AS outstanding_quantity
           ${demandFrom()}
-          WHERE ${activeDemand}${variantId ? ` AND ${materialCondition}` : ''}
-          GROUP BY d.material_variant_id`,
-    values: variantId ? [variantId] : [],
+          WHERE ${activeDemand}${materialId ? ` AND ${materialCondition}` : ''}
+          GROUP BY d.material_id`,
+    values: materialId ? [materialId] : [],
   };
 }
 
 export function listOutstandingMaterialDemands(
-  variantId: string,
+  materialId: string,
   { page = 1, pageSize = 10, workOrderId }: OutstandingMaterialDemandFilter,
 ): Promise<{ total: number; items: OutstandingMaterialDemand[]; page: number; pageSize: number }> {
   const scope = workOrderId ? ' AND t.work_order_id = CAST(? AS UNSIGNED)' : '';
-  const values = workOrderId ? [variantId, workOrderId] : [variantId];
+  const values = workOrderId ? [materialId, workOrderId] : [materialId];
   const taskGroup = workOrderId ? 't.id' : 'IF(t.work_order_id IS NULL, t.id, NULL)';
   const showTask = workOrderId ? 'TRUE' : 't.work_order_id IS NULL';
   const sql = `SELECT CAST(t.work_order_id AS CHAR) AS workOrderId, w.work_order_no AS workOrderNo,

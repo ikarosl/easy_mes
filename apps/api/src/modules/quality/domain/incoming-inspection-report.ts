@@ -20,7 +20,6 @@ export interface IncomingInspectionHeader {
   receiptNo: string;
   materialName: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
 }
 
@@ -124,9 +123,8 @@ export function readInspectionHeader(value: unknown): IncomingInspectionHeader {
     supplierName: field('supplierName', 100),
     purchaseNo: field('purchaseNo', 100),
     receiptNo: field('receiptNo', 100),
-    materialName: field('materialName', 200),
-    materialCode: field('materialCode', 100),
-    variantCode: field('variantCode', 122),
+    materialName: field('materialName', 50),
+    materialCode: field('materialCode', 50),
     unit: field('unit', 20),
   };
 }

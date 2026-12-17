@@ -19,7 +19,7 @@ import type {
   ListProductionTaskWorkOrderOptionsParams,
   ListProductionTasksParams,
   ListTaskMaterialDemandsParams,
-  ListTaskMaterialVariantOptionsParams,
+  ListTaskMaterialOptionsParams,
   ListTechnicalOwnerOptionsParams,
   ProcessRouteOptionDto,
   ProductionHistoryPageDto,
@@ -30,9 +30,9 @@ import type {
   ProductionTaskWorkOrderOptionPageDto,
   TaskMaterialCloseResultDto,
   TaskMaterialDemandPageDto,
+  TaskMaterialOptionPageDto,
   TaskMaterialPreviewDto,
   TaskMaterialRequestResultDto,
-  TaskMaterialVariantOptionPageDto,
   UpdateProductionTaskDto,
   WorkOrderOutputPageDto,
   WorkOrderOwnerOptionPageDto,
@@ -95,16 +95,16 @@ export const previewTaskInitialMaterials = (
   );
 };
 /**
- * @summary 查询任务用料的启用版本候选
+ * @summary 查询任务可选的物料
  */
-export const listTaskMaterialVariantOptions = (
+export const listTaskMaterialOptions = (
   id: string,
-  params?: ListTaskMaterialVariantOptionsParams,
-  options?: SecondParameter<typeof apiRequest<TaskMaterialVariantOptionPageDto>>,
+  params?: ListTaskMaterialOptionsParams,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialOptionPageDto>>,
 ) => {
-  return apiRequest<TaskMaterialVariantOptionPageDto>(
+  return apiRequest<TaskMaterialOptionPageDto>(
     {
-      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/variant-options`,
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/material-options`,
       method: 'GET',
       params,
     },
@@ -451,8 +451,8 @@ export type ListTaskMaterialDemandsResult = NonNullable<
 export type PreviewTaskInitialMaterialsResult = NonNullable<
   Awaited<ReturnType<typeof previewTaskInitialMaterials>>
 >;
-export type ListTaskMaterialVariantOptionsResult = NonNullable<
-  Awaited<ReturnType<typeof listTaskMaterialVariantOptions>>
+export type ListTaskMaterialOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listTaskMaterialOptions>>
 >;
 export type ConfirmTaskInitialMaterialsResult = NonNullable<
   Awaited<ReturnType<typeof confirmTaskInitialMaterials>>

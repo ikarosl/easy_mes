@@ -62,7 +62,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 按物料版本查询库存余额
+ * @summary 按物料查询库存余额
  */
 export const listInventoryBalances = (
   params?: ListInventoryBalancesParams,
@@ -74,16 +74,16 @@ export const listInventoryBalances = (
   );
 };
 /**
- * @summary 查询物料版本的未完成需求
+ * @summary 查询物料的未完成需求
  */
 export const listInventoryMaterialDemands = (
-  materialVariantId: string,
+  materialId: string,
   params?: ListInventoryMaterialDemandsParams,
   options?: SecondParameter<typeof apiRequest<InventoryMaterialDemandPageDto>>,
 ) => {
   return apiRequest<InventoryMaterialDemandPageDto>(
     {
-      url: `/api/inventory/balances/${encodeURIComponent(String(materialVariantId))}/demands`,
+      url: `/api/inventory/balances/${encodeURIComponent(String(materialId))}/demands`,
       method: 'GET',
       params,
     },
@@ -127,7 +127,7 @@ export const listInventoryTransactions = (
   );
 };
 /**
- * @summary 查找可以新建库存批次的物料版本和成品
+ * @summary 查找可以新建库存批次的物料和成品
  */
 export const listInventoryItemOptions = (
   params: ListInventoryItemOptionsParams,

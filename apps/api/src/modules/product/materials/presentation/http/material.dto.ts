@@ -1,19 +1,15 @@
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsIn,
-  IsInt,
   IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
-  Max,
   MaxLength,
-  Min,
   ValidateBy,
   ValidateIf,
-  ValidateNested,
 } from 'class-validator';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { AttachmentFileDto } from '../../../../attachment/public.js';
@@ -37,23 +33,12 @@ import {
 } from '../../../presentation/http/catalog.dto.js';
 import { ProductSpecValuesDto } from '../../../presentation/http/product.dto.js';
 import type { CatalogPage } from '../../../application/ports/product.repository.js';
-import type {
-  CreatedMaterial,
-  MaterialVariantWithSpecificationFiles,
-} from '../../application/material.repository.js';
-import {
-  materialVariantCodeMaxLength,
-  materialVariantVersionMax,
-  type Material,
-  type MaterialListItem,
-} from '../../domain/material.js';
+import type { MaterialWithFiles } from '../../application/material.repository.js';
 
 const materialCode = { type: String, minLength: 1, maxLength: productMaxLength.itemCode };
 const materialName = { type: String, minLength: 1, maxLength: productMaxLength.productName };
 const unit = { type: String, minLength: 1, maxLength: productMaxLength.unit };
 const materialRemark = { type: String, nullable: true, maxLength: productMaxLength.remark };
-const variantRemark = { type: String, nullable: true, maxLength: 255 };
-const variantVersion = { type: 'integer' as const, minimum: 0, maximum: materialVariantVersionMax };
 
 export class MaterialListQueryDto extends CatalogStatusQueryDto {
   @ApiPropertyOptional({ maxLength: productMaxLength.keyword })
@@ -63,13 +48,21 @@ export class MaterialListQueryDto extends CatalogStatusQueryDto {
   @MaxLength(productMaxLength.keyword)
   keyword?: string;
 
-  @ApiPropertyOptional({ ...materialCode, description: '精确查询基础编码。' })
+  @ApiPropertyOptional({ ...materialCode, description: '精确查询物料编码。' })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(productMaxLength.itemCode)
   materialCode?: string;
+
+  @ApiPropertyOptional({ ...materialCode, description: '按编码前缀查找相似物料，含停用物料。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(productMaxLength.itemCode)
+  codePrefix?: string;
 
   @ApiPropertyOptional(catalogDatabaseId)
   @ValidateIf((_object, value) => value !== undefined)
@@ -110,23 +103,7 @@ class MaterialFieldsDto {
   @IsString()
   @MaxLength(productMaxLength.remark)
   remark?: string | null;
-}
 
-class MaterialVariantVersionNumbersDto {
-  @ApiProperty(variantVersion)
-  @IsInt()
-  @Min(0)
-  @Max(materialVariantVersionMax)
-  majorVersion!: number;
-
-  @ApiProperty(variantVersion)
-  @IsInt()
-  @Min(0)
-  @Max(materialVariantVersionMax)
-  minorVersion!: number;
-}
-
-class MaterialVariantSpecificationIdsDto {
   @ApiPropertyOptional({
     ...catalogSpecificationFileIds,
     description: '规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。',
@@ -135,20 +112,6 @@ class MaterialVariantSpecificationIdsDto {
   @ValidateBy({ name: 'specificationFileIds', validator: { validate: isSpecificationFileIds } })
   specificationFileIds?: string[];
 }
-
-class MaterialVariantFieldsDto extends MaterialVariantSpecificationIdsDto {
-  @ApiPropertyOptional(variantRemark)
-  @IsOptional()
-  @Transform(trimString)
-  @IsString()
-  @MaxLength(variantRemark.maxLength)
-  remark?: string | null;
-}
-
-export class CreateFirstMaterialVariantDto extends IntersectionType(
-  MaterialVariantFieldsDto,
-  PartialType(MaterialVariantVersionNumbersDto, { skipNullProperties: false }),
-) {}
 
 export class CreateMaterialDto extends MaterialFieldsDto {
   @ApiProperty(materialCode)
@@ -164,16 +127,6 @@ export class CreateMaterialDto extends MaterialFieldsDto {
   @IsNotEmpty()
   @MaxLength(productMaxLength.unit)
   unit!: string;
-
-  @ApiPropertyOptional({
-    type: CreateFirstMaterialVariantDto,
-    description: '大小版本须一并指定，两项均省略时创建 0-0 版本。',
-  })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsObject()
-  @ValidateNested()
-  @Type(() => CreateFirstMaterialVariantDto)
-  firstVariant?: CreateFirstMaterialVariantDto;
 }
 
 export class UpdateMaterialDto extends IntersectionType(
@@ -181,21 +134,13 @@ export class UpdateMaterialDto extends IntersectionType(
   ProductVersionDto,
 ) {}
 
-export class CreateMaterialVariantDto extends IntersectionType(
-  MaterialVariantFieldsDto,
-  MaterialVariantVersionNumbersDto,
-) {
-  @ApiProperty(catalogDatabaseId)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  materialId!: string;
-}
+export class MaterialDto extends ProductVersionDto implements MaterialWithFiles {
+  @ApiProperty(catalogSpecificationFileIds)
+  specificationFileIds!: string[];
 
-export class UpdateMaterialVariantSpecificationDto extends IntersectionType(
-  MaterialVariantSpecificationIdsDto,
-  ProductVersionDto,
-) {}
+  @ApiProperty({ type: [AttachmentFileDto], maxItems: SPECIFICATION_FILE_MAX_COUNT })
+  specificationFiles!: AttachmentFileDto[];
 
-export class MaterialDto extends ProductVersionDto implements Material {
   @ApiProperty(catalogDatabaseId)
   id!: string;
 
@@ -236,67 +181,7 @@ export class MaterialDto extends ProductVersionDto implements Material {
   updatedAt!: string;
 }
 
-export class MaterialListItemDto extends MaterialDto implements MaterialListItem {
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  variantCount!: number;
-
-  @ApiProperty({ ...catalogDatabaseId, nullable: true })
-  matchedVariantId!: string | null;
-}
-
-export class MaterialPageDto extends CatalogPageDto implements CatalogPage<MaterialListItem> {
-  @ApiProperty({ type: [MaterialListItemDto] })
-  items!: MaterialListItemDto[];
-}
-
-export class MaterialVariantDto
-  extends ProductVersionDto
-  implements MaterialVariantWithSpecificationFiles
-{
-  @ApiProperty(catalogDatabaseId)
-  id!: string;
-
-  @ApiProperty(catalogDatabaseId)
-  materialId!: string;
-
-  @ApiProperty(materialCode)
-  materialCode!: string;
-
-  @ApiProperty(materialName)
-  materialName!: string;
-
-  @ApiProperty(variantVersion)
-  majorVersion!: number;
-
-  @ApiProperty(variantVersion)
-  minorVersion!: number;
-
-  @ApiProperty({ minLength: 1, maxLength: materialVariantCodeMaxLength })
-  variantCode!: string;
-
-  @ApiProperty(catalogSpecificationFileIds)
-  specificationFileIds!: string[];
-
-  @ApiProperty({ type: [AttachmentFileDto], maxItems: SPECIFICATION_FILE_MAX_COUNT })
-  specificationFiles!: AttachmentFileDto[];
-
-  @ApiProperty(catalogStatus)
-  status!: ProductStatus;
-
-  @ApiProperty(variantRemark)
-  remark!: string | null;
-
-  @ApiProperty(catalogDateTime)
-  createdAt!: string;
-
-  @ApiProperty(catalogDateTime)
-  updatedAt!: string;
-}
-
-export class CreateMaterialResultDto implements CreatedMaterial {
-  @ApiProperty({ type: MaterialDto })
-  material!: MaterialDto;
-
-  @ApiProperty({ type: MaterialVariantDto })
-  variant!: MaterialVariantDto;
+export class MaterialPageDto extends CatalogPageDto implements CatalogPage<MaterialWithFiles> {
+  @ApiProperty({ type: [MaterialDto] })
+  items!: MaterialDto[];
 }

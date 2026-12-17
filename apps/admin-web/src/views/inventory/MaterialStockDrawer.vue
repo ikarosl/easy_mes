@@ -34,7 +34,7 @@ const target = computed(() =>
 );
 
 watch(
-  () => selection.value?.materialVariantId,
+  () => selection.value?.materialId,
   () => (batchId.value = undefined),
 );
 

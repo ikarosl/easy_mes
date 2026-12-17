@@ -200,7 +200,7 @@ const props = defineProps<{
 const line = defineModel<InventoryDraftLine>({ required: true });
 defineEmits<{ remove: [] }>();
 const expanded = ref(false);
-const itemLabel = computed(() => (props.kind === 'material' ? '物料版本' : '成品'));
+const itemLabel = computed(() => (props.kind === 'material' ? '物料' : '成品'));
 const items = usePagedSearchOptions({
   active: () => !props.disabled && line.value.mode === 'new',
   async fetchPage(query, signal) {
@@ -281,7 +281,7 @@ function selectBatch(id: string | null): void {
     if (!id) update({ item: null, batch: null, batchFields: batchFieldsFrom() });
     return;
   }
-  const itemId = props.kind === 'material' ? batch.materialVariantId : batch.productId;
+  const itemId = props.kind === 'material' ? batch.materialId : batch.productId;
   if (itemId)
     update({
       batchFields: batchFieldsFrom(batch),

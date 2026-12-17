@@ -33,14 +33,14 @@
 
 ## 每种物料订多少，按什么价格计算？
 
-`procurement_order_line` 每行保存一个精确物料版本的采购约定。同单行号、同单物料版本各自唯一。采购依据及引用由写入事务核验，行状态和主单同步更新。
+`procurement_order_line` 每行保存一种物料的采购约定。同一采购单内，行号和物料 ID 各自唯一。采购依据及引用由写入事务核验，行状态和主单同步更新。
 
 | 字段 | 类型 | 空值及默认 | 含义 |
 | --- | --- | --- | --- |
 | id / purchase_order_id | BIGINT UNSIGNED | 自增主键 / 必填 | 明细及所属采购单 |
 | line_no | INT UNSIGNED | 必填 | 单内顺序 |
-| material_variant_id | BIGINT UNSIGNED | 必填 | 物料版本 ID |
-| material_code_snapshot / variant_code_snapshot / unit_snapshot | VARCHAR(100) / VARCHAR(122) / VARCHAR(20) | 必填 | 基础编码、完整版本编码和单位，下单后固定 |
+| material_id | BIGINT UNSIGNED | 必填 | 物料的 `materials.id` |
+| material_code_snapshot / unit_snapshot | VARCHAR(50) / VARCHAR(20) | 必填 | 物料编码和单位，下单后固定 |
 | planned_quantity | INT UNSIGNED | 必填 | 计划量，下单后固定 |
 | gift_quantity | BIGINT UNSIGNED | 默认 0 | 已确认的累计免收费件数，含赠送和免费补发 |
 | pricing_status | VARCHAR(24) | 默认 standard | 保留列，业务停用 |

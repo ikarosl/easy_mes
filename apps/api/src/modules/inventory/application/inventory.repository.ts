@@ -33,7 +33,7 @@ export interface InboundDetailsInput extends BatchDetailsInput {
 
 export interface StockDraftLineInput extends InboundDetailsInput {
   id?: string | null;
-  materialVariantId?: string | null;
+  materialId?: string | null;
   productId?: string | null;
   quantity: number;
   batchId?: string | null;
@@ -137,7 +137,7 @@ export abstract class InventoryRepository {
   ): Promise<StockWriteResult>;
   abstract listBalances(query: StockSearch): Promise<InventoryPage<InventoryBalance>>;
   abstract listMaterialDemands(
-    materialVariantId: string,
+    materialId: string,
     query: InventoryMaterialDemandSearch,
   ): Promise<InventoryPage<OutstandingMaterialDemand>>;
   abstract listBatches(

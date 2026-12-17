@@ -22,7 +22,7 @@ export interface PurchaseStockPrice extends PurchasePricingQuote {
 export interface BatchPricingSettings {
   batchId: string;
   version: number;
-  materialVariantId: string;
+  materialId: string;
   purchaseOrderLineId: string | null;
   manualUnitPrice: string | null;
   priceSource: BatchPriceSource | null;

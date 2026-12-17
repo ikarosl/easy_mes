@@ -3,13 +3,13 @@
     v-model:keyword="keyword"
     label="库存汇总"
     keyword-label="物料"
-    placeholder="搜索物料名称、基础编码或完整编码"
+    placeholder="搜索物料编码或名称"
     :loading="loading"
     :error="error"
     :page="page"
     :page-size="pageSize"
     :total="result?.total"
-    total-suffix="个物料版本"
+    total-suffix="种物料"
     @search="search"
     @reset="reset"
     @refresh="load"
@@ -29,11 +29,11 @@
     <el-table
       v-loading="loading"
       :data="result?.items ?? []"
-      row-key="materialVariantId"
+      row-key="materialId"
       :empty-text="error ? '库存汇总未加载' : '当前筛选下暂无库存和未完成需求'"
     >
       <el-table-column
-        label="完整物料编码 / 名称"
+        label="物料编码 / 名称"
         min-width="200"
         show-overflow-tooltip
       >
@@ -41,7 +41,7 @@
           <el-button
             link
             type="primary"
-            @click="$emit('open-material', row.materialVariantId, 'available')"
+            @click="$emit('open-material', row.materialId, 'available')"
           >
             {{ row.code }}
           </el-button>
@@ -58,7 +58,7 @@
             class="quantity-link"
             link
             type="primary"
-            @click="$emit('open-material', row.materialVariantId, 'available')"
+            @click="$emit('open-material', row.materialId, 'available')"
           >
             {{ formatInventoryQuantity(row.availableQuantity) }} {{ row.unit }}
           </el-button>
@@ -89,7 +89,7 @@
             class="quantity-link"
             link
             type="primary"
-            @click="$emit('open-material', row.materialVariantId, 'demand')"
+            @click="$emit('open-material', row.materialId, 'demand')"
           >
             {{ formatInventoryQuantity(row.outstandingQuantity) }} {{ row.unit }}
           </el-button>
@@ -105,7 +105,7 @@
             class="quantity-link"
             link
             :type="row.shortageQuantity === '0' ? 'primary' : 'danger'"
-            @click="$emit('open-material', row.materialVariantId, 'demand')"
+            @click="$emit('open-material', row.materialId, 'demand')"
           >
             {{ formatInventoryQuantity(row.shortageQuantity) }} {{ row.unit }}
           </el-button>

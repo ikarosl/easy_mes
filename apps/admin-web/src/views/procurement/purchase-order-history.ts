@@ -19,8 +19,7 @@ const fieldLabels: Record<string, string> = {
   supplierName: '供应商',
   remark: '备注',
   orderedAt: '下单时间',
-  materialCode: '基础编码',
-  variantCode: '物料版本',
+  materialCode: '物料编码',
   unit: '单位',
   plannedQuantity: '计划量',
   giftQuantity: '累计免收费数量',
@@ -66,7 +65,7 @@ export function presentPurchaseHistory(item: PurchaseOrderHistoryItemDto): Chang
   let title = actions[item.action] ?? item.action;
   const fields = item.orderChanges.map((change) => presentField(change));
   for (const line of item.lineChanges) {
-    const material = line.variantCode || line.materialCode;
+    const material = line.materialCode;
     const lineLabel =
       line.kind === 'added'
         ? `新增 ${material}`

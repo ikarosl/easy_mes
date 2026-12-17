@@ -7,12 +7,10 @@ import { executeIdempotently } from '../../../common/idempotency/mysql-idempoten
 import {
   ProductBomRepository,
   type BomMaterialFilter,
-  type BomMaterialVariantFilter,
   type ProductBomUpdateContext,
 } from '../application/ports/product-bom.repository.js';
 import type { CatalogPage } from '../application/ports/product.repository.js';
 import type {
-  BomMaterialVariantOption,
   ProductBom,
   ProductBomLine,
   ProductBomLineInput,
@@ -25,9 +23,8 @@ import {
   bomMaterialSelectionCondition,
   bomMaterialsWithCategory,
   databaseIdPlaceholders,
-  getBomMaterialVariants,
+  getBomMaterials,
   listBomMaterialOptions,
-  listBomMaterialVariantOptions,
   lockBomMaterialIds,
   mapBomMaterial,
 } from './mysql-bom-material-options.js';
@@ -118,18 +115,12 @@ export class MysqlProductBomRepository extends ProductBomRepository {
     return listBomMaterialOptions(filter);
   }
 
-  listBomMaterialVariantOptions(
-    filter: BomMaterialVariantFilter,
-  ): Promise<CatalogPage<BomMaterialVariantOption>> {
-    return listBomMaterialVariantOptions(filter);
+  getBomMaterials(ids: readonly string[]): Promise<ProductBomMaterial[]> {
+    return getBomMaterials(ids, false);
   }
 
-  getBomMaterialVariants(ids: readonly string[]): Promise<BomMaterialVariantOption[]> {
-    return getBomMaterialVariants(ids, false);
-  }
-
-  lockBomMaterialVariants(ids: readonly string[]): Promise<BomMaterialVariantOption[]> {
-    return getBomMaterialVariants(ids, true);
+  lockBomMaterials(ids: readonly string[]): Promise<ProductBomMaterial[]> {
+    return getBomMaterials(ids, true);
   }
 }
 
@@ -178,7 +169,7 @@ async function requireBomMaterials(
     throw new BusinessRuleError(
       'invalid-input',
       'INVALID_BOM_MATERIAL',
-      '有基础物料或直属分类已停用，或物料不存在，请刷新后重新选择',
+      '有物料或直属分类已停用，或物料不存在，请刷新后重新选择',
     );
   }
 }

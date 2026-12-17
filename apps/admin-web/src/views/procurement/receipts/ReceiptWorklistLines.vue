@@ -31,7 +31,7 @@
           class="line-focus-button"
           link
           type="primary"
-          :aria-label="`定位 ${line.variantCode} · ${line.materialName} · ID ${line.id}`"
+          :aria-label="`定位 ${line.materialCode} · ${line.materialName} · ID ${line.id}`"
           :aria-pressed="line.id === locatedLineId"
           :title="line.id === locatedLineId ? '取消此行定位' : '定位此行'"
           @click="line.id === locatedLineId ? $emit('clear-location') : $emit('locate', line.id)"

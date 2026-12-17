@@ -29,11 +29,9 @@ import { MaterialService } from '../../application/material.service.js';
 import { materialErrorCodes, materialPermissions } from '../../domain/material.js';
 import {
   CreateMaterialDto,
-  CreateMaterialResultDto,
   MaterialDto,
   MaterialListQueryDto,
   MaterialPageDto,
-  MaterialVariantDto,
   UpdateMaterialDto,
 } from './material.dto.js';
 
@@ -51,7 +49,7 @@ export class MaterialController {
 
   @Get()
   @RequirePermission(materialReadPermissions)
-  @ApiOperation({ operationId: 'listMaterials', summary: '查询基础物料列表' })
+  @ApiOperation({ operationId: 'listMaterials', summary: '查询物料列表' })
   @ApiOkResponse({ type: MaterialPageDto })
   list(@Query() query: MaterialListQueryDto): Promise<MaterialPageDto> {
     return this.materials.list(query);
@@ -59,43 +57,34 @@ export class MaterialController {
 
   @Get(':id')
   @RequirePermission(materialReadPermissions)
-  @ApiOperation({ operationId: 'getMaterial', summary: '查询基础物料详情' })
+  @ApiOperation({ operationId: 'getMaterial', summary: '查询物料详情' })
   @ApiOkResponse({ type: MaterialDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: materialErrorCodes.notFound })
   get(@Param() { id }: CatalogIdParamDto): Promise<MaterialDto> {
     return this.materials.get(id);
   }
 
-  @Get(':id/variants')
-  @RequirePermission(materialReadPermissions)
-  @ApiOperation({ operationId: 'listMaterialVariantsByMaterial', summary: '查询物料的全部版本' })
-  @ApiOkResponse({ type: [MaterialVariantDto] })
-  @ApiNotFoundResponse({ type: ApiErrorDto, description: materialErrorCodes.notFound })
-  listVariants(@Param() { id }: CatalogIdParamDto): Promise<MaterialVariantDto[]> {
-    return this.materials.listVariants(id);
-  }
-
   @Post()
   @RequirePermission(materialPermissions.create)
   @ApiOperation({
     operationId: 'createMaterial',
-    summary: '新增物料及首个版本',
-    description: '同时需要新增物料及新增版本权限。关联首版规格书需要关联文件权限。',
+    summary: '新增物料',
+    description: '关联规格书需要关联文件权限。',
   })
-  @ApiCreatedResponse({ type: CreateMaterialResultDto })
+  @ApiCreatedResponse({ type: MaterialDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
   create(
     @Body() body: CreateMaterialDto,
     @CurrentActor() actor: ProductEditor,
-  ): Promise<CreateMaterialResultDto> {
+  ): Promise<MaterialDto> {
     return this.materials.create(body, actor);
   }
 
   @Patch(':id')
   @RequirePermission(materialPermissions.update)
-  @ApiOperation({ operationId: 'updateMaterial', summary: '编辑基础物料' })
+  @ApiOperation({ operationId: 'updateMaterial', summary: '编辑物料' })
   @ApiOkResponse({ type: MaterialDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
@@ -103,14 +92,14 @@ export class MaterialController {
   update(
     @Param() { id }: CatalogIdParamDto,
     @Body() body: UpdateMaterialDto,
-    @CurrentActorId() actorId: string,
+    @CurrentActor() actor: ProductEditor,
   ): Promise<MaterialDto> {
-    return this.materials.update(id, body, actorId);
+    return this.materials.update(id, body, actor);
   }
 
   @Patch(':id/status')
   @RequirePermission(materialPermissions.changeStatus)
-  @ApiOperation({ operationId: 'setMaterialStatus', summary: '启用或停用基础物料' })
+  @ApiOperation({ operationId: 'setMaterialStatus', summary: '启用或停用物料' })
   @ApiOkResponse({ type: MaterialDto })
   @ApiConflictResponse({ type: ApiErrorDto, description: productErrorCodes.concurrentModification })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: materialErrorCodes.notFound })

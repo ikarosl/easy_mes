@@ -19,7 +19,7 @@ export type PurchaseLineStatus = keyof typeof purchaseLineStatusLabels;
 export type PurchaseAmountsInput = Omit<PurchaseLineAmountInput, 'plannedQuantity'>;
 
 export interface PurchaseDraftLineInput extends PurchaseAmountsInput {
-  materialVariantId: string;
+  materialId: string;
   plannedQuantity: number;
 }
 
@@ -51,10 +51,9 @@ export interface PurchaseOrderLine {
   id: string;
   orderId: string;
   lineNo: number;
-  materialVariantId: string;
+  materialId: string;
   materialCode: string;
   materialName: string | null;
-  variantCode: string;
   unit: string;
   plannedQuantity: number;
   giftQuantity: string;

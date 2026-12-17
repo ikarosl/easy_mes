@@ -97,26 +97,24 @@ export function correctStockLine(
     const afterPosting = await validateProduction?.(line, effectiveChange);
     const batches = await lockStockBatches(db, [batchId], sourceType === 'production_return');
     const batch = batches.get(batchId)!;
-    const itemId = order.kind === 'material' ? line.materialVariantId : line.productId;
+    const itemId = order.kind === 'material' ? line.materialId : line.productId;
     if (
       itemId === null ||
-      batch.materialVariantId !== line.materialVariantId ||
+      batch.materialId !== line.materialId ||
       batch.productId !== line.productId ||
       batch.code !== line.code ||
       batch.unit !== line.unit
     ) {
       invalidStockDraft('明细与原库存批次不一致，请核对原单');
     }
-    const items = await lockStockItems(order.kind, [{ id: itemId, requireEnabled: false }]);
-    const item = items.get(itemId)!;
+    await lockStockItems(order.kind, [{ id: itemId, requireEnabled: false }]);
     await updateStockBalances(
       db,
       [
         {
           batchId,
           batchStatus: batch.batchStatus,
-          materialVariantId: line.materialVariantId,
-          materialId: item.materialId,
+          materialId: line.materialId,
           quantityChange: stockChange,
         },
       ],

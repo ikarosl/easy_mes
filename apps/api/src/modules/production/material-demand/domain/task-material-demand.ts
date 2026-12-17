@@ -3,10 +3,8 @@ import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { taskErrorCodes } from '../../tasks/domain/production-task.js';
 
 export const materialDemandStatuses = ['open', 'fulfilled', 'closed'] as const;
-export const taskMaterialSources = ['work_order', 'product', 'none'] as const;
 
 export type MaterialDemandStatus = (typeof materialDemandStatuses)[number];
-export type TaskMaterialSource = (typeof taskMaterialSources)[number];
 
 export interface TaskMaterialDemandLine {
   id: string;
@@ -22,8 +20,6 @@ export interface TaskMaterialDemandLine {
   materialId: string;
   materialCode: string;
   materialName: string;
-  materialVariantId: string;
-  variantCode: string;
   unit: string;
   quantityPerUnit: number | null;
   requestedQuantity: number;
@@ -42,9 +38,7 @@ export interface TaskMaterialBasisLine {
   unit: string;
   quantityPerUnit: number;
   requiredQuantity: string;
-  defaultVariantId: string | null;
-  defaultVariantCode: string | null;
-  defaultVariantSelectable: boolean;
+  selectable: boolean;
 }
 
 export interface TaskMaterialPreview {
@@ -55,21 +49,18 @@ export interface TaskMaterialPreview {
   workOrderId: string | null;
   plannedQuantity: number;
   initialConfirmed: boolean;
-  source: TaskMaterialSource;
-  sourceVersion: number | null;
+  productBomVersion: number | null;
   lines: TaskMaterialBasisLine[];
 }
 
 export interface TaskMaterialEntry {
-  materialVariantId: string;
+  materialId: string;
   quantity: number;
 }
 
 export interface ConfirmTaskMaterials {
   version: number;
-  source: Exclude<TaskMaterialSource, 'none'>;
-  sourceVersion: number;
-  lines: TaskMaterialEntry[];
+  productBomVersion: number;
 }
 
 export interface AddTaskMaterials {
@@ -96,8 +87,8 @@ export interface RetainedWorkOrderMaterial {
   id: string;
   taskId: string;
   taskNo: string;
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   unit: string;
   retainedQuantity: number;
 }

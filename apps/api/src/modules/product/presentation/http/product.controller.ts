@@ -66,7 +66,7 @@ export class ProductController {
 
   @Get('bom-material-options')
   @RequirePermission(productPermissions.view)
-  @ApiOperation({ operationId: 'listBomMaterialOptions', summary: '查询 BOM 基础物料候选' })
+  @ApiOperation({ operationId: 'listBomMaterialOptions', summary: '查询 BOM 物料候选' })
   @ApiOkResponse({ type: ProductBomMaterialOptionPageDto })
   listBomMaterialOptions(
     @Query() query: ProductBomMaterialOptionsQueryDto,

@@ -19,7 +19,7 @@ export async function includeSpecificationFiles<Item extends { specificationFile
 ): Promise<(Item & { specificationFiles: TechnicalFileListItem[] })[]> {
   const ids = [...new Set(items.flatMap((item) => item.specificationFileIds))];
   const byId = new Map<string, TechnicalFileListItem>();
-  // 一个物料可一次读出所有版本，分批读取避免超出数据库参数上限。
+  // 分批读取避免超出数据库参数上限。
   for (let start = 0; start < ids.length; start += specificationMetadataBatchSize) {
     const files = await attachments.getManyTechnicalFiles(
       ids.slice(start, start + specificationMetadataBatchSize),

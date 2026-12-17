@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
-  type BomMaterialVariantOption,
   type ProductBom,
   type ProductBomMaterial,
   type UpdateProductBom,
@@ -10,7 +9,6 @@ import { catalogPageFilter } from './catalog-input.js';
 import {
   ProductBomRepository,
   type BomMaterialFilter,
-  type BomMaterialVariantFilter,
   type ProductBomUpdateContext,
 } from './ports/product-bom.repository.js';
 import type { CatalogPage } from './ports/product.repository.js';
@@ -34,7 +32,7 @@ export class ProductBomService {
   ): Promise<ProductBom> {
     const materialIds = new Set(input.lines.map((line) => line.materialId));
     if (materialIds.size !== input.lines.length) {
-      throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '同一基础物料只能添加一次');
+      throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '同一物料只能添加一次');
     }
     return this.repository.updateProductBom(productId, input, context);
   }
@@ -48,25 +46,11 @@ export class ProductBomService {
     });
   }
 
-  listBomMaterialVariantOptions(
-    filter: Partial<BomMaterialVariantFilter>,
-  ): Promise<CatalogPage<BomMaterialVariantOption>> {
-    return this.repository.listBomMaterialVariantOptions({
-      ...catalogPageFilter(filter),
-      materialId: filter.materialId,
-      keyword: filter.keyword?.trim() || undefined,
-    });
+  getBomMaterials(materialIds: readonly string[]): Promise<ProductBomMaterial[]> {
+    return this.repository.getBomMaterials(materialIds);
   }
 
-  getBomMaterialVariants(
-    materialVariantIds: readonly string[],
-  ): Promise<BomMaterialVariantOption[]> {
-    return this.repository.getBomMaterialVariants(materialVariantIds);
-  }
-
-  lockBomMaterialVariants(
-    materialVariantIds: readonly string[],
-  ): Promise<BomMaterialVariantOption[]> {
-    return this.repository.lockBomMaterialVariants(materialVariantIds);
+  lockBomMaterials(materialIds: readonly string[]): Promise<ProductBomMaterial[]> {
+    return this.repository.lockBomMaterials(materialIds);
   }
 }

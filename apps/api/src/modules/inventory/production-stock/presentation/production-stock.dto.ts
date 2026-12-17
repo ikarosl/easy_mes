@@ -84,7 +84,7 @@ class ProductionStockTaskOptionDto {
 class ProductionStockCandidateDto {
   @ApiProperty(idField) batchId!: string;
   @ApiProperty({ type: String }) batchCode!: string;
-  @ApiProperty(idField) materialVariantId!: string;
+  @ApiProperty(idField) materialId!: string;
   @ApiProperty({ type: String }) code!: string;
   @ApiProperty({ type: String }) name!: string;
   @ApiProperty({ type: String }) unit!: string;

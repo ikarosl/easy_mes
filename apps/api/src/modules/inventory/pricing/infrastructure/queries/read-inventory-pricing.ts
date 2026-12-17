@@ -33,7 +33,7 @@ async function getPurchaseStockPrice(
 
 export function getBatchPricing(batchId: string): Promise<InventoryBatchPricing> {
   return withTransaction(async (db) => {
-    const { version, materialVariantId, purchaseOrderLineId, priceSource, manualUnitPrice } =
+    const { version, materialId, purchaseOrderLineId, priceSource, manualUnitPrice } =
       await readResolvedPricingBatch(db, batchId);
     const quote = purchaseOrderLineId ? await readPurchasePricingQuote(purchaseOrderLineId) : null;
     const purchasePrice = quote ? await getPurchaseStockPrice(db, quote) : null;
@@ -44,7 +44,7 @@ export function getBatchPricing(batchId: string): Promise<InventoryBatchPricing>
     return {
       batchId,
       version,
-      materialVariantId,
+      materialId,
       purchaseOrderLineId,
       priceSource,
       manualUnitPrice,

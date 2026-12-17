@@ -182,7 +182,9 @@ import { formatInventoryQuantity } from '../inventory/inventory-presentation';
 import { inventoryReadError } from '../inventory/use-inventory-list';
 
 const props = defineProps<{
-  context: Pick<PurchaseLineDto, 'id' | 'variantCode' | 'unit' | 'status'> & { purchaseNo: string };
+  context: Pick<PurchaseLineDto, 'id' | 'materialCode' | 'unit' | 'status'> & {
+    purchaseNo: string;
+  };
   active: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
@@ -201,7 +203,7 @@ const canUpdate = computed(
 );
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
 const title = computed(() =>
-  [props.context.purchaseNo, props.context.variantCode, '库存批次'].join(' · '),
+  [props.context.purchaseNo, props.context.materialCode, '库存批次'].join(' · '),
 );
 const selected = shallowRef<{ batchId: string; batchCode: string }>();
 const editor = useTemplateRef('editor');

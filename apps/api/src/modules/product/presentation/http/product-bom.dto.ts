@@ -78,7 +78,7 @@ class ProductBomLineDto extends ProductBomMaterialOptionDto implements ProductBo
   @ApiProperty(quantityPerUnit)
   quantityPerUnit!: number;
 
-  @ApiProperty({ type: Boolean, description: '基础物料及其直属物料分类均已启用' })
+  @ApiProperty({ type: Boolean, description: '物料及其直属物料分类均已启用' })
   selectable!: boolean;
 }
 

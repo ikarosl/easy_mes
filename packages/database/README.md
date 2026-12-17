@@ -37,7 +37,7 @@ corepack pnpm db:migrate
 
 撤回 `0011_product_specification_files` 前，迁移命令会锁定成品和附件引用表，核对成品规格书及其引用均为空。任一条资料仍有关联时，使用升级前匹配的数据库和文件备份恢复。`0010_attachments` 只可在附件和引用表均为空时撤回。
 
-`0012_materials` 建立[物料与版本](../../apps/api/src/modules/product/materials/docs/database.md)两张空表。撤回时两张表都须为空。
+`0012_materials` 建立物料和版本两张空表。撤回时两张表都须为空。0046 起只保留[物料表](../../apps/api/src/modules/product/materials/docs/database.md)。
 
 `0015_production_tasks` 建立[生产任务和任务工序](../../apps/api/src/modules/production/docs/database.md)两张空表，保留已有工单。任一张新表已有数据时，迁移命令会拒绝撤回。
 
@@ -45,9 +45,9 @@ corepack pnpm db:migrate
 
 `0022_inventory_purchase_pricing` 调整[入库明细和批次](../../apps/api/src/modules/inventory/docs/database.md)，保留原库存流水与余额。升级前备份数据库。降级会丢失批次取价来源和手动价格，需从升级前备份恢复。
 
-`0023_product_and_work_order_bom` 新建[成品 BOM 行](../../apps/api/src/modules/product/docs/database.md#成品-bom-怎样保存基础物料和单耗)和[工单选版行](../../apps/api/src/modules/production/docs/database.md#工单怎样保存默认的物料版本)。降级会删除这两张表及其清单。
+`0023_product_and_work_order_bom` 新建[成品 BOM 行](../../apps/api/src/modules/product/docs/database.md#成品-bom-怎样保存物料和单耗)和工单选版行（0046 移除）。降级会删除这两张表及其清单。
 
-`0024_task_material_demands` 新建[任务提料记录和精确版本需求行](../../apps/api/src/modules/production/docs/database.md#从哪里查一次初始确认或人工追加)。降级会删除这些需求及其关闭记录。
+`0024_task_material_demands` 新建[任务提料记录和需求行](../../apps/api/src/modules/production/docs/database.md#从哪里查一次初始确认或人工追加)。降级会删除这些需求及其关闭记录。
 
 一次迁移既新建表又修改已有表时，在 `mixedMigrationTables` 登记需要核对的新增表。中断后按该迁移的恢复说明处理。
 
@@ -97,7 +97,7 @@ corepack pnpm db:seed:demo
 Remove-Item Env:ALLOW_DEMO_SEED
 ```
 
-命令先创建“演示物料”分类和定位销 `DEMO-PIN`，同一次提交保存 `DEMO-PIN-0-0` 和 `DEMO-PIN-1-2`，两个版本的规格书均留空。可在“产品资料 → 产品与物料”的物料页签按编码查找。重复运行会按初始化日志识别原物料，保留已有的编辑和启停状态。遇到编码冲突、重复初始化记录或样例缺失时，请核对提示中的资料和操作日志后重试。
+命令先创建“演示物料”分类和定位销 `DEMO-PIN`，规格书留空。可在“产品资料 → 产品与物料”的物料页签按编码查找。重复运行会按初始化日志识别原物料，保留已有的编辑和启停状态。遇到编码冲突、重复初始化记录或样例缺失时，请核对提示中的资料和操作日志后重试。
 
 演示物料提交后，命令准备“演示成品”分类、定位支架和散热外壳两份自制成品档案，再分别创建批量和研发工单草稿。计划开始日取数据库的北京时间当天，完成日为七天后。重复运行会按初始化日志识别原工单。仍为原始手填草稿的演示工单会补上成品，保留单号和计划。已编辑或已办理的工单保留原值。发现重复初始化记录或原工单缺失时，请核对操作日志和原工单后重试。
 
@@ -116,6 +116,12 @@ Remove-Item Env:ALLOW_DEMO_SEED
 停写并备份。检查生产任务号以及任务、工单、生产产出保存的成品编码和名称，每项都不能超过 50 个字符。遇到超长记录先停止升级。0045 允许任务先保存市场资料，也允许重用已取消草稿的任务号，不能直接降级。需要回退时恢复升级前的备份。
 
 升级后按[任务办理权限](../../apps/api/src/modules/production/tasks/README.md#谁可以查看和办理)核对角色。原任务负责人作为技术负责人，原任务不补填市场负责人和产品型号。
+
+## 升级到 0046 前要检查什么？
+
+暂停 API 和其他写入，备份数据库。0046 面向开发库。已有 BOM 行、采购行、任务物料需求、物料出入库明细、批次、余额或物料版本的附件引用时，换用新的开发库。物料版本中有非 `0-0` 的版次、已停用的记录、非空规格书字段或备注时，也应换库。迁移在执行前检查这些情况。
+
+迁移保留 `materials` 中的编码和 ID，删除旧版本表及工单选版表，移除新增和启停物料版本的授权。旧版本编码不转入新表。物料编码、规格书及预留字段见[物料数据库](../../apps/api/src/modules/product/materials/docs/database.md)。同时更新 API 和管理端，核对新增、编辑和启停物料的授权。迁移中断或需退回时保持停写，恢复升级前的备份。
 
 ## 中断后怎样恢复？
 

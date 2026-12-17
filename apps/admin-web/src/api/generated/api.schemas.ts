@@ -564,7 +564,7 @@ export const AttachmentOwnerType = {
   product_process_step: 'product_process_step',
   product_route_step: 'product_route_step',
   product: 'product',
-  material_variant: 'material_variant',
+  material: 'material',
   production_batch_step: 'production_batch_step',
 } as const;
 
@@ -759,22 +759,12 @@ export interface PurchaseSupplierPageDto {
   items: PurchaseSupplierOptionDto[];
 }
 
-export type PurchaseMaterialOptionDtoVariantStatus =
-  (typeof PurchaseMaterialOptionDtoVariantStatus)[keyof typeof PurchaseMaterialOptionDtoVariantStatus];
-
-export const PurchaseMaterialOptionDtoVariantStatus = {
-  NUMBER_0: 0,
-  NUMBER_1: 1,
-} as const;
-
 export interface PurchaseMaterialOptionDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
+  materialId: string;
   materialCode: string;
   materialName: string;
-  variantCode: string;
   unit: string;
-  variantStatus: PurchaseMaterialOptionDtoVariantStatus;
 }
 
 export interface PurchaseMaterialPageDto {
@@ -823,11 +813,10 @@ export interface PurchaseLineDto {
   orderId: string;
   lineNo: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
+  materialId: string;
   materialCode: string;
   /** @nullable */
   materialName: string | null;
-  variantCode: string;
   unit: string;
   /**
    * @minimum 1
@@ -906,7 +895,6 @@ export const PurchaseHistoryFieldChangeDtoField = {
   remark: 'remark',
   orderedAt: 'orderedAt',
   materialCode: 'materialCode',
-  variantCode: 'variantCode',
   unit: 'unit',
   plannedQuantity: 'plannedQuantity',
   giftQuantity: 'giftQuantity',
@@ -935,9 +923,8 @@ export const PurchaseLineHistoryChangeDtoKind = {
 
 export interface PurchaseLineHistoryChangeDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
+  materialId: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
   kind: PurchaseLineHistoryChangeDtoKind;
   fields: PurchaseHistoryFieldChangeDto[];
@@ -1000,7 +987,7 @@ export interface PurchaseDraftLineDto {
    */
   taxRatePercent?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
+  materialId: string;
   /**
    * @minimum 1
    * @maximum 99999999
@@ -1186,7 +1173,6 @@ export interface ReceiptLineDto {
   lineNo: number;
   materialName: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
   receivedQuantity: number;
 }
@@ -1309,7 +1295,6 @@ export interface ReceiptPurchaseOrderLineDto {
   lineNo: number;
   materialName: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
   plannedQuantity: number;
   /** 采购行有效到货的累计数量 */
@@ -1426,20 +1411,20 @@ export interface RecordReceiptHandlingDto {
 }
 
 export interface InventoryBalanceDto {
-  materialVariantId: string;
+  materialId: string;
   code: string;
   name: string;
   unit: string;
   availableQuantity: string;
-  /** 该版本、基础物料及直属物料分类均已启用。 */
+  /** 物料及直属物料分类均已启用。 */
   issuable: boolean;
   /** 可供生产领用的账面数量。 */
   issuableQuantity: string;
   /** 已分配且尚未领用或释放的数量，含冻结或停用批次。 */
   reservedQuantity: string;
-  /** 精确版本下各可用批次尚可分配的数量合计。 */
+  /** 物料下各可用批次尚可分配的数量合计。 */
   availableToAllocateQuantity: string;
-  /** 各任务对此精确版本的有效未领取量合计。 */
+  /** 各任务对此物料的有效未领取量合计。 */
   outstandingQuantity: string;
   /** 未完成需求减可领用账面量，最小为零。 */
   shortageQuantity: string;
@@ -1514,7 +1499,7 @@ export interface InventoryBatchDto {
   batchCode: string;
   kind: InventoryBatchDtoKind;
   /** @nullable */
-  materialVariantId: string | null;
+  materialId: string | null;
   /** @nullable */
   productId: string | null;
   code: string;
@@ -1665,7 +1650,7 @@ export interface PurchaseInboundSourceDto {
   purchaseNo: string;
   supplierName: string;
   receivedAt: string;
-  materialVariantId: string;
+  materialId: string;
   code: string;
   name: string;
   unit: string;
@@ -1680,8 +1665,8 @@ export interface InventoryPurchaseSourceDto {
   purchaseNo: string;
   supplierId: string;
   supplierName: string;
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   unit: string;
 }
 
@@ -1735,7 +1720,7 @@ export interface InventoryLineDto {
   id: string;
   lineNo: number;
   /** @nullable */
-  materialVariantId: string | null;
+  materialId: string | null;
   /** @nullable */
   productId: string | null;
   code: string;
@@ -1930,8 +1915,8 @@ export interface PurchaseSourceOptionDto {
   purchaseNo: string;
   supplierId: string;
   supplierName: string;
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   unit: string;
   cumulativeInboundQuantity: string;
 }
@@ -2137,7 +2122,7 @@ export interface InventoryDraftLineDto {
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */
-  materialVariantId?: string | null;
+  materialId?: string | null;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
@@ -2274,8 +2259,8 @@ export interface MaterialAllocationDemandDto {
   workOrderId: string | null;
   /** @nullable */
   workOrderNo: string | null;
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   materialName: string;
   unit: string;
   version: number;
@@ -2324,7 +2309,7 @@ export interface MaterialAllocationDto {
   taskNo: string;
   /** @nullable */
   workOrderNo: string | null;
-  variantCode: string;
+  materialCode: string;
   unit: string;
   batchId: string;
   batchCode: string;
@@ -2419,7 +2404,7 @@ export interface ProductionIssueCandidateDto {
   batchId: string;
   batchCode: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
+  materialId: string;
   code: string;
   name: string;
   unit: string;
@@ -2442,7 +2427,7 @@ export interface ProductionReturnCandidateDto {
   batchId: string;
   batchCode: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
+  materialId: string;
   code: string;
   name: string;
   unit: string;
@@ -2536,8 +2521,8 @@ export interface PurchaseStockPriceDto {
   purchaseNo: string;
   supplierName: string;
   supplierId: string;
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   unit: string;
   /** @nullable */
   taxExclusiveAmount: string | null;
@@ -2570,7 +2555,7 @@ export const InventoryBatchPricingDtoPriceSource = {
 export interface InventoryBatchPricingDto {
   batchId: string;
   version: number;
-  materialVariantId: string;
+  materialId: string;
   /** @nullable */
   purchaseOrderLineId: string | null;
   /** @nullable */
@@ -2726,7 +2711,6 @@ export interface InspectionReceiptLineDto {
   receiptNo: string;
   materialName: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
   receiptId: string;
   receiptLineId: string;
@@ -2760,7 +2744,6 @@ export interface InspectionReportHeaderDto {
   receiptNo: string;
   materialName: string;
   materialCode: string;
-  variantCode: string;
   unit: string;
 }
 
@@ -3171,7 +3154,7 @@ export interface ProductBomLineDto {
    * @maximum 99999999
    */
   quantityPerUnit: number;
-  /** 基础物料及其直属物料分类均已启用 */
+  /** 物料及其直属物料分类均已启用 */
   selectable: boolean;
 }
 
@@ -3294,12 +3277,19 @@ export interface TechnicalFileUploadResultDto {
   id: string;
 }
 
-export interface MaterialListItemDto {
+export interface MaterialDto {
   /**
    * @minimum 1
    * @maximum 4294967295
    */
   version: number;
+  /**
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds: string[];
+  /** @maxItems 5 */
+  specificationFiles: AttachmentFileDto[];
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /**
@@ -3333,13 +3323,6 @@ export interface MaterialListItemDto {
   remark: string | null;
   createdAt: string;
   updatedAt: string;
-  /** @minimum 0 */
-  variantCount: number;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  matchedVariantId: string | null;
 }
 
 export interface MaterialPageDto {
@@ -3355,124 +3338,7 @@ export interface MaterialPageDto {
    * @maximum 100
    */
   pageSize: number;
-  items: MaterialListItemDto[];
-}
-
-export interface MaterialDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-  /**
-   * @minLength 1
-   * @maxLength 50
-   */
-  materialCode: string;
-  /**
-   * @minLength 1
-   * @maxLength 50
-   */
-  materialName: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  categoryId: string;
-  /** @maxLength 64 */
-  categoryCode: string;
-  /** @maxLength 100 */
-  categoryName: string;
-  /**
-   * @minLength 1
-   * @maxLength 20
-   */
-  unit: string;
-  acquireMethod: ProductAcquireMethod;
-  specValues: ProductSpecValuesDto;
-  status: ProductStatus;
-  /**
-   * @maxLength 5000
-   * @nullable
-   */
-  remark: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface MaterialVariantDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId: string;
-  /**
-   * @minLength 1
-   * @maxLength 50
-   */
-  materialCode: string;
-  /**
-   * @minLength 1
-   * @maxLength 50
-   */
-  materialName: string;
-  /**
-   * @minimum 0
-   * @maximum 4294967295
-   */
-  majorVersion: number;
-  /**
-   * @minimum 0
-   * @maximum 4294967295
-   */
-  minorVersion: number;
-  /**
-   * @minLength 1
-   * @maxLength 50
-   */
-  variantCode: string;
-  /**
-   * @maxItems 5
-   * @items.pattern ^[1-9][0-9]{0,19}$
-   */
-  specificationFileIds: string[];
-  /** @maxItems 5 */
-  specificationFiles: AttachmentFileDto[];
-  status: ProductStatus;
-  /**
-   * @maxLength 255
-   * @nullable
-   */
-  remark: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CreateFirstMaterialVariantDto {
-  /**
-   * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
-   * @maxItems 5
-   * @items.pattern ^[1-9][0-9]{0,19}$
-   */
-  specificationFileIds?: string[];
-  /**
-   * @maxLength 255
-   * @nullable
-   */
-  remark?: string | null;
-  /**
-   * @minimum 0
-   * @maximum 4294967295
-   */
-  majorVersion?: number;
-  /**
-   * @minimum 0
-   * @maximum 4294967295
-   */
-  minorVersion?: number;
+  items: MaterialDto[];
 }
 
 export interface CreateMaterialDto {
@@ -3491,6 +3357,12 @@ export interface CreateMaterialDto {
    */
   remark?: string | null;
   /**
+   * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds?: string[];
+  /**
    * @minLength 1
    * @maxLength 50
    */
@@ -3500,13 +3372,6 @@ export interface CreateMaterialDto {
    * @maxLength 20
    */
   unit: string;
-  /** 大小版本须一并指定，两项均省略时创建 0-0 版本。 */
-  firstVariant?: CreateFirstMaterialVariantDto;
-}
-
-export interface CreateMaterialResultDto {
-  material: MaterialDto;
-  variant: MaterialVariantDto;
 }
 
 export interface UpdateMaterialDto {
@@ -3524,40 +3389,6 @@ export interface UpdateMaterialDto {
    * @nullable
    */
   remark?: string | null;
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-}
-
-export interface CreateMaterialVariantDto {
-  /**
-   * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
-   * @maxItems 5
-   * @items.pattern ^[1-9][0-9]{0,19}$
-   */
-  specificationFileIds?: string[];
-  /**
-   * @maxLength 255
-   * @nullable
-   */
-  remark?: string | null;
-  /**
-   * @minimum 0
-   * @maximum 4294967295
-   */
-  majorVersion: number;
-  /**
-   * @minimum 0
-   * @maximum 4294967295
-   */
-  minorVersion: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId: string;
-}
-
-export interface UpdateMaterialVariantSpecificationDto {
   /**
    * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
    * @maxItems 5
@@ -5015,19 +4846,12 @@ export interface WorkOrderBomLineDto {
    * @maximum 99999999
    */
   quantityPerUnit: number;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  materialVariantId: string | null;
-  /** @nullable */
-  variantCode: string | null;
-  /** 物料可选，或已保存的默认版本仍可选。 */
+  /** 物料及所属分类是否启用。 */
   selectable: boolean;
   /** 用字符串返回工单计划量与单耗的乘积。 */
   referenceQuantity: string;
   /**
-   * 选定版本的可用库存。未选版或没有库存查看权限时为 null。
+   * 当前物料的可用库存。没有库存查看权限时为 null。
    * @nullable
    */
   availableQuantity: string | null;
@@ -5035,89 +4859,30 @@ export interface WorkOrderBomLineDto {
 
 export interface WorkOrderBomDto {
   /**
-   * @minimum 1
-   * @maximum 4294967295
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
    */
-  version: number;
+  productId: string | null;
+  /** @nullable */
+  productCode: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  productName: string;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  unit: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId: string;
-  /**
-   * 第一次保存选版时须提交读取到的成品 BOM 版本。
-   * @minimum 1
-   * @maximum 4294967295
-   * @nullable
-   */
-  productBomVersion: number | null;
-  /** 工单已经保存默认版本。 */
-  saved: boolean;
   /**
    * @minimum 1
    * @maximum 99999999
    */
   plannedQuantity: number;
   lines: WorkOrderBomLineDto[];
-}
-
-export interface WorkOrderBomVariantOptionDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId: string;
-  materialCode: string;
-  materialName: string;
-  unit: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
-  variantCode: string;
-  selectable: boolean;
-}
-
-export interface WorkOrderBomVariantOptionPageDto {
-  /** @minimum 0 */
-  total: number;
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize: number;
-  items: WorkOrderBomVariantOptionDto[];
-}
-
-export interface WorkOrderBomChoiceDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
-}
-
-export interface UpdateWorkOrderBomDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  /**
-   * 第一次保存选版时须提交读取到的成品 BOM 版本。
-   * @minimum 1
-   * @maximum 4294967295
-   * @nullable
-   */
-  productBomVersion?: number | null;
-  /** @minItems 1 */
-  lines: WorkOrderBomChoiceDto[];
-}
-
-export interface WorkOrderBomUpdateResultDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  workOrderId: string;
 }
 
 export type MaterialDemandStatus = (typeof MaterialDemandStatus)[keyof typeof MaterialDemandStatus];
@@ -5163,9 +4928,6 @@ export interface TaskMaterialDemandLineDto {
   materialId: string;
   materialCode: string;
   materialName: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
-  variantCode: string;
   unit: string;
   /**
    * @minimum 1
@@ -5217,14 +4979,6 @@ export interface TaskMaterialDemandPageDto {
   items: TaskMaterialDemandLineDto[];
 }
 
-export type TaskMaterialSource = (typeof TaskMaterialSource)[keyof typeof TaskMaterialSource];
-
-export const TaskMaterialSource = {
-  work_order: 'work_order',
-  product: 'product',
-  none: 'none',
-} as const;
-
 export interface TaskMaterialBasisLineDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialId: string;
@@ -5238,14 +4992,7 @@ export interface TaskMaterialBasisLineDto {
   quantityPerUnit: number;
   /** @pattern ^[1-9][0-9]*$ */
   requiredQuantity: string;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  defaultVariantId: string | null;
-  /** @nullable */
-  defaultVariantCode: string | null;
-  defaultVariantSelectable: boolean;
+  selectable: boolean;
 }
 
 export interface TaskMaterialPreviewDto {
@@ -5270,29 +5017,24 @@ export interface TaskMaterialPreviewDto {
    */
   plannedQuantity: number;
   initialConfirmed: boolean;
-  source: TaskMaterialSource;
   /**
    * @minimum 1
    * @maximum 4294967295
    * @nullable
    */
-  sourceVersion: number | null;
+  productBomVersion: number | null;
   lines: TaskMaterialBasisLineDto[];
 }
 
-export interface TaskMaterialVariantOptionDto {
+export interface TaskMaterialOptionDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialId: string;
   materialCode: string;
   materialName: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
-  variantCode: string;
   unit: string;
-  selectable: boolean;
 }
 
-export interface TaskMaterialVariantOptionPageDto {
+export interface TaskMaterialOptionPageDto {
   /** @minimum 0 */
   total: number;
   /**
@@ -5305,26 +5047,8 @@ export interface TaskMaterialVariantOptionPageDto {
    * @maximum 100
    */
   pageSize: number;
-  items: TaskMaterialVariantOptionDto[];
+  items: TaskMaterialOptionDto[];
 }
-
-export interface TaskMaterialEntryDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
-  /**
-   * @minimum 1
-   * @maximum 99999999
-   */
-  quantity: number;
-}
-
-export type ConfirmTaskInitialMaterialsDtoSource =
-  (typeof ConfirmTaskInitialMaterialsDtoSource)[keyof typeof ConfirmTaskInitialMaterialsDtoSource];
-
-export const ConfirmTaskInitialMaterialsDtoSource = {
-  work_order: 'work_order',
-  product: 'product',
-} as const;
 
 export interface ConfirmTaskInitialMaterialsDto {
   /**
@@ -5332,19 +5056,26 @@ export interface ConfirmTaskInitialMaterialsDto {
    * @maximum 4294967295
    */
   version: number;
-  source: ConfirmTaskInitialMaterialsDtoSource;
   /**
    * @minimum 1
    * @maximum 4294967295
    */
-  sourceVersion: number;
-  /** @minItems 1 */
-  lines: TaskMaterialEntryDto[];
+  productBomVersion: number;
 }
 
 export interface TaskMaterialRequestResultDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   requestId: string;
+}
+
+export interface TaskMaterialEntryDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
 }
 
 export interface AddTaskMaterialDemandsDto {
@@ -5392,8 +5123,8 @@ export interface RetainedWorkOrderMaterialDto {
   taskId: string;
   taskNo: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId: string;
-  variantCode: string;
+  materialId: string;
+  materialCode: string;
   unit: string;
   /**
    * @minimum 1
@@ -7684,10 +7415,10 @@ export type ListPurchaseOrderHistoryParams = {
    */
   pageSize?: number;
   /**
-   * 只查询本单内该物料版本发生变化的记录。
+   * 只查询本单内该物料发生变化的记录。
    * @pattern ^[1-9][0-9]{0,19}$
    */
-  materialVariantId?: string;
+  materialId?: string;
 };
 
 export type ListPurchaseReceiptsParams = {
@@ -7756,7 +7487,7 @@ export type ListInventoryBalancesParams = {
   /** @maxLength 200 */
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId?: string;
+  materialId?: string;
 };
 
 export type ListInventoryMaterialDemandsParams = {
@@ -7786,7 +7517,7 @@ export type ListInventoryBatchesParams = {
   keyword?: string;
   kind: ListInventoryBatchesKind;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId?: string;
+  materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -7827,7 +7558,7 @@ export type ListInventoryBatchOptionsParams = {
   keyword?: string;
   kind: ListInventoryBatchOptionsKind;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId?: string;
+  materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -8123,7 +7854,7 @@ export type ListInventoryMaterialAllocationTasksParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   demandId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId?: string;
+  materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
   /** @maxLength 200 */
@@ -8147,7 +7878,7 @@ export type ListInventoryMaterialAllocationDemandsParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   demandId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId?: string;
+  materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
   /** @maxLength 200 */
@@ -8161,11 +7892,11 @@ export type ListInventoryMaterialAllocationDemandsParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
   /**
-   * 精确匹配完整物料编码
+   * 精确匹配物料编码
    * @minLength 1
-   * @maxLength 122
+   * @maxLength 50
    */
-  variantCode?: string;
+  materialCode?: string;
 };
 
 export type ListInventoryMaterialAllocationsParams = {
@@ -8181,7 +7912,7 @@ export type ListInventoryMaterialAllocationsParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   demandId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialVariantId?: string;
+  materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
   /** @maxLength 200 */
@@ -8195,11 +7926,11 @@ export type ListInventoryMaterialAllocationsParams = {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
   /**
-   * 精确匹配完整物料编码
+   * 精确匹配物料编码
    * @minLength 1
-   * @maxLength 122
+   * @maxLength 50
    */
-  variantCode?: string;
+  materialCode?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   allocationId?: string;
 };
@@ -8404,11 +8135,17 @@ export type ListMaterialsParams = {
   /** @maxLength 255 */
   keyword?: string;
   /**
-   * 精确查询基础编码。
+   * 精确查询物料编码。
    * @minLength 1
    * @maxLength 50
    */
   materialCode?: string;
+  /**
+   * 按编码前缀查找相似物料，含停用物料。
+   * @minLength 1
+   * @maxLength 50
+   */
+  codePrefix?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId?: string;
   acquireMethod?: ProductAcquireMethod;
@@ -8806,23 +8543,6 @@ export type ListWorkOrderOutputsParams = {
   pageSize?: number;
 };
 
-export type ListWorkOrderBomVariantOptionsParams = {
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId: string;
-  /** @maxLength 100 */
-  keyword?: string;
-};
-
 export type ListTaskMaterialDemandsParams = {
   /**
    * @minimum 1
@@ -8836,7 +8556,7 @@ export type ListTaskMaterialDemandsParams = {
   pageSize?: number;
 };
 
-export type ListTaskMaterialVariantOptionsParams = {
+export type ListTaskMaterialOptionsParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991
@@ -8849,8 +8569,6 @@ export type ListTaskMaterialVariantOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId?: string;
 };
 
 export type ListWorkOrderRetainedMaterialDemandsParams = {

@@ -47,7 +47,7 @@
             type="primary"
             :icon="Plus"
             :disabled="!editable || rows.length >= lineMax"
-            :title="rows.length >= lineMax ? `最多添加 ${lineMax} 行基础物料` : undefined"
+            :title="rows.length >= lineMax ? `最多添加 ${lineMax} 行物料` : undefined"
             @click="addRow"
             >添加已有物料</el-button
           >
@@ -64,7 +64,7 @@
       :empty-text="readError ? '物料清单未加载' : loaded ? '尚未配置物料清单' : '正在加载'"
     >
       <el-table-column
-        label="基础物料"
+        label="物料"
         min-width="280"
       >
         <template #default="{ row, $index }">
@@ -75,14 +75,14 @@
           >
             <RemoteSearchSelect
               :model-value="row.material?.materialId ?? null"
-              :aria-label="`第 ${$index + 1} 行基础物料`"
+              :aria-label="`第 ${$index + 1} 行物料`"
               :options="materialOptions"
               :missing-selection-label="row.material ? materialLabel(row.material) : undefined"
               :loading="materials.loading.value"
               :error="materials.failed.value"
               :has-more="materials.hasMore.value"
               :disabled="!editable"
-              placeholder="请选择基础物料"
+              placeholder="请选择物料"
               empty-text="暂无可选物料"
               paginated
               @update:model-value="selectMaterial(row, $event)"
@@ -331,11 +331,11 @@ async function saveBom(): Promise<void> {
     const materialId = row.material?.materialId;
     const quantityPerUnit = readQuantity(row.quantity);
     row.materialError = !materialId
-      ? '请选择基础物料。'
+      ? '请选择物料。'
       : row.material?.selectable === false
         ? '物料或直属分类已停用，请启用、更换或移除。'
         : materialIds.has(materialId)
-          ? '同一基础物料只能添加一次。'
+          ? '同一物料只能添加一次。'
           : undefined;
     row.quantityError =
       quantityPerUnit === null

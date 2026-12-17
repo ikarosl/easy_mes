@@ -227,7 +227,7 @@
                 @row-click="selectDemand"
               >
                 <el-table-column
-                  label="精确物料编码 / 名称"
+                  label="物料编码 / 名称"
                   min-width="170"
                 >
                   <template #default="{ row }">
@@ -236,9 +236,9 @@
                       type="primary"
                       :disabled="locked"
                       :aria-pressed="selectedDemand?.demandId === row.demandId"
-                      :aria-label="'选择需求 #' + row.demandId + ' ' + row.variantCode"
+                      :aria-label="'选择需求 #' + row.demandId + ' ' + row.materialCode"
                       @click.stop="selectDemand(row)"
-                      >{{ row.variantCode }}</el-button
+                      >{{ row.materialCode }}</el-button
                     >
                     <div class="secondary">{{ row.materialName }}</div>
                   </template>
@@ -303,7 +303,7 @@
               <div class="section-header">
                 <div class="detail-heading">
                   <h3 id="allocation-records">批次分配</h3>
-                  <span>{{ selectedDemand.variantCode }} · {{ selectedDemand.materialName }}</span>
+                  <span>{{ selectedDemand.materialCode }} · {{ selectedDemand.materialName }}</span>
                   <span class="demand-id secondary">需求 #{{ selectedDemand.demandId }}</span>
                 </div>
                 <InventoryListRefresh
@@ -626,7 +626,7 @@ onDeactivated(() => (pageActive.value = false));
 
 const filters = shallowRef<AllocationFilters>({
   ...emptyAllocationFilters(),
-  variantCode: props.scope.variantCode ?? '',
+  materialCode: props.scope.materialCode ?? '',
   batchCode: props.scope.batchCode ?? '',
   taskKeyword: props.scope.taskNo ?? '',
 });
@@ -644,9 +644,9 @@ watch(active, (showing) => {
   if (!showing) filterReads.invalidate();
 });
 const activeFilterLabels = computed(() => {
-  const { variantCode, batchCode, demandId } = filters.value;
+  const { materialCode, batchCode, demandId } = filters.value;
   return [
-    { key: 'variantCode', label: '完整物料编码', value: variantCode },
+    { key: 'materialCode', label: '物料编码', value: materialCode },
     { key: 'batchCode', label: '库存批号', value: batchCode },
     { key: 'demandId', label: '需求编号', value: demandId && '#' + demandId },
   ].filter((field) => field.value);
@@ -713,7 +713,7 @@ type AllocationPageQuery = { page: number; pageSize: number };
 type AllocationReadOptions = { signal: AbortSignal; skipErrorHandling?: boolean };
 
 function windowQuery(scope: AllocationMaterialFilters) {
-  return { variantCode: scope.variantCode || undefined, batchCode: scope.batchCode || undefined };
+  return { materialCode: scope.materialCode || undefined, batchCode: scope.batchCode || undefined };
 }
 
 function readTasks(
@@ -839,7 +839,7 @@ const batchChoices = usePagedSearchOptions({
       {
         ...query,
         kind: 'material',
-        materialVariantId: selectedDemand.value!.materialVariantId,
+        materialId: selectedDemand.value!.materialId,
         batchCode: filters.value.batchCode || undefined,
         positiveAvailableToAllocateOnly: true,
       },
@@ -850,7 +850,7 @@ const batchChoices = usePagedSearchOptions({
 });
 const batchOptions = computed(() =>
   batchChoices.items.value
-    .filter((batch) => batch.materialVariantId === selectedDemand.value?.materialVariantId)
+    .filter((batch) => batch.materialId === selectedDemand.value?.materialId)
     .map((batch) => ({ value: batch.id, label: batchLabel(batch) })),
 );
 
@@ -902,9 +902,9 @@ function cancelTaskQuery(): void {
 }
 
 function removeWindowFilter(key: string): void {
-  if (key === 'variantCode' || key === 'batchCode' || key === 'demandId') {
-    const { variantCode, batchCode, demandId } = filters.value;
-    void applyFilters({ variantCode, batchCode, demandId, [key]: '' });
+  if (key === 'materialCode' || key === 'batchCode' || key === 'demandId') {
+    const { materialCode, batchCode, demandId } = filters.value;
+    void applyFilters({ materialCode, batchCode, demandId, [key]: '' });
   }
 }
 
@@ -979,7 +979,7 @@ async function applyFilters(next: AllocationMaterialFilters): Promise<void> {
   if (locked.value || !active.value || !filterReads.isActive()) return;
   const previous = filters.value;
   const batchChanged = previous.batchCode !== next.batchCode;
-  const stockScopeChanged = previous.variantCode !== next.variantCode || batchChanged;
+  const stockScopeChanged = previous.materialCode !== next.materialCode || batchChanged;
   if (!stockScopeChanged && previous.demandId === next.demandId) {
     cancelFilterEdit();
     return;
@@ -1024,7 +1024,7 @@ async function applyFilters(next: AllocationMaterialFilters): Promise<void> {
               page: 1,
               pageSize: 1,
               kind: 'material',
-              materialVariantId: checkedBatch.materialVariantId ?? undefined,
+              materialId: checkedBatch.materialId ?? undefined,
               batchId: checkedBatch.id,
               batchCode: next.batchCode,
             },

@@ -8,8 +8,8 @@
     :empty-text="emptyText"
   >
     <el-table-column
-      prop="variantCode"
-      label="完整物料编码"
+      prop="materialCode"
+      label="物料编码"
       min-width="150"
       show-overflow-tooltip
     />

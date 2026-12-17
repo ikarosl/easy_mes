@@ -36,32 +36,27 @@ function lineValues(alias: 'before_line' | 'after_line'): string {
   return `JSON_ARRAY(${values.join(', ')})`;
 }
 
-// 匹配物料版本后比较业务字段，行 ID、行号和版本号的变化不会计入分页。
+// 匹配物料后比较业务字段，行 ID、行号和版本号的变化不会计入分页。
 const filterLineJoins = `
   LEFT JOIN JSON_TABLE(COALESCE(audit.before_data, JSON_OBJECT()), '$.lines[*]' COLUMNS (
-    material_variant_id VARCHAR(20) PATH '$.materialVariantId', snapshot JSON PATH '$'
-  )) AS before_line ON before_line.material_variant_id = ?
+    material_id VARCHAR(20) PATH '$.materialId', snapshot JSON PATH '$'
+  )) AS before_line ON before_line.material_id = ?
   LEFT JOIN JSON_TABLE(audit.after_data, '$.lines[*]' COLUMNS (
-    material_variant_id VARCHAR(20) PATH '$.materialVariantId', snapshot JSON PATH '$'
-  )) AS after_line ON after_line.material_variant_id = ?`;
+    material_id VARCHAR(20) PATH '$.materialId', snapshot JSON PATH '$'
+  )) AS after_line ON after_line.material_id = ?`;
 const filterLineChanges = `AND NOT (${lineValues('before_line')} <=> ${lineValues('after_line')})`;
 
 export function listPurchaseOrderHistory(
   id: string,
-  { page, pageSize, materialVariantId }: PurchaseHistoryQuery,
+  { page, pageSize, materialId }: PurchaseHistoryQuery,
 ): Promise<PurchasePage<PurchaseOrderHistoryRecord>> {
-  const filterLine = materialVariantId !== undefined;
+  const filterLine = materialId !== undefined;
   const source = `FROM operation_log audit
     ${filterLine ? filterLineJoins : ''}
     WHERE audit.target_id = CAST(? AS UNSIGNED) AND audit.action IN (${actionPlaceholders})
       AND CAST(audit.action AS BINARY) IN (${actionPlaceholders})
       ${filterLine ? filterLineChanges : ''}`;
-  const parameters = [
-    ...(filterLine ? [materialVariantId, materialVariantId] : []),
-    id,
-    ...actions,
-    ...actions,
-  ];
+  const parameters = [...(filterLine ? [materialId, materialId] : []), id, ...actions, ...actions];
 
   return withTransaction(async (db) => {
     const [[order]] = await db.execute<RowDataPacket[]>(
@@ -92,7 +87,7 @@ export function listPurchaseOrderHistory(
           beforeData: row.before_data,
           afterData: row.after_data,
         },
-        materialVariantId,
+        materialId,
       ),
     );
     return { items, total, page, pageSize };

@@ -20,8 +20,8 @@ export const purchaseOrderColumns = `CAST(o.id AS CHAR) AS id, o.purchase_no AS 
   (SELECT COUNT(*) FROM procurement_order_line lc WHERE lc.purchase_order_id = o.id) AS lineCount`;
 
 export const purchaseLineColumns = `CAST(l.id AS CHAR) AS id, CAST(l.purchase_order_id AS CHAR) AS orderId,
-  l.line_no AS lineNo, CAST(l.material_variant_id AS CHAR) AS materialVariantId,
-  l.material_code_snapshot AS materialCode, NULL AS materialName, l.variant_code_snapshot AS variantCode,
+  l.line_no AS lineNo, CAST(l.material_id AS CHAR) AS materialId,
+  l.material_code_snapshot AS materialCode, NULL AS materialName,
   l.unit_snapshot AS unit, l.planned_quantity AS plannedQuantity, CAST(l.gift_quantity AS CHAR) AS giftQuantity,
   l.pricing_note AS pricingNote,
   l.tax_exclusive_amount AS taxExclusiveAmount, CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent,

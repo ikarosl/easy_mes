@@ -264,17 +264,9 @@
 
 库存模块的[待入库查询和入库单详情](../../inventory/output-inbound/infrastructure/queries/output-candidates.ts)只读 `production_output` 的 `id`、`task_id`、`card_id`、`card_no`、`remark`、`product_id`、`product_code`、`product_name`、`unit`、`quantity`、`status`、`confirmed_at`、`version` 及 `production_task` 的 `id`、`task_no`。
 
-## 工单怎样保存默认的物料版本？
+## 工单怎样查备料参考？
 
-生产模块在工单下达后保存 `production_work_order_bom_line`，每行是一种基础物料的选版及单耗。字段类型和空值遵从本页[字段说明](#字段表怎么看)。办理条件见[工单备料与任务用料](material-demand.md#工单下达后研发和采购各做什么)。
-
-| 字段 | 类型 | 用途 |
-| --- | --- | --- |
-| `id` / `work_order_id` | ID / ID | 自增主键和所属工单 |
-| `material_id` / `material_variant_id` | ID / ID | 基础物料和本工单选用的精确版本，保存时核对版本属于该物料 |
-| `quantity_per_unit` | INT UNSIGNED | 工单配置时采用的正整数单耗 |
-
-按工单和基础物料设唯一键。整份保存时锁定工单，核对版本并递增。首次保存还需核对读取的成品 BOM 版本。明细改动、操作日志和幂等回执在同一事务提交。同一办理人用同一 `Idempotency-Key` 重试时，核对工单 ID、工单版本、成品 BOM 版本和按基础物料对照的选版清单，至少保留 12 小时的首次保存结果。
+根据 `production_work_order` 的 `product_id` 读取当前成品 BOM 的 `product_bom_line`，按 `material_id` 查物料和可用库存。参考用量取工单的 `planned_quantity` 乘以每行的 `quantity_per_unit`，只在查询时计算。更正成品后保留给原工单的数量从下文的需求明细查。办理条件见[工单备料与任务用料](material-demand.md#工单下达后研发和采购各做什么)。
 
 ## 从哪里查一次初始确认或人工追加？
 
@@ -289,21 +281,21 @@
 | `reason` | 可空 TEXT | 人工追加原因 |
 | `created_by` / `created_at` | ID / 时间点 | 办理人和确认时间，时间默认当前时间 |
 
-按任务和提料类别建索引，便于查已确认的初配和历次追加。初始确认锁定任务，复核成品、当前任务版本和已确认的初配，校验每种基础物料拆出的各版本数量之和等于单耗乘任务计划量。整份确认、需求明细、操作日志及幂等回执在同一事务提交。调整任务计划或关闭剩余都不重新生成初配。
+按任务和提料类别建索引，便于查已确认的初配和历次追加。初始确认时锁定任务，复核任务版本和是否已确认过初配，锁定当前成品 BOM 并核对版本。按物料 ID 锁定并核对物料可用后，按单耗乘任务计划量生成各行需求。整份确认、需求明细、操作日志及幂等回执在同一事务提交。调整任务计划或关闭剩余都不重新生成初配。
 
-## 怎样按一行需求追到精确版本和关闭量？
+## 怎样按一行需求追到物料和关闭量？
 
-`production_material_demand` 每行记录一次提料中一个精确版本的需求。初始确认可把同一基础物料拆成几个不同版本，人工追加保留独立记录。
+`production_material_demand` 每行记录一次提料中一种物料的需求。按 `material_id` 查 `materials` 中的物料名称。人工追加保留独立记录。
 
 | 字段 | 类型 | 用途 |
 | --- | --- | --- |
 | `id` / `request_id` | ID / ID | 自增主键、所属提料记录 |
-| `material_variant_id` / `variant_code` / `unit` | ID / VARCHAR(122) / VARCHAR(20) | 当时选定的精确版本、完整编码和计量单位 |
+| `material_id` / `material_code` / `unit` | ID / VARCHAR(50) / VARCHAR(20) | 确认时的物料 ID、物料编码和计量单位 |
 | `quantity_per_unit` | 可空 INT UNSIGNED | 初始需求采用的单耗，人工追加为空 |
 | `requested_quantity` | INT UNSIGNED | 当次确认的正整数需求量，后续仍保留原数 |
 | `status` | VARCHAR(20)，默认 `open` | `open` 待领、`fulfilled` 已领齐、`closed` 已关闭剩余 |
 | `closed_quantity` | INT UNSIGNED，默认 0 | 办理关闭时剩下的未领量 |
-| `retained_for_work_order_id` | 可空 ID | 更正产品时选择「保留给原工单备料」才填写变更前工单的 ID。该工单单列本行精确版本与关闭量给采购参考 |
+| `retained_for_work_order_id` | 可空 ID | 更正产品时选择「保留给原工单备料」才填写变更前工单的 ID。该工单单列本行物料与关闭量给采购参考 |
 | `version` | INT UNSIGNED，默认 1 | 关闭、分配和领料时复查本行，避免并发覆盖 |
 
-按提料记录和精确版本设唯一键，按精确版本和状态索引查活动需求。按保留备料的工单 ID 可查指定给采购查看的已关闭行。先从提料记录查原任务，再按任务的当前归属展示活动需求。已领数量取[该需求的分配和已确认领料明细](../../inventory/docs/database.md#哪条需求占用了哪批料)，计入领料数量更正。关闭时锁定本行，复查待领料单和未释放的分配。操作日志记录关闭的办理人、时间和原因。
+按提料记录和物料设唯一键，按物料和状态索引查活动需求。按保留备料的工单 ID 可查指定给采购查看的已关闭行。先从提料记录查原任务，再按任务的当前归属展示活动需求。已领数量取[该需求的分配和已确认领料明细](../../inventory/docs/database.md#哪条需求占用了哪批料)，计入领料数量更正。关闭时锁定本行，复查待领料单和未释放的分配。操作日志记录关闭的办理人、时间和原因。

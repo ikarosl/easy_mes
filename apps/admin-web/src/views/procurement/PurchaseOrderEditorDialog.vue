@@ -64,8 +64,8 @@
           size="small"
         >
           <el-table-column
-            prop="variantCode"
-            label="物料版本"
+            prop="materialCode"
+            label="物料编码"
             min-width="125"
           />
           <el-table-column
@@ -135,7 +135,7 @@
           >
         </div>
         <p class="form-hint">
-          同一物料版本只列一行。计划含税总额按计划量 × 无税单价 ×（1 + 税率）推算。
+          同一物料只列一行。计划含税总额按计划量 × 无税单价 ×（1 + 税率）推算。
         </p>
         <el-table
           :data="editing.lines"
@@ -144,7 +144,7 @@
           border
         >
           <el-table-column
-            label="物料版本"
+            label="物料"
             min-width="225"
           >
             <template #default="{ row }">

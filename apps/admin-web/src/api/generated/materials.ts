@@ -6,11 +6,9 @@
  */
 import type {
   CreateMaterialDto,
-  CreateMaterialResultDto,
   ListMaterialsParams,
   MaterialDto,
   MaterialPageDto,
-  MaterialVariantDto,
   ProductStatusUpdateDto,
   UpdateMaterialDto,
 } from './api.schemas';
@@ -20,7 +18,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 查询基础物料列表
+ * @summary 查询物料列表
  */
 export const listMaterials = (
   params?: ListMaterialsParams,
@@ -32,14 +30,14 @@ export const listMaterials = (
   );
 };
 /**
- * 同时需要新增物料及新增版本权限。关联首版规格书需要关联文件权限。
- * @summary 新增物料及首个版本
+ * 关联规格书需要关联文件权限。
+ * @summary 新增物料
  */
 export const createMaterial = (
   createMaterialDto: CreateMaterialDto,
-  options?: SecondParameter<typeof apiRequest<CreateMaterialResultDto>>,
+  options?: SecondParameter<typeof apiRequest<MaterialDto>>,
 ) => {
-  return apiRequest<CreateMaterialResultDto>(
+  return apiRequest<MaterialDto>(
     {
       url: `/api/product/materials`,
       method: 'POST',
@@ -50,7 +48,7 @@ export const createMaterial = (
   );
 };
 /**
- * @summary 查询基础物料详情
+ * @summary 查询物料详情
  */
 export const getMaterial = (
   id: string,
@@ -62,7 +60,7 @@ export const getMaterial = (
   );
 };
 /**
- * @summary 编辑基础物料
+ * @summary 编辑物料
  */
 export const updateMaterial = (
   id: string,
@@ -80,19 +78,7 @@ export const updateMaterial = (
   );
 };
 /**
- * @summary 查询物料的全部版本
- */
-export const listMaterialVariantsByMaterial = (
-  id: string,
-  options?: SecondParameter<typeof apiRequest<MaterialVariantDto[]>>,
-) => {
-  return apiRequest<MaterialVariantDto[]>(
-    { url: `/api/product/materials/${encodeURIComponent(String(id))}/variants`, method: 'GET' },
-    options,
-  );
-};
-/**
- * @summary 启用或停用基础物料
+ * @summary 启用或停用物料
  */
 export const setMaterialStatus = (
   id: string,
@@ -118,7 +104,4 @@ export type ListMaterialsResult = NonNullable<Awaited<ReturnType<typeof listMate
 export type CreateMaterialResult = NonNullable<Awaited<ReturnType<typeof createMaterial>>>;
 export type GetMaterialResult = NonNullable<Awaited<ReturnType<typeof getMaterial>>>;
 export type UpdateMaterialResult = NonNullable<Awaited<ReturnType<typeof updateMaterial>>>;
-export type ListMaterialVariantsByMaterialResult = NonNullable<
-  Awaited<ReturnType<typeof listMaterialVariantsByMaterial>>
->;
 export type SetMaterialStatusResult = NonNullable<Awaited<ReturnType<typeof setMaterialStatus>>>;

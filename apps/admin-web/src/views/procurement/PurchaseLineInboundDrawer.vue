@@ -12,7 +12,7 @@
     class="purchase-inbound-drawer"
   >
     <div class="source-heading">
-      <span>{{ line.materialName || line.materialCode }} · {{ line.variantCode }}</span>
+      <span>{{ [line.materialName, line.materialCode].filter(Boolean).join(' · ') }}</span>
       <span class="muted">采购行 ID {{ line.id }}</span>
       <InventoryListRefresh
         label="刷新采购入库明细"
