@@ -4,11 +4,6 @@ export {
   type ProductionOutputForStock,
 } from './output/infrastructure/mysql-output-for-stock.js';
 export {
-  DemoWorkOrderSeedError,
-  seedDemoWorkOrders,
-  seedDemoTask,
-} from './infrastructure/mysql-seed-demo-work-orders.js';
-export {
   listOutstandingMaterialDemands,
   outstandingMaterialTotalsQuery,
   stockMaterialDemandsQuery,

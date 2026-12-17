@@ -72,7 +72,7 @@ corepack pnpm image:build:web
 | 怎样维护标准工序和默认 SOP？ | [标准工序](apps/api/src/modules/product/processes/README.md) |
 | 怎样配置和发布工艺路线？ | [工艺路线](apps/api/src/modules/product/routes/README.md) |
 | 怎样查附件被谁使用、下载文件、回收和清理附件？ | [附件管理](apps/api/src/modules/attachment/README.md) |
-| 本地怎样加载演示成品、物料、工单、路线和任务？ | [演示数据初始化](packages/database/README.md#怎样加载演示数据) |
+| 本地怎样加载演示成品、物料和物料清单？ | [演示数据初始化](packages/database/README.md#怎样加载演示数据) |
 | 首页怎样看排期、在制、产出和随盘异常？ | [生产看板](apps/api/src/modules/production/docs/dashboard.md) |
 | 怎样查已有工单和关联任务或确认工单完工？ | [生产管理](apps/api/src/modules/production/README.md) |
 | 领过料的任务还能换工单或解绑吗？ | [先核对领料单](apps/api/src/modules/production/docs/work-orders.md#领过料的任务还能换工单吗) |

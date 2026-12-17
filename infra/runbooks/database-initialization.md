@@ -105,9 +105,4 @@ docker compose run -T --rm --no-deps --pull never \
   node dist/cli/seed-demo.js
 ```
 
-容器内直接初始化示例：
-```
-ADMIN_USERNAME=xx_admin DEMO_USER_PASSWORD=xxxx ALLOW_DEMO_SEED=1 NODE_ENV=development node dist/cli/seed-demo.js
-```
-
-用已创建的账号登录，在“产品资料 → 产品与物料”按编码 `DEMO-PIN` 核对物料，在“生产管理 → 生产任务”核对演示任务。
+使用有「查看成品」权限的账号登录，在「产品资料 → 产品与物料」查找成品 `HMCYE50T130G-MB`，打开「物料清单」核对六行用料。

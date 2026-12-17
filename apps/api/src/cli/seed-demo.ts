@@ -4,17 +4,7 @@ import {
   AdministratorInitializationError,
   readEnabledInitialAdministratorId,
 } from '../modules/identity/public.js';
-import {
-  CatalogDemoSeedError,
-  DemoProductSeedError,
-  seedDemoMaterial,
-  seedDemoRoute,
-} from '../modules/product/public.js';
-import {
-  DemoWorkOrderSeedError,
-  seedDemoTask,
-  seedDemoWorkOrders,
-} from '../modules/production/public.js';
+import { CatalogDemoSeedError, seedDemoCatalog } from '../modules/product/public.js';
 
 class DemoSeedSettingsError extends Error {}
 
@@ -29,20 +19,16 @@ try {
       '请核对数据库是开发或测试库，再设置 ALLOW_DEMO_SEED=1 加载演示数据。',
     );
   }
-  const material = await seedDemoMaterial(readEnabledInitialAdministratorId);
-  console.info(`${material.created ? '已新建' : '已有'}演示物料 ${material.materialCode}。`);
-  const { created, existing, linked } = await seedDemoWorkOrders(readEnabledInitialAdministratorId);
-  console.info(`新建演示工单 ${created} 张，已有 ${existing} 张，其中本次补选成品 ${linked} 张。`);
-  const routeCreated = await seedDemoRoute(readEnabledInitialAdministratorId);
-  console.info(`${routeCreated ? '已新建' : '已有'}演示装配路线 DEMO-ASSEMBLY。`);
-  const taskNo = await seedDemoTask(readEnabledInitialAdministratorId);
-  console.info(`演示生产任务 ${taskNo}。`);
+  const { productCode, created } = await seedDemoCatalog(readEnabledInitialAdministratorId);
+  console.info(
+    created
+      ? `已创建演示成品 ${productCode}、配套物料和物料清单。`
+      : `演示成品 ${productCode} 已加载，保留现有资料和物料清单。`,
+  );
 } catch (error) {
   console.error(
     error instanceof DemoSeedSettingsError ||
       error instanceof CatalogDemoSeedError ||
-      error instanceof DemoWorkOrderSeedError ||
-      error instanceof DemoProductSeedError ||
       error instanceof AdministratorInitializationError ||
       error instanceof DatabaseConfigurationError
       ? error.message

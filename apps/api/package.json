@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "seeds"
   ],
   "scripts": {
     "dev": "corepack pnpm --workspace-root exec turbo watch dev:serve --filter=@mes/api",

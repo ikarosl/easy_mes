@@ -12,22 +12,13 @@ export {
   productPermissions,
   technicalFilePermissions,
 } from './domain/product.js';
-export {
-  DemoProductSeedError,
-  ensureDemoProduct,
-} from './infrastructure/mysql-seed-demo-products.js';
 export { ProductModule } from './product.module.js';
 export { ProductionTrackingRouteSteps } from './routes/infrastructure/production-tracking-route-steps.js';
 export { ProcessRouteService } from './routes/application/process-route.service.js';
 export { ProcessRouteOptionDto } from './routes/presentation/http/process-route.dto.js';
 export type { TaskRouteDefinition } from './routes/application/process-route.repository.js';
 export type { ProcessRouteStep } from './routes/domain/process-route.js';
-export { CatalogDemoSeedError } from './infrastructure/mysql-seed-demo-catalog.js';
-export { seedDemoRoute } from './infrastructure/mysql-seed-demo-route.js';
-export {
-  DemoMaterialSeedError,
-  seedDemoMaterial,
-} from './infrastructure/mysql-seed-demo-materials.js';
+export { CatalogDemoSeedError, seedDemoCatalog } from './infrastructure/mysql-seed-demo-catalog.js';
 export {
   purchaseMaterialNames,
   purchaseMaterialOptions,
