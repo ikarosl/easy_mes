@@ -18,6 +18,6 @@ export {
 } from './domain/identity.js';
 export {
   AdministratorInitializationError,
-  initializeFirstAdministrator,
+  initializeIdentity,
   readEnabledInitialAdministratorId,
 } from './infrastructure/mysql-initialize-admin.js';

@@ -314,6 +314,13 @@ export interface IdentityRoleCatalogEntryDto {
   code: string;
 }
 
+export interface IdentityRoleTemplateDto {
+  name: string;
+  code: string;
+  description: string;
+  permissionCodes: string[];
+}
+
 export interface IdentityRolePermissionSetDto {
   /**
    * @minimum 1
@@ -322,6 +329,8 @@ export interface IdentityRolePermissionSetDto {
   version: number;
   permissionCodes: string[];
   catalog: IdentityRoleCatalogEntryDto[];
+  /** 当前账号可完整授予的岗位权限模板。 */
+  templates: IdentityRoleTemplateDto[];
 }
 
 export interface SetIdentityRolePermissionsDto {

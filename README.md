@@ -32,7 +32,7 @@ API 和管理端的端口可在 `.env` 中通过 `APP_PORT` 和 `WEB_PORT` 调�
 
 ## 怎样初始化数据库？
 
-准备好 MySQL 实例和连接配置，设置至少 32 字节的随机 `JWT_SECRET`。从仓库根目录运行 `corepack pnpm build`。首次启用账号登录时，设置 `ADMIN_PASSWORD` 并运行 `corepack pnpm db:init`。它连接 `DB_NAME` 指定的库，缺库时创建该库，再执行迁移，并在用户表为空时创建第一个管理员。缺库时账号需要相应的建库权限。已有登录账号的环境用 `corepack pnpm db:migrate:status` 查看待执行迁移，用 `corepack pnpm db:migrate` 升级。操作前的备份和停写要求见[数据库包](packages/database/README.md#怎样执行迁移和降级)。
+准备好 MySQL 实例和连接配置，设置至少 32 字节的随机 `JWT_SECRET`。从仓库根目录运行 `corepack pnpm build`。首次启用账号登录时，设置 `ADMIN_PASSWORD` 并运行 `corepack pnpm db:init`。它连接 `DB_NAME` 指定的库，缺库时创建该库，再执行迁移，在用户表为空时创建第一个管理员，并初始化[五个岗位角色](apps/api/src/modules/identity/README.md#怎样使用岗位权限模板)。缺库时账号需要相应的建库权限。已有登录账号的环境用 `corepack pnpm db:migrate:status` 查看待执行迁移，用 `corepack pnpm db:migrate` 升级。操作前的备份和停写要求见[数据库包](packages/database/README.md#怎样执行迁移和降级)。
 
 ## 类型检查与构建
 
@@ -59,6 +59,7 @@ corepack pnpm image:build:web
 | 怎样构建镜像、部署服务、续期证书和恢复数据？ | [镜像构建与部署运维](infra/README.md) |
 | 管理端如何保存登录、刷新令牌和退出？ | [登录客户端](packages/auth-client/README.md) |
 | 怎样初始化管理员、登录、管理用户和角色？ | [身份与权限](apps/api/src/modules/identity/README.md) |
+| 怎样按岗位配置和微调权限？ | [岗位权限模板](apps/api/src/modules/identity/README.md#怎样使用岗位权限模板) |
 | 怎样登记来料检查、修订报告或重印历史版？ | [来料质检](apps/api/src/modules/quality/README.md) |
 | 怎样登记分批到货、免费补发或作废一次交接？ | [采购到货](apps/api/src/modules/procurement/receipts/README.md) |
 | 库存页面怎样查数量、查来源和办单，仓库分几步接入？ | [库存页面与迁移方案](apps/api/src/modules/inventory/README.md) |

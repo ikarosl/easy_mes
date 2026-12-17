@@ -126,9 +126,21 @@ export class IdentityRoleCatalogEntryDto {
   @ApiProperty() code!: string;
 }
 
+export class IdentityRoleTemplateDto {
+  @ApiProperty() name!: string;
+  @ApiProperty() code!: string;
+  @ApiProperty() description!: string;
+  @ApiProperty({ type: [String] }) permissionCodes!: string[];
+}
+
 export class IdentityRolePermissionSetDto extends IdentityRoleVersionDto {
   @ApiProperty({ type: [String] }) permissionCodes!: string[];
   @ApiProperty({ type: [IdentityRoleCatalogEntryDto] }) catalog!: IdentityRoleCatalogEntryDto[];
+  @ApiProperty({
+    type: [IdentityRoleTemplateDto],
+    description: '当前账号可完整授予的岗位权限模板。',
+  })
+  templates!: IdentityRoleTemplateDto[];
 }
 
 export class IdentityRoleCreatedDto {

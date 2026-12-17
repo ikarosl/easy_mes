@@ -9,6 +9,7 @@ import {
   normalizeIdentityDisplayName,
   normalizeIdentityUsername,
 } from '../domain/identity.js';
+import { identityRoleTemplates } from '../application/identity-role-templates.js';
 import { hashIdentityPassword } from './security/password.js';
 
 interface FirstAdministrator {
@@ -21,8 +22,13 @@ export class AdministratorInitializationError extends Error {}
 
 const administratorInitializationAction = 'identity.admin.initialize';
 
-export async function readEnabledInitialAdministratorId(connection: PoolConnection): Promise<string | null> {
-  const targets = await readSystemInitializationTargets(connection, administratorInitializationAction);
+export async function readEnabledInitialAdministratorId(
+  connection: PoolConnection,
+): Promise<string | null> {
+  const targets = await readSystemInitializationTargets(
+    connection,
+    administratorInitializationAction,
+  );
   if (targets.length > 1) {
     throw new AdministratorInitializationError('发现重复的管理员初始化记录，请核对操作日志。');
   }
@@ -36,11 +42,11 @@ export async function readEnabledInitialAdministratorId(connection: PoolConnecti
   return user?.id ?? null;
 }
 
-export async function initializeFirstAdministrator(input: {
+export async function initializeIdentity(input: {
   username: string;
   displayName: string;
   password?: string;
-}): Promise<string | null> {
+}): Promise<{ userId: string | null; createdRoles: string[]; occupiedRoles: string[] }> {
   const connection = await getPool().getConnection();
   try {
     const [[{ acquired }]] = await connection.query<
@@ -62,8 +68,9 @@ export async function initializeFirstAdministrator(input: {
         users.length === 0
           ? await insertAdministrator(connection, await prepareAdministrator(input))
           : null;
+      const roles = await initializeRoles(connection);
       await connection.commit();
-      return userId;
+      return { userId, ...roles };
     } catch (error) {
       await connection.rollback().catch(() => {});
       throw error;
@@ -72,6 +79,47 @@ export async function initializeFirstAdministrator(input: {
     // The named lock belongs to this session and is held through commit or rollback.
     connection.destroy();
   }
+}
+
+async function initializeRoles(connection: PoolConnection) {
+  const createdRoles: string[] = [];
+  const occupiedRoles: string[] = [];
+  for (const template of identityRoleTemplates) {
+    const { name, code, description, permissionCodes } = template;
+    const action = `identity.role.preset.${code}.initialize`;
+    // 按初始化记录识别，不因改名、改编码或删除而重建角色。
+    const targets = await readSystemInitializationTargets(connection, action);
+    if (targets.length > 1) {
+      throw new AdministratorInitializationError(`角色“${name}”的初始化记录重复，请核对操作日志。`);
+    }
+    if (targets.length) continue;
+    const [occupied] = await connection.execute<RowDataPacket[]>(
+      'SELECT id FROM identity_role WHERE name = ? OR code = ? LIMIT 1',
+      [name, code],
+    );
+    if (occupied.length) {
+      occupiedRoles.push(name);
+      continue;
+    }
+    await connection.execute(
+      'INSERT INTO identity_role (name, code, description, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP(3))',
+      [name, code, description],
+    );
+    const id = await readInsertedId(connection);
+    await connection.query(
+      'INSERT INTO identity_role_permission (role_id, permission_code) VALUES ?',
+      [permissionCodes.map((permission) => [id, permission])],
+    );
+    await writeTransactionalAudit(connection, {
+      actorId: '0',
+      action,
+      targetId: id,
+      before: null,
+      after: { id, name, code, description, permissionCodes },
+    });
+    createdRoles.push(name);
+  }
+  return { createdRoles, occupiedRoles };
 }
 
 async function prepareAdministrator(input: {

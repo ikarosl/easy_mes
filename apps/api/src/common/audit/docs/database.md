@@ -7,7 +7,7 @@
 | 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | 否 | 自增 | 审计记录 ID |
-| `actor_id` | `BIGINT UNSIGNED` | 否 | 由写入器提供 | 执行操作的用户 ID。命令行首次初始化管理员、登记演示资料时使用系统操作人 0 |
+| `actor_id` | `BIGINT UNSIGNED` | 否 | 由写入器提供 | 执行操作的用户 ID。命令行初始化管理员、岗位角色或登记演示资料时使用系统操作人 0 |
 | `action` | `VARCHAR(64)` | 否 | 由写入器提供 | 操作编码 |
 | `target_id` | `BIGINT UNSIGNED` | 否 | 由写入器提供 | 此操作涉及的业务记录 ID |
 | `before_data` | `JSON` | 是 | `NULL` | 变更前的业务记录快照，创建时为空 |

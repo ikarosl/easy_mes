@@ -17,6 +17,7 @@ import {
   normalizeIdentityDisplayName,
 } from '../domain/identity.js';
 import { identityRolePermissionCatalog } from './identity-role-permission-catalog.js';
+import { identityRoleTemplates, type IdentityRoleTemplate } from './identity-role-templates.js';
 import {
   IDENTITY_ROLE_REPOSITORY,
   type IdentityRoleChange,
@@ -34,6 +35,7 @@ interface RolePermissions {
   permissionCodes: string[];
   version: number;
   catalog: IdentityRolePermissionCatalogEntry[];
+  templates: IdentityRoleTemplate[];
 }
 
 @Injectable()
@@ -78,6 +80,9 @@ export class IdentityRoleService {
     return {
       permissionCodes: state.permissionCodes,
       version: state.version,
+      templates: identityRoleTemplates.filter(({ permissionCodes }) =>
+        permissionCodes.every((code) => permissionMatches(state.actorPermissions, code)),
+      ),
       catalog: identityRolePermissionCatalog.filter(({ code }) =>
         permissionMatches(state.actorPermissions, code),
       ),

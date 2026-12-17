@@ -54,8 +54,41 @@
       </div>
     </div>
 
+    <div
+      v-if="!readOnly && templates.length"
+      class="perm-templates"
+    >
+      <label for="role-template">权限模板</label>
+      <el-select
+        id="role-template"
+        v-model="templateCode"
+        placeholder="选择岗位"
+        :disabled="loading || saving"
+        clearable
+      >
+        <el-option
+          v-for="item in templates"
+          :key="item.code"
+          :label="`${item.name}（${item.permissionCodes.length} 项）`"
+          :value="item.code"
+        />
+      </el-select>
+      <el-button
+        type="primary"
+        plain
+        :disabled="!selectedTemplate || loading || saving"
+        @click="applyTemplate"
+        >套用模板</el-button
+      >
+      <span>{{
+        selectedTemplate?.description ?? '套用会替换当前勾选，可继续调整，保存后生效。'
+      }}</span>
+    </div>
     <InlineHint class="perm-selection-hint">
       <template v-if="readOnly">内置管理员始终拥有全部权限。</template>
+      <template v-else-if="selectedTemplate"
+        >套用模板会替换当前勾选，保存后生效。点「重置」可恢复原权限。</template
+      >
       <template v-else>勾选目录可批量选择目录内的权限。查看及其他操作权限可分别勾选。</template>
     </InlineHint>
 
@@ -251,6 +284,11 @@ const loadFailed = ref(false);
 const version = ref<number>();
 const checked = shallowRef(new Set<string>());
 const initial = shallowRef(new Set<string>());
+const templates = shallowRef<IdentityRolePermissionSetDto['templates']>([]);
+const templateCode = ref<string>();
+const selectedTemplate = computed(() =>
+  templates.value.find((item) => item.code === templateCode.value),
+);
 const activeNode = shallowRef<PermissionNode>();
 const failure = ref<'conflict' | 'unconfirmed'>();
 const saveOperation = shallowRef<symbol>();
@@ -322,6 +360,17 @@ function isIndeterminate(node: PermissionNode): boolean {
   return count > 0 && count < codes.length;
 }
 
+function applyTemplate(): void {
+  const template = selectedTemplate.value;
+  if (!template || readOnly.value || saving.value || loading.value) return;
+  const editable = new Set(tree.value.flatMap(permissionCodesOf));
+  const retained = [...initial.value].filter((code) => !editable.has(code));
+  checked.value = new Set([...retained, ...template.permissionCodes]);
+  keyword.value = '';
+  activeNode.value = tree.value.find((node) => permissionCodesOf(node).some(isPermissionChecked));
+  ElMessage.success(`已套用「${template.name}」，核对后请保存。`);
+}
+
 function handleCheck(node: PermissionNode, value: boolean | string | number): void {
   if (readOnly.value || saving.value || loading.value) return;
   const next = new Set(checked.value);
@@ -367,7 +416,8 @@ async function readPermissions(role: RoleRow, signal?: AbortSignal) {
     status !== 200 ||
     !Number.isSafeInteger(data?.version) ||
     !Array.isArray(data.permissionCodes) ||
-    !Array.isArray(data.catalog)
+    !Array.isArray(data.catalog) ||
+    !Array.isArray(data.templates)
   ) {
     throw new ApiRequestError('角色权限响应无效。');
   }
@@ -381,6 +431,8 @@ function replaceSnapshot() {
   loadFailed.value = false;
   version.value = undefined;
   tree.value = [];
+  templates.value = [];
+  templateCode.value = undefined;
   initial.value = new Set();
   checked.value = new Set();
   activeNode.value = undefined;
@@ -391,6 +443,8 @@ function replaceSnapshot() {
 
 function applyPermissions(result: IdentityRolePermissionSetDto): void {
   tree.value = buildTree(result.catalog);
+  templates.value = result.templates;
+  templateCode.value = undefined;
   initial.value = new Set(result.permissionCodes);
   checked.value = new Set(initial.value);
   version.value = result.version;
@@ -435,6 +489,7 @@ async function loadPermissions(role: RoleRow): Promise<void> {
 function resetAssigned(): void {
   const role = props.role;
   if (!role || readOnly.value || saving.value || loading.value) return;
+  templateCode.value = undefined;
   if (version.value === undefined) {
     void loadPermissions(role);
   } else {
@@ -702,6 +757,22 @@ onScopeDispose(() => {
 }
 .perm-role-actions :deep(.el-button + .el-button) {
   margin-left: 0;
+}
+.perm-templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-inline: 16px;
+}
+.perm-templates .el-select {
+  width: 192px;
+}
+.perm-templates span {
+  flex: 1 1 220px;
+  color: var(--el-text-color-regular);
+  font-size: var(--el-font-size-small);
+  line-height: 1.5;
 }
 .perm-selection-hint {
   flex-shrink: 0;
