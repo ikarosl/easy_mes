@@ -57,10 +57,9 @@ export function canOpenTaskEditor(task: ProductionTaskItem): boolean {
   return task.status !== 'cancelled' && canChangeTaskWorkOrder(task);
 }
 
-export type TaskCommand = TaskAction['type'];
+export type TaskCommand = Exclude<TaskAction['type'], 'configure-steps'>;
 
 export const taskCommands = {
-  'configure-steps': { label: '调整必做工序', success: '已调整必做工序' },
   release: { label: '下达任务', success: '已下达' },
   start: { label: '任务开工', success: '已开工' },
   finish: { label: '结束任务', success: taskStatusLabels.completed },

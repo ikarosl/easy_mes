@@ -64,8 +64,7 @@
         <span>必做</span>
         <el-switch
           :model-value="step.enabled"
-          :disabled="disabled || toggleDisabled"
-          :loading="changingStepId === step.id"
+          :disabled="disabled"
           :aria-label="`第 ${index + 1} 道工序，${step.stepName}必做`"
           @change="toggleRequiredStep(step, $event)"
         />
@@ -90,8 +89,6 @@ const props = defineProps<{
   steps: ProductionTask['steps'];
   editable?: boolean;
   disabled?: boolean;
-  toggleDisabled?: boolean;
-  changingStepId?: string;
 }>();
 const emit = defineEmits<{
   reorder: [steps: ProductionTask['steps']];
@@ -116,8 +113,7 @@ watch(
 );
 
 function toggleRequiredStep(step: TaskStep, enabled: unknown): void {
-  if (!props.editable || props.disabled || props.toggleDisabled || typeof enabled !== 'boolean')
-    return;
+  if (!props.editable || props.disabled || typeof enabled !== 'boolean') return;
   emit('toggle', step, enabled);
 }
 

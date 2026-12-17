@@ -36,25 +36,25 @@
           <el-button
             v-if="canRun(task, primaryTaskCommand(task))"
             type="primary"
-            :disabled="loading || failed || hasCustomStepOrder"
+            :disabled="loading || failed || dirty"
             @click="runPrimary(task)"
             >{{ primaryLabel(task) }}</el-button
           >
           <el-button
             v-if="canEdit(task, 'market')"
-            :disabled="loading || failed || hasCustomStepOrder"
+            :disabled="loading || failed || dirty"
             @click="$emit('edit', task, 'market')"
             >编辑市场资料</el-button
           >
           <el-button
             v-if="canEdit(task, 'assign')"
-            :disabled="loading || failed || hasCustomStepOrder"
+            :disabled="loading || failed || dirty"
             @click="$emit('edit', task, 'assign')"
             >{{ task.ownerId ? '重新分派' : '分派技术负责人' }}</el-button
           >
           <el-button
             v-if="canEdit(task, 'technical')"
-            :disabled="loading || failed || hasCustomStepOrder"
+            :disabled="loading || failed || dirty"
             @click="$emit('edit', task, 'technical')"
             >{{ task.status === 'draft' ? '技术准备' : '更正成品' }}</el-button
           >
@@ -62,19 +62,19 @@
             v-if="task.releasedAt"
             type="primary"
             plain
-            :disabled="failed"
+            :disabled="failed || dirty"
             @click="$emit('outputs', task)"
             >产出与成品入库</el-button
           >
           <el-button
             v-if="canViewTracking && task.taskType === 'mass_production' && task.releasedAt"
-            :disabled="loading || failed || hasCustomStepOrder"
+            :disabled="loading || failed || dirty"
             @click="$emit('open-tracking', task.id)"
             >追踪卡与报工历史</el-button
           >
           <el-button
             v-else-if="!canViewTracking && task.taskType === 'mass_production' && task.releasedAt"
-            :disabled="loading || failed || hasCustomStepOrder"
+            :disabled="loading || failed || dirty"
             @click="showAuxiliary = true"
             >查看辅助报工</el-button
           >
@@ -140,6 +140,7 @@
             link
             type="primary"
             v-if="task.productId"
+            :disabled="dirty"
             aria-label="查看任务用料需求"
             @click="$emit('materials', task)"
             >{{ taskMaterialLabel(task.materialStatus) }}</el-button
@@ -161,7 +162,10 @@
         aria-label="任务工序"
       >
         <div class="step-section-header">
-          <h3>任务工序</h3>
+          <div class="detail-section-label">
+            <h3>任务工序</h3>
+            <small v-if="steps.length">必做 {{ requiredCount }} / {{ steps.length }}</small>
+          </div>
           <div class="step-section-actions">
             <el-button
               v-if="task.status === 'draft' && canEdit(task, 'technical')"
@@ -172,33 +176,17 @@
               >进入技术准备</el-button
             >
             <el-button
-              v-if="canConfigureSteps"
+              v-if="dirty && canConfigureSteps"
               link
               type="primary"
-              :disabled="stepChangeLocked || hasCustomStepOrder"
-              @click="$emit('command', task, 'configure-steps')"
-              >调整必做工序</el-button
-            >
-            <el-button
-              v-if="hasCustomStepOrder && canConfigureSteps"
-              type="primary"
-              size="small"
               :disabled="stepChangeLocked"
-              @click="saveStepOrder"
-              >保存顺序</el-button
-            >
-            <el-button
-              v-if="hasCustomStepOrder && canConfigureSteps"
-              link
-              type="primary"
-              :disabled="submitting"
-              @click="restoreStepOrder"
-              >恢复原排列</el-button
+              @click="restoreSteps"
+              >恢复原设置</el-button
             >
           </div>
         </div>
         <InlineHint v-if="canConfigureSteps"
-          >拖动后点「保存顺序」，各盘按新顺序办理剩余的必做工序。已到站的盘先完成本站报工。</InlineHint
+          >切换「必做」或拖动排序后，点「保存」一起生效。已到站的盘先完成本站报工。</InlineHint
         >
         <el-alert
           v-if="failure"
@@ -223,14 +211,18 @@
         >
         <TaskStepList
           v-else
-          :steps="displayedSteps"
+          :steps="steps"
           :editable="canConfigureSteps"
           :disabled="stepChangeLocked"
-          :toggle-disabled="hasCustomStepOrder"
-          :changing-step-id="submitting ? changingStepId : undefined"
-          @reorder="reorderSteps"
-          @toggle="toggleRequiredStep"
+          @reorder="steps = $event"
+          @toggle="toggle"
         />
+        <el-text
+          v-if="canConfigureSteps && !requiredCount"
+          type="danger"
+          role="alert"
+          >请至少保留一道必做工序。</el-text
+        >
       </section>
 
       <section
@@ -311,6 +303,14 @@
         @click="refreshDetail"
         >刷新详情</el-button
       >
+      <el-button
+        v-if="canConfigureSteps && dirty && !retryable"
+        type="primary"
+        :loading="submitting"
+        :disabled="stepChangeLocked || !requiredCount"
+        @click="saveSteps"
+        >保存</el-button
+      >
     </template>
   </RouteDialog>
   <RouteDialog
@@ -337,7 +337,7 @@ import { ElMessage } from 'element-plus';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import { computed, ref, watch } from 'vue';
 import { configureProductionTaskSteps } from '../../../api/generated/production-tasks';
-import { publishTaskChange } from './task-changes';
+import { useTaskStepDraft } from './use-task-step-draft';
 import { useTaskSubmission } from './use-task-submission';
 import TaskStepList from './TaskStepList.vue';
 import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
@@ -361,8 +361,7 @@ import {
 import type { ProductionTask } from './task-requests';
 import { useTaskAccess, type TaskFormMode } from './use-task-access';
 
-type TaskStep = ProductionTask['steps'][number];
-const { canRun, canEdit } = useTaskAccess();
+const { canRun, canEdit, canConfigureSteps: mayConfigure } = useTaskAccess();
 const props = defineProps<{
   visible: boolean;
   task?: ProductionTask;
@@ -377,6 +376,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   refresh: [];
+  saved: [task: ProductionTask];
   edit: [task: ProductionTask, mode: TaskFormMode];
   command: [task: ProductionTask, command: TaskCommand];
   outputs: [task: ProductionTask];
@@ -386,17 +386,20 @@ const emit = defineEmits<{
 }>();
 
 const showAuxiliary = ref(false);
-const displayStepIds = ref<string[]>([]);
-
-const originalStepIds = computed(() => props.task?.steps.map(({ id }) => id) ?? []);
-const stepsById = computed(() => new Map(props.task?.steps.map((step) => [step.id, step]) ?? []));
-const canConfigureSteps = computed(
-  () => props.task !== undefined && canRun(props.task, 'configure-steps'),
-);
+const {
+  steps,
+  requiredCount,
+  edited: dirty,
+  reset,
+  restore,
+  toggle,
+  selection,
+} = useTaskStepDraft();
+const canConfigureSteps = computed(() => !!props.task && mayConfigure(props.task));
 const { submitting, failure, retryable, submit, retry, clearFailure } = useTaskSubmission(
   props.scope,
 );
-const changingStepId = ref<string>();
+defineExpose({ dirty, submitting });
 const stepChangeLocked = computed(
   () =>
     !canConfigureSteps.value ||
@@ -405,45 +408,28 @@ const stepChangeLocked = computed(
     submitting.value ||
     Boolean(failure.value && failure.value.kind !== 'rejected'),
 );
-let savedVersion: number | undefined;
+watch(
+  () => props.task,
+  (task, previous) => {
+    if (task?.id !== previous?.id) showAuxiliary.value = false;
+    clearFailure();
+    reset(task?.steps ?? []);
+  },
+  { immediate: true },
+);
 
-async function toggleRequiredStep(step: TaskStep, enabled: boolean): Promise<void> {
-  const task = props.task;
-  if (!task || stepChangeLocked.value || hasCustomStepOrder.value) return;
-  const routeStepIds = task.steps
-    .filter((item) => (item.id === step.id ? enabled : item.enabled))
-    .map((item) => item.routeStepId);
-  if (!routeStepIds.length) {
-    ElMessage.warning('请至少保留一道必做工序。');
-    return;
-  }
-  changingStepId.value = step.id;
-  const saved = await submit(
-    (options) =>
-      configureProductionTaskSteps(task.id, { version: task.version, routeStepIds }, options),
-    task.id,
-  );
-  applyStepChange(saved);
+function restoreSteps() {
+  if (stepChangeLocked.value) return;
+  clearFailure();
+  restore();
 }
 
-async function saveStepOrder(): Promise<void> {
+async function saveSteps() {
   const task = props.task;
-  if (!task || stepChangeLocked.value || !hasCustomStepOrder.value) return;
-  changingStepId.value = undefined;
-  const orderedRouteStepIds = displayedSteps.value.map((step) => step.routeStepId);
-  const routeStepIds = displayedSteps.value
-    .filter((step) => step.enabled)
-    .map((step) => step.routeStepId);
+  if (!task || stepChangeLocked.value || !dirty.value || !requiredCount.value) return;
+  const body = { version: task.version, ...selection() };
   applyStepChange(
-    await submit(
-      (options) =>
-        configureProductionTaskSteps(
-          task.id,
-          { version: task.version, routeStepIds, orderedRouteStepIds },
-          options,
-        ),
-      task.id,
-    ),
+    await submit((options) => configureProductionTaskSteps(task.id, body, options), task.id),
   );
 }
 
@@ -452,77 +438,40 @@ async function retryStepChange(): Promise<void> {
 }
 
 function applyStepChange(saved?: ProductionTask): void {
-  if (!saved) return;
-  publishTaskChange(saved.id, saved.workOrderId);
-  if (saved.id !== props.task?.id) return;
-  savedVersion = saved.version;
-  if (props.visible) emit('refresh');
+  if (!saved || saved.id !== props.task?.id) return;
+  if (props.visible) ElMessage.success('任务工序已保存。');
+  emit('saved', saved);
 }
 
-const displayedSteps = computed(() =>
-  displayStepIds.value
-    .map((id) => stepsById.value.get(id))
-    .filter((step): step is TaskStep => step !== undefined),
-);
-const hasCustomStepOrder = computed(
-  () =>
-    displayStepIds.value.length !== originalStepIds.value.length ||
-    displayStepIds.value.some((id, index) => id !== originalStepIds.value[index]),
-);
-
-watch(
-  [() => props.task, () => props.visible],
-  ([task, visible], [previousTask]) => {
-    if (task !== previousTask) {
-      if (task?.id !== previousTask?.id) showAuxiliary.value = false;
-      clearFailure();
-      const ownChange = task && task.id === previousTask?.id && task.version === savedVersion;
-      savedVersion = undefined;
-      if (ownChange) return;
-    } else {
-      if (visible && savedVersion !== undefined) emit('refresh');
-      return;
-    }
-    displayStepIds.value = task?.steps.map(({ id }) => id) ?? [];
-  },
-  { immediate: true },
-);
-
-function reorderSteps(steps: TaskStep[]): void {
-  if (stepChangeLocked.value) return;
-  displayStepIds.value = steps.map((step) => step.id);
-}
-
-async function allowDiscardOrder(): Promise<boolean> {
+async function allowDiscardSteps(action: '关闭详情' | '刷新详情'): Promise<boolean> {
   if (submitting.value) return false;
-  if (!hasCustomStepOrder.value || savedVersion !== undefined) return true;
+  if (!dirty.value) return true;
   if (failure.value?.kind === 'unconfirmed' || failure.value?.kind === 'blocked') {
     return RouteMessageBox.confirm(
-      '顺序是否已保存尚未确认。请重试原请求或刷新任务核对。',
+      retryable.value
+        ? '任务工序是否已保存尚未确认。可重试原请求，或刷新详情核对工序和变更记录。'
+        : '任务工序是否已保存尚未确认。请刷新详情核对工序和变更记录。',
       '保存结果待确认',
-      { type: 'warning', confirmButtonText: '继续离开', cancelButtonText: '返回核对' },
+      { type: 'warning', confirmButtonText: action, cancelButtonText: '返回核对' },
     ).then(
       () => true,
       () => false,
     );
   }
-  return RouteMessageBox.confirm('工序顺序还未保存，放弃这次调整吗？', '工序顺序未保存', {
+  return RouteMessageBox.confirm('任务工序还未保存，放弃这次调整吗？', '任务工序未保存', {
     type: 'warning',
     confirmButtonText: '放弃调整',
-    cancelButtonText: '继续调整',
+    cancelButtonText: stepChangeLocked.value ? '返回核对' : '继续调整',
   }).then(
     () => true,
     () => false,
   );
 }
 async function closeDetail(): Promise<void> {
-  if (await allowDiscardOrder()) emit('close');
+  if (await allowDiscardSteps('关闭详情')) emit('close');
 }
 async function refreshDetail(): Promise<void> {
-  if (await allowDiscardOrder()) emit('refresh');
-}
-function restoreStepOrder(): void {
-  displayStepIds.value = [...originalStepIds.value];
+  if (await allowDiscardSteps('刷新详情')) emit('refresh');
 }
 
 function primaryLabel(task: ProductionTask): string {

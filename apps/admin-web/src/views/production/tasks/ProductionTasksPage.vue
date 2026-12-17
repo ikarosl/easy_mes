@@ -292,11 +292,6 @@
                         >更正成品</el-dropdown-item
                       >
                       <el-dropdown-item
-                        v-if="canRun(row, 'configure-steps')"
-                        @click="openCommand(row, 'configure-steps')"
-                        >调整必做工序</el-dropdown-item
-                      >
-                      <el-dropdown-item
                         v-if="canViewAllocations && row.status !== 'draft'"
                         @click="openAllocations(row)"
                         >库存分配</el-dropdown-item
@@ -336,6 +331,7 @@
 
     <TaskDetailDialog
       v-if="detailId"
+      ref="detailDialog"
       :visible="pageActive && !mutation && !outputTask && !materialTask"
       :task="selectedTask"
       :history="detailHistory"
@@ -346,6 +342,7 @@
       :can-view-tracking="canViewTracking"
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
+      @saved="onTaskSaved"
       @edit="openEditor"
       @command="openCommand"
       @outputs="openOutput"
@@ -543,11 +540,13 @@ type Mutation =
   | { type: 'command'; task: ProductionTask; command: TaskCommand };
 const mutation = shallowRef<Mutation>();
 type MutationDialog = { submitting: boolean; dirty: boolean };
+const detailDialog = useTemplateRef<MutationDialog>('detailDialog');
+const pendingSteps = computed(() => detailDialog.value?.dirty || detailDialog.value?.submitting);
 const formDialog = useTemplateRef<MutationDialog>('formDialog');
 const commandDialog = useTemplateRef<MutationDialog>('commandDialog');
 const materialsDialog = useTemplateRef<MutationDialog>('materialsDialog');
 const activeMutation = computed(
-  () => formDialog.value ?? commandDialog.value ?? materialsDialog.value,
+  () => formDialog.value ?? commandDialog.value ?? materialsDialog.value ?? detailDialog.value,
 );
 const unregisterCloseGuard = useTabsStore().registerCloseGuard('production-tasks', () => {
   if (activeMutation.value?.submitting) return 'saving';
@@ -574,14 +573,13 @@ function hasMoreActions(task: ProductionTaskItem): boolean {
     canEdit(task, 'market') ||
     (!!task.ownerId && canEdit(task, 'assign')) ||
     (task.status !== 'draft' && canEdit(task, 'technical')) ||
-    canRun(task, 'configure-steps') ||
     (canRun(task, 'cancel') && canCancel(task)) ||
     (canTransition.value && canReopen(task))
   );
 }
 
 function openDetail(id: string): void {
-  if (mutation.value || outputTask.value || materialTask.value) return;
+  if (pendingSteps.value || mutation.value || outputTask.value || materialTask.value) return;
   actionReads.invalidate();
   if (detailId.value !== id) selectedTask.value = undefined;
   detailId.value = id;
@@ -589,6 +587,7 @@ function openDetail(id: string): void {
 }
 
 function refreshDetailAndHistory(): void {
+  needsDetailRefresh = false;
   void refreshDetail();
   detailHistory.refresh();
 }
@@ -612,6 +611,7 @@ async function refreshDetail(): Promise<void> {
 }
 
 function closeDetail(): void {
+  needsDetailRefresh = false;
   detailReads.invalidate();
   actionReads.invalidate();
   detailId.value = undefined;
@@ -659,9 +659,13 @@ function refreshAfterMaterialChange(): void {
 function refreshAfterChange(taskId?: string): void {
   refreshListAfterChange();
   if (!detailId.value || (taskId && detailId.value !== taskId)) return;
-  if (pageActive.value) refreshDetailAndHistory();
+  if (pageActive.value && !pendingSteps.value) refreshDetailAndHistory();
   else needsDetailRefresh = true;
 }
+
+watch(pendingSteps, (pending) => {
+  if (!pending && needsDetailRefresh && pageActive.value) refreshDetailAndHistory();
+});
 
 watch(lastOutputChange, (change) => {
   if (change && scope.isCurrent()) refreshAfterChange(change.taskId);
@@ -728,6 +732,7 @@ function closeMutation(): void {
 }
 function onTaskSaved(task: ProductionTask, previousWorkOrderId?: string | null): void {
   if (detailId.value === task.id) {
+    needsDetailRefresh = false;
     detailReads.invalidate();
     selectedTask.value = task;
     detailFailed.value = false;
@@ -755,7 +760,18 @@ function locateTask(): void {
     materialTask.value
   )
     return;
-  if (/^[1-9][0-9]{0,19}$/u.test(id)) openDetail(id);
+  if (!/^[1-9][0-9]{0,19}$/u.test(id)) return;
+  if (pendingSteps.value && selectedTask.value) {
+    ElMessage.warning(
+      `正在调整任务 ${selectedTask.value.taskNo} 的工序，未打开其他任务。请先处理本次调整，再重新打开目标任务。`,
+    );
+    void router.replace({
+      name: 'production-tasks',
+      query: { ...route.query, taskId: detailId.value },
+    });
+    return;
+  }
+  openDetail(id);
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
@@ -785,8 +801,7 @@ onActivated(() => {
     needsListRefresh = false;
     void loadTasks();
   }
-  if (needsDetailRefresh) {
-    needsDetailRefresh = false;
+  if (needsDetailRefresh && !pendingSteps.value) {
     refreshDetailAndHistory();
   } else if (detailId.value && !selectedTask.value && !detailFailed.value && !detailLoading.value) {
     void refreshDetail();

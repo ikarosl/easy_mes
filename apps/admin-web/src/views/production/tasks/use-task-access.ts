@@ -30,15 +30,16 @@ export function useTaskAccess() {
         !!task.productId &&
         (task.taskType === 'research' || !!task.routeId)
       );
-    if (command === 'configure-steps')
-      return (
-        canPrepare(task) &&
-        task.taskType === 'mass_production' &&
-        ['pending', 'doing'].includes(task.status)
-      );
     if (command === 'cancel' && task.status === 'draft')
       return auth.hasPermission(taskPermissions.create);
     return auth.hasPermission(taskPermissions.transition);
   }
-  return { canEdit, canPrepare, canRun };
+  function canConfigureSteps(task: ProductionTaskItem) {
+    return (
+      canPrepare(task) &&
+      task.taskType === 'mass_production' &&
+      (task.status === 'pending' || task.status === 'doing')
+    );
+  }
+  return { canEdit, canPrepare, canRun, canConfigureSteps };
 }
