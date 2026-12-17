@@ -1,10 +1,14 @@
 import { purchaseOrderPermissions, receiptPermissions } from '@mes/contracts/procurement';
-import { batchSupplierMaintenancePermissions } from '@mes/contracts/inventory';
+import {
+  inventoryPermissions,
+  batchSupplierMaintenancePermissions,
+} from '@mes/contracts/inventory';
 import { permissionMatches } from '@mes/utils';
 import {
   applyDecorators,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -41,6 +45,10 @@ import type { IdentityPrincipal } from '../../../identity/public.js';
 import type { PurchaseCommandContext } from '../../application/ports/purchase-order.repository.js';
 import { PurchaseOrderService } from '../../application/purchase-order.service.js';
 import {
+  PurchaseDemandQueryDto,
+  DemandPurchaseDto,
+  DemandPurchaseResultDto,
+  PurchaseDemandPageDto,
   CorrectPurchaseAmountsDto,
   DocumentReasonDto,
   DocumentResultDto,
@@ -67,13 +75,23 @@ function commandContext(actorId: string, request: ApiRequest): PurchaseCommandCo
   };
 }
 
+function requireDemandPermissions(actor: IdentityPrincipal) {
+  if (
+    !permissionMatches(actor.permissions, purchaseOrderPermissions.view) ||
+    !permissionMatches(actor.permissions, inventoryPermissions.view)
+  ) {
+    throw new ForbiddenException(
+      '按需求采购需要「查看采购单」「新建采购单」「查看库存和批次流水」三项权限。',
+    );
+  }
+}
 function PurchaseCommandResponses() {
   return applyDecorators(
     ApiHeader({
       name: 'Idempotency-Key',
       required: true,
       description:
-        '同一账号使用原标识、目标 ID 和请求内容重试时返回首次成功的采购单 ID，成功回执至少保留 12 小时。',
+        '同一账号使用原标识、目标 ID 和请求内容重试时返回首次成功的采购单 ID 或 ID 列表，成功回执至少保留 12 小时。',
       schema: { type: 'string', minLength: 1, maxLength: 150 },
     }),
     ApiNotFoundResponse({ type: ApiErrorDto }),
@@ -120,6 +138,37 @@ export class PurchaseOrderController {
     return this.service.listMaterials(query);
   }
 
+  @Get('purchase-orders/demands')
+  @RequirePermission(purchaseOrderPermissions.create)
+  @ApiOperation({
+    operationId: 'listPurchaseDemands',
+    summary: '按物料编码查询已下达任务的未完成需求，需同时有采购单和库存查看权限',
+  })
+  @ApiOkResponse({ type: PurchaseDemandPageDto })
+  listDemands(
+    @Query() query: PurchaseDemandQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<PurchaseDemandPageDto> {
+    requireDemandPermissions(actor);
+    return this.service.listDemands(query);
+  }
+  @Post('purchase-orders/from-demands')
+  @RequirePermission(purchaseOrderPermissions.create)
+  @ApiOperation({
+    operationId: 'createDemandPurchaseOrders',
+    summary: '根据任务用料需求按供应商生成采购草稿，需同时有采购单和库存查看权限',
+  })
+  @PurchaseCommandResponses()
+  @ApiCreatedResponse({ type: DemandPurchaseResultDto })
+  createFromDemands(
+    @Body() body: DemandPurchaseDto,
+    @CurrentActor() actor: IdentityPrincipal,
+    @Req() request: ApiRequest,
+  ): Promise<DemandPurchaseResultDto> {
+    requireDemandPermissions(actor);
+    return this.service.createDemandDrafts(body.lines, commandContext(actor.userId, request));
+  }
+
   @Get('purchase-orders/:id')
   @RequirePermission(purchaseOrderPermissions.view)
   @ApiOperation({ operationId: 'getPurchaseOrder', summary: '查看采购单详情' })
@@ -129,7 +178,11 @@ export class PurchaseOrderController {
     @Param() { id }: PurchaseIdParamDto,
     @CurrentActor() actor: IdentityPrincipal,
   ): Promise<PurchaseDetailDto> {
-    return this.service.get(id, permissionMatches(actor.permissions, receiptPermissions.view));
+    return this.service.get(
+      id,
+      permissionMatches(actor.permissions, receiptPermissions.view),
+      permissionMatches(actor.permissions, inventoryPermissions.view),
+    );
   }
 
   @Get('purchase-orders/:id/history')

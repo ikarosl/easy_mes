@@ -790,6 +790,68 @@ export interface PurchaseMaterialPageDto {
   items: PurchaseMaterialOptionDto[];
 }
 
+export interface PurchaseDemandSourceDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  taskNo: string;
+  outstandingQuantity: string;
+}
+
+export interface PurchaseDemandDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  sources: PurchaseDemandSourceDto[];
+  outstandingQuantity: string;
+  availableQuantity: string;
+  pendingQuantity: string;
+  draftQuantity: string;
+  suggestedQuantity: string;
+  /** @nullable */
+  blockedReason: string | null;
+  fingerprint: string;
+}
+
+export interface PurchaseDemandPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: PurchaseDemandDto[];
+}
+
+export interface DemandPurchaseLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  supplierId: string;
+  /** @maxLength 50 */
+  materialCode: string;
+  fingerprint: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+}
+
+export interface DemandPurchaseDto {
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  lines: DemandPurchaseLineDto[];
+}
+
+export interface DemandPurchaseResultDto {
+  ids: string[];
+}
+
 export type PurchaseLineDtoStatus =
   (typeof PurchaseLineDtoStatus)[keyof typeof PurchaseLineDtoStatus];
 
@@ -812,6 +874,7 @@ export const PurchaseLineDtoBillingStatus = {
 export interface PurchaseLineDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
+  demandSources?: PurchaseDemandSourceDto[];
   /**
    * 有到货查看权限且采购行处于进行中或已结束时返回，含作废单。0 表示尚无到货。
    * @minimum 0
@@ -7664,6 +7727,23 @@ export type ListPurchaseMaterialOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+};
+
+export type ListPurchaseDemandsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  /** 刷新已选物料时传入逗号分隔的物料 ID，最多 100 个，忽略关键词。 */
+  materialIds?: string;
 };
 
 export type ListPurchaseOrderHistoryParams = {

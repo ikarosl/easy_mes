@@ -56,11 +56,14 @@ export const purchaseQuoteFields = [
   },
 ] as const;
 
-export function purchaseMaterialLabel(item: {
-  materialName: string | null;
-  variantCode: string;
-}): string {
-  return [item.materialName, item.variantCode].filter(Boolean).join(' / ');
+type PurchaseMaterial = Pick<PurchaseLineDto, 'materialCode' | 'variantCode' | 'demandSources'>;
+export function purchaseLineCode(item: PurchaseMaterial): string {
+  return item.demandSources?.length ? item.materialCode : item.variantCode;
+}
+export function purchaseMaterialLabel(
+  item: PurchaseMaterial & { materialName: string | null },
+): string {
+  return [item.materialName, purchaseLineCode(item)].filter(Boolean).join(' / ');
 }
 
 export function purchaseQuote(line?: PurchaseLineDto): PurchaseQuoteFields {

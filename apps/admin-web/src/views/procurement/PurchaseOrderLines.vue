@@ -14,28 +14,51 @@
       show-overflow-tooltip
     />
     <el-table-column
-      label="物料与版本"
+      :label="order.lines.some((line) => line.demandSources?.length) ? '物料' : '物料与版本'"
       min-width="190"
     >
       <template #default="{ row }">
         <strong :id="lineAnchor(row.id)">{{ row.materialName || row.materialCode }}</strong>
         <div>
-          <span v-if="!canViewStock">{{ row.variantCode }}</span>
+          <span v-if="!canViewStock">{{ purchaseLineCode(row) }}</span>
           <RouterLink
             v-else-if="inDialog"
             :to="stockLocationFromDetail(row.materialVariantId)"
             class="receipt-history-link"
-            >{{ row.variantCode }}</RouterLink
+            >{{ purchaseLineCode(row) }}</RouterLink
           >
           <el-button
             v-else
             link
             type="primary"
-            :aria-label="`查看 ${row.variantCode} 的库存`"
+            :aria-label="`查看 ${purchaseLineCode(row)} 的库存`"
             @click="stock = { materialVariantId: row.materialVariantId, materialView: 'available' }"
-            >{{ row.variantCode }}</el-button
+            >{{ purchaseLineCode(row) }}</el-button
           >
         </div>
+        <el-popover
+          v-if="row.demandSources?.length"
+          trigger="click"
+          width="340"
+        >
+          <template #reference
+            ><el-button
+              link
+              type="primary"
+              >制单时的需求来源</el-button
+            ></template
+          >
+          <strong>{{ row.materialCode }} · 制单时的未完成需求</strong>
+          <el-scrollbar max-height="260px">
+            <div
+              v-for="source in row.demandSources"
+              :key="source.demandId"
+            >
+              任务 {{ source.taskNo }} · 需求 ID {{ source.demandId }} ·
+              {{ source.outstandingQuantity }} {{ row.unit }}
+            </div>
+          </el-scrollbar>
+        </el-popover>
       </template>
     </el-table-column>
     <el-table-column
@@ -165,7 +188,7 @@
           <el-button
             type="primary"
             link
-            :aria-label="`查看 ${row.variantCode} 的变更记录`"
+            :aria-label="`查看 ${purchaseLineCode(row)} 的变更记录`"
             @click="emit('history', row)"
             >变更记录</el-button
           >
@@ -240,7 +263,7 @@ import type {
   PurchaseLineDto,
   ReceiptListItemDto,
 } from '../../api/generated/api.schemas';
-import { giftQuantityWarning } from './purchase-order-form';
+import { giftQuantityWarning, purchaseLineCode } from './purchase-order-form';
 import { useAuthStore } from '../../stores/auth';
 
 const props = defineProps<{

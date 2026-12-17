@@ -51,9 +51,9 @@
       <TableToolbar>
         <template #actions>
           <el-button
-            v-if="editor?.reviewing"
+            v-if="reviewing"
             type="primary"
-            @click="editor.resume"
+            @click="demandEditor?.reviewing ? demandEditor.resume() : editor?.resume()"
             >继续编辑</el-button
           >
           <el-button
@@ -64,6 +64,13 @@
           >
             独立备料采购
           </el-button>
+          <el-button
+            v-if="canCreate && !reviewing && auth.hasPermission(inventoryPermissions.view)"
+            type="primary"
+            :icon="Plus"
+            @click="demandEditor?.open()"
+            >按需求采购</el-button
+          >
         </template>
         <template #tools>
           <el-tooltip content="刷新采购列表">
@@ -138,8 +145,8 @@
                   <PurchaseOrderLines
                     pin-actions
                     :order="details.get(row.id)!.order!"
-                    :can-close="canClose && !editor?.reviewing"
-                    :can-price="canPrice && !editor?.reviewing"
+                    :can-close="canClose && !reviewing"
+                    :can-price="canPrice && !reviewing"
                     :anchor-prefix="`list-${row.id}`"
                     @history="(line) => openHistory(row, line)"
                     @inbound="openInbound"
@@ -201,7 +208,7 @@
                   v-if="canUpdate && row.status === 'draft'"
                   type="primary"
                   link
-                  :disabled="editor?.reviewing"
+                  :disabled="reviewing"
                   @click="openListAction(row.id, { type: 'edit' })"
                 >
                   编辑
@@ -210,7 +217,7 @@
                   v-if="canPlace && row.status === 'draft'"
                   type="primary"
                   link
-                  :disabled="editor?.reviewing"
+                  :disabled="reviewing"
                   @click="openListAction(row.id, { type: 'place' })"
                 >
                   正式下单
@@ -219,7 +226,7 @@
                   v-if="canCancel && (row.status === 'draft' || row.status === 'ordered')"
                   type="danger"
                   link
-                  :disabled="editor?.reviewing"
+                  :disabled="reviewing"
                   @click="openListAction(row.id, { type: 'cancel' })"
                 >
                   取消整单
@@ -228,7 +235,7 @@
                   v-if="canClose && row.status === 'ordered'"
                   type="primary"
                   link
-                  :disabled="editor?.reviewing"
+                  :disabled="reviewing"
                   @click="openListAction(row.id, { type: 'close' })"
                 >
                   结束整单
@@ -237,7 +244,7 @@
                   v-if="canPrice && (row.status === 'ordered' || row.status === 'completed')"
                   type="primary"
                   link
-                  :disabled="editor?.reviewing"
+                  :disabled="reviewing"
                   @click="openListAction(row.id, { type: 'correct-amounts' })"
                 >
                   更正金额
@@ -310,8 +317,8 @@
           in-dialog
           :order="detail"
           :focus-line-id="focusedLineId"
-          :can-close="canClose && !editor?.reviewing"
-          :can-price="canPrice && !editor?.reviewing"
+          :can-close="canClose && !reviewing"
+          :can-price="canPrice && !reviewing"
           anchor-prefix="detail"
           @history="(line) => openHistory(detail!, line)"
           @inbound="openInbound"
@@ -335,7 +342,7 @@
             @click="openHistory(detail)"
             >变更记录</el-button
           >
-          <template v-if="detail && !editor?.reviewing">
+          <template v-if="detail && !reviewing">
             <el-button
               v-if="canUpdate && detail.status === 'draft'"
               @click="openDetailAction({ type: 'edit' })"
@@ -370,6 +377,13 @@
       </template>
     </RouteDialog>
 
+    <PurchaseDemandDialog
+      ref="demandEditor"
+      :active="active"
+      :scope="scope"
+      @saved="savedDemandDrafts"
+      @review="resetSearch"
+    />
     <PurchaseOrderEditorDialog
       ref="editor"
       :active="active"
@@ -418,6 +432,7 @@
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { changedPurchaseOrders } from '../inventory/purchase-inbound-changes';
 import {
+  inventoryPermissions,
   batchPricingPermissions,
   purchaseInboundRecordPermissions,
 } from '@mes/contracts/inventory';
@@ -467,6 +482,7 @@ import { useTabsStore } from '../../stores/tabs';
 import PurchaseLineBatchDrawer from './PurchaseLineBatchDrawer.vue';
 import PurchaseLineInboundDrawer from './PurchaseLineInboundDrawer.vue';
 import PurchaseOrderActionDialog from './PurchaseOrderActionDialog.vue';
+import PurchaseDemandDialog from './PurchaseDemandDialog.vue';
 import PurchaseOrderEditorDialog from './PurchaseOrderEditorDialog.vue';
 import PurchaseOrderLines from './PurchaseOrderLines.vue';
 import type { PurchaseAction } from './purchase-order-form';
@@ -623,10 +639,18 @@ let locationApplied = '';
 const orderTable = ref<TableInstance>();
 const editor = useTemplateRef<InstanceType<typeof PurchaseOrderEditorDialog>>('editor');
 const actions = useTemplateRef<InstanceType<typeof PurchaseOrderActionDialog>>('actions');
-const mutationVisible = computed(() => Boolean(editor.value?.visible || actions.value?.visible));
+const demandEditor = useTemplateRef<InstanceType<typeof PurchaseDemandDialog>>('demandEditor');
+const reviewing = computed(() => Boolean(editor.value?.reviewing || demandEditor.value?.reviewing));
+const mutationVisible = computed(() =>
+  Boolean(demandEditor.value?.visible || editor.value?.visible || actions.value?.visible),
+);
 
 function closeStatus(): 'clean' | 'dirty' | 'saving' {
-  const states = [editor.value?.closeStatus(), actions.value?.closeStatus()];
+  const states = [
+    demandEditor.value?.closeStatus(),
+    editor.value?.closeStatus(),
+    actions.value?.closeStatus(),
+  ];
   return states.includes('saving') ? 'saving' : states.includes('dirty') ? 'dirty' : 'clean';
 }
 const unregister = useTabsStore().registerCloseGuard(routeName, closeStatus);
@@ -804,7 +828,7 @@ function canOpenAction(type: OpenIntent['type']): boolean {
     active.value &&
     scope.isCurrent() &&
     !mutationVisible.value &&
-    !editor.value?.reviewing &&
+    !reviewing.value &&
     actionPermissions[type].value
   );
 }
@@ -913,6 +937,12 @@ function changed(id: string, type: PurchaseAction): void {
   if (scope.isActive())
     ElMessage.success(type === 'place' ? '已正式下单。' : '已保存采购办理结果。');
   refreshChanged(id);
+}
+function savedDemandDrafts(ids: string[]) {
+  keyword.value = '';
+  status.value = 'draft';
+  search();
+  if (scope.isActive()) ElMessage.success(`已按供应商生成 ${ids.length} 张采购草稿。`);
 }
 function savedDraft(id: string, created: boolean): void {
   if (scope.isActive()) ElMessage.success('采购草稿已保存。');

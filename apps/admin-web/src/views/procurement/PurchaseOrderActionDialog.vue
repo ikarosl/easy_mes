@@ -16,11 +16,11 @@
       <p class="action-target">
         <strong>{{ target.order.purchaseNo }}</strong> · {{ target.order.supplierName }}
         <template v-if="target.line">
-          · {{ target.line.variantCode }} · 计划 {{ target.line.plannedQuantity }}
+          · {{ purchaseLineCode(target.line) }} · 计划 {{ target.line.plannedQuantity }}
           {{ target.line.unit }}</template
         >
       </p>
-      <p v-if="action === 'place'">正式下单后，供应商、物料版本和计划量固定。</p>
+      <p v-if="action === 'place'">正式下单后，供应商、物料和计划量固定。</p>
       <p v-else-if="action === 'close'">本次结束 {{ openCount }} 条进行中的采购行。</p>
       <p v-else-if="action === 'cancel'">
         将取消整张采购单及 {{ target.order.lineCount }} 条采购行。取消为最终状态。
@@ -82,8 +82,8 @@
           size="small"
         >
           <el-table-column
-            prop="variantCode"
-            label="物料版本"
+            :formatter="purchaseLineCode"
+            label="物料编码"
             min-width="130"
           />
           <el-table-column
@@ -149,11 +149,11 @@
             border
           >
             <el-table-column
-              label="物料版本"
+              label="物料编码"
               min-width="150"
             >
               <template #default="{ row }">
-                <strong>{{ row.variantCode }}</strong>
+                <strong>{{ purchaseLineCode(row) }}</strong>
                 <div>计划 {{ row.plannedQuantity }} {{ row.unit }}</div>
               </template>
             </el-table-column>
@@ -263,6 +263,7 @@ import PurchaseNumberInput from './PurchaseNumberInput.vue';
 import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
   giftQuantityWarning,
+  purchaseLineCode,
   purchaseQuote,
   purchaseQuoteFields,
   type PurchaseAction,

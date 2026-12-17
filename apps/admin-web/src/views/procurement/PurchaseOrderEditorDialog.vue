@@ -64,8 +64,8 @@
           size="small"
         >
           <el-table-column
-            prop="variantCode"
-            label="物料版本"
+            :formatter="purchaseLineCode"
+            label="物料编码"
             min-width="125"
           />
           <el-table-column
@@ -144,7 +144,7 @@
           border
         >
           <el-table-column
-            label="物料版本"
+            label="物料"
             min-width="225"
           >
             <template #default="{ row }">
@@ -258,6 +258,7 @@ import PurchaseNumberInput from './PurchaseNumberInput.vue';
 import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
   draftLine,
+  purchaseLineCode,
   orderDraftPayload,
   purchaseQuoteFields,
   type DraftLine,

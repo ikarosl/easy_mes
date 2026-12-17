@@ -6,6 +6,7 @@ import { allocateBusinessNumber } from '../../../common/numbering/mysql-business
 import { purchaseMaterialOptions, requirePurchaseMaterial } from '../../product/public.js';
 import {
   documentCommand,
+  runDocumentCommand,
   invalidDocument,
   requireVersion,
 } from '../application/document-command.js';
@@ -40,6 +41,10 @@ import {
   listPurchaseSuppliers,
 } from './queries/mysql-purchase-order-queries.js';
 
+import { isDatabaseId } from '../../../common/persistence/database-id.js';
+import { groupDemandDrafts, type DemandPurchaseLine } from '../domain/purchase-demand.js';
+import { listPurchaseDemands, readPurchaseDemands } from './queries/mysql-purchase-demands.js';
+
 type LineCommand = Extract<
   PurchaseOrderCommand,
   { type: 'close-line' | 'reopen-line' | 'update-pricing' }
@@ -50,6 +55,59 @@ type AmountsCommand = Extract<OrderCommand, { type: 'correct-amounts' }>;
 @Injectable()
 export class MysqlPurchaseOrderRepository extends PurchaseOrderRepository {
   list = listPurchaseOrders;
+  listDemands = listPurchaseDemands;
+
+  createDemandDrafts(
+    lines: DemandPurchaseLine[],
+    { actorId, requestId, keys }: PurchaseCommandContext,
+  ) {
+    return runDocumentCommand(
+      'purchase-order.create-from-demand',
+      actorId,
+      { requestId, headersDistinct: { 'idempotency-key': keys } },
+      { lines },
+      async (db) => {
+        // 先取第一张单号，再核对需求，避免两次同时制单都看不到对方的草稿。
+        const firstNo = await allocateBusinessNumber(db, 'purchase_order');
+        const demands = await readPurchaseDemands(db, [
+          ...new Set(lines.map((l) => l.materialCode)),
+        ]);
+        const drafts = groupDemandDrafts(lines, demands);
+        const ids: string[] = [];
+        for (const draft of drafts) {
+          const orderId = await createDraft(db, draft, actorId, ids.length ? undefined : firstNo);
+          const demandSources = demands
+            .filter((d) => draft.lines.some((l) => l.materialVariantId === d.materialVariantId))
+            .map(({ materialVariantId, materialCode, sources }) => ({
+              materialVariantId,
+              materialCode,
+              sources,
+            }));
+          await writeTransactionalAudit(db, {
+            action: 'purchase-order.create',
+            targetId: orderId,
+            actorId,
+            before: null,
+            after: { ...(await snapshot(db, orderId)), demandSources },
+          });
+          ids.push(orderId);
+        }
+        return { ids };
+      },
+      (value) => {
+        if (
+          !value ||
+          typeof value !== 'object' ||
+          !('ids' in value) ||
+          !Array.isArray(value.ids) ||
+          !value.ids.length ||
+          !value.ids.every(isDatabaseId)
+        )
+          throw new Error('无效的采购单回执');
+        return { ids: value.ids };
+      },
+    );
+  }
   get = getPurchaseOrder;
   listHistory = listPurchaseOrderHistory;
   listSuppliers = listPurchaseSuppliers;
@@ -164,9 +222,10 @@ async function createDraft(
   db: PoolConnection,
   draft: PurchaseDraftInput,
   actorId: string,
+  reservedNo?: string,
 ): Promise<string> {
   const lines = await prepareDraft(db, draft);
-  const purchaseNo = await allocateBusinessNumber(db, 'purchase_order');
+  const purchaseNo = reservedNo ?? (await allocateBusinessNumber(db, 'purchase_order'));
   await db.execute(
     'INSERT INTO procurement_order (purchase_no, supplier_id, remark, created_by) VALUES (?, ?, ?, ?)',
     [purchaseNo, draft.supplierId, draft.remark?.trim() || null, actorId],
