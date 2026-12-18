@@ -827,6 +827,18 @@ export interface PurchaseDemandPageDto {
 }
 
 export interface DemandPurchaseLineDto {
+  /**
+   * 无税单价。金额更正时省略保留原值，留空清除。
+   * @maxLength 100
+   * @nullable
+   */
+  taxExclusiveAmount?: string | null;
+  /**
+   * 百分比。保存草稿时默认 13，金额更正时省略保留原值，留空恢复默认值。
+   * @maxLength 100
+   * @nullable
+   */
+  taxRatePercent?: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   supplierId: string;
   /** @maxLength 50 */
