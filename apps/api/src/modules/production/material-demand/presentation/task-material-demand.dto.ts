@@ -144,11 +144,11 @@ class TaskMaterialBasisLineDto implements TaskMaterialBasisLine {
     type: String,
     pattern: '^[1-9][0-9]*$',
     example: '200',
-    description: '按订单数量和单耗计算的默认需求量。',
+    description: '按订单数量和单耗计算的初始需求量默认值。',
   })
   requiredQuantity!: string;
 
-  @ApiProperty({ type: Boolean })
+  @ApiProperty({ type: Boolean, description: '物料和直属分类均启用时可选。' })
   selectable!: boolean;
 }
 
@@ -165,16 +165,19 @@ export class TaskMaterialPreviewDto extends WorkOrderVersionDto implements TaskM
   @ApiProperty(nullableId)
   workOrderId!: string | null;
 
-  @ApiProperty({ ...quantity, description: '任务订单数量，用作每行计划数量的默认值。' })
+  @ApiProperty({ ...quantity, description: '任务订单数量，用作初始需求每行计划数量的默认值。' })
   plannedQuantity!: number;
 
-  @ApiProperty({ type: Boolean })
+  @ApiProperty({ type: Boolean, description: '初始需求只能确认一次，确认后仍可人工追加。' })
   initialConfirmed!: boolean;
 
-  @ApiProperty({ ...version, nullable: true })
-  productBomVersion!: number | null;
+  @ApiProperty(version)
+  productBomVersion!: number;
 
-  @ApiProperty({ type: [TaskMaterialBasisLineDto] })
+  @ApiProperty({
+    type: [TaskMaterialBasisLineDto],
+    description: '任务当前成品的完整物料清单，包含已停用的物料。',
+  })
   lines!: TaskMaterialBasisLineDto[];
 }
 

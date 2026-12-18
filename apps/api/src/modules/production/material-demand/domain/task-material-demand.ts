@@ -49,7 +49,7 @@ export interface TaskMaterialPreview {
   workOrderId: string | null;
   plannedQuantity: number;
   initialConfirmed: boolean;
-  productBomVersion: number | null;
+  productBomVersion: number;
   lines: TaskMaterialBasisLine[];
 }
 

@@ -189,7 +189,7 @@
         :unit="taskInfo.unit"
         :disabled="actionLocked"
       />
-      <template v-else-if="mode === 'manual' && manualReady">
+      <template v-else-if="mode === 'manual' && basis">
         <InlineHint
           v-if="repeatFrom && !repeatMaterial"
           tone="warning"
@@ -199,7 +199,7 @@
         <TaskMaterialRequestEditor
           key="manual"
           ref="editor"
-          :task-id="task.id"
+          :basis="basis"
           :repeat-material="repeatMaterial"
           :visible="visible"
           :disabled="actionLocked"
@@ -244,7 +244,9 @@
       >
       <el-button
         v-else-if="
-          actionReadError || submission.failure.value || (mode === 'initial' && blockedReason)
+          actionReadError ||
+          (submission.failure.value && !(mode === 'manual' && unconfirmed)) ||
+          (mode === 'initial' && blockedReason)
         "
         :loading="actionLoading"
         :disabled="submitting"
@@ -324,7 +326,6 @@ const initialConfirmed = ref(false);
 const basis = shallowRef<TaskMaterialPreviewDto>();
 const editTask = shallowRef<ProductionTask>();
 const taskInfo = computed(() => editTask.value ?? props.task);
-const manualReady = ref(false);
 const repeatFrom = shallowRef<TaskMaterialDemandLineDto>();
 const repeatMaterial = shallowRef<TaskMaterialOptionDto>();
 const closeLine = shallowRef<TaskMaterialDemandLineDto>();
@@ -367,7 +368,7 @@ const canWrite = computed(
   () =>
     props.canUpdate &&
     canWriteTaskMaterials(
-      mode.value === 'initial'
+      mode.value === 'initial' || mode.value === 'manual'
         ? (basis.value?.status ?? taskInfo.value.status)
         : taskInfo.value.status,
     ),
@@ -396,7 +397,7 @@ const canSubmit = computed(() => {
   if (actionLocked.value) return false;
   if (mode.value === 'initial')
     return basis.value?.productBomVersion != null && !!initialEditor.value?.lines;
-  if (mode.value === 'manual') return Boolean(editor.value && editTask.value);
+  if (mode.value === 'manual') return Boolean(editor.value?.hasEntries && basis.value);
   return mode.value === 'close' && Boolean(closeLine.value);
 });
 
@@ -434,7 +435,6 @@ function changePageSize(size: number): void {
 
 function openAction(next: 'initial' | 'manual', previousDemand?: TaskMaterialDemandLineDto): void {
   if (!active() || !canWrite.value) return;
-  manualReady.value = false;
   basis.value = undefined;
   repeatFrom.value = previousDemand;
   repeatMaterial.value = undefined;
@@ -472,7 +472,7 @@ async function loadAction(): Promise<void> {
   actionLoading.value = true;
   actionPending.value = true;
   try {
-    if (action === 'initial') {
+    if (action === 'initial' || action === 'manual') {
       const { data } = await previewTaskInitialMaterials(props.task.id, {
         signal: read.signal,
         skipErrorHandling: true,
@@ -481,17 +481,18 @@ async function loadAction(): Promise<void> {
         data?.taskId !== props.task.id ||
         !Array.isArray(data.lines) ||
         !Number.isInteger(data.version) ||
-        (!data.initialConfirmed &&
-          (!Number.isInteger(data.productBomVersion) ||
-            !Number.isInteger(data.plannedQuantity) ||
-            data.lines.some(
-              (line) =>
-                !Number.isInteger(line.quantityPerUnit) ||
-                line.quantityPerUnit < 1 ||
-                !/^[1-9][0-9]*$/.test(line.requiredQuantity),
-            )))
+        !Number.isInteger(data.productBomVersion) ||
+        !Number.isInteger(data.plannedQuantity) ||
+        data.lines.some(
+          (line) =>
+            !line.materialId ||
+            typeof line.selectable !== 'boolean' ||
+            !Number.isInteger(line.quantityPerUnit) ||
+            line.quantityPerUnit < 1 ||
+            !/^[1-9][0-9]*$/.test(line.requiredQuantity),
+        )
       ) {
-        throw new ApiRequestError('初始需求未加载完整。');
+        throw new ApiRequestError('任务物料清单未加载完整。');
       }
       if (!read.isCurrent()) return;
       if (data.productId !== taskInfo.value.productId) {
@@ -501,19 +502,16 @@ async function loadAction(): Promise<void> {
           throw new ApiRequestError('任务资料已有变化，请刷新后重试。');
         editTask.value = task;
       }
+      if (repeatFrom.value?.productId !== data.productId) repeatFrom.value = undefined;
+      if (!basis.value && repeatFrom.value && canWriteTaskMaterials(data.status)) {
+        const previous = repeatFrom.value;
+        const line = data.lines.find((item) => item.materialId === previous.materialId);
+        const material = line ?? (await readRepeatMaterial(previous, read.signal));
+        if (!read.isCurrent()) return;
+        repeatMaterial.value = line?.selectable === false ? undefined : material;
+      }
       basis.value = data;
       initialConfirmed.value = data.initialConfirmed;
-    } else if (action === 'manual') {
-      const task = await readProductionTask(props.task.id, read.signal);
-      if (!read.isCurrent()) return;
-      if (repeatFrom.value?.productId !== task.productId) repeatFrom.value = undefined;
-      if (!manualReady.value && repeatFrom.value && canWriteTaskMaterials(task.status)) {
-        const material = await readRepeatMaterial(repeatFrom.value, read.signal);
-        if (!read.isCurrent()) return;
-        repeatMaterial.value = material;
-      }
-      editTask.value = task;
-      manualReady.value = true;
     } else {
       const id = closeLine.value?.id;
       const rows = await readOpenDemands(props.task.id, read.signal);
@@ -578,20 +576,21 @@ async function save(): Promise<void> {
     );
     return;
   }
-  const initial = basis.value;
-  if (mode.value === 'initial' && initial?.productBomVersion != null) {
+  const preview = basis.value;
+  if (!preview) return;
+  if (mode.value === 'initial') {
     const lines = initialEditor.value?.lines;
     if (!lines) return;
-    const { version, productBomVersion } = initial;
+    const { version, productBomVersion } = preview;
     finish(
       await submission.submit((options) =>
         confirmTaskInitialMaterials(id, { version, productBomVersion, lines }, options),
       ),
     );
-  } else if (mode.value === 'manual' && editTask.value) {
+  } else if (mode.value === 'manual') {
     const request = editor.value?.prepare();
     if (!request) return;
-    const payload = { version: editTask.value.version, ...request };
+    const payload = { version: preview.version, ...request };
     finish(await submission.submit((options) => addTaskMaterialDemands(id, payload, options)));
   }
 }

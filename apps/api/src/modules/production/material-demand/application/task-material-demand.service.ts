@@ -59,7 +59,8 @@ export class TaskMaterialDemandService {
     return this.repository.read(id, async (task, initialConfirmed) => {
       const { id: taskId, version, status, workOrderId, plannedQuantity } = task;
       const productId = requireProductId(task);
-      const summary = {
+      const bom = await this.productBom.getProductBom(productId);
+      return {
         taskId,
         version,
         status,
@@ -67,12 +68,6 @@ export class TaskMaterialDemandService {
         workOrderId,
         plannedQuantity,
         initialConfirmed,
-      };
-      if (initialConfirmed) return { ...summary, productBomVersion: null, lines: [] };
-
-      const bom = await this.productBom.getProductBom(productId);
-      return {
-        ...summary,
         productBomVersion: bom.version,
         lines: bom.lines.map(
           ({ materialId, materialCode, materialName, unit, quantityPerUnit, selectable }) => ({

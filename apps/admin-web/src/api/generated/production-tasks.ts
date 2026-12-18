@@ -80,7 +80,7 @@ export const listTaskMaterialDemands = (
   );
 };
 /**
- * @summary 预览任务初始用料
+ * @summary 预览任务当前成品的物料清单，供确认初始需求和人工追加使用
  */
 export const previewTaskInitialMaterials = (
   id: string,

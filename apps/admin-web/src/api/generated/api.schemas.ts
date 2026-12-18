@@ -5106,10 +5106,11 @@ export interface TaskMaterialBasisLineDto {
    */
   quantityPerUnit: number;
   /**
-   * 按订单数量和单耗计算的默认需求量。
+   * 按订单数量和单耗计算的初始需求量默认值。
    * @pattern ^[1-9][0-9]*$
    */
   requiredQuantity: string;
+  /** 物料和直属分类均启用时可选。 */
   selectable: boolean;
 }
 
@@ -5130,18 +5131,19 @@ export interface TaskMaterialPreviewDto {
    */
   workOrderId: string | null;
   /**
-   * 任务订单数量，用作每行计划数量的默认值。
+   * 任务订单数量，用作初始需求每行计划数量的默认值。
    * @minimum 1
    * @maximum 99999999
    */
   plannedQuantity: number;
+  /** 初始需求只能确认一次，确认后仍可人工追加。 */
   initialConfirmed: boolean;
   /**
    * @minimum 1
    * @maximum 4294967295
-   * @nullable
    */
-  productBomVersion: number | null;
+  productBomVersion: number;
+  /** 任务当前成品的完整物料清单，包含已停用的物料。 */
   lines: TaskMaterialBasisLineDto[];
 }
 
