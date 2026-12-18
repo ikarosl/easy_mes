@@ -79,12 +79,14 @@
         <div class="field card-input-field">
           <div class="lookup-label">
             <label for="binding-card">{{ trayMode ? '烤盘编号' : '追踪卡号' }}</label>
+            <!-- 暂时隐藏扫烤盘，保留追踪卡操作。
             <el-checkbox
               v-model="trayMode"
               :disabled="locked || locationPending"
               @change="clearLookup"
               >扫烤盘</el-checkbox
             >
+            -->
           </div>
           <div class="input-actions">
             <el-input

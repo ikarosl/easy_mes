@@ -180,6 +180,7 @@ const pages: RouteRecordRaw[] = [
       permission: workbenchPermissions.view,
     },
   },
+  /* 暂时隐藏烤盘绑定页面及菜单。
   {
     path: 'production/baking-trays',
     name: 'production-baking-trays',
@@ -190,6 +191,7 @@ const pages: RouteRecordRaw[] = [
       permission: workbenchPermissions.view,
     },
   },
+  */
   {
     path: 'production/tracking',
     name: 'production-tracking',

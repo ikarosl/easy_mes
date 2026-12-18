@@ -125,6 +125,7 @@
                   for="workbench-code"
                   >{{ trayMode ? '烤盘编号' : '工序追踪卡编号' }}</label
                 >
+                <!-- 暂时隐藏扫烤盘，保留追踪卡操作。
                 <el-checkbox
                   v-model="trayMode"
                   size="small"
@@ -135,6 +136,7 @@
                   "
                   >扫烤盘</el-checkbox
                 >
+                -->
               </div>
               <div class="input-group">
                 <el-input
@@ -213,12 +215,14 @@
                 class="create-controls"
                 @submit.prevent="createOne(true)"
               >
+                <!--
                 <el-checkbox
                   v-if="trayMode && firstStepSelected"
                   v-model="createIfEmpty"
                   :disabled="setupLocked || !canCreate"
                   >扫空盘自动建卡</el-checkbox
                 >
+                -->
                 <label for="workbench-create-quantity">本盘数量</label>
                 <ProductionQuantityInput
                   id="workbench-create-quantity"

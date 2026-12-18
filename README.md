@@ -90,7 +90,7 @@ corepack pnpm image:build:web
 | 市场部怎样建任务，技术部怎样分派、关联成品和下达，生产管理员怎样开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
 | 有卡或无卡的成品怎样登记产出、交给仓库或纠错？ | [登记和撤销产出](apps/api/src/modules/production/docs/output.md) · [按产出入库](apps/api/src/modules/inventory/README.md#成品怎样按产出入库) |
 | 工单怎样查备料参考，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
-| 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转) |
+| 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转)（管理端暂时隐藏） |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/docs/tracking.md#一盘实物怎样报工) |
 | 怎样按工序或操作员汇总报工量、核对报废率？ | [生产追踪与报工 → 报工汇总](apps/api/src/modules/production/docs/workbench-reporting.md#报工汇总的数量怎么算) |
 | 组长怎样按卡报工、登记开工前的辅助工作、改正追踪卡报错的人？ | [工作台报工](apps/api/src/modules/production/docs/workbench-reporting.md) |

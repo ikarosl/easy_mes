@@ -48,7 +48,8 @@ function readSetup(userId: string): WorkbenchSetup {
       // 重新查到启用的组长后才能带入姓名、接收扫码。
       setup.leader = { id: saved.leader.id, code: saved.leader.code };
     }
-    setup.trayMode = 'trayMode' in saved && saved.trayMode === true;
+    // 隐藏扫烤盘期间只扫追踪卡，避免恢复后无法切回扫卡。
+    // setup.trayMode = 'trayMode' in saved && saved.trayMode === true;
     if (!('taskId' in saved) || !isId(saved.taskId)) return setup;
     setup.taskId = saved.taskId;
     if (!('stepId' in saved) || !isId(saved.stepId)) return setup;
