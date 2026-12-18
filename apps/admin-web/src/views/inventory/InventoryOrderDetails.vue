@@ -374,6 +374,7 @@ import type { TableInstance } from 'element-plus';
 import { RouterLink } from 'vue-router';
 import type { InventoryLineDto, InventoryOrderDetailDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
+import { showReceiptControls } from '../procurement/receipt-visibility';
 import InventoryLineHistory from './InventoryLineHistory.vue';
 import {
   canCorrectInventoryMovement,
@@ -428,7 +429,7 @@ const canBrowsePurchases = computed(
   () => props.browse && auth.hasPermission(purchaseOrderPermissions.view),
 );
 const canBrowseReceipts = computed(
-  () => props.browse && auth.hasPermission(receiptPermissions.view),
+  () => showReceiptControls && props.browse && auth.hasPermission(receiptPermissions.view),
 );
 const canBrowseTasks = computed(() => props.browse && auth.hasPermission(taskPermissions.view));
 const canBrowseWorkOrders = computed(

@@ -13,7 +13,7 @@
       class="inventory-order-dialog"
     >
       <SubmissionNotice
-        :message="submission.failure.value"
+        :message="submissionMessage"
         :conflict="submission.conflict.value"
         :unconfirmed="submission.unconfirmed.value"
         :retryable="submission.retryable.value"
@@ -72,7 +72,11 @@
       </template>
       <template v-else-if="purchaseDraft">
         <InlineHint
-          >可直接选进行中的采购行。采购行已结束，请选对应的有效到货行。清空到货行后可改选采购行。同一批货可选本采购行已入库的批次。展开明细可填有效期至、库位、参数和批次备注。</InlineHint
+          ><template v-if="showReceiptControls"
+            >可直接选进行中的采购行。采购行已结束，请选对应的有效到货行。清空到货行后可改选采购行。</template
+          ><template v-else
+            >请选择进行中的采购行。采购行已结束且没有有效到货来源时，请采购员恢复该行后再确认。</template
+          >同一批货可选本采购行已入库的批次。展开明细可填有效期至、库位、参数和批次备注。</InlineHint
         >
         <PurchaseInboundDraftForm
           v-model="purchaseDraft"
@@ -260,6 +264,7 @@ import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import InlineHint from '../../components/InlineHint.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
+import { showReceiptControls } from '../procurement/receipt-visibility';
 import InventoryDraftForm from './InventoryDraftForm.vue';
 import InventoryLineCorrections from './InventoryLineCorrections.vue';
 import InventoryOrderDetails from './InventoryOrderDetails.vue';
@@ -425,6 +430,20 @@ const duplicateConfirmation = computed(() => {
     ...duplicateReceiptLineIds(current.lines.map((line) => line.procurementReceiptLineId)),
   ].join('、');
 });
+const submissionMessage = computed(() => {
+  const message = submission.failure.value;
+  if (
+    showReceiptControls ||
+    submissionIntent.value?.mode !== 'confirm' ||
+    order.value?.sourceType !== 'purchase'
+  )
+    return message;
+  // 接口同时给出两种处理办法，管理端只能请采购员恢复采购行。
+  return message.replace(
+    '请有编辑权限的人员补选有效到货行，或请采购员恢复该采购行后再确认。',
+    '请采购员恢复该采购行后再确认。',
+  );
+});
 const confirmHint = computed(() => {
   if (order.value?.sourceType === 'production_issue') {
     return order.value.lines.some((line) => line.productionSource?.workOrderId)
@@ -435,7 +454,7 @@ const confirmHint = computed(() => {
     return '实退数量将计入原领料批次。仍需用料时，请在任务中追加需求。';
   if (props.direction === 'inbound') {
     if (order.value?.sourceType === 'purchase') {
-      return '请核对到货行、采购行和库存批次，入库后不能再修改或补选。';
+      return '请核对入库来源和库存批次，入库后不能再修改或补选。';
     }
     return props.kind === 'material'
       ? '请核对库存批次。确认后不能更换批次或补选采购行，入库量填错可在原行更正。'

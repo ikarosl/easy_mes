@@ -10,8 +10,12 @@
         @click="expanded = !expanded"
       />
     </td>
-    <td class="receipt-cell">
+    <td
+      v-if="showReceiptColumn"
+      class="receipt-cell"
+    >
       <RemoteSearchSelect
+        v-if="showReceiptControls"
         :model-value="line.source?.receiptLineId ?? null"
         :options="receiptOptions"
         :loading="receipts.loading.value"
@@ -27,6 +31,7 @@
         @refresh="receipts.refresh"
         @update:model-value="selectReceipt"
       />
+      <span v-else-if="line.source">{{ receiptLabel(line.source) }}</span>
       <div
         v-if="line.source"
         class="secondary-text"
@@ -119,7 +124,7 @@
     v-if="expanded"
     class="details-row"
   >
-    <td colspan="6">
+    <td :colspan="showReceiptColumn ? 6 : 5">
       <BatchDetailsFields
         :inbound="line"
         :fields="line.batchFields"
@@ -132,6 +137,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
+import { showReceiptControls } from '../procurement/receipt-visibility';
 import BatchDetailsFields from './BatchDetailsFields.vue';
 import type { PurchaseInboundSourceDto } from '../../api/generated/api.schemas';
 import {
@@ -154,6 +160,7 @@ const props = defineProps<{
   index: number;
   lines: PurchaseInboundDraftLine[];
   disabled: boolean;
+  showReceiptColumn: boolean;
   active: boolean;
   showErrors: boolean;
 }>();
@@ -192,7 +199,7 @@ function selectPurchase(id: string | null) {
   props.line.quantity = undefined;
 }
 const receipts = usePagedSearchOptions({
-  active,
+  active: () => showReceiptControls && active(),
   async fetchPage(query, signal) {
     const { data } = await listPurchaseInboundSources(
       { ...query, purchaseOrderLineId: purchaseId.value },
@@ -280,6 +287,9 @@ const difference = computed(() => {
 </script>
 <style scoped>
 .purchase-cell {
+  width: 40%;
+}
+.receipt-cell + .purchase-cell {
   width: 26%;
 }
 .receipt-cell {

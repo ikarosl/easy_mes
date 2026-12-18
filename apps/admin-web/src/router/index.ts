@@ -26,6 +26,7 @@ import {
   inventoryRouteNames,
   materialInventoryPagePermissions,
 } from '../views/inventory/inventory-navigation';
+import { showReceiptControls } from '../views/procurement/receipt-visibility';
 import { canOpenPage } from './navigation';
 
 declare module 'vue-router' {
@@ -38,7 +39,7 @@ declare module 'vue-router' {
   }
 }
 
-const pages: RouteRecordRaw[] = [
+const receiptPages: RouteRecordRaw[] = [
   {
     path: 'quality/inbound-inspections',
     name: 'quality-inbound-inspections',
@@ -59,6 +60,10 @@ const pages: RouteRecordRaw[] = [
       permission: receiptPermissions.view,
     },
   },
+];
+
+const pages: RouteRecordRaw[] = [
+  ...(showReceiptControls ? receiptPages : []),
   {
     path: 'inventory/materials',
     name: inventoryRouteNames.material,

@@ -203,6 +203,7 @@ import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../stores/auth';
+import { showReceiptControls } from './receipt-visibility';
 import InventoryListRefresh from '../inventory/InventoryListRefresh.vue';
 import {
   batchUnitPriceLabel,
@@ -231,7 +232,9 @@ const enabled = computed(
 );
 const canPrice = computed(() => auth.hasPermission(batchPricingPermissions.view));
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
-const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
+const canViewReceipts = computed(
+  () => showReceiptControls && auth.hasPermission(receiptPermissions.view),
+);
 const result = shallowRef<{
   order: PurchaseDetailDto;
   line: PurchaseLineDto;
