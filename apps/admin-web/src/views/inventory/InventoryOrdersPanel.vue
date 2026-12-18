@@ -613,7 +613,7 @@ function completeAction({ mode, id, sourceType }: OrderCompletion): void {
   if (mode === 'confirm') emit('changed-balance');
   if (sourceType === 'production_issue' && (mode === 'create' || mode === 'cancel'))
     emit('changed-allocations');
-  if (mode === 'confirm' && sourceType === 'purchase' && !localIntent.value) {
+  if (mode === 'confirm' && !localIntent.value) {
     emit('close-location');
     return;
   }

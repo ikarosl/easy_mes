@@ -109,7 +109,9 @@
           "
           tone="warning"
         >
-          <template v-if="order.sourceType !== 'purchase'">
+          <template
+            v-if="order.sourceType !== 'purchase' && order.sourceType !== 'production_issue'"
+          >
             确认后，本单 {{ order.lineCount }} 条明细将一并入账。
           </template>
           {{ confirmHint }}
@@ -118,7 +120,10 @@
           v-else-if="intent?.mode === 'cancel' && order.status === pendingOrderStatus[direction]"
           tone="warning"
         >
-          取消后，本单会保留为已取消记录。{{ cancelHint }}
+          <template v-if="order.sourceType !== 'production_issue'"
+            >取消后，本单会保留为已取消记录。</template
+          >
+          {{ cancelHint }}
         </InlineHint>
         <InlineHint
           v-else-if="intent?.mode !== 'detail' && order.status !== pendingOrderStatus[direction]"
@@ -219,6 +224,16 @@
           :disabled="locked"
           @click="$emit('act', 'edit', order.id, order.sourceType)"
           >编辑草稿</el-button
+        >
+        <el-button
+          v-if="
+            submissionIntent?.mode === 'confirm' &&
+            order?.sourceType === 'production_issue' &&
+            actions.includes('cancel')
+          "
+          :disabled="locked"
+          @click="$emit('act', 'cancel', order.id, order.sourceType)"
+          >取消领料单</el-button
         >
         <el-button
           v-if="canSubmit || submission.submitting.value"
@@ -411,11 +426,13 @@ const duplicateConfirmation = computed(() => {
   ].join('、');
 });
 const confirmHint = computed(() => {
-  if (isProductionDocument.value) {
-    return props.direction === 'outbound'
-      ? '确认后将扣减各批次库存，并记录对应任务的实领数量。'
-      : '实退数量将计入原领料批次。仍需用料时，请在任务中追加需求。';
+  if (order.value?.sourceType === 'production_issue') {
+    return order.value.lines.some((line) => line.productionSource?.workOrderId)
+      ? '请核对任务、工单、库存批次和领料数量。确认后将扣减库存，任务不能换工单或解绑。'
+      : '请核对任务、库存批次和领料数量。确认后将扣减库存。';
   }
+  if (order.value?.sourceType === 'production_return')
+    return '实退数量将计入原领料批次。仍需用料时，请在任务中追加需求。';
   if (props.direction === 'inbound') {
     if (order.value?.sourceType === 'purchase') {
       return '请核对到货行、采购行和库存批次，入库后不能再修改或补选。';
@@ -429,7 +446,7 @@ const confirmHint = computed(() => {
 const cancelHint = computed(() => {
   if (isProductionDocument.value) {
     return props.direction === 'outbound'
-      ? '本单占用的分配可重新制单或释放。'
+      ? '仅在整单未发料时取消。已按单发料的，请确认领料出库。取消后，原任务仍保留预留。'
       : '本单占用的可退数量将释放。';
   }
   return '库存余额保持原数。';
@@ -437,6 +454,7 @@ const cancelHint = computed(() => {
 
 function actionLabel(action: InventoryOrderAction, sourceType: InventorySourceType): string {
   if (action === 'confirm') return inventoryOrderConfirmLabel(props.direction, sourceType);
+  if (action === 'cancel' && sourceType === 'production_issue') return '取消领料单';
   return action === 'edit' ? '编辑' : '取消';
 }
 

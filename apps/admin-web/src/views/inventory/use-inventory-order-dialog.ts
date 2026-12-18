@@ -181,7 +181,7 @@ export function useInventoryOrderDialog(options: {
     const target = intent.value;
     if (
       target?.mode === 'detail' &&
-      order.value?.sourceType === 'purchase' &&
+      (order.value?.sourceType === 'purchase' || order.value?.sourceType === 'production_issue') &&
       actions.value.includes('confirm')
     ) {
       return { ...target, mode: 'confirm' };

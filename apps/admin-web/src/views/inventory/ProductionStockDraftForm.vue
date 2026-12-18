@@ -54,14 +54,92 @@
     @page-size-change="changePageSize"
   >
     <template #actions>
-      <el-checkbox
-        v-model="selectedOnly"
-        :disabled="!model.lines.length"
-      >
-        只看已选
-      </el-checkbox>
-      <span class="secondary-cell">已选 {{ model.lines.length }} 条</span>
+      <template v-if="isReturn">
+        <el-checkbox
+          v-model="selectedOnly"
+          :disabled="!model.lines.length"
+        >
+          只看已选
+        </el-checkbox>
+        <span class="secondary-cell">已选 {{ model.lines.length }} 条</span>
+      </template>
+      <template v-else>
+        <el-checkbox
+          :model-value="pageChecked"
+          :indeterminate="pageSelectedCount > 0 && !pageChecked"
+          :disabled="disabled || loading || !!error || !rows.length"
+          @change="toggleLines(rows, $event === true)"
+        >
+          全选本页
+        </el-checkbox>
+        <el-button
+          link
+          type="primary"
+          :icon="showSelected ? ArrowDown : ArrowRight"
+          :aria-expanded="showSelected"
+          :disabled="!model.lines.length"
+          @click="showSelected = !showSelected"
+          >已选明细（{{ model.lines.length }}）</el-button
+        >
+      </template>
     </template>
+    <el-table
+      v-if="!isReturn && showSelected"
+      class="selected-issues"
+      aria-label="已选明细"
+      :data="selectedRows"
+      row-key="id"
+      size="small"
+      max-height="200"
+      border
+    >
+      <el-table-column
+        label="分配"
+        width="82"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">#{{ row.id }}</template>
+      </el-table-column>
+      <el-table-column
+        label="物料"
+        min-width="200"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">{{ row.name }} · {{ row.code }}</template>
+      </el-table-column>
+      <el-table-column
+        label="库存批次"
+        prop="batchCode"
+        min-width="130"
+        show-overflow-tooltip
+      />
+      <el-table-column
+        label="整笔领料数量"
+        min-width="112"
+        align="right"
+      >
+        <template #default="{ row }">
+          {{ formatInventoryQuantity(row.availableQuantity) }} {{ row.unit }}
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="操作"
+        width="66"
+        align="center"
+        fixed="right"
+      >
+        <template #default="{ row }">
+          <el-button
+            link
+            type="primary"
+            :disabled="disabled"
+            :aria-label="`移除分配 #${row.id}`"
+            @click="toggleLines([row], false)"
+            >移除</el-button
+          >
+        </template>
+      </el-table-column>
+    </el-table>
     <el-table
       v-loading="loading && !selectedOnly"
       :data="rows"
@@ -80,7 +158,7 @@
               disabled || (!selectedLines.has(row.id) && model.lines.length >= inventoryMaxLines)
             "
             :aria-label="`选择 ${row.code} ${row.batchCode}`"
-            @change="toggleLine(row, $event === true)"
+            @change="toggleLines([row], $event === true)"
           />
         </template>
       </el-table-column>
@@ -187,7 +265,9 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
 import { inventoryMaxLines, inventoryMaxQuantity } from '@mes/contracts/inventory';
+import { ElMessage } from 'element-plus';
 import { computed, ref, watch } from 'vue';
 import {
   listProductionIssueCandidates,
@@ -220,6 +300,7 @@ const model = defineModel<ProductionStockDraft>({ required: true });
 const isReturn = computed(() => props.sourceType === 'production_return');
 const keyword = ref('');
 const selectedOnly = ref(false);
+const showSelected = ref(false);
 let searchedKeyword: string | undefined;
 const taskRevision = ref(0);
 const tasks = usePagedSearchOptions({
@@ -276,10 +357,15 @@ const errors = computed(
       model.value.lines.map((line) => [line.candidate.id, productionStockQuantityError(line)]),
     ),
 );
+const selectedRows = computed(() => model.value.lines.map((line) => line.candidate));
 const rows = computed(() =>
-  selectedOnly.value
-    ? model.value.lines.map((line) => line.candidate)
-    : (result.value?.items ?? []),
+  selectedOnly.value ? selectedRows.value : (result.value?.items ?? []),
+);
+const pageSelectedCount = computed(
+  () => rows.value.filter((row) => selectedLines.value.has(row.id)).length,
+);
+const pageChecked = computed(
+  () => rows.value.length > 0 && pageSelectedCount.value === rows.value.length,
 );
 const emptyText = computed(() =>
   error.value && !selectedOnly.value
@@ -331,21 +417,30 @@ async function selectTask(id: string | null): Promise<void> {
   };
   result.value = undefined;
   selectedOnly.value = false;
+  showSelected.value = false;
   keyword.value = '';
   searchedKeyword = undefined;
   page.value = 1;
   taskRevision.value += 1;
 }
 
-function toggleLine(candidate: ProductionStockCandidate, chosen: boolean): void {
+function toggleLines(candidates: ProductionStockCandidate[], chosen: boolean): void {
   if (props.disabled) return;
-  if (chosen) {
-    if (!selectedLines.value.has(candidate.id) && model.value.lines.length < inventoryMaxLines) {
-      model.value.lines.push({ candidate });
-    }
-  } else {
-    model.value.lines = model.value.lines.filter((line) => line.candidate.id !== candidate.id);
-    if (!model.value.lines.length) selectedOnly.value = false;
+  const next = new Map(selectedLines.value);
+  for (const candidate of candidates) {
+    if (!chosen) next.delete(candidate.id);
+    else if (!next.has(candidate.id)) next.set(candidate.id, { candidate });
+  }
+  if (next.size > inventoryMaxLines) {
+    ElMessage.warning(
+      `每张领料单最多选 ${inventoryMaxLines} 笔分配。本页未全选，请逐笔勾选或分单领料。`,
+    );
+    return;
+  }
+  model.value.lines = [...next.values()];
+  if (!next.size) {
+    selectedOnly.value = false;
+    showSelected.value = false;
   }
 }
 
@@ -381,6 +476,9 @@ defineExpose({ refresh });
 }
 .secondary-cell {
   color: var(--el-text-color-secondary);
+}
+.selected-issues {
+  margin-bottom: 12px;
 }
 .quantity-error {
   color: var(--el-color-danger);
