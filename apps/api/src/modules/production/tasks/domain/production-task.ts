@@ -254,7 +254,7 @@ export function createTaskPlan(input: Partial<TaskPlan>, current?: TaskPlan): Ta
     throw new BusinessRuleError(
       'invalid-input',
       'VALIDATION_ERROR',
-      `计划数量须为 1 至 ${workOrderQuantityMax.toLocaleString('zh-CN')} 的整数`,
+      `订单数量须为 1 至 ${workOrderQuantityMax.toLocaleString('zh-CN')} 的整数`,
     );
   }
   const planStartDate =

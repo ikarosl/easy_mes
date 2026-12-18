@@ -27,7 +27,7 @@
         <div class="route-identity">
           <span>{{ context.task.productName }}</span>
           <span
-            >计划
+            >订单数量
             <strong>{{
               trackingQuantity(context.task.plannedQuantity, context.task.unit)
             }}</strong></span

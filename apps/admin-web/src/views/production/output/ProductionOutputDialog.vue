@@ -13,7 +13,7 @@
       >
         <strong>{{ result.taskNo }}</strong>
         <span>{{ result.productCode }} / {{ result.productName }}</span>
-        <span>计划 {{ formatQuantity(result.plannedQuantity, result.unit) }}</span>
+        <span>订单数量 {{ formatQuantity(result.plannedQuantity, result.unit) }}</span>
         <template v-if="summary">
           <span
             >已确认产出
@@ -115,7 +115,7 @@
             v-if="excess > 0"
             tone="warning"
           >
-            登记后将超出计划
+            登记后将超出订单数量
             {{ formatQuantity(excess, result?.unit) }}。请核对是否重复登记，数量无误可继续。
           </InlineHint>
           <el-checkbox

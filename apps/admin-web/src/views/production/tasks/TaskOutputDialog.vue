@@ -24,7 +24,7 @@
           <el-descriptions-item label="成品"
             >{{ task.productCode }} / {{ task.productName }}</el-descriptions-item
           >
-          <el-descriptions-item label="计划数量">{{
+          <el-descriptions-item label="订单数量">{{
             formatQuantity(task.plannedQuantity, task.unit)
           }}</el-descriptions-item>
           <el-descriptions-item label="已确认产出">

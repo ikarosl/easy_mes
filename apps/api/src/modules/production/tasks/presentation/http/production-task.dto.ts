@@ -424,7 +424,7 @@ export class ProductionTaskWorkOrderAllocationDto implements TaskWorkOrderAlloca
   @ApiProperty({
     type: 'integer',
     minimum: 0,
-    description: '当前归属工单且未取消的任务计划量合计。',
+    description: '当前工单下所有未取消任务的订单数量之和。',
   })
   assignedQuantity!: number;
 

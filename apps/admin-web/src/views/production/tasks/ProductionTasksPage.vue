@@ -146,7 +146,7 @@
             </template>
           </el-table-column>
           <el-table-column
-            label="计划数量"
+            label="订单数量"
             min-width="120"
             align="right"
           >

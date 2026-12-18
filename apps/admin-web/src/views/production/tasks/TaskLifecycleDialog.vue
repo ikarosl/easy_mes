@@ -38,7 +38,7 @@
           ? [currentTask.productCode, currentTask.productName].join(' / ')
           : '待关联成品'
       }}</el-descriptions-item>
-      <el-descriptions-item label="计划数量">{{
+      <el-descriptions-item label="订单数量">{{
         formatQuantity(currentTask.plannedQuantity, currentTask.unit)
       }}</el-descriptions-item>
       <el-descriptions-item label="所属工单">{{

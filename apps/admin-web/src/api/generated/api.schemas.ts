@@ -5028,6 +5028,7 @@ export interface TaskMaterialDemandLineDto {
   workOrderId: string | null;
   requestKind: MaterialRequestKind;
   /**
+   * 初始确认时的任务订单数量，人工追加为空。该行计划数量可用原需求量除以单耗查得。
    * @minimum 1
    * @maximum 99999999
    * @nullable
@@ -5104,7 +5105,10 @@ export interface TaskMaterialBasisLineDto {
    * @maximum 99999999
    */
   quantityPerUnit: number;
-  /** @pattern ^[1-9][0-9]*$ */
+  /**
+   * 按订单数量和单耗计算的默认需求量。
+   * @pattern ^[1-9][0-9]*$
+   */
   requiredQuantity: string;
   selectable: boolean;
 }
@@ -5126,6 +5130,7 @@ export interface TaskMaterialPreviewDto {
    */
   workOrderId: string | null;
   /**
+   * 任务订单数量，用作每行计划数量的默认值。
    * @minimum 1
    * @maximum 99999999
    */
@@ -5164,6 +5169,17 @@ export interface TaskMaterialOptionPageDto {
   items: TaskMaterialOptionDto[];
 }
 
+export interface TaskMaterialPlanDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /**
+   * 本行的计划数量，默认填订单数量，可超过订单数量。
+   * @minimum 1
+   * @maximum 99999999
+   */
+  plannedQuantity: number;
+}
+
 export interface ConfirmTaskInitialMaterialsDto {
   /**
    * @minimum 1
@@ -5175,6 +5191,11 @@ export interface ConfirmTaskInitialMaterialsDto {
    * @maximum 4294967295
    */
   productBomVersion: number;
+  /**
+   * 当前用料清单中每种物料各一行。
+   * @minItems 1
+   */
+  lines: TaskMaterialPlanDto[];
 }
 
 export interface TaskMaterialRequestResultDto {
@@ -5465,7 +5486,7 @@ export interface ProductionTaskWorkOrderOptionDto {
    */
   plannedQuantity: number;
   /**
-   * 当前归属工单且未取消的任务计划量合计。
+   * 当前工单下所有未取消任务的订单数量之和。
    * @minimum 0
    */
   assignedQuantity: number;
@@ -5504,7 +5525,7 @@ export interface ProductionTaskWorkOrderAllocationDto {
    */
   plannedQuantity: number;
   /**
-   * 当前归属工单且未取消的任务计划量合计。
+   * 当前工单下所有未取消任务的订单数量之和。
    * @minimum 0
    */
   assignedQuantity: number;

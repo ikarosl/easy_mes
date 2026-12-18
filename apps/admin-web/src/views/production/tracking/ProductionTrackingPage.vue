@@ -200,7 +200,7 @@
         <el-descriptions
           v-if="context.summary"
           :column="4"
-          ><el-descriptions-item label="计划数量">{{
+          ><el-descriptions-item label="订单数量">{{
             trackingQuantity(context.task.plannedQuantity, context.task.unit)
           }}</el-descriptions-item
           ><el-descriptions-item label="有效追踪卡"

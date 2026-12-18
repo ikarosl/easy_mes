@@ -181,69 +181,14 @@
       >
         任务成品已从 {{ task.productCode }} 更正为 {{ taskInfo.productCode }}，请核对本次需求。
       </InlineHint>
-      <template v-if="mode === 'initial' && basis?.lines.length && !basis.initialConfirmed">
-        <InlineHint class="message">
-          任务计划量为
-          {{
-            formatQuantity(basis.plannedQuantity, taskInfo.unit)
-          }}。初始需求按当前成品物料清单的单耗计算，确认后只能人工追加或关闭剩余需求。
-        </InlineHint>
-        <el-table
-          :data="basis.lines"
-          row-key="materialId"
-          max-height="50vh"
-        >
-          <el-table-column
-            prop="materialCode"
-            label="物料编码"
-            min-width="180"
-          />
-          <el-table-column
-            prop="materialName"
-            label="物料名称"
-            min-width="150"
-          />
-          <el-table-column
-            prop="unit"
-            label="单位"
-            width="84"
-          />
-          <el-table-column
-            prop="quantityPerUnit"
-            label="单耗"
-            min-width="100"
-            align="right"
-          />
-          <el-table-column
-            label="需求量"
-            min-width="140"
-            align="right"
-          >
-            <template #default="{ row }">
-              {{ formatAmount(row.requiredQuantity) }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            v-if="initialError"
-            label="核对结果"
-            min-width="160"
-          >
-            <template #default="{ row }">
-              <el-text
-                v-if="!row.selectable"
-                type="danger"
-                >物料或直属分类已停用</el-text
-              >
-              <el-text
-                v-else-if="exceedsLimit(row.requiredQuantity)"
-                type="danger"
-                >需求量超出上限</el-text
-              >
-              <span v-else>—</span>
-            </template>
-          </el-table-column>
-        </el-table>
-      </template>
+      <TaskInitialMaterialEditor
+        v-if="mode === 'initial' && basis?.lines.length && !basis.initialConfirmed"
+        :key="basis.productId"
+        ref="initialEditor"
+        :basis="basis"
+        :unit="taskInfo.unit"
+        :disabled="actionLocked"
+      />
       <template v-else-if="mode === 'manual' && manualReady">
         <InlineHint
           v-if="repeatFrom && !repeatMaterial"
@@ -311,11 +256,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  materialRequestKindLabels,
-  workOrderMaxLength,
-  workOrderQuantityMax,
-} from '@mes/contracts/production';
+import { materialRequestKindLabels, workOrderMaxLength } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type {
@@ -342,6 +283,7 @@ import { useLatestReadRequest } from '../../../composables/requests/use-latest-r
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import { formatOrderTime, formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
+import TaskInitialMaterialEditor from './TaskInitialMaterialEditor.vue';
 import TaskMaterialRequestEditor from './TaskMaterialRequestEditor.vue';
 import TaskMutationDialog from './TaskMutationDialog.vue';
 import {
@@ -389,7 +331,8 @@ const closeLine = shallowRef<TaskMaterialDemandLineDto>();
 const closeReason = ref('');
 const closeReasonError = ref('');
 const editor = useTemplateRef<InstanceType<typeof TaskMaterialRequestEditor>>('editor');
-const numberFormatter = new Intl.NumberFormat('zh-CN');
+const initialEditor =
+  useTemplateRef<InstanceType<typeof TaskInitialMaterialEditor>>('initialEditor');
 const actionLoading = ref(false);
 const actionPending = ref(false);
 const actionReadError = ref('');
@@ -414,7 +357,9 @@ const submissionFailure = computed(() =>
       }
     : undefined,
 );
-const hasDraft = computed(() => !!editor.value?.dirty || !!closeReason.value.trim());
+const hasDraft = computed(
+  () => !!initialEditor.value?.dirty || !!editor.value?.dirty || !!closeReason.value.trim(),
+);
 const dirty = computed(() => mode.value !== 'list' && (hasDraft.value || unconfirmed.value));
 defineExpose({ dirty, submitting });
 
@@ -427,26 +372,13 @@ const canWrite = computed(
         : taskInfo.value.status,
     ),
 );
-function formatAmount(quantity: string): string {
-  return numberFormatter.format(BigInt(quantity));
-}
-
-function exceedsLimit(quantity: string): boolean {
-  return BigInt(quantity) > BigInt(workOrderQuantityMax);
-}
-const initialError = computed(() => {
-  const lines = basis.value?.lines;
-  if (lines?.some((line) => !line.selectable)) return '物料或直属分类已停用，请核对成品物料清单。';
-  if (lines?.some((line) => exceedsLimit(line.requiredQuantity)))
-    return '单行需求量超过 99,999,999，请核对计划量和单耗。';
-  return '';
-});
 const blockedReason = computed(() => {
   if (!canWrite.value) return '已下达或正在执行的任务可以办理用料需求。';
   if (mode.value === 'initial') {
     if (basis.value?.initialConfirmed) return '任务已确认初始需求，缺料时可人工追加。';
     if (basis.value && !basis.value.lines.length) return '当前成品没有可带出的物料清单。';
-    return initialError.value;
+    if (basis.value?.lines.some((line) => !line.selectable))
+      return '物料或直属分类已停用，请核对成品物料清单。';
   }
   if (mode.value === 'close' && !closeLine.value) return '当前需求已关闭或领齐。';
   return '';
@@ -462,7 +394,8 @@ const actionLocked = computed(
 );
 const canSubmit = computed(() => {
   if (actionLocked.value) return false;
-  if (mode.value === 'initial') return basis.value?.productBomVersion != null;
+  if (mode.value === 'initial')
+    return basis.value?.productBomVersion != null && !!initialEditor.value?.lines;
   if (mode.value === 'manual') return Boolean(editor.value && editTask.value);
   return mode.value === 'close' && Boolean(closeLine.value);
 });
@@ -550,7 +483,13 @@ async function loadAction(): Promise<void> {
         !Number.isInteger(data.version) ||
         (!data.initialConfirmed &&
           (!Number.isInteger(data.productBomVersion) ||
-            data.lines.some((line) => !/^[1-9][0-9]*$/.test(line.requiredQuantity))))
+            !Number.isInteger(data.plannedQuantity) ||
+            data.lines.some(
+              (line) =>
+                !Number.isInteger(line.quantityPerUnit) ||
+                line.quantityPerUnit < 1 ||
+                !/^[1-9][0-9]*$/.test(line.requiredQuantity),
+            )))
       ) {
         throw new ApiRequestError('初始需求未加载完整。');
       }
@@ -641,10 +580,12 @@ async function save(): Promise<void> {
   }
   const initial = basis.value;
   if (mode.value === 'initial' && initial?.productBomVersion != null) {
+    const lines = initialEditor.value?.lines;
+    if (!lines) return;
     const { version, productBomVersion } = initial;
     finish(
       await submission.submit((options) =>
-        confirmTaskInitialMaterials(id, { version, productBomVersion }, options),
+        confirmTaskInitialMaterials(id, { version, productBomVersion, lines }, options),
       ),
     );
   } else if (mode.value === 'manual' && editTask.value) {

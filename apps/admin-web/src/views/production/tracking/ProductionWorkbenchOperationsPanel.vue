@@ -44,7 +44,7 @@
       </div>
       <div class="context-plan">
         <div>
-          <span>任务计划数量</span>
+          <span>订单数量</span>
           <strong>{{
             context ? trackingQuantity(context.task.plannedQuantity, context.task.unit) : '—'
           }}</strong>

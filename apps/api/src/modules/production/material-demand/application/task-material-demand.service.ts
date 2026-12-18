@@ -110,9 +110,12 @@ export class TaskMaterialDemandService {
     context: TaskCommandContext,
   ): Promise<TaskMaterialRequestResult> {
     const { version, productBomVersion } = input;
+    const lines = input.lines
+      .map(({ materialId, plannedQuantity }) => ({ materialId, plannedQuantity }))
+      .sort(compareMaterialIds);
     return this.repository.create(
       id,
-      { kind: 'initial', version, productBomVersion },
+      { kind: 'initial', version, productBomVersion, lines },
       context,
       async (task, initialConfirmed) => {
         if (initialConfirmed) {
@@ -133,14 +136,33 @@ export class TaskMaterialDemandService {
             '当前成品没有可带出的用料清单。',
           );
         }
+        const plans = new Map(
+          lines.map(({ materialId, plannedQuantity }) => [materialId, plannedQuantity]),
+        );
+        if (plans.size !== lines.length || plans.size !== bom.lines.length) {
+          throw invalidMaterialPlan();
+        }
         return bom.lines.map(({ materialId, materialCode, unit, quantityPerUnit, selectable }) => {
           if (!selectable) throw materialUnavailable();
-          const quantity = requiredQuantity(task.plannedQuantity, quantityPerUnit);
+          const plannedQuantity = plans.get(materialId);
+          if (plannedQuantity === undefined) throw invalidMaterialPlan();
+          if (
+            !Number.isInteger(plannedQuantity) ||
+            plannedQuantity < 1 ||
+            plannedQuantity > workOrderQuantityMax
+          ) {
+            throw new BusinessRuleError(
+              'invalid-input',
+              'VALIDATION_ERROR',
+              `物料 ${materialCode} 的计划数量须为 1 至 99,999,999 的整数。`,
+            );
+          }
+          const quantity = requiredQuantity(plannedQuantity, quantityPerUnit);
           if (quantity > BigInt(workOrderQuantityMax)) {
             throw new BusinessRuleError(
               'invalid-input',
               'VALIDATION_ERROR',
-              '单行初始需求量超过 99,999,999，请核对计划量和单耗。',
+              `物料 ${materialCode} 的需求量超过 99,999,999，请核对计划数量和单耗。`,
             );
           }
           return {
@@ -238,10 +260,21 @@ function normalizeEntries(lines: TaskMaterialEntry[]): TaskMaterialEntry[] {
       '请填写物料和 1 至 99,999,999 的整数需求量。',
     );
   }
-  return entries.sort(
-    (left, right) =>
-      left.materialId.length - right.materialId.length ||
-      left.materialId.localeCompare(right.materialId),
+  return entries.sort(compareMaterialIds);
+}
+
+function compareMaterialIds(left: { materialId: string }, right: { materialId: string }): number {
+  return (
+    left.materialId.length - right.materialId.length ||
+    left.materialId.localeCompare(right.materialId)
+  );
+}
+
+function invalidMaterialPlan(): BusinessRuleError {
+  return new BusinessRuleError(
+    'invalid-input',
+    'VALIDATION_ERROR',
+    '请按当前用料清单填写计划数量，每种物料各填一行。',
   );
 }
 

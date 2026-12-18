@@ -58,9 +58,15 @@ export interface TaskMaterialEntry {
   quantity: number;
 }
 
+export interface TaskMaterialPlan {
+  materialId: string;
+  plannedQuantity: number;
+}
+
 export interface ConfirmTaskMaterials {
   version: number;
   productBomVersion: number;
+  lines: TaskMaterialPlan[];
 }
 
 export interface AddTaskMaterials {

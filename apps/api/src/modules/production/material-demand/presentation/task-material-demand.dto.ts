@@ -39,6 +39,7 @@ import {
   type TaskMaterialCloseResult,
   type TaskMaterialDemandLine,
   type TaskMaterialEntry,
+  type TaskMaterialPlan,
   type TaskMaterialPreview,
   type TaskMaterialRequestResult,
 } from '../domain/task-material-demand.js';
@@ -53,16 +54,26 @@ export class TaskMaterialDemandIdParamDto extends WorkOrderIdParamDto {
   demandId!: string;
 }
 
-class TaskMaterialEntryDto implements TaskMaterialEntry {
+class TaskMaterialIdDto {
   @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   materialId!: string;
+}
 
+class TaskMaterialEntryDto extends TaskMaterialIdDto implements TaskMaterialEntry {
   @ApiProperty(quantity)
   @IsInt()
   @Min(1)
   @Max(workOrderQuantityMax)
   quantity!: number;
+}
+
+class TaskMaterialPlanDto extends TaskMaterialIdDto implements TaskMaterialPlan {
+  @ApiProperty({ ...quantity, description: '本行的计划数量，默认填订单数量，可超过订单数量。' })
+  @IsInt()
+  @Min(1)
+  @Max(workOrderQuantityMax)
+  plannedQuantity!: number;
 }
 
 export class ConfirmTaskInitialMaterialsDto
@@ -74,6 +85,18 @@ export class ConfirmTaskInitialMaterialsDto
   @Min(1)
   @Max(workOrderVersionMax)
   productBomVersion!: number;
+
+  @ApiProperty({
+    type: [TaskMaterialPlanDto],
+    minItems: 1,
+    description: '当前用料清单中每种物料各一行。',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => TaskMaterialPlanDto)
+  lines!: TaskMaterialPlanDto[];
 }
 
 export class AddTaskMaterialDemandsDto extends WorkOrderReasonDto implements AddTaskMaterials {
@@ -117,7 +140,12 @@ class TaskMaterialBasisLineDto implements TaskMaterialBasisLine {
   @ApiProperty(quantity)
   quantityPerUnit!: number;
 
-  @ApiProperty({ type: String, pattern: '^[1-9][0-9]*$', example: '200' })
+  @ApiProperty({
+    type: String,
+    pattern: '^[1-9][0-9]*$',
+    example: '200',
+    description: '按订单数量和单耗计算的默认需求量。',
+  })
   requiredQuantity!: string;
 
   @ApiProperty({ type: Boolean })
@@ -137,7 +165,7 @@ export class TaskMaterialPreviewDto extends WorkOrderVersionDto implements TaskM
   @ApiProperty(nullableId)
   workOrderId!: string | null;
 
-  @ApiProperty(quantity)
+  @ApiProperty({ ...quantity, description: '任务订单数量，用作每行计划数量的默认值。' })
   plannedQuantity!: number;
 
   @ApiProperty({ type: Boolean })
@@ -188,7 +216,11 @@ class TaskMaterialDemandLineDto extends WorkOrderVersionDto implements TaskMater
   @ApiProperty({ enum: [...materialRequestKinds], enumName: 'MaterialRequestKind' })
   requestKind!: TaskMaterialDemandLine['requestKind'];
 
-  @ApiProperty({ ...quantity, nullable: true })
+  @ApiProperty({
+    ...quantity,
+    nullable: true,
+    description: '初始确认时的任务订单数量，人工追加为空。该行计划数量可用原需求量除以单耗查得。',
+  })
   plannedQuantity!: number | null;
 
   @ApiProperty(nullableString)

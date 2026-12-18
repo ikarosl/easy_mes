@@ -167,7 +167,7 @@
           align="right"
         >
           <template #header>
-            <el-tooltip content="累计未取消任务的计划量，包含已结束任务。与实际产出分别统计。">
+            <el-tooltip content="合计未取消任务的订单数量，包含已结束任务。与实际产出分别统计。">
               <span>累计已分配</span>
             </el-tooltip>
           </template>

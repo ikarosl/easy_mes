@@ -36,7 +36,7 @@
     <template v-else-if="items.length">
       <div class="legend">
         <span v-if="commonUnit">单位 {{ commonUnit }}</span>
-        <span v-if="groupBy === 'task'"><i class="plan" />任务计划</span
+        <span v-if="groupBy === 'task'"><i class="plan" />订单数量</span
         ><span><i class="actual" />已确认产出</span>
       </div>
       <div class="plot-scroll">
@@ -96,7 +96,7 @@
   <p class="hint">
     {{
       groupBy === 'task'
-        ? '按排期筛选任务，比较整张任务的计划数量和累计已确认产出。'
+        ? '按排期筛选任务，比较每张任务的订单数量和累计已确认产出。'
         : '按北京时间和登记时的成品、单位汇总。没有确认产出的日期不显示。'
     }}<span v-if="mixedUnits && !read.state.error">本页含不同单位，柱高仅在相同单位之间比较。</span>
   </p>

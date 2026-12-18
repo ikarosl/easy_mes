@@ -74,7 +74,7 @@
         <el-descriptions-item label="任务类型">{{
           taskTypeLabels[baseTask.taskType]
         }}</el-descriptions-item>
-        <el-descriptions-item label="计划数量">{{
+        <el-descriptions-item label="订单数量">{{
           formatQuantity(baseTask.plannedQuantity, baseTask.unit)
         }}</el-descriptions-item>
         <el-descriptions-item label="计划开始">{{
@@ -135,7 +135,7 @@
             </dl>
             <el-form-item
               class="allocation-quantity"
-              label="计划数量"
+              label="订单数量"
               :label-position="allocation ? 'top' : 'left'"
               :error="errors.plannedQuantity"
               :required="canEditPlan"
@@ -952,7 +952,7 @@ const refreshedFields = computed(() => {
 const latestTaskSummary = computed(() => {
   const task = latestTask.value;
   if (!task) return '';
-  const summary = `最新记录为${taskStage(task)}，产品型号 ${task.productModel || '—'}，成品 ${task.productName || '待关联成品'}，计划数量 ${formatQuantity(task.plannedQuantity, task.unit)}，技术负责人 ${taskOwnerName(task)}。`;
+  const summary = `最新记录为${taskStage(task)}，产品型号 ${task.productModel || '—'}，成品 ${task.productName || '待关联成品'}，订单数量 ${formatQuantity(task.plannedQuantity, task.unit)}，技术负责人 ${taskOwnerName(task)}。`;
   const next = refreshedFields.value;
   if (next && changedFields.value.some((field) => fields[field] !== next[field]))
     return `${summary} 继续编辑时，已锁定或与最新资料冲突的字段会使用最新记录。`;

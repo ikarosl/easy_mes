@@ -66,6 +66,7 @@ const taskFields = {
   marketOwnerId: nullable(id, '市场负责人 ID'),
   unit: nullable(text, '单位'),
   productName: nullable(text, '成品名称'),
+  plannedQuantity: field(positiveInteger, '订单数量'),
   taskType: field(named(taskTypeLabels), '任务类型'),
   status: field(named(taskStatusLabels), '任务状态'),
   workOrderId: nullable(id, '所属工单', (value, snapshot) =>

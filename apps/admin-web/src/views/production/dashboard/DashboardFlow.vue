@@ -68,7 +68,7 @@
         />
         <div class="summary">
           <span
-            >任务计划 <b>{{ quantity(flow.state.data.task.plannedQuantity) }}</b>
+            >订单数量 <b>{{ quantity(flow.state.data.task.plannedQuantity) }}</b>
             {{ flow.state.data.task.unit }}</span
           ><span
             >未到站 <b>{{ quantity(flow.state.data.unusedQuantity) }}</b></span
