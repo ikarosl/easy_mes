@@ -6,6 +6,7 @@ coverage/
 temp/
 pnpm-lock.yaml
 *.log
+logs/
 
 # 设计文档和 Markdown 内容由人工维护。
 docs/

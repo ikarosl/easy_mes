@@ -24,10 +24,12 @@ RUN pnpm --filter @mes/api --prod deploy --legacy /prod/api
 FROM node:22-alpine AS runtime
 
 ENV NODE_ENV=production
+ENV API_LOG_DIR=/app/logs
 
 WORKDIR /app
 
 COPY --from=build --chown=node:node /prod/api ./
+RUN mkdir -p /app/logs && chown node:node /app/logs
 
 USER node
 

@@ -19,6 +19,12 @@ MinIO 资源的“持久化存储”中，将许可内容保存到文件挂载 `
 
 Web 启动前，准备 `/etc/letsencrypt/live/easy-mes/fullchain.pem` 和 `privkey.pem`，并建立 `/srv/easy-mes/acme-challenge`。Web 只读挂载整个 `/etc/letsencrypt`，保留 `live/` 到 `archive/` 的软链接。证书路径由 [Nginx 模板](../nginx/default.conf.template)指定。
 
+## 怎样保留 API 日志？
+
+[API 模板](../compose/coolify/api.yml)将 `api-logs` 卷挂载到容器内的 `/app/logs`。重建容器时沿用原卷，避免丢失历史文件。同一份日志卷只供一个 API 实例写入。文件名称、保留量和查找方法见[按请求编号查 API 错误](../../README.md#怎样按请求编号查-api-错误)。
+
+部署后访问一次 `/api/health/live`，在 API 容器终端用 `tail /app/logs/app.log` 核对请求记录。若控制台提示无法写入，确认容器的 `node` 用户对挂载目录有写权限，并检查磁盘空间。Docker 另行保留控制台输出，使用独立的轮转设置。
+
 ## 网络与端口
 
 四份模板共用外部网络 `mes-app`。首次部署且网络尚未创建时，在宿主机执行。

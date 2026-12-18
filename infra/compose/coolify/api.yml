@@ -3,6 +3,13 @@ services:
     image: ${API_IMAGE:?Set API_IMAGE to the built image tag or digest}
     init: true
     restart: unless-stopped
+    volumes:
+      - api-logs:/app/logs
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
     environment:
       NODE_ENV: production
       APP_PORT: '{{environment.API_PORT}}'
@@ -45,3 +52,6 @@ services:
 networks:
   mes-app:
     external: true
+
+volumes:
+  api-logs:

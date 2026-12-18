@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "corepack pnpm --workspace-root exec turbo watch dev:serve --filter=@mes/api",
-    "dev:serve": "tsc-watch -p tsconfig.json --onSuccess \"node dist/main.js\"",
+    "dev:serve": "tsc-watch -p tsconfig.json --onSuccess \"node --enable-source-maps dist/main.js\"",
     "build": "corepack pnpm --workspace-root exec turbo run build:run --filter=@mes/api",
     "build:run": "tsc -p tsconfig.json",
     "typecheck": "corepack pnpm --workspace-root exec turbo run typecheck:run --filter=@mes/api",
@@ -22,6 +22,7 @@
     "@mes/config": "workspace:*",
     "@mes/contracts": "workspace:*",
     "@mes/database": "workspace:*",
+    "@mes/utils": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
@@ -30,9 +31,10 @@
     "class-validator": "catalog:",
     "jsonwebtoken": "catalog:",
     "mysql2": "catalog:",
+    "pino": "^10.4.0",
     "reflect-metadata": "catalog:",
-    "rxjs": "catalog:",
-    "@mes/utils": "workspace:*"
+    "rotating-file-stream": "^4.0.0",
+    "rxjs": "catalog:"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "catalog:",

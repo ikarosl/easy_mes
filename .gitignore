@@ -9,3 +9,4 @@ dist/
 infra/**/*.license
 deploy.env
 *.log
+/logs/

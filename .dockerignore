@@ -13,3 +13,4 @@ ai_output
 **/deploy.env
 **/*.license
 *.log
+logs

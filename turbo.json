@@ -42,6 +42,7 @@
         "REFRESH_TOKEN_COOKIE_PATH",
         "REFRESH_TOKEN_COOKIE_SECURE",
         "APP_HOST",
+        "API_LOG_DIR",
         "NODE_ENV",
         "API_SWAGGER_ENABLED"
       ]

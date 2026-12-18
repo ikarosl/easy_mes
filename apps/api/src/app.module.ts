@@ -3,6 +3,7 @@ import { Module, type OnApplicationShutdown } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { IdempotencyCleanupService } from './common/idempotency/idempotency-cleanup.service.js';
 import { PermissionGuard } from './common/security/permission.guard.js';
+import { ApiLogger } from './infrastructure/api-logger.js';
 import { HealthCheckService } from './infrastructure/health/health-check.service.js';
 import { AttachmentModule } from './modules/attachment/public.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
@@ -29,6 +30,7 @@ import { HealthController } from './presentation/http/health.controller.js';
   ],
   controllers: [HealthController],
   providers: [
+    ApiLogger,
     HealthCheckService,
     IdempotencyCleanupService,
     { provide: APP_GUARD, useClass: PermissionGuard },

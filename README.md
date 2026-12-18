@@ -22,6 +22,16 @@ Coolify 通过 `GET /api/health/live` 判断 API 能否响应 HTTP 请求。要�
 
 API 和管理端的端口可在 `.env` 中通过 `APP_PORT` 和 `WEB_PORT` 调整。也可在启动进程中设置环境变量覆盖文件配置。可分别运行 `corepack pnpm dev:api` 和 `corepack pnpm dev:admin` 启动 API 与管理端。
 
+## 怎样按请求编号查 API 错误？
+
+本机启动 API 后，日志默认写到仓库根目录的 `logs/`。服务端返回 5xx 时，先在 `error.log` 里搜索页面提示的请求编号。要查其他请求或服务运行情况，查看 `app.log`。两份文件里的同一请求只算一次。没有请求编号时，可按北京时间、请求方法和接口查找。
+
+每行是一条 JSON 记录。接口路径使用路由模板，未匹配路由时可能没有路径。遇到异常时，查看 `code` 中的底层错误码和 `stack` 中的调用位置（如果有）。例如，登录失败并出现 `ECONNREFUSED` 时，先核对 MySQL 是否启动、连接地址和端口是否正确。排查依赖可查看 [就绪检查](http://127.0.0.1:3000/api/health/ready)。
+
+两份日志分别在写到 10 MiB 时轮转，各保留当前文件和最多 4 份历史文件。`.1` 最近，`.4` 最早。两组合计约 100 MiB。需要长期保留的记录请在轮转覆盖前另存。控制台提示文件无法写入时，检查目录权限和磁盘空间，修复后重启 API。文件不可写期间从控制台排查。
+
+同一工作目录同时启动多个 API 实例时，将各实例的 `API_LOG_DIR` 设为仓库根目录 `logs/` 下不同子目录的绝对路径，或使用仓库外的独立目录。这样可避免多个实例同时轮转同一份日志，也能防止把历史日志提交到 Git 或打进镜像。服务器的文件位置和卷见 [Coolify 部署](infra/runbooks/coolify-single-server.md#怎样保留-api-日志)。
+
 ## 怎样启动本机开发容器？
 
 安装 Docker 并启动 Docker 引擎。将 [.env.example](.env.example) 复制为根目录的 `.env`，填好 MySQL、MinIO 和初始管理员凭据以及 `JWT_SECRET`。使用已有 `.env` 时，先确认 `DB_HOST=127.0.0.1`，`DB_PORT` 是本机 MySQL 容器映射的端口。将 `S3_ENDPOINT` 留空，或设为 `http://127.0.0.1:<MINIO_API_PORT>`，让建桶命令也连接本机。进程环境变量会覆盖文件中的同名设置。将本机使用的 [MinIO AIStor 许可](infra/compose/secrets/README.md)放在 `infra/compose/secrets/minio.license`。
