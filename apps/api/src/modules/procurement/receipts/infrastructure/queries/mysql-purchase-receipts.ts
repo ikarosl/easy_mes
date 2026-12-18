@@ -113,6 +113,7 @@ export function listPurchaseInboundReceiptSources(
 
 export function readPurchaseInboundReceiptSources(
   receiptLineIds: readonly string[],
+  { lockReceipts = false }: { lockReceipts?: boolean } = {},
 ): Promise<Map<string, PurchaseInboundReceiptSource>> {
   if (!receiptLineIds.length) return Promise.resolve(new Map());
   return withActiveConnection(getPool(), async (db) => {
@@ -120,7 +121,7 @@ export function readPurchaseInboundReceiptSources(
     const placeholders = ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
     const [rows] = await db.execute<PurchaseInboundReceiptRow[]>(
       `SELECT ${inboundReceiptColumns} ${inboundReceiptJoin}
-       WHERE l.id IN (${placeholders})`,
+       WHERE l.id IN (${placeholders}) ${lockReceipts ? 'FOR SHARE OF r' : ''}`,
       ids,
     );
     return new Map(rows.map((row) => [row.receiptLineId, mapPurchaseInboundReceiptSource(row)]));

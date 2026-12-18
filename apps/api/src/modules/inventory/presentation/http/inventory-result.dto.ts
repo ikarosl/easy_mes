@@ -390,6 +390,7 @@ export class PurchaseInboundRecordDto implements PurchaseInboundRecord {
 }
 
 export class PurchaseSourceOptionDto extends InventoryPurchaseSourceDto {
+  @ApiProperty({ type: String, nullable: true }) materialName!: string | null;
   @ApiProperty() cumulativeInboundQuantity!: string;
 }
 export class PurchaseSourceOptionPageDto extends StockPageMetaDto {

@@ -1990,6 +1990,8 @@ export interface PurchaseSourceOptionDto {
   materialId: string;
   materialCode: string;
   unit: string;
+  /** @nullable */
+  materialName: string | null;
   cumulativeInboundQuantity: string;
 }
 

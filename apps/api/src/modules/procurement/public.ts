@@ -4,7 +4,7 @@ export type {
   PurchaseSourceLine,
 } from './application/purchase-pricing-quote.js';
 export {
-  listPurchasePricingQuotes,
+  listOpenPurchaseSourceLines,
   lockEligiblePurchasePricingReference,
   readPurchasePricingQuote,
   readPurchaseSourceLines,

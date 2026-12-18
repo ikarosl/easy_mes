@@ -223,6 +223,7 @@ export interface PurchaseInboundRecordPage extends InventoryPage<PurchaseInbound
 }
 
 export interface PurchaseSourceOption extends PurchaseSourceLine {
+  materialName: string | null;
   cumulativeInboundQuantity: string;
 }
 

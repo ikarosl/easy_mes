@@ -47,10 +47,14 @@ export function readPurchasePricingQuote(
   });
 }
 
-/** 验证新关联时按采购写入顺序锁住主单、采购行。 */
+type InboundPurchaseLine = Pick<PurchaseSourceLine, 'materialId' | 'unit'> & {
+  lineStatus: 'open' | 'closed';
+};
+
+/** 确认入库时按采购写入顺序锁住主单、采购行。 */
 export function lockEligiblePurchasePricingReference(
   id: string,
-): Promise<Pick<PurchasePricingQuote, 'materialId' | 'unit' | 'supplierId'> | null> {
+): Promise<(InboundPurchaseLine & { supplierId: string }) | null> {
   return withTransaction(async (db) => {
     const [[line]] = await db.execute<(RowDataPacket & { orderId: string })[]>(
       `SELECT CAST(purchase_order_id AS CHAR) AS orderId
@@ -64,10 +68,8 @@ export function lockEligiblePurchasePricingReference(
       [line.orderId],
     );
     if (!order) return null;
-    const [[reference]] = await db.execute<
-      (RowDataPacket & Pick<PurchasePricingQuote, 'materialId' | 'unit'>)[]
-    >(
-      `SELECT CAST(material_id AS CHAR) AS materialId, unit_snapshot AS unit
+    const [[reference]] = await db.execute<(RowDataPacket & InboundPurchaseLine)[]>(
+      `SELECT CAST(material_id AS CHAR) AS materialId, unit_snapshot AS unit, status AS lineStatus
        FROM procurement_order_line WHERE id = CAST(? AS UNSIGNED)
          AND purchase_order_id = CAST(? AS UNSIGNED) AND status IN ('open', 'closed') FOR SHARE`,
       [id, line.orderId],
@@ -76,17 +78,17 @@ export function lockEligiblePurchasePricingReference(
   });
 }
 
-export function listPurchasePricingQuotes(query: {
+export function listOpenPurchaseSourceLines(query: {
   materialId?: string;
   supplierId?: string;
   unit?: string;
   keyword?: string;
   page?: number;
   pageSize?: number;
-}): Promise<PurchasePage<PurchasePricingQuote>> {
+}): Promise<PurchasePage<PurchaseSourceLine>> {
   const { materialId, keyword, page = 1, pageSize = 10 } = query;
   const parameters: (string | number)[] = [];
-  let where = `WHERE ${eligible}`;
+  let where = "WHERE o.status = 'ordered' AND l.status = 'open'";
   if (materialId) {
     where += ' AND l.material_id = CAST(? AS UNSIGNED)';
     parameters.push(materialId);
@@ -112,8 +114,8 @@ export function listPurchasePricingQuotes(query: {
     );
     const total = Number(count.total);
     if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
-    const [items] = await db.execute<(RowDataPacket & PurchasePricingQuote)[]>(
-      `SELECT ${quoteColumns} ${quoteTables} ${where} ORDER BY l.id DESC LIMIT ? OFFSET ?`,
+    const [items] = await db.execute<(RowDataPacket & PurchaseSourceLine)[]>(
+      `SELECT ${sourceColumns} ${quoteTables} ${where} ORDER BY l.id DESC LIMIT ? OFFSET ?`,
       [...parameters, pageSize, (page - 1) * pageSize],
     );
     return { items, total, page, pageSize };

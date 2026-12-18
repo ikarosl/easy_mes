@@ -71,6 +71,7 @@ export async function confirmStockLines(
         purchaseBatchKeys.add(line.newBatchKey);
       }
       line.purchaseOrderLineId = stored.purchaseOrderLineId;
+      line.procurementReceiptLineId = stored.procurementReceiptLineId;
     }
   }
 

@@ -174,7 +174,9 @@ function purchaseLabel(p: DraftPurchase) {
   return p.purchaseNo + ' · 行 ID ' + p.purchaseOrderLineId;
 }
 function purchaseCandidateLabel(p: DraftPurchase) {
-  return [purchaseLabel(p), p.materialCode, p.supplierName].join(' · ');
+  return [purchaseLabel(p), p.materialName, p.materialCode, p.supplierName]
+    .filter(Boolean)
+    .join(' · ');
 }
 const purchaseOptions = computed(() =>
   purchases.items.value.map((p) => ({

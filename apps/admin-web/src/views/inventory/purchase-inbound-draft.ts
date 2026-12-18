@@ -1,8 +1,8 @@
 import type {
   InventoryBatchDto,
   InventoryOrderDetailDto,
-  InventoryPurchaseSourceDto,
   PurchaseInboundSourceDto,
+  PurchaseSourceOptionDto,
 } from '../../api/generated/api.schemas';
 import {
   inboundFields,
@@ -13,8 +13,8 @@ import {
 } from './inventory-draft';
 
 type DraftPurchase = Pick<
-  InventoryPurchaseSourceDto,
-  'purchaseOrderLineId' | 'purchaseNo' | 'supplierName' | 'materialCode' | 'unit'
+  PurchaseSourceOptionDto,
+  'purchaseOrderLineId' | 'purchaseNo' | 'supplierName' | 'materialCode' | 'materialName' | 'unit'
 >;
 
 type DraftBatch = Pick<
@@ -55,6 +55,7 @@ export function purchaseFromReceipt(source: PurchaseInboundSourceDto): DraftPurc
     purchaseNo: source.purchaseNo,
     supplierName: source.supplierName,
     materialCode: source.code,
+    materialName: source.name,
     unit: source.unit,
   };
 }
@@ -83,7 +84,9 @@ export function purchaseInboundDraftFromOrder(
       ...inboundFields(line),
       key: line.id,
       id: line.id,
-      purchase: line.source ? purchaseFromReceipt(line.source) : line.purchaseSource,
+      purchase: line.source
+        ? purchaseFromReceipt(line.source)
+        : line.purchaseSource && { ...line.purchaseSource, materialName: line.name },
       batch:
         line.batchId && line.batchCode
           ? {

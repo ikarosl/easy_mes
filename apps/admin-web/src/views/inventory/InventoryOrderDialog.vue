@@ -72,7 +72,7 @@
       </template>
       <template v-else-if="purchaseDraft">
         <InlineHint
-          >选到货行后自动带出采购行，清空到货行后可改选。库存批次默认新建，同一批货可选本采购行已入库的批次。展开明细可填有效期至、库位、参数和批次备注。</InlineHint
+          >可直接选进行中的采购行。采购行已结束，请选对应的有效到货行。清空到货行后可改选采购行。同一批货可选本采购行已入库的批次。展开明细可填有效期至、库位、参数和批次备注。</InlineHint
         >
         <PurchaseInboundDraftForm
           v-model="purchaseDraft"

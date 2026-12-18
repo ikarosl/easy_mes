@@ -237,13 +237,31 @@ export async function validatePurchaseInboundForPosting(
     lines.flatMap((line) => (line.purchaseOrderLineId ? [line.purchaseOrderLineId] : [])),
   );
   const purchases = new Map<string, { materialId: string; unit: string; supplierId: string }>();
+  const closedIds = new Set<string>();
   for (const id of purchaseIds) {
     const target = await lockEligiblePurchasePricingReference(id);
     if (!target)
       invalidStockDraft(
-        `采购行 ID ${id} 当前不能确认入库，请编辑入库单并重选进行中或已结束的采购行`,
+        `采购行 ID ${id} 当前不能入库，整单未入账。请有编辑权限的人员重选进行中的采购行。`,
       );
+    if (target.lineStatus === 'closed') closedIds.add(id);
     purchases.set(id, target);
+  }
+  const closedLines = lines.filter(
+    (line) => line.purchaseOrderLineId && closedIds.has(line.purchaseOrderLineId),
+  );
+  const receipts = await readPurchaseInboundReceiptSources(
+    closedLines.flatMap((line) =>
+      line.procurementReceiptLineId ? [line.procurementReceiptLineId] : [],
+    ),
+    { lockReceipts: true },
+  );
+  for (const { purchaseOrderLineId, procurementReceiptLineId } of closedLines) {
+    const receipt = procurementReceiptLineId && receipts.get(procurementReceiptLineId);
+    if (!receipt || receipt.isVoided || receipt.purchaseOrderLineId !== purchaseOrderLineId)
+      invalidStockDraft(
+        `采购行 ID ${purchaseOrderLineId} 已结束，整单未入库。请有编辑权限的人员补选有效到货行，或请采购员恢复该采购行后再确认。`,
+      );
   }
   return validatePurchaseInboundTargets(db, lines, purchases);
 }
