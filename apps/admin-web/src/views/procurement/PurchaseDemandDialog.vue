@@ -31,7 +31,8 @@
       >
     </el-form>
     <p>
-      按物料汇总所有来源任务。首次加入采购时，系统从未完成需求中扣除可用库存、未入库量和已有草稿量，有缺口时自动填入本次采购量。
+      按物料汇总所有来源任务的未完成需求，再扣除可用库存、采购单草稿的计划量和已下采购单的未入库量。<br />
+      首次加入该物料时，系统按缺口自动填写「本次采购量」，最多填 99,999,999。没有缺口时留空。
     </p>
     <el-alert
       v-if="readError"
@@ -261,8 +262,8 @@ interface Selection {
 }
 const quantities = [
   { key: 'availableQuantity', label: '可用库存' },
-  { key: 'pendingQuantity', label: '未入库量' },
-  { key: 'draftQuantity', label: '已有草稿量' },
+  { key: 'draftQuantity', label: '采购单草稿' },
+  { key: 'pendingQuantity', label: '已下采购单' },
 ];
 const props = defineProps<{ active: boolean; scope: SubmissionScope }>();
 const emit = defineEmits<{ saved: [ids: string[]]; review: [] }>();
