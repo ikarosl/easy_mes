@@ -3237,6 +3237,8 @@ export interface ProductBomMaterialOptionDto {
   materialCode: string;
   materialName: string;
   unit: string;
+  /** 查询物料清单和物料候选时返回物料规格参数 */
+  specValues?: ProductSpecValuesDto;
 }
 
 export interface ProductBomMaterialOptionPageDto {
@@ -3261,6 +3263,8 @@ export interface ProductBomLineDto {
   materialCode: string;
   materialName: string;
   unit: string;
+  /** 查询物料清单和物料候选时返回物料规格参数 */
+  specValues?: ProductSpecValuesDto;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /**

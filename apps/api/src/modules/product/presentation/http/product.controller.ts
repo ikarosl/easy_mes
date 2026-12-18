@@ -71,7 +71,7 @@ export class ProductController {
   listBomMaterialOptions(
     @Query() query: ProductBomMaterialOptionsQueryDto,
   ): Promise<ProductBomMaterialOptionPageDto> {
-    return this.bomService.listBomMaterialOptions(query);
+    return this.bomService.listBomMaterialOptions({ ...query, includeSpecs: true });
   }
 
   @Get(':id')
@@ -89,7 +89,7 @@ export class ProductController {
   @ApiOkResponse({ type: ProductBomDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.notFound })
   getBom(@Param() { id }: CatalogIdParamDto): Promise<ProductBomDto> {
-    return this.bomService.getProductBom(id);
+    return this.bomService.getProductBom(id, { includeSpecs: true });
   }
 
   @Put(':id/bom')
