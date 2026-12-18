@@ -127,6 +127,7 @@
         <div class="line-toolbar">
           <strong>采购明细 {{ editing.lines.length }} / 100</strong>
           <el-button
+            v-if="!editing.original?.taskId"
             type="primary"
             plain
             :disabled="editing.lines.length >= 100"
@@ -135,7 +136,11 @@
           >
         </div>
         <p class="form-hint">
-          同一物料只列一行。计划含税总额按计划量 × 无税单价 ×（1 + 税率）推算。
+          <template v-if="editing.original?.taskId"
+            >生产任务 {{ editing.original.taskNo }} 的采购明细可移除，不能新增或更换物料。</template
+          >
+          <template v-else>同一物料只列一行。</template>
+          计划含税总额按计划量 × 无税单价 ×（1 + 税率）推算。
         </p>
         <el-table
           :data="editing.lines"
@@ -148,7 +153,9 @@
             min-width="225"
           >
             <template #default="{ row }">
+              <span v-if="editing.original?.taskId">{{ row.material?.label }}</span>
               <PurchaseCandidateSelect
+                v-else
                 v-model="row.material"
                 kind="material"
                 :active="active && !reviewing"
@@ -205,6 +212,7 @@
               <el-button
                 type="danger"
                 link
+                :disabled="!!editing.original?.taskId && editing.lines.length === 1"
                 @click="removeLine(row.key)"
                 >移除</el-button
               >
@@ -309,7 +317,7 @@ function open(order?: PurchaseDetailDto): void {
 }
 
 function addLine(): void {
-  if (editing.value && editing.value.lines.length < 100)
+  if (editing.value && !editing.value.original?.taskId && editing.value.lines.length < 100)
     editing.value.lines.push(draftLine(++nextKey));
 }
 

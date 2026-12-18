@@ -1,6 +1,14 @@
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import type { PurchaseAmountsInput, PurchaseDraftInput } from './purchase-order.js';
 
+export interface PurchaseDemandTask {
+  taskId: string;
+  taskNo: string;
+  productModel: string | null;
+  productCode: string | null;
+  productName: string | null;
+}
+
 export interface DemandSource {
   demandId: string;
   taskNo: string;
@@ -27,6 +35,11 @@ export interface DemandPurchaseLine extends PurchaseAmountsInput {
   materialCode: string;
   fingerprint: string;
   plannedQuantity: number;
+}
+
+export interface DemandPurchaseInput {
+  taskId: string;
+  lines: DemandPurchaseLine[];
 }
 
 export function groupDemandDrafts(lines: DemandPurchaseLine[], demands: PurchaseDemand[]) {

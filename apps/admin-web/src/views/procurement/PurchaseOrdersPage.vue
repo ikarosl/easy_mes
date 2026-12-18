@@ -9,13 +9,45 @@
         class="query-form"
         @submit.prevent="search"
       >
-        <el-form-item label="采购单">
+        <el-form-item :label="filter.taskId ? '生产任务号' : '关键词'">
           <el-input
             v-model="keyword"
-            placeholder="输入采购单号或供应商"
+            class="keyword-filter"
+            placeholder="采购单号、供应商或生产任务号"
             maxlength="100"
             clearable
+            @clear="search"
           />
+        </el-form-item>
+        <el-form-item
+          v-if="filter.demandId"
+          label="需求 ID"
+          :error="demandIdError"
+        >
+          <el-input
+            v-model="demandId"
+            class="demand-filter"
+            inputmode="numeric"
+            maxlength="20"
+            clearable
+            @input="demandIdError = ''"
+            @clear="search"
+          />
+        </el-form-item>
+        <el-form-item label="采购来源">
+          <el-select
+            v-model="source"
+            clearable
+            placeholder="全部"
+            class="source-filter"
+          >
+            <el-option
+              v-for="(label, value) in purchaseSourceLabels"
+              :key="value"
+              :value="value"
+              :label="label"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="状态">
           <el-select
@@ -110,7 +142,7 @@
         >
           <el-table-column
             type="expand"
-            width="48"
+            width="40"
           >
             <template #default="{ row }">
               <section
@@ -146,6 +178,7 @@
                   <PurchaseOrderLines
                     pin-actions
                     :order="details.get(row.id)!.order!"
+                    :focus-demand-id="filter.demandId"
                     :can-close="canClose && !reviewing"
                     :can-price="canPrice && !reviewing"
                     :anchor-prefix="`list-${row.id}`"
@@ -160,20 +193,40 @@
           </el-table-column>
           <el-table-column
             label="采购单号"
-            min-width="170"
+            min-width="146"
           >
             <template #default="{ row }"
               ><strong>{{ row.purchaseNo }}</strong></template
             >
           </el-table-column>
           <el-table-column
+            label="采购来源"
+            width="120"
+          >
+            <template #default="{ row }">{{ sourceLabel(row) }}</template>
+          </el-table-column>
+          <el-table-column
+            label="生产任务号"
+            min-width="151"
+          >
+            <template #default="{ row }">
+              <RouterLink
+                v-if="row.taskId && canViewTask"
+                :to="{ name: 'production-tasks', query: { taskId: row.taskId } }"
+                class="text-action"
+                >{{ row.taskNo }}</RouterLink
+              >
+              <span v-else>{{ row.taskNo ?? '—' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column
             prop="supplierName"
             label="供应商"
-            min-width="180"
+            min-width="135"
           />
           <el-table-column
             label="状态"
-            width="110"
+            width="94"
           >
             <template #default="{ row }"
               ><el-tag :type="statusType(row)">{{ statusLabel(row) }}</el-tag></template
@@ -181,13 +234,13 @@
           </el-table-column>
           <el-table-column
             label="创建时间"
-            min-width="170"
+            min-width="164"
           >
             <template #default="{ row }">{{ formatBeijingDateTime(row.createdAt) }}</template>
           </el-table-column>
           <el-table-column
             label="主单操作"
-            :min-width="viewportWidth < 650 ? 150 : 295"
+            :min-width="viewportWidth < 650 ? 150 : viewportWidth < 960 ? 208 : 260"
             fixed="right"
           >
             <template #default="{ row }">
@@ -305,19 +358,33 @@
               statusLabel(detail)
             }}</el-tag></el-descriptions-item
           >
-          <el-descriptions-item label="采购来源">独立备料采购</el-descriptions-item>
+          <el-descriptions-item label="采购来源">{{ sourceLabel(detail) }}</el-descriptions-item>
+          <el-descriptions-item label="生产任务号">
+            <RouterLink
+              v-if="detail.taskId && canViewTask"
+              :to="{ name: 'production-tasks', query: { taskId: detail.taskId } }"
+              class="text-action"
+              >{{ detail.taskNo }}</RouterLink
+            >
+            <span v-else>{{ detail.taskNo ?? '—' }}</span>
+          </el-descriptions-item>
           <el-descriptions-item label="创建时间">{{
             formatBeijingDateTime(detail.createdAt)
           }}</el-descriptions-item>
           <el-descriptions-item label="下单时间">{{
             detail.orderedAt ? formatBeijingDateTime(detail.orderedAt) : '—'
           }}</el-descriptions-item>
-          <el-descriptions-item label="备注">{{ detail.remark ?? '—' }}</el-descriptions-item>
+          <el-descriptions-item
+            label="备注"
+            :span="3"
+            >{{ detail.remark ?? '—' }}</el-descriptions-item
+          >
         </el-descriptions>
         <PurchaseOrderLines
           in-dialog
           :order="detail"
           :focus-line-id="focusedLineId"
+          :focus-demand-id="filter.demandId"
           :can-close="canClose && !reviewing"
           :can-price="canPrice && !reviewing"
           anchor-prefix="detail"
@@ -442,6 +509,7 @@ import {
   purchaseOrderStatuses,
   purchaseOrderStatusLabels,
 } from '@mes/contracts/procurement';
+import { taskPermissions } from '@mes/contracts/production';
 import { formatBeijingDateTime } from '@mes/utils';
 import { ElMessage, type TableInstance } from 'element-plus';
 import {
@@ -457,7 +525,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import type {
   ListPurchaseOrdersParams,
   PurchaseDetailDto,
@@ -517,6 +585,7 @@ const canPlace = computed(() => auth.hasPermission(purchaseOrderPermissions.plac
 const canClose = computed(() => auth.hasPermission(purchaseOrderPermissions.close));
 const canCancel = computed(() => auth.hasPermission(purchaseOrderPermissions.cancel));
 const canPrice = computed(() => auth.hasPermission(purchaseOrderPermissions.price));
+const canViewTask = computed(() => auth.hasPermission(taskPermissions.view));
 
 interface PurchaseHistoryTarget {
   orderId: string;
@@ -608,9 +677,21 @@ const actionPermissions = {
   'update-pricing': canPrice,
 };
 
+const purchaseSourceLabels = { independent: '独立备料采购', demand: '按需求采购' };
+function sourceLabel(row: PurchaseSummaryDto): string {
+  return row.taskId ? purchaseSourceLabels.demand : purchaseSourceLabels.independent;
+}
+
 const keyword = ref('');
+const source = ref<ListPurchaseOrdersParams['source']>();
 const status = ref<ListPurchaseOrdersParams['status']>();
 const filter = shallowRef<ListPurchaseOrdersParams>({});
+const taskNo = ref('');
+const demandId = ref('');
+const demandIdError = ref('');
+const isTaskLookup = computed(() =>
+  Boolean(filter.value.taskId && keyword.value.trim() === taskNo.value),
+);
 const orders = shallowRef<PurchaseSummaryDto[]>([]);
 const newDraftIds = shallowRef(new Set<string>());
 let draftHighlightTimer: number | undefined;
@@ -639,6 +720,7 @@ const actionReads = useLatestReadRequest(() => undefined);
 let detailRefreshOnReturn = false;
 let scrollToFocusedLine = false;
 let locationApplied = '';
+let lastListPath = '';
 const orderTable = ref<TableInstance>();
 const editor = useTemplateRef<InstanceType<typeof PurchaseOrderEditorDialog>>('editor');
 const actions = useTemplateRef<InstanceType<typeof PurchaseOrderActionDialog>>('actions');
@@ -727,21 +809,66 @@ async function refreshList(): Promise<void> {
     if (!read.isCurrent()) return;
     refreshOnReturn = false;
     if (getRequestError(cause).status === 403) rejectPagePermission(routeName);
-    else listError.value = readError(cause);
+    else {
+      orders.value = [];
+      total.value = 0;
+      listError.value = readError(cause);
+    }
   } finally {
     if (read.isCurrent()) loading.value = false;
   }
 }
 
-function search(): void {
-  filter.value = { keyword: keyword.value.trim() || undefined, status: status.value || undefined };
+function setFilters(next: ListPurchaseOrdersParams, nextTaskNo = ''): void {
+  filter.value = next;
+  taskNo.value = nextTaskNo;
+  keyword.value = nextTaskNo || next.keyword || '';
+  source.value = next.source;
+  status.value = next.status;
+  demandId.value = next.demandId ?? '';
+  demandIdError.value = '';
   page.value = 1;
   void refreshList();
 }
+function replaceListLocation(): void {
+  if (route.name !== routeName) return;
+  const { keyword, source, status, taskId, demandId } = filter.value;
+  void router.replace({
+    hash: route.hash,
+    query: {
+      ...route.query,
+      keyword,
+      source,
+      status,
+      taskId,
+      taskNo: taskNo.value || undefined,
+      demandId,
+      locate: undefined,
+    },
+  });
+}
+function search(): void {
+  const id = demandId.value.trim();
+  if (id && !locatedId(id)) {
+    demandIdError.value = '请输入有效的需求 ID。';
+    return;
+  }
+  const taskId = isTaskLookup.value ? filter.value.taskId : undefined;
+  setFilters(
+    {
+      keyword: taskId ? undefined : keyword.value.trim() || undefined,
+      source: source.value || undefined,
+      status: status.value || undefined,
+      taskId,
+      demandId: id || undefined,
+    },
+    taskId ? taskNo.value : '',
+  );
+  replaceListLocation();
+}
 function resetSearch(): void {
-  keyword.value = '';
-  status.value = undefined;
-  search();
+  setFilters({});
+  replaceListLocation();
 }
 function changePage(next: number): void {
   if (page.value === next) return;
@@ -912,6 +1039,45 @@ function locatedId(id: unknown): string | undefined {
     ? id
     : undefined;
 }
+function applyListLocation(): void {
+  if (route.fullPath === lastListPath) return;
+  lastListPath = route.fullPath;
+  const query = route.query;
+  const taskId = locatedId(query.taskId);
+  const nextTaskNo = taskId
+    ? (typeof query.taskNo === 'string' && query.taskNo.trim()) || `任务 ID ${taskId}`
+    : '';
+  const canViewDemand = auth.hasPermission(inventoryPermissions.view);
+  const next: ListPurchaseOrdersParams = {
+    taskId,
+    demandId: canViewDemand ? locatedId(query.demandId) : undefined,
+    keyword:
+      !taskId && typeof query.keyword === 'string' ? query.keyword.trim() || undefined : undefined,
+    status: purchaseOrderStatuses.find((item) => item === query.status),
+    source: query.source === 'independent' || query.source === 'demand' ? query.source : undefined,
+  };
+  const explicit = query.locate === '1';
+  // 库存页只定位采购明细，保留采购列表原来的筛选和页码。
+  if (query.purchaseOrderId && !explicit && !Object.values(next).some(Boolean)) {
+    if (Object.values(filter.value).some(Boolean)) replaceListLocation();
+    return;
+  }
+  const changed =
+    taskNo.value !== nextTaskNo ||
+    next.taskId !== filter.value.taskId ||
+    next.demandId !== filter.value.demandId ||
+    next.keyword !== filter.value.keyword ||
+    next.status !== filter.value.status ||
+    next.source !== filter.value.source;
+  if (changed || explicit) {
+    historyTarget.value = undefined;
+    if (detailId.value && !query.purchaseOrderId) closeDetail();
+    setFilters(next, nextTaskNo);
+  }
+  if (query.demandId && !canViewDemand)
+    ElMessage.warning('没有查看库存的权限，已清除需求 ID 筛选。');
+  if (explicit || (query.demandId && !canViewDemand)) replaceListLocation();
+}
 function applyLocation(): void {
   if (
     route.name !== routeName ||
@@ -922,6 +1088,7 @@ function applyLocation(): void {
     inboundTarget.value
   )
     return;
+  applyListLocation();
   const { purchaseOrderId, purchaseOrderLineId } = route.query;
   const id = locatedId(purchaseOrderId);
   const lineId = locatedId(purchaseOrderLineId);
@@ -931,14 +1098,7 @@ function applyLocation(): void {
   if (id) openDetail(id, lineId);
 }
 watch(
-  [
-    () => route.name,
-    () => route.query.purchaseOrderId,
-    () => route.query.purchaseOrderLineId,
-    mutationVisible,
-    batchTarget,
-    inboundTarget,
-  ],
+  [() => route.name, () => route.query, mutationVisible, batchTarget, inboundTarget],
   applyLocation,
 );
 
@@ -983,16 +1143,16 @@ watch(changedPurchaseOrders, (ids) => {
   else refreshOnReturn = true;
 });
 onMounted(() => {
-  void refreshList();
   applyLocation();
+  if (!loading.value) void refreshList();
 });
 onActivated(() => {
   active.value = true;
+  applyLocation();
   if (refreshOnReturn && !loading.value) void refreshList();
   if (detailRefreshOnReturn && !detailLoading.value) reloadDetail();
   for (const id of expanded.value)
     if (!details.has(id) || !details.get(id)?.order) void loadExpanded(id);
-  applyLocation();
 });
 onDeactivated(() => {
   scrollToFocusedLine = Boolean(focusedLineId.value);
@@ -1032,8 +1192,15 @@ onScopeDispose(() => {
 .query-form :deep(.el-form-item) {
   margin: 0;
 }
-.status-filter {
-  width: 140px;
+.keyword-filter {
+  width: 250px;
+}
+.source-filter {
+  width: 150px;
+}
+.status-filter,
+.demand-filter {
+  width: 115px;
 }
 .purchase-table :deep(.el-table__header th) {
   background: var(--el-fill-color-light);

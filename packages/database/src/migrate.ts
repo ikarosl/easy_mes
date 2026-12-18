@@ -117,6 +117,7 @@ const mixedMigrationTables: ReadonlyMap<string, readonly string[]> = new Map([
   ['0025_inventory_production_material', ['inventory_material_allocation']],
   ['0026_inventory_quantity_correction', ['inventory_quantity_correction']],
   ['0034_production_work_report', ['production_work_report']],
+  ['0047_task_purchases', ['procurement_order_demand']],
 ]);
 
 class MigrationError extends Error {}
@@ -420,6 +421,17 @@ async function applyMigration(
     );
     if (dependencies.length) {
       throw new MigrationError('目标库已有物料选版、用料或版本资料，请使用空的开发库执行 0046。');
+    }
+  }
+  if (migration.name === '0047_task_purchases') {
+    // 旧的按需求采购单可能合并了多个任务，不能直接归为独立备料或任选一个任务。
+    const [orders] = await connection.query<RowDataPacket[]>(
+      `SELECT 1 FROM procurement_order o
+       JOIN operation_log a ON a.target_id = o.id AND a.action = 'purchase-order.create'
+       WHERE JSON_LENGTH(a.after_data, '$.demandSources') > 0 LIMIT 1`,
+    );
+    if (orders.length) {
+      throw new MigrationError('已有按需求采购单无法直接归入单个任务，请换用独立的空开发库执行 0047。');
     }
   }
   const firstUserId =

@@ -15,6 +15,7 @@ export type PurchaseLineRow = Omit<PurchaseOrderLine, 'totalAmount'>;
 export const purchaseOrderFrom =
   'FROM procurement_order o JOIN procurement_supplier s ON s.id = o.supplier_id';
 export const purchaseOrderColumns = `CAST(o.id AS CHAR) AS id, o.purchase_no AS purchaseNo,
+  CAST(o.task_id AS CHAR) AS taskId, o.task_no_snapshot AS taskNo,
   CAST(o.supplier_id AS CHAR) AS supplierId, s.supplier_name AS supplierName, o.status, o.remark,
   o.created_at AS createdAt, o.ordered_at AS orderedAt, o.version,
   (SELECT COUNT(*) FROM procurement_order_line lc WHERE lc.purchase_order_id = o.id) AS lineCount`;

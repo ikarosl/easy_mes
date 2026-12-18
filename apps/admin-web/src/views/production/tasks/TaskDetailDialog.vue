@@ -145,6 +145,14 @@
             @click="$emit('materials', task)"
             >{{ taskMaterialLabel(task.materialStatus) }}</el-button
           >
+          <el-button
+            v-if="canViewPurchases && task.releasedAt"
+            link
+            type="primary"
+            :disabled="dirty || loading || failed"
+            @click="$emit('purchases', task)"
+            >关联采购单</el-button
+          >
         </el-descriptions-item>
         <el-descriptions-item
           label="备注"
@@ -372,6 +380,7 @@ const props = defineProps<{
 
   canViewWorkOrder: boolean;
   canViewTracking: boolean;
+  canViewPurchases: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -381,6 +390,7 @@ const emit = defineEmits<{
   command: [task: ProductionTask, command: TaskCommand];
   outputs: [task: ProductionTask];
   materials: [task: ProductionTask];
+  purchases: [task: ProductionTask];
   'open-work-order': [id: string];
   'open-tracking': [id: string];
 }>();

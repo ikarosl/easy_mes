@@ -12,12 +12,14 @@ import type {
   DocumentResultDto,
   DocumentVersionDto,
   EditPurchaseDraftDto,
+  ListPurchaseDemandTasksParams,
   ListPurchaseDemandsParams,
   ListPurchaseMaterialOptionsParams,
   ListPurchaseOrderHistoryParams,
   ListPurchaseOrdersParams,
   ListPurchaseSupplierOptionsParams,
   PurchaseDemandPageDto,
+  PurchaseDemandTaskPageDto,
   PurchaseDetailDto,
   PurchaseDraftDto,
   PurchaseMaterialPageDto,
@@ -32,7 +34,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 查询采购单列表
+ * @summary 按采购单号、供应商或生产任务号查询采购单
  */
 export const listPurchaseOrders = (
   params?: ListPurchaseOrdersParams,
@@ -85,10 +87,22 @@ export const listPurchaseMaterialOptions = (
   );
 };
 /**
- * @summary 按物料编码查询已下达任务的未完成需求，需同时有采购单和库存查看权限
+ * @summary 按任务号或产品型号查有未完成需求的生产任务，需同时有采购单和库存查看权限
+ */
+export const listPurchaseDemandTasks = (
+  params?: ListPurchaseDemandTasksParams,
+  options?: SecondParameter<typeof apiRequest<PurchaseDemandTaskPageDto>>,
+) => {
+  return apiRequest<PurchaseDemandTaskPageDto>(
+    { url: `/api/procurement/purchase-orders/demand-tasks`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 按物料汇总所选生产任务的未完成需求，需同时有采购单和库存查看权限
  */
 export const listPurchaseDemands = (
-  params?: ListPurchaseDemandsParams,
+  params: ListPurchaseDemandsParams,
   options?: SecondParameter<typeof apiRequest<PurchaseDemandPageDto>>,
 ) => {
   return apiRequest<PurchaseDemandPageDto>(
@@ -97,7 +111,7 @@ export const listPurchaseDemands = (
   );
 };
 /**
- * @summary 根据任务用料需求按供应商生成采购草稿，需同时有采购单和库存查看权限
+ * @summary 按单个任务的需求分供应商生成采购草稿，需同时有采购单和库存查看权限
  */
 export const createDemandPurchaseOrders = (
   demandPurchaseDto: DemandPurchaseDto,
@@ -300,6 +314,9 @@ export type ListPurchaseSupplierOptionsResult = NonNullable<
 >;
 export type ListPurchaseMaterialOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseMaterialOptions>>
+>;
+export type ListPurchaseDemandTasksResult = NonNullable<
+  Awaited<ReturnType<typeof listPurchaseDemandTasks>>
 >;
 export type ListPurchaseDemandsResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseDemands>>

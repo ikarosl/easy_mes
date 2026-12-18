@@ -49,6 +49,7 @@ import {
   DemandPurchaseDto,
   DemandPurchaseResultDto,
   PurchaseDemandPageDto,
+  PurchaseDemandTaskPageDto,
   CorrectPurchaseAmountsDto,
   DocumentReasonDto,
   DocumentResultDto,
@@ -116,9 +117,18 @@ export class PurchaseOrderController {
 
   @Get('purchase-orders')
   @RequirePermission(purchaseOrderPermissions.view)
-  @ApiOperation({ operationId: 'listPurchaseOrders', summary: '查询采购单列表' })
+  @ApiOperation({
+    operationId: 'listPurchaseOrders',
+    summary: '按采购单号、供应商或生产任务号查询采购单',
+  })
   @ApiOkResponse({ type: PurchasePageDto })
-  list(@Query() query: PurchaseQueryDto): Promise<PurchasePageDto> {
+  list(
+    @Query() query: PurchaseQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<PurchasePageDto> {
+    if (query.demandId && !permissionMatches(actor.permissions, inventoryPermissions.view)) {
+      throw new ForbiddenException('按需求行查询采购单需要「查看库存和批次流水」权限。');
+    }
     return this.service.list(query);
   }
 
@@ -138,11 +148,26 @@ export class PurchaseOrderController {
     return this.service.listMaterials(query);
   }
 
+  @Get('purchase-orders/demand-tasks')
+  @RequirePermission(purchaseOrderPermissions.create)
+  @ApiOperation({
+    operationId: 'listPurchaseDemandTasks',
+    summary: '按任务号或产品型号查有未完成需求的生产任务，需同时有采购单和库存查看权限',
+  })
+  @ApiOkResponse({ type: PurchaseDemandTaskPageDto })
+  listDemandTasks(
+    @Query() query: SupplierQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<PurchaseDemandTaskPageDto> {
+    requireDemandPermissions(actor);
+    return this.service.listDemandTasks(query);
+  }
+
   @Get('purchase-orders/demands')
   @RequirePermission(purchaseOrderPermissions.create)
   @ApiOperation({
     operationId: 'listPurchaseDemands',
-    summary: '按物料编码查询已下达任务的未完成需求，需同时有采购单和库存查看权限',
+    summary: '按物料汇总所选生产任务的未完成需求，需同时有采购单和库存查看权限',
   })
   @ApiOkResponse({ type: PurchaseDemandPageDto })
   listDemands(
@@ -156,7 +181,7 @@ export class PurchaseOrderController {
   @RequirePermission(purchaseOrderPermissions.create)
   @ApiOperation({
     operationId: 'createDemandPurchaseOrders',
-    summary: '根据任务用料需求按供应商生成采购草稿，需同时有采购单和库存查看权限',
+    summary: '按单个任务的需求分供应商生成采购草稿，需同时有采购单和库存查看权限',
   })
   @PurchaseCommandResponses()
   @ApiCreatedResponse({ type: DemandPurchaseResultDto })
@@ -166,7 +191,7 @@ export class PurchaseOrderController {
     @Req() request: ApiRequest,
   ): Promise<DemandPurchaseResultDto> {
     requireDemandPermissions(actor);
-    return this.service.createDemandDrafts(body.lines, commandContext(actor.userId, request));
+    return this.service.createDemandDrafts(body, commandContext(actor.userId, request));
   }
 
   @Get('purchase-orders/:id')

@@ -7,7 +7,11 @@ import type {
   PurchaseOrderSummary,
 } from '../../domain/purchase-order.js';
 
-import type { PurchaseDemand, DemandPurchaseLine } from '../../domain/purchase-demand.js';
+import type {
+  DemandPurchaseInput,
+  PurchaseDemand,
+  PurchaseDemandTask,
+} from '../../domain/purchase-demand.js';
 export interface PurchasePageQuery {
   page: number;
   pageSize: number;
@@ -17,6 +21,14 @@ export interface PurchasePageQuery {
 export interface PurchaseListQuery extends PurchasePageQuery {
   status?: PurchaseOrderStatus;
   supplierId?: string;
+  taskId?: string;
+  demandId?: string;
+  source?: 'independent' | 'demand';
+}
+
+export interface PurchaseDemandQuery extends PurchasePageQuery {
+  taskId: string;
+  materialIds?: string;
 }
 
 export interface PurchaseHistoryQuery extends Pick<PurchasePageQuery, 'page' | 'pageSize'> {
@@ -79,11 +91,10 @@ export type PurchaseOrderCommand =
 
 export abstract class PurchaseOrderRepository {
   abstract list(query: PurchaseListQuery): Promise<PurchasePage<PurchaseOrderSummary>>;
-  abstract listDemands(
-    query: PurchasePageQuery & { materialIds?: string },
-  ): Promise<PurchasePage<PurchaseDemand>>;
+  abstract listDemandTasks(query: PurchasePageQuery): Promise<PurchasePage<PurchaseDemandTask>>;
+  abstract listDemands(query: PurchaseDemandQuery): Promise<PurchasePage<PurchaseDemand>>;
   abstract createDemandDrafts(
-    lines: DemandPurchaseLine[],
+    input: DemandPurchaseInput,
     context: PurchaseCommandContext,
   ): Promise<{ ids: string[] }>;
   abstract get(

@@ -35,7 +35,7 @@ export function stockMaterialDemandsQuery({ includeClosed = false } = {}): strin
   return `SELECT d.id AS demand_id, r.request_kind, d.version, d.material_id, d.material_code, d.unit,
       d.requested_quantity, COALESCE(issued.issued_quantity, 0) AS issued_quantity,
       ${remaining} AS outstanding_quantity, (${activeDemand}) AS is_active,
-      t.id AS task_id, t.task_no, t.work_order_id, w.work_order_no, t.product_id, t.product_code, t.product_name
+      t.id AS task_id, t.task_no, t.work_order_id, w.work_order_no, t.product_id, t.product_model, t.product_code, t.product_name
     ${demandFrom()} LEFT JOIN production_work_order w ON w.id = t.work_order_id
     ${includeClosed ? '' : `WHERE ${activeDemand} AND ${remaining} > 0`}`;
 }

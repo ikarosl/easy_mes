@@ -6,26 +6,61 @@ import {
   readPurchaseInboundQuantities,
 } from '../../../inventory/public.js';
 import { stockMaterialDemandsQuery } from '../../../production/public.js';
-import type { PurchasePageQuery } from '../../application/ports/purchase-order.repository.js';
-import type { DemandSource, PurchaseDemand } from '../../domain/purchase-demand.js';
+import type {
+  PurchaseDemandQuery,
+  PurchasePageQuery,
+} from '../../application/ports/purchase-order.repository.js';
+import type {
+  DemandSource,
+  PurchaseDemand,
+  PurchaseDemandTask,
+} from '../../domain/purchase-demand.js';
 
-const fromDemand = `FROM (${stockMaterialDemandsQuery()}) d
+const fromOutstanding = `FROM (${stockMaterialDemandsQuery()}) d`;
+const fromDemand = `${fromOutstanding}
  JOIN materials m ON m.id = d.material_id
- JOIN item_categories c ON c.id = m.category_id`;
+ JOIN item_categories c ON c.id = m.category_id
+ WHERE d.task_id = CAST(? AS UNSIGNED)`;
+const contains = (keyword: string) => '%' + keyword.replace(/[!%_]/g, '!$&') + '%';
+
+export function listPurchaseDemandTasks({ keyword, page, pageSize }: PurchasePageQuery) {
+  const filter = keyword
+    ? " WHERE d.task_no LIKE ? ESCAPE '!' OR d.product_model LIKE ? ESCAPE '!'"
+    : '';
+  const params = keyword ? [contains(keyword), contains(keyword)] : [];
+  return withTransaction(async (db) => {
+    const [[count]] = await db.execute<RowDataPacket[]>(
+      `SELECT COUNT(DISTINCT d.task_id) AS total ${fromOutstanding}${filter}`,
+      params,
+    );
+    const total = Number(count.total);
+    if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
+    const [items] = await db.execute<(RowDataPacket & PurchaseDemandTask)[]>(
+      `SELECT CAST(d.task_id AS CHAR) AS taskId, d.task_no AS taskNo,
+              d.product_model AS productModel, d.product_code AS productCode, d.product_name AS productName
+       ${fromOutstanding}${filter}
+       GROUP BY d.task_id, d.task_no, d.product_model, d.product_code, d.product_name
+       ORDER BY d.task_id DESC LIMIT ? OFFSET ?`,
+      [...params, pageSize, (page - 1) * pageSize],
+    );
+    return { items, total, page, pageSize };
+  });
+}
 
 export function listPurchaseDemands({
+  taskId,
   keyword,
   page,
   pageSize,
   materialIds,
-}: PurchasePageQuery & { materialIds?: string }) {
+}: PurchaseDemandQuery) {
   return withTransaction(async (db) => {
-    const pattern = '%' + (keyword ?? '').replace(/[!%_]/g, '!$&') + '%';
+    const pattern = contains(keyword ?? '');
     const ids = materialIds?.split(',');
     const from = ids
-      ? `${fromDemand} WHERE m.id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(',')})`
-      : `${fromDemand} WHERE m.material_code LIKE ? ESCAPE '!' OR m.material_name LIKE ? ESCAPE '!' OR d.task_no LIKE ? ESCAPE '!'`;
-    const params = ids ?? [pattern, pattern, pattern];
+      ? `${fromDemand} AND m.id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(',')})`
+      : `${fromDemand} AND (m.material_code LIKE ? ESCAPE '!' OR m.material_name LIKE ? ESCAPE '!')`;
+    const params = [taskId, ...(ids ?? [pattern, pattern])];
     const [[count]] = await db.execute<RowDataPacket[]>(
       `SELECT COUNT(DISTINCT m.id) AS total ${from}`,
       params,
@@ -38,6 +73,7 @@ export function listPurchaseDemands({
     );
     const items = await readPurchaseDemands(
       db,
+      taskId,
       rows.map((r) => r.code),
     );
     return { items, total, page, pageSize };
@@ -55,6 +91,7 @@ type DemandRow = RowDataPacket &
 
 export async function readPurchaseDemands(
   db: PoolConnection,
+  taskId: string,
   codes: string[],
 ): Promise<PurchaseDemand[]> {
   if (!codes.length) return [];
@@ -63,8 +100,8 @@ export async function readPurchaseDemands(
  CAST(d.demand_id AS CHAR) AS demandId,d.task_no AS taskNo,
  CAST(d.outstanding_quantity AS CHAR) AS outstandingQuantity,
  (m.status=1 AND c.status=1 AND c.item_kind='material') AS enabled
- ${fromDemand} WHERE m.material_code IN (?) ORDER BY m.material_code,d.demand_id`,
-    [codes],
+ ${fromDemand} AND m.material_code IN (?) ORDER BY m.material_code,d.demand_id`,
+    [taskId, codes],
   );
   const groups = new Map<string, DemandRow[]>();
   for (const row of rows) {
@@ -80,8 +117,9 @@ export async function readPurchaseDemands(
   >(
     `SELECT CAST(l.id AS CHAR) AS id,CAST(l.material_id AS CHAR) AS materialId,l.status,l.planned_quantity AS quantity
  FROM procurement_order_line l JOIN procurement_order o ON l.purchase_order_id=o.id
- WHERE l.material_id IN (?) AND ((o.status='ordered' AND l.status='open') OR (o.status='draft' AND l.status='draft'))`,
-    [ids],
+ WHERE o.task_id = CAST(? AS UNSIGNED) AND l.material_id IN (?)
+ AND ((o.status='ordered' AND l.status='open') OR (o.status='draft' AND l.status='draft'))`,
+    [taskId, ids],
   );
   const inbound = await readPurchaseInboundQuantities(
     db,
@@ -120,19 +158,17 @@ export async function readPurchaseDemands(
       draftQuantity: String(draft),
       suggestedQuantity: !blockedReason && shortage > 0n ? String(shortage) : '0',
     };
-    return { ...item, fingerprint: requestFingerprint(item) };
+    return { ...item, fingerprint: requestFingerprint({ taskId, ...item }) };
   });
 }
 
 export async function readOriginalDemandSources(db: PoolConnection, orderId: string) {
   const [rows] = await db.execute<(RowDataPacket & DemandSource & { materialId: string })[]>(
-    `SELECT s.materialId,s.demandId,s.taskNo,s.outstandingQuantity FROM operation_log a
- JOIN JSON_TABLE(a.after_data, '$.demandSources[*]' COLUMNS (
- materialId VARCHAR(20) PATH '$.materialId',
- NESTED PATH '$.sources[*]' COLUMNS (
- demandId VARCHAR(20) PATH '$.demandId',taskNo VARCHAR(255) PATH '$.taskNo',
- outstandingQuantity VARCHAR(30) PATH '$.outstandingQuantity'))) s
- WHERE a.action='purchase-order.create' AND a.target_id=CAST(? AS UNSIGNED) AND s.demandId IS NOT NULL`,
+    `SELECT CAST(d.material_id AS CHAR) AS materialId, CAST(d.demand_id AS CHAR) AS demandId,
+       o.task_no_snapshot AS taskNo, CAST(d.outstanding_quantity AS CHAR) AS outstandingQuantity
+     FROM procurement_order_demand d JOIN procurement_order o ON o.id=d.purchase_order_id
+     WHERE d.purchase_order_id = CAST(? AS UNSIGNED)
+     ORDER BY d.material_id, d.demand_id`,
     [orderId],
   );
   const result = new Map<string, DemandSource[]>();

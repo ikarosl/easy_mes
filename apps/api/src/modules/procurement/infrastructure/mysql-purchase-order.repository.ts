@@ -42,8 +42,12 @@ import {
 } from './queries/mysql-purchase-order-queries.js';
 
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
-import { groupDemandDrafts, type DemandPurchaseLine } from '../domain/purchase-demand.js';
-import { listPurchaseDemands, readPurchaseDemands } from './queries/mysql-purchase-demands.js';
+import { groupDemandDrafts, type DemandPurchaseInput } from '../domain/purchase-demand.js';
+import {
+  listPurchaseDemandTasks,
+  listPurchaseDemands,
+  readPurchaseDemands,
+} from './queries/mysql-purchase-demands.js';
 
 type LineCommand = Extract<
   PurchaseOrderCommand,
@@ -55,27 +59,34 @@ type AmountsCommand = Extract<OrderCommand, { type: 'correct-amounts' }>;
 @Injectable()
 export class MysqlPurchaseOrderRepository extends PurchaseOrderRepository {
   list = listPurchaseOrders;
+  listDemandTasks = listPurchaseDemandTasks;
   listDemands = listPurchaseDemands;
 
   createDemandDrafts(
-    lines: DemandPurchaseLine[],
+    { taskId, lines }: DemandPurchaseInput,
     { actorId, requestId, keys }: PurchaseCommandContext,
   ) {
     return runDocumentCommand(
       'purchase-order.create-from-demand',
       actorId,
       { requestId, headersDistinct: { 'idempotency-key': keys } },
-      { lines },
+      { taskId, lines },
       async (db) => {
         // 先取第一张单号，再核对需求，避免两次同时制单都看不到对方的草稿。
         const firstNo = await allocateBusinessNumber(db, 'purchase_order');
-        const demands = await readPurchaseDemands(db, [
+        const demands = await readPurchaseDemands(db, taskId, [
           ...new Set(lines.map((l) => l.materialCode)),
         ]);
         const drafts = groupDemandDrafts(lines, demands);
+        const taskNo = demands[0]?.sources[0]?.taskNo;
+        if (!taskNo) invalidDocument('请先选择有未完成需求的生产任务。');
         const ids: string[] = [];
         for (const draft of drafts) {
-          const orderId = await createDraft(db, draft, actorId, ids.length ? undefined : firstNo);
+          const orderId = await createDraft(db, draft, actorId, {
+            taskId,
+            taskNo,
+            reservedNo: ids.length ? undefined : firstNo,
+          });
           const demandSources = demands
             .filter((d) => draft.lines.some((l) => l.materialId === d.materialId))
             .map(({ materialId, materialCode, sources }) => ({
@@ -83,6 +94,20 @@ export class MysqlPurchaseOrderRepository extends PurchaseOrderRepository {
               materialCode,
               sources,
             }));
+          await db.query(
+            `INSERT INTO procurement_order_demand
+             (purchase_order_id, material_id, demand_id, outstanding_quantity) VALUES ?`,
+            [
+              demandSources.flatMap(({ materialId, sources }) =>
+                sources.map(({ demandId, outstandingQuantity }) => [
+                  orderId,
+                  materialId,
+                  demandId,
+                  outstandingQuantity,
+                ]),
+              ),
+            ],
+          );
           await writeTransactionalAudit(db, {
             action: 'purchase-order.create',
             targetId: orderId,
@@ -221,13 +246,21 @@ async function createDraft(
   db: PoolConnection,
   draft: PurchaseDraftInput,
   actorId: string,
-  reservedNo?: string,
+  demand?: { taskId: string; taskNo: string; reservedNo?: string },
 ): Promise<string> {
   const lines = await prepareDraft(db, draft);
-  const purchaseNo = reservedNo ?? (await allocateBusinessNumber(db, 'purchase_order'));
+  const purchaseNo = demand?.reservedNo ?? (await allocateBusinessNumber(db, 'purchase_order'));
   await db.execute(
-    'INSERT INTO procurement_order (purchase_no, supplier_id, remark, created_by) VALUES (?, ?, ?, ?)',
-    [purchaseNo, draft.supplierId, draft.remark?.trim() || null, actorId],
+    `INSERT INTO procurement_order (purchase_no, supplier_id, remark, created_by, task_id, task_no_snapshot)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [
+      purchaseNo,
+      draft.supplierId,
+      draft.remark?.trim() || null,
+      actorId,
+      demand?.taskId ?? null,
+      demand?.taskNo ?? null,
+    ],
   );
   const [[inserted]] = await db.execute<(RowDataPacket & { id: string })[]>(
     'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
@@ -247,6 +280,20 @@ async function executeOrderCommand(
   switch (command.type) {
     case 'update': {
       requirePurchaseState(order.status, ['draft']);
+      if (order.taskId) {
+        const original = new Set(lines.map((line) => line.materialId));
+        const retained = command.body.lines.map((line) => line.materialId);
+        if (retained.some((materialId) => !original.has(materialId))) {
+          invalidDocument('按需求采购的草稿不能增加或更换物料。需要其他物料时，请重新按需求采购。');
+        }
+        // 草稿保存时会重建行 ID，按采购单和物料保留原需求来源。
+        if (retained.length < original.size) {
+          await db.query(
+            'DELETE FROM procurement_order_demand WHERE purchase_order_id = CAST(? AS UNSIGNED) AND material_id NOT IN (?)',
+            [order.id, retained],
+          );
+        }
+      }
       const draftLines = await prepareDraft(db, command.body);
       const [saved] = await db.execute<ResultSetHeader>(
         `UPDATE procurement_order SET supplier_id = ?, remark = ?, version = version + 1

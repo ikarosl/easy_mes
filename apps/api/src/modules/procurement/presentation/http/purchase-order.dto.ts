@@ -28,6 +28,7 @@ import type {
   PurchaseOrderHistoryItem,
   PurchasePage,
 } from '../../application/ports/purchase-order.repository.js';
+import type { PurchaseDemandTask } from '../../domain/purchase-demand.js';
 import {
   purchaseHistoryFields,
   type PurchaseHistoryFieldChange,
@@ -55,6 +56,7 @@ const nullableText = { type: String, nullable: true };
 const versionField = { type: 'integer', minimum: 1, maximum: purchaseVersionMax } as const;
 const quantityField = { type: 'integer', minimum: 1, maximum: purchaseQuantityMax } as const;
 const giftQuantityPattern = /^(0|[1-9][0-9]{0,19})$/;
+const purchaseSources = ['independent', 'demand'] as const;
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
@@ -74,6 +76,24 @@ export class PurchaseQueryDto extends SupplierQueryDto {
   @IsOptional()
   @validateDatabaseId()
   supplierId?: string;
+
+  @ApiPropertyOptional({ enum: purchaseSources, description: '独立备料采购或按需求采购。' })
+  @IsOptional()
+  @IsIn(purchaseSources)
+  source?: (typeof purchaseSources)[number];
+
+  @ApiPropertyOptional(databaseId)
+  @IsOptional()
+  @validateDatabaseId()
+  taskId?: string;
+
+  @ApiPropertyOptional({
+    ...databaseId,
+    description: '按制单时关联的需求行查询，需查看库存和批次流水权限。',
+  })
+  @IsOptional()
+  @validateDatabaseId()
+  demandId?: string;
 }
 
 export class PurchaseHistoryQueryDto extends PurchasePageQueryDto {
@@ -204,6 +224,16 @@ export class PurchaseSummaryDto extends DocumentResultDto implements PurchaseOrd
   @ApiProperty()
   purchaseNo!: string;
 
+  @ApiProperty({
+    ...databaseId,
+    nullable: true,
+    description: '按需求采购的生产任务 ID，独立备料采购为空。',
+  })
+  taskId!: string | null;
+
+  @ApiProperty({ ...nullableText, description: '制单时的生产任务号，独立备料采购为空。' })
+  taskNo!: string | null;
+
   @ApiProperty(databaseId)
   supplierId!: string;
 
@@ -326,7 +356,23 @@ class PurchasePaginationDto {
   pageSize!: number;
 }
 
+export class PurchaseDemandTaskDto implements PurchaseDemandTask {
+  @ApiProperty(databaseId) taskId!: string;
+  @ApiProperty() taskNo!: string;
+  @ApiProperty(nullableText) productModel!: string | null;
+  @ApiProperty(nullableText) productCode!: string | null;
+  @ApiProperty(nullableText) productName!: string | null;
+}
+
+export class PurchaseDemandTaskPageDto extends PurchasePaginationDto {
+  @ApiProperty({ type: [PurchaseDemandTaskDto] }) items!: PurchaseDemandTaskDto[];
+}
+
 export class PurchaseDemandQueryDto extends SupplierQueryDto {
+  @ApiProperty(databaseId)
+  @validateDatabaseId()
+  taskId!: string;
+
   @ApiPropertyOptional({
     description: '刷新已选物料时传入逗号分隔的物料 ID，最多 100 个，忽略关键词。',
   })
@@ -350,10 +396,11 @@ export class PurchaseDemandDto {
   @ApiProperty() materialName!: string;
   @ApiProperty() unit!: string;
   @ApiProperty({ type: [PurchaseDemandSourceDto] }) sources!: PurchaseDemandSourceDto[];
-  @ApiProperty() outstandingQuantity!: string;
-  @ApiProperty() availableQuantity!: string;
-  @ApiProperty() pendingQuantity!: string;
-  @ApiProperty() draftQuantity!: string;
+  @ApiProperty({ description: '本任务该物料的未完成需求合计。' }) outstandingQuantity!: string;
+  @ApiProperty({ description: '全仓共享的可用库存。' }) availableQuantity!: string;
+  @ApiProperty({ description: '本任务已下采购单中进行中采购行的未入库量合计。' })
+  pendingQuantity!: string;
+  @ApiProperty({ description: '本任务采购单草稿的计划量合计。' }) draftQuantity!: string;
   @ApiProperty() suggestedQuantity!: string;
   @ApiProperty(nullableText) blockedReason!: string | null;
   @ApiProperty() fingerprint!: string;
@@ -368,6 +415,10 @@ export class DemandPurchaseLineDto extends PurchaseAmountsDto {
   @ApiProperty(quantityField) @IsInt() @Min(1) @Max(purchaseQuantityMax) plannedQuantity!: number;
 }
 export class DemandPurchaseDto {
+  @ApiProperty(databaseId)
+  @validateDatabaseId()
+  taskId!: string;
+
   @ApiProperty({ type: [DemandPurchaseLineDto], minItems: 1, maxItems: purchaseLineLimit })
   @IsArray()
   @ArrayMinSize(1)

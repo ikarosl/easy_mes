@@ -59,8 +59,11 @@ export async function listPurchaseOrders(
   const conditions = [];
   const parameters: string[] = [];
   if (query.keyword) {
-    conditions.push("(o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!')");
-    parameters.push(contains(query.keyword), contains(query.keyword));
+    conditions.push(
+      "(o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!' OR o.task_no_snapshot LIKE ? ESCAPE '!')",
+    );
+    const pattern = contains(query.keyword);
+    parameters.push(pattern, pattern, pattern);
   }
   if (query.status) {
     conditions.push('o.status = ?');
@@ -69,6 +72,18 @@ export async function listPurchaseOrders(
   if (query.supplierId) {
     conditions.push('o.supplier_id = CAST(? AS UNSIGNED)');
     parameters.push(query.supplierId);
+  }
+  if (query.source) {
+    conditions.push(query.source === 'demand' ? 'o.task_id IS NOT NULL' : 'o.task_id IS NULL');
+  }
+  if (query.taskId) {
+    conditions.push('o.task_id = CAST(? AS UNSIGNED)');
+    parameters.push(query.taskId);
+  }
+  if (query.demandId) {
+    conditions.push(`EXISTS (SELECT 1 FROM procurement_order_demand d
+      WHERE d.purchase_order_id = o.id AND d.demand_id = CAST(? AS UNSIGNED))`);
+    parameters.push(query.demandId);
   }
   const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
   const result = await selectPage<PurchaseOrderSummary>(
@@ -119,7 +134,8 @@ export function getPurchaseOrder(
       mayCancelPurchase(order.status) &&
       !inbound.size &&
       !(await hasPurchaseReceiptHistory(db, id));
-    const sources = includeDemandSources ? await readOriginalDemandSources(db, id) : undefined;
+    const sources =
+      includeDemandSources && order.taskId ? await readOriginalDemandSources(db, id) : undefined;
     const names = await purchaseMaterialNames(lines.map((line) => line.materialId));
     return {
       ...order,

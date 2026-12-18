@@ -719,6 +719,17 @@ export interface PurchaseSummaryDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   purchaseNo: string;
+  /**
+   * 按需求采购的生产任务 ID，独立备料采购为空。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  taskId: string | null;
+  /**
+   * 制单时的生产任务号，独立备料采购为空。
+   * @nullable
+   */
+  taskNo: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   supplierId: string;
   supplierName: string;
@@ -789,6 +800,31 @@ export interface PurchaseMaterialPageDto {
   items: PurchaseMaterialOptionDto[];
 }
 
+export interface PurchaseDemandTaskDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /** @nullable */
+  productModel: string | null;
+  /** @nullable */
+  productCode: string | null;
+  /** @nullable */
+  productName: string | null;
+}
+
+export interface PurchaseDemandTaskPageDto {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: PurchaseDemandTaskDto[];
+}
+
 export interface PurchaseDemandSourceDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   demandId: string;
@@ -803,9 +839,13 @@ export interface PurchaseDemandDto {
   materialName: string;
   unit: string;
   sources: PurchaseDemandSourceDto[];
+  /** 本任务该物料的未完成需求合计。 */
   outstandingQuantity: string;
+  /** 全仓共享的可用库存。 */
   availableQuantity: string;
+  /** 本任务已下采购单中进行中采购行的未入库量合计。 */
   pendingQuantity: string;
+  /** 本任务采购单草稿的计划量合计。 */
   draftQuantity: string;
   suggestedQuantity: string;
   /** @nullable */
@@ -852,6 +892,8 @@ export interface DemandPurchaseLineDto {
 }
 
 export interface DemandPurchaseDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
   /**
    * @minItems 1
    * @maxItems 100
@@ -950,6 +992,17 @@ export interface PurchaseDetailDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   purchaseNo: string;
+  /**
+   * 按需求采购的生产任务 ID，独立备料采购为空。
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  taskId: string | null;
+  /**
+   * 制单时的生产任务号，独立备料采购为空。
+   * @nullable
+   */
+  taskNo: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   supplierId: string;
   supplierName: string;
@@ -7514,6 +7567,15 @@ export type ListPurchaseOrdersParams = {
   status?: ListPurchaseOrdersStatus;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   supplierId?: string;
+  /** 独立备料采购或按需求采购。 */
+  source?: ListPurchaseOrdersSource;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
+  /**
+   * 按制单时关联的需求行查询，需查看库存和批次流水权限。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  demandId?: string;
 };
 
 export type ListPurchaseOrdersStatus =
@@ -7524,6 +7586,14 @@ export const ListPurchaseOrdersStatus = {
   ordered: 'ordered',
   completed: 'completed',
   cancelled: 'cancelled',
+} as const;
+
+export type ListPurchaseOrdersSource =
+  (typeof ListPurchaseOrdersSource)[keyof typeof ListPurchaseOrdersSource];
+
+export const ListPurchaseOrdersSource = {
+  independent: 'independent',
+  demand: 'demand',
 } as const;
 
 export type ListPurchaseSupplierOptionsParams = {
@@ -7556,6 +7626,21 @@ export type ListPurchaseMaterialOptionsParams = {
   keyword?: string;
 };
 
+export type ListPurchaseDemandTasksParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+};
+
 export type ListPurchaseDemandsParams = {
   /**
    * @minimum 1
@@ -7569,6 +7654,8 @@ export type ListPurchaseDemandsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
   /** 刷新已选物料时传入逗号分隔的物料 ID，最多 100 个，忽略关键词。 */
   materialIds?: string;
 };

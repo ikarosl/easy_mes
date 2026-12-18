@@ -18,7 +18,20 @@
 
 ## 怎样从采购行查制单时的任务需求？
 
-按需求采购复用采购单和采购行。按采购单 ID 查 [操作日志](../../../common/audit/docs/database.md) 中 `action = 'purchase-order.create'` 的 `target_id`，在 `after_data.demandSources` 中按 `materialId` 匹配采购行。每项记录物料编码和制单时的需求明细，含需求 ID、任务号和当时的未完成需求量。编辑草稿不会改写创建记录。这个数量不能当作向某家供应商订购的数量，实际采购量查采购行。
+按 `procurement_order.task_id` 查[同一个生产任务的采购单](../README.md#怎样核对采购单和生产任务)，使用索引 `idx_procurement_order_task (task_id, id)`。独立备料采购单的任务 ID 和任务号都为空。
+
+采购模块生成草稿时，在 `procurement_order_demand` 中按采购行保存每笔需求的来源。以下字段均为 `BIGINT UNSIGNED`，必填，无默认值。
+
+| 字段 | 含义 |
+| --- | --- |
+| purchase_order_id | 采购单 ID，对应 procurement_order.id |
+| material_id | 物料 ID。与采购单 ID 一起定位 procurement_order_line 中的唯一一行 |
+| demand_id | 制单时引用的任务需求 ID，对应 production_material_demand.id |
+| outstanding_quantity | 该笔需求制单时的未完成数量 |
+
+主键为 `(purchase_order_id, material_id, demand_id)`。按需求行反查采购单用 `idx_procurement_demand_order (demand_id, purchase_order_id)`。分给多家供应商时，各单记录相同的需求来源。向每家采购的数量查采购行，不能把各单的未完成数量相加。
+
+编辑草稿移除物料时，同步移除这行的需求关联。要查最初的来源，用采购单 ID 匹配[操作日志](../../../common/audit/docs/database.md)中 `action = 'purchase-order.create'` 的 `target_id`，在 `after_data.demandSources` 中按 `materialId` 核对。编辑草稿不会改写创建记录。
 
 [采购需求查询](../infrastructure/queries/mysql-purchase-demands.ts)通过生产模块公开的任务需求查询取未完成需求，通过库存模块查询可用库存和入库量。只读 `materials.id/material_code/material_name/unit/status/category_id` 和 `item_categories.id/item_kind/status`，用于按编码汇总和判断资料是否启用。保存草稿时由产品模块再次核对资料。
 
@@ -31,6 +44,8 @@
 | id | BIGINT UNSIGNED | 自增主键 | 采购单 ID |
 | purchase_no | VARCHAR(100) | 必填 | 单据号 |
 | supplier_id | BIGINT UNSIGNED | 必填 | 现有供应商 ID，下单后固定 |
+| task_id | BIGINT UNSIGNED | 可空，默认 NULL | 制单时选择的生产任务 ID，对应 production_task.id |
+| task_no_snapshot | VARCHAR(50) | 可空，默认 NULL | 制单时的生产任务号 |
 | status | VARCHAR(24) | 默认 draft | draft 草稿、ordered 已下单、completed 已结束、cancelled 已取消 |
 | remark | TEXT | 可空 | 整单说明 |
 | created_by / created_at | BIGINT UNSIGNED / DATETIME(3) | 办理人必填，时间默认数据库当前时刻 | 创建人和建单时间 |

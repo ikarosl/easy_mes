@@ -9,241 +9,223 @@
     :before-close="close"
   >
     <el-form
+      class="filters"
       inline
       @submit.prevent="search"
     >
-      <el-form-item label="未完成需求">
+      <el-form-item
+        label="生产任务"
+        required
+        class="task-filter"
+      >
+        <RemoteSearchSelect
+          :model-value="task?.taskId ?? null"
+          :options="taskOptions"
+          :missing-selection-label="task && taskLabel(task)"
+          :loading="tasks.loading.value"
+          :error="tasks.failed.value"
+          :has-more="tasks.hasMore.value"
+          :disabled="locked"
+          aria-label="生产任务"
+          placeholder="搜索任务号或产品型号"
+          empty-text="没有符合条件的生产任务"
+          paginated
+          @open="tasks.open"
+          @search="tasks.search"
+          @refresh="tasks.refresh"
+          @load-more="tasks.loadMore"
+          @update:model-value="chooseTask"
+        />
+      </el-form-item>
+      <el-form-item label="物料">
         <el-input
           v-model="keyword"
           clearable
           maxlength="100"
-          placeholder="物料编码、名称或任务号"
-          style="width: 250px"
+          placeholder="物料编码或名称"
+          :disabled="!task || locked"
+          style="width: 210px"
         />
       </el-form-item>
       <el-form-item
         ><el-button
           native-type="submit"
           :loading="loading"
-          :disabled="locked"
+          :disabled="!task || locked"
           >查询</el-button
         ></el-form-item
       >
     </el-form>
-    <p>
-      按物料汇总所有来源任务的未完成需求，再扣除可用库存、采购单草稿的计划量和已下采购单的未入库量。<br />
-      首次加入该物料时，系统按缺口自动填写「本次采购量」，最多填 99,999,999。没有缺口时留空。
-    </p>
-    <el-alert
-      v-if="readError"
-      type="error"
-      :title="readError"
-      :closable="false"
-    />
-    <el-table
-      v-loading="loading"
-      :data="items"
-      row-key="materialCode"
-      max-height="32vh"
-      size="small"
-      border
-      empty-text="没有匹配的未完成需求"
+    <InlineHint v-if="!task"
+      >请选择有未完成需求的生产任务。每次只能为一个任务采购，按供应商分别生成草稿。</InlineHint
     >
-      <el-table-column
-        label="物料"
-        min-width="220"
-      >
-        <template #default="{ row }"
-          ><strong>{{ row.materialCode }}</strong> · {{ row.materialName }}（{{
-            row.unit
-          }}）</template
-        >
-      </el-table-column>
-      <el-table-column
-        label="来源任务"
-        min-width="230"
-      >
-        <template #default="{ row }">
-          <div
-            v-for="source in row.sources"
-            :key="source.demandId"
-            class="demand-source"
-          >
-            <span>{{ source.taskNo }} · 需求 #{{ source.demandId }}</span>
-            <span v-if="row.sources.length > 1"
-              >{{ source.outstandingQuantity }} {{ row.unit }}</span
-            >
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column
-        prop="outstandingQuantity"
-        label="未完成需求"
-        align="right"
-        width="110"
+    <template v-else>
+      <InlineHint class="demand-hint">
+        建议采购量 = 任务未完成需求 − 可用库存 − 本任务采购中，最低为
+        0。可用库存含其他任务已分配未领的数量，请核对后调整本次采购量。
+      </InlineHint>
+      <el-alert
+        v-if="readError"
+        type="error"
+        :title="readError"
+        :closable="false"
       />
-      <el-table-column
-        v-for="column in quantities"
-        :key="column.key"
-        :label="column.label"
-        align="right"
-        min-width="95"
-      >
-        <template #default="{ row }">{{ row.blockedReason ? '—' : row[column.key] }}</template>
-      </el-table-column>
-      <el-table-column
-        label="操作"
-        min-width="100"
-      >
-        <template #default="{ row }">
-          <span v-if="row.blockedReason">{{ row.blockedReason }}</span>
-          <el-button
-            v-else
-            link
-            type="primary"
-            :disabled="locked || lines.length >= 100"
-            @click="add(row)"
-            >{{
-              lines.some((line) => line.item.materialCode === row.materialCode)
-                ? '再选供应商'
-                : '加入采购'
-            }}</el-button
+      <PurchaseDemandTable
+        :items="items"
+        :selected-ids="selectedIds"
+        :loading="loading"
+        :disabled="locked"
+        :error="!!readError"
+        @toggle="toggle"
+      />
+      <el-pagination
+        layout="total, prev, pager, next"
+        :total="total"
+        :page-size="10"
+        :current-page="page"
+        :disabled="locked || loading"
+        @current-change="load"
+      />
+      <div class="detail-section-heading">
+        <div class="detail-section-label">
+          本次采购
+          <small
+            >{{ selectedIds.size }} 种物料 · {{ lines.length }} / {{ maxLines }} 行 ·
+            {{ supplierCount }} 家供应商</small
           >
-        </template>
-      </el-table-column>
-    </el-table>
-    <el-pagination
-      layout="total, prev, pager, next"
-      :total="total"
-      :page-size="10"
-      :current-page="page"
-      :disabled="locked || loading"
-      @current-change="load"
-    />
-    <div class="detail-section-heading">
-      <div class="detail-section-label">
-        本次采购 <small>{{ lines.length }} / 100 行 · {{ supplierCount }} 家供应商</small>
-        <small>无税单价选填，税率默认 {{ PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT }}%。</small>
+          <small>无税单价选填，税率默认 {{ PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT }}%。</small>
+        </div>
+        <el-button
+          link
+          type="primary"
+          :disabled="locked || !lines.length"
+          :loading="checking"
+          @click="refreshSelected"
+          >刷新已选需求</el-button
+        >
       </div>
-      <el-button
-        link
-        type="primary"
-        :disabled="locked || !lines.length"
-        :loading="checking"
-        @click="refreshSelected"
-        >刷新已选需求</el-button
+      <el-alert
+        v-if="failure || fieldError"
+        :title="
+          fieldError ||
+          (conflict
+            ? '需求或供货情况已变化，本次未生成草稿。请点「刷新已选需求」，核对数量后再提交。'
+            : failure)
+        "
+        type="warning"
+        :closable="false"
       >
-    </div>
-    <el-alert
-      v-if="failure || fieldError"
-      :title="failure || fieldError"
-      type="warning"
-      :closable="false"
-    >
-      <el-button
-        v-if="retryable"
-        link
-        type="primary"
-        :disabled="submitting"
-        @click="retry"
-        >重试原请求</el-button
+        <el-button
+          v-if="retryable"
+          link
+          type="primary"
+          :disabled="submitting"
+          @click="retry"
+          >重试原请求</el-button
+        >
+        <el-button
+          v-if="unconfirmed"
+          link
+          type="primary"
+          :disabled="submitting"
+          @click="review"
+          >返回列表核对</el-button
+        >
+      </el-alert>
+      <el-table
+        :data="lines"
+        row-key="key"
+        max-height="30vh"
+        size="small"
+        border
+        empty-text="请在上方勾选物料。勾选后可调整本次采购量，也可分给多家供应商。"
       >
-      <el-button
-        v-if="unconfirmed"
-        link
-        type="primary"
-        :disabled="submitting"
-        @click="review"
-        >返回列表核对</el-button
-      >
-    </el-alert>
-    <el-table
-      :data="lines"
-      row-key="key"
-      max-height="30vh"
-      size="small"
-      border
-      empty-text="请从上方加入物料。同一物料可分给多家供应商。"
-    >
-      <el-table-column
-        label="物料"
-        min-width="174"
-      >
-        <template #default="{ row }">
-          <div>{{ row.item.materialCode }} · {{ row.item.materialName }}</div>
-          <el-text
-            v-if="row.warning"
-            type="danger"
-            >{{ row.warning }}</el-text
-          >
-        </template>
-      </el-table-column>
-      <el-table-column
-        label="供应商"
-        min-width="176"
-        ><template #default="{ row }"
-          ><PurchaseCandidateSelect
-            v-model="row.supplier"
-            kind="supplier"
-            :active="active && visible"
-            :disabled="locked" /></template
-      ></el-table-column>
-      <el-table-column
-        label="本次采购量"
-        min-width="138"
-        ><template #default="{ row }"
-          ><PurchaseNumberInput
-            v-model="row.quantity"
-            :label="row.item.materialCode + ' 采购量'"
-            :unit="row.item.unit"
-            :decimal-places="0"
-            :min="1"
-            :max="99999999"
-            :max-length="8"
-            :disabled="locked" /></template
-      ></el-table-column>
-      <el-table-column
-        v-for="{ field, label, width, input } in purchaseQuoteFields"
-        :key="field"
-        :label="label"
-        :width="width"
-      >
-        <template #default="{ row }">
-          <PurchaseNumberInput
-            v-model="row.quote[field]"
-            :label="row.item.materialCode + ' ' + label"
-            :max-length="100"
-            :disabled="locked"
-            v-bind="input"
-          />
-        </template>
-      </el-table-column>
-      <el-table-column
-        label="计划含税总额"
-        min-width="140"
-        align="right"
-      >
-        <template #default="{ row }">
-          <PurchaseOrderAmountPreview
-            :quantity="row.quantity"
-            :quote="row.quote"
-          />
-        </template>
-      </el-table-column>
-      <el-table-column
-        label="操作"
-        width="70"
-        ><template #default="{ $index }"
-          ><el-button
-            link
-            type="danger"
-            :disabled="locked"
-            @click="lines.splice($index, 1)"
-            >移除</el-button
-          ></template
-        ></el-table-column
-      >
-    </el-table>
+        <el-table-column
+          label="物料"
+          min-width="174"
+        >
+          <template #default="{ row }">
+            <div>{{ row.item.materialCode }} · {{ row.item.materialName }}</div>
+            <el-text
+              v-if="row.warning"
+              type="danger"
+              >{{ row.warning }}</el-text
+            >
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="供应商"
+          min-width="176"
+          ><template #default="{ row }"
+            ><PurchaseCandidateSelect
+              v-model="row.supplier"
+              kind="supplier"
+              :active="active && visible"
+              :disabled="locked" /></template
+        ></el-table-column>
+        <el-table-column
+          label="本次采购量"
+          min-width="138"
+          ><template #default="{ row }"
+            ><PurchaseNumberInput
+              v-model="row.quantity"
+              :label="row.item.materialCode + ' 采购量'"
+              :unit="row.item.unit"
+              :decimal-places="0"
+              :min="1"
+              :max="99999999"
+              :max-length="8"
+              :disabled="locked" /></template
+        ></el-table-column>
+        <el-table-column
+          v-for="{ field, label, width, input } in purchaseQuoteFields"
+          :key="field"
+          :label="label"
+          :width="width"
+        >
+          <template #default="{ row }">
+            <PurchaseNumberInput
+              v-model="row.quote[field]"
+              :label="row.item.materialCode + ' ' + label"
+              :max-length="100"
+              :disabled="locked"
+              v-bind="input"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="计划含税总额"
+          min-width="140"
+          align="right"
+        >
+          <template #default="{ row }">
+            <PurchaseOrderAmountPreview
+              :quantity="row.quantity"
+              :quote="row.quote"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="操作"
+          width="130"
+          ><template #default="{ row, $index }"
+            ><el-button
+              link
+              type="primary"
+              :disabled="locked || !!row.warning || lines.length >= maxLines"
+              @click="add(row.item)"
+              >再选供应商</el-button
+            ><el-button
+              link
+              type="danger"
+              :disabled="locked"
+              @click="remove($index)"
+              >移除</el-button
+            ></template
+          ></el-table-column
+        >
+      </el-table>
+    </template>
     <template #footer>
       <el-button
         :disabled="submitting"
@@ -265,24 +247,32 @@ import {
   calculatePurchaseLineAmount,
   PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT,
 } from '@mes/utils/procurement-amount';
+import { ElMessage } from 'element-plus';
 import { computed, ref } from 'vue';
 import type {
   PurchaseDemandDto,
+  PurchaseDemandTaskDto,
   DemandPurchaseDto,
   DemandPurchaseResultDto,
 } from '../../api/generated/api.schemas';
 import {
+  listPurchaseDemandTasks,
   listPurchaseDemands,
   createDemandPurchaseOrders,
 } from '../../api/generated/purchase-orders';
 import { getRequestError } from '../../api/http';
+import InlineHint from '../../components/InlineHint.vue';
+import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import {
   useIdempotentSubmission,
   type SubmissionScope,
 } from '../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
+import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
+import { RouteMessageBox } from '../../utils/route-message-box';
 import PurchaseCandidateSelect from './PurchaseCandidateSelect.vue';
+import PurchaseDemandTable from './PurchaseDemandTable.vue';
 import PurchaseNumberInput from './PurchaseNumberInput.vue';
 import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
 import {
@@ -300,11 +290,7 @@ interface Selection {
   quote: PurchaseQuoteFields;
   warning?: string;
 }
-const quantities = [
-  { key: 'availableQuantity', label: '可用库存' },
-  { key: 'draftQuantity', label: '采购单草稿' },
-  { key: 'pendingQuantity', label: '已下采购单' },
-];
+const maxLines = 100;
 const props = defineProps<{ active: boolean; scope: SubmissionScope }>();
 const emit = defineEmits<{ saved: [ids: string[]]; review: [] }>();
 const reviewing = ref(false);
@@ -316,6 +302,18 @@ const visible = ref(false),
   checking = ref(false);
 const items = ref<PurchaseDemandDto[]>([]),
   lines = ref<Selection[]>([]);
+const task = ref<PurchaseDemandTaskDto>();
+const tasks = usePagedSearchOptions({
+  active: () => visible.value && props.active && props.scope.isCurrent(),
+  async fetchPage(query, signal) {
+    const { data } = await listPurchaseDemandTasks(query, { signal, skipErrorHandling: true });
+    return { total: data.total, items: data.items.map((item) => ({ ...item, id: item.taskId })) };
+  },
+});
+const taskOptions = computed(() =>
+  tasks.items.value.map((item) => ({ value: item.taskId, label: taskLabel(item) })),
+);
+const selectedIds = computed(() => new Set(lines.value.map((line) => line.item.materialId)));
 const readError = ref(''),
   fieldError = ref('');
 const reads = useLatestReadRequest(() => {
@@ -339,20 +337,48 @@ let nextKey = 0,
 function open() {
   if (visible.value) return;
   visible.value = true;
-  keyword.value = '';
-  search();
+}
+function taskLabel(item: PurchaseDemandTaskDto): string {
+  return [item.taskNo, item.productModel || item.productCode, item.productName]
+    .filter(Boolean)
+    .join(' · ');
+}
+async function chooseTask(taskId: string | null) {
+  if (locked.value || taskId === task.value?.taskId) return;
+  const next = tasks.items.value.find((item) => item.taskId === taskId);
+  if (taskId && !next) return;
+  if (task.value && lines.value.length) {
+    try {
+      await RouteMessageBox.confirm(
+        `将放弃本次为任务 ${task.value.taskNo} 填写的 ${lines.value.length} 行采购明细和报价。确定继续吗？`,
+        next ? '更换生产任务' : '清除生产任务',
+        { type: 'warning', confirmButtonText: '确认清除', cancelButtonText: '保留' },
+      );
+    } catch {
+      return;
+    }
+  }
+  if (!visible.value || !props.active || !props.scope.isCurrent()) return;
+  resetTask();
+  task.value = next;
+  if (next) search();
 }
 function search() {
+  if (!task.value || locked.value) return;
   filter = keyword.value.trim();
   void load(1);
 }
 async function load(next: number) {
-  const read = reads.begin(() => visible.value && props.scope.isCurrent());
+  const taskId = task.value?.taskId;
+  if (!taskId) return;
+  const read = reads.begin(
+    () => visible.value && props.scope.isCurrent() && task.value?.taskId === taskId,
+  );
   loading.value = true;
   readError.value = '';
   try {
     const { data } = await listPurchaseDemands(
-      { page: next, pageSize: 10, keyword: filter || undefined },
+      { taskId, page: next, pageSize: 10, keyword: filter || undefined },
       { signal: read.signal, skipErrorHandling: true },
     );
     if (!read.isCurrent()) return;
@@ -368,32 +394,87 @@ async function load(next: number) {
     if (read.isCurrent()) loading.value = false;
   }
 }
-function add(item: PurchaseDemandDto) {
-  const duplicate = lines.value.some((l) => l.item.materialCode === item.materialCode);
+async function toggle(rows: PurchaseDemandDto[], checked: boolean) {
+  if (locked.value || loading.value || !task.value) return;
+  if (checked) {
+    const additions = rows.filter(
+      (item) => !item.blockedReason && !selectedIds.value.has(item.materialId),
+    );
+    if (lines.value.length + additions.length > maxLines) {
+      ElMessage.warning(`本次最多采购 ${maxLines} 行，请减少勾选的物料或分批生成草稿。`);
+      return;
+    }
+    for (const item of additions) add(item);
+    return;
+  }
+  const ids = new Set(rows.map((item) => item.materialId));
+  const removals = lines.value.filter((line) => ids.has(line.item.materialId));
+  if (
+    removals.length > ids.size ||
+    removals.some(
+      (line) =>
+        line.supplier ||
+        line.quantity !== suggestedQuantity(line.item) ||
+        line.quote.taxExclusiveAmount ||
+        line.quote.taxRatePercent !== PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT,
+    )
+  ) {
+    try {
+      await RouteMessageBox.confirm(
+        `取消勾选将移除 ${removals.length} 行采购明细，已填的数量、供应商和报价无法恢复。`,
+        '取消勾选',
+        { type: 'warning', confirmButtonText: '移除', cancelButtonText: '保留' },
+      );
+    } catch {
+      return;
+    }
+  }
+  lines.value = lines.value.filter((line) => !ids.has(line.item.materialId));
+  selectionChanged();
+}
+function remove(index: number) {
+  lines.value.splice(index, 1);
+  selectionChanged();
+}
+function selectionChanged() {
+  fieldError.value = '';
+  if (!lines.value.length) command.reset();
+}
+function suggestedQuantity(item: PurchaseDemandDto): string {
   const qty = BigInt(item.suggestedQuantity);
+  return !qty ? '' : qty > 99999999n ? '99999999' : item.suggestedQuantity;
+}
+function add(item: PurchaseDemandDto) {
+  const duplicate = selectedIds.value.has(item.materialId);
   lines.value.push({
     key: ++nextKey,
     item,
     supplier: null,
     quote: purchaseQuote(),
-    quantity: duplicate || !qty ? '' : qty > 99999999n ? '99999999' : item.suggestedQuantity,
+    quantity: duplicate ? '' : suggestedQuantity(item),
   });
+  selectionChanged();
 }
 async function refreshSelected() {
-  const read = checks.begin(() => visible.value && props.scope.isCurrent());
+  const taskId = task.value?.taskId;
+  if (!taskId || locked.value || !lines.value.length) return;
+  const read = checks.begin(
+    () => visible.value && props.scope.isCurrent() && task.value?.taskId === taskId,
+  );
   checking.value = true;
   fieldError.value = '';
   try {
     const { data } = await listPurchaseDemands(
       {
-        pageSize: 100,
-        materialIds: [...new Set(lines.value.map((l) => l.item.materialId))].join(','),
+        taskId,
+        pageSize: maxLines,
+        materialIds: [...selectedIds.value].join(','),
       },
       { signal: read.signal, skipErrorHandling: true },
     );
     if (!read.isCurrent()) return;
     for (const line of lines.value) {
-      const current = data.items.find((item) => item.materialCode === line.item.materialCode);
+      const current = data.items.find((item) => item.materialId === line.item.materialId);
       line.warning = current ? (current.blockedReason ?? undefined) : '已无需求，请移除';
       if (current) line.item = current;
     }
@@ -407,9 +488,9 @@ async function refreshSelected() {
   }
 }
 async function save() {
-  if (locked.value || conflict.value || !lines.value.length) return;
+  if (!task.value || locked.value || conflict.value || !lines.value.length) return;
   fieldError.value = '';
-  const body: DemandPurchaseDto = { lines: [] };
+  const body: DemandPurchaseDto = { taskId: task.value.taskId, lines: [] };
   for (const { item, quantity, supplier, warning, quote } of lines.value) {
     if (warning || !supplier || !/^[1-9]\d{0,7}$/.test(quantity)) {
       fieldError.value =
@@ -461,17 +542,23 @@ function resume() {
   reviewing.value = false;
   visible.value = true;
 }
-function reset() {
-  reviewing.value = false;
+function resetTask() {
   reads.invalidate();
   checks.invalidate();
   command.reset();
-  visible.value = false;
+  task.value = undefined;
+  keyword.value = '';
+  readError.value = '';
   lines.value = [];
   items.value = [];
   page.value = 1;
   total.value = 0;
   fieldError.value = '';
+}
+function reset() {
+  reviewing.value = false;
+  visible.value = false;
+  resetTask();
 }
 async function close(done?: () => void) {
   if (!(await command.confirmDiscard(lines.value.length > 0))) return;
@@ -484,15 +571,24 @@ function closeStatus() {
 defineExpose({ open, visible, closeStatus, reviewing, resume });
 </script>
 <style scoped>
-.demand-source {
+.filters {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 16px;
 }
-.demand-source > span + span {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+.filters .el-form-item {
+  margin: 0 0 12px;
+}
+.task-filter {
+  flex: 1 1 360px;
+  max-width: 570px;
+  min-width: 0;
+}
+.task-filter :deep(.el-form-item__content) {
+  min-width: 0;
+}
+.demand-hint {
+  margin-bottom: 12px;
 }
 .el-pagination {
   margin: 12px 0;

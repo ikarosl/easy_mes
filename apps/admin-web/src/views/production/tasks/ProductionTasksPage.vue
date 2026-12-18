@@ -340,6 +340,7 @@
       :failed="detailFailed"
       :can-view-work-order="canViewWorkOrder"
       :can-view-tracking="canViewTracking"
+      :can-view-purchases="canViewPurchases"
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
       @saved="onTaskSaved"
@@ -349,6 +350,7 @@
       @materials="openMaterials"
       @open-work-order="openWorkOrder"
       @open-tracking="openTracking"
+      @purchases="openPurchases"
     />
     <TaskFormDialog
       v-if="mutation?.type === 'form'"
@@ -394,8 +396,11 @@
       :visible="pageActive"
       :task="materialTask"
       :can-update="canUpdate"
+      :can-view-purchases="canViewPurchases"
+      :can-view-demand-purchases="canViewDemandPurchases"
       :scope="scope"
       @close="materialTask = undefined"
+      @purchases="openPurchases"
       @changed="refreshAfterMaterialChange"
     />
   </div>
@@ -404,7 +409,8 @@
 <script setup lang="ts">
 import { useTaskAccess, type TaskFormMode } from './use-task-access';
 import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
-import { materialAllocationPermissions } from '@mes/contracts/inventory';
+import { inventoryPermissions, materialAllocationPermissions } from '@mes/contracts/inventory';
+import { purchaseOrderPermissions } from '@mes/contracts/procurement';
 import {
   productionOutputPermissions,
   taskFinishModeLabels,
@@ -491,6 +497,10 @@ const canTransition = computed(() => auth.hasPermission(taskPermissions.transiti
 const canConfirmOutput = computed(() => auth.hasPermission(productionOutputPermissions.confirm));
 const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));
 const canViewTracking = computed(() => auth.hasPermission(trackingPermissions.view));
+const canViewPurchases = computed(() => auth.hasPermission(purchaseOrderPermissions.view));
+const canViewDemandPurchases = computed(
+  () => canViewPurchases.value && auth.hasPermission(inventoryPermissions.view),
+);
 const canViewAllocations = computed(
   () =>
     auth.hasPermission(taskPermissions.view) &&
@@ -628,6 +638,15 @@ function openWorkOrder(id: string): void {
 
 function openTracking(taskId: string): void {
   if (canViewTracking.value) void router.push({ name: 'production-tracking', query: { taskId } });
+}
+
+async function openPurchases(task: ProductionTaskItem, demandId?: string): Promise<void> {
+  if (!canViewPurchases.value || (demandId && !canViewDemandPurchases.value)) return;
+  const failure = await router.push({
+    name: 'procurement-orders',
+    query: { taskId: task.id, taskNo: task.taskNo, demandId, locate: '1' },
+  });
+  if (!failure) materialTask.value = undefined;
 }
 
 function openAllocations(task: ProductionTaskItem): void {

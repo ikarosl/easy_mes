@@ -11,7 +11,7 @@ import {
   type PurchasePageQuery,
 } from './ports/purchase-order.repository.js';
 
-import type { DemandPurchaseLine } from '../domain/purchase-demand.js';
+import type { DemandPurchaseInput } from '../domain/purchase-demand.js';
 function pageQuery(query: Partial<PurchasePageQuery>): PurchasePageQuery {
   return { page: query.page ?? 1, pageSize: query.pageSize ?? 10, keyword: query.keyword };
 }
@@ -24,15 +24,31 @@ export class PurchaseOrderService {
   ) {}
 
   list(query: Partial<PurchaseListQuery>) {
-    const { status, supplierId } = query;
-    return this.repository.list({ ...pageQuery(query), status, supplierId });
+    const { status, supplierId, taskId, demandId, source } = query;
+    return this.repository.list({
+      ...pageQuery(query),
+      status,
+      supplierId,
+      taskId,
+      demandId,
+      source,
+    });
   }
 
-  listDemands(query: Partial<PurchasePageQuery> & { materialIds?: string }) {
-    return this.repository.listDemands({ ...pageQuery(query), materialIds: query.materialIds });
+  listDemandTasks(query: Partial<PurchasePageQuery>) {
+    return this.repository.listDemandTasks(pageQuery(query));
   }
-  createDemandDrafts(lines: DemandPurchaseLine[], context: PurchaseCommandContext) {
-    return this.repository.createDemandDrafts(lines, context);
+
+  listDemands(query: Partial<PurchasePageQuery> & { taskId: string; materialIds?: string }) {
+    return this.repository.listDemands({
+      ...pageQuery(query),
+      taskId: query.taskId,
+      materialIds: query.materialIds,
+    });
+  }
+
+  createDemandDrafts(input: DemandPurchaseInput, context: PurchaseCommandContext) {
+    return this.repository.createDemandDrafts(input, context);
   }
   get(id: string, includeReceiptHistory = false, includeDemandSources = false) {
     return this.repository.get(id, includeReceiptHistory, includeDemandSources);

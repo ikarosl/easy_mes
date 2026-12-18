@@ -24,6 +24,11 @@
         class="actions"
       >
         <el-button
+          v-if="canViewPurchases && task.releasedAt"
+          @click="$emit('purchases', task)"
+          >本任务采购单</el-button
+        >
+        <el-button
           v-if="canWrite && !initialConfirmed"
           @click="openAction('initial')"
           >确认初始需求</el-button
@@ -61,6 +66,15 @@
           <template #default="{ row }">
             <strong>{{ row.materialCode }}</strong>
             <div class="secondary">{{ row.materialName }}</div>
+            <span class="secondary demand-number">需求 #{{ row.id }}</span>
+            <el-button
+              v-if="canViewDemandPurchases"
+              link
+              type="primary"
+              :aria-label="`查看需求 ${row.id} 的关联采购单`"
+              @click="$emit('purchases', task, row.id)"
+              >关联采购单</el-button
+            >
           </template>
         </el-table-column>
         <el-table-column
@@ -301,9 +315,15 @@ const props = defineProps<{
   task: ProductionTaskItem;
   visible: boolean;
   canUpdate: boolean;
+  canViewPurchases: boolean;
+  canViewDemandPurchases: boolean;
   scope: WorkOrderPageScope;
 }>();
-const emit = defineEmits<{ close: []; changed: [] }>();
+const emit = defineEmits<{
+  close: [];
+  changed: [];
+  purchases: [task: ProductionTaskItem, demandId?: string];
+}>();
 type Mode = 'list' | 'initial' | 'manual' | 'close';
 const labels = {
   list: '任务用料需求',
@@ -645,6 +665,9 @@ watch(
 }
 .actions :deep(.el-button + .el-button) {
   margin-left: 0;
+}
+.demand-number {
+  margin-right: 8px;
 }
 .message {
   margin-bottom: 12px;

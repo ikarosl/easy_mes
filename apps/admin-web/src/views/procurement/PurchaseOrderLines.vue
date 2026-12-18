@@ -272,6 +272,7 @@ const props = defineProps<{
   canClose: boolean;
   canPrice: boolean;
   focusLineId?: string;
+  focusDemandId?: string;
   anchorPrefix: string;
   pinActions?: boolean;
   inDialog?: boolean;
@@ -333,7 +334,11 @@ function taxInclusiveUnitAmount(row: PurchaseLineDto): string {
 }
 
 function rowClass({ row }: { row: PurchaseLineDto }): string {
-  return row.id === props.focusLineId ? 'focused-purchase-line' : '';
+  const focused = props.focusLineId
+    ? row.id === props.focusLineId
+    : props.focusDemandId &&
+      row.demandSources?.some((source) => source.demandId === props.focusDemandId);
+  return focused ? 'focused-purchase-line' : '';
 }
 
 function lineAnchor(id: string): string {

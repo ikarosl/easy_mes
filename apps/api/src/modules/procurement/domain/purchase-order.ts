@@ -38,6 +38,8 @@ export interface PurchaseAmountsCorrection extends PurchaseAmountsInput {
 export interface PurchaseOrderSummary {
   id: string;
   purchaseNo: string;
+  taskId: string | null;
+  taskNo: string | null;
   supplierId: string;
   supplierName: string;
   status: PurchaseOrderStatus;
