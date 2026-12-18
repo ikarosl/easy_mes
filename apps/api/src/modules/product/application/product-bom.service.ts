@@ -9,6 +9,7 @@ import { catalogPageFilter } from './catalog-input.js';
 import {
   ProductBomRepository,
   type BomMaterialFilter,
+  type BomReadOptions,
   type ProductBomUpdateContext,
 } from './ports/product-bom.repository.js';
 import type { CatalogPage } from './ports/product.repository.js';
@@ -17,8 +18,8 @@ import type { CatalogPage } from './ports/product.repository.js';
 export class ProductBomService {
   constructor(private readonly repository: ProductBomRepository) {}
 
-  getProductBom(productId: string): Promise<ProductBom> {
-    return this.repository.getProductBom(productId);
+  getProductBom(productId: string, options?: BomReadOptions): Promise<ProductBom> {
+    return this.repository.getProductBom(productId, options);
   }
 
   lockProductBom(productId: string): Promise<ProductBom> {
@@ -42,6 +43,7 @@ export class ProductBomService {
   ): Promise<CatalogPage<ProductBomMaterial>> {
     return this.repository.listBomMaterialOptions({
       ...catalogPageFilter(filter),
+      includeSpecs: filter.includeSpecs,
       keyword: filter.keyword?.trim() || undefined,
     });
   }

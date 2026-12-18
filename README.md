@@ -70,8 +70,8 @@ corepack pnpm image:build:web
 | 管理端如何保存登录、刷新令牌和退出？ | [登录客户端](packages/auth-client/README.md) |
 | 怎样初始化管理员、登录、管理用户和角色？ | [身份与权限](apps/api/src/modules/identity/README.md) |
 | 怎样按岗位配置和微调权限？ | [岗位权限模板](apps/api/src/modules/identity/README.md#怎样使用岗位权限模板) |
-| 怎样登记来料检查、修订报告或重印历史版？ | [来料质检](apps/api/src/modules/quality/README.md) |
-| 怎样登记分批到货、免费补发或作废一次交接？ | [采购到货](apps/api/src/modules/procurement/receipts/README.md) |
+| 怎样登记来料检查、修订报告或重印历史版？ | [来料质检](apps/api/src/modules/quality/README.md)（管理端暂时隐藏） |
+| 怎样登记分批到货、免费补发或作废一次交接？ | [采购到货](apps/api/src/modules/procurement/receipts/README.md)（管理端暂时隐藏） |
 | 库存页面怎样查数量、查来源和办单，仓库分几步接入？ | [库存页面与迁移方案](apps/api/src/modules/inventory/README.md) |
 | 采购入库和其他入库怎样取价、纠错，哪些批次快到期了？ | [采购与库存共用方案](apps/api/src/modules/inventory/docs/purchase-inbound-design.md) |
 | 采购与库存整改做到哪一步，怎样逐项核对？ | [采购与库存验收清单](apps/api/src/modules/inventory/docs/purchase-inbound-checklist.md) |
@@ -90,7 +90,7 @@ corepack pnpm image:build:web
 | 市场部怎样建任务，技术部怎样分派、关联成品和下达，生产管理员怎样开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
 | 有卡或无卡的成品怎样登记产出、交给仓库或纠错？ | [登记和撤销产出](apps/api/src/modules/production/docs/output.md) · [按产出入库](apps/api/src/modules/inventory/README.md#成品怎样按产出入库) |
 | 工单怎样查备料参考，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
-| 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转) |
+| 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转)（管理端暂时隐藏） |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/docs/tracking.md#一盘实物怎样报工) |
 | 怎样按工序或操作员汇总报工量、核对报废率？ | [生产追踪与报工 → 报工汇总](apps/api/src/modules/production/docs/workbench-reporting.md#报工汇总的数量怎么算) |
 | 组长怎样按卡报工、登记开工前的辅助工作、改正追踪卡报错的人？ | [工作台报工](apps/api/src/modules/production/docs/workbench-reporting.md) |

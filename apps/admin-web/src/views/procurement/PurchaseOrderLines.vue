@@ -251,6 +251,7 @@ import { formatBeijingDateTime } from '@mes/utils';
 import { calculatePurchaseLineAmount } from '@mes/utils/procurement-amount';
 import { computed, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { showReceiptControls } from './receipt-visibility';
 import MaterialStockDrawer from '../inventory/MaterialStockDrawer.vue';
 import {
   materialStockLocation,
@@ -287,7 +288,9 @@ const route = useRoute();
 const stock = ref<MaterialStockSelection>();
 const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
 const canViewInbound = computed(() => purchaseInboundRecordPermissions.some(auth.hasPermission));
-const canViewReceipts = computed(() => auth.hasPermission(receiptPermissions.view));
+const canViewReceipts = computed(
+  () => showReceiptControls && auth.hasPermission(receiptPermissions.view),
+);
 const canViewBatchPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
 
 function stockLocationFromDetail(materialId: string) {

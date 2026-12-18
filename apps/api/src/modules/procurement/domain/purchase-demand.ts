@@ -1,5 +1,5 @@
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
-import type { PurchaseDraftInput } from './purchase-order.js';
+import type { PurchaseAmountsInput, PurchaseDraftInput } from './purchase-order.js';
 
 export interface DemandSource {
   demandId: string;
@@ -22,7 +22,7 @@ export interface PurchaseDemand {
   fingerprint: string;
 }
 
-export interface DemandPurchaseLine {
+export interface DemandPurchaseLine extends PurchaseAmountsInput {
   supplierId: string;
   materialCode: string;
   fingerprint: string;
@@ -56,6 +56,8 @@ export function groupDemandDrafts(lines: DemandPurchaseLine[], demands: Purchase
     draft.lines.push({
       materialId: current.materialId,
       plannedQuantity: line.plannedQuantity,
+      taxExclusiveAmount: line.taxExclusiveAmount,
+      taxRatePercent: line.taxRatePercent,
     });
     drafts.set(line.supplierId, draft);
   }

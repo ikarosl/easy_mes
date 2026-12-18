@@ -7,18 +7,19 @@ import { executeIdempotently } from '../../../common/idempotency/mysql-idempoten
 import {
   ProductBomRepository,
   type BomMaterialFilter,
+  type BomReadOptions,
   type ProductBomUpdateContext,
 } from '../application/ports/product-bom.repository.js';
 import type { CatalogPage } from '../application/ports/product.repository.js';
 import type {
   ProductBom,
-  ProductBomLine,
   ProductBomLineInput,
   ProductBomMaterial,
   UpdateProductBom,
 } from '../domain/product-bom.js';
 import { productErrorCodes, productVersionConflict } from '../domain/product.js';
 import {
+  type BomMaterialRow,
   bomMaterialColumns,
   bomMaterialSelectionCondition,
   bomMaterialsWithCategory,
@@ -31,7 +32,9 @@ import {
 import { writeCatalog } from './mysql-product-catalog.js';
 import { decodeProductBomResult } from './product-bom-result.js';
 
-interface BomLineRow extends RowDataPacket, Omit<ProductBomLine, 'selectable'> {
+interface BomLineRow extends BomMaterialRow {
+  id: string;
+  quantityPerUnit: number;
   selectable: number | string;
 }
 
@@ -41,15 +44,15 @@ interface ProductVersionRow extends RowDataPacket {
 
 @Injectable()
 export class MysqlProductBomRepository extends ProductBomRepository {
-  getProductBom(productId: string): Promise<ProductBom> {
-    return withTransaction((connection) => readProductBom(connection, productId));
+  getProductBom(productId: string, options?: BomReadOptions): Promise<ProductBom> {
+    return withTransaction((connection) => readProductBom(connection, productId, options));
   }
 
   lockProductBom(productId: string): Promise<ProductBom> {
     const pool = getPool();
     return withActiveConnection(pool, (connection) => {
       if (connection === pool) throw new Error('必须在业务事务内锁定成品 BOM');
-      return readProductBom(connection, productId, 'share');
+      return readProductBom(connection, productId, { lock: 'share' });
     });
   }
 
@@ -64,7 +67,7 @@ export class MysqlProductBomRepository extends ProductBomRepository {
     }));
     const work = () =>
       writeCatalog(async (connection) => {
-        const before = await readProductBom(connection, productId, 'update');
+        const before = await readProductBom(connection, productId, { lock: 'update' });
         if (before.version !== input.version) throw productVersionConflict();
 
         const previousQuantities = new Map(
@@ -87,7 +90,7 @@ export class MysqlProductBomRepository extends ProductBomRepository {
         );
         if (result.affectedRows !== 1) throw productVersionConflict();
 
-        const after = await readProductBom(connection, productId, 'update');
+        const after = await readProductBom(connection, productId, { lock: 'update' });
         await writeTransactionalAudit(connection, {
           actorId: context.actorId,
           action: 'product.bom.update',
@@ -127,7 +130,7 @@ export class MysqlProductBomRepository extends ProductBomRepository {
 async function readProductBom(
   connection: Pick<PoolConnection, 'execute'>,
   productId: string,
-  lock?: 'share' | 'update',
+  { lock, includeSpecs }: BomReadOptions & { lock?: 'share' | 'update' } = {},
 ): Promise<ProductBom> {
   const productLock = lock === 'update' ? 'FOR UPDATE' : lock === 'share' ? 'FOR SHARE' : '';
   const [[product]] = await connection.execute<ProductVersionRow[]>(
@@ -137,7 +140,7 @@ async function readProductBom(
   if (!product) throw new BusinessRuleError('not-found', productErrorCodes.notFound, '成品不存在');
 
   const [rows] = await connection.execute<BomLineRow[]>(
-    `SELECT b.id, ${bomMaterialColumns}, b.quantity_per_unit AS quantityPerUnit,
+    `SELECT b.id, ${bomMaterialColumns(includeSpecs)}, b.quantity_per_unit AS quantityPerUnit,
       (${bomMaterialSelectionCondition}) AS selectable
      FROM ${bomMaterialsWithCategory}
      JOIN product_bom_line AS b ON b.material_id = m.id

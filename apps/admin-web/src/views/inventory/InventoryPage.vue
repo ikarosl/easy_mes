@@ -93,6 +93,7 @@ import {
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationNamedRaw } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
+import { showReceiptControls } from '../procurement/receipt-visibility';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
 import InventoryDrawer from './InventoryDrawer.vue';
 import InventoryOrdersPanel from './InventoryOrdersPanel.vue';
@@ -228,6 +229,7 @@ const orderLocation = computed((): OrderLocation | undefined => {
 });
 const createFromReceiptLineId = computed(() => {
   if (
+    showReceiptControls &&
     props.kind === 'material' &&
     tab.value === 'inbound' &&
     query.value.tab === 'inbound' &&

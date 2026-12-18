@@ -31,7 +31,8 @@
       >
     </el-form>
     <p>
-      按物料汇总所有来源任务。首次加入采购时，系统从未完成需求中扣除可用库存、未入库量和已有草稿量，有缺口时自动填入本次采购量。
+      按物料汇总所有来源任务的未完成需求，再扣除可用库存、采购单草稿的计划量和已下采购单的未入库量。<br />
+      首次加入该物料时，系统按缺口自动填写「本次采购量」，最多填 99,999,999。没有缺口时留空。
     </p>
     <el-alert
       v-if="readError"
@@ -122,6 +123,7 @@
     <div class="detail-section-heading">
       <div class="detail-section-label">
         本次采购 <small>{{ lines.length }} / 100 行 · {{ supplierCount }} 家供应商</small>
+        <small>无税单价选填，税率默认 {{ PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT }}%。</small>
       </div>
       <el-button
         link
@@ -165,7 +167,7 @@
     >
       <el-table-column
         label="物料"
-        min-width="200"
+        min-width="174"
       >
         <template #default="{ row }">
           <div>{{ row.item.materialCode }} · {{ row.item.materialName }}</div>
@@ -178,7 +180,7 @@
       </el-table-column>
       <el-table-column
         label="供应商"
-        min-width="230"
+        min-width="176"
         ><template #default="{ row }"
           ><PurchaseCandidateSelect
             v-model="row.supplier"
@@ -188,7 +190,7 @@
       ></el-table-column>
       <el-table-column
         label="本次采购量"
-        min-width="160"
+        min-width="138"
         ><template #default="{ row }"
           ><PurchaseNumberInput
             v-model="row.quantity"
@@ -200,6 +202,34 @@
             :max-length="8"
             :disabled="locked" /></template
       ></el-table-column>
+      <el-table-column
+        v-for="{ field, label, width, input } in purchaseQuoteFields"
+        :key="field"
+        :label="label"
+        :width="width"
+      >
+        <template #default="{ row }">
+          <PurchaseNumberInput
+            v-model="row.quote[field]"
+            :label="row.item.materialCode + ' ' + label"
+            :max-length="100"
+            :disabled="locked"
+            v-bind="input"
+          />
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="计划含税总额"
+        min-width="140"
+        align="right"
+      >
+        <template #default="{ row }">
+          <PurchaseOrderAmountPreview
+            :quantity="row.quantity"
+            :quote="row.quote"
+          />
+        </template>
+      </el-table-column>
       <el-table-column
         label="操作"
         width="70"
@@ -231,6 +261,10 @@
   </RouteDialog>
 </template>
 <script setup lang="ts">
+import {
+  calculatePurchaseLineAmount,
+  PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT,
+} from '@mes/utils/procurement-amount';
 import { computed, ref } from 'vue';
 import type {
   PurchaseDemandDto,
@@ -250,19 +284,26 @@ import {
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import PurchaseCandidateSelect from './PurchaseCandidateSelect.vue';
 import PurchaseNumberInput from './PurchaseNumberInput.vue';
-import type { PurchaseOption } from './purchase-order-form';
+import PurchaseOrderAmountPreview from './PurchaseOrderAmountPreview.vue';
+import {
+  purchaseQuote,
+  purchaseQuoteFields,
+  type PurchaseOption,
+  type PurchaseQuoteFields,
+} from './purchase-order-form';
 
 interface Selection {
   key: number;
   item: PurchaseDemandDto;
   supplier: PurchaseOption | null;
   quantity: string;
+  quote: PurchaseQuoteFields;
   warning?: string;
 }
 const quantities = [
   { key: 'availableQuantity', label: '可用库存' },
-  { key: 'pendingQuantity', label: '未入库量' },
-  { key: 'draftQuantity', label: '已有草稿量' },
+  { key: 'draftQuantity', label: '采购单草稿' },
+  { key: 'pendingQuantity', label: '已下采购单' },
 ];
 const props = defineProps<{ active: boolean; scope: SubmissionScope }>();
 const emit = defineEmits<{ saved: [ids: string[]]; review: [] }>();
@@ -334,6 +375,7 @@ function add(item: PurchaseDemandDto) {
     key: ++nextKey,
     item,
     supplier: null,
+    quote: purchaseQuote(),
     quantity: duplicate || !qty ? '' : qty > 99999999n ? '99999999' : item.suggestedQuantity,
   });
 }
@@ -356,7 +398,7 @@ async function refreshSelected() {
       if (current) line.item = current;
     }
     command.reset();
-    fieldError.value = '已刷新需求。请核对保留的本次采购量和供应商。';
+    fieldError.value = '已刷新需求。请核对保留的供应商、本次采购量、无税单价和税率。';
     void load(page.value);
   } catch (error) {
     if (read.isCurrent()) fieldError.value = getRequestError(error).message;
@@ -368,7 +410,7 @@ async function save() {
   if (locked.value || conflict.value || !lines.value.length) return;
   fieldError.value = '';
   const body: DemandPurchaseDto = { lines: [] };
-  for (const { item, quantity, supplier, warning } of lines.value) {
+  for (const { item, quantity, supplier, warning, quote } of lines.value) {
     if (warning || !supplier || !/^[1-9]\d{0,7}$/.test(quantity)) {
       fieldError.value =
         item.materialCode + ' ' + (warning || '请选择供应商，采购量须为 1 至 99,999,999 的整数。');
@@ -380,12 +422,24 @@ async function save() {
       fieldError.value = item.materialCode + ' 在同一供应商下只能填写一次。';
       return;
     }
-    body.lines.push({
-      materialCode: item.materialCode,
-      fingerprint: item.fingerprint,
-      supplierId: supplier.id,
-      plannedQuantity: Number(quantity),
-    });
+    try {
+      const { taxExclusiveAmount, taxRatePercent } = calculatePurchaseLineAmount({
+        plannedQuantity: quantity,
+        ...quote,
+      });
+      body.lines.push({
+        materialCode: item.materialCode,
+        fingerprint: item.fingerprint,
+        supplierId: supplier.id,
+        plannedQuantity: Number(quantity),
+        taxExclusiveAmount,
+        taxRatePercent,
+      });
+    } catch (cause) {
+      if (!(cause instanceof RangeError)) throw cause;
+      fieldError.value = item.materialCode + ' · ' + supplier.label + ' ' + cause.message + '。';
+      return;
+    }
   }
   const result = await command.submit((options) => createDemandPurchaseOrders(body, options));
   if (result) saved(result);

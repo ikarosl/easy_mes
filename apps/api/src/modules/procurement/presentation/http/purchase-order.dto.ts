@@ -361,7 +361,7 @@ export class PurchaseDemandDto {
 export class PurchaseDemandPageDto extends PurchasePaginationDto {
   @ApiProperty({ type: [PurchaseDemandDto] }) items!: PurchaseDemandDto[];
 }
-export class DemandPurchaseLineDto {
+export class DemandPurchaseLineDto extends PurchaseAmountsDto {
   @ApiProperty(databaseId) @validateDatabaseId() supplierId!: string;
   @ApiProperty({ maxLength: 50 }) @IsString() @MaxLength(50) @Matches(/\S/) materialCode!: string;
   @ApiProperty() @IsString() @Matches(/^[0-9a-f]{64}$/) fingerprint!: string;

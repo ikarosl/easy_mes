@@ -3,16 +3,21 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { BomMaterialFilter } from '../application/ports/product-bom.repository.js';
 import type { CatalogPage } from '../application/ports/product.repository.js';
 import type { ProductBomMaterial } from '../domain/product-bom.js';
+import { normalizeProductSpecValues } from '../domain/product-spec-values.js';
 import { catalogLikePattern, queryCatalogPage } from './mysql-product-catalog.js';
 
-interface BomMaterialRow extends RowDataPacket, ProductBomMaterial {}
+export interface BomMaterialRow extends RowDataPacket, ProductBomMaterial {
+  spec_values?: unknown;
+}
 
 export const bomMaterialsWithCategory =
   'materials AS m JOIN item_categories AS c ON c.id = m.category_id';
 export const bomMaterialSelectionCondition =
   "m.status = 1 AND c.status = 1 AND c.item_kind = 'material'";
-export const bomMaterialColumns = `m.id AS materialId, m.material_code AS materialCode,
-  m.material_name AS materialName, m.unit`;
+export function bomMaterialColumns(includeSpecs = false): string {
+  return `m.id AS materialId, m.material_code AS materialCode,
+    m.material_name AS materialName, m.unit${includeSpecs ? ', m.spec_values' : ''}`;
+}
 
 export function listBomMaterialOptions(
   filter: BomMaterialFilter,
@@ -26,7 +31,7 @@ export function listBomMaterialOptions(
   }
   return queryCatalogPage<BomMaterialRow, ProductBomMaterial>(
     {
-      columns: bomMaterialColumns,
+      columns: bomMaterialColumns(filter.includeSpecs),
       from: bomMaterialsWithCategory,
       conditions,
       parameters,
@@ -47,7 +52,7 @@ export function getBomMaterials(
   return withActiveConnection(pool, async (connection) => {
     if (lock && connection === pool) throw new Error('必须在业务事务内锁定物料');
     const [rows] = await connection.execute<BomMaterialRow[]>(
-      `SELECT ${bomMaterialColumns}
+      `SELECT ${bomMaterialColumns()}
        FROM ${bomMaterialsWithCategory}
        WHERE m.id IN (${databaseIdPlaceholders(materialIds)})
        ${lock ? `AND ${bomMaterialSelectionCondition} FOR SHARE` : ''}`,
@@ -75,7 +80,13 @@ export function databaseIdPlaceholders(ids: readonly string[]): string {
   return ids.map(() => 'CAST(? AS UNSIGNED)').join(', ');
 }
 
-export function mapBomMaterial(row: ProductBomMaterial): ProductBomMaterial {
+export function mapBomMaterial(row: BomMaterialRow): ProductBomMaterial {
   const { materialId, materialCode, materialName, unit } = row;
-  return { materialId, materialCode, materialName, unit };
+  const material: ProductBomMaterial = { materialId, materialCode, materialName, unit };
+  if (row.spec_values !== undefined) {
+    material.specValues = normalizeProductSpecValues(
+      typeof row.spec_values === 'string' ? JSON.parse(row.spec_values) : row.spec_values,
+    );
+  }
+  return material;
 }

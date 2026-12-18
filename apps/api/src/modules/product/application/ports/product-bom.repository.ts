@@ -1,7 +1,11 @@
 import type { ProductBom, ProductBomMaterial, UpdateProductBom } from '../../domain/product-bom.js';
 import type { CatalogPage, CatalogPageFilter } from './product.repository.js';
 
-export interface BomMaterialFilter extends CatalogPageFilter {
+export interface BomReadOptions {
+  includeSpecs?: boolean;
+}
+
+export interface BomMaterialFilter extends CatalogPageFilter, BomReadOptions {
   keyword?: string;
 }
 
@@ -12,7 +16,7 @@ export interface ProductBomUpdateContext {
 }
 
 export abstract class ProductBomRepository {
-  abstract getProductBom(productId: string): Promise<ProductBom>;
+  abstract getProductBom(productId: string, options?: BomReadOptions): Promise<ProductBom>;
   abstract lockProductBom(productId: string): Promise<ProductBom>;
   abstract updateProductBom(
     productId: string,

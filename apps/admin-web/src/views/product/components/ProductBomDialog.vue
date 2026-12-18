@@ -97,15 +97,31 @@
       </el-table-column>
       <el-table-column
         label="单位"
-        width="120"
+        width="80"
       >
         <template #default="{ row }">
           {{ row.material?.unit ?? '—' }}
         </template>
       </el-table-column>
       <el-table-column
+        label="规格参数"
+        min-width="200"
+      >
+        <template #default="{ row }">
+          <el-tooltip
+            v-if="row.material?.specValues?.rows.length"
+            :popper-style="{ maxWidth: '480px', whiteSpace: 'normal', overflowWrap: 'anywhere' }"
+            placement="top"
+          >
+            <template #content>{{ formatSpecSummary(row.material.specValues) }}</template>
+            <div class="bom-spec-summary">{{ formatSpecSummary(row.material.specValues) }}</div>
+          </el-tooltip>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
+      <el-table-column
         label="单耗"
-        min-width="180"
+        width="160"
       >
         <template #default="{ row, $index }">
           <el-form-item
@@ -183,6 +199,7 @@ import RouteDialog from '../../../components/RouteDialog.vue';
 import SubmissionNotice from '../../../components/requests/SubmissionNotice.vue';
 import { useBomDialog } from '../../../composables/use-bom-dialog';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
+import { formatSpecSummary } from '../catalog-presentation';
 import { canShowCatalogError } from '../use-catalog-list';
 
 const props = defineProps<{
@@ -376,6 +393,11 @@ async function saveBom(): Promise<void> {
 }
 .material-table :deep(.el-input-number) {
   width: 100%;
+}
+.bom-spec-summary {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .bom-field {
   margin: 0;

@@ -27,7 +27,12 @@
               class="expand-column"
               aria-label="补充信息"
             ></th>
-            <th scope="col">到货行（选填）</th>
+            <th
+              v-if="showReceiptColumn"
+              scope="col"
+            >
+              {{ showReceiptControls ? '到货行（选填）' : '到货来源' }}
+            </th>
             <th scope="col">采购行</th>
             <th scope="col">本次实收</th>
             <th scope="col">库存批次</th>
@@ -42,6 +47,7 @@
             :index="index"
             :lines="draft.lines"
             :disabled="disabled"
+            :show-receipt-column="showReceiptColumn"
             :active="active"
             :show-errors="showErrors"
             @remove="draft.lines.splice(index, 1)"
@@ -56,6 +62,7 @@ import { Plus } from '@element-plus/icons-vue';
 import { inventoryMaxLines } from '@mes/contracts/inventory';
 import { computed } from 'vue';
 import InlineHint from '../../components/InlineHint.vue';
+import { showReceiptControls } from '../procurement/receipt-visibility';
 import PurchaseInboundDraftRow from './PurchaseInboundDraftRow.vue';
 import {
   duplicateReceiptLineIds,
@@ -64,6 +71,9 @@ import {
 } from './purchase-inbound-draft';
 defineProps<{ active: boolean; disabled: boolean; showErrors: boolean }>();
 const draft = defineModel<PurchaseInboundDraft>({ required: true });
+const showReceiptColumn = computed(
+  () => showReceiptControls || draft.value.lines.some((line) => line.source),
+);
 const duplicates = computed(() =>
   duplicateReceiptLineIds(draft.value.lines.map((line) => line.source?.receiptLineId)),
 );
