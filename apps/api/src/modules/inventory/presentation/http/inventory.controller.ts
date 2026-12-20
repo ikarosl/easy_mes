@@ -54,6 +54,7 @@ import {
   BatchSupplierUpdateDto,
   CorrectInventoryLineDto,
   BatchDetailsUpdateDto,
+  BatchStatusUpdateDto,
   InventorySourceSearchDto,
   PurchaseBatchQueryDto,
   CreateInventoryOrderDto,
@@ -413,6 +414,20 @@ export class InventoryController {
     @Req() req: ApiRequest,
   ) {
     return this.inventory.updateBatchDetails(id, input, this.batchContext(req));
+  }
+
+  @Patch('batches/:id/status')
+  @RequirePermission([inbound.confirm, purchaseInbound.confirm])
+  @ApiOperation({ operationId: 'updateInventoryBatchStatus', summary: '变更库存批次状态' })
+  @ApiOkResponse({ type: InventoryCommandResultDto })
+  @ApiHeader(idempotencyHeader)
+  @ApiConflictResponse({ type: ApiErrorDto })
+  updateBatchStatus(
+    @Param() { id }: InventoryOrderIdDto,
+    @Body() input: BatchStatusUpdateDto,
+    @Req() req: ApiRequest,
+  ) {
+    return this.inventory.updateBatchStatus(id, input, this.batchContext(req));
   }
 
   @Patch('batches/:id/supplier')

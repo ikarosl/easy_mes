@@ -1643,6 +1643,8 @@ export interface InventoryBatchDto {
   name: string;
   unit: string;
   batchStatus: string;
+  /** 本批各库存状态合计的账面数量。 */
+  bookQuantity: string;
   availableQuantity: string;
   /** 本批可领用账面量扣除生产预留后的数量。 */
   availableToAllocateQuantity: string;
@@ -2131,6 +2133,29 @@ export interface BatchDetailsUpdateDto {
    * @nullable
    */
   batchRemark?: string | null;
+}
+
+export type BatchStatusUpdateDtoStatus =
+  (typeof BatchStatusUpdateDtoStatus)[keyof typeof BatchStatusUpdateDtoStatus];
+
+export const BatchStatusUpdateDtoStatus = {
+  available: 'available',
+  frozen: 'frozen',
+  disabled: 'disabled',
+} as const;
+
+export interface BatchStatusUpdateDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  status: BatchStatusUpdateDtoStatus;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  reason: string;
 }
 
 export interface BatchSupplierUpdateDto {

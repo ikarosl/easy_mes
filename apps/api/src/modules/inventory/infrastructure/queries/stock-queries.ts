@@ -150,6 +150,7 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
     values,
   );
   const usable = "b.batch_status = 'available' AND q.stock_status = 'available'";
+  const bookQuantity = 'COALESCE(SUM(q.current_quantity),0)';
   const availableQuantity = `COALESCE(SUM(CASE WHEN ${usable} THEN q.current_quantity ELSE 0 END),0)`;
   const allocatable = `CASE WHEN ${enabledMaterial}
     THEN GREATEST(${availableQuantity} - COALESCE(a.reserved_quantity, 0), 0) ELSE 0 END`;
@@ -164,6 +165,7 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
     b.storage_location AS storageLocation, b.expires_on AS expiresOn, b.batch_parameter AS batchParameter,
     b.batch_remark AS batchRemark,
     CASE WHEN SUM(q.current_quantity) > 0 THEN DATEDIFF(b.expires_on, CURRENT_DATE) END AS expiryDays,
+    CAST(${bookQuantity} AS CHAR) AS bookQuantity,
     CAST(${availableQuantity} AS CHAR) AS availableQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity
     FROM item_batch b LEFT JOIN inventory_batch_balance q ON q.batch_id = b.id

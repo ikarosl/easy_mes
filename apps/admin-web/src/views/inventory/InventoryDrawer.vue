@@ -79,6 +79,10 @@
             >{{ formatInventoryQuantity(batch.availableQuantity) }}
             {{ batch.unit }}</el-descriptions-item
           >
+          <el-descriptions-item label="账面数量"
+            >{{ formatInventoryQuantity(batch.bookQuantity ?? '0') }}
+            {{ batch.unit }}</el-descriptions-item
+          >
           <el-descriptions-item
             v-if="kind === 'material'"
             label="可分配"
@@ -215,7 +219,7 @@
           @tab-change="changeMaterialView"
         >
           <el-tab-pane
-            label="可用批次"
+            label="库存批次"
             name="available"
             lazy
           >

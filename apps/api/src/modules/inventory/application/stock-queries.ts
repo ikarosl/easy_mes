@@ -83,6 +83,7 @@ export interface InventoryBatch extends BatchDetails {
   name: string;
   unit: string;
   batchStatus: string;
+  bookQuantity: string;
   availableQuantity: string;
   availableToAllocateQuantity: string;
 }

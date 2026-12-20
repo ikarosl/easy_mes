@@ -1,4 +1,8 @@
-import type { InventorySourceType, InventoryTargetMode } from '@mes/contracts/inventory';
+import type {
+  InventoryBatchStatus,
+  InventorySourceType,
+  InventoryTargetMode,
+} from '@mes/contracts/inventory';
 import type { OutstandingMaterialDemand } from '../../production/public.js';
 import type {
   InventoryBalance,
@@ -110,6 +114,11 @@ export abstract class InventoryRepository {
   abstract updateBatchDetails(
     id: string,
     input: BatchDetailsInput & StockVersionInput,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
+  abstract updateBatchStatus(
+    id: string,
+    input: { version: number; status: InventoryBatchStatus; reason: string },
     context: StockWriteContext,
   ): Promise<StockWriteResult>;
   abstract updateBatchSupplier(

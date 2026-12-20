@@ -47,9 +47,7 @@
       :data="result?.items ?? []"
       :row-class-name="expiryRowClass"
       row-key="id"
-      :empty-text="
-        error ? '库存批次未加载' : materialId ? '暂无可用库存批次' : '当前筛选下暂无库存批次'
-      "
+      :empty-text="error ? '库存批次未加载' : '当前筛选下暂无库存批次'"
     >
       <el-table-column
         v-if="!materialId"
@@ -128,6 +126,13 @@
         <template #default="{ row }">{{ row.batchParameter || '—' }}</template>
       </el-table-column>
       <el-table-column
+        label="批次备注"
+        min-width="180"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">{{ row.batchRemark || '—' }}</template>
+      </el-table-column>
+      <el-table-column
         label="批次状态"
         width="94"
       >
@@ -136,6 +141,15 @@
             batchStatusMeta(row.batchStatus).label
           }}</el-tag>
         </template>
+      </el-table-column>
+      <el-table-column
+        label="账面数量"
+        min-width="100"
+        align="right"
+      >
+        <template #default="{ row }"
+          >{{ formatInventoryQuantity(row.bookQuantity ?? '0') }} {{ row.unit }}</template
+        >
       </el-table-column>
       <el-table-column
         label="可用库存"
@@ -222,8 +236,8 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
           ...filters,
           kind: props.kind,
           materialId: props.materialId,
-          batchStatus: props.materialId ? 'available' : filters.batchStatus,
-          positiveAvailableOnly: props.materialId ? true : undefined,
+          batchStatus: filters.batchStatus,
+          positiveAvailableOnly: undefined,
         },
         { signal },
       );

@@ -9,6 +9,7 @@ import {
   inventorySourceTypes,
   inventoryTargetModes,
   outputInboundLimit,
+  type InventoryBatchStatus,
   type InventorySourceType,
   type InventoryTargetMode,
 } from '@mes/contracts/inventory';
@@ -381,6 +382,19 @@ export class BatchDetailsUpdateDto extends IntersectionType(
   InventoryVersionDto,
   BatchDetailsInputDto,
 ) {}
+
+export class BatchStatusUpdateDto extends InventoryVersionDto {
+  @ApiProperty({ enum: inventoryBatchStatuses })
+  @IsIn(inventoryBatchStatuses)
+  status!: InventoryBatchStatus;
+
+  @ApiProperty({ minLength: 1, maxLength: 2000 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  reason!: string;
+}
 
 export class BatchSupplierUpdateDto extends InventoryVersionDto {
   @ApiProperty({ ...idField, nullable: true })

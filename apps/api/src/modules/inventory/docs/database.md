@@ -59,7 +59,7 @@
 | `manual_unit_price VARCHAR(100)`（可空）、`price_source VARCHAR(16)`（可空） | 手动单价沿用采购报价的非负十进制输入。默认采用 `manual` 手动价或 `purchase` 采购推算价，未选择时留空。采购推算价按[采购取价公式](../../procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算)实时计算，批次修改用版本号核对。 |
 | `batch_status VARCHAR(24)`、`version INT UNSIGNED`、`created_by`、`created_at` | 初始 `available`，冻结为 `frozen`，停用为 `disabled`。版本默认 1。保留建批人和建批时间。 |
 
-批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录有效期至、库位、参数和批次备注，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
+批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录有效期至、库位、参数和批次备注，`inventory.batch.status` 记录批次状态变更原因、前后状态和状态变更时的批次版本，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
 
 ### 库存流水与余额缓存
 
@@ -74,6 +74,8 @@
 仓库在同一事务内追加流水并更新对应缓存。物料记账更新两张缓存，成品记账只更新批次余额。核对或重建时按流水汇总数量，物料余额按批次当前状态归类。查不到对应的余额行时，数量按零计。
 
 冻结物料批次时，批次账面数量不变。库存模块在变更状态的同一事务内，将这批数量从物料余额的可用批次移到冻结批次。页面上可用库存和可领用账面量的区别见[库存余额](../README.md#库存历史和当前余额分别查哪里)。
+
+批次状态变更使用批次版本号并在同一事务中更新余额。状态变更原因写入 `inventory.batch.status` 操作日志。成品不维护物料余额缓存，仍按 `inventory_batch_balance` 查询账面数量。冻结和停用批次不作为正常出库候选，确认待确认出库单时也要重新核对批次状态。
 
 ### 数量更正
 
