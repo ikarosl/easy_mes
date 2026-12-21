@@ -175,6 +175,7 @@ export function describeTaskChange(
     'production-task.reopen',
   ].includes(action);
   const allowsReason = [
+    'production-task.update',
     'production-task.assign-work-order',
     'production-task.correct-product',
   ].includes(action);

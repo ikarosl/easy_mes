@@ -1,7 +1,7 @@
 import { taskPermissions } from '@mes/contracts/production';
 import { useAuthStore } from '../../../stores/auth';
 import type { ProductionTaskItem } from './task-requests';
-import { canOpenTaskEditor, type TaskCommand } from './task-presentation';
+import { canEditTaskPlan, canOpenTaskEditor, type TaskCommand } from './task-presentation';
 
 export type TaskFormMode = 'market' | 'assign' | 'technical';
 export function useTaskAccess() {
@@ -17,7 +17,7 @@ export function useTaskAccess() {
   function canEdit(task: ProductionTaskItem, mode: TaskFormMode) {
     if (!canOpenTaskEditor(task)) return false;
     if (mode === 'market')
-      return task.status === 'draft' && auth.hasPermission(taskPermissions.create);
+      return canEditTaskPlan(task) && auth.hasPermission(taskPermissions.create);
     if (mode === 'assign') return task.status !== 'completed' && supervisor();
     return canPrepare(task) && (task.status === 'draft' || !task.workOrderId);
   }

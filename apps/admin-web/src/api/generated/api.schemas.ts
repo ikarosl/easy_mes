@@ -5913,6 +5913,11 @@ export interface UpdateProductionTaskDto {
    */
   orderedRouteStepIds?: string[];
   /**
+   * 仅下达后修改订单数量时必填，其他情况不传。
+   * @maxLength 5000
+   */
+  reason?: string;
+  /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */

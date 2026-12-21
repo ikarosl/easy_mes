@@ -93,6 +93,7 @@ export type TaskChange =
   | {
       type: 'update';
       taskNo: string;
+      reason?: string;
       plan: TaskPlan;
       steps?: TaskStepDraft[];
       product: TaskProductSnapshot;

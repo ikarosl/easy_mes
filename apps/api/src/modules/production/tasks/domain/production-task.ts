@@ -61,6 +61,7 @@ export const taskMaterialStatuses = ['unconfigured', 'requested', 'closed'] as c
 export type TaskMaterialStatus = (typeof taskMaterialStatuses)[number];
 
 export type UpdateTaskInput = Partial<CreateTaskInput> & {
+  reason?: string;
   ownerId?: string;
   routeId?: string | null;
   routeStepIds?: string[];
@@ -219,10 +220,19 @@ export function taskPlanChanges(before: TaskPlan, after: TaskPlan): (keyof TaskP
   return taskPlanFields.filter((field) => before[field] !== after[field]);
 }
 
+export const releasedMarketFields: readonly (keyof TaskPlan)[] = [
+  'marketOwnerId',
+  'plannedQuantity',
+  'planStartDate',
+  'planEndDate',
+  'remark',
+];
+
 export function assertTaskCanBeEdited(
   task: TaskRecord,
   planChanges: readonly (keyof TaskPlan)[],
   changingOrderOrProduct: boolean,
+  reason?: string,
 ): void {
   if (task.status === 'cancelled') {
     throw taskStateConflict('已取消的生产任务不能编辑');
@@ -230,8 +240,22 @@ export function assertTaskCanBeEdited(
   if (task.status === 'completed' && (planChanges.length > 0 || !changingOrderOrProduct)) {
     throw taskStateConflict('已结束的任务只能更改所属工单或更正成品');
   }
-  if (task.status !== 'draft' && planChanges.some((field) => field !== 'ownerId')) {
-    throw taskStateConflict('任务下达后只能更换技术负责人、调整所属工单或更正成品');
+  if (
+    task.status !== 'draft' &&
+    planChanges.some((field) => field !== 'ownerId' && !releasedMarketFields.includes(field))
+  ) {
+    throw taskStateConflict('任务下达后不能修改产品型号、任务类型和工艺路线');
+  }
+  if (task.status !== 'draft' && planChanges.includes('plannedQuantity')) {
+    if (!reason?.trim()) {
+      throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写订单数量变更原因');
+    }
+  } else if (reason !== undefined) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '仅下达后修改订单数量时填写变更原因',
+    );
   }
 }
 
