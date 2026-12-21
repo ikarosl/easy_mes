@@ -165,6 +165,7 @@ export abstract class InventoryRepository {
   ): Promise<InventoryPage<PurchaseInboundSource>>;
   abstract listTransactions(
     query: StockSearch & { batchId: string },
+    canViewMaterials: boolean,
   ): Promise<InventoryPage<InventoryTransaction>>;
   abstract createDraft(
     direction: InventoryDirection,

@@ -363,7 +363,7 @@ import { productionOutputNo } from '@mes/contracts/production';
 import {
   inventoryDirections,
   inventoryItemKindLabels,
-  inventoryPermissions,
+  inventoryViewPermissions,
   productionIssuePermissions,
   type InventoryDirection,
 } from '@mes/contracts/inventory';
@@ -423,7 +423,7 @@ watch(
 );
 const detailsTable = useTemplateRef<TableInstance>('detailsTable');
 const canBrowseStock = computed(
-  () => props.browse && auth.hasPermission(inventoryPermissions.view),
+  () => props.browse && inventoryViewPermissions[props.order.kind].some(auth.hasPermission),
 );
 const canBrowsePurchases = computed(
   () => props.browse && auth.hasPermission(purchaseOrderPermissions.view),

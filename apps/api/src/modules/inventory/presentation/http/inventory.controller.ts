@@ -1,6 +1,7 @@
 import {
   inventoryPermissions,
   inventorySourceTypes,
+  inventoryViewPermissions,
   isProductionStockSource,
   materialAllocationPermissions,
   otherInboundPermissions as inbound,
@@ -41,12 +42,12 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { RequirePermission } from '../../../../common/security/auth.decorators.js';
+import { CurrentActor, RequirePermission } from '../../../../common/security/auth.decorators.js';
 import type { ApiRequest } from '../../../../common/http/request-context.middleware.js';
 import { readIdempotencyKey } from '../../../../common/idempotency/idempotency-key.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
 import { InventoryRepository } from '../../application/inventory.repository.js';
-import { IdentityService } from '../../../identity/public.js';
+import { type IdentityPrincipal, IdentityService } from '../../../identity/public.js';
 import type { InventoryDirection } from '../../application/stock-queries.js';
 import {
   CancelInventoryOrderDto,
@@ -101,6 +102,7 @@ const idempotencyHeader = {
   schema: { type: 'string' as const, maxLength: 150 },
 };
 
+const stockViewPermissions = Object.values(inventoryViewPermissions).flat();
 const stockBatchOptionPermissions = [
   inbound.create,
   inbound.update,
@@ -209,10 +211,13 @@ export class InventoryController {
   }
 
   @Get('batches')
-  @RequirePermission(inventoryPermissions.view)
+  @RequirePermission(stockViewPermissions)
   @ApiOperation({ operationId: 'listInventoryBatches', summary: '查询物料或成品的库存批次' })
   @ApiOkResponse({ type: InventoryBatchPageDto })
-  batches(@Query() query: InventoryBatchQueryDto) {
+  batches(@Query() query: InventoryBatchQueryDto, @CurrentActor() actor: IdentityPrincipal) {
+    if (!permissionMatches(actor.permissions, inventoryViewPermissions[query.kind])) {
+      throw new ForbiddenException();
+    }
     return this.inventory.listBatches(query);
   }
 
@@ -231,14 +236,18 @@ export class InventoryController {
   }
 
   @Get('transactions')
-  @RequirePermission(inventoryPermissions.view)
+  @RequirePermission(stockViewPermissions)
   @ApiOperation({
     operationId: 'listInventoryTransactions',
     summary: '按批次查询已入账流水及来源明细',
   })
   @ApiOkResponse({ type: InventoryTransactionPageDto })
-  ledger(@Query() query: InventoryLedgerQueryDto) {
-    return this.inventory.listTransactions(query);
+  ledger(@Query() query: InventoryLedgerQueryDto, @CurrentActor() actor: IdentityPrincipal) {
+    const canViewMaterials = permissionMatches(
+      actor.permissions,
+      inventoryViewPermissions.material,
+    );
+    return this.inventory.listTransactions(query, canViewMaterials);
   }
 
   @Get('item-options')

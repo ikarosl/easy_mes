@@ -83,7 +83,7 @@
 
 <script setup lang="ts">
 import {
-  inventoryPermissions,
+  inventoryViewPermissions,
   materialAllocationPermissions,
   purchaseInboundPermissions,
   readablePurchaseSourceOrders,
@@ -130,7 +130,7 @@ const allocationOpening = shallowRef(0);
 const allocationDialog =
   useTemplateRef<InstanceType<typeof MaterialAllocationDialog>>('allocationDialog');
 const tabScroll = new Map<InventoryTab, number>();
-const canViewStock = computed(() => auth.hasPermission(inventoryPermissions.view));
+const canViewStock = computed(() => inventoryViewPermissions[props.kind].some(auth.hasPermission));
 const canOpenAllocations = computed(
   () => props.kind === 'material' && auth.hasPermission(materialAllocationPermissions.view),
 );

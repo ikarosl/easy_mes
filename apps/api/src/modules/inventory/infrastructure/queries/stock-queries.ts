@@ -481,7 +481,10 @@ export function listLineCorrections(
   });
 }
 
-export function listTransactions(query: StockSearch & { batchId: string }) {
+export function listTransactions(
+  query: StockSearch & { batchId: string },
+  canViewMaterials: boolean,
+) {
   const values = [query.batchId];
   let sql = `SELECT CAST(t.id AS CHAR) AS id, CAST(t.batch_id AS CHAR) AS batchId,b.batch_code AS batchCode,
     CAST(COALESCE(hi.id,ho.id) AS CHAR) AS orderId,COALESCE(hi.inbound_no,ho.outbound_no) AS orderNo,
@@ -498,6 +501,7 @@ export function listTransactions(query: StockSearch & { batchId: string }) {
     LEFT JOIN outbound_detail o ON COALESCE(c.original_detail_type, t.detail_type) = 'outbound_detail'
       AND o.id = COALESCE(c.original_detail_id, t.detail_id)
     LEFT JOIN outbound_order ho ON ho.id = o.outbound_id WHERE t.batch_id = CAST(? AS UNSIGNED)`;
+  if (!canViewMaterials) sql += ' AND b.product_id IS NOT NULL';
   if (query.transactionId) {
     sql += ' AND t.id = CAST(? AS UNSIGNED)';
     values.push(query.transactionId);

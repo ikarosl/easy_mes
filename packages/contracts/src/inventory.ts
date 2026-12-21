@@ -2,6 +2,12 @@ import { purchaseOrderPermissions } from './procurement.js';
 
 export const inventoryPermissions = {
   view: 'warehouse:inventory:view',
+  viewFinishedProduct: 'warehouse:finished-product-inventory:view',
+} as const;
+
+export const inventoryViewPermissions = {
+  material: [inventoryPermissions.view],
+  finished_product: [inventoryPermissions.view, inventoryPermissions.viewFinishedProduct],
 } as const;
 
 export const materialAllocationPermissions = {

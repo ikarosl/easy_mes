@@ -44,6 +44,12 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     name: '查看库存和批次流水',
     code: inventoryPermissions.view,
   },
+  {
+    parentGroup: '仓储管理',
+    group: '库存查询',
+    name: '查看成品库存',
+    code: inventoryPermissions.viewFinishedProduct,
+  },
   ...[
     { group: '其他入库', permissions: otherInboundPermissions },
     { group: '其他出库', permissions: otherOutboundPermissions },

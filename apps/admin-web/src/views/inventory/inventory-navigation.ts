@@ -1,5 +1,5 @@
 import {
-  inventoryPermissions,
+  inventoryViewPermissions,
   materialAllocationPermissions,
   otherInboundPermissions,
   otherOutboundPermissions,
@@ -19,17 +19,18 @@ export const inventoryRouteNames = {
 } as const;
 
 const sharedInventoryPagePermissions = [
-  inventoryPermissions.view,
   otherInboundPermissions.view,
   otherOutboundPermissions.view,
 ] as const;
 
 export const inventoryPagePermissions = [
+  ...inventoryViewPermissions.finished_product,
   ...sharedInventoryPagePermissions,
   outputInboundPermissions.view,
 ] as const;
 
 export const materialInventoryPagePermissions = [
+  ...inventoryViewPermissions.material,
   ...sharedInventoryPagePermissions,
   purchaseInboundPermissions.view,
   purchaseInboundPermissions.create,

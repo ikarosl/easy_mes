@@ -1,3 +1,4 @@
+import { inventoryPermissions } from '@mes/contracts/inventory';
 import {
   productionOutputPermissions,
   taskPermissions,
@@ -84,13 +85,14 @@ export const identityRoleTemplates: readonly IdentityRoleTemplate[] = [
     name: '生产主管',
     code: 'production_supervisor',
     description:
-      '拥有生产组长的全部权限，另可管理任务状态、办理任务用料、登记和撤销产出，可通过接口更改工单归属。',
+      '拥有生产组长的全部权限，另可管理任务状态、办理任务用料、登记和撤销产出、查看成品库存，可通过接口更改工单归属。',
     permissionCodes: [
       ...teamLeader,
       taskPermissions.update,
       taskPermissions.transition,
       productionOutputPermissions.confirm,
       productionOutputPermissions.revoke,
+      inventoryPermissions.viewFinishedProduct,
     ],
   },
   {
