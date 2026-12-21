@@ -40,9 +40,18 @@
             label="批次状态"
             class-name="batch-status"
           >
-            <el-tag :type="batchStatusMeta(batch.batchStatus).type">{{
-              batchStatusMeta(batch.batchStatus).label
-            }}</el-tag>
+            <span class="batch-status-content">
+              <el-tag :type="batchStatusMeta(batch.batchStatus).type">{{
+                batchStatusMeta(batch.batchStatus).label
+              }}</el-tag>
+              <BatchStatusActions
+                :key="batch.id"
+                :batch="batch"
+                :enabled="visible"
+                :reload="load"
+                @saved="batchSaved"
+              />
+            </span>
           </el-descriptions-item>
           <el-descriptions-item :label="inventoryItemKindLabels[kind]"
             >{{ batch.code }} · {{ batch.name }}</el-descriptions-item
@@ -282,6 +291,7 @@ import { useLatestReadRequest } from '../../composables/requests/use-latest-read
 import { useAuthStore } from '../../stores/auth';
 import BatchPricingPanel from './BatchPricingPanel.vue';
 import BatchDetailsEditor from './BatchDetailsEditor.vue';
+import BatchStatusActions from './BatchStatusActions.vue';
 import BatchSupplierField from './BatchSupplierField.vue';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
 import InventoryMaterialDemandPanel from './InventoryMaterialDemandPanel.vue';
@@ -470,6 +480,15 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
 }
 .batch-overview :deep(.batch-status) {
   width: 23%;
+}
+.batch-overview :deep(.batch-status .el-descriptions__content) {
+  white-space: nowrap;
+}
+.batch-status-content {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .batch-overview :deep(.el-descriptions__content) {
   overflow-wrap: anywhere;
