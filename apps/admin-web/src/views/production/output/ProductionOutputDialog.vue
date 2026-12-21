@@ -55,7 +55,7 @@
               >
             </el-alert>
             <InlineHint>
-              只填本次交付的合格品数量。请核对已有记录，按卡登记过的实物不要再填。分次交货请分笔登记，仓库按整笔入库。
+              只填本次交付的合格品数量。请核对实物和已有产出记录，按卡或手动登记过的实物都不要再填。分次交货请分笔登记，仓库按整笔入库。
             </InlineHint>
             <el-form
               label-position="top"
@@ -103,10 +103,10 @@
             class="confirmation"
             aria-live="polite"
           >
-            <strong>
-              <template v-if="!manual">已选 {{ chosen.length }} 盘，</template>
-              本次 {{ formatQuantity(amount, result?.unit) }}
-            </strong>
+            <span v-if="!manual">已选 {{ chosen.length }} 盘</span>
+            <span>
+              本次 <span class="output-amount">{{ formatQuantity(amount, result?.unit) }}</span>
+            </span>
             <span v-if="projected !== undefined">
               登记后累计 {{ formatQuantity(projected, result?.unit) }}
             </span>
@@ -118,16 +118,6 @@
             登记后将超出订单数量
             {{ formatQuantity(excess, result?.unit) }}。请核对是否重复登记，数量无误可继续。
           </InlineHint>
-          <el-checkbox
-            v-model="verified"
-            :disabled="!amount || busy || locked || !ready"
-          >
-            {{
-              manual
-                ? '已核对实物和已有产出记录，确认本次没有重复登记'
-                : '已核对卡号和数量，所选各盘整盘合格'
-            }}
-          </el-checkbox>
           <SubmissionNotice
             :message="failure"
             :unconfirmed="unconfirmed"
@@ -214,7 +204,6 @@ const mode = ref<'tracking' | 'manual'>('tracking');
 const manual = computed(() => mode.value === 'manual');
 const quantityText = ref('');
 const remark = ref('');
-const verified = ref(false);
 const manualQuantity = computed(() => parseProductionQuantity(quantityText.value));
 const amount = computed(() => (manual.value ? (manualQuantity.value ?? 0) : totalQuantity.value));
 const summary = computed(() => history.value?.summary);
@@ -254,7 +243,6 @@ const canSubmit = computed(
   () =>
     props.visible &&
     auth.hasPermission(productionOutputPermissions.confirm) &&
-    verified.value &&
     ready.value &&
     amount.value > 0 &&
     !scanText.value.trim() &&
@@ -264,16 +252,7 @@ const canSubmit = computed(
 useTrackingCloseGuard(props.routeName, () =>
   submitting.value ? 'saving' : dirty.value || unconfirmed.value ? 'dirty' : 'clean',
 );
-watch([selected, quantityText, remark], () => {
-  verified.value = false;
-  reset();
-});
-watch(
-  () => summary.value?.availableQuantity,
-  () => {
-    verified.value = false;
-  },
-);
+watch([selected, quantityText, remark], () => reset());
 
 async function switchMode(next: unknown): Promise<void> {
   if (
@@ -326,7 +305,6 @@ async function saved(data?: { ids: string[] }): Promise<void> {
   }
   quantityText.value = '';
   remark.value = '';
-  verified.value = false;
   refreshOutputAndTracking(props.taskId);
   await refresh();
 }
@@ -369,10 +347,12 @@ async function retryOriginal(): Promise<void> {
   margin-bottom: 14px;
   border-bottom: 1px solid var(--el-border-color-light);
 }
-.task-identity strong,
-.confirmation strong {
+.task-identity strong {
   font-size: 16px;
   color: var(--el-text-color-primary);
+}
+.output-amount {
+  color: var(--el-color-primary-dark-2);
 }
 .registration-body,
 .registration-input {
@@ -386,10 +366,6 @@ async function retryOriginal(): Promise<void> {
 }
 .registration-input :deep(.el-form-item:last-child) {
   margin-bottom: 0;
-}
-.registration-input :deep(.el-checkbox) {
-  height: auto;
-  white-space: normal;
 }
 .unit {
   margin-left: 8px;
