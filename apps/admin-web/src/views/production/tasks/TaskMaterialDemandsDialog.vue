@@ -260,7 +260,7 @@
         tone="warning"
         class="message"
       >
-        任务成品已从 {{ task.productCode }} 更正为 {{ taskInfo.productCode }}，请核对本次需求。
+        任务产品已从 {{ task.productCode }} 更正为 {{ taskInfo.productCode }}，请核对本次需求。
       </InlineHint>
       <TaskInitialMaterialEditor
         v-if="mode === 'initial' && basis?.lines.length && !basis.initialConfirmed"
@@ -484,9 +484,9 @@ const blockedReason = computed(() => {
   if (!canWrite.value) return '已下达或正在执行的任务可以办理用料需求。';
   if (mode.value === 'initial') {
     if (basis.value?.initialConfirmed) return '任务已确认初始需求，缺料时可人工追加。';
-    if (basis.value && !basis.value.lines.length) return '当前成品没有可带出的物料清单。';
+    if (basis.value && !basis.value.lines.length) return '当前产品没有可带出的物料清单。';
     if (basis.value?.lines.some((line) => !line.selectable))
-      return '物料或直属分类已停用，请核对成品物料清单。';
+      return '物料或直属分类已停用，请核对产品物料清单。';
   }
   if (mode.value === 'close' && !closeLine.value) return '当前需求已关闭或领齐。';
   return '';

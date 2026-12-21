@@ -911,7 +911,7 @@ export class TrackingWorkbenchSummaryDto implements TrackingWorkbenchSummary {
 
   @ApiProperty({
     ...nonnegativeInteger,
-    description: '当前任务的成品已确认且未撤销的产出量，含手动登记。',
+    description: '当前任务的产品已确认且未撤销的产出量，含手动登记。',
   })
   availableQuantity!: number;
 }

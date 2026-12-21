@@ -274,7 +274,7 @@ export class MysqlProductRepository extends ProductRepository {
   lockWorkOrderProduct(id: string): Promise<WorkOrderProductOption | null> {
     const pool = getPool();
     return withActiveConnection(pool, (connection) => {
-      if (connection === pool) throw new Error('必须在保存工单的事务内核对成品');
+      if (connection === pool) throw new Error('必须在保存工单的事务内核对产品');
       return readWorkOrderProductForShare(connection, id);
     });
   }
@@ -309,7 +309,7 @@ async function readProduct(
      WHERE p.id = ${lookupId} AND c.item_kind = ? ${lock ? 'FOR UPDATE OF p' : ''}`,
     id === null ? [finishedProductKind] : [id, finishedProductKind],
   );
-  if (!row) throw new BusinessRuleError('not-found', productErrorCodes.notFound, '成品不存在');
+  if (!row) throw new BusinessRuleError('not-found', productErrorCodes.notFound, '产品不存在');
   return mapProduct(row);
 }
 
@@ -317,7 +317,7 @@ function productCodeTaken(): BusinessRuleError {
   return new BusinessRuleError(
     'conflict',
     productErrorCodes.codeTaken,
-    '成品编码已存在，请使用其他编码',
+    '产品编码已存在，请使用其他编码',
   );
 }
 

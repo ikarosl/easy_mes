@@ -213,7 +213,7 @@ export class ProductionTaskService {
         throw new BusinessRuleError(
           'invalid-input',
           taskErrorCodes.productRequired,
-          '请先选择成品',
+          '请先选择产品',
         );
       const order =
         currentOrder?.id === workOrderId
@@ -223,7 +223,7 @@ export class ProductionTaskService {
         throw new BusinessRuleError(
           'conflict',
           taskErrorCodes.productMismatch,
-          '请先清除所属工单选择，再更正成品',
+          '任务已关联工单，不能单独更正产品。请核对所属工单和领料记录。',
         );
       }
       assertTaskMatchesWorkOrder(plan.taskType, productId, order);
@@ -327,7 +327,7 @@ export class ProductionTaskService {
           throw new BusinessRuleError(
             'invalid-input',
             taskErrorCodes.productRequired,
-            '请先在技术准备中选择成品',
+            '请先在技术准备中选择产品',
           );
         await this.requireEnabledOwner(task.ownerId);
         await this.requireProduct(task.productId);
@@ -395,7 +395,7 @@ export class ProductionTaskService {
       throw new BusinessRuleError(
         'invalid-input',
         taskErrorCodes.productUnavailable,
-        '所选成品已停用或不可用于生产，请重新选择',
+        '所选产品已停用或不可用于生产，请重新选择',
       );
     }
     return {

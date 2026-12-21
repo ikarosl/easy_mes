@@ -144,7 +144,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
           db,
           before,
           actorId,
-          '更正成品',
+          '更正产品',
           change.materialDispositions ?? [],
         );
       }

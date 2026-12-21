@@ -30,4 +30,4 @@
 
 供应商操作的目标是[采购供应商 ID](../../../modules/procurement/docs/database.md#procurement_supplier)。初始化管理员、修改密码和停用账号时，目标是被操作的用户，见[身份模块表结构](../../../modules/identity/docs/database.md)。角色操作（`identity.role.*`）的目标是角色 ID。工单操作（`work-order.*`）的目标是工单 ID。任务操作（`production-task.*`）的目标是任务 ID。工单与任务的对应关系见[生产表结构](../../../modules/production/docs/database.md)。已有日志保留写入时的办理人编号。审计表通过保存当时的目标 ID 和快照独立保留历史，因此这些 ID 无外键。
 
-演示成品和物料清单共用一条 `product.demo.bom.initialize` 初始化记录。目标是成品 ID，`after_data` 保存成品和各行物料的 ID、编码及单耗。相关命令见[演示数据初始化](../../../../../../packages/database/README.md#怎样加载演示数据)。
+演示产品和物料清单共用一条 `product.demo.bom.initialize` 初始化记录。目标是产品 ID，`after_data` 保存产品和各行物料的 ID、编码及单耗。相关命令见[演示数据初始化](../../../../../../packages/database/README.md#怎样加载演示数据)。

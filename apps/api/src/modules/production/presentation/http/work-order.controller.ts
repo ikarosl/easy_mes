@@ -102,7 +102,7 @@ export class WorkOrderController {
     workOrderPermissions.create,
     workOrderPermissions.update,
   ])
-  @ApiOperation({ operationId: 'listWorkOrderProductOptions', summary: '查询工单成品选项' })
+  @ApiOperation({ operationId: 'listWorkOrderProductOptions', summary: '查询工单产品选项' })
   @ApiOkResponse({ type: WorkOrderProductOptionPageDto })
   listProductOptions(
     @Query() query: WorkOrderProductOptionsQueryDto,

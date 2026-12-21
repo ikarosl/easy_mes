@@ -6,9 +6,9 @@
 
 采购入库每行默认新建批次，选已有批次的条件见[采购入库怎样选批次](../README.md#送货分两次来仓库怎样收)。更正已入账数量时沿用原批次。
 
-其他入库的每行默认新建独立批次。仓管员认定是同一批货时，可选由其他入库创建的可用批次，也可以把同单中同一物料、同单位的几行放进同一个新批次。成品按同一成品和单位核对。保存草稿只记录选择，确认时才取正式批号。其他出库可选已有的可用批次，包括采购批次。同单多行选同一批时，按合计数量检查余额。
+其他入库的每行默认新建独立批次。仓管员认定是同一批货时，可选由其他入库创建的可用批次，也可以把同单中同一物料、同单位的几行放进同一个新批次。成品合批时，产品和单位都须一致。保存草稿只记录选择，确认时才取正式批号。其他出库可选已有的可用批次，包括采购批次。同单多行选同一批时，按合计数量检查余额。
 
-新建批次时由产品模块核对档案当前可用于其他入库。选已有批次时沿用批次的对象和单位，对应档案后来停用也可按上述规则办理其他出入库。物料单可有多种物料，成品单可有多个成品，一张单使用一种对象类型。
+新建批次时由产品模块核对档案当前可用于其他入库。选已有批次时沿用批次的对象和单位，对应档案后来停用也可按上述规则办理其他出入库。物料单可有多种物料，成品单可有多种产品，一张单使用一种对象类型。
 
 ## 单据、批次和库存流水怎样关联？
 
@@ -118,7 +118,7 @@
 
 | 表 | 新增字段 | 为什么要保存 |
 | --- | --- | --- |
-| `outbound_detail` | `material_allocation_id`、`production_task_id`、`production_work_order_id`、`production_product_id` | 每条原领料明细对应一笔分配。保存领料时的任务、当时所属工单及当时生产的成品。独立任务的工单为空。物料、批次和单位沿用单据明细。 |
+| `outbound_detail` | `material_allocation_id`、`production_task_id`、`production_work_order_id`、`production_product_id` | 每条原领料明细对应一笔分配。保存领料时的任务、当时所属工单及当时生产的产品。独立任务的工单为空。物料、批次和单位沿用单据明细。 |
 | `inbound_detail` | `original_issue_detail_id` | 每条实际退料明细指向一条已确认的原领料出库明细，带回该批次。同一领料行可分次退。 |
 
 这些字段都是可空 ID，默认 NULL。出库明细按分配查待领、实领，按任务和工单查领料历史。入库明细按原领料行查待确认和已确认的退料。查询待确认占用取填单数量，已确认的领退按有效数量累计。数量控制由仓库在同一事务内检查。单据详情按领料行保存的任务、工单 ID 只读 `production_task.task_no`、`production_work_order.work_order_no` 展示单号。
@@ -129,7 +129,7 @@
 
 库存余额查询只读 `materials` 的 `id`、`material_code`、`material_name`、`unit`、`category_id` 和 `status`，以及 `item_categories` 的 `id`、`item_kind` 和 `status`。计算口径见[库存缺口](../README.md#库存缺口和可分配库存怎么算)。
 
-[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、需求行编号（`production_material_demand.id`）、需求类型（`production_material_request.request_kind`）、物料 ID、物料编码及尚未领取的数量。[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或成品选择单据来源。
+[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、需求行编号（`production_material_demand.id`）、需求类型（`production_material_request.request_kind`）、物料 ID、物料编码及尚未领取的数量。[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或产品选择单据来源。
 
 ## 怎样保证确认和更正后能对上账？
 

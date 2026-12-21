@@ -2,9 +2,9 @@
   <RemoteSearchSelect
     ref="productSelect"
     :model-value="productId"
-    aria-label="成品"
-    :placeholder="includeInactive ? '全部' : '请选择成品'"
-    empty-text="暂无符合条件的成品"
+    aria-label="产品"
+    :placeholder="includeInactive ? '全部' : '请选择产品'"
+    empty-text="暂无符合条件的产品"
     :options="options"
     :disabled="disabled"
     :loading="loading"
@@ -61,7 +61,7 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
     pageSize: 50,
     onError: (cause) => {
       const showError = props.taskCandidates ? showTaskReadError : showWorkOrderReadError;
-      showError(cause, '成品选项未加载，请重试加载。', props.visible);
+      showError(cause, '产品选项未加载，请重试。', props.visible);
     },
   });
 

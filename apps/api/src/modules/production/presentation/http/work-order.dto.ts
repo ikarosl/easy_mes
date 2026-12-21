@@ -140,7 +140,7 @@ export class WorkOrderProductOptionsQueryDto extends WorkOrderSearchQueryDto {
   @ApiPropertyOptional({
     default: false,
     description:
-      '默认仅返回启用分类下已启用的自制成品。按成品筛选历史工单时，设为 true 可查询全部成品。',
+      '默认仅返回启用分类下已启用的自制产品。按产品筛选历史工单时，设为 true 可查询全部产品。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(toQueryBoolean)
@@ -571,9 +571,9 @@ export class ProductionOutputRecordDto implements ProductionOutputRecord {
 }
 
 export class WorkOrderOutputPageDto extends PageDto implements ProductionOutputPage {
-  @ApiProperty({ type: WorkOrderFinalOutputDto, description: '只统计当前成品未撤销的产出。' })
+  @ApiProperty({ type: WorkOrderFinalOutputDto, description: '只统计当前产品未撤销的产出。' })
   finalOutput!: WorkOrderFinalOutputDto;
 
-  @ApiProperty({ type: [ProductionOutputRecordDto], description: '含撤销记录和更正成品前的产出。' })
+  @ApiProperty({ type: [ProductionOutputRecordDto], description: '含撤销记录和更正产品前的产出。' })
   items!: ProductionOutputRecordDto[];
 }

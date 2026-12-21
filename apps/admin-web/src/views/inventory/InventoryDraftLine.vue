@@ -166,6 +166,7 @@
 
 <script setup lang="ts">
 import {
+  inventoryItemKindLabels,
   inventoryMaxQuantity,
   inventoryTargetModeLabels,
   inventoryTargetModes,
@@ -200,7 +201,7 @@ const props = defineProps<{
 const line = defineModel<InventoryDraftLine>({ required: true });
 defineEmits<{ remove: [] }>();
 const expanded = ref(false);
-const itemLabel = computed(() => (props.kind === 'material' ? '物料' : '成品'));
+const itemLabel = computed(() => inventoryItemKindLabels[props.kind]);
 const items = usePagedSearchOptions({
   active: () => !props.disabled && line.value.mode === 'new',
   async fetchPage(query, signal) {

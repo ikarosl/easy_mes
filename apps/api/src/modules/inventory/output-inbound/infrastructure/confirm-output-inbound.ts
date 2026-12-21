@@ -47,7 +47,7 @@ async function lockSelectedOutputs(input: ConfirmOutputInboundInput) {
       invalidStockDraft('不同任务的产出请分开入库。');
     }
     if (output.productId !== first.productId || output.unit !== first.unit) {
-      invalidStockDraft('成品或单位不同的产出请分开入库。');
+      invalidStockDraft('产品或单位不同的产出请分开入库。');
     }
   }
   return outputs;
@@ -111,7 +111,7 @@ export function confirmOutputInbound(
         const output = outputs[index];
         if (line.code !== output.productCode || line.unit !== output.unit) {
           invalidStockDraft(
-            `产出 ${productionOutputNo(output.id)} 的成品编码或单位与档案不一致，请联系生产人员核对。`,
+            `产出 ${productionOutputNo(output.id)} 的产品编码或单位与档案不一致，请联系生产人员核对。`,
           );
         }
         line.name = output.productName;

@@ -5,7 +5,7 @@
 | 从哪里查 | 查到什么 | 这样存的原因 |
 | --- | --- | --- |
 | 工单 → 任务 | 用任务上的 `work_order_id` 查所属任务和已分配量 | 首次补挂和改挂都只改同一处归属 |
-| 卡 → 任务 | 任务当前选定的成品及单位 | 同一任务可以集中纠正产品，现场不用更新每张卡 |
+| 卡 → 任务 | 任务当前选定的产品及单位 | 同一任务可以集中更正产品，现场不用更新每张卡 |
 | 卡 → 到站记录 → 任务工序 | 按到站时间和作业 ID 查到站组长和操作员，按作业 ID 关联报工明细 | 后续任务改用其他路线，仍能查到这张卡走过的工序 |
 | 实物码 → 有效绑定 → 卡 | 当前归属的卡，以及曾经发生的解绑和改号 | 正常编码释放后可重新绑定，仍能查到原办理记录 |
 
@@ -44,14 +44,14 @@
 
 ## 哪些字段在工单和任务上各存一份？
 
-下表字段分别属于工单表 `production_work_order` 和任务表 `production_task`。两张单据通过 `product_id` 核对是否选了同一条成品档案，各自保留办理时使用的编码、名称和单位。
+下表字段分别属于工单表 `production_work_order` 和任务表 `production_task`。两张单据通过 `product_id` 核对是否选了同一份产品档案，各自保留办理时使用的编码、名称和单位。
 
 | 字段 | 类型和默认值 | 含义 |
 | --- | --- | --- |
 | `id` | ID，自增 | 本单主键 |
-| `product_id` | ID，历史工单和未选成品的任务可空 | 对应 `products.id`，新建工单必须选定 |
-| `product_code` | VARCHAR(50)，历史工单和未选成品的任务可空 | 选品时带入的成品编码 |
-| `product_name` / `unit` | VARCHAR(50) / VARCHAR(20)，未选成品的任务可空 | 本单使用的成品名称和计量单位 |
+| `product_id` | ID，历史工单和未选产品的任务可空 | 对应 `products.id`，新建工单必须选定 |
+| `product_code` | VARCHAR(50)，历史工单和未选产品的任务可空 | 选择产品时带入的产品编码 |
+| `product_name` / `unit` | VARCHAR(50) / VARCHAR(20)，未选产品的任务可空 | 本单使用的产品名称和计量单位 |
 | `product_spec` | VARCHAR(255)，可空 | 保留历史工单的手填规格，工单和任务页面均不录入 |
 | `planned_quantity` | INT UNSIGNED | 工单的计划数量或任务的订单数量，正整数 |
 | `plan_start_date` / `plan_end_date` | DATE，工单必填，任务可空 | 工单保存草稿时填齐两项，计划结束日期不能早于开始日期 |
@@ -86,7 +86,7 @@
 | --- | --- | --- |
 | `task_no` | VARCHAR(50) | 任务号，格式为 `SCYYYYMMDD-n`。批量与研发任务共用公共日序号 `production_batch`，工单单独取号 |
 | `occupied_task_no` | VARCHAR(50)，可空，生成列 | 未下达就取消时为空，其余等于 `task_no`，见[号码释放规则](numbering-plan.md) |
-| `product_model` | VARCHAR(50)，历史记录可空 | 市场部填写的产品型号，选成品后仍保留 |
+| `product_model` | VARCHAR(50)，历史记录可空 | 市场部填写的产品型号，选择产品后仍保留 |
 | `market_owner_id` | ID，历史记录可空 | 市场负责人账号，记录归属 |
 | `owner_id` | ID，可空 | 技术负责人账号，未分派时为空。见[分派和技术准备](../tasks/README.md#怎样新建下达和开工) |
 | `work_order_id` | ID，可空 | 当前所属工单 |
@@ -102,7 +102,7 @@
 
 `occupied_task_no` 上有唯一索引。要区分取消的草稿与重用原号的任务，按 `id` 查明细和历史。`(owner_id, status)` 用于按技术负责人和状态查任务。`(work_order_id, status)` 用于查所属任务、汇总订单数量和核对工单能否完工。归属记录在任务的 `work_order_id` 字段。改挂时在同一事务核对任务版本、按工单 ID 顺序锁定相关工单、复核工单状态，再更新归属和操作日志。后续模块写入明确归属原工单的单据时，须与改挂或解绑按同一任务串行办理，并提供有效单据检查。
 
-任务的 `status` 记录生产办理状态。用料状态从需求记录读取。有待领需求时显示「有待领用料」，当前成品的需求均已关闭时显示「需求已关闭」，尚未提需时显示「尚未配置用料」。
+任务的 `status` 记录生产办理状态。用料状态从需求记录读取。有待领需求时显示「有待领用料」，当前产品的需求均已关闭时显示「需求已关闭」，尚未提需时显示「尚未配置用料」。
 
 ### 3. 改用新路线后怎样查看原任务的工序？
 
@@ -250,10 +250,10 @@
 
 | 字段 | 类型和默认值 | 怎样核对 |
 | --- | --- | --- |
-| `id`、`task_id`、`product_id` | ID | 产出主键、所属任务、登记时的成品档案。工单按任务当前的 `work_order_id` 汇总。 |
+| `id`、`task_id`、`product_id` | ID | 产出主键、所属任务、登记时的产品档案。工单按任务当前的 `work_order_id` 汇总。 |
 | `card_id`、`card_no` | BIGINT UNSIGNED、VARCHAR(150)，均可空，默认 NULL | 追踪卡 ID 和登记时的卡号。[0043](../../../../../../packages/database/migrations/0043_manual_production_output.up.sql) 的 `chk_production_output_card` 要求两项同填或同空。 |
 | `remark` | VARCHAR(500)，可空，默认 NULL | 手动登记时填写的备注。 |
-| `product_code`、`product_name`、`product_spec` | VARCHAR(50)、VARCHAR(50)、VARCHAR(255)（仅规格可空） | 登记时的成品编码、名称和规格。 |
+| `product_code`、`product_name`、`product_spec` | VARCHAR(50)、VARCHAR(50)、VARCHAR(255)（仅规格可空） | 登记时的产品编码、名称和规格。 |
 | `unit`、`quantity` | VARCHAR(20)、INT UNSIGNED | 单位和本次产出量。按卡取整盘剩余量，手动取本次填写的合格品数量。数量必须大于零。 |
 | `status`、`version` | VARCHAR(20) 默认 `confirmed`、INT UNSIGNED 默认 1 | 状态只允许已确认 `confirmed` 和已撤销 `revoked`。撤销时版本加一。 |
 | `confirmed_by`、`confirmed_at` | ID、时间点默认 CURRENT_TIMESTAMP(3) | 登记账号和时间。 |
@@ -266,7 +266,7 @@
 
 ## 工单怎样查备料参考？
 
-根据 `production_work_order` 的 `product_id` 读取当前成品 BOM 的 `product_bom_line`，按 `material_id` 查物料和可用库存。参考用量取工单的 `planned_quantity` 乘以每行的 `quantity_per_unit`，只在查询时计算。更正成品后保留给原工单的数量从下文的需求明细查。办理条件见[工单备料与任务用料](material-demand.md#工单下达后研发和采购各做什么)。
+根据 `production_work_order` 的 `product_id` 读取当前产品 BOM 的 `product_bom_line`，按 `material_id` 查物料和可用库存。参考用量取工单的 `planned_quantity` 乘以每行的 `quantity_per_unit`，只在查询时计算。更正产品后保留给原工单的数量从下文的需求明细查。办理条件见[工单备料与任务用料](material-demand.md#工单下达后研发和采购各做什么)。
 
 ## 从哪里查一次初始确认或人工追加？
 
@@ -275,13 +275,13 @@
 | 字段 | 类型 | 用途 |
 | --- | --- | --- |
 | `id` / `task_id` | ID / ID | 自增主键、提料任务 |
-| `product_id` / `work_order_id` | ID / 可空 ID | 确认时的成品和工单，独立任务的工单为空 |
+| `product_id` / `work_order_id` | ID / 可空 ID | 确认时的产品和工单，独立任务的工单为空 |
 | `request_kind` | VARCHAR(20) | `initial` 初始确认、`manual_addition` 人工追加 |
 | `planned_quantity` | 可空 INT UNSIGNED | 初始确认时的任务订单数量，人工追加为空 |
 | `reason` | 可空 TEXT | 人工追加原因 |
 | `created_by` / `created_at` | ID / 时间点 | 办理人和确认时间，时间默认当前时间 |
 
-按任务和提料类别建索引，便于查已确认的初配和历次追加。初始确认时锁定任务和当前成品 BOM，复核版本、是否已确认过初配、物料是否齐全且可用。各行计划数量参与幂等比对。整份确认、需求明细、操作日志及幂等回执在同一事务提交。计算和调整规则见[任务初始需求](material-demand.md#有工单和独立任务怎样建立初始需求)。
+按任务和提料类别建索引，便于查已确认的初配和历次追加。初始确认时锁定任务和当前产品 BOM，复核版本、是否已确认过初配、物料是否齐全且可用。各行计划数量参与幂等比对。整份确认、需求明细、操作日志及幂等回执在同一事务提交。计算和调整规则见[任务初始需求](material-demand.md#有工单和独立任务怎样建立初始需求)。
 
 ## 怎样按一行需求追到物料和关闭量？
 

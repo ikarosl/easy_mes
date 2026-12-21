@@ -22,7 +22,7 @@ export function useOutputInboundSelection(rows: () => Output[]) {
     return selected.value.has(row.outputId) || (!full.value && compatible(row));
   }
 
-  // 混合列表必须先勾选一笔，表头只切换本页同任务、同成品、同单位的产出。
+  // 混合列表必须先勾选一笔，表头只切换本页同任务、同产品、同单位的产出。
   const pageGroup = computed(() => {
     const list = rows();
     if (first.value) return list.filter(compatible);

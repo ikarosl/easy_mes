@@ -304,7 +304,7 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   { group: '供应商管理', name: '查看供应商', code: supplierPermissions.view },
   { group: '供应商管理', name: '新增供应商', code: supplierPermissions.create },
   { group: '供应商管理', name: '修改供应商名称', code: supplierPermissions.update },
-  { parentGroup: '产品资料', group: '产品与物料', name: '查看成品', code: productPermissions.view },
+  { parentGroup: '产品资料', group: '产品与物料', name: '查看产品', code: productPermissions.view },
   {
     parentGroup: '产品资料',
     group: '工艺路线',
@@ -422,19 +422,19 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   {
     parentGroup: '产品资料',
     group: '产品与物料',
-    name: '新增成品',
+    name: '新增产品',
     code: productPermissions.create,
   },
   {
     parentGroup: '产品资料',
     group: '产品与物料',
-    name: '编辑成品',
+    name: '编辑产品',
     code: productPermissions.update,
   },
   {
     parentGroup: '产品资料',
     group: '产品与物料',
-    name: '启用和停用成品',
+    name: '启用和停用产品',
     code: productPermissions.changeStatus,
   },
   {

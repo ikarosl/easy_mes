@@ -104,7 +104,7 @@ export type InventoryDirection = (typeof inventoryDirections)[number];
 
 export const inventoryItemKinds = ['material', 'finished_product'] as const;
 export type InventoryItemKind = (typeof inventoryItemKinds)[number];
-export const inventoryItemKindLabels = { material: '物料', finished_product: '成品' } as const;
+export const inventoryItemKindLabels = { material: '物料', finished_product: '产品' } as const;
 
 export const inventorySourceTypes = [
   'other',

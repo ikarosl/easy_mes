@@ -234,7 +234,7 @@ export async function assertNoPendingProductionMaterialDocuments(
     throw new BusinessRuleError(
       'conflict',
       'TASK_MATERIAL_ISSUE_PENDING',
-      `领料单 ${outbound.orderNo} 待确认，暂不能结束任务、取消任务或更正成品。请仓管员逐单核对。已按单发料的，确认领料出库。整单未发料且不再领用的，取消该单并释放预留。`,
+      `领料单 ${outbound.orderNo} 待确认，暂不能结束任务、取消任务或更正产品。请仓管员逐单核对。已按单发料的，确认领料出库。整单未发料且不再领用的，取消该单并释放预留。`,
     );
 }
 

@@ -33,11 +33,7 @@
         ><strong>{{ currentTask.taskNo }}</strong></el-descriptions-item
       >
       <el-descriptions-item label="状态">{{ taskStage(currentTask) }}</el-descriptions-item>
-      <el-descriptions-item label="成品">{{
-        currentTask.productId
-          ? [currentTask.productCode, currentTask.productName].join(' / ')
-          : '待关联成品'
-      }}</el-descriptions-item>
+      <el-descriptions-item label="产品">{{ taskProductLabel(currentTask) }}</el-descriptions-item>
       <el-descriptions-item label="订单数量">{{
         formatQuantity(currentTask.plannedQuantity, currentTask.unit)
       }}</el-descriptions-item>
@@ -190,6 +186,7 @@ import {
   taskCommands,
   taskMaterialLabel,
   taskOwnerName,
+  taskProductLabel,
   taskStage,
   taskStatusMeta,
   type TaskCommand,
@@ -256,7 +253,7 @@ const blockedReason = computed(() => {
     case 'release':
       if (status !== 'draft') return `请核对任务状态。${taskStatusLabels.draft}任务可下达。`;
       if (!task.ownerEnabled) return '请技术部主管重新分派技术负责人。';
-      if (!task.productId) return '请先在技术准备中选择成品。';
+      if (!task.productId) return '请先在技术准备中选择产品。';
       if (task.taskType === 'mass_production' && !task.routeId)
         return '下达前，请在技术准备中选择启用的工艺路线。';
       if (task.taskType === 'mass_production' && !requiredCount.value)

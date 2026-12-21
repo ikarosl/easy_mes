@@ -16,7 +16,7 @@ export function decodeProductBomResult(value: unknown): ProductBom {
     value.lines.length > productBomLineMax ||
     !value.lines.every(isBomLine)
   ) {
-    throw new Error('成品 BOM 保存结果格式无效');
+    throw new Error('产品 BOM 保存结果格式无效');
   }
   return { productId: value.productId, version: value.version, lines: value.lines };
 }

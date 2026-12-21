@@ -55,7 +55,7 @@
             v-if="compact && row.productCode !== owner.productCode"
             class="secondary"
           >
-            成品 {{ row.productCode }}
+            产品 {{ row.productCode }}
           </div>
           <div
             v-if="kind === 'workOrder'"
@@ -67,7 +67,7 @@
       </el-table-column>
       <el-table-column
         v-if="!compact"
-        label="登记时的成品"
+        label="登记时的产品"
         min-width="128"
       >
         <template #default="{ row }">

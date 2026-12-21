@@ -85,7 +85,7 @@ export const listWorkOrderOwnerOptions = (
   );
 };
 /**
- * @summary 查询工单成品选项
+ * @summary 查询工单产品选项
  */
 export const listWorkOrderProductOptions = (
   params?: ListWorkOrderProductOptionsParams,

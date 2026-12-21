@@ -188,7 +188,7 @@ const releaseMissingFields = computed(() => {
   const selected = order.value;
   if (props.transition.mode !== 'release' || selected?.status !== 'draft') return [];
   const missing = [];
-  if (!selected.productId || props.transition.productUnavailable) missing.push('可用成品');
+  if (!selected.productId || props.transition.productUnavailable) missing.push('可用产品');
   if (selected.ownerEnabled !== true) missing.push('启用的负责人');
   return missing;
 });

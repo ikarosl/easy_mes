@@ -86,7 +86,7 @@ export class TaskMaterialDemandController {
   @RequirePermission(taskPermissions.view)
   @ApiOperation({
     operationId: 'previewTaskInitialMaterials',
-    summary: '预览任务当前成品的物料清单，供确认初始需求和人工追加使用',
+    summary: '预览任务当前产品的物料清单，供确认初始需求和人工追加使用',
   })
   @ApiOkResponse({ type: TaskMaterialPreviewDto })
   preview(@Param() { id }: WorkOrderIdParamDto): Promise<TaskMaterialPreviewDto> {

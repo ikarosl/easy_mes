@@ -39,7 +39,7 @@ export async function readOutputTask(db: PoolConnection, taskId: string, expecte
   );
   if (!task) throw trackingTaskNotFound();
   if (expectedVersion !== undefined && task.version !== expectedVersion)
-    throw outputChanged('任务已更新，请刷新后重新核对成品和随卡工序。');
+    throw outputChanged('任务已更新，请刷新后重新核对产品和随卡工序。');
   requireOutputTask(task.taskType, task.status);
   return task;
 }

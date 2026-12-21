@@ -260,7 +260,7 @@ export class InventoryController {
   ])
   @ApiOperation({
     operationId: 'listInventoryItemOptions',
-    summary: '查找可以新建库存批次的物料和成品',
+    summary: '查找可以新建库存批次的物料和产品',
   })
   @ApiOkResponse({ type: InventoryItemOptionPageDto })
   options(@Query() query: InventoryOptionQueryDto) {
@@ -343,7 +343,7 @@ export class InventoryController {
   @RequirePermission(outputInbound.view)
   @ApiOperation({
     operationId: 'listOutputInboundCandidates',
-    summary: '按产出编号、任务、追踪卡或成品查询待入库产出',
+    summary: '按产出编号、任务、追踪卡或产品查询待入库产出',
   })
   @ApiOkResponse({ type: OutputInboundCandidatePageDto })
   outputCandidates(@Query() query: InventorySourceSearchDto) {
@@ -354,7 +354,7 @@ export class InventoryController {
   @RequirePermission(outputInbound.confirm)
   @ApiOperation({
     operationId: 'confirmOutputInbound',
-    summary: '将同一任务、同一成品的多笔产出合并入库',
+    summary: '将同一任务、同一产品的多笔产出合并入库',
   })
   @ApiHeader(idempotencyHeader)
   @ApiOkResponse({ type: InventoryCommandResultDto })

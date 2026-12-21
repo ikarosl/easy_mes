@@ -60,7 +60,7 @@ function checkRange({ startDate, endDate }: DashboardRangeDto) {
 export class DashboardController {
   constructor(private readonly dashboard: DashboardQueries) {}
   @Get('options/:kind')
-  @ApiOperation({ operationId: 'getDashboardOptions', summary: '搜索看板工单、任务和成品' })
+  @ApiOperation({ operationId: 'getDashboardOptions', summary: '搜索看板工单、任务和产品' })
   @ApiOkResponse({ type: DashboardOptionPageDto })
   options(
     @Param() { kind }: DashboardOptionsParamDto,

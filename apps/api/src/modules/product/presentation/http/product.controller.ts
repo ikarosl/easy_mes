@@ -58,7 +58,7 @@ export class ProductController {
 
   @Get()
   @RequirePermission(productPermissions.view)
-  @ApiOperation({ operationId: 'listProducts', summary: '查询成品列表' })
+  @ApiOperation({ operationId: 'listProducts', summary: '查询产品列表' })
   @ApiOkResponse({ type: ProductPageDto })
   list(@Query() query: ProductListQueryDto): Promise<ProductPageDto> {
     return this.productService.listProducts(query);
@@ -76,7 +76,7 @@ export class ProductController {
 
   @Get(':id')
   @RequirePermission(productPermissions.view)
-  @ApiOperation({ operationId: 'getProduct', summary: '查询成品详情' })
+  @ApiOperation({ operationId: 'getProduct', summary: '查询产品详情' })
   @ApiOkResponse({ type: ProductDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.notFound })
   get(@Param() { id }: CatalogIdParamDto): Promise<ProductDto> {
@@ -85,7 +85,7 @@ export class ProductController {
 
   @Get(':id/bom')
   @RequirePermission(productPermissions.view)
-  @ApiOperation({ operationId: 'getProductBom', summary: '查看成品 BOM' })
+  @ApiOperation({ operationId: 'getProductBom', summary: '查看产品 BOM' })
   @ApiOkResponse({ type: ProductBomDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.notFound })
   getBom(@Param() { id }: CatalogIdParamDto): Promise<ProductBomDto> {
@@ -94,11 +94,11 @@ export class ProductController {
 
   @Put(':id/bom')
   @RequirePermission(productPermissions.update)
-  @ApiOperation({ operationId: 'updateProductBom', summary: '保存整份成品 BOM' })
+  @ApiOperation({ operationId: 'updateProductBom', summary: '保存整份产品 BOM' })
   @ApiHeader({
     name: 'Idempotency-Key',
     required: false,
-    description: '同一账号使用原标识、成品 ID 和完整请求体重试时，12 小时内可重获首次保存结果。',
+    description: '同一账号使用原标识、产品 ID 和完整请求体重试时，12 小时内可重获首次保存结果。',
     schema: { type: 'string', minLength: 1, maxLength: 150 },
   })
   @ApiOkResponse({ type: ProductBomDto })
@@ -130,7 +130,7 @@ export class ProductController {
 
   @Post()
   @RequirePermission(productPermissions.create)
-  @ApiOperation({ operationId: 'createProduct', summary: '新增成品' })
+  @ApiOperation({ operationId: 'createProduct', summary: '新增产品' })
   @ApiCreatedResponse({ type: ProductDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto })
@@ -144,7 +144,7 @@ export class ProductController {
 
   @Patch(':id')
   @RequirePermission(productPermissions.update)
-  @ApiOperation({ operationId: 'updateProduct', summary: '编辑成品' })
+  @ApiOperation({ operationId: 'updateProduct', summary: '编辑产品' })
   @ApiOkResponse({ type: ProductDto })
   @ApiNotFoundResponse({
     type: ApiErrorDto,
@@ -162,7 +162,7 @@ export class ProductController {
 
   @Patch(':id/status')
   @RequirePermission(productPermissions.changeStatus)
-  @ApiOperation({ operationId: 'setProductStatus', summary: '启用或停用成品' })
+  @ApiOperation({ operationId: 'setProductStatus', summary: '启用或停用产品' })
   @ApiOkResponse({ type: ProductDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.notFound })
   @ApiConflictResponse({ type: ApiErrorDto, description: productErrorCodes.concurrentModification })

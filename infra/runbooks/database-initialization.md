@@ -105,4 +105,4 @@ docker compose run -T --rm --no-deps --pull never \
   node dist/cli/seed-demo.js
 ```
 
-使用有「查看成品」权限的账号登录，在「产品资料 → 产品与物料」查找成品 `HMCYE50T130G-MB`，打开「物料清单」核对六行用料。
+使用有「查看产品」权限的账号登录，在「产品资料 → 产品与物料 → 产品」查找 `HMCYE50T130G-MB`，打开「物料清单」核对六行用料。

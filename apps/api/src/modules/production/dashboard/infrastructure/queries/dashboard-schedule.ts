@@ -57,7 +57,7 @@ export function options(db: PoolConnection, kind: OptionKind, query: OptionQuery
 export async function output(db: PoolConnection, query: OutputQuery) {
   const byDay = query.groupBy === 'day';
   const scope = scopeFor(query, byDay ? undefined : query, byDay);
-  // 按任务与任务详情一致，按日使用登记时的成品和单位。
+  // 按任务与任务详情一致，按日使用登记时的产品和单位。
   if (byDay)
     scope.match(
       `o.status='confirmed' AND ${inRange('o.confirmed_at')}`,

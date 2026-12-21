@@ -33,11 +33,11 @@
           label="全部任务"
           :scope="{ workOrderId: draft.workOrderId }"
       /></el-form-item>
-      <el-form-item label="成品"
+      <el-form-item label="产品"
         ><DashboardSelect
           v-model="draft.productId"
           kind="products"
-          label="全部成品"
+          label="全部产品"
       /></el-form-item>
       <el-form-item label="任务状态"
         ><el-select
@@ -55,7 +55,7 @@
           v-model="draft.keyword"
           clearable
           :maxlength="workOrderMaxLength.keyword"
-          placeholder="单号、成品编码或名称"
+          placeholder="单号、产品编码或名称"
       /></el-form-item>
       <el-form-item class="filter-actions"
         ><el-button

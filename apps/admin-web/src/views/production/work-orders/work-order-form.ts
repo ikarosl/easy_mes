@@ -38,7 +38,7 @@ export type WorkOrderFieldErrors = Partial<Record<WorkOrderField, string>>;
 const fieldLabels: Record<WorkOrderField, string> = {
   workOrderNo: '工单号',
   orderType: '工单类型',
-  productId: '成品',
+  productId: '产品',
   plannedQuantity: '计划数量',
   workOrderOwnerId: '负责人',
   customerName: '客户名称',
@@ -104,7 +104,7 @@ export function validateWorkOrderFields(
     );
     if (error) errors.workOrderNo = error;
   }
-  if (!productId) errors.productId = '请选择成品。';
+  if (!productId) errors.productId = '请选择产品。';
 
   for (const field of textFields) {
     const max = workOrderMaxLength[field];

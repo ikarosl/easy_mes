@@ -63,7 +63,7 @@ export function lockStockItems(
         throw new BusinessRuleError(
           'conflict',
           'STOCK_ITEM_DISABLED',
-          `${kind === 'material' ? '物料' : '成品'} ${item.code} 或其直属分类已停用，请核对并启用后再办理。`,
+          `${kind === 'material' ? '物料' : '产品'} ${item.code} 或其直属分类已停用，请核对并启用后再办理。`,
         );
       }
     }

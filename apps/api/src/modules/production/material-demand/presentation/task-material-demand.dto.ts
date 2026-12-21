@@ -181,7 +181,7 @@ export class TaskMaterialPreviewDto extends WorkOrderVersionDto implements TaskM
 
   @ApiProperty({
     type: [TaskMaterialBasisLineDto],
-    description: '任务当前成品的完整物料清单，包含已停用的物料。',
+    description: '任务当前产品的完整物料清单，包含已停用的物料。',
   })
   lines!: TaskMaterialBasisLineDto[];
 }

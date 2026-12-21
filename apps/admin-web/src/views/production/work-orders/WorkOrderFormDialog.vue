@@ -85,7 +85,7 @@
           </el-select>
         </el-form-item>
         <el-form-item
-          label="成品"
+          label="产品"
           :error="fieldErrors.productId"
           required
         >
@@ -100,7 +100,7 @@
             v-if="order && !order.productId && !fields.productId"
             class="historical-product"
           >
-            原手填产品为 {{ order.productName }}，请选择对应成品。
+            原来填写的是 {{ order.productName }}，请选择对应的产品。
           </div>
         </el-form-item>
         <el-form-item

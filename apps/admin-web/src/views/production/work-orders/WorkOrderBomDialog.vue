@@ -23,7 +23,7 @@
       v-if="snapshot?.lines.length"
       class="bom-message"
     >
-      参考用量按工单计划量和当前成品物料清单的单耗计算。查看备料参考不会预留库存。
+      参考用量按工单计划量和当前产品物料清单的单耗计算。查看备料参考不会预留库存。
     </InlineHint>
 
     <el-table
@@ -196,7 +196,7 @@ const reads = useLatestReadRequest(() => (loading.value = false));
 const emptyText = computed(() => {
   if (readError.value) return '工单物料清单未加载';
   if (!snapshot.value) return '正在加载';
-  return snapshot.value.productId ? '成品尚未配置物料清单' : '工单未关联成品';
+  return snapshot.value.productId ? '产品尚未配置物料清单' : '工单未关联产品';
 });
 
 function numberText(quantity: string | number): string {

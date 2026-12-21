@@ -22,8 +22,8 @@ try {
   const { productCode, created } = await seedDemoCatalog(readEnabledInitialAdministratorId);
   console.info(
     created
-      ? `已创建演示成品 ${productCode}、配套物料和物料清单。`
-      : `演示成品 ${productCode} 已加载，保留现有资料和物料清单。`,
+      ? `已创建演示产品 ${productCode}、配套物料和物料清单。`
+      : `演示产品 ${productCode} 已加载，保留现有资料和物料清单。`,
   );
 } catch (error) {
   console.error(

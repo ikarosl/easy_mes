@@ -6,7 +6,7 @@
     >
       <el-tab-pane
         v-if="canViewProducts"
-        label="成品"
+        label="产品"
         name="products"
       />
       <el-tab-pane

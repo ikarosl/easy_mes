@@ -48,6 +48,11 @@ export function taskOwnerName(task: ProductionTaskItem): string {
   return task.ownerEnabled === false ? `${name}（已停用）` : name;
 }
 
+export function taskProductLabel(task: ProductionTaskItem): string {
+  if (!task.productId) return task.status === 'draft' ? '待关联' : '—';
+  return [task.productCode, task.productName].join(' / ');
+}
+
 export function canEditTaskPlan(task: ProductionTaskItem): boolean {
   return ['draft', 'pending', 'doing'].includes(task.status) && canChangeTaskWorkOrder(task);
 }

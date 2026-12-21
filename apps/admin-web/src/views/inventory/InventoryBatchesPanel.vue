@@ -4,7 +4,7 @@
     label="库存批次"
     :keyword-label="materialId ? undefined : '库存批次'"
     :placeholder="
-      kind === 'material' ? '搜索批号、供应商、物料编码或名称' : '搜索批号、成品编码或名称'
+      kind === 'material' ? '搜索批号、供应商、物料编码或名称' : '搜索批号、产品编码或名称'
     "
     :loading="loading"
     :error="error"

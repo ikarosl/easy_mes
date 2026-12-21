@@ -259,7 +259,7 @@ export async function requireEnabledCatalogCategory(
 ): Promise<void> {
   const category = await readCategory(connection, id, 'FOR SHARE');
   if (category.itemKind !== itemKind || category.status !== 1) {
-    const label = itemKind === finishedProductKind ? '成品' : '物料';
+    const label = itemKind === finishedProductKind ? '产品' : '物料';
     throw invalidCategory(`只能选择已启用的${label}分类`);
   }
 }

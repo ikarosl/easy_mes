@@ -28,7 +28,7 @@ export async function seedDemoCatalog(readActorId: ReadDemoActorId) {
       await connection.rollback().catch(() => {});
       if (error instanceof Error && 'code' in error && error.code === 'ER_DUP_ENTRY') {
         throw new CatalogDemoSeedError(
-          '演示分类、成品或物料编码已被占用，已回滚本次加载。请核对现有资料。',
+          '演示分类、产品或物料编码已被占用，已回滚本次加载。请核对现有资料。',
         );
       }
       throw error;
@@ -49,7 +49,7 @@ async function loadCatalog(connection: PoolConnection, readActorId: ReadDemoActo
       'SELECT item_code AS code FROM products WHERE id = CAST(? AS UNSIGNED)',
       [targets[0]],
     );
-    if (!product) throw new CatalogDemoSeedError('原演示成品缺失，请核对操作日志。');
+    if (!product) throw new CatalogDemoSeedError('原演示产品缺失，请核对操作日志。');
     return { productCode: String(product.code), created: false };
   }
 

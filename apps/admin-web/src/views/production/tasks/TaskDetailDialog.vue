@@ -56,7 +56,7 @@
             v-if="canEdit(task, 'technical')"
             :disabled="loading || failed || dirty"
             @click="$emit('edit', task, 'technical')"
-            >{{ task.status === 'draft' ? '技术准备' : '更正成品' }}</el-button
+            >{{ task.status === 'draft' ? '技术准备' : '更正产品' }}</el-button
           >
           <el-button
             v-if="task.releasedAt"
@@ -111,9 +111,7 @@
           task.marketOwnerName || task.marketOwnerId || '—'
         }}</el-descriptions-item>
         <el-descriptions-item label="技术负责人">{{ taskOwnerName(task) }}</el-descriptions-item>
-        <el-descriptions-item label="成品">{{
-          task.productId ? [task.productCode, task.productName].join(' / ') : '待关联成品'
-        }}</el-descriptions-item>
+        <el-descriptions-item label="产品">{{ taskProductLabel(task) }}</el-descriptions-item>
         <el-descriptions-item label="订单数量">{{
           formatQuantity(task.plannedQuantity, task.unit)
         }}</el-descriptions-item>
@@ -362,6 +360,7 @@ import {
   taskCommands,
   taskMaterialLabel,
   taskOwnerName,
+  taskProductLabel,
   taskStatusMeta,
   typeOfTask,
   type TaskCommand,

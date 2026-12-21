@@ -137,7 +137,7 @@ export class ProductionTaskController {
 
   @Get('product-options')
   @RequirePermission(taskOptionsPermissions)
-  @ApiOperation({ operationId: 'listProductionTaskProductOptions', summary: '查询任务成品选项' })
+  @ApiOperation({ operationId: 'listProductionTaskProductOptions', summary: '查询任务产品选项' })
   @ApiOkResponse({ type: WorkOrderProductOptionPageDto })
   listProductOptions(
     @Query() query: WorkOrderProductOptionsQueryDto,
@@ -236,7 +236,7 @@ export class ProductionTaskController {
     operationId: 'updateProductionTask',
     summary: '编辑生产任务',
     description:
-      '按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交随卡工序和全部工序的顺序。',
+      '按权限编辑市场资料、分派技术负责人、补齐产品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交随卡工序和全部工序的顺序。',
   })
   @ApiOkResponse({ type: ProductionTaskDetailDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })

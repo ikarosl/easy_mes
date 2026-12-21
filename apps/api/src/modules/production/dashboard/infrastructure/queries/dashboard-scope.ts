@@ -46,11 +46,11 @@ export async function paged<T>(
   return { page, pageSize, items, total };
 }
 
-// 任务自己的成品和计划优先。未关联工单的任务也保留一行。
+// 任务自己的产品和计划优先。未关联工单的任务也保留一行。
 const tasks = `SELECT w.id workOrderId,w.work_order_no workOrderNo,
   w.plan_start_date workOrderPlanStartDate,w.plan_end_date workOrderPlanEndDate,
   t.id taskId,t.task_no taskNo,t.status,t.route_code routeCode,
-  t.product_id productId,COALESCE(t.product_name,CONCAT('型号：',t.product_model),'待关联成品') productName,t.product_code productCode,COALESCE(t.unit,'') unit,
+  t.product_id productId,COALESCE(t.product_name,CONCAT('型号：',t.product_model),IF(t.status='draft','待关联','—')) productName,t.product_code productCode,COALESCE(t.unit,'') unit,
   t.owner_id ownerId,t.released_at releasedAt,t.product_model productModel,
   t.planned_quantity plannedQuantity,t.plan_start_date planStartDate,t.plan_end_date planEndDate,
   t.started_at startedAt,COALESCE(t.completed_at,t.cancelled_at) endedAt

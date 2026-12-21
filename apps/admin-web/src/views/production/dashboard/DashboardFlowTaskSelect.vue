@@ -7,7 +7,7 @@
       :model-value="modelValue?.id"
       :selected-label="modelValue?.label"
       :scope="scope"
-      label="搜索任务号、工单号或成品"
+      label="搜索任务号、工单号或产品"
       @selected="emit('update:modelValue', $event)"
     />
     <slot />

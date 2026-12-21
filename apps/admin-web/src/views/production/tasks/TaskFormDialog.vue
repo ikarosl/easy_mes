@@ -12,7 +12,7 @@
               : '分派技术负责人'
             : isDraft
               ? '技术准备'
-              : '更正成品'
+              : '更正产品'
     "
     confirm-label="保存"
     :submitting="submitting"
@@ -337,13 +337,13 @@
             :original-order-type="selectedWorkOrderType"
             :visible="visible"
             :scope="scope"
-            :placeholder="baseTask && !fields.productId ? '请先选择成品' : '可选择开放工单'"
+            :placeholder="baseTask && !fields.productId ? '请先选择产品' : '可选择开放工单'"
             @order-selected="selectWorkOrder"
           />
         </el-form-item>
         <div :class="{ 'task-fields': canEditRoute }">
           <el-form-item
-            label="成品"
+            label="产品"
             :error="errors.productId"
             required
           >
@@ -379,10 +379,10 @@
         <section
           v-if="correctingTask"
           class="material-dispositions"
-          aria-label="更正成品时处理剩余用料"
+          aria-label="更正产品时处理剩余用料"
         >
           <div class="material-dispositions-heading">
-            <h3>更正成品时处理剩余用料</h3>
+            <h3>更正产品时处理剩余用料</h3>
             <el-button
               link
               type="primary"
@@ -396,7 +396,7 @@
             v-if="materials.rows.value.length"
             tone="warning"
           >
-            请逐行确认当前成品的剩余需求。{{
+            请逐行确认当前产品的剩余需求。{{
               correctingTask.workOrderId
                 ? `留给原工单 ${correctingTask.workOrderNo ?? ''} 的物料会显示在该工单的备料参考中。`
                 : '本任务为独立任务，可以撤回剩余需求。'
@@ -553,7 +553,13 @@ import { useTaskPreparationSteps } from './use-task-preparation-steps';
 import TaskMutationDialog from './TaskMutationDialog.vue';
 import TaskOpenMaterialTable from './TaskOpenMaterialTable.vue';
 import { taskMaterialDecisionRequired, useTaskOpenDemands } from './task-material-demand';
-import { canEditTaskPlan, taskStage, taskOwnerName, taskStatusMeta } from './task-presentation';
+import {
+  canEditTaskPlan,
+  taskStage,
+  taskOwnerName,
+  taskProductLabel,
+  taskStatusMeta,
+} from './task-presentation';
 import {
   readProductionTask,
   showTaskReadError,
@@ -838,7 +844,7 @@ async function save(): Promise<void> {
         errors.confirmOutput = '新订单数量低于已确认产出，请勾选确认。';
     }
   }
-  if (props.mode === 'technical' && !productId) errors.productId = '请选择成品。';
+  if (props.mode === 'technical' && !productId) errors.productId = '请选择产品。';
   if (props.mode === 'assign' && !ownerId) errors.ownerId = '请选择技术负责人。';
   if ((!task || edited.includes('plannedQuantity')) && plannedQuantity === null)
     errors.plannedQuantity = invalidProductionQuantityMessage;
@@ -1010,7 +1016,7 @@ const refreshedFields = computed(() => {
 const latestTaskSummary = computed(() => {
   const task = latestTask.value;
   if (!task) return '';
-  const summary = `最新记录为${taskStage(task)}，产品型号 ${task.productModel || '—'}，成品 ${task.productName || '待关联成品'}，订单数量 ${formatQuantity(task.plannedQuantity, task.unit)}，技术负责人 ${taskOwnerName(task)}。`;
+  const summary = `最新记录为${taskStage(task)}，产品型号 ${task.productModel || '—'}，产品 ${taskProductLabel(task)}，订单数量 ${formatQuantity(task.plannedQuantity, task.unit)}，技术负责人 ${taskOwnerName(task)}。`;
   const next = refreshedFields.value;
   if (next && changedFields.value.some((field) => fields[field] !== next[field]))
     return `${summary} 继续编辑时，已锁定或与最新资料冲突的字段会使用最新记录。`;

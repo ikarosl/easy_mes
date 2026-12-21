@@ -238,7 +238,7 @@ export function assertTaskCanBeEdited(
     throw taskStateConflict('已取消的生产任务不能编辑');
   }
   if (task.status === 'completed' && (planChanges.length > 0 || !changingOrderOrProduct)) {
-    throw taskStateConflict('已结束的任务只能更改所属工单或更正成品');
+    throw taskStateConflict('已结束的任务只能更改所属工单或更正产品');
   }
   if (
     task.status !== 'draft' &&
@@ -347,7 +347,7 @@ export function assertTaskMatchesWorkOrder(
     throw new BusinessRuleError(
       'conflict',
       taskErrorCodes.productMismatch,
-      '生产任务和工单须选择同一成品。如需在任务上换选成品，请先解除现有工单关联',
+      '生产任务和工单须选择同一产品。请核对产品和所属工单。',
     );
   }
   if (taskType !== order.orderType) {

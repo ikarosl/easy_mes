@@ -29,7 +29,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 搜索看板工单、任务和成品
+ * @summary 搜索看板工单、任务和产品
  */
 export const getDashboardOptions = (
   kind: 'work-orders' | 'tasks' | 'products',

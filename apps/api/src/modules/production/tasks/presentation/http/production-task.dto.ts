@@ -245,7 +245,7 @@ export class UpdateProductionTaskDto
 
   @ApiPropertyOptional({
     type: [TaskMaterialDispositionDto],
-    description: '更正成品时，逐行撤回未领需求或保留给原工单备料。',
+    description: '更正产品时，逐行撤回未领需求或保留给原工单备料。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()

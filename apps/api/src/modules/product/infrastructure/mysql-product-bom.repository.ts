@@ -51,7 +51,7 @@ export class MysqlProductBomRepository extends ProductBomRepository {
   lockProductBom(productId: string): Promise<ProductBom> {
     const pool = getPool();
     return withActiveConnection(pool, (connection) => {
-      if (connection === pool) throw new Error('必须在业务事务内锁定成品 BOM');
+      if (connection === pool) throw new Error('必须在业务事务内锁定产品 BOM');
       return readProductBom(connection, productId, { lock: 'share' });
     });
   }
@@ -137,7 +137,7 @@ async function readProductBom(
     `SELECT version FROM products WHERE id = CAST(? AS UNSIGNED) ${productLock}`,
     [productId],
   );
-  if (!product) throw new BusinessRuleError('not-found', productErrorCodes.notFound, '成品不存在');
+  if (!product) throw new BusinessRuleError('not-found', productErrorCodes.notFound, '产品不存在');
 
   const [rows] = await connection.execute<BomLineRow[]>(
     `SELECT b.id, ${bomMaterialColumns(includeSpecs)}, b.quantity_per_unit AS quantityPerUnit,

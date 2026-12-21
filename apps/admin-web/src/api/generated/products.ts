@@ -22,7 +22,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 查询成品列表
+ * @summary 查询产品列表
  */
 export const listProducts = (
   params?: ListProductsParams,
@@ -34,7 +34,7 @@ export const listProducts = (
   );
 };
 /**
- * @summary 新增成品
+ * @summary 新增产品
  */
 export const createProduct = (
   createProductDto: CreateProductDto,
@@ -63,7 +63,7 @@ export const listBomMaterialOptions = (
   );
 };
 /**
- * @summary 查询成品详情
+ * @summary 查询产品详情
  */
 export const getProduct = (
   id: string,
@@ -75,7 +75,7 @@ export const getProduct = (
   );
 };
 /**
- * @summary 编辑成品
+ * @summary 编辑产品
  */
 export const updateProduct = (
   id: string,
@@ -93,7 +93,7 @@ export const updateProduct = (
   );
 };
 /**
- * @summary 查看成品 BOM
+ * @summary 查看产品 BOM
  */
 export const getProductBom = (
   id: string,
@@ -105,7 +105,7 @@ export const getProductBom = (
   );
 };
 /**
- * @summary 保存整份成品 BOM
+ * @summary 保存整份产品 BOM
  */
 export const updateProductBom = (
   id: string,
@@ -123,7 +123,7 @@ export const updateProductBom = (
   );
 };
 /**
- * @summary 启用或停用成品
+ * @summary 启用或停用产品
  */
 export const setProductStatus = (
   id: string,

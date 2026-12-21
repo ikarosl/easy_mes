@@ -68,7 +68,7 @@
         <thead>
           <tr>
             <th scope="col">序号</th>
-            <th scope="col">{{ kind === 'material' ? '物料' : '成品' }}</th>
+            <th scope="col">{{ inventoryItemKindLabels[kind] }}</th>
             <th scope="col">库存批次</th>
             <th scope="col">本次数量</th>
             <th scope="col">单位</th>
@@ -104,6 +104,7 @@
 <script setup lang="ts">
 import { Plus } from '@element-plus/icons-vue';
 import {
+  inventoryItemKindLabels,
   inventoryMaxLines,
   type InventoryDirection,
   type InventoryItemKind,

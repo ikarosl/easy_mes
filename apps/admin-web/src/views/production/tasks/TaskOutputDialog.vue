@@ -21,7 +21,7 @@
           <el-descriptions-item label="任务号">
             <strong>{{ task.taskNo }}</strong>
           </el-descriptions-item>
-          <el-descriptions-item label="成品"
+          <el-descriptions-item label="产品"
             >{{ task.productCode }} / {{ task.productName }}</el-descriptions-item
           >
           <el-descriptions-item label="订单数量">{{
@@ -41,7 +41,7 @@
           }}</el-descriptions-item>
         </el-descriptions>
         <InlineHint class="output-note">
-          只统计当前成品未撤销的产出。下方记录保留登记时的成品和数量，已入库的产出不能撤销。
+          只统计当前产品未撤销的产出。下方记录保留登记时的产品和数量，已入库的产出不能撤销。
         </InlineHint>
       </template>
     </ProductionOutputRecords>

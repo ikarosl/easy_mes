@@ -4,11 +4,11 @@
 
 ## 怎样保留业务引用？
 
-成品保存规格书时，可提交空集合或多个文件。标准工序默认 SOP 和工艺路线步骤 SOP 至多保留一个当前文件。物料可以按规格书用途保留多个文件。生产步骤的默认和实际 SOP 是历史引用，只能追加。业务入口的实际开放范围和权限见所属模块。
+为产品保存规格书时，可提交空集合或多个文件。标准工序默认 SOP 和工艺路线步骤 SOP 至多保留一个当前文件。物料可以按规格书用途保留多个文件。生产步骤的默认和实际 SOP 是历史引用，只能追加。业务入口的实际开放范围和权限见所属模块。
 
 | 类型和用途 | 业务对象 |
 | --- | --- |
-| `product/specification` | [成品规格书](../../product/docs/technical-files.md) |
+| `product/specification` | [产品规格书](../../product/docs/technical-files.md) |
 | `material/specification` | [物料规格书](../../product/materials/README.md#怎样管理物料规格书) |
 | `product_process_step/default_sop` | 工序的默认 SOP 引用 |
 | `product_route_step/sop` | 路线步骤的 SOP 引用 |

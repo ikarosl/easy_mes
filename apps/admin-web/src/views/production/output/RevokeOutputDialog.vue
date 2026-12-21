@@ -21,7 +21,7 @@
           label="备注"
           >{{ record.remark }}</el-descriptions-item
         >
-        <el-descriptions-item label="登记时的成品"
+        <el-descriptions-item label="登记时的产品"
           >{{ record.productCode }} / {{ record.productName }}</el-descriptions-item
         >
         <el-descriptions-item label="产出量">{{

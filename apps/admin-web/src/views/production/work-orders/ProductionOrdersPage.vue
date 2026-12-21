@@ -18,7 +18,7 @@
             placeholder="工单号/产品编码/名称"
           />
         </el-form-item>
-        <el-form-item label="成品">
+        <el-form-item label="产品">
           <WorkOrderProductPicker
             v-model="query.productId"
             include-inactive

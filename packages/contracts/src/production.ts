@@ -161,7 +161,7 @@ export const workOrderHistoryActions = {
   'work-order.close': '关闭工单',
   'work-order.demo.mass-production.initialize': '初始化演示批量工单',
   'work-order.demo.research.initialize': '初始化演示研发工单',
-  'work-order.demo.product.assign': '为演示工单补选成品',
+  'work-order.demo.product.assign': '为演示工单补选产品',
 } as const;
 
 export interface TaskStepHistoryItem {
@@ -188,6 +188,6 @@ export const taskHistoryActions = {
   'production-task.cancel': '取消任务',
   'production-task.reopen': '重新打开任务',
   'production-task.assign-work-order': '变更所属工单',
-  'production-task.correct-product': '更正成品',
+  'production-task.correct-product': '更正产品',
   'production.task.demo.initialize': '初始化演示任务',
 } as const;

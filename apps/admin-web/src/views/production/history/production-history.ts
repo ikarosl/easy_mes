@@ -34,7 +34,7 @@ const commonFields = {
   cancelledBy: nullable(id),
   cancelReason: nullable(text),
   unit: field(text, '单位'),
-  productName: field(text, '成品名称'),
+  productName: field(text, '产品名称'),
   plannedQuantity: field(positiveInteger, '计划数量'),
   remark: nullable(text, '备注'),
 };
@@ -45,8 +45,8 @@ const orderFields = {
   orderType: field(named(workOrderTypeLabels), '工单类型'),
   status: field(named({ ...workOrderStatusLabels, doing: '生产中' }), '工单状态'),
   workOrderOwnerId: nullable(id, '负责人 ID'),
-  productId: nullable(id, '成品 ID'),
-  productCode: nullable(text, '成品编码'),
+  productId: nullable(id, '产品 ID'),
+  productCode: nullable(text, '产品编码'),
   productSpec: nullable(text, '规格'),
   planStartDate: field(date, '计划开始'),
   planEndDate: field(date, '计划完成'),
@@ -65,7 +65,7 @@ const taskFields = {
   productModel: nullable(text, '产品型号'),
   marketOwnerId: nullable(id, '市场负责人 ID'),
   unit: nullable(text, '单位'),
-  productName: nullable(text, '成品名称'),
+  productName: nullable(text, '产品名称'),
   plannedQuantity: field(positiveInteger, '订单数量'),
   taskType: field(named(taskTypeLabels), '任务类型'),
   status: field(named(taskStatusLabels), '任务状态'),
@@ -73,8 +73,8 @@ const taskFields = {
     typeof snapshot.workOrderNo === 'string' ? snapshot.workOrderNo : `ID ${value}`,
   ),
   ownerId: nullable(id, '技术负责人 ID'),
-  productId: nullable(id, '成品 ID'),
-  productCode: nullable(text, '成品编码'),
+  productId: nullable(id, '产品 ID'),
+  productCode: nullable(text, '产品编码'),
   planStartDate: nullable(date, '计划开始'),
   planEndDate: nullable(date, '计划结束'),
   routeId: nullable(id, '工艺路线 ID'),
@@ -111,14 +111,14 @@ export function describeWorkOrderChange(
   }
   if (action === 'work-order.demo.product.assign') {
     const original = {
-      productId: nullable(id, '成品 ID'),
+      productId: nullable(id, '产品 ID'),
       productName: commonFields.productName,
       unit: commonFields.unit,
     };
     const assigned = {
       ...original,
-      productId: field(id, '成品 ID'),
-      productCode: field(text, '成品编码'),
+      productId: field(id, '产品 ID'),
+      productCode: field(text, '产品编码'),
     };
     return matches(before, original) && matches(after, assigned)
       ? changes(title, assigned, before, after)
@@ -148,7 +148,7 @@ export function describeTaskChange(
   const title = lookup(taskHistoryActions, action);
   if (!title) return null;
   if (action === 'production.task.demo.initialize') {
-    const schema = { taskNo: field(text, '任务号'), productId: field(id, '成品 ID') };
+    const schema = { taskNo: field(text, '任务号'), productId: field(id, '产品 ID') };
     return before === null && matches(after, schema) ? changes(title, schema, null, after) : null;
   }
   if (action === 'production-task.configure-steps')

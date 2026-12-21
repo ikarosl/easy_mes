@@ -62,7 +62,7 @@ export class ProductCategoryController {
     operationId: 'listProductCategoryOptions',
     summary: '分页查询分类选项',
     description:
-      '需要成品、物料或分类查看权限。未指定对象类型时返回成品分类。未指定状态时包含已启用和已停用的分类。',
+      '需要产品、物料或分类查看权限。未指定对象类型时返回产品分类。未指定状态时包含已启用和已停用的分类。',
   })
   @ApiOkResponse({ type: ProductCategoryOptionPageDto })
   listOptions(

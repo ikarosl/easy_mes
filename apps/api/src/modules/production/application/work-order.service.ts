@@ -191,7 +191,7 @@ export class WorkOrderService {
       throw new BusinessRuleError(
         'invalid-input',
         workOrderErrorCodes.productRequired,
-        '请先在草稿工单中选择成品',
+        '请先在草稿工单中选择产品',
       );
     }
     const product = await this.products.lockWorkOrderProduct(id);
@@ -199,7 +199,7 @@ export class WorkOrderService {
       throw new BusinessRuleError(
         'invalid-input',
         workOrderErrorCodes.productUnavailable,
-        '所选成品已停用或不可用于生产工单，请重新选择',
+        '所选产品已停用或不可用于生产工单，请重新选择',
       );
     }
     return {

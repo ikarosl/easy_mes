@@ -35,7 +35,7 @@ corepack pnpm db:migrate
 
 `0008_production_work_orders` 建立生产工单、业务日编号和请求去重三张空表。已发布的业务表和授权继续使用现有数据。降级前逐表检查存量，任一张表已有记录即终止。
 
-撤回 `0011_product_specification_files` 前，迁移命令会锁定成品和附件引用表，核对成品规格书及其引用均为空。任一条资料仍有关联时，使用升级前匹配的数据库和文件备份恢复。`0010_attachments` 只可在附件和引用表均为空时撤回。
+撤回 `0011_product_specification_files` 前，迁移命令会锁定产品表和附件引用表，核对产品规格书及其引用均为空。任一条资料仍有关联时，使用升级前匹配的数据库和文件备份恢复。`0010_attachments` 只可在附件和引用表均为空时撤回。
 
 `0012_materials` 建立物料和版本两张空表。撤回时两张表都须为空。0046 起只保留[物料表](../../apps/api/src/modules/product/materials/docs/database.md)。
 
@@ -45,7 +45,7 @@ corepack pnpm db:migrate
 
 `0022_inventory_purchase_pricing` 调整[入库明细和批次](../../apps/api/src/modules/inventory/docs/database.md)，保留原库存流水与余额。升级前备份数据库。降级会丢失批次取价来源和手动价格，需从升级前备份恢复。
 
-`0023_product_and_work_order_bom` 新建[成品 BOM 行](../../apps/api/src/modules/product/docs/database.md#成品-bom-怎样保存物料和单耗)和工单选版行（0046 移除）。降级会删除这两张表及其清单。
+`0023_product_and_work_order_bom` 新建[产品 BOM 行](../../apps/api/src/modules/product/docs/database.md#产品-bom-怎样保存物料和单耗)和工单选版行（0046 移除）。降级会删除这两张表及其清单。
 
 `0024_task_material_demands` 新建[任务提料记录和需求行](../../apps/api/src/modules/production/docs/database.md#从哪里查一次初始确认或人工追加)。降级会删除这些需求及其关闭记录。
 
@@ -89,7 +89,7 @@ corepack pnpm db:migrate
 
 ## 怎样加载演示数据？
 
-[岗位角色](../../apps/api/src/modules/identity/README.md#怎样使用岗位权限模板)随系统初始化创建。`db:init`、`infra:init` 和常规迁移都不会加载演示成品、物料或物料清单。
+[岗位角色](../../apps/api/src/modules/identity/README.md#怎样使用岗位权限模板)随系统初始化创建。`db:init`、`infra:init` 和常规迁移都不会加载演示产品、物料或物料清单。
 
 先构建项目，确认连接的是已迁移的开发库或测试库，且[初始管理员](../../apps/api/src/modules/identity/README.md#怎样创建第一个管理员)已启用。在仓库根目录手动执行以下命令。`NODE_ENV=production` 时禁止加载。
 
@@ -99,17 +99,17 @@ corepack pnpm db:seed:demo
 Remove-Item Env:ALLOW_DEMO_SEED
 ```
 
-命令在一个事务中执行[演示 SQL](../../apps/api/seeds/demo.sql)，创建“演示成品”和“演示物料”两个分类、一个成品和六种物料，并保存物料清单。用有「查看成品」权限的账号，在「产品资料 → 产品与物料」查找 `HMCYE50T130G-MB`，点「物料清单」核对六行用料，每行单耗为 1。
+命令在一个事务中执行[演示 SQL](../../apps/api/seeds/demo.sql)，创建“演示成品”和“演示物料”两个分类、一个产品和六种物料，并保存物料清单。用有「查看产品」权限的账号，在「产品资料 → 产品与物料 → 产品」查找 `HMCYE50T130G-MB`，点「物料清单」核对六行用料，每行单耗为 1。
 
-重复运行时按[初始化日志](../../apps/api/src/common/audit/docs/database.md#operation_log)跳过已加载的资料，保留手工修改。首次加载时若有编码冲突，整批回滚。请核对目标库和已有编码。发现重复的初始化日志或原成品缺失时，请核对操作日志和成品档案。
+重复运行时按[初始化日志](../../apps/api/src/common/audit/docs/database.md#operation_log)跳过已加载的资料，保留手工修改。首次加载时若有编码冲突，整批回滚。请核对目标库和已有编码。发现重复的初始化日志或原产品缺失时，请核对操作日志和产品档案。
 
 ## 升级到 0044 前要检查什么？
 
-核对成品编码、成品名称、物料基础编码、物料名称和物料完整编码，每项都不能超过 50 个字符。完整编码包含大小版本号和两个连字符。有超长记录时先停止升级，避免截断编码或只改完部分表。
+核对产品编码、产品名称、物料基础编码、物料名称和物料完整编码，每项都不能超过 50 个字符。完整编码包含大小版本号和两个连字符。有超长记录时先停止升级，避免截断编码或只改完部分表。
 
 ## 升级到 0045 前要检查什么？
 
-停写并备份。检查生产任务号以及任务、工单、生产产出保存的成品编码和名称，每项都不能超过 50 个字符。遇到超长记录先停止升级。0045 允许任务先保存市场资料，也允许重用已取消草稿的任务号，不能直接降级。需要回退时恢复升级前的备份。
+停写并备份。检查生产任务号以及任务、工单、生产产出保存的产品编码和名称，每项都不能超过 50 个字符。遇到超长记录先停止升级。0045 允许任务先保存市场资料，也允许重用已取消草稿的任务号，不能直接降级。需要回退时恢复升级前的备份。
 
 升级后按[任务办理权限](../../apps/api/src/modules/production/tasks/README.md#谁可以查看和办理)核对角色。原任务负责人作为技术负责人，原任务不补填市场负责人和产品型号。
 

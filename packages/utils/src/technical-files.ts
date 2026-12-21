@@ -56,5 +56,5 @@ export const TECHNICAL_FILE_MIME_TYPES_BY_EXTENSION = {
 
 export const TECHNICAL_FILE_MAX_SIZE_BYTES = 20 * 1024 * 1024;
 
-/** 每个成品或物料当前关联的规格文件上限。 */
+/** 每个产品或物料当前关联的规格文件上限。 */
 export const SPECIFICATION_FILE_MAX_COUNT = 5;

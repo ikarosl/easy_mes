@@ -124,7 +124,7 @@ export async function prepareStockLines(
       newBatchKey = chooseStockBatchKey(line, previous, id, unit, groupKeys);
       const existing = groups.get(newBatchKey);
       if (existing && (existing.itemId !== id || existing.unit !== unit)) {
-        invalidStockDraft('同一新增批次组必须使用同一物料或成品及单位');
+        invalidStockDraft('同一新增批次组必须使用同一物料或产品及单位');
       }
       if (
         existing &&
@@ -410,7 +410,7 @@ function parseStockDraftLine(
 ): StockDraftLine {
   const id = optionalStockId(line.id, '明细');
   const materialId = optionalStockId(line.materialId, '物料');
-  const productId = optionalStockId(line.productId, '成品');
+  const productId = optionalStockId(line.productId, '产品');
   if (
     (kind === 'material' && productId !== null) ||
     (kind === 'finished_product' && materialId !== null)
@@ -427,7 +427,7 @@ function parseStockDraftLine(
   }
   if (targetMode === 'new') {
     if (direction !== 'inbound' || itemId === null || batchId !== null) {
-      invalidStockDraft('新批次只能用于入库，请选用物料或成品');
+      invalidStockDraft('新批次只能用于入库，请选用物料或产品');
     }
   } else if (targetMode !== 'existing' || batchId === null || newBatchKey != null) {
     invalidStockDraft('请选择已有库存批次');
@@ -511,7 +511,7 @@ function stockItemId(
     (batch.materialId !== null && batch.productId !== null) ||
     (line.itemId !== null && line.itemId !== batchItemId)
   ) {
-    invalidStockDraft('库存批次与单据的物料或成品不一致');
+    invalidStockDraft('库存批次与单据的物料或产品不一致');
   }
   return batchItemId;
 }

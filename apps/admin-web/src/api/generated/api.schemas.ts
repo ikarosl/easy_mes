@@ -4907,9 +4907,9 @@ export interface WorkOrderOutputPageDto {
    * @maximum 100
    */
   pageSize: number;
-  /** 只统计当前成品未撤销的产出。 */
+  /** 只统计当前产品未撤销的产出。 */
   finalOutput: WorkOrderFinalOutputDto;
-  /** 含撤销记录和更正成品前的产出。 */
+  /** 含撤销记录和更正产品前的产出。 */
   items: ProductionOutputRecordDto[];
 }
 
@@ -5212,7 +5212,7 @@ export interface TaskMaterialPreviewDto {
    * @maximum 4294967295
    */
   productBomVersion: number;
-  /** 任务当前成品的完整物料清单，包含已停用的物料。 */
+  /** 任务当前产品的完整物料清单，包含已停用的物料。 */
   lines: TaskMaterialBasisLineDto[];
 }
 
@@ -5931,7 +5931,7 @@ export interface UpdateProductionTaskDto {
    * @pattern ^[1-9][0-9]{0,19}$
    */
   routeId?: string | null;
-  /** 更正成品时，逐行撤回未领需求或保留给原工单备料。 */
+  /** 更正产品时，逐行撤回未领需求或保留给原工单备料。 */
   materialDispositions?: TaskMaterialDispositionDto[];
 }
 
@@ -6353,7 +6353,7 @@ export interface TrackingWorkbenchSummaryDto {
   /** @minimum 0 */
   abnormalityCount: number;
   /**
-   * 当前任务的成品已确认且未撤销的产出量，含手动登记。
+   * 当前任务的产品已确认且未撤销的产出量，含手动登记。
    * @minimum 0
    */
   availableQuantity: number;
@@ -8837,7 +8837,7 @@ export type ListWorkOrderProductOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
-  /** 默认仅返回启用分类下已启用的自制成品。按成品筛选历史工单时，设为 true 可查询全部成品。 */
+  /** 默认仅返回启用分类下已启用的自制产品。按产品筛选历史工单时，设为 true 可查询全部产品。 */
   includeInactive?: boolean;
 };
 
@@ -9010,7 +9010,7 @@ export type ListProductionTaskProductOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
-  /** 默认仅返回启用分类下已启用的自制成品。按成品筛选历史工单时，设为 true 可查询全部成品。 */
+  /** 默认仅返回启用分类下已启用的自制产品。按产品筛选历史工单时，设为 true 可查询全部产品。 */
   includeInactive?: boolean;
 };
 

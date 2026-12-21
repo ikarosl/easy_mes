@@ -1,7 +1,7 @@
 <template>
   <RouteDialog
     :model-value="visible"
-    :title="canEdit ? '配置成品物料清单' : '成品物料清单'"
+    :title="canEdit ? '配置产品物料清单' : '产品物料清单'"
     width="min(860px, calc(100% - 32px))"
     :show-close="!submitting"
     :close-on-press-escape="!submitting"

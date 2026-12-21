@@ -149,7 +149,7 @@ export class TaskMaterialDemandService {
           throw new BusinessRuleError(
             'invalid-input',
             'VALIDATION_ERROR',
-            '当前成品没有可带出的用料清单。',
+            '当前产品没有可带出的用料清单。',
           );
         }
         const plans = new Map(
@@ -249,7 +249,7 @@ function requireProductId(task: TaskMaterialTask): string {
     throw new BusinessRuleError(
       'conflict',
       'PRODUCTION_TASK_PRODUCT_REQUIRED',
-      '请先在技术准备中选择成品。',
+      '请先在技术准备中选择产品。',
     );
   return task.productId;
 }

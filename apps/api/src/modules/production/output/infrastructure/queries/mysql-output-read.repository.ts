@@ -72,7 +72,7 @@ export class MysqlOutputReadRepository extends OutputReadRepository {
   async summaries(scope: OutputScope, owners: readonly OutputOwner[]) {
     if (!owners.length) return new Map<string, WorkOrderFinalOutput>();
     const ownerId = ownerColumn[scope];
-    // 已更正成品的历史产出仍在明细里。汇总只相加同一成品、同一单位的有效产出。
+    // 已更正产品的历史产出仍在明细里。汇总只相加同一产品、同一单位的有效产出。
     const [rows] = await withTransaction((db) =>
       db.execute<OutputTotalsRow[]>(
         `SELECT CAST(${ownerId} AS CHAR) AS ownerId, SUM(o.quantity) AS available,

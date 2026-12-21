@@ -15,10 +15,10 @@
             v-model="query.keyword"
             :maxlength="workOrderMaxLength.keyword"
             clearable
-            placeholder="任务号 / 产品型号 / 成品 / 工单号"
+            placeholder="任务号、工单号、产品型号、产品"
           />
         </el-form-item>
-        <el-form-item label="成品">
+        <el-form-item label="产品">
           <WorkOrderProductPicker
             v-model="query.productId"
             task-candidates
@@ -128,15 +128,13 @@
             </template>
           </el-table-column>
           <el-table-column
-            label="产品型号 / 成品"
+            label="产品型号 / 关联产品"
             min-width="186"
           >
             <template #default="{ row }">
               <strong class="product-name">{{ row.productModel || '—' }}</strong>
               <div class="product-meta">
-                <span class="sub-text">{{
-                  row.productId ? [row.productCode, row.productName].join(' / ') : '待关联成品'
-                }}</span>
+                <span class="sub-text">{{ taskProductLabel(row) }}</span>
                 <el-tag
                   :type="typeOfTask(row.taskType).type"
                   size="small"
@@ -289,7 +287,7 @@
                       <el-dropdown-item
                         v-if="row.status !== 'draft' && canEdit(row, 'technical')"
                         @click="openEditor(row, 'technical')"
-                        >更正成品</el-dropdown-item
+                        >更正产品</el-dropdown-item
                       >
                       <el-dropdown-item
                         v-if="canViewAllocations && row.status !== 'draft'"
@@ -459,6 +457,7 @@ import {
   taskCommands,
   taskMaterialLabel,
   taskOwnerName,
+  taskProductLabel,
   taskStatusMeta,
   taskStatusOptions,
   typeOfTask,
@@ -855,7 +854,9 @@ onScopeDispose(() => {
 .query-form :deep(.el-form-item) {
   margin: 0;
 }
-.query-form :deep(.el-input),
+.query-form :deep(.el-input) {
+  width: 256px;
+}
 .query-form :deep(.el-select) {
   width: 180px;
 }

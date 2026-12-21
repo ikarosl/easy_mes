@@ -52,7 +52,7 @@ const selected = shallowRef<Candidate>();
 const placeholder = computed<string>(
   () =>
     props.searchPlaceholder ??
-    (props.kind === 'task' ? '搜索任务号 / 成品' : '搜索人员编码 / 姓名'),
+    (props.kind === 'task' ? '搜索任务号 / 产品' : '搜索人员编码 / 姓名'),
 );
 const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
   usePagedSearchOptions<Candidate>({

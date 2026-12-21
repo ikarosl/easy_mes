@@ -477,7 +477,7 @@ async function revertMigration(
       "SELECT 1 FROM attachment_references WHERE owner_type = 'product' AND slot = 'specification' LIMIT 1",
     );
     if (files.length || references.length) {
-      throw new MigrationError('成品仍有关联的规格书，本次降级停止。');
+      throw new MigrationError('产品仍有关联的规格书，本次降级停止。');
     }
   }
 

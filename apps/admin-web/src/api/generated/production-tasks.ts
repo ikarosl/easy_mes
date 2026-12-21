@@ -83,7 +83,7 @@ export const listTaskMaterialDemands = (
   );
 };
 /**
- * @summary 预览任务当前成品的物料清单，供确认初始需求和人工追加使用
+ * @summary 预览任务当前产品的物料清单，供确认初始需求和人工追加使用
  */
 export const previewTaskInitialMaterials = (
   id: string,
@@ -270,7 +270,7 @@ export const listTechnicalOwnerOptions = (
   );
 };
 /**
- * @summary 查询任务成品选项
+ * @summary 查询任务产品选项
  */
 export const listProductionTaskProductOptions = (
   params?: ListProductionTaskProductOptionsParams,
@@ -332,7 +332,7 @@ export const getProductionTask = (
   );
 };
 /**
- * 按权限编辑市场资料、分派技术负责人、补齐成品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交随卡工序和全部工序的顺序。
+ * 按权限编辑市场资料、分派技术负责人、补齐产品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交随卡工序和全部工序的顺序。
  * @summary 编辑生产任务
  */
 export const updateProductionTask = (

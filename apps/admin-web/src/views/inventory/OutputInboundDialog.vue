@@ -12,7 +12,7 @@
         v-model:keyword="keyword"
         label="待入库产出"
         keyword-label="关键字"
-        placeholder="产出编号、追踪卡号、任务号、成品"
+        placeholder="产出编号、追踪卡号、任务号、产品"
         :loading="loading"
         :error="error"
         :page="page"
@@ -77,7 +77,7 @@
             show-overflow-tooltip
           />
           <el-table-column
-            label="成品"
+            label="产品"
             min-width="150"
             show-overflow-tooltip
           >
@@ -166,7 +166,7 @@
               {{ first.unit }}，合为 1 批
             </strong>
             <span v-else
-              >同一任务的同种成品可合并入库，单位须一致。每笔须全部实收，一次最多选
+              >同一任务的同种产品可合并入库，单位须一致。每笔须全部实收，一次最多选
               {{ outputInboundLimit }} 笔。</span
             >
             <div

@@ -228,7 +228,7 @@ const emptyEntries = computed(() =>
 function importBom(): void {
   const { lines } = props.basis;
   if (!lines.length) {
-    ElMessage.info('当前成品没有物料清单，请手动添加物料。');
+    ElMessage.info('当前产品没有物料清单，请手动添加物料。');
     return;
   }
   const selected = new Set(entries.value.map((entry) => entry.material?.materialId));

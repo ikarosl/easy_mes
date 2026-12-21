@@ -119,7 +119,7 @@
           </el-descriptions-item>
         </el-descriptions>
         <InlineHint class="output-note">
-          累计已分配为未取消任务的订单数量之和。产出按当前关联的任务汇总，只统计当前成品未撤销的产出。
+          累计已分配为未取消任务的订单数量之和。产出按当前关联的任务汇总，只统计当前产品未撤销的产出。
         </InlineHint>
         <ProductionOutputRecords
           kind="workOrder"
