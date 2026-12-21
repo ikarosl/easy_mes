@@ -231,7 +231,7 @@
                   link
                   type="primary"
                   @click="openOutput(row)"
-                  >产出与入库</el-button
+                  >产出记录</el-button
                 >
                 <el-button
                   v-if="!row.ownerId && canEdit(row, 'assign')"
@@ -269,11 +269,6 @@
                   ></el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item
-                        v-if="canRegisterOutput(row)"
-                        @click="openRegistration(row)"
-                        >登记产出</el-dropdown-item
-                      >
                       <el-dropdown-item
                         v-if="canEdit(row, 'market')"
                         @click="openEditor(row, 'market')"
@@ -370,15 +365,6 @@
       @close="closeMutation"
       @saved="onTaskSaved"
     />
-    <ProductionOutputDialog
-      v-if="mutation?.type === 'output'"
-      :visible="pageActive"
-      :scope="scope"
-      :task-id="mutation.task.id"
-      :task="mutation.task"
-      route-name="production-tasks"
-      @close="closeMutation"
-    />
     <TaskOutputDialog
       v-if="outputTask"
       :key="outputTask.id"
@@ -409,7 +395,6 @@ import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
 import { materialAllocationPermissions } from '@mes/contracts/inventory';
 import { purchaseOrderPermissions } from '@mes/contracts/procurement';
 import {
-  productionOutputPermissions,
   taskFinishModeLabels,
   taskPermissions,
   taskTypeLabels,
@@ -439,7 +424,6 @@ import { useAuthStore } from '../../../stores/auth';
 import { useTabsStore } from '../../../stores/tabs';
 import { materialAllocationLocation } from '../../inventory/inventory-navigation';
 import { useProductionHistory } from '../history/use-production-history';
-import ProductionOutputDialog from '../output/ProductionOutputDialog.vue';
 import { lastOutputChange } from '../output/output-changes';
 import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
@@ -492,7 +476,6 @@ const stageOptions = [
 const canCreate = computed(() => auth.hasPermission(taskPermissions.create));
 const canUpdate = computed(() => auth.hasPermission(taskPermissions.update));
 const canTransition = computed(() => auth.hasPermission(taskPermissions.transition));
-const canConfirmOutput = computed(() => auth.hasPermission(productionOutputPermissions.confirm));
 const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));
 const canViewTracking = computed(() => auth.hasPermission(trackingPermissions.view));
 const canViewPurchases = computed(() => auth.hasPermission(purchaseOrderPermissions.view));
@@ -509,7 +492,7 @@ const actionColumnWidth = computed(() => {
     canTransition.value
   )
     return 282;
-  return canViewAllocations.value || canConfirmOutput.value ? 192 : 156;
+  return canViewAllocations.value ? 192 : 156;
 });
 
 const {
@@ -540,7 +523,6 @@ let needsListRefresh = false;
 let needsDetailRefresh = false;
 
 type Mutation =
-  | { type: 'output'; task: ProductionTaskItem }
   | { type: 'form'; mode: TaskFormMode; task?: ProductionTask }
   | { type: 'command'; task: ProductionTask; command: TaskCommand };
 const mutation = shallowRef<Mutation>();
@@ -568,12 +550,8 @@ function canReopen(task: ProductionTaskItem): boolean {
 function canCancel(task: ProductionTaskItem): boolean {
   return task.status === 'draft' || task.status === 'pending';
 }
-function canRegisterOutput(task: ProductionTaskItem): boolean {
-  return canConfirmOutput.value && task.taskType === 'mass_production' && task.status === 'doing';
-}
 function hasMoreActions(task: ProductionTaskItem): boolean {
   return (
-    canRegisterOutput(task) ||
     (canViewAllocations.value && task.status !== 'draft') ||
     canEdit(task, 'market') ||
     (!!task.ownerId && canEdit(task, 'assign')) ||
@@ -652,12 +630,6 @@ function openOutput(task: ProductionTaskItem): void {
   if (mutation.value || outputTask.value || materialTask.value) return;
   actionReads.invalidate();
   outputTask.value = task;
-}
-
-function openRegistration(task: ProductionTaskItem): void {
-  if (mutation.value || outputTask.value || materialTask.value || !canRegisterOutput(task)) return;
-  actionReads.invalidate();
-  mutation.value = { type: 'output', task };
 }
 
 function openMaterials(task: ProductionTaskItem): void {

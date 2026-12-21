@@ -1,14 +1,31 @@
 <template>
   <RouteDialog
-    :model-value="visible"
-    title="产出与成品入库"
+    :model-value="recordsVisible"
+    title="产出记录"
     width="min(1160px, calc(100% - 32px))"
     :before-close="requestClose"
   >
+    <template #header="{ titleId, titleClass }">
+      <div class="output-header">
+        <h2
+          :id="titleId"
+          :class="titleClass"
+        >
+          产出记录
+        </h2>
+        <el-button
+          v-if="canRegister"
+          type="primary"
+          :disabled="!!revoking"
+          @click="registering = true"
+          >登记产出</el-button
+        >
+      </div>
+    </template>
     <ProductionOutputRecords
       kind="task"
       :owner="task"
-      :visible="visible"
+      :visible="recordsVisible"
       :scope="scope"
       :can-revoke="auth.hasPermission(productionOutputPermissions.revoke)"
       @revoke="revoking = $event"
@@ -53,6 +70,15 @@
       >
     </template>
   </RouteDialog>
+  <ProductionOutputDialog
+    v-if="registering"
+    :visible="visible"
+    :scope="scope"
+    :task-id="task.id"
+    :task="task"
+    route-name="production-tasks"
+    @close="registering = false"
+  />
   <RevokeOutputDialog
     v-if="revoking"
     :visible="visible"
@@ -64,31 +90,50 @@
 
 <script setup lang="ts">
 import { productionOutputPermissions } from '@mes/contracts/production';
-import { shallowRef } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import type { ProductionOutputRecordDto } from '../../../api/generated/api.schemas';
 import InlineHint from '../../../components/InlineHint.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { useAuthStore } from '../../../stores/auth';
+import ProductionOutputDialog from '../output/ProductionOutputDialog.vue';
 import ProductionOutputRecords from '../output/ProductionOutputRecords.vue';
 import RevokeOutputDialog from '../output/RevokeOutputDialog.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import type { ProductionTaskItem } from './task-requests';
 
-defineProps<{
+const props = defineProps<{
   task: ProductionTaskItem;
   visible: boolean;
   scope: WorkOrderPageScope;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const auth = useAuthStore();
+const canRegister = computed(
+  () =>
+    props.task.taskType === 'mass_production' &&
+    props.task.status === 'doing' &&
+    auth.hasPermission(productionOutputPermissions.confirm),
+);
+const registering = ref(false);
+const recordsVisible = computed(() => props.visible && !registering.value);
 const revoking = shallowRef<ProductionOutputRecordDto>();
 function requestClose(): void {
-  if (!revoking.value) emit('close');
+  if (!registering.value && !revoking.value) emit('close');
 }
 </script>
 
 <style scoped>
+.output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.output-header h2 {
+  margin: 0;
+  font-weight: normal;
+}
 .output-note {
   margin-top: 12px;
 }

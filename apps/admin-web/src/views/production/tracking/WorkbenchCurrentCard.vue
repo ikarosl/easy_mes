@@ -310,7 +310,7 @@ const flowHint = computed(() => {
   if (card.status === 'unused') return '追踪卡已生成，实物进入首道随卡工序时扫码到站。';
   if (currentVisit.value?.completedAt)
     return card.requiredStepsCompleted
-      ? '核对整盘合格后，由生产人员在「生产任务 → 更多 → 登记产出」扫追踪卡号或从列表选卡。'
+      ? '核对整盘合格后，由生产人员在「生产任务 → 产出记录 → 登记产出」扫追踪卡号或从列表选卡。'
       : '本工序已报工，可以流转至下一道工序。';
   if (!currentVisit.value?.operatorId) return '请选择操作员，再核对盘量并确认报工。';
   return '请核对当前剩余盘量并确认报工。本盘随卡工序全部报工后，系统会自动解绑烤盘。';

@@ -9,7 +9,7 @@
     :class="{ compact }"
   >
     <div class="records-heading">
-      <h3>{{ compact ? '已有产出记录' : '产出记录' }}</h3>
+      <h3>{{ compact ? '已有产出记录' : kind === 'task' ? '产出明细' : '产出记录' }}</h3>
       <el-button
         v-if="kind === 'task' || failed"
         :loading="loading"

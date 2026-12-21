@@ -64,7 +64,7 @@
             plain
             :disabled="failed || dirty"
             @click="$emit('outputs', task)"
-            >产出与成品入库</el-button
+            >产出记录</el-button
           >
           <el-button
             v-if="canViewTracking && task.taskType === 'mass_production' && task.releasedAt"
