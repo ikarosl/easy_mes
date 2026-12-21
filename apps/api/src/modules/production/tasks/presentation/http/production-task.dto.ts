@@ -3,6 +3,7 @@ import {
   taskFinishModes,
   taskStatuses,
   taskTextLimit,
+  workOrderMaxLength,
   workOrderQuantityMax,
   workOrderStatuses,
   workOrderTypes,
@@ -212,6 +213,16 @@ export class UpdateProductionTaskDto
   )
   implements UpdateTaskInput
 {
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.reason,
+    description: '仅下达后修改订单数量时必填，其他情况不传。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(workOrderMaxLength.reason)
+  reason?: string;
+
   @ApiPropertyOptional(nullableId)
   @IsOptional()
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })

@@ -1,7 +1,7 @@
 import { taskPermissions as rights, type TaskAction } from '@mes/contracts/production';
 import { permissionMatches } from '@mes/utils';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
-import type { TaskRecord, UpdateTaskInput } from './production-task.js';
+import { releasedMarketFields, type TaskRecord, type UpdateTaskInput } from './production-task.js';
 
 type Actor = { userId: string; permissions: readonly string[] };
 export type TaskVisibility =
@@ -44,7 +44,11 @@ export function authorizeTaskEdit(actor: Actor, task: TaskRecord, input: UpdateT
   requireTaskAccess(task, actor);
   if (
     !Object.entries(input).some(
-      ([key, value]) => key !== 'version' && key !== 'materialDispositions' && value !== undefined,
+      ([key, value]) =>
+        key !== 'version' &&
+        key !== 'materialDispositions' &&
+        key !== 'reason' &&
+        value !== undefined,
     )
   )
     throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请选择要修改的任务资料');
@@ -84,23 +88,21 @@ export function authorizeTaskEdit(actor: Actor, task: TaskRecord, input: UpdateT
   }
   if (input.workOrderId !== undefined)
     requireAllowed(permissionMatches(actor.permissions, rights.update), '没有调整工单归属的权限');
-  const marketFields = [
-    'taskNo',
-    'productModel',
-    'marketOwnerId',
-    'taskType',
-    'plannedQuantity',
-    'planStartDate',
-    'planEndDate',
-    'remark',
-  ] as const;
-  if (marketFields.some((key) => input[key] !== undefined)) {
+  const draftFields = ['taskNo', 'productModel', 'taskType'] as const;
+  const editingDraftFields = draftFields.some((key) => input[key] !== undefined);
+  if (editingDraftFields || releasedMarketFields.some((key) => input[key] !== undefined)) {
     requireAllowed(permissionMatches(actor.permissions, rights.create), '没有修改市场资料的权限');
-    if (task.status !== 'draft')
+    if (task.status === 'completed' || task.status === 'cancelled')
       throw new BusinessRuleError(
         'conflict',
         'PRODUCTION_TASK_INVALID_STATE',
-        '下达后不能修改市场资料和任务号',
+        '已结束或已取消的任务不能修改市场资料',
+      );
+    if (task.status !== 'draft' && editingDraftFields)
+      throw new BusinessRuleError(
+        'conflict',
+        'PRODUCTION_TASK_INVALID_STATE',
+        '下达后不能修改任务号、产品型号和任务类型',
       );
   }
 }

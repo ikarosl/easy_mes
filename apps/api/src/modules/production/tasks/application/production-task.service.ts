@@ -191,6 +191,7 @@ export class ProductionTaskService {
     const {
       version: _version,
       taskNo = before.taskNo,
+      reason,
       materialDispositions,
       routeStepIds,
       orderedRouteStepIds,
@@ -203,7 +204,7 @@ export class ProductionTaskService {
     const productChanged = productId !== before.productId;
     const plan = createTaskPlan(planInput, before);
     const planChanges = taskPlanChanges(before, plan);
-    assertTaskCanBeEdited(before, planChanges, workOrderChanged || productChanged);
+    assertTaskCanBeEdited(before, planChanges, workOrderChanged || productChanged, reason);
 
     if (input.marketOwnerId) await this.requireMarketOwner(input.marketOwnerId);
     if (input.ownerId) await this.requireEnabledOwner(input.ownerId);
@@ -269,7 +270,16 @@ export class ProductionTaskService {
     ) {
       return { type: 'correct-product', product, materialDispositions };
     }
-    return { type: 'update', taskNo, plan, product, workOrderId, materialDispositions, steps };
+    return {
+      type: 'update',
+      taskNo,
+      plan,
+      product,
+      workOrderId,
+      materialDispositions,
+      steps,
+      reason,
+    };
   }
 
   runAction(

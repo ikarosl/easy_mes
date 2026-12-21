@@ -92,6 +92,7 @@
       </el-descriptions>
       <template v-if="mode === 'market'">
         <ProductionNumberInput
+          v-if="isDraft"
           v-model="fields.taskNo"
           v-model:loading="numberLoading"
           kind="production_batch"
@@ -106,6 +107,7 @@
         >
           <el-input
             v-model="fields.productModel"
+            :readonly="!isDraft"
             placeholder="填写产品型号，供技术负责人核对"
             @input="delete errors.productModel"
           />
@@ -145,7 +147,7 @@
                   :key="baseTask?.version"
                   v-model="fields.plannedQuantity"
                   :disabled="!canEditPlan"
-                  @update:model-value="delete errors.plannedQuantity"
+                  @update:model-value="clearQuantityErrors"
                 />
                 <span v-if="productUnit">{{ productUnit }}</span>
               </div>
@@ -167,6 +169,43 @@
             >{{ allocation.after.remaining < 0 ? '，可继续保存。' : '。' }}
           </InlineHint>
         </section>
+
+        <template v-if="quantityChange && baseTask">
+          <InlineHint
+            class="quantity-notice"
+            tone="warning"
+          >
+            订单数量由 {{ formatQuantity(baseTask.plannedQuantity, baseTask.unit) }} 改为
+            {{
+              formatQuantity(quantityChange, baseTask.unit)
+            }}。已确认的用料需求、采购单和领料记录不会自动调整，请通知生产主管核对用料。
+          </InlineHint>
+          <el-form-item
+            v-if="quantityChange < baseTask.finalOutput.availableQuantity"
+            :error="errors.confirmOutput"
+          >
+            <el-checkbox
+              v-model="confirmedOutput"
+              @change="delete errors.confirmOutput"
+              >已确认产出
+              {{
+                formatQuantity(baseTask.finalOutput.availableQuantity, baseTask.unit)
+              }}，仍按新订单数量保存</el-checkbox
+            >
+          </el-form-item>
+          <el-form-item
+            label="订单数量变更原因"
+            required
+            :error="errors.reason"
+          >
+            <el-input
+              v-model="quantityReason"
+              :maxlength="workOrderMaxLength.reason"
+              placeholder="请填写变更原因，保存后可在变更记录中查看"
+              @input="delete errors.reason"
+            />
+          </el-form-item>
+        </template>
 
         <div class="task-fields">
           <el-form-item
@@ -227,7 +266,6 @@
               type="date"
               value-format="YYYY-MM-DD"
               :value-on-clear="null"
-              :disabled="!isDraft"
               @change="clearDateErrors"
             />
           </el-form-item>
@@ -240,7 +278,6 @@
               type="date"
               value-format="YYYY-MM-DD"
               :value-on-clear="null"
-              :disabled="!isDraft"
               @change="clearDateErrors"
             />
           </el-form-item>
@@ -252,7 +289,6 @@
           <el-input
             v-model="fields.remark"
             type="textarea"
-            :disabled="!isDraft"
             :maxlength="taskTextLimit"
             :rows="2"
             @update:model-value="delete errors.remark"
@@ -485,6 +521,7 @@ import {
   taskTextLimit,
   parseProductionNumber,
   taskTypeLabels,
+  workOrderMaxLength,
   workOrderTypes,
 } from '@mes/contracts/production';
 import { toBeijingDateString } from '@mes/utils';
@@ -574,7 +611,15 @@ function initialFields(task?: ProductionTask) {
 
 const fields = reactive(initialFields(props.task));
 type TaskField = keyof typeof fields;
-const errors = reactive<Partial<Record<TaskField, string>>>({});
+const errors = reactive<Partial<Record<TaskField | 'reason' | 'confirmOutput', string>>>({});
+const quantityReason = ref('');
+const confirmedOutput = ref(false);
+const quantityChange = computed(() => {
+  const task = baseTask.value;
+  if (props.mode !== 'market' || !task || task.status === 'draft') return null;
+  const quantity = parseProductionQuantity(fields.plannedQuantity);
+  return quantity === task.plannedQuantity ? null : quantity;
+});
 const correctingTask = computed(() => {
   const task = baseTask.value;
   return task && task.productId && fields.productId && task.productId !== fields.productId
@@ -736,6 +781,12 @@ function clearDateErrors(): void {
   delete errors.planEndDate;
 }
 
+function clearQuantityErrors(): void {
+  delete errors.plannedQuantity;
+  delete errors.confirmOutput;
+  confirmedOutput.value = false;
+}
+
 function dispositionFor(
   row: TaskMaterialDemandLineDto,
 ): TaskMaterialDispositionDto['disposition'] | undefined {
@@ -772,14 +823,20 @@ async function save(): Promise<void> {
   const edited = changedFields.value;
   if (props.mode === 'market') {
     if (!marketOwnerId) errors.marketOwnerId = '请选择市场负责人。';
-    if (!productModel || [...productModel].length > productModelLimit)
-      errors.productModel = `请填写产品型号，最多 ${productModelLimit} 个字符。`;
-    const { error } = parseProductionNumber(
-      'production_batch',
-      fields.taskNo,
-      toBeijingDateString(new Date()),
-    );
-    if (error) errors.taskNo = error;
+    if (isDraft.value) {
+      if (!productModel || [...productModel].length > productModelLimit)
+        errors.productModel = `请填写产品型号，最多 ${productModelLimit} 个字符。`;
+      const { error } = parseProductionNumber(
+        'production_batch',
+        fields.taskNo,
+        toBeijingDateString(new Date()),
+      );
+      if (error) errors.taskNo = error;
+    } else if (quantityChange.value && task) {
+      if (!quantityReason.value.trim()) errors.reason = '请填写订单数量变更原因。';
+      if (quantityChange.value < task.finalOutput.availableQuantity && !confirmedOutput.value)
+        errors.confirmOutput = '新订单数量低于已确认产出，请勾选确认。';
+    }
   }
   if (props.mode === 'technical' && !productId) errors.productId = '请选择成品。';
   if (props.mode === 'assign' && !ownerId) errors.ownerId = '请选择技术负责人。';
@@ -840,8 +897,8 @@ async function save(): Promise<void> {
             materialDispositions: correctingTask.value ? materialDispositions : undefined,
           }
         : {
-            taskNo: changedValue(task.taskNo, fields.taskNo),
-            productModel: changedValue(task.productModel, productModel),
+            taskNo: isDraft.value ? changedValue(task.taskNo, fields.taskNo) : undefined,
+            productModel: isDraft.value ? changedValue(task.productModel, productModel) : undefined,
             marketOwnerId: marketOwnerId
               ? changedValue(task.marketOwnerId, marketOwnerId)
               : undefined,
@@ -849,7 +906,8 @@ async function save(): Promise<void> {
               plannedQuantity === null
                 ? undefined
                 : changedValue(task.plannedQuantity, plannedQuantity),
-            taskType: changedValue(task.taskType, taskType),
+            reason: quantityChange.value ? quantityReason.value.trim() : undefined,
+            taskType: canEditTaskType.value ? changedValue(task.taskType, taskType) : undefined,
             planStartDate: changedValue(task.planStartDate, planStartDate),
             planEndDate: changedValue(task.planEndDate, planEndDate),
             remark: edited.includes('remark') ? changedValue(task.remark, remark) : undefined,
@@ -885,7 +943,7 @@ async function retrySave(): Promise<void> {
 }
 
 function clearErrors(): void {
-  for (const field of Object.keys(errors) as TaskField[]) delete errors[field];
+  for (const field of Object.keys(errors) as (keyof typeof errors)[]) delete errors[field];
   materialDecisionError.value = '';
 }
 
@@ -965,6 +1023,7 @@ function acceptLatest(): void {
   if (!task || !next || latestLoading.value || submitting.value) return;
   Object.assign(fields, next);
   baseTask.value = task;
+  confirmedOutput.value = false;
   if (next.workOrderId === task.workOrderId || next.workOrderId !== pickedOrder.value?.id)
     pickedOrder.value = undefined;
   if (next.productId === task.productId || next.productId !== pickedProduct.value?.id)
@@ -975,7 +1034,17 @@ function acceptLatest(): void {
 }
 
 function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
-  if (field === 'ownerId' || field === 'plannedQuantity') return canEditTaskPlan(task);
+  if (
+    [
+      'ownerId',
+      'marketOwnerId',
+      'plannedQuantity',
+      'planStartDate',
+      'planEndDate',
+      'remark',
+    ].includes(field)
+  )
+    return canEditTaskPlan(task);
   return task.status === 'draft' && field !== 'workOrderId' && field !== 'productId';
 }
 </script>
@@ -1010,6 +1079,9 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
 .task-summary {
   margin-bottom: 18px;
   overflow-wrap: anywhere;
+}
+.quantity-notice {
+  margin-bottom: 12px;
 }
 .task-fields :deep(.el-date-editor),
 .task-fields :deep(.el-select) {
