@@ -4,16 +4,18 @@ import {
   workOrderQuantityMax,
   type TaskStatus,
 } from '@mes/contracts/production';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
   IsInt,
   IsObject,
+  IsIn,
   Max,
   Min,
   ValidateBy,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
@@ -22,6 +24,7 @@ import { workOrderVersionMax } from '../../domain/work-order.js';
 import {
   PageDto,
   WorkOrderIdParamDto,
+  WorkOrderPageQueryDto,
   WorkOrderReasonDto,
   WorkOrderVersionDto,
   databaseId,
@@ -38,6 +41,8 @@ import {
   type TaskMaterialBasisLine,
   type TaskMaterialCloseResult,
   type TaskMaterialDemandLine,
+  type TaskMaterialDemandGroup,
+  type MaterialDemandStatus,
   type TaskMaterialEntry,
   type TaskMaterialPlan,
   type TaskMaterialPreview,
@@ -272,6 +277,72 @@ class TaskMaterialDemandLineDto extends WorkOrderVersionDto implements TaskMater
 export class TaskMaterialDemandPageDto extends PageDto {
   @ApiProperty({ type: [TaskMaterialDemandLineDto] })
   items!: TaskMaterialDemandLineDto[];
+}
+
+export class TaskMaterialDemandGroupDto implements TaskMaterialDemandGroup {
+  @ApiProperty(databaseId)
+  requestId!: string;
+
+  @ApiProperty(databaseId)
+  taskId!: string;
+
+  @ApiProperty({ enum: [...materialRequestKinds], enumName: 'MaterialRequestKind' })
+  requestKind!: TaskMaterialDemandGroup['requestKind'];
+
+  @ApiProperty({
+    ...quantity,
+    nullable: true,
+    description: '初始确认时的任务订单数量，人工追加为空。',
+  })
+  plannedQuantity!: number | null;
+
+  @ApiProperty(nullableString)
+  reason!: string | null;
+
+  @ApiProperty(databaseId)
+  createdBy!: string;
+
+  @ApiProperty(dateTime)
+  createdAt!: string;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  lineCount!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  openLineCount!: number;
+
+  @ApiProperty(nonNegativeQuantity)
+  requestedQuantity!: number;
+
+  @ApiProperty(nonNegativeQuantity)
+  issuedQuantity!: number;
+
+  @ApiProperty(nonNegativeQuantity)
+  outstandingQuantity!: number;
+
+  @ApiProperty(nonNegativeQuantity)
+  closedQuantity!: number;
+}
+
+export class TaskMaterialDemandGroupPageDto extends PageDto {
+  @ApiProperty({ type: Boolean, description: '本任务是否已确认初始需求，包含其他页的分组。' })
+  initialConfirmed!: boolean;
+
+  @ApiProperty({ type: [TaskMaterialDemandGroupDto] })
+  items!: TaskMaterialDemandGroupDto[];
+}
+
+export class TaskMaterialDemandGroupDemandsQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({ enum: materialDemandStatuses, enumName: 'MaterialDemandStatus' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(materialDemandStatuses)
+  status?: MaterialDemandStatus;
+}
+
+export class TaskMaterialRequestIdParamDto extends WorkOrderIdParamDto {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  requestId!: string;
 }
 
 class RetainedWorkOrderMaterialDto implements RetainedWorkOrderMaterial {

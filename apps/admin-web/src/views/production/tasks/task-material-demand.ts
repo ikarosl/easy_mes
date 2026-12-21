@@ -1,9 +1,15 @@
 import { ref, shallowRef, watch } from 'vue';
 import type {
+  ListTaskMaterialDemandGroupDemandsParams,
+  ListTaskMaterialDemandGroupsParams,
+  MaterialDemandStatus,
+  TaskMaterialDemandGroupPageDto,
   TaskMaterialDemandLineDto,
   TaskMaterialOptionDto,
 } from '../../../api/generated/api.schemas';
 import {
+  listTaskMaterialDemandGroupDemands,
+  listTaskMaterialDemandGroups,
   listTaskMaterialDemands,
   listTaskMaterialOptions,
 } from '../../../api/generated/production-tasks';
@@ -42,6 +48,57 @@ export async function readTaskMaterialPage(
     data.items.some((row) => row.taskId !== taskId)
   ) {
     throw new ApiRequestError('任务用料明细未加载完整，请重试。');
+  }
+  return data;
+}
+
+export async function readTaskMaterialDemandGroups(
+  taskId: string,
+  page: number,
+  pageSize: number,
+  signal: AbortSignal,
+): Promise<TaskMaterialDemandGroupPageDto> {
+  const params: ListTaskMaterialDemandGroupsParams = { page, pageSize };
+  const { data } = await listTaskMaterialDemandGroups(taskId, params, {
+    signal,
+    skipErrorHandling: true,
+  });
+  if (
+    !Array.isArray(data?.items) ||
+    typeof data.initialConfirmed !== 'boolean' ||
+    !Number.isSafeInteger(data.total) ||
+    data.total < 0 ||
+    data.items.some((group) => group.taskId !== taskId)
+  ) {
+    throw new ApiRequestError('任务需求分组未加载完整，请重试。');
+  }
+  return data;
+}
+
+export async function readTaskMaterialDemandGroupDemands(
+  taskId: string,
+  requestId: string,
+  page: number,
+  pageSize: number,
+  status: MaterialDemandStatus | 'all',
+  signal: AbortSignal,
+): Promise<{ total: number; page: number; pageSize: number; items: TaskMaterialDemandLineDto[] }> {
+  const params: ListTaskMaterialDemandGroupDemandsParams = {
+    page,
+    pageSize,
+    ...(status === 'all' ? {} : { status }),
+  };
+  const { data } = await listTaskMaterialDemandGroupDemands(taskId, requestId, params, {
+    signal,
+    skipErrorHandling: true,
+  });
+  if (
+    !Array.isArray(data?.items) ||
+    !Number.isSafeInteger(data.total) ||
+    data.total < 0 ||
+    data.items.some((row) => row.taskId !== taskId || row.requestId !== requestId)
+  ) {
+    throw new ApiRequestError('需求分组明细未加载完整，请重试。');
   }
   return data;
 }

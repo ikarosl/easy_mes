@@ -14,6 +14,7 @@ import { MysqlTaskMaterialDemandRepository } from './material-demand/infrastruct
 import {
   RetainedWorkOrderMaterialController,
   TaskMaterialDemandController,
+  TaskMaterialDemandGroupController,
 } from './material-demand/presentation/task-material-demand.controller.js';
 import { WorkOrderController } from './presentation/http/work-order.controller.js';
 import { ProductionHistoryModule } from './production-history.module.js';
@@ -40,6 +41,7 @@ import { WorkOrderBomController } from './work-order-bom/presentation/work-order
     WorkOrderController,
     WorkOrderBomController,
     TaskMaterialDemandController,
+    TaskMaterialDemandGroupController,
     RetainedWorkOrderMaterialController,
   ],
   providers: [

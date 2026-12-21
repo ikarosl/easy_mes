@@ -31,6 +31,22 @@ export interface TaskMaterialDemandLine {
   version: number;
 }
 
+export interface TaskMaterialDemandGroup {
+  requestId: string;
+  taskId: string;
+  requestKind: MaterialRequestKind;
+  plannedQuantity: number | null;
+  reason: string | null;
+  createdBy: string;
+  createdAt: string;
+  lineCount: number;
+  openLineCount: number;
+  requestedQuantity: number;
+  issuedQuantity: number;
+  outstandingQuantity: number;
+  closedQuantity: number;
+}
+
 export interface TaskMaterialBasisLine {
   materialId: string;
   materialCode: string;

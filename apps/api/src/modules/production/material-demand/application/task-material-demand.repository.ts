@@ -9,8 +9,10 @@ import type {
   CloseTaskMaterial,
   ConfirmTaskMaterials,
   RetainedWorkOrderMaterial,
+  TaskMaterialDemandGroup,
   TaskMaterialCloseResult,
   TaskMaterialDemandLine,
+  MaterialDemandStatus,
   TaskMaterialRequestResult,
 } from '../domain/task-material-demand.js';
 
@@ -20,6 +22,9 @@ export type TaskMaterialTask = Pick<
 >;
 
 export type StoredTaskMaterialDemand = Omit<TaskMaterialDemandLine, 'materialName'>;
+export interface TaskMaterialDemandGroupPage extends TaskPage<TaskMaterialDemandGroup> {
+  initialConfirmed: boolean;
+}
 
 export type CreateTaskMaterialRequest =
   | ({ kind: 'initial' } & ConfirmTaskMaterials)
@@ -40,6 +45,13 @@ export abstract class TaskMaterialDemandRepository {
   ): Promise<T>;
   abstract checkTask(taskId: string): Promise<void>;
   abstract list(taskId: string, page: TaskPagination): Promise<TaskPage<StoredTaskMaterialDemand>>;
+  abstract listGroups(taskId: string, page: TaskPagination): Promise<TaskMaterialDemandGroupPage>;
+  abstract listGroupDemands(
+    taskId: string,
+    requestId: string,
+    page: TaskPagination,
+    status?: MaterialDemandStatus,
+  ): Promise<TaskPage<StoredTaskMaterialDemand>>;
   abstract listRetainedForWorkOrder(
     workOrderId: string,
     page: TaskPagination,

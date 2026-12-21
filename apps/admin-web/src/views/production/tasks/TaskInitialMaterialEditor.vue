@@ -34,12 +34,13 @@
       prop="unit"
       label="单位"
       width="80"
+      align="center"
     />
     <el-table-column
       prop="quantityPerUnit"
       label="单耗"
       min-width="95"
-      align="right"
+      align="center"
     />
     <el-table-column
       label="计划数量"
@@ -65,7 +66,7 @@
     <el-table-column
       label="需求量"
       min-width="136"
-      align="right"
+      align="center"
     >
       <template #default="{ row }">
         {{ row.amount === null ? '—' : formatter.format(row.amount) }}

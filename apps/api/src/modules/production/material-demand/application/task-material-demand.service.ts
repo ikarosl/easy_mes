@@ -20,12 +20,14 @@ import {
   type RetainedWorkOrderMaterial,
   type TaskMaterialCloseResult,
   type TaskMaterialDemandLine,
+  type MaterialDemandStatus,
   type TaskMaterialEntry,
   type TaskMaterialPreview,
   type TaskMaterialRequestResult,
 } from '../domain/task-material-demand.js';
 import {
   TaskMaterialDemandRepository,
+  type TaskMaterialDemandGroupPage,
   type TaskMaterialTask,
 } from './task-material-demand.repository.js';
 
@@ -40,7 +42,26 @@ export class TaskMaterialDemandService {
     id: string,
     query: Partial<TaskPagination>,
   ): Promise<TaskPage<TaskMaterialDemandLine>> {
-    const result = await this.repository.list(id, pageQuery(query));
+    return this.addMaterialNames(await this.repository.list(id, pageQuery(query)));
+  }
+
+  listGroups(id: string, query: Partial<TaskPagination>): Promise<TaskMaterialDemandGroupPage> {
+    return this.repository.listGroups(id, pageQuery(query));
+  }
+
+  async listGroupDemands(
+    id: string,
+    requestId: string,
+    query: Partial<TaskPagination> & { status?: MaterialDemandStatus },
+  ): Promise<TaskPage<TaskMaterialDemandLine>> {
+    return this.addMaterialNames(
+      await this.repository.listGroupDemands(id, requestId, pageQuery(query), query.status),
+    );
+  }
+
+  private async addMaterialNames(
+    result: TaskPage<Omit<TaskMaterialDemandLine, 'materialName'>>,
+  ): Promise<TaskPage<TaskMaterialDemandLine>> {
     const ids = result.items.map((line) => line.materialId);
     const byId = new Map(
       (await this.productBom.getBomMaterials(ids)).map((item) => [item.materialId, item]),

@@ -18,6 +18,8 @@ import type {
   ListProductionTaskProductOptionsParams,
   ListProductionTaskWorkOrderOptionsParams,
   ListProductionTasksParams,
+  ListTaskMaterialDemandGroupDemandsParams,
+  ListTaskMaterialDemandGroupsParams,
   ListTaskMaterialDemandsParams,
   ListTaskMaterialOptionsParams,
   ListTechnicalOwnerOptionsParams,
@@ -29,6 +31,7 @@ import type {
   ProductionTaskStepDto,
   ProductionTaskWorkOrderOptionPageDto,
   TaskMaterialCloseResultDto,
+  TaskMaterialDemandGroupPageDto,
   TaskMaterialDemandPageDto,
   TaskMaterialOptionPageDto,
   TaskMaterialPreviewDto,
@@ -162,6 +165,41 @@ export const closeTaskMaterialDemand = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: closeTaskMaterialDemandDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询任务的需求分组
+ */
+export const listTaskMaterialDemandGroups = (
+  id: string,
+  params?: ListTaskMaterialDemandGroupsParams,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialDemandGroupPageDto>>,
+) => {
+  return apiRequest<TaskMaterialDemandGroupPageDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demand-groups`,
+      method: 'GET',
+      params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询需求分组的明细
+ */
+export const listTaskMaterialDemandGroupDemands = (
+  id: string,
+  requestId: string,
+  params?: ListTaskMaterialDemandGroupDemandsParams,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialDemandPageDto>>,
+) => {
+  return apiRequest<TaskMaterialDemandPageDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demand-groups/${encodeURIComponent(String(requestId))}/demands`,
+      method: 'GET',
+      params,
     },
     options,
   );
@@ -462,6 +500,12 @@ export type AddTaskMaterialDemandsResult = NonNullable<
 >;
 export type CloseTaskMaterialDemandResult = NonNullable<
   Awaited<ReturnType<typeof closeTaskMaterialDemand>>
+>;
+export type ListTaskMaterialDemandGroupsResult = NonNullable<
+  Awaited<ReturnType<typeof listTaskMaterialDemandGroups>>
+>;
+export type ListTaskMaterialDemandGroupDemandsResult = NonNullable<
+  Awaited<ReturnType<typeof listTaskMaterialDemandGroupDemands>>
 >;
 export type ListProductionTasksResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTasks>>

@@ -45,6 +45,9 @@ import {
   TaskMaterialCloseResultDto,
   TaskMaterialDemandIdParamDto,
   TaskMaterialDemandPageDto,
+  TaskMaterialDemandGroupDemandsQueryDto,
+  TaskMaterialDemandGroupPageDto,
+  TaskMaterialRequestIdParamDto,
   TaskMaterialPreviewDto,
   TaskMaterialRequestResultDto,
   TaskMaterialOptionPageDto,
@@ -151,6 +154,43 @@ export class TaskMaterialDemandController {
     @Req() request: ApiRequest,
   ): Promise<TaskMaterialCloseResultDto> {
     return this.service.close(id, demandId, input, taskMaterialContext(actorId, request));
+  }
+}
+
+@ApiTags('production-tasks')
+@ApiBearerAuth()
+@ApiBadRequestResponse({ type: ApiErrorDto })
+@ApiUnauthorizedResponse({ type: ApiErrorDto })
+@ApiForbiddenResponse({ type: ApiErrorDto })
+@ApiNotFoundResponse({ type: ApiErrorDto })
+@Controller('production/tasks/:id/material-demand-groups')
+@RequireVisibleTask()
+export class TaskMaterialDemandGroupController {
+  constructor(private readonly service: TaskMaterialDemandService) {}
+
+  @Get()
+  @RequirePermission(taskPermissions.view)
+  @ApiOperation({ operationId: 'listTaskMaterialDemandGroups', summary: '查询任务的需求分组' })
+  @ApiOkResponse({ type: TaskMaterialDemandGroupPageDto })
+  listGroups(
+    @Param() { id }: WorkOrderIdParamDto,
+    @Query() query: WorkOrderPageQueryDto,
+  ): Promise<TaskMaterialDemandGroupPageDto> {
+    return this.service.listGroups(id, query);
+  }
+
+  @Get(':requestId/demands')
+  @RequirePermission(taskPermissions.view)
+  @ApiOperation({
+    operationId: 'listTaskMaterialDemandGroupDemands',
+    summary: '查询需求分组的明细',
+  })
+  @ApiOkResponse({ type: TaskMaterialDemandPageDto })
+  listGroupDemands(
+    @Param() { id, requestId }: TaskMaterialRequestIdParamDto,
+    @Query() query: TaskMaterialDemandGroupDemandsQueryDto,
+  ): Promise<TaskMaterialDemandPageDto> {
+    return this.service.listGroupDemands(id, requestId, query);
   }
 }
 

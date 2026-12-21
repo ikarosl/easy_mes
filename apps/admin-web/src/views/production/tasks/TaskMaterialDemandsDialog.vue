@@ -4,11 +4,13 @@
     :title="title"
     :confirm-label="mode === 'list' ? undefined : title"
     width="min(1040px, calc(100% - 32px))"
+    body-class="task-material-demand-dialog-body"
     :submitting="submitting"
     :failure="submissionFailure"
     :retryable="submission.retryable.value"
     :dirty="dirty"
     :danger="mode === 'close'"
+    :show-back="mode !== 'list'"
     :disabled="!canSubmit"
     @close="goBack"
     @confirm="save"
@@ -24,12 +26,17 @@
         class="actions"
       >
         <el-button
+          :loading="listLoading"
+          @click="loadList()"
+          >刷新用料需求</el-button
+        >
+        <el-button
           v-if="canViewPurchases && task.releasedAt"
           @click="$emit('purchases', task)"
           >本任务采购单</el-button
         >
         <el-button
-          v-if="canWrite && !initialConfirmed"
+          v-if="canWrite && initialConfirmed === false"
           @click="openAction('initial')"
           >确认初始需求</el-button
         >
@@ -51,128 +58,188 @@
         :closable="false"
         show-icon
       />
-      <el-table
-        v-loading="listLoading"
-        :data="pageData?.items ?? []"
-        :empty-text="listFailed ? '用料需求未加载' : '暂无用料需求'"
-        row-key="id"
-        max-height="53vh"
-        :scrollbar-tabindex="0"
+      <MasterDetailWorkspace
+        class="demand-workspace"
+        master-label="需求分组"
+        detail-label="需求明细"
       >
-        <el-table-column
-          label="物料"
-          min-width="160"
-        >
-          <template #default="{ row }">
-            <strong>{{ row.materialCode }}</strong>
-            <div class="secondary">{{ row.materialName }}</div>
-            <span class="secondary demand-number">需求 #{{ row.id }}</span>
-            <el-button
-              v-if="canViewDemandPurchases"
-              link
-              type="primary"
-              :aria-label="`查看需求 ${row.id} 的关联采购单`"
-              @click="$emit('purchases', task, row.id)"
-              >关联采购单</el-button
-            >
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="来源"
-          width="160"
-        >
-          <template #default="{ row }">
-            <div>
-              {{ materialRequestKindLabels[row.requestKind as MaterialRequestKind] }}
-              <span class="secondary">#{{ row.requestId }}</span>
+        <template #master>
+          <div class="demand-groups">
+            <div class="group-heading">需求分组</div>
+            <div class="group-list">
+              <button
+                v-for="group in demandGroups"
+                :key="group.requestId"
+                type="button"
+                class="demand-group-item"
+                :class="{ active: selectedGroupKey === group.requestId }"
+                :disabled="listLoading"
+                @click="selectGroup(group.requestId)"
+              >
+                <span class="group-item-name">
+                  {{ materialRequestKindLabels[group.requestKind as MaterialRequestKind] }} #{{
+                    group.requestId
+                  }}
+                </span>
+                <span class="group-item-count"
+                  >{{ group.lineCount }} 条<span v-if="group.openLineCount">
+                    · {{ group.openLineCount }} 条待领</span
+                  ></span
+                >
+                <span class="group-item-date">{{ formatOrderTime(group.createdAt) }}</span>
+                <el-tooltip
+                  v-if="group.reason"
+                  class="group-item-reason-wrapper"
+                  :content="group.reason"
+                  placement="right-start"
+                  :show-after="250"
+                >
+                  <span class="group-item-reason">{{ group.reason }}</span>
+                </el-tooltip>
+              </button>
             </div>
-            <div class="secondary">{{ formatOrderTime(row.createdAt) }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="unit"
-          label="单位"
-          width="75"
-        />
-        <el-table-column
-          prop="requestedQuantity"
-          label="需求量"
-          width="90"
-          align="right"
-        />
-        <el-table-column
-          prop="issuedQuantity"
-          label="已领"
-          width="82"
-          align="right"
-        />
-        <el-table-column
-          prop="outstandingQuantity"
-          label="剩余"
-          width="82"
-          align="right"
-        />
-        <el-table-column
-          prop="closedQuantity"
-          label="已关闭"
-          width="90"
-          align="right"
-        />
-        <el-table-column
-          label="状态"
-          min-width="134"
-        >
-          <template #default="{ row }">
-            {{ materialDemandStatusLabels[row.status as MaterialDemandStatus] }}
             <div
-              v-if="row.retainedForWorkOrderId"
-              class="secondary"
+              v-if="!demandGroups.length && !listLoading"
+              class="group-empty"
             >
-              保留给原工单备料
+              暂无需求分组
             </div>
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="reason"
-          label="追加原因"
-          min-width="115"
-          show-overflow-tooltip
-        />
-        <el-table-column
-          v-if="canWrite"
-          label="操作"
-          width="196"
-          fixed="right"
-        >
-          <template #default="{ row }">
-            <el-button
-              v-if="row.productId === taskInfo.productId"
-              link
-              type="primary"
-              :disabled="listLoading || listFailed"
-              @click="openAction('manual', row)"
-              >按此物料追加</el-button
+            <PaginationFooter
+              class="workspace-pagination group-pagination"
+              :total="groupTotal"
+              :current-page="groupPage"
+              :page-size="groupPageSize"
+              :disabled="listLoading"
+              :show-page-size="false"
+              total-suffix="个分组"
+              layout="prev, pager, next"
+              compact
+              @page-change="changeGroupPage"
+            />
+          </div>
+        </template>
+
+        <template #detail>
+          <div class="demand-details">
+            <div class="demand-list-heading">
+              <div>
+                <strong>{{ activeGroupTitle }}</strong>
+                <span class="secondary">{{ detailTotal }} 条需求</span>
+              </div>
+              <el-select
+                v-model="statusFilter"
+                class="status-filter"
+                size="small"
+                aria-label="需求状态"
+                @change="changeStatusFilter"
+              >
+                <el-option
+                  label="全部状态"
+                  value="all"
+                />
+                <el-option
+                  v-for="status in demandStatuses"
+                  :key="status"
+                  :label="materialDemandStatusLabels[status]"
+                  :value="status"
+                />
+              </el-select>
+            </div>
+
+            <el-table
+              v-loading="listLoading"
+              :data="demandRows"
+              :empty-text="listFailed ? '用料需求未加载' : '暂无用料需求'"
+              row-key="id"
+              max-height="53vh"
+              :scrollbar-tabindex="0"
             >
-            <el-button
-              v-if="row.status === 'open' && row.outstandingQuantity > 0"
-              link
-              type="danger"
-              :disabled="listLoading || listFailed"
-              @click="openClose(row)"
-              >关闭剩余</el-button
-            >
-          </template>
-        </el-table-column>
-      </el-table>
-      <PaginationFooter
-        :total="pageData?.total"
-        :current-page="page"
-        :page-size="pageSize"
-        :disabled="listLoading"
-        compact
-        @update:page-size="changePageSize"
-        @page-change="changePage"
-      />
+              <el-table-column
+                label="物料"
+                min-width="112"
+                align="center"
+              >
+                <template #default="{ row }">
+                  <div class="material-cell">
+                    <div class="material-code">{{ row.materialCode }}</div>
+                    <div class="secondary">{{ row.materialName }} · {{ row.unit }}</div>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-for="column in quantityColumns"
+                :key="column.field"
+                :label="column.label"
+                min-width="70"
+                align="center"
+              >
+                <template #default="{ row }">
+                  {{ formatQuantity(row[column.field], row.unit) }}
+                </template>
+              </el-table-column>
+              <el-table-column
+                label="状态"
+                min-width="70"
+                align="center"
+              >
+                <template #default="{ row }">
+                  <el-tag
+                    size="small"
+                    :type="statusTagTypes[row.status as MaterialDemandStatus]"
+                  >
+                    {{ materialDemandStatusLabels[row.status as MaterialDemandStatus] }}
+                  </el-tag>
+                  <div
+                    v-if="row.retainedForWorkOrderId"
+                    class="secondary status-note"
+                  >
+                    保留给原工单备料
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="canWrite"
+                label="操作"
+                width="112"
+                fixed="right"
+                align="center"
+              >
+                <template #default="{ row }">
+                  <div class="row-actions">
+                    <el-button
+                      v-if="row.productId === taskInfo.productId"
+                      link
+                      type="primary"
+                      :disabled="listLoading || listFailed"
+                      @click="openAction('manual', row)"
+                      >按此物料追加</el-button
+                    >
+                    <el-button
+                      v-if="row.status === 'open' && row.outstandingQuantity > 0"
+                      link
+                      type="danger"
+                      :disabled="listLoading || listFailed"
+                      @click="openClose(row)"
+                      >关闭剩余</el-button
+                    >
+                  </div>
+                </template>
+              </el-table-column>
+            </el-table>
+            <PaginationFooter
+              class="workspace-pagination detail-pagination"
+              :total="detailTotal"
+              :current-page="detailPage"
+              :page-size="detailPageSize"
+              :disabled="listLoading"
+              total-suffix="条需求"
+              compact
+              @update:page-size="changePageSize"
+              @page-change="changePage"
+            />
+          </div>
+        </template>
+      </MasterDetailWorkspace>
     </template>
 
     <div
@@ -251,13 +318,7 @@
     </div>
     <template #recovery>
       <el-button
-        v-if="mode === 'list'"
-        :loading="listLoading"
-        @click="loadList"
-        >刷新用料需求</el-button
-      >
-      <el-button
-        v-else-if="
+        v-if="
           actionReadError ||
           (submission.failure.value && !(mode === 'manual' && unconfirmed)) ||
           (mode === 'initial' && blockedReason)
@@ -279,8 +340,8 @@ import type {
   MaterialDemandStatus,
   MaterialRequestKind,
   TaskMaterialCloseResultDto,
+  TaskMaterialDemandGroupDto,
   TaskMaterialDemandLineDto,
-  TaskMaterialDemandPageDto,
   TaskMaterialPreviewDto,
   TaskMaterialRequestResultDto,
   TaskMaterialOptionDto,
@@ -293,6 +354,7 @@ import {
 } from '../../../api/generated/production-tasks';
 import { ApiRequestError, getRequestError } from '../../../api/http';
 import InlineHint from '../../../components/InlineHint.vue';
+import MasterDetailWorkspace from '../../../components/MasterDetailWorkspace.vue';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
 import { useIdempotentSubmission } from '../../../composables/requests/use-idempotent-submission';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
@@ -305,9 +367,10 @@ import TaskMutationDialog from './TaskMutationDialog.vue';
 import {
   canWriteTaskMaterials,
   materialDemandStatusLabels,
+  readTaskMaterialDemandGroupDemands,
+  readTaskMaterialDemandGroups,
   readOpenDemands,
   readRepeatMaterial,
-  readTaskMaterialPage,
 } from './task-material-demand';
 import { readProductionTask, type ProductionTask, type ProductionTaskItem } from './task-requests';
 
@@ -316,13 +379,12 @@ const props = defineProps<{
   visible: boolean;
   canUpdate: boolean;
   canViewPurchases: boolean;
-  canViewDemandPurchases: boolean;
   scope: WorkOrderPageScope;
 }>();
 const emit = defineEmits<{
   close: [];
   changed: [];
-  purchases: [task: ProductionTaskItem, demandId?: string];
+  purchases: [task: ProductionTaskItem];
 }>();
 type Mode = 'list' | 'initial' | 'manual' | 'close';
 const labels = {
@@ -335,14 +397,39 @@ const labels = {
 const mode = ref<Mode>('list');
 const title = computed(() => labels[mode.value]);
 const active = () => props.visible && props.scope.isCurrent();
-const page = ref(1);
-const pageSize = ref(10);
-const pageData = shallowRef<TaskMaterialDemandPageDto>();
+const groupPage = ref(1);
+const groupPageSize = ref(10);
+const groupTotal = ref(0);
+const demandGroups = shallowRef<TaskMaterialDemandGroupDto[]>([]);
+const selectedGroupKey = ref('');
+const detailPage = ref(1);
+const detailPageSize = ref(10);
+const detailTotal = ref(0);
+const demandRows = shallowRef<TaskMaterialDemandLineDto[]>([]);
 const listLoading = ref(false);
 const listFailed = ref(false);
 const listReads = useLatestReadRequest(() => (listLoading.value = false));
 const listStale = ref(true);
-const initialConfirmed = ref(false);
+const initialConfirmed = ref<boolean>();
+const statusFilter = ref<'all' | MaterialDemandStatus>('all');
+const quantityColumns = [
+  { label: '需求', field: 'requestedQuantity' },
+  { label: '待领', field: 'outstandingQuantity' },
+  { label: '已关闭', field: 'closedQuantity' },
+] as const;
+const demandStatuses: MaterialDemandStatus[] = ['open', 'fulfilled', 'closed'];
+const statusTagTypes = {
+  open: 'warning',
+  fulfilled: 'success',
+  closed: 'info',
+} as const;
+const activeGroup = computed(() =>
+  demandGroups.value.find((group) => group.requestId === selectedGroupKey.value),
+);
+const activeGroupTitle = computed(() => {
+  if (!activeGroup.value) return '暂无需求分组';
+  return `${materialRequestKindLabels[activeGroup.value.requestKind as MaterialRequestKind]} #${activeGroup.value.requestId}`;
+});
 const basis = shallowRef<TaskMaterialPreviewDto>();
 const editTask = shallowRef<ProductionTask>();
 const taskInfo = computed(() => editTask.value ?? props.task);
@@ -421,20 +508,50 @@ const canSubmit = computed(() => {
   return mode.value === 'close' && Boolean(closeLine.value);
 });
 
-async function loadList(): Promise<void> {
+async function loadList(scope: 'groups' | 'details' = 'groups'): Promise<void> {
   if (!active() || !listReads.isActive()) return;
   const read = listReads.begin(active);
   listLoading.value = true;
   listFailed.value = false;
   listStale.value = true;
   try {
-    const data = await readTaskMaterialPage(props.task.id, page.value, pageSize.value, read.signal);
-    if (!read.isCurrent()) return;
-    pageData.value = data;
-    initialConfirmed.value ||= data.items.some((row) => row.requestKind === 'initial');
+    if (scope === 'groups') {
+      const result = await readTaskMaterialDemandGroups(
+        props.task.id,
+        groupPage.value,
+        groupPageSize.value,
+        read.signal,
+      );
+      if (!read.isCurrent()) return;
+      demandGroups.value = result.items;
+      groupTotal.value = result.total;
+      initialConfirmed.value = result.initialConfirmed;
+      selectedGroupKey.value = activeGroup.value?.requestId ?? result.items[0]?.requestId ?? '';
+      detailPage.value = 1;
+    }
+    const requestId = selectedGroupKey.value;
+    if (!requestId || demandRows.value[0]?.requestId !== requestId) {
+      demandRows.value = [];
+      detailTotal.value = 0;
+    }
+    if (requestId) {
+      const details = await readTaskMaterialDemandGroupDemands(
+        props.task.id,
+        requestId,
+        detailPage.value,
+        detailPageSize.value,
+        statusFilter.value,
+        read.signal,
+      );
+      if (!read.isCurrent()) return;
+      demandRows.value = details.items;
+      detailTotal.value = details.total;
+    }
     listStale.value = false;
   } catch {
     if (read.isCurrent()) {
+      demandRows.value = [];
+      detailTotal.value = 0;
       listFailed.value = true;
     }
   } finally {
@@ -442,15 +559,35 @@ async function loadList(): Promise<void> {
   }
 }
 
-function changePage(next: number): void {
-  page.value = next;
+function selectGroup(requestId: string): void {
+  if (requestId === selectedGroupKey.value) return;
+  selectedGroupKey.value = requestId;
+  detailPage.value = 1;
+  void loadList('details');
+}
+
+function changeGroupPage(next: number): void {
+  if (groupPage.value === next) return;
+  groupPage.value = next;
   void loadList();
 }
 
+function changePage(next: number): void {
+  if (detailPage.value === next) return;
+  detailPage.value = next;
+  void loadList('details');
+}
+
 function changePageSize(size: number): void {
-  if (pageSize.value === size) return;
-  pageSize.value = size;
-  changePage(1);
+  if (detailPageSize.value === size) return;
+  detailPageSize.value = size;
+  detailPage.value = 1;
+  void loadList('details');
+}
+
+function changeStatusFilter(): void {
+  detailPage.value = 1;
+  void loadList('details');
 }
 
 function openAction(next: 'initial' | 'manual', previousDemand?: TaskMaterialDemandLineDto): void {
@@ -625,7 +762,8 @@ function finish(result?: TaskMaterialRequestResultDto | TaskMaterialCloseResultD
   if (mode.value === 'initial') initialConfirmed.value = true;
   if (active()) ElMessage.success(`${title.value}已完成。`);
   emit('changed');
-  page.value = 1;
+  groupPage.value = 1;
+  detailPage.value = 1;
   listStale.value = true;
   goBack();
 }
@@ -659,6 +797,135 @@ watch(
   justify-content: space-between;
   margin-bottom: 12px;
 }
+.demand-workspace {
+  flex: 1;
+  min-height: 0;
+}
+.workspace-pagination.pagination-footer--compact {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 48px;
+  padding: 8px 0 0;
+}
+.workspace-pagination.pagination-footer--compact :deep(.table-footer-right) {
+  justify-content: flex-end;
+}
+.group-pagination,
+.detail-pagination {
+  flex: 0 0 auto;
+}
+.demand-groups {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+}
+.group-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.group-heading {
+  padding: 4px 8px 10px;
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.demand-group-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  padding: 10px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.demand-group-item:hover {
+  background: var(--el-fill-color);
+}
+.demand-group-item.active {
+  border-color: var(--el-color-primary-light-7);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+.group-item-name {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-item-count,
+.group-item-date,
+.group-empty {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+.group-item-count {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.group-item-date {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+.group-item-reason {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-item-reason-wrapper {
+  display: block;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.material-cell {
+  text-align: center;
+}
+.material-code {
+  color: var(--el-text-color-primary);
+  font-weight: 400;
+}
+.demand-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.demand-details :deep(.el-table .cell) {
+  padding-inline: 6px;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.demand-list-heading {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.demand-list-heading > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.status-filter {
+  width: 120px;
+}
 .identity span,
 .secondary {
   color: var(--el-text-color-secondary);
@@ -666,13 +933,55 @@ watch(
 .actions :deep(.el-button + .el-button) {
   margin-left: 0;
 }
-.demand-number {
-  margin-right: 8px;
+.status-note {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.row-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+}
+.row-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 .message {
   margin-bottom: 12px;
 }
 .action-body {
+  flex: 1;
+  overflow: auto;
   min-height: 48px;
+}
+:global(.task-material-demand-dialog-body) {
+  display: flex;
+  flex-direction: column;
+  height: min(680px, calc(90vh - 150px));
+  min-height: min(680px, calc(90vh - 150px));
+  overflow: hidden !important;
+}
+@media (max-width: 900px) {
+  .demand-workspace {
+    grid-template-columns: 1fr;
+  }
+  .demand-groups {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 8px;
+  }
+  .group-heading {
+    align-self: center;
+    flex: 0 0 auto;
+    padding: 4px 8px;
+  }
+  .demand-group-item {
+    flex: 0 0 170px;
+  }
+  .group-empty {
+    align-self: center;
+    white-space: nowrap;
+  }
 }
 </style>

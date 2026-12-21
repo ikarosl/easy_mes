@@ -5322,6 +5322,68 @@ export interface TaskMaterialCloseResultDto {
   demandId: string;
 }
 
+export interface TaskMaterialDemandGroupDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  requestId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  requestKind: MaterialRequestKind;
+  /**
+   * 初始确认时的任务订单数量，人工追加为空。
+   * @minimum 1
+   * @maximum 99999999
+   * @nullable
+   */
+  plannedQuantity: number | null;
+  /** @nullable */
+  reason: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  createdAt: string;
+  /** @minimum 0 */
+  lineCount: number;
+  /** @minimum 0 */
+  openLineCount: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  requestedQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  issuedQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  outstandingQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  closedQuantity: number;
+}
+
+export interface TaskMaterialDemandGroupPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  /** 本任务是否已确认初始需求，包含其他页的分组。 */
+  initialConfirmed: boolean;
+  items: TaskMaterialDemandGroupDto[];
+}
+
 export interface RetainedWorkOrderMaterialDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
@@ -8826,6 +8888,33 @@ export type ListTaskMaterialOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+};
+
+export type ListTaskMaterialDemandGroupsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
+
+export type ListTaskMaterialDemandGroupDemandsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  status?: MaterialDemandStatus;
 };
 
 export type ListWorkOrderRetainedMaterialDemandsParams = {

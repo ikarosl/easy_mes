@@ -16,9 +16,13 @@
       show-icon
     />
     <slot />
-    <template #footer>
+    <template
+      v-if="showBack !== false || confirmLabel || retryable || $slots.recovery"
+      #footer
+    >
       <div class="mutation-actions">
         <el-button
+          v-if="showBack !== false"
           :disabled="submitting"
           @click="requestClose"
           >返回</el-button
@@ -52,6 +56,7 @@ const props = defineProps<{
   visible: boolean;
   title: string;
   confirmLabel?: string;
+  showBack?: boolean;
   width?: string;
   disabled?: boolean;
   danger?: boolean;

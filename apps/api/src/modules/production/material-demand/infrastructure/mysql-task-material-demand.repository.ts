@@ -21,6 +21,7 @@ import {
   type CreateTaskMaterialRequest,
   type PreparedTaskMaterialLine,
   type StoredTaskMaterialDemand,
+  type TaskMaterialDemandGroupPage,
   type TaskMaterialTask,
 } from '../application/task-material-demand.repository.js';
 import {
@@ -30,12 +31,29 @@ import {
   type MaterialDemandStatus,
   type RetainedWorkOrderMaterial,
   type TaskMaterialCloseResult,
+  type TaskMaterialDemandGroup,
   type TaskMaterialRequestResult,
 } from '../domain/task-material-demand.js';
 import { closeMaterialDemand, type OpenMaterialDemand } from './task-material-changes.js';
 
 interface StoredDemandRow
   extends RowDataPacket, Omit<StoredTaskMaterialDemand, 'outstandingQuantity'> {}
+
+interface StoredDemandGroupRow extends RowDataPacket {
+  requestId: string;
+  taskId: string;
+  requestKind: TaskMaterialDemandGroup['requestKind'];
+  plannedQuantity: number | null;
+  reason: string | null;
+  createdBy: string;
+  createdAt: string;
+  lineCount: number | string;
+  openLineCount: number | string;
+  requestedQuantity: number | string;
+  issuedQuantity: number | string;
+  outstandingQuantity: number | string;
+  closedQuantity: number | string;
+}
 
 interface DemandToClose extends RowDataPacket, OpenMaterialDemand {
   status: MaterialDemandStatus;
@@ -81,6 +99,107 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
          ${taskScope}
          ORDER BY r.id DESC, d.id LIMIT ? OFFSET ?`,
         [id, page.pageSize, (page.page - 1) * page.pageSize],
+      );
+      return {
+        total,
+        ...page,
+        items: rows.map((row) => ({
+          ...row,
+          createdAt: beijingWallDateTimeToISOString(row.createdAt),
+          issuedQuantity: Number(row.issuedQuantity),
+          outstandingQuantity:
+            row.status === 'open' ? row.requestedQuantity - Number(row.issuedQuantity) : 0,
+        })),
+      };
+    });
+  }
+
+  listGroups(id: string, page: TaskPagination): Promise<TaskMaterialDemandGroupPage> {
+    return withTransaction(async (db) => {
+      await readTask(db, id);
+      const summary = await readRequestSummary(db, id);
+      if (page.page > Math.ceil(summary.total / page.pageSize))
+        return { ...summary, items: [], ...page };
+      const [rows] = await db.execute<StoredDemandGroupRow[]>(
+        `SELECT CAST(r.id AS CHAR) AS requestId, CAST(r.task_id AS CHAR) AS taskId,
+          r.request_kind AS requestKind, r.planned_quantity AS plannedQuantity, r.reason,
+          CAST(r.created_by AS CHAR) AS createdBy, r.created_at AS createdAt,
+          COUNT(d.id) AS lineCount,
+          SUM(CASE WHEN d.status = 'open'
+            AND d.requested_quantity > COALESCE(issued.issued_quantity, 0)
+            THEN 1 ELSE 0 END) AS openLineCount,
+          COALESCE(SUM(d.requested_quantity), 0) AS requestedQuantity,
+          COALESCE(SUM(COALESCE(issued.issued_quantity, 0)), 0) AS issuedQuantity,
+          COALESCE(SUM(CASE WHEN d.status = 'open'
+            THEN d.requested_quantity - COALESCE(issued.issued_quantity, 0)
+            ELSE 0 END), 0) AS outstandingQuantity,
+          COALESCE(SUM(d.closed_quantity), 0) AS closedQuantity
+         FROM production_material_request r
+         LEFT JOIN production_material_demand d ON d.request_id = r.id
+         LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id
+         WHERE r.task_id = CAST(? AS UNSIGNED)
+         GROUP BY r.id, r.task_id, r.request_kind, r.planned_quantity, r.reason,
+           r.created_by, r.created_at
+         ORDER BY r.id DESC LIMIT ? OFFSET ?`,
+        [id, page.pageSize, (page.page - 1) * page.pageSize],
+      );
+      return {
+        ...summary,
+        ...page,
+        items: rows.map((row) => ({
+          requestId: row.requestId,
+          taskId: row.taskId,
+          requestKind: row.requestKind,
+          plannedQuantity: row.plannedQuantity,
+          reason: row.reason,
+          createdBy: row.createdBy,
+          createdAt: beijingWallDateTimeToISOString(row.createdAt),
+          lineCount: Number(row.lineCount),
+          openLineCount: Number(row.openLineCount),
+          requestedQuantity: Number(row.requestedQuantity),
+          issuedQuantity: Number(row.issuedQuantity),
+          outstandingQuantity: Number(row.outstandingQuantity),
+          closedQuantity: Number(row.closedQuantity),
+        })),
+      };
+    });
+  }
+
+  listGroupDemands(
+    taskId: string,
+    requestId: string,
+    page: TaskPagination,
+    status?: MaterialDemandStatus,
+  ): Promise<TaskPage<StoredTaskMaterialDemand>> {
+    return withTransaction(async (db) => {
+      await readTask(db, taskId);
+      if (!(await requestBelongsToTask(db, taskId, requestId))) {
+        throw new BusinessRuleError('not-found', taskErrorCodes.notFound, '需求分组不存在。');
+      }
+      const total = await countGroupDemandRows(db, taskId, requestId, status);
+      if (page.page > Math.ceil(total / page.pageSize)) return { total, items: [], ...page };
+      const [rows] = await db.execute<StoredDemandRow[]>(
+        `SELECT CAST(d.id AS CHAR) AS id, CAST(r.id AS CHAR) AS requestId,
+          CAST(r.task_id AS CHAR) AS taskId, CAST(r.product_id AS CHAR) AS productId,
+          CAST(r.work_order_id AS CHAR) AS workOrderId, r.request_kind AS requestKind,
+          r.planned_quantity AS plannedQuantity, r.reason, CAST(r.created_by AS CHAR) AS createdBy,
+          r.created_at AS createdAt, CAST(d.material_id AS CHAR) AS materialId,
+          d.material_code AS materialCode, d.unit, d.quantity_per_unit AS quantityPerUnit,
+          d.requested_quantity AS requestedQuantity,
+          COALESCE(issued.issued_quantity, 0) AS issuedQuantity,
+          d.closed_quantity AS closedQuantity, d.status,
+          CAST(d.retained_for_work_order_id AS CHAR) AS retainedForWorkOrderId, d.version
+         ${demandFrom} LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id
+         WHERE r.task_id = CAST(? AS UNSIGNED) AND r.id = CAST(? AS UNSIGNED)
+         ${status ? 'AND d.status = ?' : ''}
+         ORDER BY d.id LIMIT ? OFFSET ?`,
+        [
+          taskId,
+          requestId,
+          ...(status ? [status] : []),
+          page.pageSize,
+          (page.page - 1) * page.pageSize,
+        ],
       );
       return {
         total,
@@ -262,6 +381,49 @@ async function countRows(
     [id],
   );
   return Number(result.total);
+}
+
+async function readRequestSummary(
+  db: PoolConnection,
+  taskId: string,
+): Promise<Pick<TaskMaterialDemandGroupPage, 'total' | 'initialConfirmed'>> {
+  const [[result]] = await db.execute<(RowDataPacket & { total: string; initialCount: string })[]>(
+    `SELECT COUNT(*) AS total, COUNT(CASE WHEN request_kind = 'initial' THEN 1 END) AS initialCount
+     FROM production_material_request
+     WHERE task_id = CAST(? AS UNSIGNED)`,
+    [taskId],
+  );
+  return { total: Number(result.total), initialConfirmed: Number(result.initialCount) > 0 };
+}
+
+async function countGroupDemandRows(
+  db: PoolConnection,
+  taskId: string,
+  requestId: string,
+  status?: MaterialDemandStatus,
+): Promise<number> {
+  const [[result]] = await db.execute<(RowDataPacket & { total: string })[]>(
+    `SELECT COUNT(*) AS total FROM production_material_request r
+     JOIN production_material_demand d ON d.request_id = r.id
+     WHERE r.task_id = CAST(? AS UNSIGNED) AND r.id = CAST(? AS UNSIGNED)
+     ${status ? 'AND d.status = ?' : ''}`,
+    [taskId, requestId, ...(status ? [status] : [])],
+  );
+  return Number(result.total);
+}
+
+async function requestBelongsToTask(
+  db: PoolConnection,
+  taskId: string,
+  requestId: string,
+): Promise<boolean> {
+  const [[request]] = await db.execute<RowDataPacket[]>(
+    `SELECT id FROM production_material_request
+     WHERE task_id = CAST(? AS UNSIGNED) AND id = CAST(? AS UNSIGNED)
+     LIMIT 1`,
+    [taskId, requestId],
+  );
+  return request !== undefined;
 }
 
 async function writeDemandLines(
