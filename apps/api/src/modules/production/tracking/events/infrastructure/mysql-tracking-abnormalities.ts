@@ -8,6 +8,7 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 import {
+  laterCompletedVisitSql,
   quantityBlockSql,
   correctWorkQuantities,
   finishScrappedWork,
@@ -47,6 +48,7 @@ import {
 
 type RouteStepRow = RowDataPacket & { routeStepId: string };
 type AbnormalityRow = RowDataPacket & {
+  hasLaterCompletedVisit: number;
   workReportId: string | null;
   quantityBlockedReason: string | null;
   resolution: TrackingResolution;
@@ -90,6 +92,12 @@ export async function createTrackingAbnormality(
   const workReportId = visit?.workReportId ?? null;
   const { resolution, quantity, relatedTaskStepId } = input;
   requireTrackingAbnormalityQuantity(quantity, card.quantity);
+  if (
+    resolution === 'scrap' &&
+    visit?.workReportId &&
+    visit.scrapQuantity + quantity > workOrderQuantityMax
+  )
+    invalidInput('本站报废量合计不能超过 99,999,999，请核对报废记录。');
   const processStepId =
     relatedTaskStepId === null
       ? null
@@ -196,7 +204,8 @@ export async function correctTrackingScrap(
   if (blockedReason !== null) throw trackingStateConflict(blockedReason);
 
   const [[scrap]] = await connection.execute<AbnormalityRow[]>(
-    `SELECT resolution, quantity,work_report_id AS workReportId, ${quantityBlockSql} AS quantityBlockedReason, personnel_id AS personnelId,
+    `SELECT resolution, quantity,work_report_id AS workReportId, ${quantityBlockSql} AS quantityBlockedReason,
+            ${laterCompletedVisitSql} AS hasLaterCompletedVisit, personnel_id AS personnelId,
             personnel_code AS personnelCode, personnel_name AS personnelName
      FROM production_tracking_abnormality a
      WHERE a.id = CAST(? AS UNSIGNED) AND a.card_id = CAST(? AS UNSIGNED) FOR UPDATE`,
@@ -205,8 +214,11 @@ export async function correctTrackingScrap(
   if (!scrap) throw trackingAbnormalityNotFound();
   if (scrap.resolution !== 'scrap')
     throw trackingStateConflict('只能更正报废记录，请核对所选异常。');
+  if (Number(scrap.hasLaterCompletedVisit))
+    throw trackingStateConflict('后续工序已报工，不能更正这笔报废。');
 
   const delta = scrap.quantity - input.quantity;
+  if (!delta && input.correctReport) invalidInput('仅更正实物码时不能同时更正报工。');
   if (delta !== 0 && scrap.quantityBlockedReason)
     throw trackingStateConflict(scrap.quantityBlockedReason);
   const currentQuantity = card.quantity + delta;
@@ -260,21 +272,21 @@ export async function correctTrackingScrap(
     );
   }
   await recordScrappedTrackingMarks(connection, abnormalityId, added);
-  const changes =
-    delta === 0
-      ? null
-      : await correctWorkQuantities(
-          connection,
-          card,
-          scrap.workReportId,
-          delta,
-          personnel,
-          actorId,
-        );
+  let changes = null;
   if (delta !== 0) {
     await connection.execute(
       'UPDATE production_tracking_abnormality SET quantity=? WHERE id=CAST(? AS UNSIGNED)',
       [input.quantity, abnormalityId],
+    );
+    // 先更新原报废记录，随后按本站所有报废记录的最新合计处理报工。
+    changes = await correctWorkQuantities(
+      connection,
+      card,
+      scrap.workReportId,
+      delta,
+      personnel,
+      actorId,
+      input,
     );
     await recordTrackingQuantityChange(connection, card, {
       abnormalityId,
@@ -324,9 +336,16 @@ async function requireAbnormalityVisit(connection: PoolConnection, card: LockedT
   if (taskStepId === null && card.status === 'unused') return null;
 
   const [[visit]] = await connection.execute<
-    (RowDataPacket & { id: string; operatorId: string | null; workReportId: string | null })[]
+    (RowDataPacket & {
+      id: string;
+      operatorId: string | null;
+      workReportId: string | null;
+      scrapQuantity: number;
+    })[]
   >(
-    `SELECT v.id, v.operator_id AS operatorId, IF(r.completed_at IS NULL,r.id,NULL) AS workReportId FROM production_tracking_visit v JOIN production_work_report r ON r.visit_id=v.id
+    `SELECT v.id, v.operator_id AS operatorId, IF(r.completed_at IS NULL,r.id,NULL) AS workReportId,
+            r.scrap_quantity AS scrapQuantity
+     FROM production_tracking_visit v JOIN production_work_report r ON r.visit_id=v.id
      WHERE v.card_id = CAST(? AS UNSIGNED) AND v.task_step_id = CAST(? AS UNSIGNED) FOR UPDATE`,
     [card.id, taskStepId],
   );

@@ -6,6 +6,7 @@ import {
   nullable,
   text,
   type ChangeHistoryDescription,
+  type ChangeHistoryField,
 } from '../../../utils/change-history';
 import { trackingPersonnelLabel } from './tracking-presentation';
 
@@ -46,6 +47,39 @@ function isMarkList(value: unknown): value is ScrapMarkSnapshot[] {
   return Array.isArray(value) && value.every((mark: unknown) => matches(mark, markFields));
 }
 
+function reportChanges(changes: unknown): ChangeHistoryField[] {
+  if (!changes || typeof changes !== 'object') return [];
+  if ('reopened' in changes && changes.reopened === true) {
+    return [{ label: '本工序作业', before: '整盘报废', after: '待报工' }];
+  }
+  if (
+    'correctReport' in changes &&
+    changes.correctReport === true &&
+    'previousScrapQuantity' in changes &&
+    typeof changes.previousScrapQuantity === 'number' &&
+    'scrapQuantity' in changes &&
+    typeof changes.scrapQuantity === 'number' &&
+    'previousReportedQuantity' in changes &&
+    typeof changes.previousReportedQuantity === 'number' &&
+    'reportedQuantity' in changes &&
+    typeof changes.reportedQuantity === 'number'
+  ) {
+    return [
+      {
+        label: '报工记录中的报废量',
+        before: String(changes.previousScrapQuantity),
+        after: String(changes.scrapQuantity),
+      },
+      {
+        label: '同时更正本工序报工量',
+        before: String(changes.previousReportedQuantity),
+        after: String(changes.reportedQuantity),
+      },
+    ];
+  }
+  return [];
+}
+
 export function describeTrackingScrapChange(
   action: string,
   before: unknown,
@@ -84,6 +118,7 @@ export function describeTrackingScrapChange(
       { label: '报废量', before: String(before.quantity), after: String(after.quantity) },
       { label: '报废实物码', before: formatMarks(previous), after: formatMarks(corrected) },
       { label: '更正后剩余盘量', after: String(after.currentQuantity) },
+      ...reportChanges(after.changes),
       {
         label: '原登记组长',
         after: trackingPersonnelLabel(

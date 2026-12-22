@@ -19,7 +19,7 @@ import {
   type TaskStepReportInput,
   type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
-  type CorrectTrackingOperatorInput,
+  type CorrectTrackingReportInput,
   type ReportDateRange,
   type TrackingCardBulkCreationInput,
   type TrackingCardCreationInput,
@@ -44,7 +44,7 @@ import {
   type CreateTrackingCardsResult,
   type TrackingCard,
   type TrackingCardDetail,
-  type TrackingOperatorCorrection,
+  type TrackingReportCorrection,
   type TrackingPersonnelSnapshot,
   type ProductionReport,
   type StepReportSummary,
@@ -75,14 +75,14 @@ import {
 import {
   assignTrackingOperator,
   completeTrackingVisit,
-  correctTrackingOperator,
+  correctTrackingReport,
 } from './mysql-tracking-visit.js';
 import { readTrackingCardVoidReasons } from './queries/mysql-tracking-card-void-query.js';
 import {
   auxiliaryReportNotFound,
   listAuxiliaryCorrections,
 } from './queries/mysql-auxiliary-corrections-query.js';
-import { listTrackingOperatorCorrections } from './queries/mysql-tracking-operator-corrections-query.js';
+import { listTrackingReportCorrections } from './queries/mysql-tracking-report-corrections-query.js';
 import { decodeTrackingCard, decodeTrackingCards, decodeTrackingScan } from './tracking-result.js';
 import {
   openTrackingWork,
@@ -317,11 +317,11 @@ export class MysqlTrackingRepository extends TrackingRepository {
     );
   }
 
-  listOperatorCorrections(
+  listReportCorrections(
     visitId: string,
     pagination: TrackingPagination,
-  ): Promise<TrackingPage<TrackingOperatorCorrection>> {
-    return withTransaction((db) => listTrackingOperatorCorrections(db, visitId, pagination));
+  ): Promise<TrackingPage<TrackingReportCorrection>> {
+    return withTransaction((db) => listTrackingReportCorrections(db, visitId, pagination));
   }
 
   createCard(
@@ -575,17 +575,17 @@ export class MysqlTrackingRepository extends TrackingRepository {
     );
   }
 
-  correctOperator(
+  correctReport(
     visitId: string,
-    input: CorrectTrackingOperatorInput,
+    input: CorrectTrackingReportInput,
     context: TrackingCommandContext,
   ): Promise<TrackingCardDetail> {
     return this.executeOnce(
-      trackingVisitAuditActions.correctOperator,
+      trackingVisitAuditActions.correctReport,
       { visitId, ...input },
       context,
       decodeTrackingCard,
-      (db) => correctTrackingOperator(db, this.personnel, visitId, input, context.actorId),
+      (db) => correctTrackingReport(db, this.personnel, visitId, input, context.actorId),
     );
   }
 

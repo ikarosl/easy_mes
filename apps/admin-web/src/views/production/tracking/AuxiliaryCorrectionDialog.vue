@@ -212,7 +212,7 @@ import {
 import {
   lastTrackingChange,
   useTrackingCloseGuard,
-  useAuxiliaryCorrectionWindow,
+  useReportCorrectionWindow,
   type AuxiliaryReport,
 } from './tracking-requests';
 import { useTrackingSubmission } from './use-tracking-submission';
@@ -236,7 +236,7 @@ const scrap = ref(String(original.scrapQuantity));
 const reason = ref('');
 const validationError = ref('');
 watch([leaderId, operatorId, stepId, quantity, scrap, reason], () => (validationError.value = ''));
-const canCorrectAuxiliary = useAuxiliaryCorrectionWindow(() => [original]);
+const canCorrectAuxiliary = useReportCorrectionWindow(() => [original]);
 const expired = computed(() => !canCorrectAuxiliary(original));
 const canOperate = computed(() => auth.hasPermission(workbenchPermissions.operate));
 const canEdit = computed(() => canOperate.value && !expired.value);

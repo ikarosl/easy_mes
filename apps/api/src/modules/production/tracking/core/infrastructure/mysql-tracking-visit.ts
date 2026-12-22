@@ -1,17 +1,15 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
-import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 import type { TrackingPersonnelDirectory } from '../../../../identity/public.js';
 import { releaseTrayForCard } from '../../trays/infrastructure/mysql-baking-trays.js';
 import type {
   AssignTrackingOperatorInput,
-  CorrectTrackingOperatorInput,
+  CorrectTrackingReportInput,
   TrackingVisitCommandInput,
 } from '../application/tracking.repository.js';
 import {
   requireExecutingTrackingTask,
   trackingCardVersionConflict,
-  trackingOperatorCorrectionHours,
   trackingStateConflict,
   trackingVisitAuditActions,
   trackingVisitNotFound,
@@ -24,7 +22,8 @@ import {
   type LockedTrackingCard,
   type LockedTrackingTask,
 } from './mysql-tracking-locks.js';
-import { readTrackingCard, trackingOperatorCorrectionSql } from './mysql-tracking-query.js';
+import { readTrackingCard } from './mysql-tracking-query.js';
+import { correctConfirmedReport } from './mysql-tracking-report-correction.js';
 import { completeTrackingWork } from './mysql-work-report.js';
 
 interface LockedVisit extends RowDataPacket {
@@ -121,60 +120,28 @@ export async function completeTrackingVisit(
   return reported;
 }
 
-export async function correctTrackingOperator(
+export async function correctTrackingReport(
   db: PoolConnection,
   personnel: TrackingPersonnelDirectory,
   visitId: string,
-  input: CorrectTrackingOperatorInput,
+  input: CorrectTrackingReportInput,
   actorId: string,
 ): Promise<TrackingCardDetail> {
-  const { card, visit } = await lockVisitCommand(db, visitId, input.version);
-  if (visit.completed_at === null || visit.completion_kind === null) {
-    throw trackingStateConflict('只有已完工的工序作业可以更正操作员');
-  }
-  if (visit.operator_id === input.operatorId) {
-    throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请选择不同的操作员');
-  }
-  const leader = await personnel.requireActive(input.personnelId, db, 'leader');
-  const operator = await personnel.requireActive(input.operatorId, db);
-
-  const [updated] = await db.execute<ResultSetHeader>(
-    `UPDATE production_tracking_visit v JOIN production_work_report r ON r.visit_id = v.id
-     SET v.operator_id = CAST(? AS UNSIGNED), v.operator_code = ?, v.operator_name = ?,
-         r.operator_id = CAST(? AS UNSIGNED), r.operator_code = ?, r.operator_name = ?
-     WHERE v.id = CAST(? AS UNSIGNED) AND ${trackingOperatorCorrectionSql}`,
-    [operator.id, operator.code, operator.name, operator.id, operator.code, operator.name, visitId],
-  );
-  if (updated.affectedRows !== 2) {
-    throw trackingStateConflict(
-      `该工序已完工满 ${trackingOperatorCorrectionHours} 小时，只能查看记录`,
-    );
-  }
+  const { card } = await lockVisitCard(db, visitId, input.version);
+  await correctConfirmedReport(db, personnel, card.id, visitId, input, actorId);
   await bumpCardVersion(db, card);
-  await writeTransactionalAudit(db, {
-    actorId,
-    action: trackingVisitAuditActions.correctOperator,
-    targetId: visitId,
-    before: visit.operator_id === null ? null : visitOperator(visit),
-    after: {
-      cardId: card.id,
-      operatorId: operator.id,
-      operatorCode: operator.code,
-      operatorName: operator.name,
-      personnelId: leader.id,
-      personnelCode: leader.code,
-      personnelName: leader.name,
-      reason: input.reason,
-    },
-  });
   return readTrackingCard(db, card.id);
 }
 
-async function lockVisitCommand(db: PoolConnection, visitId: string, version: number) {
+async function lockVisitCard(db: PoolConnection, visitId: string, version: number) {
   const task = await lockTrackingTaskForVisit(db, visitId);
   const card = await lockTrackingCard(db, task.card_id, task.id);
   if (card.version !== version) throw trackingCardVersionConflict();
+  return { task, card };
+}
 
+async function lockVisitCommand(db: PoolConnection, visitId: string, version: number) {
+  const { task, card } = await lockVisitCard(db, visitId, version);
   const [[visit]] = await db.execute<LockedVisit[]>(
     `SELECT task_step_id, operator_id, operator_code, operator_name, completed_at, completion_kind
      FROM production_tracking_visit
@@ -192,7 +159,7 @@ function requirePendingVisit(
 ): void {
   requireExecutingTrackingTask(task.task_type, task.status);
   if (visit.completed_at !== null) {
-    throw trackingStateConflict('本工序已结束，请从报工记录更正操作员');
+    throw trackingStateConflict('本工序已结束，请从报工历史更正报工');
   }
   if (
     card.status !== 'in_progress' ||

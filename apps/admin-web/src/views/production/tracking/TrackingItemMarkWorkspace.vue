@@ -152,7 +152,7 @@
                 >查看报废登记</el-button
               >
               <el-button
-                v-if="canOperate"
+                v-if="canOperate && !row.hasLaterCompletedVisit"
                 link
                 type="primary"
                 :disabled="editLocked || reviewOpen"

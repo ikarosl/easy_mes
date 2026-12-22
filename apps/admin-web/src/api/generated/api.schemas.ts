@@ -6930,7 +6930,7 @@ export interface TrackingReportDto {
   adjustmentQuantity: number;
   reportType: TrackingReportDtoReportType;
   /**
-   * 到站作业 ID，用于查询和更正操作员。
+   * 到站作业 ID，用于查询和更正报工。
    * @pattern ^[1-9][0-9]{0,19}$
    */
   visitId: string;
@@ -6941,8 +6941,8 @@ export interface TrackingReportDto {
    * @minimum 1
    */
   cardVersion: number;
-  /** 该工序已完工且仍在操作员更正期限内。 */
-  canCorrectOperator: boolean;
+  /** 该工序已完工且仍在报工更正期限内。 */
+  canCorrect: boolean;
   completedAt: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   completedBy: string;
@@ -7150,7 +7150,7 @@ export interface CompleteProductionTrackingVisitDto {
   version: number;
 }
 
-export interface CorrectProductionTrackingOperatorDto {
+export interface CorrectProductionTrackingReportDto {
   /**
    * 本次办理的组长。
    * @pattern ^[1-9][0-9]{0,19}$
@@ -7168,9 +7168,24 @@ export interface CorrectProductionTrackingOperatorDto {
    * @maxLength 5000
    */
   reason: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  inputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  scrapQuantity: number;
+  /**
+   * @minimum -99999999
+   * @maximum 99999999
+   */
+  adjustmentQuantity: number;
 }
 
-export interface TrackingOperatorCorrectionDto {
+export interface TrackingReportCorrectionDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   personnelId: string;
   personnelCode: string;
@@ -7188,6 +7203,38 @@ export interface TrackingOperatorCorrectionDto {
   previousOperatorCode: string | null;
   /** @nullable */
   previousOperatorName: string | null;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  previousInputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  previousScrapQuantity: number;
+  previousAdjustmentQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  previousReportedQuantity: number;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  inputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  scrapQuantity: number;
+  adjustmentQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  reportedQuantity: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   operatorId: string;
   operatorCode: string;
@@ -7198,7 +7245,7 @@ export interface TrackingOperatorCorrectionDto {
   createdAt: string;
 }
 
-export interface TrackingOperatorCorrectionPageDto {
+export interface TrackingReportCorrectionPageDto {
   /** @minimum 0 */
   total: number;
   /**
@@ -7211,7 +7258,7 @@ export interface TrackingOperatorCorrectionPageDto {
    * @maximum 100
    */
   pageSize: number;
-  items: TrackingOperatorCorrectionDto[];
+  items: TrackingReportCorrectionDto[];
 }
 
 export interface VoidProductionTrackingCardDto {
@@ -7355,6 +7402,7 @@ export interface TrackingItemMarkDto {
    * @pattern ^[1-9][0-9]{0,19}$
    */
   scrapAbnormalityId: string | null;
+  hasLaterCompletedVisit: boolean;
   /** @nullable */
   unbindReason: string | null;
 }
@@ -7475,6 +7523,27 @@ export interface TrackingLabelPageDto {
   items: string[];
 }
 
+export interface TrackingScrapReportDto {
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  scrapQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  reportedQuantity: number;
+  /**
+   * 原报工关联的所有有效报废量合计。
+   * @minimum 0
+   */
+  actualScrapQuantity: number;
+  quantitiesCorrected: boolean;
+  canCorrect: boolean;
+  correctionDeadline: string;
+}
+
 export interface TrackingScrappedItemMarkDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   itemMarkId: string;
@@ -7514,6 +7583,8 @@ export interface TrackingAbnormalityDto {
    * @nullable
    */
   workReportId: string | null;
+  hasLaterCompletedVisit: boolean;
+  report: TrackingScrapReportDto | null;
   /** @nullable */
   quantityBlockedReason: string | null;
   /**
@@ -7625,6 +7696,8 @@ export interface CorrectTrackingScrapDto {
    * @maximum 4294967295
    */
   version: number;
+  /** 是否同时按本站报废合计更正已确认的报工。 */
+  correctReport: boolean;
   /**
    * 更正后的报废量，0 表示撤销本次报废。
    * @minimum 0
@@ -9508,7 +9581,7 @@ export type ListProductionTrackingReportsParams = {
   personnelId?: string;
 };
 
-export type ListProductionTrackingOperatorCorrectionsParams = {
+export type ListProductionTrackingReportCorrectionsParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991

@@ -2,19 +2,24 @@ import { workOrderQuantityMax } from '@mes/contracts/production';
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { trackingStateConflict } from '../../core/domain/tracking.js';
 import type { LockedTrackingCard } from '../../core/infrastructure/mysql-tracking-locks.js';
+import { correctReportWithScrap } from '../../core/infrastructure/mysql-tracking-report-correction.js';
 import {
   completeTrackingWork,
   trackingInputQuantity,
 } from '../../core/infrastructure/mysql-work-report.js';
 import { invalidInput } from '../domain/tracking-events.js';
+import type { CorrectTrackingScrapInput } from '../application/tracking-events.repository.js';
 import type { TrackingPersonnelSnapshot } from './mysql-tracking-event-sql.js';
 
 // 按实际到站记录判断。任务重新排序后，原工序在列表中的位置可能已经变化。
+export const laterCompletedVisitSql = `EXISTS (SELECT 1 FROM production_tracking_visit later
+  WHERE later.card_id = a.card_id AND later.id > COALESCE(a.visit_id,0) AND later.completed_at IS NOT NULL)`;
+
+export const actualScrapQuantitySql = `(SELECT COALESCE(SUM(ab.quantity),0)
+  FROM production_tracking_abnormality ab WHERE ab.work_report_id=r.id AND ab.resolution='scrap')`;
+
 export const quantityBlockSql = `CASE
   WHEN a.resolution <> 'scrap' THEN NULL
-  WHEN EXISTS (SELECT 1 FROM production_tracking_visit later
-    WHERE later.card_id = a.card_id AND later.id > COALESCE(a.visit_id,0) AND later.completed_at IS NOT NULL)
-    THEN '下一道工序已报工，不能更改原报废量。'
   WHEN EXISTS (SELECT 1 FROM production_tracking_quantity_change initial_change
     JOIN production_tracking_quantity_change recount ON recount.card_id = initial_change.card_id
       AND recount.id > initial_change.id AND recount.scenario='quantity_adjustment'
@@ -42,7 +47,7 @@ interface WorkRow extends RowDataPacket {
   visit_id: string;
   scrap_quantity: number;
   adjustment_quantity: number;
-  reported_quantity: number | null;
+  actual_scrap_quantity: string;
   completion_kind: 'reported' | 'scrapped' | null;
 }
 
@@ -53,9 +58,11 @@ export async function correctWorkQuantities(
   delta: number,
   leader: TrackingPersonnelSnapshot,
   actorId: string,
+  { correctReport, reason }: Pick<CorrectTrackingScrapInput, 'correctReport' | 'reason'>,
 ) {
   const [jobs] = await db.execute<WorkRow[]>(
-    `SELECT r.id,r.visit_id,r.scrap_quantity,r.adjustment_quantity,r.reported_quantity,v.completion_kind
+    `SELECT r.id,r.visit_id,r.scrap_quantity,r.adjustment_quantity,v.completion_kind,
+            ${actualScrapQuantitySql} AS actual_scrap_quantity
       FROM production_tracking_visit v JOIN production_work_report r ON r.visit_id=v.id
       WHERE v.card_id=CAST(? AS UNSIGNED) AND (r.id=CAST(? AS UNSIGNED) OR v.completed_at IS NULL)
       FOR UPDATE`,
@@ -64,16 +71,26 @@ export async function correctWorkQuantities(
   const source = jobs.find((job) => job.id === workId);
   const pending = jobs.find((job) => job.completion_kind === null);
   if (workId && !source) throw trackingStateConflict('找不到原工序作业，请刷新后核对。');
-  if (source) {
-    if (
-      source.reported_quantity !== null &&
-      (source.reported_quantity + delta < 0 ||
-        source.reported_quantity + delta > workOrderQuantityMax)
-    )
-      invalidInput('更正后原工序的报工量超出范围，请核对报废量。');
+  if (correctReport && source?.completion_kind !== 'reported')
+    invalidInput('这笔报废没有关联已确认的报工，请取消同时更正报工。');
+  const corrected =
+    correctReport && source
+      ? await correctReportWithScrap(
+          db,
+          card.id,
+          source.visit_id,
+          Number(source.actual_scrap_quantity),
+          leader,
+          actorId,
+          reason,
+        )
+      : null;
+  if (source && source.completion_kind !== 'reported') {
+    if (Number(source.actual_scrap_quantity) > workOrderQuantityMax)
+      invalidInput('本站报废量合计不能超过 99,999,999，请核对报废记录。');
     await db.execute(
-      'UPDATE production_work_report SET scrap_quantity=CAST(scrap_quantity AS SIGNED)-? WHERE id=CAST(? AS UNSIGNED)',
-      [delta, source.id],
+      'UPDATE production_work_report SET scrap_quantity=? WHERE id=CAST(? AS UNSIGNED)',
+      [source.actual_scrap_quantity, source.id],
     );
     if (source.completion_kind === 'scrapped' && card.quantity + delta > 0) {
       // 自动结束的一盘恢复余量后，仍须由组长确认实际报工量。
@@ -97,8 +114,12 @@ export async function correctWorkQuantities(
   }
   return {
     workReportId: workId,
-    previousReportedQuantity: source?.reported_quantity ?? null,
-    reportedQuantity: source?.reported_quantity != null ? source.reported_quantity + delta : null,
+    correctReport:
+      corrected !== null && corrected.previousScrapQuantity !== corrected.scrapQuantity,
+    previousReportedQuantity: corrected?.previousReportedQuantity ?? null,
+    reportedQuantity: corrected?.reportedQuantity ?? null,
+    previousScrapQuantity: corrected?.previousScrapQuantity ?? null,
+    scrapQuantity: corrected?.scrapQuantity ?? null,
     nextWorkReportId: pending && pending.id !== workId ? pending.id : null,
     nextInputQuantity: nextInput,
     reopened: source?.completion_kind === 'scrapped' && card.quantity + delta > 0,

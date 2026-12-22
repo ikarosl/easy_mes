@@ -219,6 +219,7 @@
             <el-button
               v-if="
                 canCorrectScrap &&
+                !item.hasLaterCompletedVisit &&
                 (!item.quantityBlockedReason ||
                   item.scrappedItemMarks.length ||
                   card.activeItemMarkCount)
@@ -239,10 +240,11 @@
             item.quantity === 0
               ? '不计入报废量'
               : item.workReportId
-                ? '计入发现工序的报废量'
+                ? '在发现工序待报工时登记'
                 : '未计入工序报工'
           }}
-          <span v-if="item.quantityBlockedReason"> · {{ item.quantityBlockedReason }}</span>
+          <span v-if="item.hasLaterCompletedVisit"> · 后续工序已报工，不能更正这笔报废。</span>
+          <span v-else-if="item.quantityBlockedReason"> · {{ item.quantityBlockedReason }}</span>
         </div>
         <div class="record-meta">
           发现工序 {{ item.taskStepName || '尚未到站' }} · 关联工序

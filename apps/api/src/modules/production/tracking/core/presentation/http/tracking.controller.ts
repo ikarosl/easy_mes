@@ -49,7 +49,7 @@ import {
   TaskStepReportDto,
   AssignProductionTrackingOperatorDto,
   CompleteProductionTrackingVisitDto,
-  CorrectProductionTrackingOperatorDto,
+  CorrectProductionTrackingReportDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   ScanProductionTrackingCardDto,
@@ -60,7 +60,7 @@ import {
   TrackingCardPageDto,
   TrackingCardParamDto,
   TrackingCardsCreatedDto,
-  TrackingOperatorCorrectionPageDto,
+  TrackingReportCorrectionPageDto,
   TrackingReportPageDto,
   TrackingReportQueryDto,
   TrackingScanResultDto,
@@ -314,37 +314,37 @@ export class TrackingController {
     return this.tracking.completeVisit(id, input, commandContext(actorId, request));
   }
 
-  @Post('tracking-visits/:id/actions/correct-operator')
+  @Post('tracking-visits/:id/actions/correct-report')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(workbenchPermissions.operate)
   @ApiOperation({
-    operationId: 'correctProductionTrackingOperator',
-    summary: '更正已完工工序的操作员',
+    operationId: 'correctProductionTrackingReport',
+    summary: '更正追踪卡报工的操作员和数量',
   })
   @ApiOkResponse({ type: TrackingCardDetailDto })
   @ApiTrackingWrite()
-  correctOperator(
+  correctReport(
     @Param() { id }: TrackingVisitParamDto,
-    @Body() input: CorrectProductionTrackingOperatorDto,
+    @Body() input: CorrectProductionTrackingReportDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
   ): Promise<TrackingCardDetailDto> {
-    return this.tracking.correctOperator(id, input, commandContext(actorId, request));
+    return this.tracking.correctReport(id, input, commandContext(actorId, request));
   }
 
-  @Get('tracking-visits/:id/operator-corrections')
+  @Get('tracking-visits/:id/report-corrections')
   @RequirePermission(trackingViewPermissions)
   @ApiOperation({
-    operationId: 'listProductionTrackingOperatorCorrections',
-    summary: '查询操作员更正记录',
+    operationId: 'listProductionTrackingReportCorrections',
+    summary: '查询追踪卡报工更正记录',
   })
-  @ApiOkResponse({ type: TrackingOperatorCorrectionPageDto })
+  @ApiOkResponse({ type: TrackingReportCorrectionPageDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
-  listOperatorCorrections(
+  listReportCorrections(
     @Param() { id }: TrackingVisitParamDto,
     @Query() query: WorkOrderPageQueryDto,
-  ): Promise<TrackingOperatorCorrectionPageDto> {
-    return this.tracking.listOperatorCorrections(id, pagination(query));
+  ): Promise<TrackingReportCorrectionPageDto> {
+    return this.tracking.listReportCorrections(id, pagination(query));
   }
 
   @Post('tracking-cards/:cardId/actions/void')

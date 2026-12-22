@@ -215,7 +215,8 @@ export class TrackingEventsController {
   @ApiOperation({
     operationId: 'correctProductionTrackingScrap',
     summary: '更正报废量或报废实物码',
-    description: '由启用组长办理。接口核对卡版本、更正后的报废量、所选实物码和更正原因。',
+    description:
+      '由启用组长办理。后续工序已报工时不能更正。更改报废量时，可选择同时更正关联的本站报工。',
   })
   @ApiOkResponse({ type: TrackingCardEventResultDto })
   @ApiIdempotentTrackingEvent()

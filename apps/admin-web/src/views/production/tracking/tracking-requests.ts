@@ -1,3 +1,4 @@
+import { trackingReportCorrectionHours } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { onActivated, onDeactivated, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import type {
@@ -96,12 +97,15 @@ export function useTrackingCloseGuard(
   });
 }
 
-export function useAuxiliaryCorrectionWindow(rows: () => readonly ProductionReport[]) {
+type CorrectableReport = ProductionReport | NonNullable<TrackingAbnormality['report']>;
+
+export function useReportCorrectionWindow(rows: () => readonly CorrectableReport[]) {
   const now = ref(Date.now());
-  function deadline(report: ProductionReport) {
-    return report.reportType === 'auxiliary' && report.canCorrect
-      ? Date.parse(report.completedAt) + 48 * 60 * 60 * 1000
-      : 0;
+  function deadline(report: CorrectableReport) {
+    if (!report.canCorrect) return 0;
+    return 'correctionDeadline' in report
+      ? Date.parse(report.correctionDeadline)
+      : Date.parse(report.completedAt) + trackingReportCorrectionHours * 60 * 60 * 1000;
   }
 
   watch(
@@ -120,7 +124,7 @@ export function useAuxiliaryCorrectionWindow(rows: () => readonly ProductionRepo
     { immediate: true },
   );
 
-  return (report: ProductionReport) => deadline(report) > now.value;
+  return (report: CorrectableReport) => deadline(report) > now.value;
 }
 
 export const lastTrackingChange = shallowRef<{ taskId: string; cardId?: string }>();

@@ -509,16 +509,8 @@
             <el-button
               type="primary"
               link
-              v-if="row.reportType === 'tracking'"
-              @click="openOperatorCorrection(row)"
-              >{{ canOperate && row.canCorrectOperator ? '更正操作员' : '查看更正记录' }}</el-button
-            >
-            <el-button
-              v-else
-              type="primary"
-              link
-              @click="auxiliaryReport = row"
-              >{{ canOperate && canCorrectAuxiliary(row) ? '更正报工' : '查看更正记录' }}</el-button
+              @click="openReportCorrection(row)"
+              >{{ canOperate && canCorrectReport(row) ? '更正报工' : '查看更正记录' }}</el-button
             >
           </template>
         </el-table-column>
@@ -549,20 +541,20 @@
       @settings="printerSettings = true"
     />
     <AuxiliaryCorrectionDialog
-      v-if="auxiliaryReport"
-      :report="auxiliaryReport"
+      v-if="reportToCorrect?.reportType === 'auxiliary'"
+      :report="reportToCorrect"
       :scope="scope"
       :visible="active"
-      @close="auxiliaryReport = undefined"
+      @close="reportToCorrect = undefined"
     />
-    <TrackingOperatorCorrectionDialog
-      v-if="operatorReport"
-      :key="operatorReport.id"
-      :report="operatorReport"
+    <TrackingReportCorrectionDialog
+      v-if="reportToCorrect?.reportType === 'tracking'"
+      :key="reportToCorrect.id"
+      :report="reportToCorrect"
       :scope="scope"
       :visible="active"
-      @close="operatorReport = undefined"
-      @saved="operatorReport = undefined"
+      @close="reportToCorrect = undefined"
+      @saved="reportToCorrect = undefined"
     />
     <TrackingLabelDialog
       v-if="labelCards"
@@ -610,7 +602,7 @@ import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
 import TrackingLabelDialog from './TrackingLabelDialog.vue';
 import AuxiliaryCorrectionDialog from './AuxiliaryCorrectionDialog.vue';
-import TrackingOperatorCorrectionDialog from './TrackingOperatorCorrectionDialog.vue';
+import TrackingReportCorrectionDialog from './TrackingReportCorrectionDialog.vue';
 import {
   abnormalityResolutionLabels,
   canUseTrackingCard,
@@ -628,9 +620,7 @@ import {
   trackingIdPattern,
   useTrackingPageScope,
   type TrackingCardItem,
-  useAuxiliaryCorrectionWindow,
-  type AuxiliaryReport,
-  type TrackingReport,
+  useReportCorrectionWindow,
   type ProductionReport,
 } from './tracking-requests';
 import { useTrackingRecords } from './use-tracking-records';
@@ -680,16 +670,9 @@ const selectedCards = shallowRef<TrackingCardItem[]>([]);
 const labelCards = shallowRef<Pick<TrackingCardItem, 'id' | 'cardNo'>[]>();
 const printerSettings = ref(false);
 const detail = shallowRef<{ id: string; action?: TrackingCardAction }>();
-const auxiliaryReport = shallowRef<AuxiliaryReport>();
-const operatorReport = shallowRef<TrackingReport>();
+const reportToCorrect = shallowRef<ProductionReport>();
 const dialogOpen = computed(() =>
-  Boolean(
-    detail.value ||
-    auxiliaryReport.value ||
-    operatorReport.value ||
-    labelCards.value ||
-    printerSettings.value,
-  ),
+  Boolean(detail.value || reportToCorrect.value || labelCards.value || printerSettings.value),
 );
 
 type Query = Omit<
@@ -720,7 +703,7 @@ const reports = useTrackingRecords({
       { signal, skipErrorHandling: true },
     ),
 });
-const canCorrectAuxiliary = useAuxiliaryCorrectionWindow(() => reports.rows.value);
+const canCorrectReport = useReportCorrectionWindow(() => reports.rows.value);
 const current = computed(() => (view.value === 'cards' ? cards : reports));
 const loading = computed(() => current.value.loading.value);
 const failed = computed(() => current.value.failed.value);
@@ -799,8 +782,8 @@ function refresh(): void {
 function openCard(id: string, action?: TrackingCardAction): void {
   if (!dialogOpen.value) detail.value = { id, action };
 }
-function openOperatorCorrection(report: TrackingReport): void {
-  if (!dialogOpen.value) operatorReport.value = report;
+function openReportCorrection(report: ProductionReport): void {
+  if (!dialogOpen.value) reportToCorrect.value = report;
 }
 function closeDetail(): void {
   if (!detail.value) return;

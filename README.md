@@ -94,7 +94,7 @@ corepack pnpm image:build:web
 | 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转)（管理端暂时隐藏） |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/docs/tracking.md#一盘实物怎样报工) |
 | 怎样按工序或操作员汇总报工量、核对报废率？ | [生产追踪与报工 → 报工汇总](apps/api/src/modules/production/docs/workbench-reporting.md#报工汇总的数量怎么算) |
-| 组长怎样按卡报工、登记开工前的辅助工作、改正追踪卡报错的人？ | [工作台报工](apps/api/src/modules/production/docs/workbench-reporting.md) |
+| 组长怎样按卡报工、登记开工前的辅助工作、更正报工的操作员和数量？ | [工作台报工](apps/api/src/modules/production/docs/workbench-reporting.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |
 | 哪些 TypeScript 类型需要前后端共用，放在哪里？ | [共享业务类型](docs/architecture.md#前后端共用的-typescript-类型放在哪里) |

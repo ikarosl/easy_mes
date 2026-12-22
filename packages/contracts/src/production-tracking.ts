@@ -1,4 +1,5 @@
 export const reportTypes = ['tracking', 'auxiliary'] as const;
+export const trackingReportCorrectionHours = 48;
 export type ReportType = (typeof reportTypes)[number];
 export const reportTypeLabels = {
   tracking: '追踪卡报工',

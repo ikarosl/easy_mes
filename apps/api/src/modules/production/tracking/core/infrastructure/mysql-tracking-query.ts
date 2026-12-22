@@ -1,4 +1,9 @@
-import type { TaskStatus, TrackingCardStatus, WorkOrderType } from '@mes/contracts/production';
+import {
+  trackingReportCorrectionHours,
+  type TaskStatus,
+  type TrackingCardStatus,
+  type WorkOrderType,
+} from '@mes/contracts/production';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
@@ -14,7 +19,6 @@ import type {
 } from '../application/tracking.repository.js';
 import {
   trackingCardNotFound,
-  trackingOperatorCorrectionHours,
   auxiliaryCorrectionAction,
   trackingTaskNotFound,
   type TrackingCard,
@@ -151,7 +155,7 @@ interface TrackingReportRow extends TrackingVisitRow {
   visit_id: string;
   process_step_id: string;
   card_version: number;
-  can_correct_operator: 0 | 1 | '0' | '1' | null;
+  can_correct: number;
 }
 
 interface TrackingSummaryRow extends RowDataPacket {
@@ -214,8 +218,8 @@ const visitFrom = `production_tracking_visit v
   JOIN production_task t ON t.id = c.task_id
   JOIN production_task_step s ON s.id = v.task_step_id AND s.task_id = c.task_id
   JOIN production_work_report r ON r.visit_id = v.id`;
-export const trackingOperatorCorrectionSql = `v.completion_kind IN ('reported', 'scrapped')
-  AND v.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingOperatorCorrectionHours} HOUR)`;
+export const trackingReportCorrectionSql = `v.completion_kind IN ('reported', 'scrapped')
+  AND v.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingReportCorrectionHours} HOUR)`;
 
 export async function listTrackingCards(
   db: PoolConnection,
@@ -369,7 +373,7 @@ export async function readReportSummary(
   }));
 }
 
-export const auxiliaryCorrectionWindowSql = `r.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingOperatorCorrectionHours} HOUR)`;
+export const auxiliaryCorrectionWindowSql = `r.completed_at > DATE_SUB(NOW(3), INTERVAL ${trackingReportCorrectionHours} HOUR)`;
 export const latestAuxiliaryCorrectionSql = `SELECT MAX(l.id) FROM operation_log l
   WHERE l.target_id = r.id AND l.action = '${auxiliaryCorrectionAction}'`;
 
@@ -379,9 +383,9 @@ const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   r.completed_at, r.completed_by, r.input_quantity,r.scrap_quantity,r.adjustment_quantity,r.reported_quantity,
   t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.quantity AS card_quantity, c.version AS card_version,
   s.id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
-  (${auxiliaryCorrectionWindowSql}) AS can_correct,
+  IF(r.report_type = 'tracking', (${trackingReportCorrectionSql}), (${auxiliaryCorrectionWindowSql})) AS can_correct,
   IF(r.report_type = 'auxiliary', (${latestAuxiliaryCorrectionSql}), NULL) AS latest_correction_id,
-  v.arrived_at, v.arrived_by, v.completion_kind, (${trackingOperatorCorrectionSql}) AS can_correct_operator`;
+  v.arrived_at, v.arrived_by, v.completion_kind`;
 const reportFrom = `production_work_report r
   JOIN production_task t ON t.id = r.task_id
   LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
@@ -700,7 +704,7 @@ function mapReport(row: TrackingReportRow): TrackingReport {
     completedBy,
     reportedQuantity,
     cardVersion: row.card_version,
-    canCorrectOperator: Number(row.can_correct_operator) === 1,
+    canCorrect: Number(row.can_correct) === 1,
   };
 }
 

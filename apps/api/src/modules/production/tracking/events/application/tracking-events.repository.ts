@@ -56,6 +56,7 @@ export interface TrackingItemMark extends TrackingEventPersonnel {
   version: number;
   canClear: boolean;
   scrapAbnormalityId: string | null;
+  hasLaterCompletedVisit: boolean;
   unbindReason: string | null;
 }
 
@@ -84,11 +85,22 @@ export interface TrackingScrappedItemMarkDetail extends TrackingScrappedItemMark
   currentMarkCode: string | null;
 }
 
+export interface TrackingScrapReport {
+  scrapQuantity: number;
+  reportedQuantity: number;
+  actualScrapQuantity: number;
+  quantitiesCorrected: boolean;
+  canCorrect: boolean;
+  correctionDeadline: string;
+}
+
 export interface TrackingAbnormality extends TrackingEventPersonnel {
   id: string;
   cardId: string;
   visitId: string | null;
   workReportId: string | null;
+  hasLaterCompletedVisit: boolean;
+  report: TrackingScrapReport | null;
   quantityBlockedReason: string | null;
   taskStepId: string | null;
   taskStepName: string | null;
@@ -114,6 +126,7 @@ export interface CreateTrackingAbnormalityInput {
 }
 
 export interface CorrectTrackingScrapInput {
+  correctReport: boolean;
   quantity: number;
   version: number;
   personnelId: string;

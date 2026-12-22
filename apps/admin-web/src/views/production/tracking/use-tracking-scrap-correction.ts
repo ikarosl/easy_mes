@@ -16,6 +16,7 @@ import { normalizeTrackingItemMarkCode } from './tracking-item-mark-code';
 import { canCorrectTrackingScrap } from './tracking-presentation';
 import {
   lastTrackingChange,
+  useReportCorrectionWindow,
   useTrackingCloseGuard,
   type TrackingAbnormality,
   type TrackingCard,
@@ -46,6 +47,10 @@ interface ScrapBasis {
 }
 
 type SelectedMark = Pick<TrackingScrappedItemMarkDto, 'itemMarkId' | 'markCode'>;
+
+function needsReportReview(report: NonNullable<TrackingAbnormality['report']>): boolean {
+  return report.quantitiesCorrected || report.actualScrapQuantity !== report.scrapQuantity;
+}
 
 export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose: () => void) {
   const basis = shallowRef<ScrapBasis>();
@@ -80,6 +85,45 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     if (remaining.value > workOrderQuantityMax) return '更正后的盘量不能超过 99,999,999。';
     return '';
   });
+  const correctReport = ref(false);
+  const canCorrectReport = useReportCorrectionWindow(() => {
+    const report = basis.value?.record.report;
+    return report ? [report] : [];
+  });
+  const reportPreview = computed(() => {
+    const record = basis.value?.record;
+    if (
+      !record?.report ||
+      quantity.value === null ||
+      quantity.value === record.quantity ||
+      quantityError.value
+    )
+      return null;
+    const { report } = record;
+    // 同一作业可有多次报废，历史报工也可能已单独更正过。
+    const scrapQuantity = report.actualScrapQuantity - record.quantity + quantity.value;
+    const reportedQuantity = report.reportedQuantity + report.scrapQuantity - scrapQuantity;
+    let unavailable = '';
+    if (scrapQuantity === report.scrapQuantity)
+      unavailable = '更正后本工序的报废量合计与报工记录相同，无需更正报工。';
+    else if (!canCorrectReport(report)) unavailable = '已过报工更正期限。此次更正不改变报工记录。';
+    else if (
+      scrapQuantity > workOrderQuantityMax ||
+      reportedQuantity < 0 ||
+      reportedQuantity > workOrderQuantityMax
+    )
+      unavailable = '按本站报废量合计重算后，报工数量超出范围。请另行核对报工记录。';
+    return {
+      report,
+      scrapQuantity,
+      reportedQuantity,
+      unavailable,
+      needsReview: needsReportReview(report),
+    };
+  });
+  const includeReport = computed(
+    () => correctReport.value && reportPreview.value?.unavailable === '',
+  );
   const hasMarks = computed(() =>
     Boolean(basis.value?.card.activeItemMarkCount || originalMarks.value.length),
   );
@@ -135,6 +179,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
       return '该实物码已不属于这笔报废登记，请刷新刻码记录。';
     if (!props.target.editable) return '';
     if (!props.canOperate) return '当前账号没有更正报废的权限。';
+    if (current.record.hasLaterCompletedVisit) return '后续工序已报工，不能更正这笔报废。';
     if (current.card.taskStatus !== 'doing') return '请在任务执行中更正报废。';
     if (!canCorrectTrackingScrap(current.card)) return '当前追踪卡状态不允许更正报废。';
     return '';
@@ -256,6 +301,9 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
       basis.value = { card, record };
       if (target.editable && (!previous || replace)) {
         quantityText.value = String(record.quantity);
+        correctReport.value = Boolean(
+          record.report?.canCorrect && !needsReportReview(record.report),
+        );
         selectedMarks.clear();
         for (const mark of record.scrappedItemMarks) selectedMarks.set(mark.itemMarkId, mark);
         stale.value = false;
@@ -281,7 +329,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     const replace = stale.value || conflict.value || !changed.value;
     if (replace && changed.value) {
       const confirmed = await RouteMessageBox.confirm(
-        '载入最新资料后，将重新载入报废量和所选实物码，已选组长和已填原因会保留。',
+        '将重新载入报废量、所选实物码和报工更正选项，保留已选组长和已填原因。',
         '重新核对报废登记',
         { type: 'warning', confirmButtonText: '载入最新资料', cancelButtonText: '保留当前输入' },
       ).then(
@@ -311,13 +359,19 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
   }
 
   async function submit(): Promise<void> {
+    const requestedReport = includeReport.value;
     if (!canSubmit.value || !(await load()) || !canSubmit.value || !basis.value) return;
+    if (requestedReport !== includeReport.value) {
+      ElMessage.warning('报工更正条件已变化，请核对后重新确认。');
+      return;
+    }
     const leaderId = correctionLeaderId.value;
     if (!leaderId || quantity.value === null) return;
     const { cardId, abnormalityId } = props.target;
     const body = {
       version: basis.value.card.version,
       quantity: quantity.value,
+      correctReport: requestedReport,
       personnelId: leaderId,
       scrappedItemMarkIds: [...selectedMarks.keys()],
       reason: reason.value.trim(),
@@ -346,6 +400,8 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
     basis,
     quantityText,
     quantityError,
+    correctReport,
+    reportPreview,
     remaining,
     hasPendingNextStep,
     hasMarks,

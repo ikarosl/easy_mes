@@ -18,11 +18,10 @@ export const trackingCardAuditActions = {
 export const trackingVisitAuditActions = {
   assignOperator: 'production.tracking.visit.assign_operator',
   complete: 'production.tracking.visit.complete',
-  correctOperator: 'production.tracking.visit.correct_operator',
+  correctReport: 'production.tracking.visit.correct_report',
 } as const;
 export const trackingCompletionKinds = ['reported', 'scrapped'] as const;
 export type TrackingCompletionKind = (typeof trackingCompletionKinds)[number];
-export const trackingOperatorCorrectionHours = 48;
 export const trackingTaskScopes = ['all', 'active', 'auxiliary'] as const;
 export type TrackingTaskScope = (typeof trackingTaskScopes)[number];
 
@@ -214,21 +213,29 @@ export interface TrackingReport extends TrackingVisit {
   processStepId: string;
   reportType: 'tracking';
   cardVersion: number;
-  canCorrectOperator: boolean;
+  canCorrect: boolean;
   completedAt: string;
   completedBy: string;
   reportedQuantity: number;
 }
 
-export interface TrackingOperatorCorrection extends TrackingPersonnelSnapshot {
+export interface TrackingReportCorrection extends TrackingPersonnelSnapshot {
   id: string;
   visitId: string;
   previousOperatorId: string | null;
   previousOperatorCode: string | null;
   previousOperatorName: string | null;
+  previousInputQuantity: number;
+  previousScrapQuantity: number;
+  previousAdjustmentQuantity: number;
+  previousReportedQuantity: number;
   operatorId: string;
   operatorCode: string;
   operatorName: string;
+  inputQuantity: number;
+  scrapQuantity: number;
+  adjustmentQuantity: number;
+  reportedQuantity: number;
   reason: string;
   createdBy: string;
   createdAt: string;
@@ -298,6 +305,44 @@ export function assertTrackingQuantity(quantity: number): void {
       '数量须为 1 至 99,999,999 的整数',
     );
   }
+}
+
+export function correctedTrackingQuantity({
+  inputQuantity,
+  adjustmentQuantity,
+  scrapQuantity,
+}: Pick<TrackingReport, 'inputQuantity' | 'adjustmentQuantity' | 'scrapQuantity'>): number {
+  assertTrackingQuantity(inputQuantity);
+  if (
+    !Number.isInteger(adjustmentQuantity) ||
+    Math.abs(adjustmentQuantity) > workOrderQuantityMax
+  ) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '复点增减须为 −99,999,999 至 99,999,999 的整数。',
+    );
+  }
+  if (
+    !Number.isInteger(scrapQuantity) ||
+    scrapQuantity < 0 ||
+    scrapQuantity > workOrderQuantityMax
+  ) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '报废量须为 0 至 99,999,999 的整数。',
+    );
+  }
+  const quantity = inputQuantity + adjustmentQuantity - scrapQuantity;
+  if (quantity < 0 || quantity > workOrderQuantityMax) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '更正后的报工量须在 0 至 99,999,999 之间，请核对投入量、复点增减和报废量。',
+    );
+  }
+  return quantity;
 }
 
 export function splitTrackingCardQuantities(

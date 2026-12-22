@@ -165,7 +165,7 @@
             type="info"
             :closable="false"
           />
-          <p
+          <div
             v-if="
               !basis.record.quantityBlockedReason &&
               remaining !== null &&
@@ -174,8 +174,35 @@
             "
             class="quantity-effect"
           >
+            <template v-if="reportPreview">
+              <div v-if="reportPreview.unavailable">{{ reportPreview.unavailable }}</div>
+              <template v-else>
+                <el-checkbox v-model="correctReport">同时更正本工序报工记录</el-checkbox>
+                <div v-if="reportPreview.needsReview">
+                  <el-text type="warning"
+                    >请核对报工记录。勾选后将按本站确认报工前登记的报废量合计重算。</el-text
+                  >
+                </div>
+                <div class="report-preview">
+                  <span>
+                    报工记录中的报废量
+                    {{ trackingQuantity(reportPreview.report.scrapQuantity) }}
+                    <strong v-if="correctReport">
+                      → {{ trackingQuantity(reportPreview.scrapQuantity, basis.card.unit) }}
+                    </strong>
+                  </span>
+                  <span>
+                    报工量 {{ trackingQuantity(reportPreview.report.reportedQuantity) }}
+                    <strong v-if="correctReport">
+                      → {{ trackingQuantity(reportPreview.reportedQuantity, basis.card.unit) }}
+                    </strong>
+                  </span>
+                  <span v-if="!correctReport">本次不改报工记录</span>
+                </div>
+              </template>
+            </template>
             <template
-              v-if="
+              v-else-if="
                 basis.record.workReportId &&
                 basis.card.visits.some(
                   (v) => v.id === basis?.record.visitId && v.completionKind === 'scrapped',
@@ -185,11 +212,11 @@
               >更正后本站回到待报工，原来的零报工不再计入汇总。请回工作台重新确认报工。</template
             >
             <template v-else-if="basis.record.workReportId"
-              >本次更正会同步调整「{{ basis.record.taskStepName }}」的报废量和报工量。</template
+              >本次更正会调整「{{ basis.record.taskStepName }}」的报废量和预计报工量。</template
             >
             <template v-else>这笔报废在工序作业以外登记，已确认的报工量保持不变。</template>
-            <template v-if="hasPendingNextStep">下一道工序尚未报工，投入量也会调整。</template>
-          </p>
+            <div v-if="hasPendingNextStep">下一道工序尚未报工，投入量按更正后的盘量重新计算。</div>
+          </div>
           <el-form-item
             v-if="hasMarks"
             label="更正后报废实物码"
@@ -346,7 +373,9 @@
         {{ unconfirmed ? '刷新变更记录' : stale || conflict ? '载入最新资料' : '刷新资料' }}
       </el-button>
       <el-button
-        v-if="target.editable && (!basis?.record.quantityBlockedReason || hasMarks)"
+        v-if="
+          target.editable && !blockedReason && (!basis?.record.quantityBlockedReason || hasMarks)
+        "
         :disabled="!canSubmit"
         :loading="submitting"
         type="primary"
@@ -398,6 +427,8 @@ const {
   basis,
   quantityText,
   quantityError,
+  correctReport,
+  reportPreview,
   remaining,
   hasPendingNextStep,
   hasMarks,
@@ -452,7 +483,8 @@ async function discard(): Promise<void> {
   margin: 0 0 14px;
   color: var(--el-text-color-regular);
 }
-.quantity-edit {
+.quantity-edit,
+.report-preview {
   display: flex;
   align-items: center;
   gap: 12px;

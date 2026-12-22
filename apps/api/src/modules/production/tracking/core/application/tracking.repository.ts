@@ -3,7 +3,7 @@ import type {
   CreateTrackingCardsResult,
   TrackingCard,
   TrackingCardDetail,
-  TrackingOperatorCorrection,
+  TrackingReportCorrection,
   AuxiliaryCorrection,
   ProductionReport,
   StepReportSummary,
@@ -119,7 +119,10 @@ export interface AssignTrackingOperatorInput extends TrackingVisitCommandInput {
   operatorId: string;
 }
 
-export interface CorrectTrackingOperatorInput extends AssignTrackingOperatorInput {
+export interface CorrectTrackingReportInput extends AssignTrackingOperatorInput {
+  inputQuantity: number;
+  scrapQuantity: number;
+  adjustmentQuantity: number;
   reason: string;
 }
 
@@ -143,10 +146,10 @@ export abstract class TrackingRepository {
     id: string,
     pagination: TrackingPagination,
   ): Promise<TrackingPage<AuxiliaryCorrection>>;
-  abstract listOperatorCorrections(
+  abstract listReportCorrections(
     visitId: string,
     pagination: TrackingPagination,
-  ): Promise<TrackingPage<TrackingOperatorCorrection>>;
+  ): Promise<TrackingPage<TrackingReportCorrection>>;
 
   abstract createCard(
     taskId: string,
@@ -179,9 +182,9 @@ export abstract class TrackingRepository {
     context: TrackingCommandContext,
   ): Promise<TrackingCardDetail>;
 
-  abstract correctOperator(
+  abstract correctReport(
     visitId: string,
-    input: CorrectTrackingOperatorInput,
+    input: CorrectTrackingReportInput,
     context: TrackingCommandContext,
   ): Promise<TrackingCardDetail>;
 

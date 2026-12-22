@@ -12,7 +12,7 @@ import type {
   AuxiliaryStepOptionDto,
   CompleteProductionTrackingVisitDto,
   CorrectAuxiliaryReportDto,
-  CorrectProductionTrackingOperatorDto,
+  CorrectProductionTrackingReportDto,
   CorrectTrackingScrapDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
@@ -25,8 +25,8 @@ import type {
   ListProductionTrackingCardsParams,
   ListProductionTrackingItemMarkChangesParams,
   ListProductionTrackingItemMarksParams,
-  ListProductionTrackingOperatorCorrectionsParams,
   ListProductionTrackingQuantityChangesParams,
+  ListProductionTrackingReportCorrectionsParams,
   ListProductionTrackingReportsParams,
   ListProductionTrackingScrapHistoryParams,
   ListProductionTrackingTaskOptionsParams,
@@ -46,8 +46,8 @@ import type {
   TrackingItemMarkAvailabilityResultDto,
   TrackingItemMarkPageDto,
   TrackingLabelPageDto,
-  TrackingOperatorCorrectionPageDto,
   TrackingQuantityChangePageDto,
+  TrackingReportCorrectionPageDto,
   TrackingReportPageDto,
   TrackingScanResultDto,
   TrackingTaskPageDto,
@@ -308,34 +308,34 @@ export const completeProductionTrackingVisit = (
   );
 };
 /**
- * @summary 更正已完工工序的操作员
+ * @summary 更正追踪卡报工的操作员和数量
  */
-export const correctProductionTrackingOperator = (
+export const correctProductionTrackingReport = (
   id: string,
-  correctProductionTrackingOperatorDto: CorrectProductionTrackingOperatorDto,
+  correctProductionTrackingReportDto: CorrectProductionTrackingReportDto,
   options?: SecondParameter<typeof apiRequest<TrackingCardDetailDto>>,
 ) => {
   return apiRequest<TrackingCardDetailDto>(
     {
-      url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/actions/correct-operator`,
+      url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/actions/correct-report`,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      data: correctProductionTrackingOperatorDto,
+      data: correctProductionTrackingReportDto,
     },
     options,
   );
 };
 /**
- * @summary 查询操作员更正记录
+ * @summary 查询追踪卡报工更正记录
  */
-export const listProductionTrackingOperatorCorrections = (
+export const listProductionTrackingReportCorrections = (
   id: string,
-  params?: ListProductionTrackingOperatorCorrectionsParams,
-  options?: SecondParameter<typeof apiRequest<TrackingOperatorCorrectionPageDto>>,
+  params?: ListProductionTrackingReportCorrectionsParams,
+  options?: SecondParameter<typeof apiRequest<TrackingReportCorrectionPageDto>>,
 ) => {
-  return apiRequest<TrackingOperatorCorrectionPageDto>(
+  return apiRequest<TrackingReportCorrectionPageDto>(
     {
-      url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/operator-corrections`,
+      url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/report-corrections`,
       method: 'GET',
       params,
     },
@@ -510,7 +510,7 @@ export const listProductionTrackingScrapHistory = (
   );
 };
 /**
- * 由启用组长办理。接口核对卡版本、更正后的报废量、所选实物码和更正原因。
+ * 由启用组长办理。后续工序已报工时不能更正。更改报废量时，可选择同时更正关联的本站报工。
  * @summary 更正报废量或报废实物码
  */
 export const correctProductionTrackingScrap = (
@@ -616,11 +616,11 @@ export type AssignProductionTrackingOperatorResult = NonNullable<
 export type CompleteProductionTrackingVisitResult = NonNullable<
   Awaited<ReturnType<typeof completeProductionTrackingVisit>>
 >;
-export type CorrectProductionTrackingOperatorResult = NonNullable<
-  Awaited<ReturnType<typeof correctProductionTrackingOperator>>
+export type CorrectProductionTrackingReportResult = NonNullable<
+  Awaited<ReturnType<typeof correctProductionTrackingReport>>
 >;
-export type ListProductionTrackingOperatorCorrectionsResult = NonNullable<
-  Awaited<ReturnType<typeof listProductionTrackingOperatorCorrections>>
+export type ListProductionTrackingReportCorrectionsResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionTrackingReportCorrections>>
 >;
 export type VoidProductionTrackingCardResult = NonNullable<
   Awaited<ReturnType<typeof voidProductionTrackingCard>>

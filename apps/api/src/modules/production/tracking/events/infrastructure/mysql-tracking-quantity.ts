@@ -1,4 +1,5 @@
-import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
+import { workOrderQuantityMax } from '@mes/contracts/production';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../../common/audit/transactional-audit-writer.js';
 import { trackingStateConflict } from '../../core/domain/tracking.js';
 import {
@@ -51,12 +52,23 @@ export async function adjustTrackingQuantity(
   ).length;
   if (input.quantity < normalCount) invalidInput('更正后的盘量不能少于本卡正常绑定数');
   const personnel = await requirePersonnel();
-  await connection.execute(
-    `UPDATE production_work_report r JOIN production_tracking_visit v ON v.id=r.visit_id
-      SET r.adjustment_quantity=r.adjustment_quantity+?
-      WHERE v.card_id=CAST(? AS UNSIGNED) AND r.completed_at IS NULL`,
-    [input.quantity - card.quantity, cardId],
+  const [[pending]] = await connection.execute<
+    (RowDataPacket & { id: string; adjustment: number })[]
+  >(
+    `SELECT r.id, r.adjustment_quantity AS adjustment
+       FROM production_work_report r JOIN production_tracking_visit v ON v.id=r.visit_id
+      WHERE v.card_id=CAST(? AS UNSIGNED) AND r.completed_at IS NULL FOR UPDATE`,
+    [cardId],
   );
+  if (pending) {
+    const adjustment = pending.adjustment + input.quantity - card.quantity;
+    if (Math.abs(adjustment) > workOrderQuantityMax)
+      invalidInput('本站复点增减须在 −99,999,999 至 99,999,999 之间，请核对盘量。');
+    await connection.execute(
+      'UPDATE production_work_report SET adjustment_quantity=? WHERE id=CAST(? AS UNSIGNED)',
+      [adjustment, pending.id],
+    );
+  }
   const id = await recordTrackingQuantityChange(connection, card, {
     abnormalityId: null,
     scenario: 'quantity_adjustment',

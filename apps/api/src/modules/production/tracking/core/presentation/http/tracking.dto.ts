@@ -56,7 +56,7 @@ import type {
   TaskStepReportInput,
   CorrectAuxiliaryReportInput,
   AssignTrackingOperatorInput,
-  CorrectTrackingOperatorInput,
+  CorrectTrackingReportInput,
   TrackingCardBulkCreationInput,
   TrackingCardCreationInput,
   TrackingCardScanInput,
@@ -71,7 +71,7 @@ import {
   type TrackingCard,
   type TrackingCardDetail,
   type TrackingCompletionKind,
-  type TrackingOperatorCorrection,
+  type TrackingReportCorrection,
   type TrackingPersonnelSnapshot,
   type AuxiliaryReport,
   type AuxiliaryCorrection,
@@ -403,12 +403,20 @@ export class AssignProductionTrackingOperatorDto
   operatorId!: string;
 }
 
-export class CorrectProductionTrackingOperatorDto
+export class CorrectProductionTrackingReportDto
   extends IntersectionType(
     AssignProductionTrackingOperatorDto,
     PickType(WorkOrderReasonDto, ['reason']),
+    PickType(AuxiliaryReportInputDto, ['inputQuantity', 'scrapQuantity']),
   )
-  implements CorrectTrackingOperatorInput {}
+  implements CorrectTrackingReportInput
+{
+  @ApiProperty({ ...quantityInput, minimum: -workOrderQuantityMax })
+  @IsInt()
+  @Min(-workOrderQuantityMax)
+  @Max(workOrderQuantityMax)
+  adjustmentQuantity!: number;
+}
 
 class TrackingProductDto {
   @ApiProperty(databaseId)
@@ -620,7 +628,7 @@ export class TrackingReportDto
   @ApiProperty({ enum: ['tracking'] })
   reportType!: 'tracking';
 
-  @ApiProperty({ ...databaseId, description: '到站作业 ID，用于查询和更正操作员。' })
+  @ApiProperty({ ...databaseId, description: '到站作业 ID，用于查询和更正报工。' })
   visitId!: string;
 
   @ApiProperty(databaseId)
@@ -629,8 +637,8 @@ export class TrackingReportDto
   @ApiProperty({ type: 'integer', minimum: 1, description: '追踪卡的当前版本。' })
   cardVersion!: number;
 
-  @ApiProperty({ description: '该工序已完工且仍在操作员更正期限内。' })
-  canCorrectOperator!: boolean;
+  @ApiProperty({ description: '该工序已完工且仍在报工更正期限内。' })
+  canCorrect!: boolean;
 
   @ApiProperty(dateTime)
   completedAt!: string;
@@ -642,9 +650,9 @@ export class TrackingReportDto
   reportedQuantity!: number;
 }
 
-export class TrackingOperatorCorrectionDto
+export class TrackingReportCorrectionDto
   extends TrackingPersonnelDto
-  implements TrackingOperatorCorrection
+  implements TrackingReportCorrection
 {
   @ApiProperty(databaseId)
   id!: string;
@@ -660,6 +668,30 @@ export class TrackingOperatorCorrectionDto
 
   @ApiProperty(nullableString)
   previousOperatorName!: string | null;
+
+  @ApiProperty(quantityInput)
+  previousInputQuantity!: number;
+
+  @ApiProperty(reportedQuantityRange)
+  previousScrapQuantity!: number;
+
+  @ApiProperty({ type: 'integer' })
+  previousAdjustmentQuantity!: number;
+
+  @ApiProperty(reportedQuantityRange)
+  previousReportedQuantity!: number;
+
+  @ApiProperty(quantityInput)
+  inputQuantity!: number;
+
+  @ApiProperty(reportedQuantityRange)
+  scrapQuantity!: number;
+
+  @ApiProperty({ type: 'integer' })
+  adjustmentQuantity!: number;
+
+  @ApiProperty(reportedQuantityRange)
+  reportedQuantity!: number;
 
   @ApiProperty(databaseId)
   operatorId!: string;
@@ -813,7 +845,7 @@ export class TrackingReportPageDto extends PageDto {
 }
 
 export class AuxiliaryCorrectionDto
-  extends PickType(TrackingOperatorCorrectionDto, [
+  extends PickType(TrackingReportCorrectionDto, [
     'id',
     'createdAt',
     'createdBy',
@@ -856,9 +888,9 @@ export class AuxiliaryCorrectionPageDto extends PageDto {
   items!: AuxiliaryCorrectionDto[];
 }
 
-export class TrackingOperatorCorrectionPageDto extends PageDto {
-  @ApiProperty({ type: [TrackingOperatorCorrectionDto] })
-  items!: TrackingOperatorCorrectionDto[];
+export class TrackingReportCorrectionPageDto extends PageDto {
+  @ApiProperty({ type: [TrackingReportCorrectionDto] })
+  items!: TrackingReportCorrectionDto[];
 }
 
 export class TrackingStepDto implements TrackingStep {

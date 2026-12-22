@@ -426,7 +426,7 @@
       @close="action = undefined"
       @saved="action = undefined"
     />
-    <TrackingOperatorCorrectionDialog
+    <TrackingReportCorrectionDialog
       v-if="reportToCorrect"
       :report="reportToCorrect"
       :visible="active"
@@ -472,7 +472,7 @@ import { taskStatusMeta } from '../tasks/task-presentation';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardActionDialog from './TrackingCardActionDialog.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
-import TrackingOperatorCorrectionDialog from './TrackingOperatorCorrectionDialog.vue';
+import TrackingReportCorrectionDialog from './TrackingReportCorrectionDialog.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
 import WorkbenchBulkCreateDialog from './WorkbenchBulkCreateDialog.vue';
 import WorkbenchCurrentCard from './WorkbenchCurrentCard.vue';

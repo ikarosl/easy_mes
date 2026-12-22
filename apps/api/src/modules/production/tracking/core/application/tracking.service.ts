@@ -9,7 +9,7 @@ import {
   type CreateTrackingCardsResult,
   type TrackingCard,
   type TrackingCardDetail,
-  type TrackingOperatorCorrection,
+  type TrackingReportCorrection,
   type ProductionReport,
   type StepReportSummary,
   type TrackingScanResult,
@@ -22,7 +22,7 @@ import {
   type TaskStepReportInput,
   type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
-  type CorrectTrackingOperatorInput,
+  type CorrectTrackingReportInput,
   type ReportDateRange,
   type TrackingCardBulkCreationInput,
   type TrackingCardCreationInput,
@@ -103,11 +103,11 @@ export class TrackingService {
     return this.repository.listReports(filter);
   }
 
-  listOperatorCorrections(
+  listReportCorrections(
     visitId: string,
     pagination: TrackingPagination,
-  ): Promise<TrackingPage<TrackingOperatorCorrection>> {
-    return this.repository.listOperatorCorrections(visitId, pagination);
+  ): Promise<TrackingPage<TrackingReportCorrection>> {
+    return this.repository.listReportCorrections(visitId, pagination);
   }
 
   createCard(
@@ -169,12 +169,12 @@ export class TrackingService {
     return this.repository.completeVisit(visitId, input, context);
   }
 
-  correctOperator(
+  correctReport(
     visitId: string,
-    input: CorrectTrackingOperatorInput,
+    input: CorrectTrackingReportInput,
     context: TrackingCommandContext,
   ): Promise<TrackingCardDetail> {
-    return this.repository.correctOperator(visitId, input, context);
+    return this.repository.correctReport(visitId, input, context);
   }
 
   voidCard(

@@ -1,7 +1,13 @@
+import { trackingReportCorrectionHours } from '@mes/contracts/production';
 import { beijingWallDateTimeToISOString as toBeijingDateTime } from '@mes/utils';
 import type { RowDataPacket } from 'mysql2/promise';
-import { quantityBlockSql } from '../mysql-scrap-quantities.js';
-import { trackingCardNotFound } from '../../../core/domain/tracking.js';
+import {
+  laterCompletedVisitSql,
+  quantityBlockSql,
+  actualScrapQuantitySql,
+} from '../mysql-scrap-quantities.js';
+import { trackingCardNotFound, trackingVisitAuditActions } from '../../../core/domain/tracking.js';
+import { trackingReportCorrectionSql } from '../../../core/infrastructure/mysql-tracking-query.js';
 import type {
   TrackingAbnormality,
   TrackingEventPage,
@@ -11,6 +17,7 @@ import type {
   TrackingItemMarkQuery,
   TrackingLabelQuery,
   TrackingQuantityChange,
+  TrackingScrapReport,
   TrackingScrappedItemMarkDetail,
 } from '../../application/tracking-events.repository.js';
 import { trackingAbnormalityNotFound } from '../../domain/tracking-events.js';
@@ -21,9 +28,13 @@ import {
   type TrackingQueryConnection,
 } from '../mysql-tracking-event-sql.js';
 
+type VisitCheck = { hasLaterCompletedVisit: number | string };
 type ItemMarkRow = RowDataPacket &
-  Omit<TrackingItemMark, 'canClear'> & { canClear: number | string };
-type AbnormalityRow = RowDataPacket & Omit<TrackingAbnormality, 'labels' | 'scrappedItemMarks'>;
+  VisitCheck &
+  Omit<TrackingItemMark, 'canClear' | 'hasLaterCompletedVisit'> & { canClear: number | string };
+type AbnormalityRow = RowDataPacket &
+  VisitCheck &
+  Omit<TrackingAbnormality, 'labels' | 'scrappedItemMarks' | 'report' | 'hasLaterCompletedVisit'>;
 
 export async function readTrackingItemMarks(
   connection: TrackingQueryConnection,
@@ -65,6 +76,7 @@ export async function readTrackingItemMarks(
              JOIN production_tracking_card c ON c.id = m.card_id
              JOIN production_task t ON t.id = c.task_id
              LEFT JOIN production_tracking_scrap_item_mark s ON s.item_mark_id = m.id
+             LEFT JOIN production_tracking_abnormality a ON a.id = s.abnormality_id
              ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`,
       select: `m.id, m.card_id AS cardId, c.card_no AS cardNo, c.task_id AS taskId,
                t.task_no AS taskNo, c.version AS cardVersion, m.mark_code AS markCode, m.version,
@@ -74,7 +86,8 @@ export async function readTrackingItemMarks(
                 AND t.status = 'doing' AND c.status IN ('unused', 'in_progress')) AS canClear,
                m.personnel_id AS personnelId, m.personnel_code AS personnelCode,
                m.personnel_name AS personnelName, m.bound_by AS createdBy, m.bound_at AS createdAt,
-               s.abnormality_id AS scrapAbnormalityId, m.unbind_reason AS unbindReason`,
+               s.abnormality_id AS scrapAbnormalityId, m.unbind_reason AS unbindReason,
+               ${laterCompletedVisitSql} AS hasLaterCompletedVisit`,
       order: query.keyword ? '(m.mark_code = ?) DESC, m.id DESC' : 'm.id DESC',
     },
     values,
@@ -85,6 +98,7 @@ export async function readTrackingItemMarks(
     items: page.items.map((mark) => ({
       ...mark,
       canClear: Number(mark.canClear) === 1,
+      hasLaterCompletedVisit: Number(mark.hasLaterCompletedVisit) === 1,
       createdAt: toBeijingDateTime(mark.createdAt),
     })),
   };
@@ -131,6 +145,7 @@ const abnormalityFrom = `FROM production_tracking_abnormality a
   LEFT JOIN production_task_step related_step ON related_step.id = a.related_task_step_id
   WHERE a.card_id = CAST(? AS UNSIGNED)`;
 const abnormalityColumns = `a.id, a.card_id AS cardId, a.visit_id AS visitId,a.work_report_id AS workReportId, ${quantityBlockSql} AS quantityBlockedReason,
+  ${laterCompletedVisitSql} AS hasLaterCompletedVisit,
   a.task_step_id AS taskStepId, current_step.step_name AS taskStepName,
   v.operator_id AS operatorId, v.operator_code AS operatorCode, v.operator_name AS operatorName,
   a.related_task_step_id AS relatedTaskStepId,
@@ -171,11 +186,59 @@ export async function readTrackingAbnormalities(
   return { ...page, items: await addTrackingAbnormalityDetails(connection, page.items) };
 }
 
+async function readScrapReports(
+  connection: TrackingQueryConnection,
+  rows: AbnormalityRow[],
+): Promise<Map<string, TrackingScrapReport>> {
+  const ids = [
+    ...new Set(
+      rows.flatMap((row) =>
+        row.resolution === 'scrap' && row.workReportId ? [row.workReportId] : [],
+      ),
+    ),
+  ];
+  if (!ids.length) return new Map();
+  const [reports] = await connection.execute<
+    (RowDataPacket & {
+      id: string;
+      scrapQuantity: number;
+      reportedQuantity: number;
+      actualScrapQuantity: string;
+      quantitiesCorrected: number;
+      canCorrect: number;
+      correctionDeadline: string;
+    })[]
+  >(
+    `SELECT r.id, r.scrap_quantity AS scrapQuantity, r.reported_quantity AS reportedQuantity,
+            ${actualScrapQuantitySql} AS actualScrapQuantity,
+            EXISTS (SELECT 1 FROM operation_log l
+              WHERE l.target_id=v.id AND l.action=? AND l.after_data->>'$.quantitiesChanged'='true') AS quantitiesCorrected,
+            (${trackingReportCorrectionSql}) AS canCorrect,
+            DATE_ADD(v.completed_at, INTERVAL ${trackingReportCorrectionHours} HOUR) AS correctionDeadline
+       FROM production_work_report r JOIN production_tracking_visit v ON v.id=r.visit_id
+      WHERE r.id IN (${trackingIdPlaceholders(ids)}) AND v.completion_kind='reported' AND r.completed_at IS NOT NULL`,
+    [trackingVisitAuditActions.correctReport, ...ids],
+  );
+  return new Map(
+    reports.map(({ id, ...report }) => [
+      id,
+      {
+        ...report,
+        actualScrapQuantity: Number(report.actualScrapQuantity),
+        quantitiesCorrected: Number(report.quantitiesCorrected) === 1,
+        canCorrect: Number(report.canCorrect) === 1,
+        correctionDeadline: toBeijingDateTime(report.correctionDeadline),
+      },
+    ]),
+  );
+}
+
 async function addTrackingAbnormalityDetails(
   connection: TrackingQueryConnection,
   rows: AbnormalityRow[],
 ): Promise<TrackingAbnormality[]> {
   if (!rows.length) return [];
+  const reports = await readScrapReports(connection, rows);
   const ids = rows.map(({ id }) => id);
   const [labels] = await connection.execute<
     (RowDataPacket & { abnormalityId: string; label: string })[]
@@ -212,6 +275,11 @@ async function addTrackingAbnormalityDetails(
   }
   return rows.map((row) => ({
     ...row,
+    hasLaterCompletedVisit: Number(row.hasLaterCompletedVisit) === 1,
+    report:
+      row.resolution === 'scrap' && row.workReportId
+        ? (reports.get(row.workReportId) ?? null)
+        : null,
     labels: labelsByAbnormality.get(row.id) ?? [],
     scrappedItemMarks: marksByAbnormality.get(row.id) ?? [],
     createdAt: toBeijingDateTime(row.createdAt),

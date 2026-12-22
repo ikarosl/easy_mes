@@ -138,7 +138,7 @@ import { trackingQuantity, trackingPersonnelLabel, trackingTime } from './tracki
 import AuxiliaryCorrectionDialog from './AuxiliaryCorrectionDialog.vue';
 import {
   lastTrackingChange,
-  useAuxiliaryCorrectionWindow,
+  useReportCorrectionWindow,
   type AuxiliaryReport,
 } from './tracking-requests';
 import { useTrackingRecords } from './use-tracking-records';
@@ -169,7 +169,7 @@ const { loading, failed, rows, total, page, pageSize, changePage, refresh } = us
       { signal, skipErrorHandling: true },
     ),
 });
-const canCorrectAuxiliary = useAuxiliaryCorrectionWindow(() => rows.value);
+const canCorrectAuxiliary = useReportCorrectionWindow(() => rows.value);
 watch(lastTrackingChange, (change) => {
   if (change && change.taskId === props.taskId && !change.cardId) void refresh();
 });

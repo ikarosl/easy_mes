@@ -16,6 +16,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -54,6 +55,7 @@ import type {
   TrackingItemMarkQuery,
   TrackingLabelQuery,
   TrackingQuantityChange,
+  TrackingScrapReport,
   TrackingScrappedItemMarkDetail,
 } from '../../application/tracking-events.repository.js';
 import {
@@ -309,6 +311,10 @@ export class CorrectTrackingScrapDto
   extends WorkOrderVersionDto
   implements CorrectTrackingScrapInput
 {
+  @ApiProperty({ description: '是否同时按本站报废合计更正已确认的报工。' })
+  @IsBoolean()
+  correctReport!: boolean;
+
   @ApiProperty({ ...remainingQuantity, description: '更正后的报废量，0 表示撤销本次报废。' })
   @IsInt()
   @Min(0)
@@ -421,6 +427,9 @@ export class TrackingItemMarkDto extends TrackingEventPersonnelDto implements Tr
   @ApiProperty(nullableId)
   scrapAbnormalityId!: string | null;
 
+  @ApiProperty()
+  hasLaterCompletedVisit!: boolean;
+
   @ApiProperty(nullableString)
   unbindReason!: string | null;
 }
@@ -454,6 +463,26 @@ export class TrackingScrappedItemMarkDto implements TrackingScrappedItemMarkDeta
   currentMarkCode!: string | null;
 }
 
+export class TrackingScrapReportDto implements TrackingScrapReport {
+  @ApiProperty(remainingQuantity)
+  scrapQuantity!: number;
+
+  @ApiProperty(remainingQuantity)
+  reportedQuantity!: number;
+
+  @ApiProperty({ type: 'integer', minimum: 0, description: '原报工关联的所有有效报废量合计。' })
+  actualScrapQuantity!: number;
+
+  @ApiProperty()
+  quantitiesCorrected!: boolean;
+
+  @ApiProperty()
+  canCorrect!: boolean;
+
+  @ApiProperty(dateTime)
+  correctionDeadline!: string;
+}
+
 export class TrackingAbnormalityDto
   extends TrackingEventPersonnelDto
   implements TrackingAbnormality
@@ -468,6 +497,12 @@ export class TrackingAbnormalityDto
   visitId!: string | null;
   @ApiProperty({ type: String, nullable: true, description: '登记时尚未报工的工序作业 ID。' })
   workReportId!: string | null;
+
+  @ApiProperty()
+  hasLaterCompletedVisit!: boolean;
+
+  @ApiProperty({ type: TrackingScrapReportDto, nullable: true })
+  report!: TrackingScrapReportDto | null;
   @ApiProperty({ type: String, nullable: true })
   quantityBlockedReason!: string | null;
 

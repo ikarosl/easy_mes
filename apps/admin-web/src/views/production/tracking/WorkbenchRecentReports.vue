@@ -103,7 +103,7 @@
             type="primary"
             :disabled="correctionDisabled || loading || Boolean(error)"
             @click="$emit('correct', row)"
-            >{{ canCorrect && row.canCorrectOperator ? '更正操作员' : '查看更正记录' }}</el-button
+            >{{ canCorrect && canCorrectReport(row) ? '更正报工' : '查看更正记录' }}</el-button
           >
         </template>
       </el-table-column>
@@ -130,7 +130,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ArrowRight, Refresh } from '@element-plus/icons-vue';
-import type { TrackingReport } from './tracking-requests';
+import { useReportCorrectionWindow, type TrackingReport } from './tracking-requests';
 import {
   trackingCompletionLabel,
   trackingPersonnelLabel,
@@ -158,6 +158,7 @@ defineEmits<{
   (event: 'correct', report: TrackingReport): void;
   (event: 'page', page: number): void;
 }>();
+const canCorrectReport = useReportCorrectionWindow(() => props.items);
 const emptyDescription = computed(() => {
   if (props.loading) return '正在读取最近报工';
   if (props.error) return '记录加载失败，请点击刷新重试';
