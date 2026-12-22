@@ -29,7 +29,7 @@ export interface PurchaseInboundDraftLine extends InboundFields {
   id?: string;
   source: PurchaseInboundSourceDto | null;
   quantity?: number;
-  remark?: string | null;
+  remark: string;
 }
 
 export interface PurchaseInboundDraft {
@@ -46,6 +46,7 @@ export function newPurchaseInboundLine(
     purchase: source ? purchaseFromReceipt(source) : null,
     source,
     batch: null,
+    remark: '',
   };
 }
 
@@ -99,7 +100,7 @@ export function purchaseInboundDraftFromOrder(
           : null,
       source: line.source,
       quantity: line.quantity,
-      remark: line.remark,
+      remark: line.remark ?? '',
     })),
   };
 }
@@ -139,7 +140,7 @@ export function purchaseInboundDraftBody(draft: PurchaseInboundDraft) {
       procurementReceiptLineId: source?.receiptLineId ?? null,
       batchId: batch?.id ?? null,
       quantity,
-      remark,
+      remark: remark.trim() || null,
     });
   }
   return { lines, remark: draft.remark };

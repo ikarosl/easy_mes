@@ -25,7 +25,7 @@
 | --- | --- |
 | `item_kind VARCHAR(24)`、`source_type VARCHAR(30)` | 对象为 `material` 或 `finished_product`。其他出入库用 `other`，物料采购入库用 `purchase`，生产领料与退料分别用 `production_issue`、`production_return`，成品产出入库用 `production_output`。 |
 | `status VARCHAR(24)`、`version INT UNSIGNED` | 新单状态为入库待确认 `pending` 或出库待确认 `pending_picking`，可转为 `completed` 或 `cancelled`。版本默认 1，每次保存、确认、取消或更正加一。 |
-| `reason TEXT`、`remark TEXT`（均可空） | 其他出入库须填办理原因。采购入库和生产领退原因可空。管理端新建单据时单据备注留空，编辑草稿时保留原值。其他出入库的明细备注可选填。 |
+| `reason TEXT`、`remark TEXT`（均可空） | 其他出入库须填办理原因。采购入库和生产领退原因可空。管理端新建单据时单据备注留空，编辑草稿时保留原值。 |
 | `created_by`、`created_at`、`confirmed_by`、`confirmed_at`、`cancelled_by`、`cancelled_at`、`cancel_reason TEXT` | 制单时记录人和时间。确认和取消的字段分别在对应操作时填写，此前可空。 |
 
 ### 入库明细与出库明细
@@ -35,7 +35,9 @@
 | `inbound_detail` | `inbound_id`、`target_mode VARCHAR(16)`、`new_batch_key VARCHAR(100)`（可空）、`batch_id`（新批草稿可空） | 一项入库数量。已有批次选 `existing` 并保存批次 ID，分组值为空。新批选 `new`，每行默认有独立的非空分组值，指定共批才复用同组值，确认时回填批次 ID。分组值区分大小写。 |
 | `outbound_detail` | `outbound_id`、`batch_id` | 一项出库数量，保存草稿时就指定从哪个批次出。 |
 
-两表均有 `id`、`line_no INT UNSIGNED`、`material_id` 和 `product_id`（二选一，其余为空）。`quantity INT UNSIGNED` 保存填单数量，确认后保留首次确认值。`effective_quantity INT UNSIGNED` 保存当前有效数量，首次确认时，未移除行取 `quantity`，此后随更正变化，允许 0 至 99,999,999。待确认、已取消以及草稿中已移除的行，此字段均为空。`item_code_snapshot VARCHAR(122)`、`item_name_snapshot VARCHAR(200)` 和 `unit_snapshot VARCHAR(20)` 保留办理时的编码、名称和单位。另存 `remark TEXT`（可空）、`is_removed TINYINT`（默认 0）。
+两表均有 `id`、`line_no INT UNSIGNED`、`material_id` 和 `product_id`（二选一，其余为空）。`quantity INT UNSIGNED` 保存填单数量，确认后保留首次确认值。`effective_quantity INT UNSIGNED` 保存当前有效数量，首次确认时，未移除行取 `quantity`，此后随更正变化，允许 0 至 99,999,999。待确认、已取消以及草稿中已移除的行，此字段均为空。`item_code_snapshot VARCHAR(122)`、`item_name_snapshot VARCHAR(200)` 和 `unit_snapshot VARCHAR(20)` 保留办理时的编码、名称和单位。另存 `is_removed TINYINT`（默认 0）。
+
+两表的 `remark TEXT`（可空）保存该行的「备注」。采购入库和其他出入库均可逐行选填。
 
 入库明细的 `purchase_order_line_id` 和 `procurement_receipt_line_id` 分别引用 `procurement_order_line.id` 和 `procurement_receipt_line.id`。采购入库必填采购行，到货行可空。其他入库和生产退料两项均为空。确认后采购行、到货行和批次固定，入库量更正为 0 仍保留原关联。两个来源字段各与明细 ID 建一个索引，用于追溯历次实收。
 

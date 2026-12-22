@@ -36,6 +36,7 @@
             <th scope="col">采购行</th>
             <th scope="col">本次实收</th>
             <th scope="col">库存批次</th>
+            <th scope="col">备注</th>
             <th scope="col">操作</th>
           </tr>
         </thead>

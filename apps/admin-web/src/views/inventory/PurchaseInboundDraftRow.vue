@@ -109,6 +109,15 @@
         @update:model-value="selectBatch"
       />
     </td>
+    <td class="remark-cell">
+      <el-input
+        v-model="line.remark"
+        type="textarea"
+        :autosize="{ minRows: 1, maxRows: 3 }"
+        :maxlength="inventoryTextLimit"
+        :aria-label="`第 ${index + 1} 行备注`"
+      />
+    </td>
     <td>
       <el-button
         link
@@ -124,7 +133,7 @@
     v-if="expanded"
     class="details-row"
   >
-    <td :colspan="showReceiptColumn ? 6 : 5">
+    <td :colspan="showReceiptColumn ? 7 : 6">
       <BatchDetailsFields
         :inbound="line"
         :fields="line.batchFields"
@@ -147,7 +156,7 @@ import {
 } from '../../api/generated/inventory';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
-import { batchFieldsFrom, lineQuantityError } from './inventory-draft';
+import { batchFieldsFrom, inventoryTextLimit, lineQuantityError } from './inventory-draft';
 import { formatInventoryQuantity } from './inventory-presentation';
 import {
   purchaseFromReceipt,
@@ -287,16 +296,19 @@ const difference = computed(() => {
 </script>
 <style scoped>
 .purchase-cell {
-  width: 40%;
+  width: 34%;
 }
 .receipt-cell + .purchase-cell {
-  width: 26%;
+  width: 24%;
 }
 .receipt-cell {
-  width: 23%;
+  width: 18%;
 }
 .batch-cell {
   width: 20%;
+}
+.remark-cell {
+  min-width: 150px;
 }
 .quantity-input {
   display: flex;
