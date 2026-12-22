@@ -6,34 +6,20 @@
     class="inventory-draft-form"
     @submit.prevent
   >
-    <div class="draft-fields">
-      <el-form-item
-        label="办理原因"
-        required
-        :error="showErrors && !draft.reason.trim() ? '请填写办理原因。' : undefined"
-      >
-        <el-input
-          v-model="draft.reason"
-          type="textarea"
-          :rows="2"
-          :maxlength="inventoryTextLimit"
-          show-word-limit
-          placeholder="填写实际出入库的原因"
-        />
-      </el-form-item>
-      <el-form-item
-        v-if="direction === 'outbound'"
-        label="单据备注"
-      >
-        <el-input
-          v-model="draft.remark"
-          type="textarea"
-          :rows="2"
-          :maxlength="inventoryTextLimit"
-          placeholder="选填"
-        />
-      </el-form-item>
-    </div>
+    <el-form-item
+      label="办理原因"
+      required
+      :error="showErrors && !draft.reason.trim() ? '请填写办理原因。' : undefined"
+    >
+      <el-input
+        v-model="draft.reason"
+        type="textarea"
+        :rows="2"
+        :maxlength="inventoryTextLimit"
+        show-word-limit
+        placeholder="填写实际出入库的原因"
+      />
+    </el-form-item>
     <div class="draft-actions">
       <el-button
         :icon="Plus"
@@ -130,11 +116,6 @@ const groups = computed(() => buildBatchGroups(draft.value.lines));
 </script>
 
 <style scoped>
-.draft-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 12px;
-}
 .draft-actions {
   display: flex;
   align-items: center;

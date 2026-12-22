@@ -25,7 +25,7 @@
 | --- | --- |
 | `item_kind VARCHAR(24)`、`source_type VARCHAR(30)` | 对象为 `material` 或 `finished_product`。其他出入库用 `other`，物料采购入库用 `purchase`，生产领料与退料分别用 `production_issue`、`production_return`，成品产出入库用 `production_output`。 |
 | `status VARCHAR(24)`、`version INT UNSIGNED` | 新单状态为入库待确认 `pending` 或出库待确认 `pending_picking`，可转为 `completed` 或 `cancelled`。版本默认 1，每次保存、确认、取消或更正加一。 |
-| `reason TEXT`、`remark TEXT`（均可空） | 其他出入库须填办理原因。采购入库和生产领退原因可空。其他入库不使用单据备注，留空即可。明细行备注仍可选填。 |
+| `reason TEXT`、`remark TEXT`（均可空） | 其他出入库须填办理原因。采购入库和生产领退原因可空。管理端新建单据时单据备注留空，编辑草稿时保留原值。其他出入库的明细备注可选填。 |
 | `created_by`、`created_at`、`confirmed_by`、`confirmed_at`、`cancelled_by`、`cancelled_at`、`cancel_reason TEXT` | 制单时记录人和时间。确认和取消的字段分别在对应操作时填写，此前可空。 |
 
 ### 入库明细与出库明细

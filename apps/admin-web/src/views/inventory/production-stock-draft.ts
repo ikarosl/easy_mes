@@ -11,7 +11,6 @@ export interface ProductionStockCandidate {
   availableQuantity: string;
   originalIssue?: {
     orderNo: string;
-    lineNo: number;
     issuedQuantity: string;
     returnedQuantity: string;
     pendingReturnQuantity: string;
@@ -26,12 +25,11 @@ interface ProductionStockDraftLine {
 export interface ProductionStockDraft {
   taskId: string | null;
   taskLabel: string;
-  remark: string;
   lines: ProductionStockDraftLine[];
 }
 
 export function newProductionStockDraft(): ProductionStockDraft {
-  return { taskId: null, taskLabel: '', remark: '', lines: [] };
+  return { taskId: null, taskLabel: '', lines: [] };
 }
 
 function productionStockQuantityLimit(candidate: ProductionStockCandidate): number {
@@ -55,18 +53,17 @@ export function productionStockDraftBody(
 ) {
   const { taskId, lines } = draft;
   if (!taskId || !lines.length || lines.length > inventoryMaxLines) return;
-  const remark = draft.remark.trim() || undefined;
   if (sourceType === 'production_issue') {
     return {
       sourceType,
-      head: { taskId, remark },
+      head: { taskId },
       lines: lines.map(({ candidate }) => ({ allocationId: candidate.id })),
     };
   }
   if (lines.some(productionStockQuantityError)) return;
   return {
     sourceType,
-    head: { taskId, remark },
+    head: { taskId },
     lines: lines.map(({ candidate, quantity }) => ({
       originalIssueDetailId: candidate.id,
       quantity: quantity!,

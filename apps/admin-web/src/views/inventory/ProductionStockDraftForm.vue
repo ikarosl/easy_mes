@@ -4,36 +4,27 @@
     :disabled="disabled"
     @submit.prevent
   >
-    <div class="production-stock-head">
-      <el-form-item
-        label="生产任务"
-        required
-        :error="showErrors && !model.taskId ? '请选择生产任务。' : undefined"
-      >
-        <RemoteSearchSelect
-          :model-value="model.taskId"
-          :options="taskOptions"
-          :loading="tasks.loading.value"
-          :error="tasks.failed.value"
-          :has-more="tasks.hasMore.value"
-          :missing-selection-label="model.taskLabel"
-          :placeholder="isReturn ? '搜索有可退领料的任务' : '搜索有可领分配的任务'"
-          paginated
-          @update:model-value="selectTask"
-          @open="tasks.open"
-          @search="tasks.search"
-          @refresh="tasks.refresh"
-          @load-more="tasks.loadMore"
-        />
-      </el-form-item>
-      <el-form-item label="单据备注">
-        <el-input
-          v-model="model.remark"
-          :maxlength="inventoryTextLimit"
-          clearable
-        />
-      </el-form-item>
-    </div>
+    <el-form-item
+      label="生产任务"
+      required
+      :error="showErrors && !model.taskId ? '请选择生产任务。' : undefined"
+    >
+      <RemoteSearchSelect
+        :model-value="model.taskId"
+        :options="taskOptions"
+        :loading="tasks.loading.value"
+        :error="tasks.failed.value"
+        :has-more="tasks.hasMore.value"
+        :missing-selection-label="model.taskLabel"
+        :placeholder="isReturn ? '搜索有可退领料的任务' : '搜索有可领分配的任务'"
+        paginated
+        @update:model-value="selectTask"
+        @open="tasks.open"
+        @search="tasks.search"
+        @refresh="tasks.refresh"
+        @load-more="tasks.loadMore"
+      />
+    </el-form-item>
   </el-form>
   <InventoryListPanel
     v-if="model.taskId"
@@ -45,7 +36,9 @@
     :error="selectedOnly ? '' : error"
     :page="page"
     :page-size="pageSize"
-    :total="selectedOnly ? undefined : result?.total"
+    :total="result?.total"
+    :hide-pagination="selectedOnly"
+    refresh-in-query
     compact
     @refresh="refresh"
     @search="search"
@@ -64,100 +57,48 @@
         <span class="secondary-cell">已选 {{ model.lines.length }} 条</span>
       </template>
       <template v-else>
-        <el-checkbox
-          :model-value="pageChecked"
-          :indeterminate="pageSelectedCount > 0 && !pageChecked"
-          :disabled="disabled || loading || !!error || !rows.length"
-          @change="toggleLines(rows, $event === true)"
-        >
-          全选本页
-        </el-checkbox>
+        <span>{{ selectedOnly ? selectedLabel : '任务分配明细' }}</span>
         <el-button
           link
           type="primary"
-          :icon="showSelected ? ArrowDown : ArrowRight"
-          :aria-expanded="showSelected"
+          class="selection-switch"
           :disabled="!model.lines.length"
-          @click="showSelected = !showSelected"
-          >已选明细（{{ model.lines.length }}）</el-button
+          @click="selectedOnly = !selectedOnly"
         >
+          {{ selectedOnly ? '返回选料' : selectedLabel }}
+        </el-button>
       </template>
     </template>
-    <el-table
-      v-if="!isReturn && showSelected"
-      class="selected-issues"
-      aria-label="已选明细"
-      :data="selectedRows"
-      row-key="id"
-      size="small"
-      max-height="200"
-      border
-    >
-      <el-table-column
-        label="分配"
-        width="82"
-        show-overflow-tooltip
-      >
-        <template #default="{ row }">#{{ row.id }}</template>
-      </el-table-column>
-      <el-table-column
-        label="物料"
-        min-width="200"
-        show-overflow-tooltip
-      >
-        <template #default="{ row }">{{ row.name }} · {{ row.code }}</template>
-      </el-table-column>
-      <el-table-column
-        label="库存批次"
-        prop="batchCode"
-        min-width="130"
-        show-overflow-tooltip
-      />
-      <el-table-column
-        label="整笔领料数量"
-        min-width="112"
-        align="right"
-      >
-        <template #default="{ row }">
-          {{ formatInventoryQuantity(row.availableQuantity) }} {{ row.unit }}
-        </template>
-      </el-table-column>
-      <el-table-column
-        label="操作"
-        width="66"
-        align="center"
-        fixed="right"
-      >
-        <template #default="{ row }">
-          <el-button
-            link
-            type="primary"
-            :disabled="disabled"
-            :aria-label="`移除分配 #${row.id}`"
-            @click="toggleLines([row], false)"
-            >移除</el-button
-          >
-        </template>
-      </el-table-column>
-    </el-table>
     <el-table
       v-loading="loading && !selectedOnly"
       :data="rows"
       row-key="id"
+      max-height="min(44vh, 460px)"
       :empty-text="emptyText"
     >
       <el-table-column
-        label="选择"
-        width="63"
+        :width="isReturn ? 63 : 116"
         align="center"
       >
+        <template #header>
+          <el-checkbox
+            v-if="!isReturn && !selectedOnly"
+            :model-value="pageChecked"
+            :indeterminate="pageSelectedCount > 0 && !pageChecked"
+            :disabled="disabled || loading || !!error || !rows.length"
+            @change="toggleLines(rows, $event === true)"
+          >
+            全选本页
+          </el-checkbox>
+          <span v-else>选择</span>
+        </template>
         <template #default="{ row }">
           <el-checkbox
             :model-value="selectedLines.has(row.id)"
             :disabled="
               disabled || (!selectedLines.has(row.id) && model.lines.length >= inventoryMaxLines)
             "
-            :aria-label="`选择 ${row.code} ${row.batchCode}`"
+            :aria-label="`选择 ${row.code} ${row.batchCode} ${isReturn ? '原领料明细 ID ' : '分配 #'}${row.id}`"
             @change="toggleLines([row], $event === true)"
           />
         </template>
@@ -192,7 +133,7 @@
       >
         <template #default="{ row }">
           {{ row.originalIssue?.orderNo }}
-          <div class="secondary-cell">第 {{ row.originalIssue?.lineNo }} 行</div>
+          <div class="secondary-cell">明细 ID {{ row.id }}</div>
         </template>
       </el-table-column>
       <el-table-column
@@ -240,7 +181,7 @@
               :step="1"
               :max="inventoryMaxQuantity"
               :disabled="disabled"
-              :aria-label="`本次退料数量 ${row.batchCode}`"
+              :aria-label="`本次退料数量 ${row.batchCode} 原领料明细 ID ${row.id}`"
               @update:model-value="setQuantity(row.id, $event ?? undefined)"
             />
             <div
@@ -265,7 +206,6 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
 import { inventoryMaxLines, inventoryMaxQuantity } from '@mes/contracts/inventory';
 import { ElMessage } from 'element-plus';
 import { computed, ref, watch } from 'vue';
@@ -280,7 +220,6 @@ import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
 import { RouteMessageBox } from '../../utils/route-message-box';
 import InventoryListPanel from './InventoryListPanel.vue';
-import { inventoryTextLimit } from './inventory-draft';
 import { formatInventoryQuantity } from './inventory-presentation';
 import {
   productionStockQuantityError,
@@ -300,7 +239,9 @@ const model = defineModel<ProductionStockDraft>({ required: true });
 const isReturn = computed(() => props.sourceType === 'production_return');
 const keyword = ref('');
 const selectedOnly = ref(false);
-const showSelected = ref(false);
+const selectedLabel = computed(
+  () => `已选明细（${model.value.lines.length}/${inventoryMaxLines}）`,
+);
 let searchedKeyword: string | undefined;
 const taskRevision = ref(0);
 const tasks = usePagedSearchOptions({
@@ -335,7 +276,6 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
             id: row.originalIssueDetailId,
             originalIssue: {
               orderNo: row.originalIssueOrderNo,
-              lineNo: row.originalIssueLineNo,
               issuedQuantity: row.issuedQuantity,
               returnedQuantity: row.returnedQuantity,
               pendingReturnQuantity: row.pendingReturnQuantity,
@@ -417,7 +357,6 @@ async function selectTask(id: string | null): Promise<void> {
   };
   result.value = undefined;
   selectedOnly.value = false;
-  showSelected.value = false;
   keyword.value = '';
   searchedKeyword = undefined;
   page.value = 1;
@@ -438,10 +377,7 @@ function toggleLines(candidates: ProductionStockCandidate[], chosen: boolean): v
     return;
   }
   model.value.lines = [...next.values()];
-  if (!next.size) {
-    selectedOnly.value = false;
-    showSelected.value = false;
-  }
+  if (!next.size) selectedOnly.value = false;
 }
 
 function setQuantity(id: string, quantity: number | undefined): void {
@@ -469,16 +405,11 @@ defineExpose({ refresh });
 </script>
 
 <style scoped>
-.production-stock-head {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 0 16px;
+.selection-switch {
+  margin-inline-start: auto;
 }
 .secondary-cell {
   color: var(--el-text-color-secondary);
-}
-.selected-issues {
-  margin-bottom: 12px;
 }
 .quantity-error {
   color: var(--el-color-danger);

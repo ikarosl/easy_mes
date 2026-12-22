@@ -78,6 +78,7 @@
     >
     <slot />
     <PaginationFooter
+      v-if="!hidePagination"
       :total="total"
       :current-page="page"
       :page-size="pageSize"
@@ -110,6 +111,7 @@ defineProps<{
   total?: number;
   totalSuffix?: string;
   compact?: boolean;
+  hidePagination?: boolean;
   refreshInQuery?: boolean;
 }>();
 const keyword = defineModel<string>('keyword');
