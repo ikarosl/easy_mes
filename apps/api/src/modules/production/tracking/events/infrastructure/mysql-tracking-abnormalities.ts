@@ -46,7 +46,6 @@ import {
   updateTrackingCardForEvent,
 } from './mysql-tracking-quantity.js';
 
-type RouteStepRow = RowDataPacket & { routeStepId: string };
 type AbnormalityRow = RowDataPacket & {
   hasLaterCompletedVisit: number;
   workReportId: string | null;
@@ -57,26 +56,7 @@ type AbnormalityRow = RowDataPacket & {
   personnelCode: string;
   personnelName: string;
 };
-type ResolveProcessStep = (routeStepId: string) => Promise<string>;
 type ResolvePersonnel = () => Promise<TrackingPersonnelSnapshot>;
-
-export async function readTrackingLabelRouteStep(
-  connection: PoolConnection,
-  taskStepId: string,
-): Promise<string> {
-  const [[row]] = await connection.execute<RouteStepRow[]>(
-    `SELECT route_step_id AS routeStepId FROM production_task_step WHERE id = CAST(? AS UNSIGNED)`,
-    [taskStepId],
-  );
-  if (!row) {
-    throw new BusinessRuleError(
-      'not-found',
-      'PRODUCTION_TRACKING_STEP_NOT_FOUND',
-      '找不到该任务工序',
-    );
-  }
-  return row.routeStepId;
-}
 
 export async function createTrackingAbnormality(
   connection: PoolConnection,
@@ -84,13 +64,12 @@ export async function createTrackingAbnormality(
   input: CreateTrackingAbnormalityInput,
   actorId: string,
   requirePersonnel: ResolvePersonnel,
-  resolveProcessStep: ResolveProcessStep,
 ): Promise<TrackingCardEventResult> {
   const { card } = await lockCardForTrackingEvent(connection, cardId, input.version);
   const visit = await requireAbnormalityVisit(connection, card);
   const visitId = visit?.id ?? null;
   const workReportId = visit?.workReportId ?? null;
-  const { resolution, quantity, relatedTaskStepId } = input;
+  const { resolution, quantity } = input;
   requireTrackingAbnormalityQuantity(quantity, card.quantity);
   if (
     resolution === 'scrap' &&
@@ -98,30 +77,23 @@ export async function createTrackingAbnormality(
     visit.scrapQuantity + quantity > workOrderQuantityMax
   )
     invalidInput('本站报废量合计不能超过 99,999,999，请核对报废记录。');
-  const processStepId =
-    relatedTaskStepId === null
-      ? null
-      : await resolveProcessStep(
-          await requireVisitedRouteStep(connection, card, relatedTaskStepId),
-        );
   const scrappedMarks =
     resolution === 'scrap'
       ? await requireScrappedTrackingMarks(connection, card, quantity, input.scrappedItemMarkIds)
       : [];
   const personnel = await requirePersonnel();
-  const labelIds = await resolveTrackingLabels(connection, processStepId, input.labels, actorId);
+  const labelIds = await resolveTrackingLabels(connection, input.labels, actorId);
 
   await connection.execute(
     `INSERT INTO production_tracking_abnormality
-       (card_id, visit_id, work_report_id, task_step_id, related_task_step_id, resolution, quantity,
+       (card_id, visit_id, work_report_id, task_step_id, resolution, quantity,
         personnel_id, personnel_code, personnel_name, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       cardId,
       visitId,
       workReportId,
       card.current_task_step_id,
-      relatedTaskStepId,
       resolution,
       quantity,
       personnel.id,
@@ -174,7 +146,6 @@ export async function createTrackingAbnormality(
       workReportId,
       completedVisitId,
       taskStepId: card.current_task_step_id,
-      relatedTaskStepId,
       resolution,
       quantity,
       personnelId: personnel.id,
@@ -354,22 +325,6 @@ async function requireAbnormalityVisit(connection: PoolConnection, card: LockedT
   return visit;
 }
 
-async function requireVisitedRouteStep(
-  connection: PoolConnection,
-  card: LockedTrackingCard,
-  taskStepId: string,
-): Promise<string> {
-  const [[row]] = await connection.execute<RouteStepRow[]>(
-    `SELECT s.route_step_id AS routeStepId FROM production_tracking_visit v
-     JOIN production_task_step s ON s.id = v.task_step_id
-     WHERE v.card_id = CAST(? AS UNSIGNED) AND v.task_step_id = CAST(? AS UNSIGNED)
-       AND s.task_id = CAST(? AS UNSIGNED) FOR SHARE`,
-    [card.id, taskStepId, card.task_id],
-  );
-  if (!row) invalidInput('关联工序须为本卡已到达或经过的工序');
-  return row.routeStepId;
-}
-
 async function requireScrappedTrackingMarks(
   connection: PoolConnection,
   card: LockedTrackingCard,
@@ -391,7 +346,6 @@ async function requireScrappedTrackingMarks(
 
 async function resolveTrackingLabels(
   connection: PoolConnection,
-  processStepId: string | null,
   labels: readonly string[],
   actorId: string,
 ): Promise<string[]> {
@@ -401,7 +355,7 @@ async function resolveTrackingLabels(
     .map((label) => ({ label, hash: createHash('sha256').update(label, 'utf8').digest() }))
     .sort((first, second) => Buffer.compare(first.hash, second.hash));
   for (const { label, hash } of ordered) {
-    const existing = await findTrackingLabel(connection, processStepId, label, hash);
+    const existing = await findTrackingLabel(connection, label, hash);
     if (existing !== undefined) {
       idByLabel.set(label, existing);
       continue;
@@ -409,13 +363,13 @@ async function resolveTrackingLabels(
     try {
       await connection.execute(
         `INSERT INTO production_tracking_abnormality_label
-           (process_step_id, label, label_hash, created_by) VALUES (?, ?, ?, ?)`,
-        [processStepId, label, hash, actorId],
+           (label, label_hash, created_by) VALUES (?, ?, ?)`,
+        [label, hash, actorId],
       );
       idByLabel.set(label, await insertedTrackingId(connection));
     } catch (error) {
       if (!(error instanceof DatabaseError) || error.code !== 'ER_DUP_ENTRY') throw error;
-      const concurrent = await findTrackingLabel(connection, processStepId, label, hash, true);
+      const concurrent = await findTrackingLabel(connection, label, hash, true);
       if (concurrent === undefined) throw error;
       idByLabel.set(label, concurrent);
     }
@@ -429,15 +383,14 @@ async function resolveTrackingLabels(
 
 async function findTrackingLabel(
   connection: PoolConnection,
-  processStepId: string | null,
   label: string,
   hash: Buffer,
   currentRead = false,
 ): Promise<string | undefined> {
   const [[row]] = await connection.execute<(RowDataPacket & { id: string; label: string })[]>(
     `SELECT id, label FROM production_tracking_abnormality_label
-     WHERE scope_key = CAST(? AS UNSIGNED) AND label_hash = ?${currentRead ? ' FOR SHARE' : ''}`,
-    [processStepId ?? '0', hash],
+     WHERE label_hash = ?${currentRead ? ' FOR SHARE' : ''}`,
+    [hash],
   );
   if (row && row.label !== label) {
     throw new BusinessRuleError(

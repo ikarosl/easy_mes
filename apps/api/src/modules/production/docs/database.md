@@ -213,14 +213,13 @@
 | `visit_id` | ID，可空 | 发现异常时的本站作业，供查询操作员。未到站的预制卡留空，后来到站也保留原样 |
 | `work_report_id` | ID，可空，默认 NULL | 发现异常时待报工的工序作业 ID。首道到站前或本站完成后发现的异常留空。按 `idx_tracking_abnormality_work_report (work_report_id)` 查本站各笔异常 |
 | `task_step_id` | ID，可空 | 发现工序，即登记时卡所在的任务工序。预制卡尚未到站时留空 |
-| `related_task_step_id` | ID，可空 | 关联工序，限本卡已到过的工序。从工作台或卡详情登记时留空 |
 | `resolution` / `quantity` | VARCHAR(20) / INT UNSIGNED | `repair` 返修或 `scrap` 报废，当前有效件数。报废量更正为 0 表示本次报废已撤销 |
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 本次异常登记组长及当时编号、姓名 |
 | `created_by` / `created_at` | ID / 时间点，默认当前时间 | 登录办理人及登记时间 |
 
 ### 不同任务怎样复用异常描述？
 
-`production_tracking_abnormality_label` 一行是一枚标签。`id` 为主键，`process_step_id` 为可空的标准工序 ID，`label`（TEXT）保留原文。`scope_key`（BIGINT UNSIGNED）由数据库取标准工序 ID，无关联工序时为 0。`label_hash`（BINARY(32)）是原文摘要；同一范围和摘要唯一，避免两张卡同时登记相同标签时重复建档。按 `(scope_key,id)` 查候选。`created_by`（ID）和 `created_at`（时间点，默认当前时间）记录首次建立人和时间。
+`production_tracking_abnormality_label` 一行保存一条异常描述，所有任务和工序共用。`id` 为主键，`label`（TEXT）保留原文，`label_hash`（BINARY(32)）保存原文摘要。唯一索引 `uk_tracking_label_hash (label_hash)` 防止两张卡同时登记相同描述时重复建档。按 `id` 从大到小列出候选。`created_by`（ID）和 `created_at`（时间点，默认当前时间）记录首次建立人和时间。
 
 `production_tracking_abnormality_label_assignment` 每行把一枚标签用于一条异常。`abnormality_id` 和 `label_id`（均为 ID）共同作主键。`label_order`（INT UNSIGNED）记录显示顺序，同一异常内顺序唯一。多个标签共用异常登记的那一次处理数量。
 

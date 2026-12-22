@@ -140,7 +140,6 @@ export class TrackingEventsController {
     summary: '查询随盘异常标签',
   })
   @ApiOkResponse({ type: TrackingLabelPageDto })
-  @ApiNotFoundResponse({ type: ApiErrorDto })
   listAbnormalityLabels(@Query() query: TrackingLabelQueryDto): Promise<TrackingLabelPageDto> {
     return this.events.listAbnormalityLabels(query);
   }

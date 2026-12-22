@@ -32,7 +32,6 @@ export interface TrackingItemMarkQuery extends TrackingEventPagination {
 }
 
 export interface TrackingLabelQuery extends TrackingEventPagination {
-  taskStepId?: string;
   keyword?: string;
 }
 
@@ -107,8 +106,6 @@ export interface TrackingAbnormality extends TrackingEventPersonnel {
   operatorId: string | null;
   operatorCode: string | null;
   operatorName: string | null;
-  relatedTaskStepId: string | null;
-  relatedTaskStepName: string | null;
   resolution: TrackingResolution;
   quantity: number;
   labels: string[];
@@ -118,7 +115,6 @@ export interface TrackingAbnormality extends TrackingEventPersonnel {
 export interface CreateTrackingAbnormalityInput {
   version: number;
   personnelId: string;
-  relatedTaskStepId: string | null;
   resolution: TrackingResolution;
   quantity: number;
   labels: string[];

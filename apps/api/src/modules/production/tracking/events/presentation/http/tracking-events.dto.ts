@@ -246,11 +246,6 @@ export class SaveTrackingItemMarksResultDto implements SaveTrackingItemMarksResu
 }
 
 export class TrackingLabelQueryDto extends WorkOrderPageQueryDto implements TrackingLabelQuery {
-  @ApiPropertyOptional({ ...databaseId, description: '省略时查询一般异常标签。' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsDatabaseId()
-  taskStepId?: string;
-
   @ApiPropertyOptional({ maxLength: trackingAbnormalityLabelMaxLength })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
@@ -268,11 +263,6 @@ export class CreateTrackingAbnormalityDto extends WorkOrderVersionDto {
   @ApiProperty({ ...databaseId, description: '本次登记异常的启用组长。' })
   @IsDatabaseId()
   personnelId!: string;
-
-  @ApiPropertyOptional({ ...nullableId, description: '本卡已到站的工序，留空表示无关联。' })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @IsDatabaseId()
-  relatedTaskStepId?: string | null;
 
   @ApiProperty(resolution)
   @IsIn(trackingResolutions)
@@ -520,12 +510,6 @@ export class TrackingAbnormalityDto
 
   @ApiProperty(nullableString)
   operatorName!: string | null;
-
-  @ApiProperty(nullableId)
-  relatedTaskStepId!: string | null;
-
-  @ApiProperty(nullableString)
-  relatedTaskStepName!: string | null;
 
   @ApiProperty(resolution)
   resolution!: TrackingResolution;

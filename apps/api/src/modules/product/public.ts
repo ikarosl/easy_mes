@@ -13,7 +13,6 @@ export {
   technicalFilePermissions,
 } from './domain/product.js';
 export { ProductModule } from './product.module.js';
-export { ProductionTrackingRouteSteps } from './routes/infrastructure/production-tracking-route-steps.js';
 export { ProcessRouteService } from './routes/application/process-route.service.js';
 export { ProcessRouteOptionDto } from './routes/presentation/http/process-route.dto.js';
 export type { TaskRouteDefinition } from './routes/application/process-route.repository.js';

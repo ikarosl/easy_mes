@@ -7603,13 +7603,6 @@ export interface TrackingAbnormalityDto {
   operatorCode: string | null;
   /** @nullable */
   operatorName: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  relatedTaskStepId: string | null;
-  /** @nullable */
-  relatedTaskStepName: string | null;
   resolution: TrackingResolution;
   /**
    * @minimum 0
@@ -7647,12 +7640,6 @@ export interface CreateTrackingAbnormalityDto {
    * @pattern ^[1-9][0-9]{0,19}$
    */
   personnelId: string;
-  /**
-   * 本卡已到站的工序，留空表示无关联。
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  relatedTaskStepId?: string | null;
   resolution: TrackingResolution;
   /**
    * @minimum 1
@@ -9656,11 +9643,6 @@ export type ListProductionTrackingAbnormalityLabelsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 省略时查询一般异常标签。
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  taskStepId?: string;
   /** @maxLength 5000 */
   keyword?: string;
 };

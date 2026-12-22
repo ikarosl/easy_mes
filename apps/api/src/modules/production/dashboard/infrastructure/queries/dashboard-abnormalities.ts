@@ -26,13 +26,13 @@ export async function abnormalities(db: PoolConnection, query: AbnormalityQuery)
     `SELECT COUNT(*) total ${source} WHERE ${sql}`,
     values,
   );
-  // 同名工序和同名标签跨任务合并，取组内一个 ID 供明细定位原文。
+  // 同名发现工序跨任务合并，取组内一个工序 ID 供明细定位原文。
   const grouped =
     query.groupBy === 'step'
       ? `SELECT COALESCE(CAST(MIN(s.id) AS CHAR),'unassigned') \`key\`,COALESCE(MAX(s.step_name),'未指定工序') label,
  COUNT(*) count ${source} WHERE ${sql} GROUP BY CAST(s.step_name AS BINARY)`
-      : `SELECT CAST(MIN(l.id) AS CHAR) \`key\`,MAX(l.label) label,COUNT(DISTINCT a.id) count
- ${source} JOIN ${labels} ON x.abnormality_id=a.id WHERE ${sql} GROUP BY CAST(l.label AS BINARY)`;
+      : `SELECT CAST(l.id AS CHAR) \`key\`,l.label,COUNT(*) count
+ ${source} JOIN ${labels} ON x.abnormality_id=a.id WHERE ${sql} GROUP BY l.id`;
   const page = await paged<DashboardAbnormalityItem>(
     db,
     query,
@@ -50,9 +50,8 @@ export async function abnormalityDetails(db: PoolConnection, query: AbnormalityD
   const scope = scopeForAbnormalities(query);
   if (query.groupBy === 'reason')
     scope.match(
-      `EXISTS(SELECT 1 FROM ${labels}
- JOIN production_tracking_abnormality_label selected ON selected.id=CAST(? AS UNSIGNED)
- WHERE x.abnormality_id=a.id AND CAST(l.label AS BINARY)=CAST(selected.label AS BINARY))`,
+      `EXISTS(SELECT 1 FROM production_tracking_abnormality_label_assignment x
+ WHERE x.abnormality_id=a.id AND x.label_id=CAST(? AS UNSIGNED))`,
       query.groupKey,
     );
   else if (query.groupKey === 'unassigned') scope.match('s.id IS NULL');

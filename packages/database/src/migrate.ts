@@ -111,6 +111,7 @@ const migrationsKeepingInitialTables = new Set([
   '0044_catalog_text_limits',
   '0045_task_preparation',
   '0049_tracking_report_input',
+  '0050_shared_abnormality_labels',
   singleMaterialsMigration,
 ]);
 
@@ -434,6 +435,17 @@ async function applyMigration(
     );
     if (orders.length) {
       throw new MigrationError('已有按需求采购单无法直接归入单个任务，请换用独立的空开发库执行 0047。');
+    }
+  }
+  if (migration.name === '0050_shared_abnormality_labels') {
+    const [duplicates] = await connection.query<RowDataPacket[]>(
+      `SELECT MIN(id) AS firstId, MAX(id) AS lastId FROM production_tracking_abnormality_label
+       GROUP BY label_hash HAVING COUNT(*) > 1 LIMIT 1`,
+    );
+    if (duplicates.length) {
+      throw new MigrationError(
+        `异常描述 ${duplicates[0].firstId} 和 ${duplicates[0].lastId} 的摘要重复，请核对后换用独立的空开发库执行 0050。`,
+      );
     }
   }
   const firstUserId =

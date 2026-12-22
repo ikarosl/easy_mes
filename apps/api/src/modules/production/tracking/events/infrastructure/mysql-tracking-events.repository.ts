@@ -8,7 +8,6 @@ import type { PoolConnection } from 'mysql2/promise';
 import { executeIdempotently } from '../../../../../common/idempotency/mysql-idempotency.js';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { TrackingPersonnelDirectory } from '../../../../identity/public.js';
-import { ProductionTrackingRouteSteps } from '../../../../product/public.js';
 import { workOrderVersionMax } from '../../../domain/work-order.js';
 import {
   TrackingEventsRepository,
@@ -28,11 +27,7 @@ import {
   type TrackingLabelQuery,
   type TrackingQuantityChange,
 } from '../application/tracking-events.repository.js';
-import {
-  correctTrackingScrap,
-  createTrackingAbnormality,
-  readTrackingLabelRouteStep,
-} from './mysql-tracking-abnormalities.js';
+import { correctTrackingScrap, createTrackingAbnormality } from './mysql-tracking-abnormalities.js';
 import {
   readTrackingAbnormalities,
   readTrackingAbnormality,
@@ -46,10 +41,7 @@ import { adjustTrackingQuantity } from './mysql-tracking-quantity.js';
 
 @Injectable()
 export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
-  constructor(
-    private readonly personnel: TrackingPersonnelDirectory,
-    private readonly routeSteps: ProductionTrackingRouteSteps,
-  ) {
+  constructor(private readonly personnel: TrackingPersonnelDirectory) {
     super();
   }
 
@@ -79,15 +71,7 @@ export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
   }
 
   listAbnormalityLabels(query: TrackingLabelQuery): Promise<TrackingEventPage<string>> {
-    return withTransaction(async (db) => {
-      const processStepId = query.taskStepId
-        ? await this.routeSteps.lookupProcessStepId(
-            await readTrackingLabelRouteStep(db, query.taskStepId),
-            db,
-          )
-        : null;
-      return readTrackingLabelPage(db, processStepId, query);
-    });
+    return withTransaction((db) => readTrackingLabelPage(db, query));
   }
 
   listAbnormalities(
@@ -112,13 +96,8 @@ export class MysqlTrackingEventsRepository extends TrackingEventsRepository {
       context,
       decodeCardEventResult,
       (db) =>
-        createTrackingAbnormality(
-          db,
-          cardId,
-          input,
-          context.actorId,
-          () => this.personnel.requireActive(input.personnelId, db, 'leader'),
-          (routeStepId) => this.routeSteps.lookupProcessStepId(routeStepId, db),
+        createTrackingAbnormality(db, cardId, input, context.actorId, () =>
+          this.personnel.requireActive(input.personnelId, db, 'leader'),
         ),
     );
   }

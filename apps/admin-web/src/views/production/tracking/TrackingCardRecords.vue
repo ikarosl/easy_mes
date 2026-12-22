@@ -247,9 +247,7 @@
           <span v-else-if="item.quantityBlockedReason"> · {{ item.quantityBlockedReason }}</span>
         </div>
         <div class="record-meta">
-          发现工序 {{ item.taskStepName || '尚未到站' }}
-          <span v-if="item.relatedTaskStepName"> · 关联工序 {{ item.relatedTaskStepName }}</span>
-          · 发现工序操作员
+          发现工序 {{ item.taskStepName || '尚未到站' }} · 发现工序操作员
           {{ trackingPersonnelLabel(item.operatorCode, item.operatorName) }} · 登记组长
           {{ trackingPersonnelLabel(item.personnelCode, item.personnelName) }} ·
           {{ trackingTime(item.createdAt) }}

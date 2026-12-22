@@ -76,8 +76,7 @@ export class TrackingEventsService {
 
   createAbnormality(
     cardId: string,
-    input: Omit<CreateTrackingAbnormalityInput, 'relatedTaskStepId' | 'scrappedItemMarkIds'> & {
-      relatedTaskStepId?: string | null;
+    input: Omit<CreateTrackingAbnormalityInput, 'scrappedItemMarkIds'> & {
       scrappedItemMarkIds?: string[];
     },
     context: TrackingEventCommandContext,
@@ -90,7 +89,7 @@ export class TrackingEventsService {
     }
     return this.repository.createAbnormality(
       cardId,
-      { ...input, labels, relatedTaskStepId: input.relatedTaskStepId ?? null, scrappedItemMarkIds },
+      { ...input, labels, scrappedItemMarkIds },
       context,
     );
   }
