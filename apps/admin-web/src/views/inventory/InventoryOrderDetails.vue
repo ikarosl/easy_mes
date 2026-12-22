@@ -41,9 +41,9 @@
         }}</el-descriptions-item>
       </template>
     </el-descriptions>
-    <h3>单据明细</h3>
     <el-table
       ref="detailsTable"
+      class="order-lines"
       :class="{ 'purchase-details': showPurchaseColumns }"
       :data="order.lines"
       row-key="id"
@@ -281,7 +281,7 @@
           <span v-else>—</span>
         </template>
       </el-table-column>
-      <template v-if="showInboundDetails">
+      <template v-if="showInboundDetails && !completed">
         <el-table-column
           label="有效期至"
           width="112"
@@ -311,6 +311,7 @@
         </el-table-column>
       </template>
       <el-table-column
+        v-if="showRemarkColumn"
         label="备注"
         min-width="122"
         show-overflow-tooltip
@@ -447,6 +448,7 @@ const showReceiptColumn = computed(
 const showInboundDetails = computed(
   () => props.order.direction === 'inbound' && props.order.sourceType !== 'production_return',
 );
+const showRemarkColumn = computed(() => props.order.lines.some((line) => line.remark?.trim()));
 const completed = computed(() => props.order.status === 'completed');
 const quantityLabel = computed(() => inventoryDirectionLabels[props.order.direction] + '量');
 const canStartCorrection = computed(() =>
@@ -536,8 +538,8 @@ function openOriginalIssue(line: InventoryLineDto): void {
 .purchase-details :deep(.el-table__cell .cell) {
   padding-inline: 6px;
 }
-.inventory-order-details h3 {
-  margin: 16px 0 10px;
+.order-lines {
+  margin-top: 12px;
 }
 .inventory-order-details :deep(.located-inventory-line) {
   --el-table-tr-bg-color: var(--el-color-primary-light-9);
