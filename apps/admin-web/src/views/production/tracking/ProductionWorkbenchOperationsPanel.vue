@@ -207,7 +207,7 @@
               v-if="
                 canManage &&
                 canOperate &&
-                (firstStepSelected || createUnknown || createConflict || printRecovery)
+                (stepReady || createUnknown || createConflict || printRecovery)
               "
               class="create-card-bar"
             >
