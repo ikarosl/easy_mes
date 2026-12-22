@@ -212,7 +212,8 @@
 | `id` / `card_id` | ID | 异常及所属卡 |
 | `visit_id` | ID，可空 | 发现异常时的本站作业，供查询操作员。未到站的预制卡留空，后来到站也保留原样 |
 | `work_report_id` | ID，可空，默认 NULL | 发现异常时待报工的工序作业 ID。首道到站前或本站完成后发现的异常留空。按 `idx_tracking_abnormality_work_report (work_report_id)` 查本站各笔异常 |
-| `task_step_id` / `related_task_step_id` | ID，可空 | 登记时卡所在的任务工序，以及现场另选的已到过工序；预制卡可以尚未到站 |
+| `task_step_id` | ID，可空 | 发现工序，即登记时卡所在的任务工序。预制卡尚未到站时留空 |
+| `related_task_step_id` | ID，可空 | 关联工序，限本卡已到过的工序。从工作台或卡详情登记时留空 |
 | `resolution` / `quantity` | VARCHAR(20) / INT UNSIGNED | `repair` 返修或 `scrap` 报废，当前有效件数。报废量更正为 0 表示本次报废已撤销 |
 | `personnel_id` / `personnel_code` / `personnel_name` | ID / VARCHAR(100) / VARCHAR(100) | 本次异常登记组长及当时编号、姓名 |
 | `created_by` / `created_at` | ID / 时间点，默认当前时间 | 登录办理人及登记时间 |

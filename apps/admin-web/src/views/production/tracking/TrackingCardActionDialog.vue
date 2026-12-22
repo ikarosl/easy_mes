@@ -81,20 +81,6 @@
         <el-form-item label="发现工序操作员">
           {{ trackingPersonnelLabel(discoveryVisit?.operatorCode, discoveryVisit?.operatorName) }}
         </el-form-item>
-        <el-form-item label="关联工序">
-          <el-select
-            v-model="stepId"
-            clearable
-            placeholder="不确定时可留空"
-          >
-            <el-option
-              v-for="visit in current.visits"
-              :key="visit.stepId"
-              :value="visit.stepId"
-              :label="`${visit.stepOrder}. ${visit.stepName}`"
-            />
-          </el-select>
-        </el-form-item>
         <el-form-item
           label="异常数量"
           :error="quantityError"
@@ -352,7 +338,6 @@ const defaultQuantityText = computed(() => {
 const quantityText = ref(defaultQuantityText.value);
 const quantity = computed(() => parseProductionQuantity(quantityText.value));
 const reason = ref('');
-const stepId = ref('');
 const resolution = ref<keyof typeof abnormalityResolutionLabels>();
 const labels = ref<string[]>([]);
 const labelInput = ref('');
@@ -388,7 +373,6 @@ const dirty = computed(() =>
     resolution.value ||
     labels.value.length ||
     labelInput.value ||
-    stepId.value ||
     personnelId.value ||
     quantityText.value !== defaultQuantityText.value,
   ),
@@ -423,10 +407,10 @@ const labelSearch = usePagedSearchOptions({
   active: () =>
     props.visible && props.scope.isCurrent() && props.action === 'abnormality' && !locked.value,
   async fetchPage(query, signal) {
-    const { data } = await listProductionTrackingAbnormalityLabels(
-      { ...query, taskStepId: stepId.value || undefined },
-      { signal, skipErrorHandling: true },
-    );
+    const { data } = await listProductionTrackingAbnormalityLabels(query, {
+      signal,
+      skipErrorHandling: true,
+    });
     if (!signal.aborted) labelsLoaded.value = true;
     return { ...data, items: data.items.map((label) => ({ id: label })) };
   },
@@ -437,9 +421,6 @@ function searchLabels(text: string): void {
   labelsError.value = '';
   void labelSearch.search(text);
 }
-watch(stepId, () => {
-  void labelSearch.refresh();
-});
 watch(
   () => props.visible,
   (visible) => {
@@ -534,8 +515,6 @@ async function refreshCard(): Promise<void> {
         ).data;
     if (!data || !read.isCurrent()) return;
     current.value = data;
-    if (stepId.value && !data.visits.some((visit) => visit.stepId === stepId.value))
-      stepId.value = '';
     reset();
     if (marksVisible.value) void loadMarks();
   } catch (cause) {
@@ -621,7 +600,6 @@ async function save(): Promise<void> {
   const payload = {
     version,
     personnelId: person,
-    relatedTaskStepId: stepId.value || undefined,
     resolution: disposition,
     quantity: entered,
     labels: [...labels.value],
