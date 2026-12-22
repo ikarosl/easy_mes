@@ -26,6 +26,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -80,6 +81,7 @@ import {
   PurchaseInboundSourceQueryDto,
   PurchaseInboundUpdateDto,
   ShipmentOutboundDraftDto,
+  ShipmentOutboundUpdateDto,
   UpdateInventoryOrderDto,
 } from './inventory.dto.js';
 import {
@@ -112,6 +114,7 @@ const stockBatchOptionPermissions = [
   outbound.create,
   outbound.update,
 ];
+const shipmentBatchOptionPermissions = [shipmentOutbound.create, shipmentOutbound.update];
 type Action = keyof typeof inbound;
 const orderViewPermissions = [
   inbound.view,
@@ -130,9 +133,7 @@ function orderPermission(
 ): string {
   if (sourceType === 'purchase') return purchaseInbound[action];
   if (sourceType === 'shipment') {
-    if (direction !== 'outbound' || action === 'update') {
-      throw new ForbiddenException('发货出库只允许新建、查看、确认和取消');
-    }
+    if (direction !== 'outbound') throw new ForbiddenException('发货出库只能办理出库单');
     return shipmentOutbound[action];
   }
   if (sourceType === 'production_output') {
@@ -236,7 +237,7 @@ export class InventoryController {
   @RequirePermission([
     ...stockBatchOptionPermissions,
     materialAllocationPermissions.allocate,
-    shipmentOutbound.create,
+    ...shipmentBatchOptionPermissions,
   ])
   @ApiOperation({ operationId: 'listInventoryBatchOptions', summary: '制单时按对象查可用批次' })
   @ApiOkResponse({ type: InventoryBatchPageDto })
@@ -244,9 +245,9 @@ export class InventoryController {
     if (
       !permissionMatches(request.principal?.permissions ?? [], [
         ...stockBatchOptionPermissions,
-        query.kind === 'finished_product'
-          ? shipmentOutbound.create
-          : materialAllocationPermissions.allocate,
+        ...(query.kind === 'finished_product'
+          ? shipmentBatchOptionPermissions
+          : [materialAllocationPermissions.allocate]),
       ])
     ) {
       throw new ForbiddenException();
@@ -487,6 +488,29 @@ export class InventoryController {
       throw new ForbiddenException('关联发货单需要发货关联权限');
     }
     return this.inventory.createShipmentOutbound(body, context);
+  }
+
+  @Put('shipment-outbounds/:id')
+  @RequirePermission(shipmentOutbound.update)
+  @ApiOperation({
+    operationId: 'updateShipmentOutbound',
+    summary: '编辑待确认的发货出库明细，保留生产任务和发货单关联',
+  })
+  @ApiHeader(idempotencyHeader)
+  @ApiOkResponse({ type: InventoryCommandResultDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  @ApiConflictResponse({ type: ApiErrorDto })
+  @ApiServiceUnavailableResponse({ type: ApiErrorDto })
+  updateShipmentOutbound(
+    @Param() { id }: InventoryOrderIdDto,
+    @Body() body: ShipmentOutboundUpdateDto,
+    @Req() req: ApiRequest,
+  ) {
+    return this.inventory.updateShipmentOutbound(
+      id,
+      body,
+      commandContext(req, 'outbound', 'shipment', 'update'),
+    );
   }
 
   @Post('purchase-inbounds')

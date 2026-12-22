@@ -130,7 +130,7 @@
 | `shipment_id`（可空） | 唯一索引，引用 `finished_product_shipment.id` |
 | `linked_by`、`linked_at`（均可空） | 关联人 ID 和关联时间 |
 
-核对[操作日志](../../../common/audit/docs/database.md#operation_log)时，按发货单 ID 查 `inventory.shipment.create`、`inventory.shipment.update`、`inventory.shipment.link`、`inventory.shipment.unlink`。草稿取消前关联过哪张出库单，可查解除关联日志的 `before_data.outboundId`。按出库单 ID 查 `inventory.shipment_outbound.create`、`inventory.shipment_outbound.confirm`、`inventory.shipment_outbound.cancel`。
+核对[操作日志](../../../common/audit/docs/database.md#operation_log)时，按发货单 ID 查 `inventory.shipment.create`、`inventory.shipment.update`、`inventory.shipment.link`、`inventory.shipment.unlink`。草稿取消前关联过哪张出库单，可查解除关联日志的 `before_data.outboundId`。按出库单 ID 查 `inventory.shipment_outbound.create`、`inventory.shipment_outbound.update`、`inventory.shipment_outbound.confirm`、`inventory.shipment_outbound.cancel`。核对草稿改过哪些批次和数量时，对照更新日志的 `before_data` 与 `after_data`。
 
 ## 哪条需求占用了哪批料？
 

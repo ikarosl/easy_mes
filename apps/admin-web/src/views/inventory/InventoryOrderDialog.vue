@@ -87,8 +87,14 @@
         />
       </template>
       <template v-else-if="draft">
-        <InlineHint v-if="draft.shipment">
-          同一任务可选多个批次，每张出库单可关联一张发货单。库存不足可先存草稿，所选批次库存足够后再确认。换批次或修改数量请取消草稿后重新制单。
+        <InlineHint v-if="draft.shipment && intent?.mode === 'edit'">
+          可换批次、调整数量或填写备注。任务和发货单不能更换。<template
+            v-if="order?.shipmentOutbound?.shipmentId"
+            >出库量合计须与发货数量一致。</template
+          >
+        </InlineHint>
+        <InlineHint v-else-if="draft.shipment">
+          可选多个批次，同一批次的出库量合计不能超过可用库存。保存草稿不预留库存，确认出库后才扣减。
         </InlineHint>
         <InlineHint v-else-if="direction === 'inbound'"
           ><template v-if="kind === 'material'">其他入库不能选采购批次。</template
@@ -106,7 +112,25 @@
       </template>
       <template v-else-if="order">
         <InlineHint
-          v-if="duplicateConfirmation"
+          v-if="shipmentShortage"
+          tone="danger"
+        >
+          {{ shipmentShortage }}
+          {{
+            actions.includes('edit')
+              ? '请点「编辑草稿」调整批次或数量。'
+              : '请有编辑权限的仓管员调整草稿。'
+          }}
+          <el-button
+            link
+            type="primary"
+            :disabled="locked"
+            @click="refreshDetail()"
+            >刷新库存</el-button
+          >
+        </InlineHint>
+        <InlineHint
+          v-else-if="duplicateConfirmation"
           tone="warning"
         >
           到货行 ID
@@ -259,7 +283,13 @@
         </template>
         <el-button
           v-if="canSubmit || submission.submitting.value"
-          :disabled="Boolean(duplicateConfirmation)"
+          :disabled="
+            Boolean(
+              duplicateConfirmation ||
+              shipmentShortage ||
+              (draft?.shipment && shipmentStockShortage(draft.lines)),
+            )
+          "
           type="primary"
           :loading="submission.submitting.value"
           @click="save"
@@ -290,7 +320,7 @@ import InventoryOrderDetails from './InventoryOrderDetails.vue';
 import PurchaseInboundDraftForm from './PurchaseInboundDraftForm.vue';
 import ProductionStockDraftForm from './ProductionStockDraftForm.vue';
 import ShipmentOptionField from './ShipmentOptionField.vue';
-import { inventoryTextLimit } from './inventory-draft';
+import { inventoryTextLimit, shipmentStockShortage } from './inventory-draft';
 import { duplicateReceiptLineIds } from './purchase-inbound-draft';
 import { notifyPurchaseInboundChange } from './purchase-inbound-changes';
 import type { InboundFilters, OrderLocation } from './inventory-navigation';
@@ -404,6 +434,7 @@ const title = computed(() => {
   const intent = submissionIntent.value;
   const suffix = order.value ? ` · ${order.value.orderNo}` : '';
   if (correctionId.value) return `数量更正${suffix}`;
+  if (isPendingShipmentDetail.value) return `发货出库单详情 · 待确认${suffix}`;
   const sourceType =
     order.value?.sourceType ?? (intent && 'sourceType' in intent ? intent.sourceType : undefined);
   const label =
@@ -444,6 +475,28 @@ const draftSource = computed(() => {
 const isProductionDocument = computed(() =>
   Boolean(order.value && isProductionStockSource(order.value.sourceType)),
 );
+const isPendingShipmentDetail = computed(
+  () =>
+    props.intent?.mode === 'detail' &&
+    order.value?.sourceType === 'shipment' &&
+    order.value.status === pendingOrderStatus.outbound,
+);
+const shipmentShortage = computed(() => {
+  if (!isPendingShipmentDetail.value || !order.value) return;
+  return shipmentStockShortage(
+    order.value.lines.map((line) => ({
+      batch: line.batchId
+        ? {
+            id: line.batchId,
+            code: line.batchCode ?? '',
+            availableQuantity: line.availableQuantity,
+          }
+        : null,
+      item: line,
+      quantity: line.quantity,
+    })),
+  );
+});
 const duplicateConfirmation = computed(() => {
   const current = order.value;
   if (
@@ -555,7 +608,7 @@ function completeLineCorrection(): void {
 async function refreshForReview(): Promise<void> {
   if (productionDraft.value) {
     if (await productionForm.value?.refresh()) submission.reset();
-  } else if (draft.value?.shipment) {
+  } else if (props.intent?.mode === 'create' && draft.value?.shipment) {
     await refreshShipmentDraft();
   } else {
     await load(true);

@@ -1886,6 +1886,8 @@ export interface InventoryLineDto {
   batchId: string | null;
   /** @nullable */
   batchCode: string | null;
+  /** 待确认发货出库单所选批次的当前可用库存。 */
+  availableQuantity?: string;
   /** @nullable */
   batchSupplierName: string | null;
   /** 采购入库草稿所选批次的已确认入库行所关联的采购行。 */
@@ -2198,6 +2200,36 @@ export interface ShipmentOutboundDraftDto {
    * @maxItems 50
    */
   lines: ShipmentOutboundLineDto[];
+}
+
+export interface ShipmentOutboundUpdateLineDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id?: string;
+}
+
+export interface ShipmentOutboundUpdateDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: ShipmentOutboundUpdateLineDto[];
 }
 
 export interface PurchaseInboundLineDto {

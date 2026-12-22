@@ -287,6 +287,8 @@ export class InventoryLineDto extends BatchDetailsDto {
   batchId!: string | null;
   @ApiProperty({ type: String, nullable: true })
   batchCode!: string | null;
+  @ApiPropertyOptional({ type: String, description: '待确认发货出库单所选批次的当前可用库存。' })
+  availableQuantity?: string;
   @ApiProperty({ type: String, nullable: true })
   batchSupplierName!: string | null;
   @ApiPropertyOptional({

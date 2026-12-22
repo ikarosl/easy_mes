@@ -50,6 +50,19 @@
         出库量合计不能超过 {{ formatInventoryQuantity(inventoryMaxQuantity) }}。
       </InlineHint>
       <InlineHint
+        v-if="draft.shipment?.original?.shipmentId && total !== draft.shipment.original.quantity"
+        tone="danger"
+      >
+        已关联发货单，出库量合计须为 {{ formatInventoryQuantity(draft.shipment.original.quantity) }}
+        {{ draft.shipment.original.unit }}。
+      </InlineHint>
+      <InlineHint
+        v-if="shortage"
+        tone="danger"
+      >
+        {{ shortage }}请减少该批次的出库量或更换批次。
+      </InlineHint>
+      <InlineHint
         v-if="showErrors && !draft.lines.length"
         tone="danger"
         >请添加至少一条明细。</InlineHint
@@ -100,6 +113,7 @@
               :show-errors="showErrors"
               :disabled="disabled"
               @update:model-value="draft.lines[index] = $event"
+              @refresh-stock="refreshStock"
               @remove="draft.lines.splice(index, 1)"
             />
           </tbody>
@@ -119,6 +133,7 @@ import {
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
 import { computed } from 'vue';
+import type { InventoryBatchDto } from '../../api/generated/api.schemas';
 import InlineHint from '../../components/InlineHint.vue';
 import InventoryDraftLine from './InventoryDraftLine.vue';
 import ShipmentOutboundFields from './ShipmentOutboundFields.vue';
@@ -128,6 +143,7 @@ import {
   inventoryTextLimit,
   newInventoryLine,
   shipmentOutboundTotal,
+  shipmentStockShortage,
   type InventoryDraft,
 } from './inventory-draft';
 
@@ -141,6 +157,16 @@ defineProps<{
 const draft = defineModel<InventoryDraft>({ required: true });
 const groups = computed(() => buildBatchGroups(draft.value.lines));
 const total = computed(() => shipmentOutboundTotal(draft.value.lines));
+const shortage = computed(() => draft.value.shipment && shipmentStockShortage(draft.value.lines));
+
+function refreshStock(batches: InventoryBatchDto[]): void {
+  const balances = new Map(batches.map((batch) => [batch.id, batch.availableQuantity]));
+  for (const { batch } of draft.value.lines) {
+    if (!batch) continue;
+    const available = balances.get(batch.id);
+    if (available !== undefined) batch.availableQuantity = available;
+  }
+}
 </script>
 
 <style scoped>

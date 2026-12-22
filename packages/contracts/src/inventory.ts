@@ -59,6 +59,7 @@ export const shipmentPermissions = {
 export const shipmentOutboundPermissions = {
   view: 'warehouse:shipment-outbounds:view',
   create: 'warehouse:shipment-outbounds:create',
+  update: 'warehouse:shipment-outbounds:update',
   confirm: 'warehouse:shipment-outbounds:confirm',
   cancel: 'warehouse:shipment-outbounds:cancel',
 } as const;

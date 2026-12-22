@@ -31,7 +31,10 @@ import { InventoryController } from './presentation/http/inventory.controller.js
 import { confirmOutputInbound } from './output-inbound/infrastructure/confirm-output-inbound.js';
 import { listOutputInboundCandidates } from './output-inbound/infrastructure/queries/output-candidates.js';
 import { ProductionStockModule } from './production-stock/production-stock.module.js';
-import { createShipmentOutbound } from './shipment-outbound/infrastructure/shipment-outbound-write.js';
+import {
+  createShipmentOutbound,
+  updateShipmentOutbound,
+} from './shipment-outbound/infrastructure/shipment-outbound-write.js';
 import { ShipmentController } from './shipments/presentation/shipment.controller.js';
 import { ShipmentRepository } from './shipments/application/shipment.repository.js';
 import {
@@ -49,6 +52,7 @@ import { InventoryMaterialAllocationModule } from './allocation/inventory-materi
 
 const inventoryRepository = {
   createShipmentOutbound,
+  updateShipmentOutbound,
   listOutputInboundCandidates,
   confirmOutputInbound,
   updateBatchSupplier,

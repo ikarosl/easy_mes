@@ -34,6 +34,7 @@ import { readPostedBatchPurchases } from './posted-batch-purchases.js';
 import { readReturnSources } from '../../production-stock/infrastructure/queries/production-stock-queries.js';
 import { readOutputSources } from '../../output-inbound/infrastructure/queries/output-candidates.js';
 import { readShipmentOutbounds } from '../../shipment-outbound/infrastructure/queries/shipment-outbounds.js';
+import { readShipmentAvailability } from '../../shipment-outbound/infrastructure/shipment-availability.js';
 import { numberFilter, pageOf, searchText } from './stock-page.js';
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
@@ -403,6 +404,15 @@ export function readOrder(
        WHERE d.${direction}_id = CAST(? AS UNSIGNED) AND d.is_removed = 0 ORDER BY d.line_no`,
       [direction + '_detail', id],
     );
+    if (header.sourceType === 'shipment' && header.status === 'pending_picking') {
+      const batches = await readShipmentAvailability(
+        db,
+        lines.flatMap((line) => (line.batchId ? [line.batchId] : [])),
+      );
+      for (const line of lines) {
+        line.availableQuantity = batches.get(line.batchId ?? '')?.availableQuantity ?? '0';
+      }
+    }
     const sources = await readPurchaseInboundSources(
       db,
       lines.flatMap(({ procurementReceiptLineId }) =>

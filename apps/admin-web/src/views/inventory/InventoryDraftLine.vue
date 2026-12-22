@@ -74,6 +74,7 @@
           :error="batches.failed.value"
           :has-more="batches.hasMore.value"
           :missing-selection-label="line.batch?.code"
+          :selected-label="shipmentTask ? line.batch?.code : undefined"
           :placeholder="shipmentTask ? '搜索库存批号' : '搜索库存批号、编码或名称'"
           :empty-text="shipmentTask ? '该产品暂无匹配的可用批次，请核对入库情况' : undefined"
           :aria-label="`第 ${position} 行库存批次`"
@@ -116,7 +117,8 @@
         v-if="line.batch?.availableQuantity !== undefined"
         class="secondary-line"
       >
-        可用库存 {{ formatInventoryQuantity(line.batch.availableQuantity) }} {{ line.item?.unit }}
+        {{ shipmentTask ? '查询时可用' : '可用库存' }}
+        {{ formatInventoryQuantity(line.batch.availableQuantity) }} {{ line.item?.unit }}
       </div>
     </td>
     <td>
@@ -178,10 +180,10 @@ import {
   type InventoryDirection,
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
 import BatchDetailsFields from './BatchDetailsFields.vue';
-import type { InventoryItemOptionDto, ShipmentTaskDto } from '../../api/generated/api.schemas';
+import type { InventoryBatchDto, InventoryItemOptionDto } from '../../api/generated/api.schemas';
 import { listInventoryBatchOptions, listInventoryItemOptions } from '../../api/generated/inventory';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
@@ -192,6 +194,7 @@ import {
   newBatchKey,
   type BatchGroup,
   type InventoryDraftLine,
+  type ShipmentDraftTask,
 } from './inventory-draft';
 import { formatInventoryQuantity } from './inventory-presentation';
 
@@ -200,12 +203,12 @@ const props = defineProps<{
   direction: InventoryDirection;
   position: number;
   groups: BatchGroup[];
-  shipmentTask?: ShipmentTaskDto;
+  shipmentTask?: ShipmentDraftTask;
   showErrors: boolean;
   disabled: boolean;
 }>();
 const line = defineModel<InventoryDraftLine>({ required: true });
-defineEmits<{ remove: [] }>();
+const emit = defineEmits<{ remove: []; refreshStock: [batches: InventoryBatchDto[]] }>();
 const expanded = ref(false);
 const itemLabel = computed(() => inventoryItemKindLabels[props.kind]);
 const items = usePagedSearchOptions({
@@ -237,10 +240,25 @@ const batches = usePagedSearchOptions({
 const itemOptions = computed(() =>
   items.items.value.map((item) => ({ value: item.id, label: itemName(item) })),
 );
+watch(batches.items, (current, previous) => {
+  if (!props.shipmentTask || !current.length) return;
+  // 加载下一页时，已有候选的库存可能早于其他明细刷新到的余额。
+  const retained = new Set(previous);
+  emit(
+    'refreshStock',
+    current.filter((batch) => !retained.has(batch)),
+  );
+});
+
+function batchDisabled(batch: InventoryBatchDto) {
+  return Boolean(props.shipmentTask) && BigInt(batch.availableQuantity) <= 0n;
+}
+
 const batchOptions = computed(() =>
   batches.items.value.map((batch) => ({
     value: batch.id,
     label: `${batch.batchCode} · ${batch.code} · ${batch.name} · 可用 ${formatInventoryQuantity(batch.availableQuantity)} ${batch.unit}`,
+    disabled: batchDisabled(batch),
   })),
 );
 const ownGroup = computed(() => props.groups.find((group) => group.key === line.value.newBatchKey));
@@ -294,6 +312,7 @@ function selectBatch(id: string | null): void {
     if (!id) update({ item: null, batch: null, batchFields: batchFieldsFrom() });
     return;
   }
+  if (batchDisabled(batch)) return;
   const itemId = props.kind === 'material' ? batch.materialId : batch.productId;
   if (itemId)
     update({

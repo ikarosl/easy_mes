@@ -158,6 +158,7 @@ export interface InventoryLine extends BatchDetails {
   unit: string;
   batchId: string | null;
   batchCode: string | null;
+  availableQuantity?: string;
   batchSupplierName: string | null;
   batchPurchaseSource?: BatchPurchaseSource | null;
   targetMode: string | null;

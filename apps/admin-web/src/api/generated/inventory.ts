@@ -62,6 +62,7 @@ import type {
   ShipmentOptionPageDto,
   ShipmentOutboundDraftDto,
   ShipmentOutboundOptionPageDto,
+  ShipmentOutboundUpdateDto,
   ShipmentPageDto,
   ShipmentTaskPageDto,
   UpdateInventoryOrderDto,
@@ -391,6 +392,24 @@ export const createShipmentOutbound = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: shipmentOutboundDraftDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 编辑待确认的发货出库明细，保留生产任务和发货单关联
+ */
+export const updateShipmentOutbound = (
+  id: string,
+  shipmentOutboundUpdateDto: ShipmentOutboundUpdateDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/shipment-outbounds/${encodeURIComponent(String(id))}`,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      data: shipmentOutboundUpdateDto,
     },
     options,
   );
@@ -792,6 +811,9 @@ export type UpdateInventoryBatchSupplierResult = NonNullable<
 >;
 export type CreateShipmentOutboundResult = NonNullable<
   Awaited<ReturnType<typeof createShipmentOutbound>>
+>;
+export type UpdateShipmentOutboundResult = NonNullable<
+  Awaited<ReturnType<typeof updateShipmentOutbound>>
 >;
 export type CreatePurchaseInboundResult = NonNullable<
   Awaited<ReturnType<typeof createPurchaseInbound>>

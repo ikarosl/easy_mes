@@ -7,6 +7,7 @@ import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import { allocateBusinessNumber } from '../../../common/numbering/mysql-business-number.js';
 import { assertUnreservedStock } from '../allocation/public.js';
+import { requireShipmentAvailability } from '../shipment-outbound/infrastructure/shipment-availability.js';
 import {
   assertUniqueReceiptLines,
   prepareStockLines,
@@ -76,6 +77,7 @@ export async function confirmStockLines(
   }
 
   if (sourceType === 'purchase') await validatePurchaseInboundForPosting(db, lines);
+  if (sourceType === 'shipment') await requireShipmentAvailability(db, lines, 'confirm');
 
   const sharedBatches = new Map<string, string>();
   const postings: StockPosting[] = [];

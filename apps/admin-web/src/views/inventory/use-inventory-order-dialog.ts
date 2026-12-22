@@ -41,6 +41,7 @@ import {
   listUnlinkedShipments,
   updateInventoryOrder,
   updatePurchaseInbound,
+  updateShipmentOutbound,
 } from '../../api/generated/inventory';
 import { ApiRequestError } from '../../api/http';
 import { useIdempotentSubmission } from '../../composables/requests/use-idempotent-submission';
@@ -51,6 +52,7 @@ import {
   inventoryDraftBody,
   newInventoryLine,
   shipmentOutboundDraftBody,
+  shipmentOutboundUpdateBody,
   type InventoryDraft,
 } from './inventory-draft';
 import { inventoryOrderPermissions, inventoryOrderSources } from './inventory-navigation';
@@ -86,6 +88,13 @@ const productionOrderCommands = {
   production_issue: { confirm: confirmProductionIssue, cancel: cancelProductionIssue },
   production_return: { confirm: confirmProductionReturn, cancel: cancelProductionReturn },
 } as const;
+
+// 刷新库存会更新候选批次的余额，不属于用户编辑。
+function draftSnapshot(draft: InventoryDraft): string {
+  return JSON.stringify(draft, (key, value: unknown) =>
+    key === 'availableQuantity' ? undefined : value,
+  );
+}
 
 export function inventoryOrderActions(
   direction: InventoryDirection,
@@ -166,9 +175,23 @@ export function useInventoryOrderDialog(options: {
       submission.conflict.value ||
       loading.value,
   );
+  // 重新查到库存或调整明细后，按当前行重新提示，不再显示上次保存时的余额。
+  watch(
+    () =>
+      submission.rejectionCode.value === 'INSUFFICIENT_AVAILABLE_STOCK' && draft.value?.shipment
+        ? draft.value.lines.map(({ batch, quantity }) => [
+            batch?.id,
+            batch?.availableQuantity,
+            quantity,
+          ])
+        : undefined,
+    (current, previous) => {
+      if (current && previous) submission.reset();
+    },
+  );
   const dirty = computed(
     () =>
-      Boolean(draft.value && initialDraft !== JSON.stringify(draft.value)) ||
+      Boolean(draft.value && initialDraft !== draftSnapshot(draft.value)) ||
       Boolean(purchaseDraft.value && initialDraft !== JSON.stringify(purchaseDraft.value)) ||
       Boolean(productionDraft.value && initialDraft !== JSON.stringify(productionDraft.value)) ||
       Boolean(shipmentToLink.value) ||
@@ -265,7 +288,7 @@ export function useInventoryOrderDialog(options: {
 
   function setDraft(value: InventoryDraft): void {
     draft.value = value;
-    initialDraft = JSON.stringify(value);
+    initialDraft = draftSnapshot(value);
   }
 
   function setPurchaseDraft(value: PurchaseInboundDraft): void {
@@ -337,6 +360,11 @@ export function useInventoryOrderDialog(options: {
 
   function refreshDetail(): Promise<boolean> {
     if (intent.value?.mode !== 'detail') return Promise.resolve(false);
+    if (
+      submission.rejectionCode.value === 'INSUFFICIENT_AVAILABLE_STOCK' &&
+      order.value?.sourceType === 'shipment'
+    )
+      submission.reset();
     detailNeedsRefresh = true;
     return load();
   }
@@ -409,6 +437,13 @@ export function useInventoryOrderDialog(options: {
       const body = draft.value && shipmentOutboundDraftBody(draft.value);
       if (!body || (body.shipmentId && !auth.hasPermission(shipmentPermissions.link))) return;
       result = await submission.submit((request) => createShipmentOutbound(body, request));
+    } else if (target.mode === 'edit' && sourceType === 'shipment') {
+      if (!entry || !draft.value) return;
+      const body = shipmentOutboundUpdateBody(draft.value, entry.version);
+      if (!body) return;
+      result = await submission.submit((request) =>
+        updateShipmentOutbound(entry.id, body, request),
+      );
     } else if (
       productionDraft.value &&
       target.mode === 'create' &&
@@ -475,6 +510,15 @@ export function useInventoryOrderDialog(options: {
         );
       }
     }
+    if (
+      !result &&
+      target.mode === 'confirm' &&
+      sourceType === 'shipment' &&
+      submission.rejectionCode.value === 'INSUFFICIENT_AVAILABLE_STOCK'
+    ) {
+      if (active.value) ElMessage.warning('可用库存不足，本次未扣库存。请核对最新库存。');
+      await refreshDetail();
+    }
     finish(target.mode, result, sourceType);
   }
 
@@ -506,7 +550,9 @@ export function useInventoryOrderDialog(options: {
             ? '单据已取消。'
             : mode === 'link'
               ? '已关联发货单。'
-              : '草稿已保存。',
+              : sourceType === 'shipment'
+                ? '发货出库草稿已保存，待确认，库存未扣减。'
+                : '草稿已保存。',
       );
     options.onDone({
       mode,

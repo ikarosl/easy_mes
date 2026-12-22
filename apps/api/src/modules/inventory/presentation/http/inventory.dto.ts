@@ -383,6 +383,19 @@ export class ShipmentOutboundDraftDto {
   @Type(() => ShipmentOutboundLineDto)
   lines!: ShipmentOutboundLineDto[];
 }
+class ShipmentOutboundUpdateLineDto extends ShipmentOutboundLineDto {
+  @ApiPropertyOptional(idField) @optional() @validId() id?: string;
+}
+export class ShipmentOutboundUpdateDto extends InventoryVersionDto {
+  @ApiProperty({ type: [ShipmentOutboundUpdateLineDto], minItems: 1, maxItems: inventoryMaxLines })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(inventoryMaxLines)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ShipmentOutboundUpdateLineDto)
+  lines!: ShipmentOutboundUpdateLineDto[];
+}
 export class CreateInventoryOrderDto extends IntersectionType(
   InventoryKindDto,
   InventoryDraftDto,

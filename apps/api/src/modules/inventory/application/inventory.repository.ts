@@ -61,11 +61,21 @@ export interface ConfirmOutputInboundInput {
   outputs: (StockVersionInput & { outputId: string })[];
 }
 
+interface ShipmentOutboundLineInput {
+  batchId: string;
+  quantity: number;
+  remark?: string | null;
+}
+
 export interface ShipmentOutboundDraftInput {
   taskId: string;
   shipmentId?: string;
   shipmentVersion?: number;
-  lines: { batchId: string; quantity: number; remark?: string | null }[];
+  lines: ShipmentOutboundLineInput[];
+}
+
+export interface ShipmentOutboundUpdateInput extends StockVersionInput {
+  lines: (ShipmentOutboundLineInput & { id?: string })[];
 }
 
 export interface StockLineCorrectionInput extends StockVersionInput {
@@ -117,6 +127,11 @@ export abstract class InventoryRepository {
   ): Promise<StockWriteResult>;
   abstract createShipmentOutbound(
     input: ShipmentOutboundDraftInput,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
+  abstract updateShipmentOutbound(
+    id: string,
+    input: ShipmentOutboundUpdateInput,
     context: StockWriteContext,
   ): Promise<StockWriteResult>;
   abstract updateBatchDetails(

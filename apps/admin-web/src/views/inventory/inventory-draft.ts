@@ -13,8 +13,11 @@ import type {
   InventoryOrderDetailDto,
   ShipmentOptionDto,
   ShipmentOutboundDraftDto,
+  ShipmentOutboundInfoDto,
+  ShipmentOutboundUpdateDto,
   ShipmentTaskDto,
 } from '../../api/generated/api.schemas';
+import { formatInventoryQuantity } from './inventory-presentation';
 
 export const inventoryTextLimit = 2000;
 
@@ -69,13 +72,16 @@ export interface InventoryDraftLine extends InboundFields {
   remark: string;
 }
 
+export type ShipmentDraftTask = Omit<ShipmentTaskDto, 'plannedQuantity'>;
+
 export interface InventoryDraft {
   reason: string;
   remark: string;
   lines: InventoryDraftLine[];
   shipment?: {
-    task?: ShipmentTaskDto;
+    task?: ShipmentDraftTask;
     record?: ShipmentOptionDto;
+    original?: ShipmentOutboundInfoDto;
   };
 }
 
@@ -122,7 +128,12 @@ function draftLineFromOrder(line: InventoryLineDto, kind: InventoryItemKind): In
     id: line.id,
     item: itemFromLine(line, kind),
     batch: line.batchId
-      ? { id: line.batchId, code: line.batchCode ?? '', supplierName: line.batchSupplierName }
+      ? {
+          id: line.batchId,
+          code: line.batchCode ?? '',
+          supplierName: line.batchSupplierName,
+          availableQuantity: line.availableQuantity,
+        }
       : null,
     mode: line.targetMode === 'new' ? 'new' : 'existing',
     newBatchKey: line.newBatchKey ?? newBatchKey(),
@@ -133,6 +144,20 @@ function draftLineFromOrder(line: InventoryLineDto, kind: InventoryItemKind): In
 
 export function draftFromOrder(order: InventoryOrderDetailDto): InventoryDraft {
   const lines = order.lines.map((line) => draftLineFromOrder(line, order.kind));
+  const original = order.shipmentOutbound;
+  if (original) {
+    const { taskId, taskNo, productId, unit } = original;
+    const { code, name } = order.lines[0];
+    return {
+      reason: '',
+      remark: '',
+      lines,
+      shipment: {
+        original,
+        task: { taskId, taskNo, productId, unit, productCode: code, productName: name },
+      },
+    };
+  }
   const shared = new Map<string, BatchFields>();
   for (const line of lines) {
     if (line.mode !== 'new') continue;
@@ -178,21 +203,41 @@ export function shipmentOutboundTotal(lines: InventoryDraftLine[]): number {
   return lines.reduce((sum, line) => sum + (line.quantity ?? 0), 0);
 }
 
-export function shipmentOutboundDraftBody(
-  draft: InventoryDraft,
-): ShipmentOutboundDraftDto | undefined {
-  const { task, record } = draft.shipment ?? {};
+interface ShipmentStockLine {
+  batch: Pick<SelectedBatch, 'id' | 'code' | 'availableQuantity'> | null;
+  item: Pick<InventoryItemOptionDto, 'unit'> | null;
+  quantity: number | undefined;
+}
+
+export function shipmentStockShortage(lines: readonly ShipmentStockLine[]): string | undefined {
+  const totals = new Map<string, number>();
+  for (const { batch, quantity } of lines) {
+    if (batch && quantity !== undefined && !lineQuantityError(quantity))
+      totals.set(batch.id, (totals.get(batch.id) ?? 0) + quantity);
+  }
+  for (const { batch, item } of lines) {
+    if (batch?.availableQuantity === undefined || !item) continue;
+    const total = totals.get(batch.id) ?? 0;
+    if (BigInt(total) > BigInt(batch.availableQuantity))
+      return `批次 ${batch.code} 本单合计出库 ${formatInventoryQuantity(total)} ${item.unit}，可用库存 ${formatInventoryQuantity(batch.availableQuantity)} ${item.unit}。`;
+  }
+}
+
+function shipmentLines(draft: InventoryDraft): ShipmentOutboundUpdateDto['lines'] | undefined {
+  const { task, record, original } = draft.shipment ?? {};
   if (!task || !draft.lines.length || draft.lines.length > inventoryMaxLines) return;
   const total = shipmentOutboundTotal(draft.lines);
   if (
     total > inventoryMaxQuantity ||
+    shipmentStockShortage(draft.lines) ||
+    (original?.shipmentId && total !== original.quantity) ||
     (record &&
       (record.taskId !== task.taskId ||
         record.productId !== task.productId ||
         total !== record.quantity))
   )
     return;
-  const lines: ShipmentOutboundDraftDto['lines'] = [];
+  const lines: ShipmentOutboundUpdateDto['lines'] = [];
   for (const line of draft.lines) {
     if (
       !line.batch ||
@@ -202,12 +247,32 @@ export function shipmentOutboundDraftBody(
     )
       return;
     lines.push({
+      ...(line.id && { id: line.id }),
       batchId: line.batch.id,
       quantity: line.quantity,
       remark: line.remark.trim() || undefined,
     });
   }
+  return lines;
+}
+
+export function shipmentOutboundDraftBody(
+  draft: InventoryDraft,
+): ShipmentOutboundDraftDto | undefined {
+  const { task, record, original } = draft.shipment ?? {};
+  if (!task || original) return;
+  const lines = shipmentLines(draft);
+  if (!lines) return;
   return { taskId: task.taskId, shipmentId: record?.id, shipmentVersion: record?.version, lines };
+}
+
+export function shipmentOutboundUpdateBody(
+  draft: InventoryDraft,
+  version: number,
+): ShipmentOutboundUpdateDto | undefined {
+  if (!draft.shipment?.original) return;
+  const lines = shipmentLines(draft);
+  if (lines) return { version, lines };
 }
 
 export function inventoryDraftBody(

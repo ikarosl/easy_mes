@@ -255,6 +255,19 @@
         }}</template>
       </el-table-column>
       <el-table-column
+        v-if="order.sourceType === 'shipment' && order.status === 'pending_picking'"
+        label="可用库存"
+        min-width="120"
+        align="right"
+      >
+        <template #default="{ row }">
+          <span v-if="row.availableQuantity != null"
+            >{{ formatInventoryQuantity(row.availableQuantity) }} {{ row.unit }}</span
+          >
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
+      <el-table-column
         v-if="!completed || (order.direction === 'outbound' && order.sourceType !== 'shipment')"
         :label="completed ? '首次' + quantityLabel : '本次数量'"
         :min-width="showPurchaseColumns ? 76 : 123"

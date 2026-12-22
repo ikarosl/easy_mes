@@ -105,6 +105,12 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   ]),
   {
     parentGroup: '仓储管理',
+    group: '发货出库',
+    name: '编辑草稿',
+    code: shipmentOutboundPermissions.update,
+  },
+  {
+    parentGroup: '仓储管理',
     group: '发货记录',
     name: '查看发货记录',
     code: shipmentPermissions.view,

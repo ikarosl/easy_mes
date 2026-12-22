@@ -1,5 +1,25 @@
 <template>
-  <div class="shipment-fields">
+  <el-descriptions
+    v-if="draft.shipment?.original && draft.shipment.task"
+    class="saved-shipment"
+    :column="2"
+    border
+  >
+    <el-descriptions-item label="生产任务">
+      {{ taskLabel(draft.shipment.task) }}
+    </el-descriptions-item>
+    <el-descriptions-item label="发货单">
+      {{ draft.shipment.original.shipmentNo ?? '待关联' }}
+      <span v-if="draft.shipment.original.shipmentId">
+        · 发货数量 {{ formatInventoryQuantity(draft.shipment.original.quantity) }}
+        {{ draft.shipment.original.unit }}
+      </span>
+    </el-descriptions-item>
+  </el-descriptions>
+  <div
+    v-else
+    class="shipment-fields"
+  >
     <el-form-item
       label="生产任务"
       required
@@ -37,13 +57,13 @@
 <script setup lang="ts">
 import { shipmentPermissions } from '@mes/contracts/inventory';
 import { computed } from 'vue';
-import type { ShipmentTaskDto } from '../../api/generated/api.schemas';
 import { listShipmentTaskOptions } from '../../api/generated/inventory';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
 import { useAuthStore } from '../../stores/auth';
 import { RouteMessageBox } from '../../utils/route-message-box';
-import { newInventoryLine, type InventoryDraft } from './inventory-draft';
+import { newInventoryLine, type InventoryDraft, type ShipmentDraftTask } from './inventory-draft';
+import { formatInventoryQuantity } from './inventory-presentation';
 import ShipmentOptionField from './ShipmentOptionField.vue';
 
 const props = defineProps<{ active: boolean; showErrors: boolean; total: number }>();
@@ -63,7 +83,7 @@ const taskOptions = computed(() =>
   tasks.items.value.map((task) => ({ value: task.id, label: taskLabel(task) })),
 );
 
-function taskLabel(task: ShipmentTaskDto) {
+function taskLabel(task: ShipmentDraftTask) {
   return [task.taskNo, task.productCode, task.productName].join(' · ');
 }
 
@@ -90,6 +110,9 @@ async function selectTask(id: string | null): Promise<void> {
 </script>
 
 <style scoped>
+.saved-shipment {
+  margin-bottom: 16px;
+}
 .shipment-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
