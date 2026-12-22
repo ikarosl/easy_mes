@@ -39,6 +39,7 @@ import {
   type StockPreparedLine,
 } from './stock-write-draft.js';
 import { confirmStockLines } from './stock-write-ledger.js';
+import { releaseShipment } from '../shipments/infrastructure/shipment-link.js';
 
 type DraftRequest =
   | { sourceType: 'other'; purchaseInbound: false; input: StockDraftInput }
@@ -229,7 +230,7 @@ function requireGenericStockSource(sourceType: InventorySourceType): void {
 }
 
 function requireOtherStockSource(sourceType: InventorySourceType): asserts sourceType is 'other' {
-  if (sourceType !== 'other') invalidStockDraft('请从对应的采购入库、生产领料或退料入口制单');
+  if (sourceType !== 'other') invalidStockDraft('请从对应业务的出入库入口制单');
 }
 
 export async function postStockDraft(
@@ -261,6 +262,7 @@ export function cancelStockOrder(
   return executeStockWrite(scope, input, context, id, async (db) => {
     const reason = cleanStockText(input.reason, '取消原因', true);
     const before = await lockStockDraft(db, direction, id, input.version, sourceType);
+    if (sourceType === 'shipment') await releaseShipment(db, id, context.actorId);
     await cancelStockDraft(db, direction, before, reason, context.actorId);
     await auditStockWrite(db, direction, sourceType, 'cancel', id, context.actorId, before);
     return id;

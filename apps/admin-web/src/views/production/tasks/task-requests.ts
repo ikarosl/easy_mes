@@ -1,4 +1,5 @@
 import { ElMessage } from 'element-plus';
+import type { ShipmentDto } from '../../../api/generated/api.schemas';
 import {
   getProductionTask,
   listProductionTaskWorkOrderOptions,
@@ -9,6 +10,9 @@ import { rejectPagePermission } from '../../../router';
 import { canShowRequestError } from '../work-orders/work-order-requests';
 
 export type ProductionTask = Awaited<ReturnType<typeof getProductionTask>>['data'];
+export type ShipmentAction =
+  | { mode: 'create'; record?: never }
+  | { mode: 'detail' | 'link' | 'update'; record: ShipmentDto };
 export type ProductionTaskItem = Awaited<
   ReturnType<typeof listProductionTasks>
 >['data']['items'][number];

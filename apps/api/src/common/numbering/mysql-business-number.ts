@@ -17,6 +17,7 @@ export const businessNumberPrefix = {
   inbound_order: 'RK',
   outbound_order: 'CK',
   inventory_batch: 'KC',
+  shipment: 'FH',
   ...productionNumberPrefixes,
 } as const;
 

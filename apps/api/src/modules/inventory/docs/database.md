@@ -8,7 +8,7 @@
 
 其他入库的每行默认新建独立批次。仓管员认定是同一批货时，可选由其他入库创建的可用批次，也可以把同单中同一物料、同单位的几行放进同一个新批次。成品合批时，产品和单位都须一致。保存草稿只记录选择，确认时才取正式批号。其他出库可选已有的可用批次，包括采购批次。同单多行选同一批时，按合计数量检查余额。
 
-新建批次时由产品模块核对档案当前可用于其他入库。选已有批次时沿用批次的对象和单位，对应档案后来停用也可按上述规则办理其他出入库。物料单可有多种物料，成品单可有多种产品，一张单使用一种对象类型。
+新建批次时由产品模块核对档案当前可用于其他入库。选已有批次时沿用批次的对象和单位，对应档案后来停用也可按上述规则办理其他出入库。其他出入库的物料单可有多种物料，成品单可有多种产品，一张单使用一种对象类型。
 
 ## 单据、批次和库存流水怎样关联？
 
@@ -23,9 +23,9 @@
 
 | 主单共用字段 | 含义 |
 | --- | --- |
-| `item_kind VARCHAR(24)`、`source_type VARCHAR(30)` | 对象为 `material` 或 `finished_product`。其他出入库用 `other`，物料采购入库用 `purchase`，生产领料与退料分别用 `production_issue`、`production_return`，成品产出入库用 `production_output`。 |
-| `status VARCHAR(24)`、`version INT UNSIGNED` | 新单状态为入库待确认 `pending` 或出库待确认 `pending_picking`，可转为 `completed` 或 `cancelled`。版本默认 1，每次保存、确认、取消或更正加一。 |
-| `reason TEXT`、`remark TEXT`（均可空） | 其他出入库须填办理原因。采购入库和生产领退原因可空。管理端新建单据时单据备注留空，编辑草稿时保留原值。 |
+| `item_kind VARCHAR(24)`、`source_type VARCHAR(30)` | 对象为 `material` 或 `finished_product`。其他出入库用 `other`，物料采购入库用 `purchase`，生产领料与退料分别用 `production_issue`、`production_return`，成品产出入库用 `production_output`，发货出库用 `shipment`。 |
+| `status VARCHAR(24)`、`version INT UNSIGNED` | 新单状态为入库待确认 `pending` 或出库待确认 `pending_picking`，可转为 `completed` 或 `cancelled`。版本默认 1，每次保存、确认、取消或更正加一。已确认的发货出库单补关联时也加一。 |
+| `reason TEXT`、`remark TEXT`（均可空） | 其他出入库须填办理原因。采购入库、生产领退、产出入库和发货出库原因可空。管理端新建单据时单据备注留空，编辑草稿时保留原值。 |
 | `created_by`、`created_at`、`confirmed_by`、`confirmed_at`、`cancelled_by`、`cancelled_at`、`cancel_reason TEXT` | 制单时记录人和时间。确认和取消的字段分别在对应操作时填写，此前可空。 |
 
 ### 入库明细与出库明细
@@ -37,7 +37,7 @@
 
 两表均有 `id`、`line_no INT UNSIGNED`、`material_id` 和 `product_id`（二选一，其余为空）。`quantity INT UNSIGNED` 保存填单数量，确认后保留首次确认值。`effective_quantity INT UNSIGNED` 保存当前有效数量，首次确认时，未移除行取 `quantity`，此后随更正变化，允许 0 至 99,999,999。待确认、已取消以及草稿中已移除的行，此字段均为空。`item_code_snapshot VARCHAR(122)`、`item_name_snapshot VARCHAR(200)` 和 `unit_snapshot VARCHAR(20)` 保留办理时的编码、名称和单位。另存 `is_removed TINYINT`（默认 0）。
 
-两表的 `remark TEXT`（可空）保存该行的「备注」。采购入库和其他出入库均可逐行选填。
+两表的 `remark TEXT`（可空）保存该行的「备注」。采购入库、发货出库和其他出入库均可逐行选填。
 
 入库明细的 `purchase_order_line_id` 和 `procurement_receipt_line_id` 分别引用 `procurement_order_line.id` 和 `procurement_receipt_line.id`。采购入库必填采购行，到货行可空。其他入库和生产退料两项均为空。确认后采购行、到货行和批次固定，入库量更正为 0 仍保留原关联。两个来源字段各与明细 ID 建一个索引，用于追溯历次实收。
 
@@ -99,6 +99,39 @@
 
 [待入库查询和入库单详情](../output-inbound/infrastructure/queries/output-candidates.ts)按生产模块登记的[字段范围](../../production/docs/database.md#每笔产出怎样查来源和入库情况)读取任务号、产出编号对应的 ID、卡号和手动登记备注等资料。确认入库时通过生产模块的[公开接口](../../production/public.ts)锁定产出，再核对版本和已有入库明细。
 
+## 怎样从发货单查出库批次和流水？
+
+库存模块写入[发货单和出库单的关联](../../../../../../packages/database/migrations/0048_finished_product_shipments.up.sql)。按发货单号取得 `finished_product_shipment.id`，用它查 `shipment_outbound.shipment_id`。查到关联时，按 `outbound_id` 核对 `outbound_order.status`。只有已确认的出库单才有[库存流水](#库存流水与余额缓存)。按 `outbound_detail.outbound_id` 找明细，`batch_id` 指向批次。查流水时限定 `detail_type = 'outbound_detail'` 和 `detail_id = outbound_detail.id`。
+
+两表的 ID、时间、可空和默认值沿用[共用约定](#单据批次和库存流水怎样关联)。引用由应用核对，不建外键。制单时由[生产模块](../../production/docs/database.md#发货出库怎样查任务)核对任务。登记、出库及关联的条件见[发货办理说明](shipments.md)。
+
+### `finished_product_shipment` 怎样保存一次发货？
+
+每行是一张发货单。`shipment_no` 唯一，按 `(task_id, id)` 查询同一任务的多次发货。合并寄送可共用快递单号，查关联用发货单 ID。
+
+| 字段与类型 | 含义 |
+| --- | --- |
+| `id`、`shipment_no VARCHAR(100)` | 自增主键、发货单号 |
+| `task_id`、`task_no VARCHAR(100)` | `production_task.id` 及登记时的任务号 |
+| `product_id`、`product_code VARCHAR(100)`、`product_name VARCHAR(200)`、`unit VARCHAR(20)` | 登记时任务的产品 ID、编码、名称和基本单位，更正任务产品后保留原值 |
+| `quantity INT UNSIGNED`、`shipped_at DATETIME(3)` | 发货数量、实际发货时间 |
+| `carrier VARCHAR(100)`、`tracking_no VARCHAR(100)`、`remark TEXT`（均可空） | 快递公司、快递单号和发货备注 |
+| `version INT UNSIGNED` | 默认 1，编辑、关联或随草稿取消解除关联时递增 |
+| `created_by`、`updated_by`、`created_at`、`updated_at` | 登记人、最近更新人和对应时间，两个时间默认 `CURRENT_TIMESTAMP(3)` |
+
+### `shipment_outbound` 怎样防止重复关联？
+
+每张发货出库单在保存草稿时写入一行，未关联也可按 `(task_id, outbound_id)` 查到。主键和唯一索引共同限制两张单一一对应。取消草稿保留出库单和任务，清空关联的三个字段。查询待关联的出库单要排除已取消的单据。
+
+| 字段与类型 | 含义 |
+| --- | --- |
+| `outbound_id` | 主键，引用 `outbound_order.id`，业务类型为发货出库 |
+| `task_id`、`task_no VARCHAR(100)`、`product_id` | 制单时的任务 ID、任务号和产品 ID。批次和单位查出库明细 |
+| `shipment_id`（可空） | 唯一索引，引用 `finished_product_shipment.id` |
+| `linked_by`、`linked_at`（均可空） | 关联人 ID 和关联时间 |
+
+核对[操作日志](../../../common/audit/docs/database.md#operation_log)时，按发货单 ID 查 `inventory.shipment.create`、`inventory.shipment.update`、`inventory.shipment.link`、`inventory.shipment.unlink`。草稿取消前关联过哪张出库单，可查解除关联日志的 `before_data.outboundId`。按出库单 ID 查 `inventory.shipment_outbound.create`、`inventory.shipment_outbound.confirm`、`inventory.shipment_outbound.cancel`。
+
 ## 哪条需求占用了哪批料？
 
 `inventory_material_allocation` 的每行是一次分配。一个需求可分到多批，同一批也可分给多个需求。仓库按需求行和批次分别查占用，因此分别以 `(demand_id, id)`、`(batch_id, id)` 建索引。
@@ -135,6 +168,6 @@
 
 ## 怎样保证确认和更正后能对上账？
 
-- 入库单使用 `RK`，出库单使用 `CK`，物料和成品的库存批号都使用 `KC`。前缀统一在[业务单号取号器](../../../common/numbering/mysql-business-number.ts)中维护。确认时锁定主单、核对状态与版本，按固定顺序锁定涉及的批次及余额，核对整单出库数量。建批、写流水、更新缓存、确认主单、成功审计和请求去重在同一事务内提交。操作失败时整单回滚。
+- 入库单使用 `RK`，出库单使用 `CK`，发货单使用 `FH`，物料和成品的库存批号都使用 `KC`。前缀统一在[业务单号取号器](../../../common/numbering/mysql-business-number.ts)中维护。确认时锁定主单、核对状态与版本，按固定顺序锁定涉及的批次及余额，核对整单出库数量。建批、写流水、更新缓存、确认主单、成功审计和请求去重在同一事务内提交。操作失败时整单回滚。
 - 更正时锁定原主单和原明细，核对提交时看到的主单版本与有效数量。扣减核对批次余额和生产预留。领退更正同时核对原分配、已退和待确认退料。更正记录、差额流水、有效数量和主单版本更新、缓存、成功审计与去重结果同一事务提交。重复请求返回原更正记录 ID。
 - 在事务中按实际 ID 核对主单、明细、批次和产品资料的一致性。按物料或成品查批次、按完整单号查单、按对象类型和主单 ID 分页、按批次查流水、按原明细查更正记录均有对应索引。[查单](../README.md#怎样查出入库单和办理待确认的单据)时，单号和库存批号的前缀可利用编号索引，任意位置的片段需要逐条匹配候选记录。跨模块引用由负责模块核验。[数据库约定](../../../../../../docs/database-conventions.md)

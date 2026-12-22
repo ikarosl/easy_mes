@@ -123,6 +123,10 @@ Remove-Item Env:ALLOW_DEMO_SEED
 
 暂停 API 和其他写入，备份数据库。0047 在[采购单](../../apps/api/src/modules/procurement/docs/database.md#怎样从采购行查制单时的任务需求)上记录单个生产任务，并保存各物料的需求来源。旧的按需求采购单可能涉及多个任务。迁移前会检查采购单创建日志，已有按需求采购单时停止，请换用新的开发库。独立备料采购单的任务留空。同时更新 API 和管理端。迁移中断或需要降级时保持停写，恢复升级前的备份。
 
+## 升级到 0048 后要核对什么？
+
+`0048_finished_product_shipments` 新建[发货单和发货出库关联表](../../apps/api/src/modules/inventory/docs/database.md#怎样从发货单查出库批次和流水)。已有出库单和角色授权保留。更新 API 和管理端后，按[办理分工](../../apps/api/src/modules/inventory/docs/shipments.md#怎样分配办理权限)给已有角色补选权限。两张新表都为空时才可通过迁移命令撤回。
+
 ## 中断后怎样恢复？
 
 同一目标库的迁移进程通过 MySQL 会话锁串行执行。运行器检查已登记的文件名、编号、两份 SQL 的 SHA-256 校验和，并校验初始建表的存在状态。迁移会先登记 `applying` 或 `reverting`，等 MySQL 完成 DDL 后再登记 `applied` 或 `reverted`。降级之后仍保留文件校验和。

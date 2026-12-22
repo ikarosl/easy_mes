@@ -1,5 +1,9 @@
 export { workOrderPermissions } from './public-permissions.js';
 export {
+  lockShipmentTask,
+  checkShipmentTaskAccess,
+} from './tasks/infrastructure/mysql-shipment-task.js';
+export {
   lockProductionOutputsForStock,
   type ProductionOutputForStock,
 } from './output/infrastructure/mysql-output-for-stock.js';

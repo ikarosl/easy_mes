@@ -9,7 +9,8 @@ import type {
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
-import type { BatchDetails } from '../application/stock-queries.js';
+import type { BatchDetails, ShipmentOutboundInfo } from '../application/stock-queries.js';
+import { readShipmentOutbounds } from '../shipment-outbound/infrastructure/queries/shipment-outbounds.js';
 
 export const stockTables = {
   inbound: {
@@ -33,6 +34,7 @@ interface StockOrderRow extends RowDataPacket {
   orderNo: string;
   kind: InventoryItemKind;
   sourceType: InventorySourceType;
+  shipmentOutbound?: ShipmentOutboundInfo;
   status: InventoryOrderStatus;
   version: number;
   reason: string | null;
@@ -195,6 +197,12 @@ async function readStockHeader(
     [id, sourceType],
   );
   if (!order) throw new BusinessRuleError('not-found', 'STOCK_ORDER_NOT_FOUND', '库存单据不存在');
+  if (sourceType === 'shipment') {
+    if (direction !== 'outbound' || order.kind !== 'finished_product') {
+      invalidStockDraft('发货出库只允许使用成品库存');
+    }
+    order.shipmentOutbound = (await readShipmentOutbounds(db, [id])).get(id);
+  }
   return order;
 }
 

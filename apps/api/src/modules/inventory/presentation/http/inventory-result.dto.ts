@@ -135,6 +135,18 @@ export class InventoryTransactionDto {
   correctionId!: string | null;
 }
 
+export class ShipmentOutboundInfoDto {
+  @ApiProperty() taskId!: string;
+  @ApiProperty() taskNo!: string;
+  @ApiProperty() productId!: string;
+  @ApiProperty({ type: String, nullable: true }) shipmentId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) shipmentNo!: string | null;
+  @ApiProperty({ type: String, nullable: true }) linkedBy!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) linkedAt!: string | null;
+  @ApiProperty() quantity!: number;
+  @ApiProperty() unit!: string;
+}
+
 export class InventoryOrderDto {
   @ApiProperty({ type: String })
   id!: string;
@@ -154,6 +166,8 @@ export class InventoryOrderDto {
   lineCount!: number;
   @ApiPropertyOptional({ description: '按到货行查询时，本单对应该行的数量，已入库取更正后数量' })
   matchedReceiptQuantity?: string;
+  @ApiPropertyOptional({ type: ShipmentOutboundInfoDto })
+  shipmentOutbound?: ShipmentOutboundInfoDto;
   @ApiProperty({ type: String, nullable: true })
   reason!: string | null;
   @ApiProperty({ type: String, nullable: true, description: '单据备注。其他入库单不使用，留空。' })

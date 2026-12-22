@@ -21,7 +21,29 @@
       <el-descriptions-item label="确认时间">{{
         formatInventoryTime(order.confirmedAt)
       }}</el-descriptions-item>
+      <template v-if="order.shipmentOutbound">
+        <el-descriptions-item label="生产任务">
+          <RouterLink
+            v-if="canBrowseTasks"
+            :to="{ name: 'production-tasks', query: { taskId: order.shipmentOutbound.taskId } }"
+            class="text-action"
+            >{{ order.shipmentOutbound.taskNo }}</RouterLink
+          >
+          <span v-else>{{ order.shipmentOutbound.taskNo }}</span>
+        </el-descriptions-item>
+        <el-descriptions-item label="出库量">
+          {{ formatInventoryQuantity(order.shipmentOutbound.quantity) }}
+          {{ order.shipmentOutbound.unit }}
+        </el-descriptions-item>
+        <el-descriptions-item label="发货单">
+          {{ order.shipmentOutbound.shipmentNo || (order.status === 'cancelled' ? '—' : '待关联') }}
+        </el-descriptions-item>
+        <el-descriptions-item label="关联时间">
+          {{ formatInventoryTime(order.shipmentOutbound.linkedAt) }}
+        </el-descriptions-item>
+      </template>
       <el-descriptions-item
+        v-else
         label="办理原因"
         :span="2"
         >{{ order.reason || '—' }}</el-descriptions-item
@@ -233,7 +255,7 @@
         }}</template>
       </el-table-column>
       <el-table-column
-        v-if="!completed || order.direction === 'outbound'"
+        v-if="!completed || (order.direction === 'outbound' && order.sourceType !== 'shipment')"
         :label="completed ? '首次' + quantityLabel : '本次数量'"
         :min-width="showPurchaseColumns ? 76 : 123"
         align="right"
@@ -406,7 +428,8 @@ const showCorrectionActions = computed(
   () =>
     props.browse &&
     props.order.status === 'completed' &&
-    props.order.sourceType !== 'production_output',
+    props.order.sourceType !== 'production_output' &&
+    props.order.sourceType !== 'shipment',
 );
 const historyLine = shallowRef<InventoryLineDto>();
 watch(

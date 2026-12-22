@@ -60,6 +60,27 @@
           />
         </el-select>
       </el-form-item>
+      <el-form-item
+        v-if="canViewShipment"
+        label="发货单"
+      >
+        <el-select
+          v-model="shipmentLinkStatus"
+          clearable
+          class="order-status-filter"
+          placeholder="全部"
+          :disabled="sourceTypeFilter === 'other' || status === 'cancelled'"
+        >
+          <el-option
+            label="待关联"
+            value="unlinked"
+          />
+          <el-option
+            label="已关联"
+            value="linked"
+          />
+        </el-select>
+      </el-form-item>
     </template>
     <template #filterActions>
       <el-button
@@ -161,8 +182,19 @@
         >新建{{ inventoryOrderTypeLabel(direction, productionSource) }}单</el-button
       >
       <el-button
+        v-if="canCreateShipment"
+        type="primary"
+        :icon="Plus"
+        @click="localIntent = { mode: 'create', sourceType: 'shipment' }"
+        >新建发货出库单</el-button
+      >
+      <el-button
         v-if="canCreate"
-        :type="canViewOutput || canCreatePurchase || canCreateProduction ? undefined : 'primary'"
+        :type="
+          canViewOutput || canCreatePurchase || canCreateProduction || canCreateShipment
+            ? undefined
+            : 'primary'
+        "
         :icon="Plus"
         @click="localIntent = { mode: 'create' }"
         >新建其他{{ directionLabel }}单</el-button
@@ -192,6 +224,12 @@
               @click="openOrder(row)"
               >{{ row.orderNo }}</el-button
             >
+            <div
+              v-if="row.shipmentOutbound"
+              class="task-no"
+            >
+              {{ row.shipmentOutbound.taskNo }}
+            </div>
           </template>
         </el-table-column>
         <el-table-column
@@ -219,6 +257,26 @@
           align="center"
         />
         <el-table-column
+          v-if="canViewShipment"
+          label="发货单"
+          min-width="148"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            <el-tag
+              v-if="
+                row.shipmentOutbound &&
+                !row.shipmentOutbound.shipmentId &&
+                row.status !== 'cancelled'
+              "
+              type="warning"
+              >待关联</el-tag
+            >
+            <span v-else>{{ row.shipmentOutbound?.shipmentNo || '—' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-if="!canViewShipment || canViewOther"
           label="办理原因"
           min-width="128"
           show-overflow-tooltip
@@ -227,15 +285,19 @@
         </el-table-column>
         <el-table-column
           label="制单时间"
-          min-width="172"
+          :min-width="canViewShipment ? 122 : 172"
         >
-          <template #default="{ row }">{{ formatInventoryTime(row.createdAt) }}</template>
+          <template #default="{ row }"
+            ><span class="order-time">{{ formatInventoryTime(row.createdAt) }}</span></template
+          >
         </el-table-column>
         <el-table-column
           :label="`确认${directionLabel}时间`"
-          min-width="172"
+          :min-width="canViewShipment ? 122 : 172"
         >
-          <template #default="{ row }">{{ formatInventoryTime(row.confirmedAt) }}</template>
+          <template #default="{ row }"
+            ><span class="order-time">{{ formatInventoryTime(row.confirmedAt) }}</span></template
+          >
         </el-table-column>
         <el-table-column
           label="操作"
@@ -282,6 +344,8 @@
 import { ArrowDown, ArrowUp, Plus } from '@element-plus/icons-vue';
 import {
   purchaseInboundPermissions,
+  shipmentOutboundPermissions,
+  type shipmentLinkStatuses,
   type InventoryDirection,
   type InventoryItemKind,
   type InventoryOrderStatus,
@@ -300,6 +364,7 @@ import {
 import type { TableInstance } from 'element-plus';
 import TableStickyScrollbar from '../../components/TableStickyScrollbar.vue';
 import { showReceiptControls } from '../procurement/receipt-visibility';
+import { shipmentRevision } from '../shipment-revision';
 import { listInventoryOrders } from '../../api/generated/inventory';
 import type { InventoryOrderDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
@@ -361,6 +426,13 @@ const viewableSources = computed(() =>
 );
 const canView = computed(() => viewableSources.value.length > 0);
 const canViewOutput = computed(() => viewableSources.value.includes('production_output'));
+const canViewShipment = computed(() => viewableSources.value.includes('shipment'));
+const canCreateShipment = computed(
+  () =>
+    props.kind === 'finished_product' &&
+    direction === 'outbound' &&
+    auth.hasPermission(shipmentOutboundPermissions.create),
+);
 const showOutputs = ref(false);
 const canCreate = computed(
   () => canViewOther.value && auth.hasPermission(orderPermissions[direction].create),
@@ -442,17 +514,22 @@ const extraFilterCount = computed(
 const moreFilters = ref(extraFilterCount.value > 0);
 const status = ref<InventoryOrderStatus | ''>('');
 const sourceTypeFilter = ref<InventorySourceType | ''>('');
+const shipmentLinkStatus = ref<(typeof shipmentLinkStatuses)[number] | ''>('');
+watch([sourceTypeFilter, status], ([source, state]) => {
+  if (source === 'other' || state === 'cancelled') shipmentLinkStatus.value = '';
+});
 const revision = ref(0);
 let filters: InboundFilters & {
   itemKeyword?: string;
   batchCode?: string;
   status?: InventoryOrderStatus;
   sourceType?: InventorySourceType;
+  shipmentLinkStatus?: (typeof shipmentLinkStatuses)[number];
 } = { ...props.inboundFilters };
 const { result, loading, error, page, pageSize, load, changePage, changePageSize } =
   useInventoryList({
     enabled: () => canView.value,
-    revision: () => revision.value,
+    revision: () => revision.value + (canViewShipment.value ? shipmentRevision.value : 0),
     async fetchPage(page, signal) {
       const { receiptLineId, ...conditions } = filters;
       const { data } = await listInventoryOrders(
@@ -528,6 +605,7 @@ function search(): void {
     batchCode: batchCode.value.trim() || undefined,
     status: status.value || undefined,
     sourceType: sourceTypeFilter.value || undefined,
+    shipmentLinkStatus: shipmentLinkStatus.value || undefined,
   };
   changePage(1);
 }
@@ -537,6 +615,7 @@ function reset(): void {
   batchCode.value = '';
   status.value = '';
   sourceTypeFilter.value = '';
+  shipmentLinkStatus.value = '';
   orderNo.value = '';
   purchaseOrderLineId.value = '';
   receiptNo.value = '';
@@ -546,7 +625,13 @@ function reset(): void {
 
 function canProcess(row: InventoryOrderDto): boolean {
   return (
-    inventoryOrderActions(direction, row.status, auth.hasPermission, row.sourceType).length > 0
+    inventoryOrderActions(
+      direction,
+      row.status,
+      auth.hasPermission,
+      row.sourceType,
+      row.shipmentOutbound,
+    ).length > 0
   );
 }
 
@@ -564,7 +649,8 @@ function closeDialog(): void {
 }
 
 function completeAction({ mode, id, sourceType }: OrderCompletion): void {
-  revision.value += 1;
+  if (sourceType === 'shipment') shipmentRevision.value += 1;
+  else revision.value += 1;
   if (mode === 'confirm') emit('changed-balance');
   if (sourceType === 'production_issue' && (mode === 'create' || mode === 'cancel'))
     emit('changed-allocations');
@@ -603,5 +689,12 @@ function completeLineCorrection(): void {
 }
 .order-status-filter {
   width: 124px;
+}
+.order-time {
+  word-break: normal;
+}
+.task-no {
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
 }
 </style>

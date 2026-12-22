@@ -33,7 +33,8 @@ import { readPurchaseInboundSources } from './purchase-inbound-sources.js';
 import { readPostedBatchPurchases } from './posted-batch-purchases.js';
 import { readReturnSources } from '../../production-stock/infrastructure/queries/production-stock-queries.js';
 import { readOutputSources } from '../../output-inbound/infrastructure/queries/output-candidates.js';
-import { pageOf, searchText } from './stock-page.js';
+import { readShipmentOutbounds } from '../../shipment-outbound/infrastructure/queries/shipment-outbounds.js';
+import { numberFilter, pageOf, searchText } from './stock-page.js';
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
 
@@ -257,24 +258,6 @@ function orderDates(row: InventoryOrder): InventoryOrder {
   };
 }
 
-function numberFilter(column: string, prefix: string, term: string | undefined, values: string[]) {
-  if (!term) return '';
-  const number = term.toUpperCase();
-  if (number.startsWith(prefix) && /^\d{8}-[1-9]\d*$/.test(number.slice(prefix.length))) {
-    values.push(number);
-    return ` AND ${column} = ?`;
-  }
-  // 输入八位日期时补齐该字段的编号前缀，其他片段仍可从编号中间匹配。
-  if (/^\d{8}$/.test(number)) {
-    values.push(`${prefix}${number}-%`);
-  } else if (number.startsWith(prefix) && /^[\d-]*$/.test(number.slice(prefix.length))) {
-    values.push(number + '%');
-  } else {
-    return searchText([column], term, values);
-  }
-  return ` AND ${column} LIKE ? ESCAPE '!'`;
-}
-
 function matchingOrderLines(
   direction: InventoryDirection,
   query: InventoryOrderSearch,
@@ -327,6 +310,19 @@ export function listOrders(
     where += ' AND h.status = ?';
     values.push(query.status);
   }
+  if (query.shipmentLinkStatus) {
+    if (
+      direction !== 'outbound' ||
+      query.kind !== 'finished_product' ||
+      !sourceTypes.includes('shipment')
+    ) {
+      where += ' AND 1 = 0';
+    } else {
+      where += ` AND h.source_type = 'shipment' AND h.status <> 'cancelled'
+        AND EXISTS (SELECT 1 FROM shipment_outbound so WHERE so.outbound_id = h.id
+          AND so.shipment_id IS ${query.shipmentLinkStatus === 'linked' ? 'NOT NULL' : 'NULL'})`;
+    }
+  }
   let join = '';
   if (bySource || query.itemKeyword || query.batchCode) {
     // 来源、物料和批号必须由同一条有效明细匹配。
@@ -350,6 +346,13 @@ export function listOrders(
       query,
       `SELECT COUNT(*) AS total FROM ${direction}_order h${join}${where}`,
     );
+    const shipments = await readShipmentOutbounds(
+      db,
+      page.items.filter((order) => order.sourceType === 'shipment').map((order) => order.id),
+    );
+    for (const order of page.items) {
+      if (order.sourceType === 'shipment') order.shipmentOutbound = shipments.get(order.id);
+    }
     return { ...page, items: page.items.map(orderDates) };
   });
 }
@@ -373,6 +376,9 @@ export function readOrder(
     );
     if (!header)
       throw new BusinessRuleError('not-found', 'INVENTORY_ORDER_NOT_FOUND', '出入库单不存在');
+    if (header.sourceType === 'shipment') {
+      header.shipmentOutbound = (await readShipmentOutbounds(db, [id])).get(id);
+    }
     const inbound = direction === 'inbound';
     const [lines] = await db.query<
       (RowDataPacket &

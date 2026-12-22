@@ -19,7 +19,7 @@
         :unconfirmed="submission.unconfirmed.value"
         :retryable="submission.retryable.value"
         :busy="submission.submitting.value || loading"
-        :can-refresh="Boolean(order || productionDraft)"
+        :can-refresh="Boolean(order || productionDraft || draft?.shipment?.record)"
         allow-discard
         @refresh="refreshForReview"
         @retry="retry"
@@ -87,13 +87,17 @@
         />
       </template>
       <template v-else-if="draft">
-        <InlineHint v-if="direction === 'inbound'"
+        <InlineHint v-if="draft.shipment">
+          同一任务可选多个批次，每张出库单可关联一张发货单。库存不足可先存草稿，所选批次库存足够后再确认。换批次或修改数量请取消草稿后重新制单。
+        </InlineHint>
+        <InlineHint v-else-if="direction === 'inbound'"
           ><template v-if="kind === 'material'">其他入库不能选采购批次。</template
           >展开明细可填有效期至、库位、参数和批次备注。</InlineHint
         >
         <InlineHint v-else>有编辑权限时，确认前可修改草稿。确认整单时才会更新库存。</InlineHint>
         <InventoryDraftForm
           v-model="draft"
+          :active="active"
           :kind="kind"
           :direction="direction"
           :disabled="locked"
@@ -131,11 +135,37 @@
           {{ cancelHint }}
         </InlineHint>
         <InlineHint
+          v-else-if="intent?.mode === 'link'"
+          tone="warning"
+        >
+          {{
+            actions.includes('link')
+              ? '请核对任务、产品和数量。关联后不能解除关联或修改发货数量，不会重复扣减库存。'
+              : '当前单据已无法关联，请核对发货单和出库状态。'
+          }}
+        </InlineHint>
+        <InlineHint
           v-else-if="intent?.mode !== 'detail' && order.status !== pendingOrderStatus[direction]"
           tone="warning"
         >
           单据状态已更新，请核对当前状态。
         </InlineHint>
+        <el-form
+          v-if="intent?.mode === 'link' && actions.includes('link') && order.shipmentOutbound"
+          label-position="top"
+          :disabled="locked"
+          @submit.prevent
+        >
+          <ShipmentOptionField
+            v-model="shipmentToLink"
+            :task-id="order.shipmentOutbound.taskId"
+            :product-id="order.shipmentOutbound.productId"
+            :quantity="order.shipmentOutbound.quantity"
+            :show-errors="showErrors"
+            :active="active && !locked"
+            required
+          />
+        </el-form>
         <InventoryOrderDetails
           :filters="filters"
           v-show="!correctionLine"
@@ -208,6 +238,13 @@
       <template v-if="!correctionLine">
         <template v-if="intent?.mode === 'detail' && order">
           <el-button
+            v-if="actions.includes('link')"
+            type="primary"
+            :disabled="locked"
+            @click="$emit('act', 'link', order.id, order.sourceType)"
+            >关联发货单</el-button
+          >
+          <el-button
             v-if="actions.includes('edit')"
             :disabled="locked"
             @click="$emit('act', 'edit', order.id, order.sourceType)"
@@ -246,11 +283,13 @@ import InlineHint from '../../components/InlineHint.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
 import { showReceiptControls } from '../procurement/receipt-visibility';
+import { shipmentRevision } from '../shipment-revision';
 import InventoryDraftForm from './InventoryDraftForm.vue';
 import InventoryLineCorrections from './InventoryLineCorrections.vue';
 import InventoryOrderDetails from './InventoryOrderDetails.vue';
 import PurchaseInboundDraftForm from './PurchaseInboundDraftForm.vue';
 import ProductionStockDraftForm from './ProductionStockDraftForm.vue';
+import ShipmentOptionField from './ShipmentOptionField.vue';
 import { inventoryTextLimit } from './inventory-draft';
 import { duplicateReceiptLineIds } from './purchase-inbound-draft';
 import { notifyPurchaseInboundChange } from './purchase-inbound-changes';
@@ -302,6 +341,7 @@ const {
   draft,
   purchaseDraft,
   productionDraft,
+  shipmentToLink,
   cancelReason,
   locked,
   closeStatus: orderCloseStatus,
@@ -313,6 +353,7 @@ const {
   close,
   load,
   refreshDetail,
+  refreshShipmentDraft,
   adoptLatest,
 } = useInventoryOrderDialog({
   intent: () => props.intent,
@@ -348,6 +389,11 @@ watch([detailOrderId, () => props.lineId], () => {
   orderPosition = undefined;
   correctionId.value = undefined;
 });
+watch(shipmentRevision, () => {
+  if (detailOrderId.value && order.value?.sourceType === 'shipment' && !locked.value) {
+    void refreshDetail();
+  }
+});
 
 const dialogWidth = computed(() => {
   if (correctionId.value) return 'min(660px, calc(100% - 24px))';
@@ -375,6 +421,8 @@ const title = computed(() => {
         : `${inventoryOrderConfirmLabel(props.direction, sourceType)}${suffix}`;
     case 'cancel':
       return `取消${label}单${suffix}`;
+    case 'link':
+      return `关联发货单${suffix}`;
     default:
       return `${label}单详情${suffix}`;
   }
@@ -386,6 +434,7 @@ const primaryLabel = computed(() => {
       order.value?.sourceType ?? submissionIntent.value.sourceType,
     );
   if (props.intent?.mode === 'cancel') return '确认取消';
+  if (props.intent?.mode === 'link') return '确认关联';
   return '保存草稿';
 });
 const draftSource = computed(() => {
@@ -422,6 +471,10 @@ const submissionMessage = computed(() => {
   );
 });
 const confirmHint = computed(() => {
+  if (order.value?.sourceType === 'shipment')
+    return order.value.shipmentOutbound?.shipmentId
+      ? '请核对任务、发货单、库存批次和出库量。确认后扣减库存，不能取消、更正数量或解除关联。'
+      : '请核对任务、库存批次和出库量。确认后扣减库存，不能取消或更正数量。';
   if (order.value?.sourceType === 'production_issue') {
     return order.value.lines.some((line) => line.productionSource?.workOrderId)
       ? '请核对任务、工单、库存批次和领料数量。确认后将扣减库存，任务不能换工单或解绑。'
@@ -440,6 +493,7 @@ const confirmHint = computed(() => {
   return '需要调整时，请从原单明细发起数量更正。';
 });
 const cancelHint = computed(() => {
+  if (order.value?.shipmentOutbound?.shipmentId) return '取消后解除发货单关联，库存不变。';
   if (isProductionDocument.value) {
     return props.direction === 'outbound'
       ? '仅在整单未发料时取消。已按单发料的，请确认领料出库。取消后，原任务仍保留预留。'
@@ -501,6 +555,8 @@ function completeLineCorrection(): void {
 async function refreshForReview(): Promise<void> {
   if (productionDraft.value) {
     if (await productionForm.value?.refresh()) submission.reset();
+  } else if (draft.value?.shipment) {
+    await refreshShipmentDraft();
   } else {
     await load(true);
   }

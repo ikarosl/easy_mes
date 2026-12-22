@@ -67,6 +67,12 @@
             >产出记录</el-button
           >
           <el-button
+            v-if="canViewShipments && task.releasedAt"
+            :disabled="loading || failed || dirty"
+            @click="$emit('shipments', task)"
+            >发货记录</el-button
+          >
+          <el-button
             v-if="canViewTracking && task.taskType === 'mass_production' && task.releasedAt"
             :disabled="loading || failed || dirty"
             @click="$emit('open-tracking', task.id)"
@@ -379,6 +385,7 @@ const props = defineProps<{
 
   canViewWorkOrder: boolean;
   canViewTracking: boolean;
+  canViewShipments: boolean;
   canViewPurchases: boolean;
 }>();
 const emit = defineEmits<{
@@ -388,6 +395,7 @@ const emit = defineEmits<{
   edit: [task: ProductionTask, mode: TaskFormMode];
   command: [task: ProductionTask, command: TaskCommand];
   outputs: [task: ProductionTask];
+  shipments: [task: ProductionTask];
   materials: [task: ProductionTask];
   purchases: [task: ProductionTask];
   'open-work-order': [id: string];

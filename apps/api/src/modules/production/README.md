@@ -17,6 +17,7 @@
 | 报工、登记异常或更正操作员 | [工作台报工](docs/workbench-reporting.md) · [开工前的辅助报工](docs/workbench-reporting.md#开工前做的备料怎样报工) |
 | 按任务工序或操作员核对一段时间的报工量 | [生产追踪与报工 → 报工汇总](docs/workbench-reporting.md#报工汇总的数量怎么算) |
 | 按追踪卡或手动登记产出、核对交接或纠错 | [登记产出](docs/output.md) · [撤销条件](docs/output.md#登记错了怎么办) · [仓库确认入库](../inventory/README.md#成品怎样按产出入库) |
+| 按任务登记发货、补填快递单号或核对出库单 | [发货记录与发货出库](../inventory/docs/shipments.md) |
 | 从一张单追查任务、到站记录、用料和报工明细 | [生产数据库设计](docs/database.md) |
 
 ## 工序都报完了，为什么还没有产出？

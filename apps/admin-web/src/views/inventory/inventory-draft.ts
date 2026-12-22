@@ -11,6 +11,9 @@ import type {
   InventoryItemOptionDto,
   InventoryLineDto,
   InventoryOrderDetailDto,
+  ShipmentOptionDto,
+  ShipmentOutboundDraftDto,
+  ShipmentTaskDto,
 } from '../../api/generated/api.schemas';
 
 export const inventoryTextLimit = 2000;
@@ -70,6 +73,10 @@ export interface InventoryDraft {
   reason: string;
   remark: string;
   lines: InventoryDraftLine[];
+  shipment?: {
+    task?: ShipmentTaskDto;
+    record?: ShipmentOptionDto;
+  };
 }
 
 export interface BatchGroup {
@@ -165,6 +172,42 @@ export function lineQuantityError(value: number | undefined): string {
     value <= inventoryMaxQuantity
     ? ''
     : '请填写 1 至 99,999,999 的整数数量。';
+}
+
+export function shipmentOutboundTotal(lines: InventoryDraftLine[]): number {
+  return lines.reduce((sum, line) => sum + (line.quantity ?? 0), 0);
+}
+
+export function shipmentOutboundDraftBody(
+  draft: InventoryDraft,
+): ShipmentOutboundDraftDto | undefined {
+  const { task, record } = draft.shipment ?? {};
+  if (!task || !draft.lines.length || draft.lines.length > inventoryMaxLines) return;
+  const total = shipmentOutboundTotal(draft.lines);
+  if (
+    total > inventoryMaxQuantity ||
+    (record &&
+      (record.taskId !== task.taskId ||
+        record.productId !== task.productId ||
+        total !== record.quantity))
+  )
+    return;
+  const lines: ShipmentOutboundDraftDto['lines'] = [];
+  for (const line of draft.lines) {
+    if (
+      !line.batch ||
+      line.item?.id !== task.productId ||
+      line.quantity === undefined ||
+      lineQuantityError(line.quantity)
+    )
+      return;
+    lines.push({
+      batchId: line.batch.id,
+      quantity: line.quantity,
+      remark: line.remark.trim() || undefined,
+    });
+  }
+  return { taskId: task.taskId, shipmentId: record?.id, shipmentVersion: record?.version, lines };
 }
 
 export function inventoryDraftBody(

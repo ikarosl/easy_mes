@@ -23,6 +23,7 @@ export function inventoryOrderTypeLabel(
     production_issue: '生产领料',
     production_return: '生产退料',
     production_output: '产出入库',
+    shipment: '发货出库',
   } as const;
   return labels[sourceType];
 }
@@ -32,6 +33,7 @@ export function inventoryOrderConfirmLabel(
   sourceType?: string,
 ): string {
   if (direction === 'outbound' && sourceType === 'production_issue') return '确认领料出库';
+  if (direction === 'outbound' && sourceType === 'shipment') return '确认发货出库';
   if (direction === 'inbound' && sourceType === 'production_return') return '确认退料入库';
   return `确认${inventoryDirectionLabels[direction]}`;
 }

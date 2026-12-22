@@ -1,4 +1,4 @@
-import { inventoryPermissions } from '@mes/contracts/inventory';
+import { inventoryPermissions, shipmentPermissions } from '@mes/contracts/inventory';
 import {
   productionOutputPermissions,
   taskPermissions,
@@ -62,12 +62,18 @@ const teamLeader = [
   workbenchPermissions.operate,
 ];
 
+const shipmentRecords = [
+  shipmentPermissions.view,
+  shipmentPermissions.create,
+  shipmentPermissions.update,
+];
+
 export const identityRoleTemplates: readonly IdentityRoleTemplate[] = [
   {
     name: '市场',
     code: 'marketing',
-    description: '查看全部任务，创建任务、编辑市场资料及取消草稿。',
-    permissionCodes: [taskPermissions.view, taskPermissions.create],
+    description: '查看全部任务，创建任务、编辑市场资料、取消草稿，登记和编辑发货记录。',
+    permissionCodes: [taskPermissions.view, taskPermissions.create, ...shipmentRecords],
   },
   {
     name: '技术主管',
@@ -85,7 +91,7 @@ export const identityRoleTemplates: readonly IdentityRoleTemplate[] = [
     name: '生产主管',
     code: 'production_supervisor',
     description:
-      '拥有生产组长的全部权限，另可管理任务状态、办理任务用料、登记和撤销产出、查看成品库存，可通过接口更改工单归属。',
+      '拥有生产组长的全部权限，另可管理任务状态、办理任务用料、登记和撤销产出、查看成品库存、登记和编辑发货记录，可通过接口更改工单归属。',
     permissionCodes: [
       ...teamLeader,
       taskPermissions.update,
@@ -93,6 +99,7 @@ export const identityRoleTemplates: readonly IdentityRoleTemplate[] = [
       productionOutputPermissions.confirm,
       productionOutputPermissions.revoke,
       inventoryPermissions.viewFinishedProduct,
+      ...shipmentRecords,
     ],
   },
   {

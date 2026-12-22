@@ -13,6 +13,7 @@ import {
 } from 'vue';
 import {
   isProductionStockSource,
+  shipmentPermissions,
   type InventoryDirection,
   type InventoryItemKind,
   type InventorySourceType,
@@ -20,6 +21,7 @@ import {
 import type {
   InventoryCommandResultDto,
   InventoryOrderDetailDto,
+  ShipmentOptionDto,
 } from '../../api/generated/api.schemas';
 import {
   cancelInventoryOrder,
@@ -32,8 +34,11 @@ import {
   createProductionIssue,
   createProductionReturn,
   createPurchaseInbound,
+  createShipmentOutbound,
   getInventoryOrder,
+  linkShipment,
   listPurchaseInboundSources,
+  listUnlinkedShipments,
   updateInventoryOrder,
   updatePurchaseInbound,
 } from '../../api/generated/inventory';
@@ -45,6 +50,7 @@ import {
   draftFromOrder,
   inventoryDraftBody,
   newInventoryLine,
+  shipmentOutboundDraftBody,
   type InventoryDraft,
 } from './inventory-draft';
 import { inventoryOrderPermissions, inventoryOrderSources } from './inventory-navigation';
@@ -63,7 +69,7 @@ import { pendingOrderStatus } from './inventory-presentation';
 import { inventoryReadError } from './use-inventory-list';
 import { notifyPurchaseInboundChange } from './purchase-inbound-changes';
 
-export type InventoryOrderAction = 'edit' | 'confirm' | 'cancel';
+export type InventoryOrderAction = 'edit' | 'confirm' | 'cancel' | 'link';
 
 export type InventoryOrderIntent =
   | { mode: 'create'; sourceType?: InventorySourceType; receiptLineId?: string }
@@ -86,7 +92,13 @@ export function inventoryOrderActions(
   status: string,
   hasPermission: (permission: string) => boolean,
   sourceType?: InventorySourceType,
+  shipment?: InventoryOrderDetailDto['shipmentOutbound'],
 ): InventoryOrderAction[] {
+  if (sourceType === 'shipment' && status === 'completed') {
+    return shipment && !shipment.shipmentId && hasPermission(shipmentPermissions.link)
+      ? ['link']
+      : [];
+  }
   if (status !== pendingOrderStatus[direction] || sourceType === 'production_output') return [];
   const permissions = inventoryOrderPermissions(direction, sourceType);
   return (['edit', 'confirm', 'cancel'] as const).filter((action) => {
@@ -113,6 +125,7 @@ export function useInventoryOrderDialog(options: {
   const draft = ref<InventoryDraft>();
   const purchaseDraft = ref<PurchaseInboundDraft>();
   const productionDraft = ref<ProductionStockDraft>();
+  const shipmentToLink = shallowRef<ShipmentOptionDto>();
   const cancelReason = ref('');
   const showErrors = ref(false);
   let initialDraft = '';
@@ -158,6 +171,7 @@ export function useInventoryOrderDialog(options: {
       Boolean(draft.value && initialDraft !== JSON.stringify(draft.value)) ||
       Boolean(purchaseDraft.value && initialDraft !== JSON.stringify(purchaseDraft.value)) ||
       Boolean(productionDraft.value && initialDraft !== JSON.stringify(productionDraft.value)) ||
+      Boolean(shipmentToLink.value) ||
       Boolean(cancelReason.value.trim()),
   );
   const closeStatus = computed(() =>
@@ -174,6 +188,7 @@ export function useInventoryOrderDialog(options: {
           order.value.status,
           auth.hasPermission,
           order.value.sourceType,
+          order.value.shipmentOutbound,
         )
       : [],
   );
@@ -208,6 +223,7 @@ export function useInventoryOrderDialog(options: {
       draft.value = undefined;
       purchaseDraft.value = undefined;
       productionDraft.value = undefined;
+      shipmentToLink.value = undefined;
       const target = intent.value;
       if (
         target?.mode === 'create' &&
@@ -216,6 +232,8 @@ export function useInventoryOrderDialog(options: {
       ) {
         productionDraft.value = newProductionStockDraft();
         initialDraft = JSON.stringify(productionDraft.value);
+      } else if (target?.mode === 'create' && target.sourceType === 'shipment') {
+        setDraft({ reason: '', remark: '', shipment: {}, lines: [] });
       } else if (target?.mode === 'create' && target.sourceType !== 'purchase') {
         setDraft({ reason: '', remark: '', lines: [newInventoryLine(direction)] });
       } else if (target?.mode === 'create' && !target.receiptLineId) {
@@ -323,10 +341,34 @@ export function useInventoryOrderDialog(options: {
     return load();
   }
 
+  async function refreshShipmentDraft(): Promise<void> {
+    const shipment = draft.value?.shipment;
+    const previous = shipment?.record;
+    if (!shipment || !previous || !reads.isActive() || !isCurrent()) return;
+    const read = reads.begin(() => isCurrent() && draft.value?.shipment === shipment);
+    loading.value = true;
+    try {
+      const { data } = await listUnlinkedShipments(
+        { taskId: previous.taskId, shipmentNo: previous.shipmentNo },
+        { signal: read.signal },
+      );
+      if (!read.isCurrent()) return;
+      shipment.record = data.items.find((item) => item.id === previous.id);
+      submission.reset();
+      if (!shipment.record) ElMessage.warning('原发货单已不在待关联列表中，请重新核对。');
+    } catch (cause) {
+      if (read.isCurrent())
+        submission.failure.value = inventoryReadError(cause, '发货单未刷新，请重试。');
+    } finally {
+      if (read.isCurrent()) loading.value = false;
+    }
+  }
+
   function adoptLatest(): void {
     const latest = latestOrder.value;
     if (!latest || submission.submitting.value) return;
     order.value = latest;
+    shipmentToLink.value = undefined;
     latestOrder.value = undefined;
     submission.reset();
     if (intent.value?.mode === 'edit' && latest.status === pendingOrderStatus[direction])
@@ -345,7 +387,29 @@ export function useInventoryOrderDialog(options: {
     let result: InventoryCommandResultDto | undefined;
     const sourceType = entry?.sourceType ?? target.sourceType;
     const params = sourceType ? { sourceType } : undefined;
-    if (
+    if (target.mode === 'link') {
+      const shipment = shipmentToLink.value;
+      const outbound = entry?.shipmentOutbound;
+      if (
+        !shipment ||
+        !entry ||
+        !outbound ||
+        shipment.taskId !== outbound.taskId ||
+        shipment.productId !== outbound.productId ||
+        shipment.quantity !== outbound.quantity
+      )
+        return;
+      const body = {
+        version: shipment.version,
+        outboundId: entry.id,
+        outboundVersion: entry.version,
+      };
+      result = await submission.submit((request) => linkShipment(shipment.id, body, request));
+    } else if (target.mode === 'create' && sourceType === 'shipment') {
+      const body = draft.value && shipmentOutboundDraftBody(draft.value);
+      if (!body || (body.shipmentId && !auth.hasPermission(shipmentPermissions.link))) return;
+      result = await submission.submit((request) => createShipmentOutbound(body, request));
+    } else if (
       productionDraft.value &&
       target.mode === 'create' &&
       sourceType &&
@@ -440,9 +504,15 @@ export function useInventoryOrderDialog(options: {
           ? '整单已确认，库存已更新。'
           : mode === 'cancel'
             ? '单据已取消。'
-            : '草稿已保存。',
+            : mode === 'link'
+              ? '已关联发货单。'
+              : '草稿已保存。',
       );
-    options.onDone({ mode, id: result.id, sourceType });
+    options.onDone({
+      mode,
+      id: mode === 'link' && order.value ? order.value.id : result.id,
+      sourceType,
+    });
   }
 
   async function close(): Promise<void> {
@@ -460,6 +530,7 @@ export function useInventoryOrderDialog(options: {
     draft,
     purchaseDraft,
     productionDraft,
+    shipmentToLink,
     cancelReason,
     locked,
     closeStatus,
@@ -471,6 +542,7 @@ export function useInventoryOrderDialog(options: {
     close,
     load,
     refreshDetail,
+    refreshShipmentDraft,
     adoptLatest,
   };
 }

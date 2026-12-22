@@ -12,6 +12,8 @@ import {
   purchaseInboundPermissions as purchaseInbound,
   batchSupplierMaintenancePermissions,
   purchaseInboundRecordPermissions,
+  shipmentOutboundPermissions as shipmentOutbound,
+  shipmentPermissions,
   type InventorySourceType,
 } from '@mes/contracts/inventory';
 import { permissionMatches } from '@mes/utils';
@@ -77,6 +79,7 @@ import {
   PurchaseInboundRecordsQueryDto,
   PurchaseInboundSourceQueryDto,
   PurchaseInboundUpdateDto,
+  ShipmentOutboundDraftDto,
   UpdateInventoryOrderDto,
 } from './inventory.dto.js';
 import {
@@ -117,6 +120,7 @@ const orderViewPermissions = [
   purchaseInbound.view,
   issue.view,
   materialReturn.view,
+  shipmentOutbound.view,
 ];
 
 function orderPermission(
@@ -125,6 +129,12 @@ function orderPermission(
   action: Action,
 ): string {
   if (sourceType === 'purchase') return purchaseInbound[action];
+  if (sourceType === 'shipment') {
+    if (direction !== 'outbound' || action === 'update') {
+      throw new ForbiddenException('发货出库只允许新建、查看、确认和取消');
+    }
+    return shipmentOutbound[action];
+  }
   if (sourceType === 'production_output') {
     if (direction !== 'inbound' || (action !== 'view' && action !== 'confirm')) {
       throw new ForbiddenException('请在成品库存的入库单中办理产出入库');
@@ -147,6 +157,7 @@ function readableSources(
   const sources = (sourceType === undefined ? inventorySourceTypes : [sourceType]).filter(
     (source) =>
       (source !== 'production_output' || direction === 'inbound') &&
+      (source !== 'shipment' || direction === 'outbound') &&
       permissionMatches(permissions, orderPermission(direction, source, 'view')),
   );
   if (!sources.length) throw new ForbiddenException();
@@ -222,13 +233,21 @@ export class InventoryController {
   }
 
   @Get('batch-options')
-  @RequirePermission([...stockBatchOptionPermissions, materialAllocationPermissions.allocate])
+  @RequirePermission([
+    ...stockBatchOptionPermissions,
+    materialAllocationPermissions.allocate,
+    shipmentOutbound.create,
+  ])
   @ApiOperation({ operationId: 'listInventoryBatchOptions', summary: '制单时按对象查可用批次' })
   @ApiOkResponse({ type: InventoryBatchPageDto })
   batchOptions(@Query() query: InventoryBatchOptionQueryDto, @Req() request: ApiRequest) {
     if (
-      query.kind === 'finished_product' &&
-      !permissionMatches(request.principal?.permissions ?? [], stockBatchOptionPermissions)
+      !permissionMatches(request.principal?.permissions ?? [], [
+        ...stockBatchOptionPermissions,
+        query.kind === 'finished_product'
+          ? shipmentOutbound.create
+          : materialAllocationPermissions.allocate,
+      ])
     ) {
       throw new ForbiddenException();
     }
@@ -448,6 +467,28 @@ export class InventoryController {
     };
   }
 
+  @Post('shipment-outbounds')
+  @RequirePermission(shipmentOutbound.create)
+  @ApiOperation({
+    operationId: 'createShipmentOutbound',
+    summary: '保存发货出库草稿，可同时关联发货单',
+  })
+  @ApiHeader(idempotencyHeader)
+  @ApiCreatedResponse({ type: InventoryCommandResultDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  @ApiConflictResponse({ type: ApiErrorDto })
+  @ApiServiceUnavailableResponse({ type: ApiErrorDto })
+  createShipmentOutbound(@Body() body: ShipmentOutboundDraftDto, @Req() req: ApiRequest) {
+    const context = commandContext(req, 'outbound', 'shipment', 'create');
+    if (
+      body.shipmentId !== undefined &&
+      !permissionMatches(context.permissions, shipmentPermissions.link)
+    ) {
+      throw new ForbiddenException('关联发货单需要发货关联权限');
+    }
+    return this.inventory.createShipmentOutbound(body, context);
+  }
+
   @Post('purchase-inbounds')
   @RequirePermission(purchaseInbound.create)
   @ApiOperation({ operationId: 'createPurchaseInbound', summary: '保存采购入库草稿' })
@@ -541,6 +582,7 @@ export class InventoryController {
     purchaseInbound.confirm,
     issue.confirm,
     materialReturn.confirm,
+    shipmentOutbound.confirm,
   ])
   @ApiOperation({ operationId: 'confirmInventoryOrder', summary: '确认整单并记账' })
   @ApiHeader(idempotencyHeader)
@@ -571,6 +613,7 @@ export class InventoryController {
     purchaseInbound.cancel,
     issue.cancel,
     materialReturn.cancel,
+    shipmentOutbound.cancel,
   ])
   @ApiOperation({ operationId: 'cancelInventoryOrder', summary: '取消待确认草稿' })
   @ApiHeader(idempotencyHeader)

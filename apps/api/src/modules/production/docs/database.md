@@ -264,6 +264,12 @@
 
 库存模块的[待入库查询和入库单详情](../../inventory/output-inbound/infrastructure/queries/output-candidates.ts)只读 `production_output` 的 `id`、`task_id`、`card_id`、`card_no`、`remark`、`product_id`、`product_code`、`product_name`、`unit`、`quantity`、`status`、`confirmed_at`、`version` 及 `production_task` 的 `id`、`task_no`。
 
+## 发货出库怎样查任务？
+
+库存模块的[发货出库任务候选和发货汇总](../../inventory/shipments/infrastructure/queries/shipment-queries.ts)只读 `production_task` 的 `id`、`task_no`、`product_id`、`product_code`、`product_name`、`unit`、`planned_quantity`、`released_at` 和 `status`。登记发货和新建发货出库单时，通过[生产模块的公开接口](../public.ts)在同一事务内锁定任务并核对产品。生产任务页的发货记录还按[任务可见范围](../tasks/README.md#谁可以查看和办理)检查访问权限。
+
+两张单据和关联记录均由库存模块保存。按任务查发货单、出库单和批次见[从发货单查出库流水](../../inventory/docs/database.md#怎样从发货单查出库批次和流水)。
+
 ## 工单怎样查备料参考？
 
 根据 `production_work_order` 的 `product_id` 读取当前产品 BOM 的 `product_bom_line`，按 `material_id` 查物料和可用库存。参考用量取工单的 `planned_quantity` 乘以每行的 `quantity_per_unit`，只在查询时计算。更正产品后保留给原工单的数量从下文的需求明细查。办理条件见[工单备料与任务用料](material-demand.md#工单下达后研发和采购各做什么)。

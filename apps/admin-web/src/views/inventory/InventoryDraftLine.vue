@@ -34,6 +34,10 @@
           @update:model-value="selectItem"
         />
       </el-form-item>
+      <template v-else-if="shipmentTask">
+        <div>{{ shipmentTask.productName }}</div>
+        <div class="secondary-line">{{ shipmentTask.productCode }}</div>
+      </template>
       <template v-else-if="line.item">
         <div>{{ line.item.name }}</div>
         <div class="secondary-line">{{ line.item.code }}</div>
@@ -70,7 +74,8 @@
           :error="batches.failed.value"
           :has-more="batches.hasMore.value"
           :missing-selection-label="line.batch?.code"
-          placeholder="搜索库存批号、编码或名称"
+          :placeholder="shipmentTask ? '搜索库存批号' : '搜索库存批号、编码或名称'"
+          :empty-text="shipmentTask ? '该产品暂无匹配的可用批次，请核对入库情况' : undefined"
           :aria-label="`第 ${position} 行库存批次`"
           paginated
           @open="batches.open"
@@ -128,7 +133,7 @@
         />
       </el-form-item>
     </td>
-    <td>{{ line.item?.unit ?? '—' }}</td>
+    <td>{{ shipmentTask?.unit ?? line.item?.unit ?? '—' }}</td>
     <td>
       <el-input
         :model-value="line.remark"
@@ -176,7 +181,7 @@ import {
 import { computed, ref } from 'vue';
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
 import BatchDetailsFields from './BatchDetailsFields.vue';
-import type { InventoryItemOptionDto } from '../../api/generated/api.schemas';
+import type { InventoryItemOptionDto, ShipmentTaskDto } from '../../api/generated/api.schemas';
 import { listInventoryBatchOptions, listInventoryItemOptions } from '../../api/generated/inventory';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
@@ -195,6 +200,7 @@ const props = defineProps<{
   direction: InventoryDirection;
   position: number;
   groups: BatchGroup[];
+  shipmentTask?: ShipmentTaskDto;
   showErrors: boolean;
   disabled: boolean;
 }>();
@@ -216,7 +222,13 @@ const batches = usePagedSearchOptions({
   active: () => !props.disabled && line.value.mode === 'existing',
   async fetchPage(query, signal) {
     const { data } = await listInventoryBatchOptions(
-      { ...query, kind: props.kind, forOtherInbound: props.direction === 'inbound' || undefined },
+      {
+        ...query,
+        kind: props.kind,
+        forOtherInbound: props.direction === 'inbound' || undefined,
+        productId: props.shipmentTask?.productId,
+        batchStatus: props.shipmentTask ? 'available' : undefined,
+      },
       { signal, skipErrorHandling: true },
     );
     return data;

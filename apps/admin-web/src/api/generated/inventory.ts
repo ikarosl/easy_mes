@@ -15,6 +15,7 @@ import type {
   CorrectInventoryLineParams,
   CreateInventoryOrderDto,
   CreateInventoryOrderParams,
+  CreateShipmentDto,
   InventoryBalancePageDto,
   InventoryBatchPageDto,
   InventoryCommandResultDto,
@@ -25,6 +26,7 @@ import type {
   InventoryOrderPageDto,
   InventoryTransactionPageDto,
   InventoryVersionDto,
+  LinkShipmentDto,
   ListInventoryBalancesParams,
   ListInventoryBatchOptionsParams,
   ListInventoryBatchesParams,
@@ -42,6 +44,10 @@ import type {
   ListPurchaseInboundBatchesParams,
   ListPurchaseInboundRecordsParams,
   ListPurchaseInboundSourcesParams,
+  ListShipmentTaskOptionsParams,
+  ListShipmentsParams,
+  ListUnlinkedShipmentOutboundsParams,
+  ListUnlinkedShipmentsParams,
   OutputInboundCandidatePageDto,
   ProductionIssueCandidatePageDto,
   ProductionIssueDto,
@@ -53,8 +59,14 @@ import type {
   PurchaseInboundSourcePageDto,
   PurchaseInboundUpdateDto,
   PurchaseSourceOptionPageDto,
+  ShipmentOptionPageDto,
+  ShipmentOutboundDraftDto,
+  ShipmentOutboundOptionPageDto,
+  ShipmentPageDto,
+  ShipmentTaskPageDto,
   UpdateInventoryOrderDto,
   UpdateInventoryOrderParams,
+  UpdateShipmentDto,
 } from './api.schemas';
 
 import { apiRequest } from '../http';
@@ -367,6 +379,23 @@ export const updateInventoryBatchSupplier = (
   );
 };
 /**
+ * @summary 保存发货出库草稿，可同时关联发货单
+ */
+export const createShipmentOutbound = (
+  shipmentOutboundDraftDto: ShipmentOutboundDraftDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/shipment-outbounds`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: shipmentOutboundDraftDto,
+    },
+    options,
+  );
+};
+/**
  * @summary 保存采购入库草稿
  */
 export const createPurchaseInbound = (
@@ -439,6 +468,107 @@ export const cancelInventoryOrder = (
       headers: { 'Content-Type': 'application/json' },
       data: cancelInventoryOrderDto,
       params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询可办理发货出库的任务
+ */
+export const listShipmentTaskOptions = (
+  params?: ListShipmentTaskOptionsParams,
+  options?: SecondParameter<typeof apiRequest<ShipmentTaskPageDto>>,
+) => {
+  return apiRequest<ShipmentTaskPageDto>(
+    { url: `/api/inventory/shipment-task-options`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 仓库按任务选择待关联的发货单
+ */
+export const listUnlinkedShipments = (
+  params: ListUnlinkedShipmentsParams,
+  options?: SecondParameter<typeof apiRequest<ShipmentOptionPageDto>>,
+) => {
+  return apiRequest<ShipmentOptionPageDto>(
+    { url: `/api/inventory/unlinked-shipments`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 登记发货时选择已确认且待关联的发货出库单
+ */
+export const listUnlinkedShipmentOutbounds = (
+  params: ListUnlinkedShipmentOutboundsParams,
+  options?: SecondParameter<typeof apiRequest<ShipmentOutboundOptionPageDto>>,
+) => {
+  return apiRequest<ShipmentOutboundOptionPageDto>(
+    { url: `/api/inventory/unlinked-shipment-outbounds`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查询任务发货记录和累计数量
+ */
+export const listShipments = (
+  params: ListShipmentsParams,
+  options?: SecondParameter<typeof apiRequest<ShipmentPageDto>>,
+) => {
+  return apiRequest<ShipmentPageDto>(
+    { url: `/api/inventory/shipments`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 登记发货，可同时关联已确认的发货出库单
+ */
+export const createShipment = (
+  createShipmentDto: CreateShipmentDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/shipments`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: createShipmentDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 编辑发货记录及快递信息，已关联时不能修改发货数量
+ */
+export const updateShipment = (
+  id: string,
+  updateShipmentDto: UpdateShipmentDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/shipments/${encodeURIComponent(String(id))}`,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      data: updateShipmentDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 关联已确认的发货出库单
+ */
+export const linkShipment = (
+  id: string,
+  linkShipmentDto: LinkShipmentDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/shipments/${encodeURIComponent(String(id))}/link`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: linkShipmentDto,
     },
     options,
   );
@@ -660,6 +790,9 @@ export type UpdateInventoryBatchDetailsResult = NonNullable<
 export type UpdateInventoryBatchSupplierResult = NonNullable<
   Awaited<ReturnType<typeof updateInventoryBatchSupplier>>
 >;
+export type CreateShipmentOutboundResult = NonNullable<
+  Awaited<ReturnType<typeof createShipmentOutbound>>
+>;
 export type CreatePurchaseInboundResult = NonNullable<
   Awaited<ReturnType<typeof createPurchaseInbound>>
 >;
@@ -672,6 +805,19 @@ export type ConfirmInventoryOrderResult = NonNullable<
 export type CancelInventoryOrderResult = NonNullable<
   Awaited<ReturnType<typeof cancelInventoryOrder>>
 >;
+export type ListShipmentTaskOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listShipmentTaskOptions>>
+>;
+export type ListUnlinkedShipmentsResult = NonNullable<
+  Awaited<ReturnType<typeof listUnlinkedShipments>>
+>;
+export type ListUnlinkedShipmentOutboundsResult = NonNullable<
+  Awaited<ReturnType<typeof listUnlinkedShipmentOutbounds>>
+>;
+export type ListShipmentsResult = NonNullable<Awaited<ReturnType<typeof listShipments>>>;
+export type CreateShipmentResult = NonNullable<Awaited<ReturnType<typeof createShipment>>>;
+export type UpdateShipmentResult = NonNullable<Awaited<ReturnType<typeof updateShipment>>>;
+export type LinkShipmentResult = NonNullable<Awaited<ReturnType<typeof linkShipment>>>;
 export type ListProductionIssueTaskOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionIssueTaskOptions>>
 >;

@@ -12,7 +12,7 @@
 | `created_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)` | 当天第一次分配的时刻 |
 | `updated_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)` | 最大序号最近一次变化的时刻 |
 
-`(number_kind, number_date)` 为复合主键。表无外键，序号按字符串读出以保留大整数精度。工单与任务使用的计数类型见[生产工单表](../../../modules/production/docs/database.md#1-一张工单计划做什么)。入库单、出库单和批次的编号规则见[仓库表设计](../../../modules/inventory/docs/database.md#怎样保证确认和更正后能对上账)。
+`(number_kind, number_date)` 为复合主键。表无外键，序号按字符串读出以保留大整数精度。工单与任务使用的计数类型见[生产工单表](../../../modules/production/docs/database.md#1-一张工单计划做什么)。入库单、出库单、发货单和批次的编号规则见[仓库表设计](../../../modules/inventory/docs/database.md#怎样保证确认和更正后能对上账)。
 
 ## 怎样支持建议单号和历史补录？
 

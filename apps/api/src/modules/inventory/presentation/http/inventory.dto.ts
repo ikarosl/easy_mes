@@ -9,6 +9,7 @@ import {
   inventorySourceTypes,
   inventoryTargetModes,
   outputInboundLimit,
+  shipmentLinkStatuses,
   type InventorySourceType,
   type InventoryTargetMode,
 } from '@mes/contracts/inventory';
@@ -156,6 +157,13 @@ export class InventoryOrderQueryDto extends IntersectionType(
   @optional()
   @IsIn(inventoryOrderStatuses)
   status?: string;
+  @ApiPropertyOptional({
+    enum: shipmentLinkStatuses,
+    description: '发货出库关联状态，待关联不含已取消单据',
+  })
+  @optional()
+  @IsIn(shipmentLinkStatuses)
+  shipmentLinkStatus?: (typeof shipmentLinkStatuses)[number];
   @ApiPropertyOptional(idField) @optional() @validId() procurementReceiptLineId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() purchaseOrderLineId?: string;
   @ApiPropertyOptional({ maxLength: 100, description: '完整到货单号' })
@@ -213,7 +221,7 @@ export class InventoryOrderParamDto extends IntersectionType(
   InventoryDirectionDto,
   InventoryOrderIdDto,
 ) {}
-function validStockDate(value: unknown, withTime: boolean) {
+export function validStockDate(value: unknown, withTime: boolean) {
   if (typeof value !== 'string' || /\.\d{4}/.test(value)) return false;
   try {
     const date = withTime ? toBeijingISOString(value) : normalizeDateOnly(value);
@@ -345,6 +353,35 @@ export class ConfirmOutputInboundDto {
   @ValidateNested({ each: true })
   @Type(() => OutputInboundLineDto)
   outputs!: OutputInboundLineDto[];
+}
+class ShipmentOutboundLineDto extends PickType(InventoryDraftLineDto, [
+  'quantity',
+  'remark',
+] as const) {
+  @ApiProperty(idField) @validId() batchId!: string;
+}
+export class ShipmentOutboundDraftDto {
+  @ApiProperty(idField) @validId() taskId!: string;
+  @ApiPropertyOptional(idField) @optional() @validId() shipmentId?: string;
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    maximum: 4294967295,
+    description: '选择发货单时必填',
+  })
+  @optional()
+  @IsInt()
+  @Min(1)
+  @Max(4294967295)
+  shipmentVersion?: number;
+  @ApiProperty({ type: [ShipmentOutboundLineDto], minItems: 1, maxItems: inventoryMaxLines })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(inventoryMaxLines)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ShipmentOutboundLineDto)
+  lines!: ShipmentOutboundLineDto[];
 }
 export class CreateInventoryOrderDto extends IntersectionType(
   InventoryKindDto,

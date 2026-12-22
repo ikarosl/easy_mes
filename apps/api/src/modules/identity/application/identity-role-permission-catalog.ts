@@ -14,6 +14,8 @@ import {
   productionIssuePermissions,
   productionReturnPermissions,
   purchaseInboundPermissions,
+  shipmentPermissions,
+  shipmentOutboundPermissions,
 } from '@mes/contracts/inventory';
 import {
   productionOutputPermissions,
@@ -94,12 +96,37 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   ...[
     { group: '生产领料', permissions: productionIssuePermissions },
     { group: '生产退料', permissions: productionReturnPermissions },
+    { group: '发货出库', permissions: shipmentOutboundPermissions },
   ].flatMap(({ group, permissions }) => [
     { parentGroup: '仓储管理', group, name: '查看单据', code: permissions.view },
     { parentGroup: '仓储管理', group, name: '新建单据', code: permissions.create },
     { parentGroup: '仓储管理', group, name: '确认记账', code: permissions.confirm },
     { parentGroup: '仓储管理', group, name: '取消待确认单', code: permissions.cancel },
   ]),
+  {
+    parentGroup: '仓储管理',
+    group: '发货记录',
+    name: '查看发货记录',
+    code: shipmentPermissions.view,
+  },
+  {
+    parentGroup: '仓储管理',
+    group: '发货记录',
+    name: '登记发货',
+    code: shipmentPermissions.create,
+  },
+  {
+    parentGroup: '仓储管理',
+    group: '发货记录',
+    name: '编辑发货记录',
+    code: shipmentPermissions.update,
+  },
+  {
+    parentGroup: '仓储管理',
+    group: '发货记录',
+    name: '关联发货单和出库单',
+    code: shipmentPermissions.link,
+  },
   {
     parentGroup: '仓储管理',
     group: '批次取价',

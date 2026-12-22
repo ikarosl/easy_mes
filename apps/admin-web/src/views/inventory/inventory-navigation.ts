@@ -7,6 +7,7 @@ import {
   productionIssuePermissions,
   productionReturnPermissions,
   purchaseInboundPermissions,
+  shipmentOutboundPermissions,
   type InventoryDirection,
   type InventoryItemKind,
   type InventorySourceType,
@@ -27,6 +28,8 @@ export const inventoryPagePermissions = [
   ...inventoryViewPermissions.finished_product,
   ...sharedInventoryPagePermissions,
   outputInboundPermissions.view,
+  shipmentOutboundPermissions.view,
+  shipmentOutboundPermissions.create,
 ] as const;
 
 export const materialInventoryPagePermissions = [
@@ -62,6 +65,7 @@ export function inventoryOrderPermissions(
   if (sourceType === 'production_output') return outputInboundPermissions;
   if (sourceType === 'production_issue') return productionIssuePermissions;
   if (sourceType === 'production_return') return productionReturnPermissions;
+  if (sourceType === 'shipment') return shipmentOutboundPermissions;
   return orderPermissions[direction];
 }
 
@@ -70,7 +74,7 @@ export function inventoryOrderSources(
   direction: InventoryDirection,
 ): InventorySourceType[] {
   if (kind === 'finished_product') {
-    return direction === 'inbound' ? ['other', 'production_output'] : ['other'];
+    return direction === 'inbound' ? ['other', 'production_output'] : ['other', 'shipment'];
   }
   return direction === 'inbound'
     ? ['other', 'purchase', 'production_return']
@@ -82,6 +86,7 @@ export function canCorrectInventoryMovement(
   sourceType: InventorySourceType,
   hasPermission: (permission: string) => boolean,
 ): boolean {
+  if (sourceType === 'shipment') return false;
   const permissions = inventoryOrderPermissions(direction, sourceType);
   return (
     !!permissions.create && hasPermission(permissions.create) && hasPermission(permissions.confirm)

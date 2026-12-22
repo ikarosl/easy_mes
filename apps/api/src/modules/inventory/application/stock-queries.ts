@@ -2,6 +2,7 @@ import type {
   InventoryItemKind as InventoryKind,
   InventoryDirection,
   InventorySourceType,
+  shipmentLinkStatuses,
 } from '@mes/contracts/inventory';
 import type {
   PurchaseInboundReceiptQuery,
@@ -37,6 +38,7 @@ export interface InventoryOrderSearch extends Pick<
   procurementReceiptLineId?: string;
   receiptNo?: string;
   status?: string;
+  shipmentLinkStatus?: (typeof shipmentLinkStatuses)[number];
 }
 
 export interface InventoryPage<T> {
@@ -111,6 +113,18 @@ export interface InventoryTransaction {
   correctionId: string | null;
 }
 
+export interface ShipmentOutboundInfo {
+  taskId: string;
+  taskNo: string;
+  productId: string;
+  shipmentId: string | null;
+  shipmentNo: string | null;
+  linkedBy: string | null;
+  linkedAt: string | null;
+  quantity: number;
+  unit: string;
+}
+
 export interface InventoryOrder {
   id: string;
   orderNo: string;
@@ -121,6 +135,7 @@ export interface InventoryOrder {
   version: number;
   lineCount: number;
   matchedReceiptQuantity?: string;
+  shipmentOutbound?: ShipmentOutboundInfo;
   reason: string | null;
   remark: string | null;
   createdAt: string;

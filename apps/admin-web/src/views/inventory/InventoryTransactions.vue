@@ -86,6 +86,7 @@
             <el-button
               v-if="
                 row.sourceType !== 'production_output' &&
+                row.sourceType !== 'shipment' &&
                 canViewOrder(row.direction, row.sourceType)
               "
               link

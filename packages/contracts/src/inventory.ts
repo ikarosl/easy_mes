@@ -49,6 +49,24 @@ export const outputInboundPermissions = {
   confirm: 'warehouse:output-inbounds:confirm',
 } as const;
 
+export const shipmentPermissions = {
+  view: 'warehouse:shipments:view',
+  create: 'warehouse:shipments:create',
+  update: 'warehouse:shipments:update',
+  link: 'warehouse:shipments:link',
+} as const;
+
+export const shipmentOutboundPermissions = {
+  view: 'warehouse:shipment-outbounds:view',
+  create: 'warehouse:shipment-outbounds:create',
+  confirm: 'warehouse:shipment-outbounds:confirm',
+  cancel: 'warehouse:shipment-outbounds:cancel',
+} as const;
+
+export const shipmentLinkStatuses = ['linked', 'unlinked'] as const;
+export const shipmentLogisticsLimit = 100;
+export const shipmentRemarkLimit = 2000;
+
 export const purchaseInboundPermissions = {
   view: 'warehouse:purchase-inbounds:view',
   create: 'warehouse:purchase-inbounds:create',
@@ -112,6 +130,7 @@ export const inventorySourceTypes = [
   'production_issue',
   'production_return',
   'production_output',
+  'shipment',
 ] as const;
 export type InventorySourceType = (typeof inventorySourceTypes)[number];
 

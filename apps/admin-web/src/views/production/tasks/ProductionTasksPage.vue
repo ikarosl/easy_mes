@@ -285,6 +285,11 @@
                         >更正产品</el-dropdown-item
                       >
                       <el-dropdown-item
+                        v-if="canViewShipments && row.releasedAt"
+                        @click="openShipments(row)"
+                        >发货记录</el-dropdown-item
+                      >
+                      <el-dropdown-item
                         v-if="canViewAllocations && row.status !== 'draft'"
                         @click="openAllocations(row)"
                         >库存分配</el-dropdown-item
@@ -325,7 +330,7 @@
     <TaskDetailDialog
       v-if="detailId"
       ref="detailDialog"
-      :visible="pageActive && !mutation && !outputTask && !materialTask"
+      :visible="pageActive && !taskDialogOpen"
       :task="selectedTask"
       :history="detailHistory"
       :scope="scope"
@@ -333,6 +338,7 @@
       :failed="detailFailed"
       :can-view-work-order="canViewWorkOrder"
       :can-view-tracking="canViewTracking"
+      :can-view-shipments="canViewShipments"
       :can-view-purchases="canViewPurchases"
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
@@ -340,6 +346,7 @@
       @edit="openEditor"
       @command="openCommand"
       @outputs="openOutput"
+      @shipments="openShipments"
       @materials="openMaterials"
       @open-work-order="openWorkOrder"
       @open-tracking="openTracking"
@@ -373,6 +380,14 @@
       :scope="scope"
       @close="outputTask = undefined"
     />
+    <TaskShipmentDialog
+      v-if="shipmentTask && canViewShipments"
+      :key="shipmentTask.id"
+      :visible="pageActive"
+      :task="shipmentTask"
+      :scope="scope"
+      @close="shipmentTask = undefined"
+    />
     <TaskMaterialDemandsDialog
       v-if="materialTask"
       :key="materialTask.id"
@@ -392,7 +407,7 @@
 <script setup lang="ts">
 import { useTaskAccess, type TaskFormMode } from './use-task-access';
 import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
-import { materialAllocationPermissions } from '@mes/contracts/inventory';
+import { materialAllocationPermissions, shipmentPermissions } from '@mes/contracts/inventory';
 import { purchaseOrderPermissions } from '@mes/contracts/procurement';
 import {
   taskFinishModeLabels,
@@ -433,6 +448,7 @@ import TaskFormDialog from './TaskFormDialog.vue';
 import TaskLifecycleDialog from './TaskLifecycleDialog.vue';
 import TaskMaterialDemandsDialog from './TaskMaterialDemandsDialog.vue';
 import TaskOutputDialog from './TaskOutputDialog.vue';
+import TaskShipmentDialog from './TaskShipmentDialog.vue';
 import { publishTaskChange } from './task-changes';
 import {
   canChangeTaskWorkOrder,
@@ -479,6 +495,9 @@ const canTransition = computed(() => auth.hasPermission(taskPermissions.transiti
 const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));
 const canViewTracking = computed(() => auth.hasPermission(trackingPermissions.view));
 const canViewPurchases = computed(() => auth.hasPermission(purchaseOrderPermissions.view));
+const canViewShipments = computed(
+  () => auth.hasPermission(taskPermissions.view) && auth.hasPermission(shipmentPermissions.view),
+);
 const canViewAllocations = computed(
   () =>
     auth.hasPermission(taskPermissions.view) &&
@@ -492,7 +511,7 @@ const actionColumnWidth = computed(() => {
     canTransition.value
   )
     return 282;
-  return canViewAllocations.value ? 192 : 156;
+  return canViewAllocations.value || canViewShipments.value ? 192 : 156;
 });
 
 const {
@@ -515,6 +534,7 @@ const detailFailed = ref(false);
 const selectedTask = shallowRef<ProductionTask>();
 const taskTable = ref<TableInstance>();
 const outputTask = shallowRef<ProductionTaskItem>();
+const shipmentTask = shallowRef<ProductionTaskItem>();
 const materialTask = shallowRef<ProductionTaskItem>();
 const detailReads = useLatestReadRequest(() => (detailLoading.value = false));
 const actionLoadingId = ref<string>();
@@ -526,6 +546,15 @@ type Mutation =
   | { type: 'form'; mode: TaskFormMode; task?: ProductionTask }
   | { type: 'command'; task: ProductionTask; command: TaskCommand };
 const mutation = shallowRef<Mutation>();
+const taskDialogOpen = computed(
+  () =>
+    !!(
+      mutation.value ||
+      outputTask.value ||
+      materialTask.value ||
+      (shipmentTask.value && canViewShipments.value)
+    ),
+);
 type MutationDialog = { submitting: boolean; dirty: boolean };
 const detailDialog = useTemplateRef<MutationDialog>('detailDialog');
 const pendingSteps = computed(() => detailDialog.value?.dirty || detailDialog.value?.submitting);
@@ -552,6 +581,7 @@ function canCancel(task: ProductionTaskItem): boolean {
 }
 function hasMoreActions(task: ProductionTaskItem): boolean {
   return (
+    (canViewShipments.value && !!task.releasedAt) ||
     (canViewAllocations.value && task.status !== 'draft') ||
     canEdit(task, 'market') ||
     (!!task.ownerId && canEdit(task, 'assign')) ||
@@ -562,7 +592,7 @@ function hasMoreActions(task: ProductionTaskItem): boolean {
 }
 
 function openDetail(id: string): void {
-  if (pendingSteps.value || mutation.value || outputTask.value || materialTask.value) return;
+  if (pendingSteps.value || taskDialogOpen.value) return;
   actionReads.invalidate();
   if (detailId.value !== id) selectedTask.value = undefined;
   detailId.value = id;
@@ -627,13 +657,20 @@ function openAllocations(task: ProductionTaskItem): void {
 }
 
 function openOutput(task: ProductionTaskItem): void {
-  if (mutation.value || outputTask.value || materialTask.value) return;
+  if (taskDialogOpen.value) return;
   actionReads.invalidate();
   outputTask.value = task;
 }
 
+function openShipments(task: ProductionTaskItem): void {
+  if (taskDialogOpen.value || !scope.isCurrent() || !canViewShipments.value || !task.releasedAt)
+    return;
+  actionReads.invalidate();
+  shipmentTask.value = task;
+}
+
 function openMaterials(task: ProductionTaskItem): void {
-  if (mutation.value || outputTask.value || materialTask.value || !scope.isCurrent()) return;
+  if (taskDialogOpen.value || !scope.isCurrent()) return;
   actionReads.invalidate();
   materialTask.value = task;
 }
@@ -661,21 +698,9 @@ async function prepareMutation(
   row: ProductionTaskItem,
   create: (task: ProductionTask) => Mutation | undefined,
 ): Promise<void> {
-  if (
-    mutation.value ||
-    outputTask.value ||
-    materialTask.value ||
-    !scope.isCurrent() ||
-    !pageActive.value
-  )
-    return;
+  if (taskDialogOpen.value || !scope.isCurrent() || !pageActive.value) return;
   const read = actionReads.begin(
-    () =>
-      scope.isCurrent() &&
-      pageActive.value &&
-      !mutation.value &&
-      !outputTask.value &&
-      !materialTask.value,
+    () => scope.isCurrent() && pageActive.value && !taskDialogOpen.value,
   );
   actionLoadingId.value = row.id;
   try {
@@ -741,9 +766,7 @@ function locateTask(): void {
     route.name !== 'production-tasks' ||
     typeof id !== 'string' ||
     detailId.value === id ||
-    mutation.value ||
-    outputTask.value ||
-    materialTask.value
+    taskDialogOpen.value
   )
     return;
   if (!/^[1-9][0-9]{0,19}$/u.test(id)) return;
@@ -773,13 +796,9 @@ watch(
   },
 );
 
-watch(
-  [() => route.name, () => route.query.taskId, pageActive, mutation, outputTask, materialTask],
-  locateTask,
-  {
-    immediate: true,
-  },
-);
+watch([() => route.name, () => route.query.taskId, pageActive, taskDialogOpen], locateTask, {
+  immediate: true,
+});
 onMounted(loadTasks);
 onActivated(() => {
   pageActive.value = true;

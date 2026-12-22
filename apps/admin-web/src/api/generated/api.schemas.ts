@@ -1672,6 +1672,7 @@ export const InventoryTransactionDtoSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
 } as const;
 
 export interface InventoryTransactionDto {
@@ -1712,6 +1713,22 @@ export interface InventoryItemOptionPageDto {
   items: InventoryItemOptionDto[];
 }
 
+export interface ShipmentOutboundInfoDto {
+  taskId: string;
+  taskNo: string;
+  productId: string;
+  /** @nullable */
+  shipmentId: string | null;
+  /** @nullable */
+  shipmentNo: string | null;
+  /** @nullable */
+  linkedBy: string | null;
+  /** @nullable */
+  linkedAt: string | null;
+  quantity: number;
+  unit: string;
+}
+
 export type InventoryOrderDtoKind =
   (typeof InventoryOrderDtoKind)[keyof typeof InventoryOrderDtoKind];
 
@@ -1737,6 +1754,7 @@ export const InventoryOrderDtoSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
 } as const;
 
 export interface InventoryOrderDto {
@@ -1750,6 +1768,7 @@ export interface InventoryOrderDto {
   lineCount: number;
   /** 按到货行查询时，本单对应该行的数量，已入库取更正后数量 */
   matchedReceiptQuantity?: string;
+  shipmentOutbound?: ShipmentOutboundInfoDto;
   /** @nullable */
   reason: string | null;
   /**
@@ -1917,6 +1936,7 @@ export const InventoryOrderDetailDtoSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
 } as const;
 
 export interface InventoryOrderDetailDto {
@@ -1930,6 +1950,7 @@ export interface InventoryOrderDetailDto {
   lineCount: number;
   /** 按到货行查询时，本单对应该行的数量，已入库取更正后数量 */
   matchedReceiptQuantity?: string;
+  shipmentOutbound?: ShipmentOutboundInfoDto;
   /** @nullable */
   reason: string | null;
   /**
@@ -2144,6 +2165,39 @@ export interface BatchSupplierUpdateDto {
    * @pattern ^[1-9][0-9]{0,19}$
    */
   supplierId: string | null;
+}
+
+export interface ShipmentOutboundLineDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+}
+
+export interface ShipmentOutboundDraftDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  shipmentId?: string;
+  /**
+   * 选择发货单时必填
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  shipmentVersion?: number;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: ShipmentOutboundLineDto[];
 }
 
 export interface PurchaseInboundLineDto {
@@ -2361,6 +2415,198 @@ export interface CancelInventoryOrderDto {
    * @maxLength 2000
    */
   reason: string;
+}
+
+export interface ShipmentTaskDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  taskNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  plannedQuantity: number;
+}
+
+export interface ShipmentTaskPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ShipmentTaskDto[];
+}
+
+export interface ShipmentOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  shipmentNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  unit: string;
+  quantity: number;
+  shippedAt: string;
+  version: number;
+}
+
+export interface ShipmentOptionPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ShipmentOptionDto[];
+}
+
+export interface ShipmentOutboundOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  orderNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  unit: string;
+  quantity: number;
+  confirmedAt: string;
+  version: number;
+}
+
+export interface ShipmentOutboundOptionPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ShipmentOutboundOptionDto[];
+}
+
+export interface ShipmentDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  shipmentNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  unit: string;
+  quantity: number;
+  shippedAt: string;
+  version: number;
+  taskNo: string;
+  productCode: string;
+  productName: string;
+  /** @nullable */
+  carrier: string | null;
+  /** @nullable */
+  trackingNo: string | null;
+  /** @nullable */
+  remark: string | null;
+  createdAt: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  createdBy: string;
+  /** @nullable */
+  createdByName: string | null;
+  updatedAt: string;
+  /** @nullable */
+  outboundId: string | null;
+  /** @nullable */
+  outboundNo: string | null;
+  /** @nullable */
+  outboundStatus: string | null;
+  /** @nullable */
+  linkedAt: string | null;
+  /** @nullable */
+  linkedBy: string | null;
+  /** @nullable */
+  linkedByName: string | null;
+}
+
+export interface ShipmentPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ShipmentDto[];
+  /** 任务当前产品和单位的累计发货量，不随筛选变化 */
+  shippedQuantity: string;
+  /** 其中已关联且已确认出库的数量 */
+  linkedQuantity: string;
+}
+
+export interface CreateShipmentDto {
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  shippedAt: string;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  carrier?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  trackingNo?: string | null;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  outboundId?: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  outboundVersion?: number;
+}
+
+export interface UpdateShipmentDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+  shippedAt: string;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  carrier?: string | null;
+  /**
+   * @maxLength 100
+   * @nullable
+   */
+  trackingNo?: string | null;
+  /**
+   * @maxLength 2000
+   * @nullable
+   */
+  remark?: string | null;
+}
+
+export interface LinkShipmentDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  outboundId: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  outboundVersion: number;
 }
 
 export interface MaterialAllocationTaskDto {
@@ -7965,6 +8211,8 @@ export type ListInventoryOrdersParams = {
   kind: ListInventoryOrdersKind;
   sourceType?: ListInventoryOrdersSourceType;
   status?: ListInventoryOrdersStatus;
+  /** 发货出库关联状态，待关联不含已取消单据 */
+  shipmentLinkStatus?: ListInventoryOrdersShipmentLinkStatus;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   procurementReceiptLineId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -8008,6 +8256,7 @@ export const ListInventoryOrdersSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
 } as const;
 
 export type ListInventoryOrdersStatus =
@@ -8018,6 +8267,14 @@ export const ListInventoryOrdersStatus = {
   pending_picking: 'pending_picking',
   completed: 'completed',
   cancelled: 'cancelled',
+} as const;
+
+export type ListInventoryOrdersShipmentLinkStatus =
+  (typeof ListInventoryOrdersShipmentLinkStatus)[keyof typeof ListInventoryOrdersShipmentLinkStatus];
+
+export const ListInventoryOrdersShipmentLinkStatus = {
+  linked: 'linked',
+  unlinked: 'unlinked',
 } as const;
 
 export type CreateInventoryOrderParams = {
@@ -8033,6 +8290,7 @@ export const CreateInventoryOrderSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
 } as const;
 
 export type UpdateInventoryOrderParams = {
@@ -8048,6 +8306,7 @@ export const UpdateInventoryOrderSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
 } as const;
 
 export type ListInventoryLineCorrectionsParams = {
@@ -8073,6 +8332,7 @@ export const CorrectInventoryLineSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
 } as const;
 
 export type ListOutputInboundCandidatesParams = {
@@ -8156,6 +8416,7 @@ export const ConfirmInventoryOrderSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
 } as const;
 
 export type CancelInventoryOrderParams = {
@@ -8171,6 +8432,70 @@ export const CancelInventoryOrderSourceType = {
   production_issue: 'production_issue',
   production_return: 'production_return',
   production_output: 'production_output',
+  shipment: 'shipment',
+} as const;
+
+export type ListShipmentTaskOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  taskNo?: string;
+};
+
+export type ListUnlinkedShipmentsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @maxLength 100 */
+  shipmentNo?: string;
+};
+
+export type ListUnlinkedShipmentOutboundsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @maxLength 100 */
+  orderNo?: string;
+};
+
+export type ListShipmentsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId: string;
+  /** @maxLength 100 */
+  shipmentNo?: string;
+  linkStatus?: ListShipmentsLinkStatus;
+};
+
+export type ListShipmentsLinkStatus =
+  (typeof ListShipmentsLinkStatus)[keyof typeof ListShipmentsLinkStatus];
+
+export const ListShipmentsLinkStatus = {
+  linked: 'linked',
+  unlinked: 'unlinked',
 } as const;
 
 export type ListInventoryMaterialAllocationTasksParams = {

@@ -31,9 +31,24 @@ import { InventoryController } from './presentation/http/inventory.controller.js
 import { confirmOutputInbound } from './output-inbound/infrastructure/confirm-output-inbound.js';
 import { listOutputInboundCandidates } from './output-inbound/infrastructure/queries/output-candidates.js';
 import { ProductionStockModule } from './production-stock/production-stock.module.js';
+import { createShipmentOutbound } from './shipment-outbound/infrastructure/shipment-outbound-write.js';
+import { ShipmentController } from './shipments/presentation/shipment.controller.js';
+import { ShipmentRepository } from './shipments/application/shipment.repository.js';
+import {
+  listShipmentTasks,
+  listShipments,
+  listUnlinkedShipments,
+  listShipmentOutbounds,
+} from './shipments/infrastructure/queries/shipment-queries.js';
+import {
+  createShipment,
+  updateShipment,
+  linkShipment,
+} from './shipments/infrastructure/shipment-write.js';
 import { InventoryMaterialAllocationModule } from './allocation/inventory-material-allocation.module.js';
 
 const inventoryRepository = {
+  createShipmentOutbound,
   listOutputInboundCandidates,
   confirmOutputInbound,
   updateBatchSupplier,
@@ -58,9 +73,22 @@ const inventoryRepository = {
   cancelOrder: cancelStockOrder,
 } satisfies InventoryRepository;
 
+const shipments = {
+  listTasks: listShipmentTasks,
+  list: listShipments,
+  listUnlinked: listUnlinkedShipments,
+  listOutbounds: listShipmentOutbounds,
+  create: createShipment,
+  update: updateShipment,
+  link: linkShipment,
+} satisfies ShipmentRepository;
+
 @Module({
   imports: [IdentityModule, InventoryMaterialAllocationModule, ProductionStockModule],
-  controllers: [InventoryController],
-  providers: [{ provide: InventoryRepository, useValue: inventoryRepository }],
+  controllers: [InventoryController, ShipmentController],
+  providers: [
+    { provide: InventoryRepository, useValue: inventoryRepository },
+    { provide: ShipmentRepository, useValue: shipments },
+  ],
 })
 export class InventoryModule {}
