@@ -1,33 +1,18 @@
 <template>
-  <CompactFilterPanel
-    v-if="keywordLabel && compactFilters"
-    class="inventory-compact-query"
-    :label="label + '筛选'"
-    :loading="loading"
-    @apply="$emit('search')"
-    @clear="$emit('reset')"
-  >
-    <el-form-item :label="keywordLabel">
-      <el-input
-        v-model="keyword"
-        clearable
-        maxlength="120"
-        :placeholder="placeholder"
-      />
-    </el-form-item>
-    <slot name="filters" />
-  </CompactFilterPanel>
   <section
-    v-else-if="keywordLabel"
+    v-if="keywordLabel || $slots.filters"
     class="inventory-query"
-    :class="{ 'query-with-refresh': refreshInQuery }"
-    :aria-label="keywordLabel"
+    :class="{ 'query-with-refresh': refreshInQuery, 'query-with-more': $slots.filterActions }"
+    :aria-label="`${label}筛选`"
   >
     <el-form
       inline
       @submit.prevent="$emit('search')"
     >
-      <el-form-item :label="keywordLabel">
+      <el-form-item
+        v-if="keywordLabel"
+        :label="keywordLabel"
+      >
         <el-input
           v-model="keyword"
           clearable
@@ -44,7 +29,14 @@
           >查询</el-button
         >
         <el-button @click="$emit('reset')">重置</el-button>
+        <slot name="filterActions" />
       </el-form-item>
+      <div
+        v-if="$slots.extraFilters"
+        class="extra-filters"
+      >
+        <slot name="extraFilters" />
+      </div>
     </el-form>
     <InventoryListRefresh
       v-if="refreshInQuery"
@@ -93,7 +85,6 @@
 </template>
 
 <script setup lang="ts">
-import CompactFilterPanel from '../../components/CompactFilterPanel.vue';
 import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
@@ -102,7 +93,6 @@ import InventoryListRefresh from './InventoryListRefresh.vue';
 defineProps<{
   label: string;
   keywordLabel?: string;
-  compactFilters?: boolean;
   placeholder?: string;
   loading: boolean;
   error: string;
@@ -125,17 +115,8 @@ defineEmits<{
 </script>
 
 <style scoped>
-.inventory-compact-query {
-  margin-bottom: 12px;
-}
-.inventory-compact-query :deep(.el-form-item) {
-  --filter-field-width: 9.5rem;
-}
-.inventory-compact-query :deep(.el-select) {
-  width: 100%;
-}
-.inventory-compact-query :deep(.el-form-item.is-error) {
-  margin-bottom: 16px;
+.extra-filters :deep(.el-form-item.is-error) {
+  margin-bottom: 20px;
 }
 .inventory-query,
 .inventory-table-panel {
@@ -160,8 +141,17 @@ defineEmits<{
   margin-bottom: 10px;
 }
 
+.query-with-more :deep(.el-form-item:not(:last-child)) {
+  margin-right: 14px;
+}
+
 .inventory-query :deep(.el-input) {
   width: min(260px, 100%);
+}
+
+.extra-filters :deep(.el-input) {
+  width: 268px;
+  max-width: 100%;
 }
 
 .inventory-table-panel :deep(.inline-hint) {

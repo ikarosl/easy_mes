@@ -43,7 +43,7 @@
               link
               type="primary"
               :aria-label="
-                row.correctionId ? `查看原单 ${row.orderNo} 第 ${row.lineNo} 行` : undefined
+                row.correctionId ? `查看原单 ${row.orderNo} 明细 ID ${row.lineId}` : undefined
               "
               @click="openOrder(row)"
             >
@@ -51,7 +51,7 @@
             </el-button>
             <span v-else>{{ row.orderNo }}</span>
             <div class="transaction-line">
-              第 {{ row.lineNo }} 行 ·
+              ID {{ row.lineId }} ·
               {{ inventoryOrderTypeLabel(row.direction, row.sourceType) }}
               <template v-if="row.correctionId"> · 数量更正</template>
             </div>
@@ -84,7 +84,10 @@
         >
           <template #default="{ row }">
             <el-button
-              v-if="canViewOrder(row.direction, row.sourceType)"
+              v-if="
+                row.sourceType !== 'production_output' &&
+                canViewOrder(row.direction, row.sourceType)
+              "
               link
               type="primary"
               @click="openOrder(row, true)"

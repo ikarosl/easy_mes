@@ -3,6 +3,7 @@
     :model-value="active && Boolean(intent)"
     :title="title"
     :width="dialogWidth"
+    :body-class="productionDraft ? 'inline-compact-pagination' : undefined"
     :show-close="closeStatus !== 'saving'"
     :close-on-press-escape="closeStatus !== 'saving'"
     :before-close="() => void closeDialog()"
@@ -90,7 +91,7 @@
           ><template v-if="kind === 'material'">其他入库不能选采购批次。</template
           >展开明细可填有效期至、库位、参数和批次备注。</InlineHint
         >
-        <InlineHint v-else>草稿保存后可继续编辑。确认整单时才会更新库存。</InlineHint>
+        <InlineHint v-else>有编辑权限时，确认前可修改草稿。确认整单时才会更新库存。</InlineHint>
         <InventoryDraftForm
           v-model="draft"
           :kind="kind"
@@ -136,7 +137,7 @@
           单据状态已更新，请核对当前状态。
         </InlineHint>
         <InventoryOrderDetails
-          v-if="!directCorrectionId"
+          :filters="filters"
           v-show="!correctionLine"
           :show-corrections="showCorrections"
           ref="details"
@@ -160,11 +161,6 @@
           :refresh-order="refreshDetail"
           @corrected="completeLineCorrection"
         />
-        <InlineHint
-          v-else-if="directCorrectionId"
-          tone="warning"
-          >找不到可更正的明细，请刷新入库单。</InlineHint
-        >
         <el-form
           v-if="intent?.mode === 'cancel' && order.status === pendingOrderStatus[direction]"
           label-position="top"
@@ -209,36 +205,21 @@
         @click="closeDialog"
         >关闭</el-button
       >
-      <template v-if="submissionIntent?.mode === 'detail' && order && !directCorrectionId">
-        <el-button
-          v-for="action in actions"
-          :key="action"
-          :type="action === 'confirm' ? 'primary' : undefined"
-          @click="$emit('act', action, order.id, order.sourceType)"
-          >{{ actionLabel(action, order.sourceType) }}</el-button
-        >
-      </template>
-      <template v-else-if="!directCorrectionId">
-        <el-button
-          v-if="
-            submissionIntent?.mode === 'confirm' &&
-            order?.sourceType === 'purchase' &&
-            actions.includes('edit')
-          "
-          :disabled="locked"
-          @click="$emit('act', 'edit', order.id, order.sourceType)"
-          >编辑草稿</el-button
-        >
-        <el-button
-          v-if="
-            submissionIntent?.mode === 'confirm' &&
-            order?.sourceType === 'production_issue' &&
-            actions.includes('cancel')
-          "
-          :disabled="locked"
-          @click="$emit('act', 'cancel', order.id, order.sourceType)"
-          >取消领料单</el-button
-        >
+      <template v-if="!correctionLine">
+        <template v-if="intent?.mode === 'detail' && order">
+          <el-button
+            v-if="actions.includes('edit')"
+            :disabled="locked"
+            @click="$emit('act', 'edit', order.id, order.sourceType)"
+            >编辑草稿</el-button
+          >
+          <el-button
+            v-if="actions.includes('cancel')"
+            :disabled="locked"
+            @click="$emit('act', 'cancel', order.id, order.sourceType)"
+            >{{ order.sourceType === 'production_issue' ? '取消领料单' : '取消单据' }}</el-button
+          >
+        </template>
         <el-button
           v-if="canSubmit || submission.submitting.value"
           :disabled="Boolean(duplicateConfirmation)"
@@ -273,7 +254,7 @@ import ProductionStockDraftForm from './ProductionStockDraftForm.vue';
 import { inventoryTextLimit } from './inventory-draft';
 import { duplicateReceiptLineIds } from './purchase-inbound-draft';
 import { notifyPurchaseInboundChange } from './purchase-inbound-changes';
-import type { OrderLocation } from './inventory-navigation';
+import type { InboundFilters, OrderLocation } from './inventory-navigation';
 import {
   inventoryDirectionLabels,
   inventoryOrderConfirmLabel,
@@ -295,7 +276,7 @@ const props = defineProps<{
   direction: InventoryDirection;
   lineId?: string;
   showCorrections?: boolean;
-  directCorrectionId?: string;
+  filters?: InboundFilters;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -363,14 +344,10 @@ let orderPosition:
     }
   | undefined;
 
-watch(
-  [detailOrderId, () => props.lineId, () => props.directCorrectionId],
-  ([, , directId]) => {
-    orderPosition = undefined;
-    correctionId.value = directId;
-  },
-  { immediate: true },
-);
+watch([detailOrderId, () => props.lineId], () => {
+  orderPosition = undefined;
+  correctionId.value = undefined;
+});
 
 const dialogWidth = computed(() => {
   if (correctionId.value) return 'min(660px, calc(100% - 24px))';
@@ -471,12 +448,6 @@ const cancelHint = computed(() => {
   return '库存余额保持原数。';
 });
 
-function actionLabel(action: InventoryOrderAction, sourceType: InventorySourceType): string {
-  if (action === 'confirm') return inventoryOrderConfirmLabel(props.direction, sourceType);
-  if (action === 'cancel' && sourceType === 'production_issue') return '取消领料单';
-  return action === 'edit' ? '编辑' : '取消';
-}
-
 function focusDetail(): void {
   if (lineCorrections.value) lineCorrections.value.focus();
   else void details.value?.locateLine();
@@ -502,10 +473,6 @@ async function openLineCorrections(lineId: string, event: MouseEvent): Promise<v
 }
 
 async function returnToOrder(): Promise<void> {
-  if (props.directCorrectionId) {
-    emit('close');
-    return;
-  }
   correctionId.value = undefined;
   await nextTick();
   if (orderPosition) {
@@ -526,7 +493,7 @@ async function closeDialog(): Promise<void> {
 
 function completeLineCorrection(): void {
   if (correctionLine.value?.purchaseSource) notifyPurchaseInboundChange([correctionLine.value]);
-  if (!props.directCorrectionId) void refreshDetail();
+  void refreshDetail();
   emit('line-corrected');
   void returnToOrder();
 }

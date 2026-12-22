@@ -179,11 +179,7 @@ export function useInventoryOrderDialog(options: {
   );
   const submissionIntent = computed((): InventoryOrderIntent | undefined => {
     const target = intent.value;
-    if (
-      target?.mode === 'detail' &&
-      (order.value?.sourceType === 'purchase' || order.value?.sourceType === 'production_issue') &&
-      actions.value.includes('confirm')
-    ) {
+    if (target?.mode === 'detail' && actions.value.includes('confirm')) {
       return { ...target, mode: 'confirm' };
     }
     return target;

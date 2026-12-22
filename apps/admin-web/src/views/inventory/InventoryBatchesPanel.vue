@@ -25,7 +25,10 @@
     >
       <el-button @click="$emit('open-allocations')">库存分配</el-button>
     </template>
-    <template #filters>
+    <template
+      v-if="!materialId"
+      #filters
+    >
       <el-form-item label="批次状态">
         <el-select
           v-model="status"
