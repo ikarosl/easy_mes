@@ -110,6 +110,7 @@ const migrationsKeepingInitialTables = new Set([
   '0043_manual_production_output',
   '0044_catalog_text_limits',
   '0045_task_preparation',
+  '0049_tracking_report_input',
   singleMaterialsMigration,
 ]);
 

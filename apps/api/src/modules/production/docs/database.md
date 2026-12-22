@@ -23,10 +23,10 @@
 | `step_code` / `step_name` | VARCHAR(100) | 选任务工序时取任务下达时的工序编码和名称，按标准工序单独登记时取登记或最近一次更换工序时的编码和名称 |
 | `operator_id` / `operator_code` / `operator_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 实际操作员的名册 ID、编号和姓名，更正时同步更新 |
 | `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 确认报工或办理整盘报废的组长及当时编号、姓名 |
-| `input_quantity` | INT UNSIGNED | 到站时的盘量或辅助报工手填的投入量。上一道报废更正时，可能同步修改尚未报工的本站投入量 |
+| `input_quantity` | INT UNSIGNED，可空，默认 NULL | 辅助报工手填。追踪卡待报工时留空，按[最新盘量推算投入量](workbench-reporting.md#投入量报废量和报工量怎么算)，完成本站时保存。整盘报废后恢复待报工时重新置空 |
 | `scrap_quantity` | INT UNSIGNED，默认 0 | 本站有效报废量。随盘报废按异常的 `work_report_id` 核对，辅助报工直接填报 |
 | `adjustment_quantity` | INT，默认 0 | 本站待报工时人工复点增减之和，可为负数 |
-| `reported_quantity` | INT UNSIGNED，存储生成列 | 数据库按投入量加复点增减再减报废量计算。待报工时只作预计数量 |
+| `reported_quantity` | INT UNSIGNED，可空，存储生成列 | 数据库按投入量加复点增减再减报废量计算。待报工时为 NULL，工作台显示当前盘量作为预计报工量。见[投入量迁移](../../../../../../packages/database/migrations/0049_tracking_report_input.up.sql) |
 | `completed_by` | ID，可空，默认 NULL | 提交报工的登录账号 ID |
 | `completed_at` | DATETIME(3)，可空，默认 NULL | 本站完成时间或辅助报工登记时间。待报工时和提交账号一同留空 |
 

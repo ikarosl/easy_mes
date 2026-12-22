@@ -127,6 +127,10 @@ Remove-Item Env:ALLOW_DEMO_SEED
 
 `0048_finished_product_shipments` 新建[发货单和发货出库关联表](../../apps/api/src/modules/inventory/docs/database.md#怎样从发货单查出库批次和流水)。已有出库单和角色授权保留。更新 API 和管理端后，按[办理分工](../../apps/api/src/modules/inventory/docs/shipments.md#怎样分配办理权限)给已有角色补选权限。两张新表都为空时才可通过迁移命令撤回。
 
+## 升级到 0049 时，待报工的投入量怎么办？
+
+核对工作台待确认的请求，暂停 API 和其他写入进程并备份。迁移将待报工的追踪卡[报工明细](../../apps/api/src/modules/production/docs/database.md#怎样汇总追踪卡和辅助报工)的投入量置空，已完成的报工和辅助报工保留原值。升级后更新 API 和管理端并刷新工作台。迁移中断或需要回退时，保持停写并恢复升级前的备份。
+
 ## 中断后怎样恢复？
 
 同一目标库的迁移进程通过 MySQL 会话锁串行执行。运行器检查已登记的文件名、编号、两份 SQL 的 SHA-256 校验和，并校验初始建表的存在状态。迁移会先登记 `applying` 或 `reverting`，等 MySQL 完成 DDL 后再登记 `applied` 或 `reverted`。降级之后仍保留文件校验和。

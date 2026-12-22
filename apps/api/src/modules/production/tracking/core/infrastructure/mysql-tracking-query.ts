@@ -3,6 +3,7 @@ import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { cardReadyForOutputSql } from './mysql-tracking-output-condition.js';
+import { trackingInputQuantity } from './mysql-work-report.js';
 import type {
   ReportDateRange,
   TrackingCardFilter,
@@ -112,7 +113,8 @@ interface TrackingVisitRow extends RowDataPacket {
   completed_at: string | null;
   completed_by: string | null;
   completion_kind: TrackingCompletionKind | null;
-  input_quantity: number;
+  input_quantity: number | null;
+  card_quantity: number;
   scrap_quantity: number;
   adjustment_quantity: number;
   reported_quantity: number | null;
@@ -202,7 +204,7 @@ const cardFrom = `production_tracking_card c
   LEFT JOIN production_output o ON o.active_card_id = c.id
   LEFT JOIN production_work_order w ON w.id = t.work_order_id
   LEFT JOIN production_task_step s ON s.id = c.current_task_step_id AND s.task_id = c.task_id`;
-const visitColumns = `v.id, v.card_id, c.card_no, c.task_id, t.task_no, v.task_step_id AS step_id,
+const visitColumns = `v.id, v.card_id, c.card_no, c.quantity AS card_quantity, c.task_id, t.task_no, v.task_step_id AS step_id,
   s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
   v.personnel_id, v.personnel_code, v.personnel_name, v.operator_id, v.operator_code, v.operator_name,
   r.report_leader_id, r.report_leader_code, r.report_leader_name, v.arrived_at, v.arrived_by,
@@ -375,7 +377,7 @@ const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
   r.report_leader_id, r.report_leader_code, r.report_leader_name,
   r.completed_at, r.completed_by, r.input_quantity,r.scrap_quantity,r.adjustment_quantity,r.reported_quantity,
-  t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.version AS card_version,
+  t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.quantity AS card_quantity, c.version AS card_version,
   s.id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
   (${auxiliaryCorrectionWindowSql}) AS can_correct,
   IF(r.report_type = 'auxiliary', (${latestAuxiliaryCorrectionSql}), NULL) AS latest_correction_id,
@@ -676,7 +678,7 @@ function mapVisit(row: TrackingVisitRow): TrackingVisit {
       row.completed_at === null ? null : beijingWallDateTimeToISOString(row.completed_at),
     completedBy: row.completed_by,
     completionKind: row.completion_kind,
-    inputQuantity: row.input_quantity,
+    inputQuantity: row.input_quantity ?? trackingInputQuantity(row.card_quantity, row),
     scrapQuantity: row.scrap_quantity,
     adjustmentQuantity: row.adjustment_quantity,
     reportedQuantity: row.reported_quantity,
