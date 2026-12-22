@@ -204,6 +204,7 @@ const props = defineProps<{
   position: number;
   groups: BatchGroup[];
   shipmentTask?: ShipmentDraftTask;
+  shipmentBatchIds?: readonly (string | undefined)[];
   showErrors: boolean;
   disabled: boolean;
 }>();
@@ -250,16 +251,21 @@ watch(batches.items, (current, previous) => {
   );
 });
 
-function batchDisabled(batch: InventoryBatchDto) {
-  return Boolean(props.shipmentTask) && BigInt(batch.availableQuantity) <= 0n;
-}
-
 const batchOptions = computed(() =>
-  batches.items.value.map((batch) => ({
-    value: batch.id,
-    label: `${batch.batchCode} · ${batch.code} · ${batch.name} · 可用 ${formatInventoryQuantity(batch.availableQuantity)} ${batch.unit}`,
-    disabled: batchDisabled(batch),
-  })),
+  batches.items.value.map((batch) => {
+    const selectedIndex =
+      props.shipmentBatchIds?.findIndex(
+        (id, index) => id === batch.id && index + 1 !== props.position,
+      ) ?? -1;
+    const selected = selectedIndex >= 0 ? ` · 第 ${selectedIndex + 1} 行已选` : '';
+    return {
+      value: batch.id,
+      label: `${batch.batchCode}${selected} · ${batch.code} · ${batch.name} · 可用 ${formatInventoryQuantity(batch.availableQuantity)} ${batch.unit}`,
+      disabled:
+        selectedIndex >= 0 ||
+        (Boolean(props.shipmentTask) && BigInt(batch.availableQuantity) <= 0n),
+    };
+  }),
 );
 const ownGroup = computed(() => props.groups.find((group) => group.key === line.value.newBatchKey));
 const matchingGroups = computed(() =>
@@ -312,7 +318,7 @@ function selectBatch(id: string | null): void {
     if (!id) update({ item: null, batch: null, batchFields: batchFieldsFrom() });
     return;
   }
-  if (batchDisabled(batch)) return;
+  if (batchOptions.value.find((option) => option.value === id)?.disabled) return;
   const itemId = props.kind === 'material' ? batch.materialId : batch.productId;
   if (itemId)
     update({

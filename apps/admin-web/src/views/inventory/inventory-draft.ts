@@ -209,17 +209,32 @@ interface ShipmentStockLine {
   quantity: number | undefined;
 }
 
-export function shipmentStockShortage(lines: readonly ShipmentStockLine[]): string | undefined {
-  const totals = new Map<string, number>();
-  for (const { batch, quantity } of lines) {
-    if (batch && quantity !== undefined && !lineQuantityError(quantity))
-      totals.set(batch.id, (totals.get(batch.id) ?? 0) + quantity);
+export function shipmentBatchIssue(
+  lines: readonly ShipmentStockLine[],
+): { kind: 'duplicate' | 'shortage'; message: string } | undefined {
+  const seen = new Set<string>();
+  for (const { batch } of lines) {
+    if (!batch) continue;
+    if (seen.has(batch.id))
+      return {
+        kind: 'duplicate',
+        message: `批次 ${batch.code} 重复，同一张发货出库单中每个批次只能填一行。`,
+      };
+    seen.add(batch.id);
   }
-  for (const { batch, item } of lines) {
-    if (batch?.availableQuantity === undefined || !item) continue;
-    const total = totals.get(batch.id) ?? 0;
-    if (BigInt(total) > BigInt(batch.availableQuantity))
-      return `批次 ${batch.code} 本单合计出库 ${formatInventoryQuantity(total)} ${item.unit}，可用库存 ${formatInventoryQuantity(batch.availableQuantity)} ${item.unit}。`;
+  for (const { batch, item, quantity } of lines) {
+    if (
+      batch?.availableQuantity === undefined ||
+      !item ||
+      quantity === undefined ||
+      lineQuantityError(quantity)
+    )
+      continue;
+    if (BigInt(quantity) > BigInt(batch.availableQuantity))
+      return {
+        kind: 'shortage',
+        message: `批次 ${batch.code} 本次出库 ${formatInventoryQuantity(quantity)} ${item.unit}，可用库存 ${formatInventoryQuantity(batch.availableQuantity)} ${item.unit}。`,
+      };
   }
 }
 
@@ -229,7 +244,7 @@ function shipmentLines(draft: InventoryDraft): ShipmentOutboundUpdateDto['lines'
   const total = shipmentOutboundTotal(draft.lines);
   if (
     total > inventoryMaxQuantity ||
-    shipmentStockShortage(draft.lines) ||
+    shipmentBatchIssue(draft.lines) ||
     (original?.shipmentId && total !== original.quantity) ||
     (record &&
       (record.taskId !== task.taskId ||

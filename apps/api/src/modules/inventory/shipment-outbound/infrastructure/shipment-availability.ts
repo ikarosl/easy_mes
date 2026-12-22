@@ -1,6 +1,6 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
-import { sortedStockIds } from '../../infrastructure/stock-write-shared.js';
+import { invalidStockDraft, sortedStockIds } from '../../infrastructure/stock-write-shared.js';
 
 interface BatchAvailability extends RowDataPacket {
   id: string;
@@ -30,19 +30,32 @@ export async function readShipmentAvailability(
   return batches;
 }
 
-// 草稿不预留库存。保存和确认时均按本单同一批次所有有效明细的合计核对。
+// 草稿不预留库存。保存和确认时都要核对本单有效明细的批次和可用库存。
 export async function requireShipmentAvailability(
   db: PoolConnection,
   lines: readonly { batchId: string | null; quantity: number }[],
   action: 'save' | 'confirm',
 ) {
-  const totals = new Map<string, number>();
+  const quantities = new Map<string, number>();
+  let duplicateId: string | undefined;
   for (const { batchId, quantity } of lines) {
     if (!batchId) throw new Error('发货出库明细缺少库存批次');
-    totals.set(batchId, (totals.get(batchId) ?? 0) + quantity);
+    if (quantities.has(batchId)) {
+      duplicateId = batchId;
+      break;
+    }
+    quantities.set(batchId, quantity);
   }
-  const batches = await readShipmentAvailability(db, totals.keys(), true);
-  for (const [id, quantity] of totals) {
+  const batches = await readShipmentAvailability(db, quantities.keys(), true);
+  if (duplicateId) {
+    const batch = batches.get(duplicateId);
+    if (!batch) throw new Error('未取得已锁定的发货出库批次');
+    const hint = action === 'save' ? '请' : '请编辑草稿，';
+    invalidStockDraft(
+      `批次 ${batch.batchCode} 在本单中重复。${hint}将同批数量合并为一行并核对备注，或改选其他批次。`,
+    );
+  }
+  for (const [id, quantity] of quantities) {
     const batch = batches.get(id);
     if (!batch) throw new Error('未取得已锁定的发货出库批次');
     if (BigInt(quantity) > BigInt(batch.availableQuantity)) {
@@ -53,7 +66,7 @@ export async function requireShipmentAvailability(
       throw new BusinessRuleError(
         'conflict',
         'INSUFFICIENT_AVAILABLE_STOCK',
-        `批次 ${batch.batchCode} 合计出库量 ${quantity} ${batch.unit}，${action === 'save' ? '保存' : '确认'}时可用库存 ${batch.availableQuantity} ${batch.unit}。${hint}`,
+        `批次 ${batch.batchCode} 出库量 ${quantity} ${batch.unit}，${action === 'save' ? '保存' : '确认'}时可用库存 ${batch.availableQuantity} ${batch.unit}。${hint}`,
       );
     }
   }

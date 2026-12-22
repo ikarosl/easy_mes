@@ -57,10 +57,15 @@
         {{ draft.shipment.original.unit }}。
       </InlineHint>
       <InlineHint
-        v-if="shortage"
+        v-if="batchIssue"
         tone="danger"
       >
-        {{ shortage }}请减少该批次的出库量或更换批次。
+        {{ batchIssue.message }}
+        {{
+          batchIssue.kind === 'duplicate'
+            ? '请核对数量和备注，只保留一行或更换批次。'
+            : '请减少该批次的出库量或更换批次。'
+        }}
       </InlineHint>
       <InlineHint
         v-if="showErrors && !draft.lines.length"
@@ -110,6 +115,7 @@
               :direction="direction"
               :groups="groups"
               :shipment-task="draft.shipment?.task"
+              :shipment-batch-ids="shipmentBatchIds"
               :show-errors="showErrors"
               :disabled="disabled"
               @update:model-value="draft.lines[index] = $event"
@@ -143,7 +149,7 @@ import {
   inventoryTextLimit,
   newInventoryLine,
   shipmentOutboundTotal,
-  shipmentStockShortage,
+  shipmentBatchIssue,
   type InventoryDraft,
 } from './inventory-draft';
 
@@ -157,7 +163,10 @@ defineProps<{
 const draft = defineModel<InventoryDraft>({ required: true });
 const groups = computed(() => buildBatchGroups(draft.value.lines));
 const total = computed(() => shipmentOutboundTotal(draft.value.lines));
-const shortage = computed(() => draft.value.shipment && shipmentStockShortage(draft.value.lines));
+const shipmentBatchIds = computed(() =>
+  draft.value.shipment ? draft.value.lines.map((line) => line.batch?.id) : undefined,
+);
+const batchIssue = computed(() => draft.value.shipment && shipmentBatchIssue(draft.value.lines));
 
 function refreshStock(batches: InventoryBatchDto[]): void {
   const balances = new Map(batches.map((batch) => [batch.id, batch.availableQuantity]));

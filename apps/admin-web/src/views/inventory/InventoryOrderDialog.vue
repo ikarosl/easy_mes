@@ -88,13 +88,13 @@
       </template>
       <template v-else-if="draft">
         <InlineHint v-if="draft.shipment && intent?.mode === 'edit'">
-          可换批次、调整数量或填写备注。任务和发货单不能更换。<template
+          每个批次只能填一行。可换批次、调整数量或填写备注。任务和发货单不能更换。<template
             v-if="order?.shipmentOutbound?.shipmentId"
             >出库量合计须与发货数量一致。</template
           >
         </InlineHint>
         <InlineHint v-else-if="draft.shipment">
-          可选多个批次，同一批次的出库量合计不能超过可用库存。保存草稿不预留库存，确认出库后才扣减。
+          可选多个批次，每个批次只能填一行，出库量不能超过该批次的可用库存。保存草稿不预留库存，确认出库后才扣减。
         </InlineHint>
         <InlineHint v-else-if="direction === 'inbound'"
           ><template v-if="kind === 'material'">其他入库不能选采购批次。</template
@@ -112,16 +112,17 @@
       </template>
       <template v-else-if="order">
         <InlineHint
-          v-if="shipmentShortage"
+          v-if="shipmentIssue"
           tone="danger"
         >
-          {{ shipmentShortage }}
+          {{ shipmentIssue.message }}
           {{
             actions.includes('edit')
-              ? '请点「编辑草稿」调整批次或数量。'
+              ? '请点「编辑草稿」核对并调整明细。'
               : '请有编辑权限的仓管员调整草稿。'
           }}
           <el-button
+            v-if="shipmentIssue.kind === 'shortage'"
             link
             type="primary"
             :disabled="locked"
@@ -286,8 +287,8 @@
           :disabled="
             Boolean(
               duplicateConfirmation ||
-              shipmentShortage ||
-              (draft?.shipment && shipmentStockShortage(draft.lines)),
+              shipmentIssue ||
+              (draft?.shipment && shipmentBatchIssue(draft.lines)),
             )
           "
           type="primary"
@@ -320,7 +321,7 @@ import InventoryOrderDetails from './InventoryOrderDetails.vue';
 import PurchaseInboundDraftForm from './PurchaseInboundDraftForm.vue';
 import ProductionStockDraftForm from './ProductionStockDraftForm.vue';
 import ShipmentOptionField from './ShipmentOptionField.vue';
-import { inventoryTextLimit, shipmentStockShortage } from './inventory-draft';
+import { inventoryTextLimit, shipmentBatchIssue } from './inventory-draft';
 import { duplicateReceiptLineIds } from './purchase-inbound-draft';
 import { notifyPurchaseInboundChange } from './purchase-inbound-changes';
 import type { InboundFilters, OrderLocation } from './inventory-navigation';
@@ -481,9 +482,9 @@ const isPendingShipmentDetail = computed(
     order.value?.sourceType === 'shipment' &&
     order.value.status === pendingOrderStatus.outbound,
 );
-const shipmentShortage = computed(() => {
+const shipmentIssue = computed(() => {
   if (!isPendingShipmentDetail.value || !order.value) return;
-  return shipmentStockShortage(
+  return shipmentBatchIssue(
     order.value.lines.map((line) => ({
       batch: line.batchId
         ? {
