@@ -149,11 +149,6 @@ defineEmits<{
   width: min(260px, 100%);
 }
 
-.extra-filters :deep(.el-input) {
-  width: 268px;
-  max-width: 100%;
-}
-
 .inventory-table-panel :deep(.inline-hint) {
   margin: 0 16px 8px;
 }

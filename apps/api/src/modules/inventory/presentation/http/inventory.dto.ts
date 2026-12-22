@@ -148,7 +148,8 @@ export class InventoryOrderSourceQueryDto {
   sourceType?: InventorySourceType;
 }
 export class InventoryOrderQueryDto extends IntersectionType(
-  InventoryOptionQueryDto,
+  InventoryPageQueryDto,
+  InventoryKindDto,
   InventoryOrderSourceQueryDto,
 ) {
   @ApiPropertyOptional({ enum: inventoryOrderStatuses })
@@ -163,12 +164,30 @@ export class InventoryOrderQueryDto extends IntersectionType(
   @IsString()
   @MaxLength(100)
   receiptNo?: string;
-  @ApiPropertyOptional({ maxLength: 100, description: '完整出入库单号' })
+  @ApiPropertyOptional({
+    maxLength: 100,
+    description: '出入库单号，完整单号精确匹配，也可输入部分单号',
+  })
   @optional()
   @Transform(trim)
   @IsString()
   @MaxLength(100)
   orderNo?: string;
+  @ApiPropertyOptional({ maxLength: 200, description: '按明细中的物料或产品编码、名称查询' })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  itemKeyword?: string;
+  @ApiPropertyOptional({
+    maxLength: 100,
+    description: '库存批号，完整批号精确匹配，也可输入部分批号',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  batchCode?: string;
 }
 export class PurchaseInboundRecordsQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;

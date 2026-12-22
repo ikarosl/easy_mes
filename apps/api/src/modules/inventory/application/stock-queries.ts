@@ -20,14 +20,22 @@ export interface StockSearch {
   batchId?: string;
   batchCode?: string;
   transactionId?: string;
-  procurementReceiptLineId?: string;
   purchaseOrderLineId?: string;
-  receiptNo?: string;
-  orderNo?: string;
   batchStatus?: string;
   forOtherInbound?: boolean;
   positiveAvailableOnly?: boolean;
   positiveAvailableToAllocateOnly?: boolean;
+}
+
+export interface InventoryOrderSearch extends Pick<
+  StockSearch,
+  'page' | 'pageSize' | 'purchaseOrderLineId' | 'batchCode'
+> {
+  kind: InventoryKind;
+  orderNo?: string;
+  itemKeyword?: string;
+  procurementReceiptLineId?: string;
+  receiptNo?: string;
   status?: string;
 }
 

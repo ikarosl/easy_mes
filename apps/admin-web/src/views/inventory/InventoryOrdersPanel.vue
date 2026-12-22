@@ -23,7 +23,7 @@
           class="order-number-filter"
           clearable
           maxlength="100"
-          :placeholder="`完整${directionLabel}单号`"
+          placeholder="可输入部分单号"
           @clear="search"
         />
       </el-form-item>
@@ -77,16 +77,22 @@
       v-if="moreFilters"
       #extraFilters
     >
-      <el-form-item label="关键字">
+      <el-form-item :label="kind === 'material' ? '物料' : '产品'">
         <el-input
-          v-model="keyword"
+          v-model="itemKeyword"
           clearable
-          maxlength="120"
-          :placeholder="
-            kind === 'material'
-              ? '部分单号、物料编码、名称或批号'
-              : '部分单号、产品编码、名称或批号'
-          "
+          maxlength="200"
+          placeholder="编码或名称"
+          @clear="search"
+        />
+      </el-form-item>
+      <el-form-item label="库存批号">
+        <el-input
+          v-model="batchCode"
+          class="order-number-filter"
+          clearable
+          maxlength="100"
+          placeholder="可输入部分批号"
           @clear="search"
         />
       </el-form-item>
@@ -97,6 +103,7 @@
         >
           <el-input
             v-model="purchaseOrderLineId"
+            class="order-number-filter"
             clearable
             inputmode="numeric"
             placeholder="采购明细 ID"
@@ -414,7 +421,8 @@ watch(
   },
 );
 
-const keyword = ref('');
+const itemKeyword = ref('');
+const batchCode = ref('');
 const orderNo = ref(props.inboundFilters?.orderNo ?? '');
 const purchaseOrderLineId = ref(props.inboundFilters?.purchaseOrderLineId ?? '');
 const purchaseLineError = ref('');
@@ -423,16 +431,21 @@ const receiptLineId = ref(props.inboundFilters?.receiptLineId ?? '');
 const receiptLineError = ref('');
 const extraFilterCount = computed(
   () =>
-    [keyword.value, purchaseOrderLineId.value, receiptNo.value, receiptLineId.value].filter(
-      (value) => value.trim(),
-    ).length,
+    [
+      itemKeyword.value,
+      batchCode.value,
+      purchaseOrderLineId.value,
+      receiptNo.value,
+      receiptLineId.value,
+    ].filter((value) => value.trim()).length,
 );
 const moreFilters = ref(extraFilterCount.value > 0);
 const status = ref<InventoryOrderStatus | ''>('');
 const sourceTypeFilter = ref<InventorySourceType | ''>('');
 const revision = ref(0);
 let filters: InboundFilters & {
-  keyword?: string;
+  itemKeyword?: string;
+  batchCode?: string;
   status?: InventoryOrderStatus;
   sourceType?: InventorySourceType;
 } = { ...props.inboundFilters };
@@ -477,7 +490,8 @@ watch(
     receiptNo.value = value.receiptNo ?? '';
     receiptLineId.value = value.receiptLineId ?? '';
     receiptLineError.value = '';
-    keyword.value = '';
+    itemKeyword.value = '';
+    batchCode.value = '';
     status.value = '';
     sourceTypeFilter.value = '';
     moreFilters.value = extraFilterCount.value > 0;
@@ -510,7 +524,8 @@ function search(): void {
   if (isMaterialInbound && !sameInboundFilters(inbound)) emit('filter-inbound', inbound);
   filters = {
     ...inbound,
-    keyword: keyword.value.trim() || undefined,
+    itemKeyword: itemKeyword.value.trim() || undefined,
+    batchCode: batchCode.value.trim() || undefined,
     status: status.value || undefined,
     sourceType: sourceTypeFilter.value || undefined,
   };
@@ -518,7 +533,8 @@ function search(): void {
 }
 
 function reset(): void {
-  keyword.value = '';
+  itemKeyword.value = '';
+  batchCode.value = '';
   status.value = '';
   sourceTypeFilter.value = '';
   orderNo.value = '';

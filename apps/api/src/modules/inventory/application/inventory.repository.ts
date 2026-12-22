@@ -10,6 +10,7 @@ import type {
   InventoryMaterialDemandSearch,
   InventoryOrder,
   InventoryOrderDetail,
+  InventoryOrderSearch,
   InventoryPage,
   InventoryTransaction,
   OutputInboundCandidate,
@@ -148,7 +149,7 @@ export abstract class InventoryRepository {
   ): Promise<InventoryPage<InventoryItemOption>>;
   abstract listOrders(
     direction: InventoryDirection,
-    query: StockSearch & { kind: InventoryKind },
+    query: InventoryOrderSearch,
     sourceTypes: readonly InventorySourceType[],
   ): Promise<InventoryPage<InventoryOrder>>;
   abstract readOrder(

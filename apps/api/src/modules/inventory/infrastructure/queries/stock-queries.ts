@@ -7,6 +7,7 @@ import { getPool, withActiveConnection, withTransaction } from '@mes/database';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { businessNumberPrefix } from '../../../../common/numbering/mysql-business-number.js';
 import { outstandingMaterialTotalsQuery } from '../../../production/public.js';
 import { receiptLineIdsByNumberQuery } from '../../../procurement/receipts/public.js';
 import { readPurchasePricingQuote, readPurchaseSourceLines } from '../../../procurement/public.js';
@@ -22,6 +23,7 @@ import type {
   InventoryLineCorrection,
   InventoryOrder,
   InventoryOrderDetail,
+  InventoryOrderSearch,
   InventoryPage,
   InventoryTransaction,
   ProductionStockLineSource,
@@ -31,7 +33,7 @@ import { readPurchaseInboundSources } from './purchase-inbound-sources.js';
 import { readPostedBatchPurchases } from './posted-batch-purchases.js';
 import { readReturnSources } from '../../production-stock/infrastructure/queries/production-stock-queries.js';
 import { readOutputSources } from '../../output-inbound/infrastructure/queries/output-candidates.js';
-import { like, pageOf, searchText } from './stock-page.js';
+import { pageOf, searchText } from './stock-page.js';
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
 
@@ -255,54 +257,99 @@ function orderDates(row: InventoryOrder): InventoryOrder {
   };
 }
 
-export function listOrders(
+function numberFilter(column: string, prefix: string, term: string | undefined, values: string[]) {
+  if (!term) return '';
+  const number = term.toUpperCase();
+  if (number.startsWith(prefix) && /^\d{8}-[1-9]\d*$/.test(number.slice(prefix.length))) {
+    values.push(number);
+    return ` AND ${column} = ?`;
+  }
+  // 输入八位日期时补齐该字段的编号前缀，其他片段仍可从编号中间匹配。
+  if (/^\d{8}$/.test(number)) {
+    values.push(`${prefix}${number}-%`);
+  } else if (number.startsWith(prefix) && /^[\d-]*$/.test(number.slice(prefix.length))) {
+    values.push(number + '%');
+  } else {
+    return searchText([column], term, values);
+  }
+  return ` AND ${column} LIKE ? ESCAPE '!'`;
+}
+
+function matchingOrderLines(
   direction: InventoryDirection,
-  query: StockSearch & { kind: InventoryKind },
-  sourceTypes: readonly InventorySourceType[],
+  query: InventoryOrderSearch,
+  values: string[],
 ) {
-  const bySource = query.purchaseOrderLineId || query.procurementReceiptLineId || query.receiptNo;
-  let sql = orderSelect(direction, direction === 'inbound' && !!query.procurementReceiptLineId);
-  const values: string[] = [];
-  if (direction === 'inbound' && bySource) {
-    sql += ` JOIN (SELECT inbound_id, SUM(COALESCE(effective_quantity, quantity)) AS quantity
-      FROM inbound_detail WHERE is_removed = 0`;
+  let sql = ` FROM ${direction}_detail d`;
+  if (query.batchCode) sql += ' JOIN item_batch b ON b.id = d.batch_id';
+  sql += ' WHERE d.is_removed = 0';
+  if (direction === 'inbound') {
     if (query.purchaseOrderLineId) {
-      sql += ' AND purchase_order_line_id = CAST(? AS UNSIGNED)';
+      sql += ' AND d.purchase_order_line_id = CAST(? AS UNSIGNED)';
       values.push(query.purchaseOrderLineId);
     }
     if (query.procurementReceiptLineId) {
-      sql += ' AND procurement_receipt_line_id = CAST(? AS UNSIGNED)';
+      sql += ' AND d.procurement_receipt_line_id = CAST(? AS UNSIGNED)';
       values.push(query.procurementReceiptLineId);
     }
     if (query.receiptNo) {
-      sql += ` AND procurement_receipt_line_id IN (${receiptLineIdsByNumberQuery()})`;
+      sql += ` AND d.procurement_receipt_line_id IN (${receiptLineIdsByNumberQuery()})`;
       values.push(query.receiptNo);
     }
-    sql += ' GROUP BY inbound_id) matched ON matched.inbound_id = h.id';
   }
-  values.push(query.kind, ...sourceTypes);
+  sql += searchText(['d.item_code_snapshot', 'd.item_name_snapshot'], query.itemKeyword, values);
+  sql += numberFilter(
+    'b.batch_code',
+    businessNumberPrefix.inventory_batch,
+    query.batchCode,
+    values,
+  );
+  return sql;
+}
+
+export function listOrders(
+  direction: InventoryDirection,
+  query: InventoryOrderSearch,
+  sourceTypes: readonly InventorySourceType[],
+) {
+  const bySource = query.purchaseOrderLineId || query.procurementReceiptLineId || query.receiptNo;
+  const matchReceiptLine = direction === 'inbound' && !!query.procurementReceiptLineId;
+  const values: string[] = [query.kind, ...sourceTypes];
   let where = ` WHERE h.item_kind = ? AND ${stockSourceFilter(sourceTypes)}`;
-  if (direction === 'inbound' && bySource) where += " AND h.source_type = 'purchase'";
-  if (query.orderNo) {
-    where += ` AND h.${direction}_no = ?`;
-    values.push(query.orderNo);
-  }
+  if (bySource) where += direction === 'inbound' ? " AND h.source_type = 'purchase'" : ' AND 1 = 0';
+  where += numberFilter(
+    `h.${direction}_no`,
+    businessNumberPrefix[`${direction}_order`],
+    query.orderNo,
+    values,
+  );
   if (query.status) {
     where += ' AND h.status = ?';
     values.push(query.status);
   }
-  if (bySource) {
-    where += direction === 'inbound' ? " AND h.source_type IN ('purchase', 'other')" : ' AND 1 = 0';
-  }
-  if (query.keyword) {
-    where += ` AND (h.${direction}_no LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM ${direction}_detail d
-      LEFT JOIN item_batch b ON b.id = d.batch_id WHERE d.${direction}_id = h.id AND d.is_removed = 0 AND
-      (d.item_code_snapshot LIKE ? ESCAPE '!' OR d.item_name_snapshot LIKE ? ESCAPE '!' OR b.batch_code LIKE ? ESCAPE '!')))`;
-    const term = like(query.keyword);
-    values.push(term, term, term, term);
+  let join = '';
+  if (bySource || query.itemKeyword || query.batchCode) {
+    // 来源、物料和批号必须由同一条有效明细匹配。
+    const lineValues: string[] = [];
+    const lines = matchingOrderLines(direction, query, lineValues);
+    if (matchReceiptLine) {
+      join = ` JOIN (SELECT d.inbound_id, SUM(COALESCE(d.effective_quantity, d.quantity)) AS quantity
+        ${lines} GROUP BY d.inbound_id) matched ON matched.inbound_id = h.id`;
+      values.unshift(...lineValues);
+    } else {
+      where += ` AND EXISTS (SELECT 1 ${lines} AND d.${direction}_id = h.id)`;
+      values.push(...lineValues);
+    }
   }
   return withTransaction(async (db) => {
-    const page = await pageOf<InventoryOrder>(db, sql + where, values, 'h.id DESC', query);
+    const page = await pageOf<InventoryOrder>(
+      db,
+      orderSelect(direction, matchReceiptLine) + join + where,
+      values,
+      'h.id DESC',
+      query,
+      `SELECT COUNT(*) AS total FROM ${direction}_order h${join}${where}`,
+    );
     return { ...page, items: page.items.map(orderDates) };
   });
 }

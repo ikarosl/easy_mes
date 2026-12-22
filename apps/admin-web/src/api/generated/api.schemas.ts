@@ -7962,8 +7962,6 @@ export type ListInventoryOrdersParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
-  keyword?: string;
   kind: ListInventoryOrdersKind;
   sourceType?: ListInventoryOrdersSourceType;
   status?: ListInventoryOrdersStatus;
@@ -7977,10 +7975,20 @@ export type ListInventoryOrdersParams = {
    */
   receiptNo?: string;
   /**
-   * 完整出入库单号
+   * 出入库单号，完整单号精确匹配，也可输入部分单号
    * @maxLength 100
    */
   orderNo?: string;
+  /**
+   * 按明细中的物料或产品编码、名称查询
+   * @maxLength 200
+   */
+  itemKeyword?: string;
+  /**
+   * 库存批号，完整批号精确匹配，也可输入部分批号
+   * @maxLength 100
+   */
+  batchCode?: string;
 };
 
 export type ListInventoryOrdersKind =

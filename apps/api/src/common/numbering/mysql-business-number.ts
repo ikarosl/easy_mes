@@ -8,7 +8,7 @@ import { DatabaseError, getPool, withActiveConnection } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../business-rule-error.js';
 
-const businessNumberPrefix = {
+export const businessNumberPrefix = {
   purchase_order: 'CG',
   purchase_receipt: 'DH',
   // 检验报告前缀中，J 表示检验，W 表示物料，C 表示成品。
