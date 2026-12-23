@@ -71,8 +71,7 @@ const visitFields = {
   completedBy: nullable(isDatabaseId),
   completionKind: nullable((value) => trackingCompletionKinds.some((kind) => kind === value)),
   inputQuantity: isInteger(1, workOrderQuantityMax),
-  scrapQuantity: isInteger(0),
-  adjustmentQuantity: isInteger(-Number.MAX_SAFE_INTEGER),
+  scrapQuantity: isInteger(0, workOrderQuantityMax),
   reportedQuantity: nullable(isInteger(0, workOrderQuantityMax)),
 } satisfies Record<keyof TrackingVisit, Validator>;
 

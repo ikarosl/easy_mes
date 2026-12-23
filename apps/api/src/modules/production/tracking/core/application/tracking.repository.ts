@@ -6,6 +6,7 @@ import type {
   TrackingReportCorrection,
   AuxiliaryCorrection,
   ProductionReport,
+  ReportQuantities,
   StepReportSummary,
   TrackingScanResult,
   TrackingTask,
@@ -36,13 +37,11 @@ export interface TrackingTaskFilter extends TrackingPagination {
   keyword?: string;
 }
 
-export interface AuxiliaryReportInput {
+export interface AuxiliaryReportInput extends ReportQuantities {
   taskId: string;
   processStepId: string;
   personnelId: string;
   operatorId: string;
-  inputQuantity: number;
-  scrapQuantity: number;
 }
 
 export interface TaskStepReportInput extends Omit<AuxiliaryReportInput, 'processStepId'> {
@@ -119,10 +118,7 @@ export interface AssignTrackingOperatorInput extends TrackingVisitCommandInput {
   operatorId: string;
 }
 
-export interface CorrectTrackingReportInput extends AssignTrackingOperatorInput {
-  inputQuantity: number;
-  scrapQuantity: number;
-  adjustmentQuantity: number;
+export interface CorrectTrackingReportInput extends AssignTrackingOperatorInput, ReportQuantities {
   reason: string;
 }
 

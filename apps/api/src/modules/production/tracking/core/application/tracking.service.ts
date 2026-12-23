@@ -4,7 +4,7 @@ import { ProcessStepService } from '../../../../product/processes/public.js';
 import { Injectable } from '@nestjs/common';
 import {
   assertTrackingQuantity,
-  assertAuxiliaryQuantities,
+  assertReportQuantities,
   splitTrackingCardQuantities,
   type CreateTrackingCardsResult,
   type TrackingCard,
@@ -76,7 +76,7 @@ export class TrackingService {
     input: AuxiliaryReportInput | TaskStepReportInput,
     context: TrackingCommandContext,
   ): Promise<{ id: string }> {
-    assertAuxiliaryQuantities(input);
+    assertReportQuantities(input);
     return { id: await this.repository.reportAuxiliary(input, context) };
   }
 
@@ -85,7 +85,7 @@ export class TrackingService {
     input: CorrectAuxiliaryReportInput,
     context: TrackingCommandContext,
   ): Promise<{ id: string }> {
-    assertAuxiliaryQuantities(input);
+    assertReportQuantities(input);
     return { id: await this.repository.correctAuxiliaryReport(id, input, context) };
   }
 

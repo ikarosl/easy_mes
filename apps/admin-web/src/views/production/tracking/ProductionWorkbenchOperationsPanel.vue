@@ -426,7 +426,7 @@
       @close="action = undefined"
       @saved="action = undefined"
     />
-    <TrackingReportCorrectionDialog
+    <ReportCorrectionDialog
       v-if="reportToCorrect"
       :report="reportToCorrect"
       :visible="active"
@@ -434,7 +434,6 @@
       :fixed-personnel-id="leaderId ?? undefined"
       :fixed-personnel-label="leaderLabel"
       @close="reportToCorrect = undefined"
-      @saved="reportToCorrect = undefined"
     />
     <LabelPrinterSettingsDialog
       :visible="active && printerSettings"
@@ -472,7 +471,7 @@ import { taskStatusMeta } from '../tasks/task-presentation';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardActionDialog from './TrackingCardActionDialog.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
-import TrackingReportCorrectionDialog from './TrackingReportCorrectionDialog.vue';
+import ReportCorrectionDialog from './ReportCorrectionDialog.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
 import WorkbenchBulkCreateDialog from './WorkbenchBulkCreateDialog.vue';
 import WorkbenchCurrentCard from './WorkbenchCurrentCard.vue';

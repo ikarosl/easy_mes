@@ -17,21 +17,30 @@
           :column="2"
           border
         >
-          <el-descriptions-item label="追踪卡">{{ current.cardNo }}</el-descriptions-item>
-          <el-descriptions-item label="工序">
-            {{ current.stepOrder }}. {{ current.stepName }}
-          </el-descriptions-item>
-          <el-descriptions-item label="报工结果">
-            {{ trackingCompletionLabel(current.completionKind) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="完成时间">
+          <el-descriptions-item label="生产任务">{{ current.taskNo }}</el-descriptions-item>
+          <el-descriptions-item label="报工时间">
             {{ trackingTime(current.completedAt) }}
           </el-descriptions-item>
-          <el-descriptions-item label="报工组长">
-            {{ trackingPersonnelLabel(current.reportLeaderCode, current.reportLeaderName) }}
+          <template v-if="current.reportType === 'tracking'">
+            <el-descriptions-item label="追踪卡">{{ current.cardNo }}</el-descriptions-item>
+            <el-descriptions-item label="报工结果">
+              {{ trackingCompletionLabel(current.completionKind) }}
+            </el-descriptions-item>
+          </template>
+          <el-descriptions-item label="工序">
+            {{
+              current.reportType === 'tracking'
+                ? `${current.stepOrder}. ${current.stepName}`
+                : reportStepLabel(current)
+            }}
           </el-descriptions-item>
           <el-descriptions-item :label="canEdit ? '原操作员' : '操作员'">
-            {{ trackingPersonnelLabel(current.operatorCode, current.operatorName) }}
+            {{ originalOperator }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            :label="current.reportType === 'tracking' ? '报工组长' : '登记组长'"
+          >
+            {{ trackingPersonnelLabel(current.reportLeaderCode, current.reportLeaderName) }}
           </el-descriptions-item>
           <el-descriptions-item label="投入量">{{
             trackingQuantity(current.inputQuantity)
@@ -39,15 +48,12 @@
           <el-descriptions-item label="报废量">{{
             trackingQuantity(current.scrapQuantity)
           }}</el-descriptions-item>
-          <el-descriptions-item label="复点增减">{{
-            trackingQuantity(current.adjustmentQuantity)
-          }}</el-descriptions-item>
           <el-descriptions-item label="报工量">{{
             trackingQuantity(current.reportedQuantity)
           }}</el-descriptions-item>
         </el-descriptions>
         <el-alert
-          v-if="canEdit"
+          v-if="canEdit && current.reportType === 'tracking'"
           :title="
             scrapped
               ? '整盘报废后只能更正操作员。报废量有误，请到卡详情核对原报废记录。'
@@ -59,7 +65,7 @@
         />
         <el-alert
           v-else-if="expired"
-          :title="`该工序已完成满 ${trackingReportCorrectionHours} 小时，可查看更正记录。`"
+          :title="`该笔报工已满 ${trackingReportCorrectionHours} 小时，可查看更正记录。`"
           type="info"
           :closable="false"
           show-icon
@@ -122,50 +128,53 @@
               <TrackingCandidatePicker
                 v-model="operatorId"
                 kind="personnel"
-                :known-label="trackingPersonnelLabel(current.operatorCode, current.operatorName)"
+                :known-label="originalOperator"
                 :scope="scope"
                 :disabled="locked"
                 search-placeholder="请选择操作员"
                 @selected="operatorError = ''"
               />
             </el-form-item>
-            <template v-if="!scrapped">
-              <el-form-item
-                label="投入量"
-                :error="input === null ? invalidProductionQuantityMessage : ''"
-                required
-              >
-                <ProductionQuantityInput v-model="inputText" />
-              </el-form-item>
-              <el-form-item
-                label="报废量"
-                :error="scrap === null ? `请输入 0 至 ${quantityLimit} 的整数。` : ''"
-                required
-              >
-                <ProductionQuantityInput
-                  v-model="scrapText"
-                  :minimum="0"
-                />
-              </el-form-item>
-              <el-form-item
-                label="复点增减"
-                :error="
-                  adjustment === null ? `请输入 -${quantityLimit} 至 ${quantityLimit} 的整数。` : ''
-                "
-                required
-              >
-                <el-input
-                  v-model="adjustmentText"
-                  placeholder="增加填正数，减少填负数"
-                />
-              </el-form-item>
-              <el-form-item
-                label="报工量"
-                :error="reportedError"
-              >
-                <strong>{{ trackingQuantity(reported) }}</strong>
-              </el-form-item>
-            </template>
+            <el-form-item
+              v-if="current.reportType === 'auxiliary'"
+              label="工序"
+              :error="stepError"
+              required
+            >
+              <AuxiliaryStepSelect
+                v-model="stepId"
+                :task-id="current.taskId"
+                :scope="scope"
+                :disabled="locked"
+                :report="current"
+                @change="stepError = ''"
+              />
+            </el-form-item>
+          </div>
+          <div
+            v-if="!scrapped"
+            class="fields"
+          >
+            <el-form-item
+              label="投入量"
+              :error="input === null ? invalidProductionQuantityMessage : ''"
+              required
+            >
+              <ProductionQuantityInput v-model="inputText" />
+            </el-form-item>
+            <el-form-item
+              label="报废量"
+              :error="scrapError"
+              required
+            >
+              <ProductionQuantityInput
+                v-model="scrapText"
+                :minimum="0"
+              />
+            </el-form-item>
+            <el-form-item label="报工量">
+              <strong>{{ trackingQuantity(reported) }}</strong>
+            </el-form-item>
           </div>
           <el-form-item
             label="更正原因"
@@ -227,29 +236,32 @@ import {
   taskTextLimit,
   trackingReportCorrectionHours,
   workbenchPermissions,
-  workOrderQuantityMax,
 } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef, useId, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
+  correctAuxiliaryReport,
   correctProductionTrackingReport,
   getProductionTrackingCard,
-  listProductionTrackingReportCorrections,
 } from '../../../api/generated/production-tracking';
 import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
 import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
-import { useChangeHistory } from '../../../composables/use-change-history';
 import { useAuthStore } from '../../../stores/auth';
-import { changeHistoryEntryMeta } from '../../../utils/change-history';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
-import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
+import {
+  expectedWorkQuantity,
+  invalidProductionQuantityMessage,
+  parseProductionQuantity,
+} from '../production-quantity';
+import AuxiliaryStepSelect from './AuxiliaryStepSelect.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
 import {
+  reportStepLabel,
   trackingCompletionLabel,
   trackingPersonnelLabel,
   trackingQuantity,
@@ -260,51 +272,49 @@ import {
   useReportCorrectionWindow,
   useTrackingCloseGuard,
   type TrackingCard,
-  type TrackingReport,
+  type ProductionReport,
 } from './tracking-requests';
+import { useReportCorrectionHistory } from './use-report-correction-history';
 import { useTrackingSubmission } from './use-tracking-submission';
 
 const props = defineProps<{
-  report: TrackingReport;
+  report: ProductionReport;
   scope: WorkOrderPageScope;
   visible: boolean;
   fixedPersonnelId?: string | null;
   fixedPersonnelLabel?: string;
 }>();
-const emit = defineEmits<{ close: []; saved: [] }>();
+const emit = defineEmits<{ close: [] }>();
 const formId = useId();
 const auth = useAuthStore();
 const current = shallowRef(props.report);
+const originalOperator = computed(() =>
+  trackingPersonnelLabel(current.value.operatorCode, current.value.operatorName),
+);
+const originalStepId = props.report.stepId ?? props.report.processStepId;
+const stepId = ref(originalStepId);
 const personnelId = ref<string | null>(null);
 const operatorId = ref(props.report.operatorId);
 const inputText = ref(String(props.report.inputQuantity));
 const scrapText = ref(String(props.report.scrapQuantity));
-const adjustmentText = ref(String(props.report.adjustmentQuantity));
-const quantityLimit = workOrderQuantityMax.toLocaleString('zh-CN');
-const scrapped = computed(() => current.value.completionKind === 'scrapped');
+const scrapped = computed(
+  () => current.value.reportType === 'tracking' && current.value.completionKind === 'scrapped',
+);
 const input = computed(() => parseProductionQuantity(inputText.value));
 const scrap = computed(() => parseProductionQuantity(scrapText.value, 0));
-const adjustment = computed(() => {
-  const text = adjustmentText.value.trim();
-  const value = Number(text);
-  return /^[+-]?\d+$/u.test(text) && Math.abs(value) <= workOrderQuantityMax ? value : null;
-});
-const reported = computed(() =>
-  input.value === null || scrap.value === null || adjustment.value === null
-    ? null
-    : input.value + adjustment.value - scrap.value,
-);
-const reportedError = computed(() =>
-  reported.value !== null && (reported.value < 0 || reported.value > workOrderQuantityMax)
-    ? `投入量加复点增减再减报废量须在 0 至 ${quantityLimit} 之间。`
+const reported = computed(() => expectedWorkQuantity(inputText.value, scrapText.value));
+const scrapError = computed(() =>
+  scrap.value === null || (input.value !== null && scrap.value > input.value)
+    ? '报废量须为 0 至投入量之间的整数。'
     : '',
 );
+const stepError = ref('');
 const reason = ref('');
 const personnelError = ref('');
 const operatorError = ref('');
 const reasonError = ref('');
 const unchangedError = ref('');
-watch([operatorId, inputText, scrapText, adjustmentText], () => (unchangedError.value = ''));
+watch([operatorId, stepId, inputText, scrapText], () => (unchangedError.value = ''));
 const readError = ref('');
 const refreshing = ref(false);
 const canCorrect = useReportCorrectionWindow(() => [current.value]);
@@ -316,26 +326,28 @@ const changed = computed(
     operatorId.value !== current.value.operatorId ||
     input.value !== current.value.inputQuantity ||
     scrap.value !== current.value.scrapQuantity ||
-    adjustment.value !== current.value.adjustmentQuantity,
+    stepId.value !== originalStepId,
 );
 const dirty = computed(() =>
   Boolean(canEdit.value && (personnelId.value || changed.value || reason.value.trim())),
 );
 const reads = useLatestReadRequest(() => (refreshing.value = false));
-const mutation = useTrackingSubmission<TrackingCard>(props.scope, (card) =>
-  Boolean(
-    card.id === current.value.cardId &&
-    card.version > current.value.cardVersion &&
-    card.visits?.some(
+const mutation = useTrackingSubmission<TrackingCard | { id: string }>(props.scope, (result) => {
+  const report = current.value;
+  if (report.reportType === 'auxiliary') return result.id === report.id;
+  return Boolean(
+    'visits' in result &&
+    result.id === report.cardId &&
+    result.version > report.cardVersion &&
+    result.visits?.some(
       (visit) =>
-        visit.id === current.value.visitId &&
+        visit.id === report.visitId &&
         visit.operatorId === operatorId.value &&
         visit.inputQuantity === input.value &&
-        visit.scrapQuantity === scrap.value &&
-        visit.adjustmentQuantity === adjustment.value,
+        visit.scrapQuantity === scrap.value,
     ),
-  ),
-);
+  );
+});
 const { submitting, unconfirmed, retryable, conflict, failure } = mutation;
 const locked = computed(
   () =>
@@ -350,59 +362,21 @@ useTrackingCloseGuard(
   () => (submitting.value ? 'saving' : dirty.value || unconfirmed.value ? 'dirty' : 'clean'),
 );
 
-const history = useChangeHistory(
-  computed(() => props.report.visitId),
-  { isCurrent: props.scope.isCurrent, isActive: () => props.visible && props.scope.isActive() },
-  async (id, pagination, signal) =>
-    (
-      await listProductionTrackingReportCorrections(id, pagination, {
-        signal,
-        skipErrorHandling: true,
-      })
-    ).data,
-  (row) => ({
-    ...changeHistoryEntryMeta({
-      id: row.id,
-      actorId: row.createdBy,
-      actorName: null,
-      createdAt: row.createdAt,
-    }),
-    title: '更正报工',
-    fields: [
-      {
-        label: '操作员',
-        before: trackingPersonnelLabel(row.previousOperatorCode, row.previousOperatorName),
-        after: trackingPersonnelLabel(row.operatorCode, row.operatorName),
-      },
-      {
-        label: '投入量',
-        before: trackingQuantity(row.previousInputQuantity),
-        after: trackingQuantity(row.inputQuantity),
-      },
-      {
-        label: '报废量',
-        before: trackingQuantity(row.previousScrapQuantity),
-        after: trackingQuantity(row.scrapQuantity),
-      },
-      {
-        label: '复点增减',
-        before: trackingQuantity(row.previousAdjustmentQuantity),
-        after: trackingQuantity(row.adjustmentQuantity),
-      },
-      {
-        label: '报工量',
-        before: trackingQuantity(row.previousReportedQuantity),
-        after: trackingQuantity(row.reportedQuantity),
-      },
-      { label: '更正组长', after: trackingPersonnelLabel(row.personnelCode, row.personnelName) },
-    ].filter((field) => field.before !== field.after),
-    reason: row.reason,
-  }),
-);
+const history = useReportCorrectionHistory(props.report, props.scope, () => props.visible);
+
+function refreshAndClose(): void {
+  const report = current.value;
+  lastTrackingChange.value =
+    report.reportType === 'tracking'
+      ? { taskId: report.taskId, cardId: report.cardId }
+      : { taskId: report.taskId };
+  emit('close');
+}
 
 async function reloadReport(): Promise<void> {
   if (!props.visible || !props.scope.isCurrent() || !reads.isActive() || submitting.value) return;
   const report = current.value;
+  if (report.reportType === 'auxiliary') return refreshAndClose();
   const read = reads.begin(
     () => props.visible && props.scope.isCurrent() && props.report.id === report.id,
   );
@@ -428,14 +402,11 @@ async function reloadReport(): Promise<void> {
     if (operatorId.value === report.operatorId) operatorId.value = visit.operatorId;
     if (input.value === report.inputQuantity) inputText.value = String(visit.inputQuantity);
     if (scrap.value === report.scrapQuantity) scrapText.value = String(visit.scrapQuantity);
-    if (adjustment.value === report.adjustmentQuantity)
-      adjustmentText.value = String(visit.adjustmentQuantity);
     current.value = {
       ...report,
       cardVersion: card.version,
       inputQuantity: visit.inputQuantity,
       scrapQuantity: visit.scrapQuantity,
-      adjustmentQuantity: visit.adjustmentQuantity,
       reportedQuantity: visit.reportedQuantity,
       operatorId: visit.operatorId,
       operatorCode: visit.operatorCode,
@@ -464,11 +435,11 @@ async function requestClose(): Promise<void> {
   if (await mutation.confirmDiscard(dirty.value)) emit('close');
 }
 
-function accept(card: TrackingCard | undefined): void {
-  if (!card) return;
-  lastTrackingChange.value = { taskId: card.taskId, cardId: card.id };
-  if (props.visible) ElMessage.success('报工已更正');
-  emit('saved');
+function accept(result: { id: string } | undefined): void {
+  if (!result) return;
+  if (props.visible)
+    ElMessage.success(current.value.reportType === 'tracking' ? '报工已更正' : '辅助报工已更正');
+  refreshAndClose();
 }
 async function retryCommand(): Promise<void> {
   if (props.visible && canOperate.value) accept(await mutation.retry());
@@ -481,6 +452,7 @@ async function save(): Promise<void> {
   const comment = reason.value.trim();
   personnelError.value = leader ? '' : '请选择本次更正组长。';
   operatorError.value = operator ? '' : '请选择更正后操作员。';
+  stepError.value = report.reportType === 'auxiliary' && !stepId.value ? '请选择工序。' : '';
   reasonError.value = comment ? '' : '请填写更正原因。';
   if (
     !leader ||
@@ -488,30 +460,40 @@ async function save(): Promise<void> {
     !comment ||
     input.value === null ||
     scrap.value === null ||
-    adjustment.value === null ||
-    reportedError.value
+    stepError.value ||
+    scrapError.value
   )
     return;
   if (!changed.value) {
     unchangedError.value = scrapped.value
       ? '请选择与原操作员不同的人员。'
-      : '请修改操作员、投入量、报废量或复点增减。';
+      : report.reportType === 'auxiliary'
+        ? '请修改操作员、工序、投入量或报废量。'
+        : '请修改操作员、投入量或报废量。';
     return;
   }
   const body = {
-    version: report.cardVersion,
     personnelId: leader,
     operatorId: operator,
     inputQuantity: input.value,
     scrapQuantity: scrap.value,
-    adjustmentQuantity: adjustment.value,
     reason: comment,
   };
-  accept(
-    await mutation.submit((options) =>
-      correctProductionTrackingReport(report.visitId, body, options),
-    ),
-  );
+  if (report.reportType === 'tracking') {
+    const request = { ...body, version: report.cardVersion };
+    accept(
+      await mutation.submit((options) =>
+        correctProductionTrackingReport(report.visitId, request, options),
+      ),
+    );
+  } else {
+    const request = {
+      ...body,
+      ...(report.stepId === null ? { processStepId: stepId.value } : { stepId: stepId.value }),
+      latestCorrectionId: report.latestCorrectionId,
+    };
+    accept(await mutation.submit((options) => correctAuxiliaryReport(report.id, request, options)));
+  }
 }
 </script>
 
@@ -523,8 +505,11 @@ async function save(): Promise<void> {
 }
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   column-gap: 16px;
+}
+.fields :deep(.el-form-item) {
+  min-width: 0;
 }
 .fields :deep(.el-input-number) {
   width: 100%;

@@ -22,7 +22,7 @@
 
 [追踪卡作废资格查询](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-card-void-query.ts)按卡 ID（`target_id`）和单盘建卡操作编码（`action`）读取 `after_data.firstStepId`，用来识别建卡时自动登记的首站。可作废的情况见[追踪卡作废条件](../../../modules/production/docs/tracking.md#哪些误建的追踪卡可以作废)。
 
-[追踪卡报工更正历史](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-report-corrections-query.ts)以本站作业 ID 为 `target_id`，按 `production.tracking.visit.correct_report` 查日志。从 `before_data` 和 `after_data` 读取更正前后的操作员、投入量、报废量、复点增减和报工量，从 `after_data` 读取办理组长和原因。`quantitiesChanged` 为真表示组长在更正报工时单独改过数量。登录账号和时间取 `actor_id` 与 `created_at`，按时间和日志 `id` 分页。
+[追踪卡报工更正历史](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-report-corrections-query.ts)以本站作业 ID 为 `target_id`，按 `production.tracking.visit.correct_report` 查日志。从 `before_data` 和 `after_data` 读取更正前后的操作员、报废量和报工量，按各自的报工量加报废量显示投入量。从 `after_data` 读取办理组长和原因。`quantitiesChanged` 为真表示组长在更正报工时单独改过数量。登录账号和时间取 `actor_id` 与 `created_at`，按时间和日志 `id` 分页。
 
 [批次资料](../../../modules/inventory/docs/database.md#批次档案)的操作日志以库存批次 ID 为目标。查入库行历史时，以入库行 ID 为目标的 `inventory.inbound.purchase_source` 记录可用于核对曾变更的采购行、到货行和原因。[已确认入库行](../../../modules/inventory/docs/purchase-inbound-design.md#选哪种入库确认后还能改什么)不再提供修改来源的操作。
 

@@ -459,14 +459,6 @@
           }}</template></el-table-column
         >
         <el-table-column
-          label="复点增减"
-          min-width="95"
-          align="right"
-          ><template #default="{ row }">{{
-            trackingQuantity(row.adjustmentQuantity ?? null)
-          }}</template></el-table-column
-        >
-        <el-table-column
           label="报工量"
           width="110"
           align="right"
@@ -540,21 +532,13 @@
       @close="closeDetail"
       @settings="printerSettings = true"
     />
-    <AuxiliaryCorrectionDialog
-      v-if="reportToCorrect?.reportType === 'auxiliary'"
-      :report="reportToCorrect"
-      :scope="scope"
-      :visible="active"
-      @close="reportToCorrect = undefined"
-    />
-    <TrackingReportCorrectionDialog
-      v-if="reportToCorrect?.reportType === 'tracking'"
+    <ReportCorrectionDialog
+      v-if="reportToCorrect"
       :key="reportToCorrect.id"
       :report="reportToCorrect"
       :scope="scope"
       :visible="active"
       @close="reportToCorrect = undefined"
-      @saved="reportToCorrect = undefined"
     />
     <TrackingLabelDialog
       v-if="labelCards"
@@ -601,8 +585,7 @@ import TrackingAbnormalityTags from './TrackingAbnormalityTags.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
 import TrackingLabelDialog from './TrackingLabelDialog.vue';
-import AuxiliaryCorrectionDialog from './AuxiliaryCorrectionDialog.vue';
-import TrackingReportCorrectionDialog from './TrackingReportCorrectionDialog.vue';
+import ReportCorrectionDialog from './ReportCorrectionDialog.vue';
 import {
   abnormalityResolutionLabels,
   canUseTrackingCard,

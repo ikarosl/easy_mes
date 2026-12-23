@@ -25,8 +25,7 @@
 | `report_leader_id` / `report_leader_code` / `report_leader_name` | ID / VARCHAR(100) / VARCHAR(100)，可空 | 确认报工或办理整盘报废的组长及当时编号、姓名 |
 | `input_quantity` | INT UNSIGNED，可空，默认 NULL | 辅助报工手填。追踪卡待报工时留空，按[最新盘量推算投入量](workbench-reporting.md#投入量报废量和报工量怎么算)，完成本站时保存。整盘报废后恢复待报工时重新置空 |
 | `scrap_quantity` | INT UNSIGNED，默认 0 | 报工记录中的报废量。追踪卡首次报工时按异常的 `work_report_id` 核对，单独更正后可与异常合计不同。辅助报工直接填报 |
-| `adjustment_quantity` | INT，默认 0 | 追踪卡首次报工时取本站复点增减之和，可为负数，历史更正不改盘量变动记录。辅助报工为 0 |
-| `reported_quantity` | INT UNSIGNED，可空，存储生成列 | 数据库按投入量加复点增减再减报废量计算。待报工时为 NULL，工作台显示当前盘量作为预计报工量。见[投入量迁移](../../../../../../packages/database/migrations/0049_tracking_report_input.up.sql) |
+| `reported_quantity` | INT UNSIGNED，可空，存储生成列 | 数据库按投入量减报废量计算。待报工时为 NULL，工作台显示当前盘量作为预计报工量。见[报工量计算公式](../../../../../../packages/database/migrations/0051_work_report_quantities.up.sql) |
 | `completed_by` | ID，可空，默认 NULL | 提交报工的登录账号 ID |
 | `completed_at` | DATETIME(3)，可空，默认 NULL | 本站完成时间或辅助报工登记时间。待报工时和提交账号一同留空 |
 

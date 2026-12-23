@@ -115,14 +115,6 @@
         }}</template></el-table-column
       >
       <el-table-column
-        label="复点增减"
-        min-width="95"
-        align="right"
-        ><template #default="{ row }">{{
-          trackingQuantity(row.visit?.adjustmentQuantity ?? null)
-        }}</template></el-table-column
-      >
-      <el-table-column
         label="报工量"
         min-width="115"
         align="right"

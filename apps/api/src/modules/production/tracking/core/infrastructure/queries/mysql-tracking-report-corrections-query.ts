@@ -19,23 +19,20 @@ export async function listTrackingReportCorrections(
   );
   if (!visit) throw trackingVisitNotFound();
 
-  const page = await readTrackingPage<RowDataPacket & TrackingReportCorrection>(
+  type CorrectionRow = Omit<TrackingReportCorrection, 'inputQuantity' | 'previousInputQuantity'>;
+  const page = await readTrackingPage<RowDataPacket & CorrectionRow>(
     db,
     pagination,
     `l.id, l.target_id AS visitId, l.actor_id AS createdBy, l.created_at AS createdAt,
       JSON_VALUE(l.before_data,'$.operatorId') AS previousOperatorId,
       JSON_VALUE(l.before_data,'$.operatorCode') AS previousOperatorCode,
       JSON_VALUE(l.before_data,'$.operatorName') AS previousOperatorName,
-      l.before_data->>'$.inputQuantity' AS previousInputQuantity,
       l.before_data->>'$.scrapQuantity' AS previousScrapQuantity,
-      l.before_data->>'$.adjustmentQuantity' AS previousAdjustmentQuantity,
       l.before_data->>'$.reportedQuantity' AS previousReportedQuantity,
       l.after_data->>'$.operatorId' AS operatorId,
       l.after_data->>'$.operatorCode' AS operatorCode,
       l.after_data->>'$.operatorName' AS operatorName,
-      l.after_data->>'$.inputQuantity' AS inputQuantity,
       l.after_data->>'$.scrapQuantity' AS scrapQuantity,
-      l.after_data->>'$.adjustmentQuantity' AS adjustmentQuantity,
       l.after_data->>'$.reportedQuantity' AS reportedQuantity,
       l.after_data->>'$.personnelId' AS personnelId,
       l.after_data->>'$.personnelCode' AS personnelCode,
@@ -48,17 +45,21 @@ export async function listTrackingReportCorrections(
   );
   return {
     ...page,
-    items: page.items.map((row) => ({
-      ...row,
-      previousInputQuantity: Number(row.previousInputQuantity),
-      previousScrapQuantity: Number(row.previousScrapQuantity),
-      previousAdjustmentQuantity: Number(row.previousAdjustmentQuantity),
-      previousReportedQuantity: Number(row.previousReportedQuantity),
-      inputQuantity: Number(row.inputQuantity),
-      scrapQuantity: Number(row.scrapQuantity),
-      adjustmentQuantity: Number(row.adjustmentQuantity),
-      reportedQuantity: Number(row.reportedQuantity),
-      createdAt: beijingWallDateTimeToISOString(row.createdAt),
-    })),
+    items: page.items.map((row) => {
+      const previousScrapQuantity = Number(row.previousScrapQuantity);
+      const previousReportedQuantity = Number(row.previousReportedQuantity);
+      const scrapQuantity = Number(row.scrapQuantity);
+      const reportedQuantity = Number(row.reportedQuantity);
+      return {
+        ...row,
+        previousInputQuantity: previousReportedQuantity + previousScrapQuantity,
+        previousScrapQuantity,
+        previousReportedQuantity,
+        inputQuantity: reportedQuantity + scrapQuantity,
+        scrapQuantity,
+        reportedQuantity,
+        createdAt: beijingWallDateTimeToISOString(row.createdAt),
+      };
+    }),
   };
 }

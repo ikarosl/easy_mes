@@ -112,6 +112,7 @@ const migrationsKeepingInitialTables = new Set([
   '0045_task_preparation',
   '0049_tracking_report_input',
   '0050_shared_abnormality_labels',
+  '0051_work_report_quantities',
   singleMaterialsMigration,
 ]);
 
@@ -445,6 +446,22 @@ async function applyMigration(
     if (duplicates.length) {
       throw new MigrationError(
         `异常描述 ${duplicates[0].firstId} 和 ${duplicates[0].lastId} 的摘要重复，请核对后换用独立的空开发库执行 0050。`,
+      );
+    }
+  }
+  if (migration.name === '0051_work_report_quantities') {
+    const [invalid] = await connection.query<RowDataPacket[]>(
+      `SELECT r.id FROM production_work_report r
+       LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
+       LEFT JOIN production_tracking_card c ON c.id = v.card_id
+       WHERE r.report_type = 'tracking'
+         AND COALESCE(IF(r.completed_at IS NULL, c.quantity, r.reported_quantity) + r.scrap_quantity, 0)
+             NOT BETWEEN 1 AND 99999999
+       LIMIT 1`,
+    );
+    if (invalid.length) {
+      throw new MigrationError(
+        `报工明细 ${invalid[0].id} 的投入量超出 1 至 99,999,999，请核对盘量、报工量和报废量后再执行 0051。`,
       );
     }
   }

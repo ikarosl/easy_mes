@@ -5,14 +5,16 @@ import { BusinessRuleError } from '../../../../../common/business-rule-error.js'
 import type { TrackingPersonnelDirectory } from '../../../../identity/public.js';
 import type { CorrectTrackingReportInput } from '../application/tracking.repository.js';
 import {
-  correctedTrackingQuantity,
+  assertReportQuantities,
   trackingStateConflict,
   trackingVisitAuditActions,
+  type ReportQuantities,
   type TrackingReport,
 } from '../domain/tracking.js';
 import { trackingReportCorrectionSql } from './mysql-tracking-query.js';
 
 type LockedReport = RowDataPacket &
+  ReportQuantities &
   Pick<
     TrackingReport,
     | 'visitId'
@@ -21,9 +23,6 @@ type LockedReport = RowDataPacket &
     | 'operatorId'
     | 'operatorCode'
     | 'operatorName'
-    | 'inputQuantity'
-    | 'scrapQuantity'
-    | 'adjustmentQuantity'
     | 'reportedQuantity'
   >;
 
@@ -32,8 +31,6 @@ interface Person {
   code: string;
   name: string;
 }
-
-type Quantities = Pick<TrackingReport, 'inputQuantity' | 'scrapQuantity' | 'adjustmentQuantity'>;
 
 // 两个入口都已按任务、追踪卡顺序加锁并核对卡版本，外层办理完成后统一更新版本。
 async function lockCompletedReport(
@@ -45,7 +42,7 @@ async function lockCompletedReport(
     `SELECT v.id AS visitId, v.card_id AS cardId, v.completion_kind AS completionKind,
             r.operator_id AS operatorId, r.operator_code AS operatorCode, r.operator_name AS operatorName,
             r.input_quantity AS inputQuantity, r.scrap_quantity AS scrapQuantity,
-            r.adjustment_quantity AS adjustmentQuantity, r.reported_quantity AS reportedQuantity,
+            r.reported_quantity AS reportedQuantity,
             (${trackingReportCorrectionSql}) AS canCorrect
        FROM production_tracking_visit v JOIN production_work_report r ON r.visit_id = v.id
       WHERE v.id = CAST(? AS UNSIGNED) AND v.card_id = CAST(? AS UNSIGNED)
@@ -80,9 +77,7 @@ export async function correctConfirmedReport(
 ): Promise<void> {
   const report = await lockCompletedReport(db, cardId, visitId);
   const quantitiesChanged =
-    report.inputQuantity !== input.inputQuantity ||
-    report.adjustmentQuantity !== input.adjustmentQuantity ||
-    report.scrapQuantity !== input.scrapQuantity;
+    report.inputQuantity !== input.inputQuantity || report.scrapQuantity !== input.scrapQuantity;
   if (quantitiesChanged && report.completionKind === 'scrapped') {
     throw trackingStateConflict('整盘报废的报工只能更正操作员。报废量有误时，请从原报废记录更正。');
   }
@@ -90,7 +85,7 @@ export async function correctConfirmedReport(
     throw new BusinessRuleError(
       'invalid-input',
       'VALIDATION_ERROR',
-      '请修改操作员、投入量、报废量或复点增减。',
+      '请修改操作员、投入量或报废量。',
     );
   }
   const leader = await personnel.requireActive(input.personnelId, db, 'leader');
@@ -132,7 +127,7 @@ export async function correctReportWithScrap(
       : await saveCorrection(
           db,
           report,
-          { ...report, scrapQuantity },
+          { inputQuantity: report.inputQuantity, scrapQuantity },
           {
             leader,
             operator: currentOperator(report),
@@ -152,7 +147,7 @@ export async function correctReportWithScrap(
 async function saveCorrection(
   db: PoolConnection,
   report: LockedReport,
-  { inputQuantity, scrapQuantity, adjustmentQuantity }: Quantities,
+  quantities: ReportQuantities,
   {
     operator,
     leader,
@@ -167,16 +162,14 @@ async function saveCorrection(
     quantitiesChanged: boolean;
   },
 ): Promise<number> {
-  const reportedQuantity = correctedTrackingQuantity({
-    inputQuantity,
-    scrapQuantity,
-    adjustmentQuantity,
-  });
+  assertReportQuantities(quantities);
+  const { inputQuantity, scrapQuantity } = quantities;
+  const reportedQuantity = inputQuantity - scrapQuantity;
   const [updated] = await db.execute<ResultSetHeader>(
     `UPDATE production_tracking_visit v JOIN production_work_report r ON r.visit_id = v.id
         SET v.operator_id = ?, v.operator_code = ?, v.operator_name = ?,
             r.operator_id = ?, r.operator_code = ?, r.operator_name = ?,
-            r.input_quantity = ?, r.scrap_quantity = ?, r.adjustment_quantity = ?
+            r.input_quantity = ?, r.scrap_quantity = ?
       WHERE v.id = CAST(? AS UNSIGNED) AND ${trackingReportCorrectionSql}`,
     [
       operator.id,
@@ -187,7 +180,6 @@ async function saveCorrection(
       operator.name,
       inputQuantity,
       scrapQuantity,
-      adjustmentQuantity,
       report.visitId,
     ],
   );
@@ -202,7 +194,6 @@ async function saveCorrection(
       operatorName: report.operatorName,
       inputQuantity: report.inputQuantity,
       scrapQuantity: report.scrapQuantity,
-      adjustmentQuantity: report.adjustmentQuantity,
       reportedQuantity: report.reportedQuantity,
     },
     after: {
@@ -212,7 +203,6 @@ async function saveCorrection(
       operatorName: operator.name,
       inputQuantity,
       scrapQuantity,
-      adjustmentQuantity,
       reportedQuantity,
       // 仅标记组长从报工历史独立更正过数量，供更正报废时提示核对。
       quantitiesChanged,

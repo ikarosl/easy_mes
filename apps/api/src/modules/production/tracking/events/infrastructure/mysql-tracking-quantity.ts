@@ -8,6 +8,7 @@ import {
   type LockedTrackingCard,
   type LockedTrackingTask,
 } from '../../core/infrastructure/mysql-tracking-locks.js';
+import { trackingInputQuantity } from '../../core/infrastructure/mysql-work-report.js';
 import type {
   AdjustTrackingQuantityInput,
   TrackingCardEventResult,
@@ -52,23 +53,14 @@ export async function adjustTrackingQuantity(
   ).length;
   if (input.quantity < normalCount) invalidInput('更正后的盘量不能少于本卡正常绑定数');
   const personnel = await requirePersonnel();
-  const [[pending]] = await connection.execute<
-    (RowDataPacket & { id: string; adjustment: number })[]
-  >(
-    `SELECT r.id, r.adjustment_quantity AS adjustment
+  const [[pending]] = await connection.execute<(RowDataPacket & { scrap_quantity: number })[]>(
+    `SELECT r.scrap_quantity
        FROM production_work_report r JOIN production_tracking_visit v ON v.id=r.visit_id
       WHERE v.card_id=CAST(? AS UNSIGNED) AND r.completed_at IS NULL FOR UPDATE`,
     [cardId],
   );
-  if (pending) {
-    const adjustment = pending.adjustment + input.quantity - card.quantity;
-    if (Math.abs(adjustment) > workOrderQuantityMax)
-      invalidInput('本站复点增减须在 −99,999,999 至 99,999,999 之间，请核对盘量。');
-    await connection.execute(
-      'UPDATE production_work_report SET adjustment_quantity=? WHERE id=CAST(? AS UNSIGNED)',
-      [adjustment, pending.id],
-    );
-  }
+  if (pending && trackingInputQuantity(input.quantity, pending) > workOrderQuantityMax)
+    invalidInput('调整后本站投入量不能超过 99,999,999，请核对实点数量和本站报废量。');
   const id = await recordTrackingQuantityChange(connection, card, {
     abnormalityId: null,
     scenario: 'quantity_adjustment',

@@ -120,7 +120,6 @@ interface TrackingVisitRow extends RowDataPacket {
   input_quantity: number | null;
   card_quantity: number;
   scrap_quantity: number;
-  adjustment_quantity: number;
   reported_quantity: number | null;
 }
 
@@ -146,7 +145,6 @@ interface AuxiliaryReportRow extends RowDataPacket {
   completed_by: string;
   input_quantity: number;
   scrap_quantity: number;
-  adjustment_quantity: number;
   reported_quantity: number;
 }
 
@@ -212,7 +210,7 @@ const visitColumns = `v.id, v.card_id, c.card_no, c.quantity AS card_quantity, c
   s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
   v.personnel_id, v.personnel_code, v.personnel_name, v.operator_id, v.operator_code, v.operator_name,
   r.report_leader_id, r.report_leader_code, r.report_leader_name, v.arrived_at, v.arrived_by,
-  v.completed_at, r.completed_by, v.completion_kind, r.input_quantity, r.scrap_quantity, r.adjustment_quantity, IF(v.completed_at IS NULL,NULL,r.reported_quantity) AS reported_quantity`;
+  v.completed_at, r.completed_by, v.completion_kind, r.input_quantity, r.scrap_quantity, IF(v.completed_at IS NULL,NULL,r.reported_quantity) AS reported_quantity`;
 const visitFrom = `production_tracking_visit v
   JOIN production_tracking_card c ON c.id = v.card_id
   JOIN production_task t ON t.id = c.task_id
@@ -307,7 +305,6 @@ interface ReportSummaryRow extends RowDataPacket {
   operator_name: string | null;
   input_quantity: string;
   scrap_quantity: string;
-  adjustment_quantity: string;
   tracking_count: string;
   tracking_quantity: string;
   auxiliary_count: string;
@@ -326,13 +323,12 @@ export async function readReportSummary(
     `SELECT d.task_id, t.task_no, t.product_name, d.step_id, s.step_order,
             d.process_step_id, d.step_code, d.step_name,
             d.operator_id, d.operator_code, d.operator_name,
-            d.input_quantity,d.scrap_quantity,d.adjustment_quantity,d.tracking_count, d.tracking_quantity, d.auxiliary_count, d.auxiliary_quantity
+            d.input_quantity, d.scrap_quantity, d.tracking_count, d.tracking_quantity, d.auxiliary_count, d.auxiliary_quantity
      FROM (
        SELECT r.id, r.completed_at, r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id) AS step_id,
               r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
               SUM(r.input_quantity) OVER reports AS input_quantity,
               SUM(r.scrap_quantity) OVER reports AS scrap_quantity,
-              SUM(r.adjustment_quantity) OVER reports AS adjustment_quantity,
               ROW_NUMBER() OVER (reports ORDER BY r.completed_at DESC, r.id DESC) AS report_rank,
               SUM(r.report_type = 'tracking') OVER reports AS tracking_count,
               SUM(IF(r.report_type = 'tracking', r.reported_quantity, 0)) OVER reports AS tracking_quantity,
@@ -365,7 +361,6 @@ export async function readReportSummary(
     operatorName: row.operator_name,
     inputQuantity: Number(row.input_quantity),
     scrapQuantity: Number(row.scrap_quantity),
-    adjustmentQuantity: Number(row.adjustment_quantity),
     trackingCount: Number(row.tracking_count),
     trackingQuantity: Number(row.tracking_quantity),
     auxiliaryCount: Number(row.auxiliary_count),
@@ -380,7 +375,7 @@ export const latestAuxiliaryCorrectionSql = `SELECT MAX(l.id) FROM operation_log
 const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   r.process_step_id, r.step_code, r.step_name, r.operator_id, r.operator_code, r.operator_name,
   r.report_leader_id, r.report_leader_code, r.report_leader_name,
-  r.completed_at, r.completed_by, r.input_quantity,r.scrap_quantity,r.adjustment_quantity,r.reported_quantity,
+  r.completed_at, r.completed_by, r.input_quantity, r.scrap_quantity, r.reported_quantity,
   t.product_id, t.product_code, t.product_name, v.card_id, c.card_no, c.quantity AS card_quantity, c.version AS card_version,
   s.id AS step_id, s.step_order, v.personnel_id, v.personnel_code, v.personnel_name,
   IF(r.report_type = 'tracking', (${trackingReportCorrectionSql}), (${auxiliaryCorrectionWindowSql})) AS can_correct,
@@ -459,7 +454,6 @@ function mapAuxiliaryReport(row: AuxiliaryReportRow): AuxiliaryReport {
     reportLeaderName: row.report_leader_name,
     inputQuantity: row.input_quantity,
     scrapQuantity: row.scrap_quantity,
-    adjustmentQuantity: row.adjustment_quantity,
     reportedQuantity: row.reported_quantity,
     completedBy: row.completed_by,
     completedAt: beijingWallDateTimeToISOString(row.completed_at),
@@ -684,7 +678,6 @@ function mapVisit(row: TrackingVisitRow): TrackingVisit {
     completionKind: row.completion_kind,
     inputQuantity: row.input_quantity ?? trackingInputQuantity(row.card_quantity, row),
     scrapQuantity: row.scrap_quantity,
-    adjustmentQuantity: row.adjustment_quantity,
     reportedQuantity: row.reported_quantity,
   };
 }

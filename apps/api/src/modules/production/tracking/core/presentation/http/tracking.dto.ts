@@ -409,14 +409,7 @@ export class CorrectProductionTrackingReportDto
     PickType(WorkOrderReasonDto, ['reason']),
     PickType(AuxiliaryReportInputDto, ['inputQuantity', 'scrapQuantity']),
   )
-  implements CorrectTrackingReportInput
-{
-  @ApiProperty({ ...quantityInput, minimum: -workOrderQuantityMax })
-  @IsInt()
-  @Min(-workOrderQuantityMax)
-  @Max(workOrderQuantityMax)
-  adjustmentQuantity!: number;
-}
+  implements CorrectTrackingReportInput {}
 
 class TrackingProductDto {
   @ApiProperty(databaseId)
@@ -614,8 +607,6 @@ export class TrackingVisitDto
   inputQuantity!: number;
   @ApiProperty(nonnegativeInteger)
   scrapQuantity!: number;
-  @ApiProperty({ type: 'integer' })
-  adjustmentQuantity!: number;
 
   @ApiProperty({ ...reportedQuantityRange, nullable: true })
   reportedQuantity!: number | null;
@@ -675,9 +666,6 @@ export class TrackingReportCorrectionDto
   @ApiProperty(reportedQuantityRange)
   previousScrapQuantity!: number;
 
-  @ApiProperty({ type: 'integer' })
-  previousAdjustmentQuantity!: number;
-
   @ApiProperty(reportedQuantityRange)
   previousReportedQuantity!: number;
 
@@ -686,9 +674,6 @@ export class TrackingReportCorrectionDto
 
   @ApiProperty(reportedQuantityRange)
   scrapQuantity!: number;
-
-  @ApiProperty({ type: 'integer' })
-  adjustmentQuantity!: number;
 
   @ApiProperty(reportedQuantityRange)
   reportedQuantity!: number;
@@ -745,7 +730,6 @@ export class AuxiliaryReportDto
     'stepName',
     'inputQuantity',
     'scrapQuantity',
-    'adjustmentQuantity',
     'completedAt',
     'completedBy',
   ])
@@ -815,8 +799,6 @@ export class StepReportSummaryDto
   inputQuantity!: number;
   @ApiProperty(nonnegativeInteger)
   scrapQuantity!: number;
-  @ApiProperty({ type: 'integer' })
-  adjustmentQuantity!: number;
   @ApiProperty(nonnegativeInteger)
   trackingCount!: number;
 

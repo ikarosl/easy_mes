@@ -6457,7 +6457,6 @@ export interface TrackingVisitDto {
   inputQuantity: number;
   /** @minimum 0 */
   scrapQuantity: number;
-  adjustmentQuantity: number;
   /**
    * @minimum 0
    * @maximum 99999999
@@ -6844,7 +6843,6 @@ export interface StepReportSummaryDto {
   inputQuantity: number;
   /** @minimum 0 */
   scrapQuantity: number;
-  adjustmentQuantity: number;
   /** @minimum 0 */
   trackingCount: number;
   /** @minimum 0 */
@@ -6927,7 +6925,6 @@ export interface TrackingReportDto {
   inputQuantity: number;
   /** @minimum 0 */
   scrapQuantity: number;
-  adjustmentQuantity: number;
   reportType: TrackingReportDtoReportType;
   /**
    * 到站作业 ID，用于查询和更正报工。
@@ -6975,7 +6972,6 @@ export interface AuxiliaryReportDto {
   inputQuantity: number;
   /** @minimum 0 */
   scrapQuantity: number;
-  adjustmentQuantity: number;
   completedAt: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   completedBy: string;
@@ -7178,11 +7174,6 @@ export interface CorrectProductionTrackingReportDto {
    * @maximum 99999999
    */
   scrapQuantity: number;
-  /**
-   * @minimum -99999999
-   * @maximum 99999999
-   */
-  adjustmentQuantity: number;
 }
 
 export interface TrackingReportCorrectionDto {
@@ -7213,7 +7204,6 @@ export interface TrackingReportCorrectionDto {
    * @maximum 99999999
    */
   previousScrapQuantity: number;
-  previousAdjustmentQuantity: number;
   /**
    * @minimum 0
    * @maximum 99999999
@@ -7229,7 +7219,6 @@ export interface TrackingReportCorrectionDto {
    * @maximum 99999999
    */
   scrapQuantity: number;
-  adjustmentQuantity: number;
   /**
    * @minimum 0
    * @maximum 99999999

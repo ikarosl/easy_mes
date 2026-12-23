@@ -107,7 +107,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <AuxiliaryCorrectionDialog
+    <ReportCorrectionDialog
       v-if="correction"
       :report="correction"
       :scope="scope"
@@ -135,7 +135,7 @@ import { listProductionTrackingReports } from '../../../api/generated/production
 import { useAuthStore } from '../../../stores/auth';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { trackingQuantity, trackingPersonnelLabel, trackingTime } from './tracking-presentation';
-import AuxiliaryCorrectionDialog from './AuxiliaryCorrectionDialog.vue';
+import ReportCorrectionDialog from './ReportCorrectionDialog.vue';
 import {
   lastTrackingChange,
   useReportCorrectionWindow,

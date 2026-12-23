@@ -144,9 +144,6 @@
           <p class="visit-summary">
             <span>投入量 {{ trackingQuantity(currentVisit.inputQuantity) }}</span>
             <span>报废量 {{ trackingQuantity(currentVisit.scrapQuantity) }}</span>
-            <span v-if="currentVisit.adjustmentQuantity"
-              >复点增减 {{ trackingQuantity(currentVisit.adjustmentQuantity) }}</span
-            >
             <strong v-if="!currentVisit.completedAt"
               >预计报工量 {{ trackingQuantity(card.quantity) }}</strong
             >

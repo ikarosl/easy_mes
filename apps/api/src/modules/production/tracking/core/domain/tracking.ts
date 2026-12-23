@@ -69,7 +69,12 @@ export interface TrackingCard extends WorkOrderProductSnapshot, TrackingPersonne
   version: number;
 }
 
-export interface TrackingVisit extends TrackingPersonnelSnapshot {
+export interface ReportQuantities {
+  inputQuantity: number;
+  scrapQuantity: number;
+}
+
+export interface TrackingVisit extends TrackingPersonnelSnapshot, ReportQuantities {
   id: string;
   cardId: string;
   cardNo: string;
@@ -93,9 +98,6 @@ export interface TrackingVisit extends TrackingPersonnelSnapshot {
   completedAt: string | null;
   completedBy: string | null;
   completionKind: TrackingCompletionKind | null;
-  inputQuantity: number;
-  scrapQuantity: number;
-  adjustmentQuantity: number;
   reportedQuantity: number | null;
 }
 
@@ -140,7 +142,7 @@ export function getTrackingCardVoidBlockedReason(state: TrackingCardVoidState): 
 
 export const auxiliaryCorrectionAction = 'production.auxiliary.correct';
 
-export interface AuxiliaryCorrection extends TrackingPersonnelSnapshot {
+export interface AuxiliaryCorrection extends TrackingPersonnelSnapshot, ReportQuantities {
   id: string;
   createdAt: string;
   createdBy: string;
@@ -150,20 +152,15 @@ export interface AuxiliaryCorrection extends TrackingPersonnelSnapshot {
   step: string;
   previousInputQuantity: number;
   previousScrapQuantity: number;
-  inputQuantity: number;
-  scrapQuantity: number;
   previousQuantity: number;
   quantity: number;
   reason: string;
 }
 
-export interface AuxiliaryReport {
+export interface AuxiliaryReport extends ReportQuantities {
   latestCorrectionId: string | null;
   canCorrect: boolean;
   reportType: 'auxiliary';
-  inputQuantity: number;
-  scrapQuantity: number;
-  adjustmentQuantity: number;
   stepId: string | null;
   stepOrder: number | null;
   id: string;
@@ -201,7 +198,6 @@ export interface StepReportSummary extends Pick<
   stepOrder: number | null;
   inputQuantity: number;
   scrapQuantity: number;
-  adjustmentQuantity: number;
   trackingCount: number;
   trackingQuantity: number;
   auxiliaryCount: number;
@@ -219,7 +215,7 @@ export interface TrackingReport extends TrackingVisit {
   reportedQuantity: number;
 }
 
-export interface TrackingReportCorrection extends TrackingPersonnelSnapshot {
+export interface TrackingReportCorrection extends TrackingPersonnelSnapshot, ReportQuantities {
   id: string;
   visitId: string;
   previousOperatorId: string | null;
@@ -227,14 +223,10 @@ export interface TrackingReportCorrection extends TrackingPersonnelSnapshot {
   previousOperatorName: string | null;
   previousInputQuantity: number;
   previousScrapQuantity: number;
-  previousAdjustmentQuantity: number;
   previousReportedQuantity: number;
   operatorId: string;
   operatorCode: string;
   operatorName: string;
-  inputQuantity: number;
-  scrapQuantity: number;
-  adjustmentQuantity: number;
   reportedQuantity: number;
   reason: string;
   createdBy: string;
@@ -280,13 +272,7 @@ export interface CreateTrackingCardsResult {
   cards: TrackingCardDetail[];
 }
 
-export function assertAuxiliaryQuantities({
-  inputQuantity,
-  scrapQuantity,
-}: {
-  inputQuantity: number;
-  scrapQuantity: number;
-}): void {
+export function assertReportQuantities({ inputQuantity, scrapQuantity }: ReportQuantities): void {
   assertTrackingQuantity(inputQuantity);
   if (!Number.isInteger(scrapQuantity) || scrapQuantity < 0 || scrapQuantity > inputQuantity) {
     throw new BusinessRuleError(
@@ -305,44 +291,6 @@ export function assertTrackingQuantity(quantity: number): void {
       '数量须为 1 至 99,999,999 的整数',
     );
   }
-}
-
-export function correctedTrackingQuantity({
-  inputQuantity,
-  adjustmentQuantity,
-  scrapQuantity,
-}: Pick<TrackingReport, 'inputQuantity' | 'adjustmentQuantity' | 'scrapQuantity'>): number {
-  assertTrackingQuantity(inputQuantity);
-  if (
-    !Number.isInteger(adjustmentQuantity) ||
-    Math.abs(adjustmentQuantity) > workOrderQuantityMax
-  ) {
-    throw new BusinessRuleError(
-      'invalid-input',
-      'VALIDATION_ERROR',
-      '复点增减须为 −99,999,999 至 99,999,999 的整数。',
-    );
-  }
-  if (
-    !Number.isInteger(scrapQuantity) ||
-    scrapQuantity < 0 ||
-    scrapQuantity > workOrderQuantityMax
-  ) {
-    throw new BusinessRuleError(
-      'invalid-input',
-      'VALIDATION_ERROR',
-      '报废量须为 0 至 99,999,999 的整数。',
-    );
-  }
-  const quantity = inputQuantity + adjustmentQuantity - scrapQuantity;
-  if (quantity < 0 || quantity > workOrderQuantityMax) {
-    throw new BusinessRuleError(
-      'invalid-input',
-      'VALIDATION_ERROR',
-      '更正后的报工量须在 0 至 99,999,999 之间，请核对投入量、复点增减和报废量。',
-    );
-  }
-  return quantity;
 }
 
 export function splitTrackingCardQuantities(

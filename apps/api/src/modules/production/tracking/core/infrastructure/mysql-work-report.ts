@@ -1,6 +1,6 @@
 import { workOrderQuantityMax } from '@mes/contracts/production';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { trackingStateConflict } from '../domain/tracking.js';
+import { trackingStateConflict, type ReportQuantities } from '../domain/tracking.js';
 
 export interface ReportStep {
   stepId: string | null;
@@ -49,12 +49,9 @@ export async function openTrackingWork(
   if (inserted.affectedRows !== 1) throw trackingStateConflict('找不到本次到站记录，请重新扫码。');
 }
 
-// 盘量已经扣过本站报废、计入复点增减。到站后只展示推算值，完成时才保存。
-export function trackingInputQuantity(
-  quantity: number,
-  work: { scrap_quantity: number; adjustment_quantity: number },
-): number {
-  return quantity + work.scrap_quantity - work.adjustment_quantity;
+// 盘量已扣过本站报废。到站后只展示推算值，完成时才保存。
+export function trackingInputQuantity(quantity: number, work: { scrap_quantity: number }): number {
+  return quantity + work.scrap_quantity;
 }
 
 export async function completeTrackingWork(
@@ -64,16 +61,14 @@ export async function completeTrackingWork(
   leader: ReportPerson,
   actorId: string,
 ): Promise<void> {
-  const [[work]] = await db.execute<
-    (RowDataPacket & { scrap_quantity: number; adjustment_quantity: number })[]
-  >(
-    'SELECT scrap_quantity, adjustment_quantity FROM production_work_report WHERE visit_id=CAST(? AS UNSIGNED) AND completed_at IS NULL FOR UPDATE',
+  const [[work]] = await db.execute<(RowDataPacket & { scrap_quantity: number })[]>(
+    'SELECT scrap_quantity FROM production_work_report WHERE visit_id=CAST(? AS UNSIGNED) AND completed_at IS NULL FOR UPDATE',
     [visitId],
   );
   if (!work) throw trackingStateConflict('找不到本次待报工作业，请刷新后核对。');
   const inputQuantity = trackingInputQuantity(quantity, work);
   if (inputQuantity < 1 || inputQuantity > workOrderQuantityMax)
-    throw trackingStateConflict('投入量超出范围，请核对盘量、复点增减和报废量。');
+    throw trackingStateConflict('投入量超出范围，请核对盘量和本站报废量。');
   const [updated] = await db.execute<ResultSetHeader>(
     `UPDATE production_work_report r JOIN production_tracking_visit v ON v.id=r.visit_id
      SET r.completed_at=v.completed_at,r.completed_by=?,r.report_leader_id=?,r.report_leader_code=?,r.report_leader_name=?,
@@ -90,7 +85,7 @@ export async function recordAuxiliaryWork(
   taskId: string,
   step: ReportStep,
   operator: ReportPerson,
-  quantities: { inputQuantity: number; scrapQuantity: number },
+  quantities: ReportQuantities,
   leader: ReportPerson,
   actorId: string,
 ): Promise<void> {

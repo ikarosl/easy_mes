@@ -9,7 +9,6 @@ export interface ReportGroup {
   stepCode?: string;
   inputQuantity: number;
   scrapQuantity: number;
-  adjustmentQuantity: number;
   trackingQuantity: number;
   auxiliaryQuantity: number;
   entries: StepReportSummaryDto[];
@@ -50,7 +49,6 @@ export function groupReports(rows: StepReportSummaryDto[], grouping: ReportGroup
         ...label,
         inputQuantity: 0,
         scrapQuantity: 0,
-        adjustmentQuantity: 0,
         trackingQuantity: 0,
         auxiliaryQuantity: 0,
         entries: [],
@@ -59,7 +57,6 @@ export function groupReports(rows: StepReportSummaryDto[], grouping: ReportGroup
     }
     group.inputQuantity += row.inputQuantity;
     group.scrapQuantity += row.scrapQuantity;
-    group.adjustmentQuantity += row.adjustmentQuantity;
     group.trackingQuantity += row.trackingQuantity;
     group.auxiliaryQuantity += row.auxiliaryQuantity;
     group.entries.push(row);

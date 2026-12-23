@@ -46,7 +46,6 @@ interface WorkRow extends RowDataPacket {
   id: string;
   visit_id: string;
   scrap_quantity: number;
-  adjustment_quantity: number;
   actual_scrap_quantity: string;
   completion_kind: 'reported' | 'scrapped' | null;
 }
@@ -61,7 +60,7 @@ export async function correctWorkQuantities(
   { correctReport, reason }: Pick<CorrectTrackingScrapInput, 'correctReport' | 'reason'>,
 ) {
   const [jobs] = await db.execute<WorkRow[]>(
-    `SELECT r.id,r.visit_id,r.scrap_quantity,r.adjustment_quantity,v.completion_kind,
+    `SELECT r.id,r.visit_id,r.scrap_quantity,v.completion_kind,
             ${actualScrapQuantitySql} AS actual_scrap_quantity
       FROM production_tracking_visit v JOIN production_work_report r ON r.visit_id=v.id
       WHERE v.card_id=CAST(? AS UNSIGNED) AND (r.id=CAST(? AS UNSIGNED) OR v.completed_at IS NULL)

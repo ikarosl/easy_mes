@@ -297,10 +297,7 @@ function openHistory() {
               >
                 <span
                   >{{ entryLabel(entry) }} · 投入 {{ formatQuantity(entry.inputQuantity) }} · 报废
-                  {{ formatQuantity(entry.scrapQuantity)
-                  }}<template v-if="entry.adjustmentQuantity">
-                    · 复点增减 {{ formatQuantity(entry.adjustmentQuantity) }}</template
-                  ></span
+                  {{ formatQuantity(entry.scrapQuantity) }}</span
                 >
                 <span
                   >{{ reportTypeLabels.tracking }}
@@ -343,15 +340,6 @@ function openHistory() {
           align="right"
           ><template #default="{ row }">{{
             formatQuantity(row.scrapQuantity)
-          }}</template></el-table-column
-        >
-        <el-table-column
-          v-if="groups.some((group) => group.adjustmentQuantity !== 0)"
-          label="复点增减"
-          min-width="95"
-          align="right"
-          ><template #default="{ row }">{{
-            formatQuantity(row.adjustmentQuantity)
           }}</template></el-table-column
         >
         <el-table-column
