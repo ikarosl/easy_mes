@@ -5,9 +5,21 @@ import { formatQuantity } from '../work-orders/work-order-presentation';
 import { netIssued, type SummaryMaterial } from './summary-preview';
 
 const props = defineProps<{ materials: SummaryMaterial[] }>();
-const search = ref('');
 const filter = ref<'all' | 'added' | 'returned' | 'pending'>('all');
-const keyword = computed(() => search.value.trim().toLowerCase());
+const materialCode = ref('');
+const materialName = ref('');
+const batchCode = ref('');
+const hasSearch = computed(() =>
+  Boolean(materialCode.value || materialName.value || batchCode.value),
+);
+
+function resetFilters() {
+  filter.value = 'all';
+  materialCode.value = '';
+  materialName.value = '';
+  batchCode.value = '';
+}
+
 const rows = computed(() =>
   props.materials.map((material) => {
     const issued = material.issues.reduce((sum, issue) => sum + issue.quantity, 0);
@@ -22,14 +34,16 @@ const rows = computed(() =>
     };
   }),
 );
-function matches(value: string) {
-  return value.toLowerCase().includes(keyword.value);
+function matchesBatch(batch: string) {
+  return batch.toUpperCase() === batchCode.value.toUpperCase();
 }
 const filtered = computed(() =>
   rows.value.filter(
     (row) =>
       (filter.value === 'all' || row[filter.value] > 0) &&
-      (matches(row.name) || matches(row.code) || row.issues.some((issue) => matches(issue.batch))),
+      (!materialCode.value || row.code.toUpperCase() === materialCode.value.toUpperCase()) &&
+      row.name.toLowerCase().includes(materialName.value.toLowerCase()) &&
+      (!batchCode.value || row.issues.some((issue) => matchesBatch(issue.batch))),
   ),
 );
 function hasIssues(row: SummaryMaterial) {
@@ -40,8 +54,8 @@ const expanded = ref(expandable.value.slice(0, 1));
 const allExpanded = computed(
   () => expandable.value.length > 0 && expanded.value.length === expandable.value.length,
 );
-watch([keyword, filter], () => {
-  expanded.value = keyword.value ? expandable.value : expandable.value.slice(0, 1);
+watch([materialCode, materialName, batchCode, filter], () => {
+  expanded.value = hasSearch.value ? expandable.value : expandable.value.slice(0, 1);
 });
 function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
   expanded.value = openRows.map((row) => row.code);
@@ -83,13 +97,6 @@ const orderLines = computed(() => {
           <el-radio-button value="returned">有退料</el-radio-button>
           <el-radio-button value="pending">有待领</el-radio-button>
         </el-radio-group>
-        <label for="summary-material-filter">物料筛选</label>
-        <el-input
-          id="summary-material-filter"
-          v-model="search"
-          clearable
-          placeholder="物料编码、名称或库存批次"
-        />
         <el-button
           :disabled="!expandable.length"
           @click="expanded = allExpanded ? [] : expandable"
@@ -97,13 +104,43 @@ const orderLines = computed(() => {
         >
       </div>
     </div>
+    <div class="material-filters">
+      <div>
+        <label for="summary-material-code">物料编码</label>
+        <el-input
+          id="summary-material-code"
+          v-model.trim="materialCode"
+          clearable
+          placeholder="精确匹配"
+        />
+      </div>
+      <div>
+        <label for="summary-material-name">物料名称</label>
+        <el-input
+          id="summary-material-name"
+          v-model.trim="materialName"
+          clearable
+          placeholder="可输入部分名称"
+        />
+      </div>
+      <div>
+        <label for="summary-material-batch">库存批次</label>
+        <el-input
+          id="summary-material-batch"
+          v-model.trim="batchCode"
+          clearable
+          placeholder="精确匹配"
+        />
+      </div>
+      <el-button @click="resetFilters">重置筛选</el-button>
+    </div>
     <el-table
       class="material-table"
       :data="filtered"
       row-key="code"
       :row-expandable="hasIssues"
       :expand-row-keys="expanded"
-      :empty-text="keyword || filter !== 'all' ? '未找到符合条件的物料' : '暂无用料需求'"
+      :empty-text="hasSearch || filter !== 'all' ? '未找到符合条件的物料' : '暂无用料需求'"
       @expand-change="onExpand"
     >
       <el-table-column
@@ -143,7 +180,9 @@ const orderLines = computed(() => {
                   v-for="issue in row.issues"
                   :key="issue.orderNo + '/' + issue.batch"
                 >
-                  <td :class="{ match: keyword && matches(issue.batch) }">{{ issue.batch }}</td>
+                  <td :class="{ match: batchCode && matchesBatch(issue.batch) }">
+                    {{ issue.batch }}
+                  </td>
                   <td>
                     <button
                       class="text-action"
@@ -340,9 +379,31 @@ const orderLines = computed(() => {
 .inline-actions {
   gap: 8px;
 }
-.el-input {
-  width: 235px;
-  max-width: 100%;
+.material-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px 16px;
+  padding: 0 16px 16px;
+}
+.material-filters > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--el-text-color-regular);
+}
+.material-filters .el-button {
+  justify-self: end;
+}
+@container (max-width: 760px) {
+  .material-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 480px) {
+  .material-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .material-table :deep(td.el-table__expanded-cell) {
   padding: 0;
