@@ -84,6 +84,11 @@
             @click="mutation = { type: 'form', mode: 'market' }"
             >新增任务草稿</el-button
           >
+          <el-button
+            v-if="showSummaryPreview"
+            @click="router.push({ name: 'production-task-summary' })"
+            >任务汇总预览</el-button
+          >
         </template>
         <template #tools>
           <el-tooltip
@@ -476,6 +481,7 @@ const auth = useAuthStore();
 const generation = auth.sessionGeneration;
 const route = useRoute();
 const router = useRouter();
+const showSummaryPreview = import.meta.env.DEV;
 const pageActive = ref(true);
 let disposed = false;
 const scope: WorkOrderPageScope = {

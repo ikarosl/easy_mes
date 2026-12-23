@@ -73,6 +73,7 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
     workbench,
     resolveItem('production-baking-trays'),
     tracking,
+    resolveItem('production-task-summary'),
   ].filter((item) => item !== undefined);
   if (productionItems.length) {
     groups.push({ key: 'production', title: '生产管理', items: productionItems });

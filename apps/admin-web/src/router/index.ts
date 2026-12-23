@@ -250,6 +250,19 @@ const pages: RouteRecordRaw[] = [
   },
 ];
 
+if (import.meta.env.DEV) {
+  pages.push({
+    path: 'production/task-summary',
+    name: 'production-task-summary',
+    component: () => import('../views/production/summary/TaskSummaryPage.vue'),
+    meta: {
+      title: '任务汇总',
+      keepAliveName: 'TaskSummaryPage',
+      permission: taskPermissions.view,
+    },
+  });
+}
+
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
