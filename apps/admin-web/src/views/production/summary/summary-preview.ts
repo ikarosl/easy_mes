@@ -14,6 +14,7 @@ export interface SummaryMaterial {
   name: string;
   unit: string;
   demand: number;
+  additions?: { date: string; quantity: number; reason: string }[];
   closed: number;
   issues: SummaryIssue[];
 }
@@ -75,6 +76,10 @@ export const previewTasks: SummaryTask[] = [
         name: '磁片',
         unit: '片',
         demand: 110,
+        additions: [
+          { date: '2026-12-21 09:20', quantity: 6, reason: '首件调试备用' },
+          { date: '2026-12-21 10:45', quantity: 4, reason: '补充贴片工序备用料' },
+        ],
         closed: 0,
         issues: [
           {
@@ -165,6 +170,7 @@ export const previewTasks: SummaryTask[] = [
         name: '外壳',
         unit: '个',
         demand: 330,
+        additions: [{ date: '2026-12-22 11:00', quantity: 30, reason: '提前备下一批装配用料' }],
         closed: 30,
         issues: [
           {
@@ -211,6 +217,7 @@ export const previewTasks: SummaryTask[] = [
         name: '磁片',
         unit: '片',
         demand: 202,
+        additions: [{ date: '2026-12-18 08:45', quantity: 2, reason: '补充调试备用料' }],
         closed: 0,
         issues: [
           {

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import { netIssued, type SummaryMaterial } from './summary-preview';
 
 const props = defineProps<{ materials: SummaryMaterial[] }>();
 const search = ref('');
+const filter = ref<'all' | 'added' | 'returned' | 'pending'>('all');
 const keyword = computed(() => search.value.trim().toLowerCase());
 const rows = computed(() =>
   props.materials.map((material) => {
@@ -12,6 +14,7 @@ const rows = computed(() =>
     const net = material.issues.reduce((sum, issue) => sum + netIssued(issue), 0);
     return {
       ...material,
+      added: material.additions?.reduce((sum, addition) => sum + addition.quantity, 0) ?? 0,
       issued,
       pending: material.demand - issued - material.closed,
       returned: issued - net,
@@ -25,7 +28,8 @@ function matches(value: string) {
 const filtered = computed(() =>
   rows.value.filter(
     (row) =>
-      matches(row.name) || matches(row.code) || row.issues.some((issue) => matches(issue.batch)),
+      (filter.value === 'all' || row[filter.value] > 0) &&
+      (matches(row.name) || matches(row.code) || row.issues.some((issue) => matches(issue.batch))),
   ),
 );
 function hasIssues(row: SummaryMaterial) {
@@ -36,12 +40,29 @@ const expanded = ref(expandable.value.slice(0, 1));
 const allExpanded = computed(
   () => expandable.value.length > 0 && expanded.value.length === expandable.value.length,
 );
-watch(keyword, (value) => {
-  expanded.value = value ? expandable.value : expandable.value.slice(0, 1);
+watch([keyword, filter], () => {
+  expanded.value = keyword.value ? expandable.value : expandable.value.slice(0, 1);
 });
 function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
   expanded.value = openRows.map((row) => row.code);
 }
+
+type MaterialDetail =
+  | { kind: 'additions'; material: SummaryMaterial }
+  | { kind: 'issue' | 'return'; no: string };
+const titles = { additions: '追加需求明细', issue: '领料单明细', return: '退料单明细' };
+const detail = ref<MaterialDetail>();
+const orderLines = computed(() => {
+  const selected = detail.value;
+  if (!selected || selected.kind === 'additions') return [];
+  return props.materials.flatMap((material) =>
+    material.issues.flatMap((issue) =>
+      (selected.kind === 'issue' ? [issue] : issue.returns)
+        .filter((line) => line.orderNo === selected.no)
+        .map((line) => ({ material, issue, quantity: line.quantity })),
+    ),
+  );
+});
 </script>
 
 <template>
@@ -52,6 +73,16 @@ function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
         <small>{{ filtered.length }} 种物料</small>
       </div>
       <div class="inline-actions">
+        <el-radio-group
+          v-model="filter"
+          aria-label="用料情况"
+          size="small"
+        >
+          <el-radio-button value="all">全部</el-radio-button>
+          <el-radio-button value="added">有追加</el-radio-button>
+          <el-radio-button value="returned">有退料</el-radio-button>
+          <el-radio-button value="pending">有待领</el-radio-button>
+        </el-radio-group>
         <label for="summary-material-filter">物料筛选</label>
         <el-input
           id="summary-material-filter"
@@ -72,7 +103,7 @@ function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
       row-key="code"
       :row-expandable="hasIssues"
       :expand-row-keys="expanded"
-      :empty-text="keyword ? '未找到匹配的物料或批次' : '暂无用料需求'"
+      :empty-text="keyword || filter !== 'all' ? '未找到符合条件的物料' : '暂无用料需求'"
       @expand-change="onExpand"
     >
       <el-table-column
@@ -113,14 +144,28 @@ function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
                   :key="issue.orderNo + '/' + issue.batch"
                 >
                   <td :class="{ match: keyword && matches(issue.batch) }">{{ issue.batch }}</td>
-                  <td>{{ issue.orderNo }}</td>
+                  <td>
+                    <button
+                      class="text-action"
+                      type="button"
+                      @click="detail = { kind: 'issue', no: issue.orderNo }"
+                    >
+                      {{ issue.orderNo }}
+                    </button>
+                  </td>
                   <td>
                     <span v-if="!issue.returns.length">—</span>
                     <div
                       v-for="entry in issue.returns"
                       :key="entry.orderNo"
                     >
-                      {{ entry.orderNo }}
+                      <button
+                        class="text-action"
+                        type="button"
+                        @click="detail = { kind: 'return', no: entry.orderNo }"
+                      >
+                        {{ entry.orderNo }}
+                      </button>
                       <span v-if="issue.returns.length > 1"
                         >（{{ formatQuantity(entry.quantity, row.unit) }}）</span
                       >
@@ -137,11 +182,11 @@ function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
       </el-table-column>
       <el-table-column
         label="物料"
-        min-width="175"
+        min-width="122"
       >
         <template #default="{ row }">
           {{ row.name }}
-          <div class="material-code">{{ row.code }}</div>
+          <div class="secondary">{{ row.code }}</div>
         </template>
       </el-table-column>
       <el-table-column
@@ -152,10 +197,24 @@ function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
       />
       <el-table-column
         label="需求量"
-        min-width="92"
+        min-width="154"
         align="right"
       >
-        <template #default="{ row }">{{ formatQuantity(row.demand) }}</template>
+        <template #default="{ row }">
+          {{ formatQuantity(row.demand) }}
+          <div class="secondary">
+            初始 {{ formatQuantity(row.demand - row.added) }} ·
+            <button
+              v-if="row.added"
+              type="button"
+              class="text-action"
+              @click="detail = { kind: 'additions', material: row }"
+            >
+              追加 {{ formatQuantity(row.added) }}
+            </button>
+            <span v-else>追加 0</span>
+          </div>
+        </template>
       </el-table-column>
       <el-table-column
         label="待领"
@@ -197,6 +256,83 @@ function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
         >
       </el-table-column>
     </el-table>
+    <RouteDialog
+      v-if="detail"
+      :model-value="true"
+      :title="titles[detail.kind]"
+      width="min(650px, calc(100% - 32px))"
+      @update:model-value="detail = undefined"
+    >
+      <div class="detail-section-label">
+        <strong v-if="detail.kind === 'additions'"
+          >{{ detail.material.code }} / {{ detail.material.name }}</strong
+        >
+        <strong v-else>{{ detail.no }}</strong>
+        <el-tag
+          type="warning"
+          size="small"
+          >示例数据</el-tag
+        >
+      </div>
+      <el-table
+        v-if="detail.kind === 'additions'"
+        :data="detail.material.additions"
+      >
+        <el-table-column
+          prop="date"
+          label="追加时间"
+          width="160"
+        />
+        <el-table-column
+          label="追加需求量"
+          width="110"
+          align="right"
+        >
+          <template #default="{ row }">{{
+            formatQuantity(row.quantity, detail.material.unit)
+          }}</template>
+        </el-table-column>
+        <el-table-column
+          prop="reason"
+          label="追加原因"
+          min-width="132"
+        />
+      </el-table>
+      <el-table
+        v-else
+        :data="orderLines"
+      >
+        <el-table-column
+          label="物料"
+          min-width="136"
+        >
+          <template #default="{ row }">{{ row.material.code }} / {{ row.material.name }}</template>
+        </el-table-column>
+        <el-table-column
+          prop="issue.batch"
+          label="库存批次"
+          min-width="104"
+        />
+        <el-table-column
+          v-if="detail.kind === 'return'"
+          prop="issue.orderNo"
+          label="原领料单号"
+          min-width="150"
+        />
+        <el-table-column
+          :label="detail.kind === 'issue' ? '领料量' : '退料量'"
+          min-width="86"
+          align="right"
+        >
+          <template #default="{ row }">{{
+            formatQuantity(row.quantity, row.material.unit)
+          }}</template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="detail = undefined">关闭</el-button>
+      </template>
+    </RouteDialog>
   </section>
 </template>
 
@@ -211,10 +347,13 @@ function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
 .material-table :deep(td.el-table__expanded-cell) {
   padding: 0;
 }
-.material-code {
+.secondary {
   color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 18px;
+}
+.route-dialog-overlay .detail-section-label {
+  margin-bottom: 12px;
 }
 .material-table strong {
   color: var(--el-text-color-primary);
