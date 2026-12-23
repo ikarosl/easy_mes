@@ -34,16 +34,16 @@ const rows = computed(() =>
     };
   }),
 );
-function matchesBatch(batch: string) {
-  return batch.toUpperCase() === batchCode.value.toUpperCase();
+function containsText(value: string, term: string) {
+  return value.toLowerCase().includes(term.toLowerCase());
 }
 const filtered = computed(() =>
   rows.value.filter(
     (row) =>
       (filter.value === 'all' || row[filter.value] > 0) &&
-      (!materialCode.value || row.code.toUpperCase() === materialCode.value.toUpperCase()) &&
-      row.name.toLowerCase().includes(materialName.value.toLowerCase()) &&
-      (!batchCode.value || row.issues.some((issue) => matchesBatch(issue.batch))),
+      containsText(row.code, materialCode.value) &&
+      containsText(row.name, materialName.value) &&
+      (!batchCode.value || row.issues.some((issue) => containsText(issue.batch, batchCode.value))),
   ),
 );
 function hasIssues(row: SummaryMaterial) {
@@ -111,7 +111,7 @@ const orderLines = computed(() => {
           id="summary-material-code"
           v-model.trim="materialCode"
           clearable
-          placeholder="精确匹配"
+          placeholder="可输入部分编码"
         />
       </div>
       <div>
@@ -129,7 +129,7 @@ const orderLines = computed(() => {
           id="summary-material-batch"
           v-model.trim="batchCode"
           clearable
-          placeholder="精确匹配"
+          placeholder="可输入部分批号"
         />
       </div>
       <el-button @click="resetFilters">重置筛选</el-button>
@@ -180,7 +180,7 @@ const orderLines = computed(() => {
                   v-for="issue in row.issues"
                   :key="issue.orderNo + '/' + issue.batch"
                 >
-                  <td :class="{ match: batchCode && matchesBatch(issue.batch) }">
+                  <td :class="{ match: batchCode && containsText(issue.batch, batchCode) }">
                     {{ issue.batch }}
                   </td>
                   <td>
