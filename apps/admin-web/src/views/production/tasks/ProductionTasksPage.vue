@@ -87,7 +87,7 @@
           <el-button
             v-if="showSummaryPreview"
             @click="router.push({ name: 'production-task-summary' })"
-            >任务汇总预览</el-button
+            >生产汇总预览</el-button
           >
         </template>
         <template #tools>

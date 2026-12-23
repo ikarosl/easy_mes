@@ -6,14 +6,21 @@ import { formatQuantity } from '../work-orders/work-order-presentation';
 import TaskProductionOverview from './TaskProductionOverview.vue';
 import TaskMaterialSummary from './TaskMaterialSummary.vue';
 import TaskCostSummary from './TaskCostSummary.vue';
+import ReportPreviewPanel from './ReportPreviewPanel.vue';
 import { previewTasks } from './summary-preview';
+import { processNames } from './report-preview';
 
 defineOptions({ name: 'TaskSummaryPage' });
 const router = useRouter();
 const route = useRoute();
 const view = ref('overview');
+const reportTask = ref('');
+const reportStep = ref('');
+const reportSession = ref(0);
 const taskNo = ref(previewTasks[0].taskNo);
-const task = computed(() => previewTasks.find((item) => item.taskNo === taskNo.value)!);
+const task = computed(
+  () => previewTasks.find((item) => item.taskNo === taskNo.value) ?? previewTasks[0],
+);
 const status = computed(() => taskStatusMeta(task.value.status));
 const output = computed(() => task.value.outputs.reduce((sum, row) => sum + row.quantity, 0));
 const inbound = computed(() =>
@@ -27,15 +34,36 @@ const quantities = computed(() => [
 ]);
 
 watch(
-  () => [route.name, route.query.view],
-  ([name, next]) => {
-    if (name === 'production-task-summary')
-      view.value = next === 'materials' || next === 'costing' ? next : 'overview';
+  () => route.fullPath,
+  () => {
+    if (route.name !== 'production-task-summary') return;
+    const { view: next, task: taskParam, step } = route.query;
+    view.value =
+      next === 'materials' || next === 'costing' || next === 'reports' ? next : 'overview';
+    if (next !== 'reports') return;
+    const selected = previewTasks.find((item) => item.taskNo === taskParam);
+    reportTask.value = selected?.taskNo ?? '';
+    const options = selected ? selected.steps.map((_, i) => String(i + 1)) : processNames;
+    reportStep.value = typeof step === 'string' && options.includes(step) ? step : '';
   },
   { immediate: true },
 );
 
+function openReports(task: string, step: string) {
+  void router.replace({
+    name: 'production-task-summary',
+    query: { view: 'reports', task: task || undefined, step: step || undefined },
+  });
+}
+
+function showStepReports(order: number) {
+  reportSession.value++;
+  openReports(taskNo.value, String(order));
+}
+
 function changeView(next: string | number) {
+  if (next === view.value) return;
+  if (next === 'reports') return openReports(reportTask.value, reportStep.value);
   void router.replace({
     name: 'production-task-summary',
     query: { view: next === 'overview' ? undefined : next },
@@ -45,7 +73,45 @@ function changeView(next: string | number) {
 
 <template>
   <div class="task-summary">
+    <div class="summary-tabs">
+      <el-tabs
+        :model-value="view"
+        @tab-change="changeView"
+      >
+        <el-tab-pane
+          label="生产概况"
+          name="overview"
+        />
+        <el-tab-pane
+          label="报工汇总"
+          name="reports"
+        />
+        <el-tab-pane
+          label="用料汇总"
+          name="materials"
+        />
+        <el-tab-pane
+          label="成品核算"
+          name="costing"
+        />
+      </el-tabs>
+      <el-tag
+        type="warning"
+        size="small"
+        >示例数据</el-tag
+      >
+    </div>
+    <KeepAlive :max="1">
+      <ReportPreviewPanel
+        v-if="view === 'reports'"
+        :key="reportSession"
+        :task-no="reportTask"
+        :step="reportStep"
+        @select-scope="openReports"
+      />
+    </KeepAlive>
     <section
+      v-if="view !== 'reports'"
       class="context summary-panel"
       aria-label="任务和产出"
     >
@@ -56,11 +122,6 @@ function changeView(next: string | number) {
             :type="status.type"
             size="small"
             >{{ status.label }}</el-tag
-          >
-          <el-tag
-            type="warning"
-            size="small"
-            >示例数据</el-tag
           >
         </div>
         <el-select
@@ -90,44 +151,28 @@ function changeView(next: string | number) {
       </dl>
     </section>
 
-    <el-tabs
-      :model-value="view"
-      @tab-change="changeView"
-    >
-      <el-tab-pane
-        label="生产概况"
-        name="overview"
-      >
-        <TaskProductionOverview
-          :key="taskNo"
-          :task="task"
-        />
-      </el-tab-pane>
-      <el-tab-pane
-        label="用料汇总"
-        name="materials"
-        lazy
-      >
-        <TaskMaterialSummary
-          :key="taskNo"
-          class="summary-panel"
-          :materials="task.materials"
-        />
-      </el-tab-pane>
-      <el-tab-pane
-        label="成品核算"
-        name="costing"
-        lazy
-      >
-        <KeepAlive>
-          <TaskCostSummary
-            :key="taskNo"
-            :task="task"
-            :output="output"
-          />
-        </KeepAlive>
-      </el-tab-pane>
-    </el-tabs>
+    <TaskProductionOverview
+      v-show="view === 'overview'"
+      :key="taskNo"
+      :task="task"
+      @show-reports="showStepReports"
+    />
+    <KeepAlive>
+      <TaskMaterialSummary
+        v-if="view === 'materials'"
+        :key="taskNo"
+        class="summary-panel"
+        :materials="task.materials"
+      />
+    </KeepAlive>
+    <KeepAlive>
+      <TaskCostSummary
+        v-if="view === 'costing'"
+        :key="taskNo"
+        :task="task"
+        :output="output"
+      />
+    </KeepAlive>
   </div>
 </template>
 
@@ -136,6 +181,22 @@ function changeView(next: string | number) {
   container-type: inline-size;
   font-size: var(--el-font-size-base);
   font-variant-numeric: tabular-nums;
+}
+.summary-tabs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  border-bottom: 2px solid var(--el-border-color-light);
+}
+.summary-tabs .el-tabs {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: -2px;
+  --el-tabs-header-height: 40px;
+}
+.summary-tabs :deep(.el-tabs__header) {
+  margin: 0;
 }
 .task-summary :deep(.summary-panel) {
   min-width: 0;
@@ -166,7 +227,7 @@ function changeView(next: string | number) {
   gap: 24px;
   align-items: center;
   padding: 16px 20px;
-  margin-bottom: 10px;
+  margin-bottom: 16px;
 }
 .task-label {
   display: flex;

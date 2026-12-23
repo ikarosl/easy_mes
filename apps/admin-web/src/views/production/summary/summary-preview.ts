@@ -24,7 +24,7 @@ export interface SummaryTask {
   product: string;
   status: 'doing' | 'completed';
   planned: number;
-  steps: { name: string; input: number; scrap: number; tracking: number; auxiliary: number }[];
+  steps: string[];
   outputs: {
     no: string;
     card: string | null;
@@ -47,12 +47,7 @@ export const previewTasks: SummaryTask[] = [
     product: '微带环行器',
     status: 'completed',
     planned: 100,
-    steps: [
-      { name: '备料', input: 100, scrap: 0, tracking: 0, auxiliary: 100 },
-      { name: '贴片', input: 100, scrap: 1, tracking: 91, auxiliary: 8 },
-      { name: '装配', input: 99, scrap: 1, tracking: 90, auxiliary: 8 },
-      { name: '调试', input: 98, scrap: 0, tracking: 90, auxiliary: 8 },
-    ],
+    steps: ['备料', '贴片', '装配', '调试'],
     outputs: [
       { no: 'CC103', card: null, quantity: 8, time: '2026-12-22 16:35', inboundNo: null },
       {
@@ -141,11 +136,7 @@ export const previewTasks: SummaryTask[] = [
     product: '同轴隔离器',
     status: 'doing',
     planned: 500,
-    steps: [
-      { name: '备料', input: 300, scrap: 0, tracking: 0, auxiliary: 300 },
-      { name: '装配', input: 150, scrap: 2, tracking: 148, auxiliary: 0 },
-      { name: '调试', input: 0, scrap: 0, tracking: 0, auxiliary: 0 },
-    ],
+    steps: ['备料', '装配', '调试'],
     outputs: [],
     materials: [
       {
@@ -191,10 +182,7 @@ export const previewTasks: SummaryTask[] = [
     product: '嵌入式环行器',
     status: 'completed',
     planned: 200,
-    steps: [
-      { name: '装配', input: 200, scrap: 0, tracking: 200, auxiliary: 0 },
-      { name: '调试', input: 200, scrap: 0, tracking: 200, auxiliary: 0 },
-    ],
+    steps: ['装配', '调试'],
     outputs: [
       {
         no: 'CC100',

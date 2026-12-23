@@ -256,7 +256,7 @@ if (import.meta.env.DEV) {
     name: 'production-task-summary',
     component: () => import('../views/production/summary/TaskSummaryPage.vue'),
     meta: {
-      title: '任务汇总',
+      title: '生产汇总',
       keepAliveName: 'TaskSummaryPage',
       permission: taskPermissions.view,
     },

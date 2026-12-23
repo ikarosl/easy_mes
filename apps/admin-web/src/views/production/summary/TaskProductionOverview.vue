@@ -1,18 +1,27 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { previewReports, reportTotals, scrapRate } from './report-preview';
 import type { SummaryTask } from './summary-preview';
 
 const props = defineProps<{ task: SummaryTask }>();
-const maxReport = computed(() =>
-  Math.max(1, ...props.task.steps.map((s) => s.tracking + s.auxiliary)),
+const emit = defineEmits<{ showReports: [stepOrder: number] }>();
+const steps = computed(() =>
+  props.task.steps.map((name, index) => ({
+    name,
+    ...reportTotals(
+      previewReports.filter(
+        (row) => row.taskNo === props.task.taskNo && row.stepOrder === index + 1,
+      ),
+    ),
+  })),
 );
+const maxReport = computed(() => Math.max(1, ...steps.value.map((s) => s.tracking + s.auxiliary)));
 const filter = ref('all');
 const outputs = computed(() =>
   props.task.outputs.filter(
     (item) => filter.value === 'all' || Boolean(item.inboundNo) === (filter.value === 'received'),
   ),
 );
-const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 2 });
 </script>
 
 <template>
@@ -31,14 +40,20 @@ const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFracti
           <span>辅助报工</span>
         </div>
       </div>
-      <el-table :data="task.steps">
+      <el-table :data="steps">
         <el-table-column
           label="工序"
           min-width="110"
         >
           <template #default="{ row, $index }">
-            <span class="step-number">{{ $index + 1 }}</span
-            >{{ row.name }}
+            <span class="step-number">{{ $index + 1 }}</span>
+            <button
+              class="text-action"
+              :aria-label="'查看第' + ($index + 1) + '道工序' + row.name + '的报工汇总'"
+              @click="emit('showReports', $index + 1)"
+            >
+              {{ row.name }}
+            </button>
           </template>
         </el-table-column>
         <el-table-column
@@ -61,9 +76,7 @@ const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFracti
           min-width="82"
           align="right"
         >
-          <template #default="{ row }">{{
-            row.input ? percent.format(row.scrap / row.input) : '—'
-          }}</template>
+          <template #default="{ row }">{{ scrapRate(row.scrap, row.input) }}</template>
         </el-table-column>
         <el-table-column
           label="追踪卡报工"
