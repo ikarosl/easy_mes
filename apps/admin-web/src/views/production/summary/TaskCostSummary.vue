@@ -78,7 +78,7 @@ const history = ref<
   }[]
 >([]);
 
-// 第三张示例任务在首次确认后才退料。
+// 第三张示例任务在首次保存核算结果后才退料。
 if (props.task.review) {
   history.value.push({
     time: '2026-12-20 17:00:00',
@@ -133,12 +133,12 @@ function confirmPreview() {
             v-else-if="mode === 'confirmed'"
             size="small"
             type="success"
-            >已确认（模拟）</el-tag
+            >已保存</el-tag
           >
           <el-tag
             v-else
             size="small"
-            >试算中</el-tag
+            >未保存</el-tag
           >
         </div>
         <div class="inline-actions">
@@ -153,14 +153,14 @@ function confirmPreview() {
             :disabled="unitCost === null"
             @click="showConfirm = true"
           >
-            模拟确认核算
+            保存核算结果
           </el-button>
           <el-button
             v-else
             type="primary"
             plain
             @click="mode = 'estimate'"
-            >重新试算</el-button
+            >重新核算</el-button
           >
         </div>
       </div>
@@ -183,7 +183,7 @@ function confirmPreview() {
         class="notice"
       >
         <span v-if="mode === 'review' && task.review">{{ task.review.change }}。</span>
-        上次确认的材料费为 {{ money(previous.total) }} 元，本次试算{{
+        上次保存的材料费为 {{ money(previous.total) }} 元，本次试算{{
           difference(total, previous.total)
         }}。
       </div>
@@ -347,7 +347,7 @@ function confirmPreview() {
         <div class="history-heading">
           <strong>{{ task.taskNo }} / {{ task.product }}</strong>
           <div class="inline-actions">
-            <label for="cost-version">确认记录</label>
+            <label for="cost-version">核算记录</label>
             <el-select
               id="cost-version"
               v-model="historyIndex"
@@ -423,7 +423,7 @@ function confirmPreview() {
 
     <RouteDialog
       v-model="showConfirm"
-      title="模拟确认核算"
+      title="保存核算结果"
       width="min(460px, calc(100% - 32px))"
     >
       <el-descriptions
@@ -439,13 +439,14 @@ function confirmPreview() {
           >{{ money(unitCost, 4) }} 元/件</el-descriptions-item
         >
       </el-descriptions>
-      <p>仅预览确认后的页面，刷新后恢复示例数据。</p>
+      <p>保存后将新增一条核算记录，已有核算记录保持不变。</p>
+      <p class="secondary">当前为预览，刷新页面后恢复示例数据。</p>
       <template #footer>
         <el-button @click="showConfirm = false">取消</el-button>
         <el-button
           type="primary"
           @click="confirmPreview"
-          >模拟确认</el-button
+          >保存</el-button
         >
       </template>
     </RouteDialog>
