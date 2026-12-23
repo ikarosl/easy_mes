@@ -46,13 +46,6 @@
     >
       作废后本卡停止流转，正常实物码解除绑定，号码可重新使用。建卡与到站记录仍可查询，作废后无法恢复。
     </InlineHint>
-    <InlineHint
-      v-else-if="action === 'adjust'"
-      tone="warning"
-      class="action-hint"
-    >
-      请填写复点后的实际盘量。报废量填错了，请先更正报废。确认调整盘量后，即使调回原数，也不能再改此前登记的报废量。已确认的报工量保持不变。实物损坏请登记报废。
-    </InlineHint>
     <el-form
       id="tracking-card-action"
       label-width="116px"
