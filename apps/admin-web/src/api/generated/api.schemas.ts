@@ -3511,25 +3511,6 @@ export const ProductItemKind = {
   finished_product: 'finished_product',
 } as const;
 
-export interface ProductSpecColumnDto {
-  /** @pattern ^[A-Za-z][A-Za-z0-9_]{0,63}$ */
-  key: string;
-  /**
-   * @minLength 1
-   * @maxLength 100
-   */
-  label: string;
-}
-
-export type ProductSpecValuesDtoRowsItem = { [key: string]: string };
-
-export interface ProductSpecValuesDto {
-  /** @maxItems 20 */
-  columns: ProductSpecColumnDto[];
-  /** @maxItems 200 */
-  rows: ProductSpecValuesDtoRowsItem[];
-}
-
 export interface AttachmentFileDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
@@ -3588,7 +3569,8 @@ export interface ProductDto {
    */
   unit: string;
   acquireMethod: ProductAcquireMethod;
-  specValues: ProductSpecValuesDto;
+  /** @maxLength 100 */
+  specValues: string;
   /**
    * @maxItems 5
    * @items.pattern ^[1-9][0-9]{0,19}$
@@ -3628,8 +3610,11 @@ export interface ProductBomMaterialOptionDto {
   materialCode: string;
   materialName: string;
   unit: string;
-  /** 查询物料清单和物料候选时返回物料规格参数 */
-  specValues?: ProductSpecValuesDto;
+  /**
+   * 查询物料清单和物料候选时返回物料规格参数
+   * @maxLength 100
+   */
+  specValues?: string;
 }
 
 export interface ProductBomMaterialOptionPageDto {
@@ -3654,8 +3639,11 @@ export interface ProductBomLineDto {
   materialCode: string;
   materialName: string;
   unit: string;
-  /** 查询物料清单和物料候选时返回物料规格参数 */
-  specValues?: ProductSpecValuesDto;
+  /**
+   * 查询物料清单和物料候选时返回物料规格参数
+   * @maxLength 100
+   */
+  specValues?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /**
@@ -3707,7 +3695,8 @@ export interface CreateProductDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId: string;
   acquireMethod: ProductAcquireMethod;
-  specValues?: ProductSpecValuesDto;
+  /** @maxLength 100 */
+  specValues?: string;
   /**
    * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
    * @maxItems 5
@@ -3741,7 +3730,8 @@ export interface UpdateProductDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId?: string;
   acquireMethod?: ProductAcquireMethod;
-  specValues?: ProductSpecValuesDto;
+  /** @maxLength 100 */
+  specValues?: string;
   /**
    * 规格书文件 ID。编辑时省略保留当前关联，提交空数组清空。
    * @maxItems 5
@@ -3823,7 +3813,8 @@ export interface MaterialDto {
    */
   unit: string;
   acquireMethod: ProductAcquireMethod;
-  specValues: ProductSpecValuesDto;
+  /** @maxLength 100 */
+  specValues: string;
   status: ProductStatus;
   /**
    * @maxLength 5000
@@ -3859,7 +3850,8 @@ export interface CreateMaterialDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId: string;
   acquireMethod: ProductAcquireMethod;
-  specValues?: ProductSpecValuesDto;
+  /** @maxLength 100 */
+  specValues?: string;
   /**
    * @maxLength 5000
    * @nullable
@@ -3892,7 +3884,8 @@ export interface UpdateMaterialDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId?: string;
   acquireMethod?: ProductAcquireMethod;
-  specValues?: ProductSpecValuesDto;
+  /** @maxLength 100 */
+  specValues?: string;
   /**
    * @maxLength 5000
    * @nullable

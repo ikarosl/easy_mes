@@ -1,3 +1,4 @@
+import { catalogTextLength } from '@mes/contracts/product';
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -7,6 +8,7 @@ import { catalogPageDefaults, catalogPageSizeMax } from '../../application/catal
 import {
   finishedProductKind,
   productAcquireMethods,
+  productMaxLength,
   productStatuses,
   productVersionMax,
   type ProductStatus,
@@ -31,6 +33,18 @@ export const catalogAcquireMethod = {
   enum: [...productAcquireMethods],
   enumName: 'ProductAcquireMethod',
 };
+export const catalogSpecValues = { type: String, maxLength: productMaxLength.specValues };
+
+export function IsCatalogSpecValues(): PropertyDecorator {
+  return ValidateBy({
+    name: 'catalogSpecValues',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'string' && catalogTextLength(value) <= productMaxLength.specValues,
+    },
+  });
+}
+
 export const catalogSpecificationFileIds = {
   type: 'array' as const,
   items: { type: 'string', pattern: databaseIdPattern.source },

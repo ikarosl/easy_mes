@@ -113,19 +113,11 @@
           </template>
         </el-table-column>
         <el-table-column
-          label="规格摘要"
+          label="规格参数"
           min-width="180"
         >
           <template #default="{ row }">
-            <el-tooltip
-              :content="specSummaries.get(row.id)"
-              :disabled="!row.specValues.rows.length"
-              :show-after="300"
-              :popper-style="{ maxWidth: '480px', whiteSpace: 'normal', overflowWrap: 'anywhere' }"
-              placement="top"
-            >
-              <div class="product-spec-summary">{{ specSummaries.get(row.id) }}</div>
-            </el-tooltip>
+            <SpecificationSummary :text="row.specValues" />
           </template>
         </el-table-column>
         <el-table-column
@@ -319,26 +311,11 @@
         />
       </el-form-item>
 
-      <section
-        class="form-section"
-        aria-label="规格参数"
-      >
-        <h3 class="form-section-title">规格参数</h3>
-        <ProductSpecifications
-          v-model="draft.fields.specValues"
-          :disabled="submitting"
-          @update:model-value="clearFieldError('specValues')"
-        />
-        <p
-          v-if="fieldErrors.specValues"
-          class="spec-error"
-          role="alert"
-        >
-          {{ fieldErrors.specValues }}
-        </p>
-      </section>
-
-      <h3 class="form-section-title">备注说明</h3>
+      <ProductSpecifications
+        v-model="draft.fields.specValues"
+        :error="fieldErrors.specValues"
+        @update:model-value="clearFieldError('specValues')"
+      />
       <el-form-item
         label="备注"
         :error="fieldErrors.remark"
@@ -402,21 +379,17 @@
           />
         </el-descriptions-item>
         <el-descriptions-item
+          label="规格参数"
+          :span="2"
+        >
+          <div class="detail-specs">{{ detail.specValues || '—' }}</div>
+        </el-descriptions-item>
+        <el-descriptions-item
           label="备注"
           :span="2"
           >{{ detail.remark || '—' }}</el-descriptions-item
         >
       </el-descriptions>
-      <section
-        class="detail-specs"
-        aria-label="规格参数"
-      >
-        <h3 class="form-section-title">规格参数</h3>
-        <ProductSpecifications
-          :model-value="detail.specValues"
-          readonly
-        />
-      </section>
     </RouteDialog>
   </div>
 </template>
@@ -426,11 +399,7 @@ import { Plus, Refresh } from '@element-plus/icons-vue';
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ElMessage } from 'element-plus';
 import { computed, reactive, ref, shallowRef } from 'vue';
-import type {
-  ListProductsParams,
-  ProductDto,
-  ProductSpecValuesDto,
-} from '../../api/generated/api.schemas';
+import type { ListProductsParams, ProductDto } from '../../api/generated/api.schemas';
 import {
   createProduct,
   listProducts,
@@ -447,13 +416,13 @@ import CatalogFormDialog from './CatalogFormDialog.vue';
 import ProductSpecifications from './ProductSpecifications.vue';
 import ProductBomDialog from './components/ProductBomDialog.vue';
 import SpecificationFileList from './components/SpecificationFileList.vue';
+import SpecificationSummary from './components/SpecificationSummary.vue';
 import SpecificationUpload from './components/SpecificationUpload.vue';
 import {
   acquireMethodLabels,
   catalogStatusLabel,
   catalogTextLengths,
   checkCatalogText,
-  formatSpecSummary,
 } from './catalog-presentation';
 import { changedSpecificationFileIds, specificationFilesFor } from './specification-files';
 import { useCatalogActions } from './use-catalog-actions';
@@ -467,7 +436,7 @@ interface ProductFields {
   categoryId: string;
   unit: string;
   acquireMethod: ProductDto['acquireMethod'];
-  specValues: ProductSpecValuesDto;
+  specValues: ProductDto['specValues'];
   specificationFiles: TechnicalFile[];
   enabled: boolean;
   remark: string;
@@ -514,9 +483,6 @@ const {
   }),
   listProducts,
 );
-const specSummaries = computed(
-  () => new Map(items.value.map((row) => [row.id, formatSpecSummary(row.specValues)])),
-);
 
 const {
   draft,
@@ -546,7 +512,7 @@ const {
       categoryId: row?.categoryId ?? '',
       unit: row?.unit ?? 'pcs',
       acquireMethod: row?.acquireMethod ?? 'self_made',
-      specValues: row?.specValues ?? { columns: [], rows: [] },
+      specValues: row?.specValues ?? '',
       specificationFiles: specificationFilesFor(row),
       enabled: row ? row.status === 1 : true,
       remark: row?.remark ?? '',
@@ -565,9 +531,6 @@ const {
     if (nameError) errors.productName = nameError;
     if (unitError) errors.unit = unitError;
     if (!fields.categoryId) errors.categoryId = '请选择启用的产品分类。';
-    if (fields.specValues.columns.some((column) => !column.label.trim())) {
-      errors.specValues = '请填写规格参数表的每一列名称。';
-    }
     if (fields.specificationFiles.length > SPECIFICATION_FILE_MAX_COUNT) {
       errors.specificationFiles = `最多关联 ${SPECIFICATION_FILE_MAX_COUNT} 份规格书。`;
     } else if (
@@ -598,13 +561,7 @@ const {
       productName: fields.productName.trim(),
       categoryId: fields.categoryId,
       acquireMethod: fields.acquireMethod,
-      specValues: {
-        columns: fields.specValues.columns.map((column) => ({
-          ...column,
-          label: column.label.trim(),
-        })),
-        rows: fields.specValues.rows,
-      },
+      specValues: fields.specValues.trim() ? fields.specValues : '',
       specificationFileIds: changedSpecificationFileIds(
         fields.specificationFiles,
         row?.specificationFileIds,

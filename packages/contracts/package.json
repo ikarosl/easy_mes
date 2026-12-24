@@ -16,6 +16,10 @@
       "types": "./src/personnel.ts",
       "import": "./dist/personnel.js"
     },
+    "./product": {
+      "types": "./src/product.ts",
+      "import": "./dist/product.js"
+    },
     "./production": {
       "types": "./src/production.ts",
       "import": "./dist/production.js"

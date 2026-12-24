@@ -12,7 +12,7 @@
 | `category_id` | `BIGINT UNSIGNED` | 否 | 建档时提供 | 直属物料分类的 `item_categories.id` |
 | `unit` | `VARCHAR(20)` | 否 | 建档时提供 | 基本单位，建档后固定 |
 | `acquire_method` | `VARCHAR(32)` | 否 | 建档时提供 | `self_made` 自制、`outsourced` 委外、`purchased` 外购 |
-| `spec_values` | `JSON` | 否 | 建档时由应用写入规格表或 `{"columns":[],"rows":[]}` | `columns` 和 `rows` 分别保存本物料的规格参数列与行 |
+| `spec_values` | `TEXT` | 否 | 未填时由应用写入空字符串 | [物料规格参数](../../README.md#产品和物料的规格参数怎么填)，保留换行和缩进。物料清单按物料 ID 读取当前内容 |
 | `specification_file_ids` | `JSON` | 是 | `NULL` | 规格书的附件 ID 数组，ID 以十进制字符串保存 |
 | `compatibility_group_id` | `BIGINT UNSIGNED` | 是 | `NULL` | 预留兼容分组。应用不读写，无分组表、索引或外键 |
 | `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，由应用校验 |

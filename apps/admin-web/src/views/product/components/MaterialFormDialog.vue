@@ -132,24 +132,11 @@
         />
       </el-form-item>
     </section>
-    <section
-      class="form-section"
-      aria-label="规格参数"
-    >
-      <h3 class="form-section-title">规格参数</h3>
-      <ProductSpecifications
-        v-model="draft.fields.specValues"
-        :disabled="submitting"
-        @update:model-value="$emit('clear-error', 'specValues')"
-      />
-      <p
-        v-if="errors.specValues"
-        class="spec-error"
-        role="alert"
-      >
-        {{ errors.specValues }}
-      </p>
-    </section>
+    <ProductSpecifications
+      v-model="draft.fields.specValues"
+      :error="errors.specValues"
+      @update:model-value="$emit('clear-error', 'specValues')"
+    />
   </CatalogFormDialog>
 </template>
 

@@ -11,7 +11,6 @@ import {
   type ProductStatus,
   type ProductStatusChange,
 } from '../../domain/product.js';
-import { normalizeProductSpecValues } from '../../domain/product-spec-values.js';
 import {
   requireSpecificationFilePermission,
   sameSpecificationFileIds,
@@ -44,7 +43,7 @@ interface MaterialRow extends RowDataPacket {
   category_name: string;
   unit: string;
   acquire_method: ProductAcquireMethod;
-  spec_values: unknown;
+  spec_values: string;
   specification_file_ids: unknown;
   status: ProductStatus;
   remark: string | null;
@@ -132,7 +131,7 @@ export class MysqlMaterialRepository extends MaterialRepository {
             input.categoryId,
             input.unit,
             input.acquireMethod,
-            JSON.stringify(input.specValues),
+            input.specValues,
             ids.length ? JSON.stringify(ids) : null,
             input.remark,
             actor.userId,
@@ -184,7 +183,7 @@ export class MysqlMaterialRepository extends MaterialRepository {
           input.materialName ?? before.materialName,
           categoryId,
           input.acquireMethod ?? before.acquireMethod,
-          JSON.stringify(input.specValues ?? before.specValues),
+          input.specValues ?? before.specValues,
           ids.length ? JSON.stringify(ids) : null,
           input.remark === undefined ? before.remark : input.remark,
           actorId,
@@ -251,8 +250,6 @@ async function readMaterial(
 }
 
 function mapMaterial(row: MaterialRow): Material {
-  const specValues: unknown =
-    typeof row.spec_values === 'string' ? JSON.parse(row.spec_values) : row.spec_values;
   return {
     id: row.id,
     materialCode: row.material_code,
@@ -262,7 +259,7 @@ function mapMaterial(row: MaterialRow): Material {
     categoryName: row.category_name,
     unit: row.unit,
     acquireMethod: row.acquire_method,
-    specValues: normalizeProductSpecValues(specValues),
+    specValues: row.spec_values,
     specificationFileIds: readSpecificationFileIds(row.specification_file_ids),
     status: row.status,
     remark: row.remark,

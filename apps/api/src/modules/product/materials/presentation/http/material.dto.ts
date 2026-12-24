@@ -4,7 +4,6 @@ import { Transform } from 'class-transformer';
 import {
   IsIn,
   IsNotEmpty,
-  IsObject,
   IsOptional,
   IsString,
   MaxLength,
@@ -23,15 +22,16 @@ import { isSpecificationFileIds } from '../../../domain/product-specification-fi
 import {
   CatalogPageDto,
   CatalogStatusQueryDto,
+  IsCatalogSpecValues,
   ProductVersionDto,
   catalogAcquireMethod,
   catalogDatabaseId,
   catalogDateTime,
   catalogSpecificationFileIds,
+  catalogSpecValues,
   catalogStatus,
   trimString,
 } from '../../../presentation/http/catalog.dto.js';
-import { ProductSpecValuesDto } from '../../../presentation/http/product.dto.js';
 import type { CatalogPage } from '../../../application/ports/product.repository.js';
 import type { MaterialWithFiles } from '../../application/material.repository.js';
 
@@ -91,11 +91,10 @@ class MaterialFieldsDto {
   @IsIn(productAcquireMethods)
   acquireMethod!: ProductAcquireMethod;
 
-  @ApiPropertyOptional({ type: ProductSpecValuesDto })
+  @ApiPropertyOptional(catalogSpecValues)
   @ValidateIf((_object, value) => value !== undefined)
-  @Transform(({ obj, key }) => obj[key] as unknown)
-  @IsObject()
-  specValues?: ProductSpecValuesDto;
+  @IsCatalogSpecValues()
+  specValues?: string;
 
   @ApiPropertyOptional(materialRemark)
   @IsOptional()
@@ -165,8 +164,8 @@ export class MaterialDto extends ProductVersionDto implements MaterialWithFiles 
   @ApiProperty(catalogAcquireMethod)
   acquireMethod!: ProductAcquireMethod;
 
-  @ApiProperty({ type: ProductSpecValuesDto })
-  specValues!: ProductSpecValuesDto;
+  @ApiProperty(catalogSpecValues)
+  specValues!: string;
 
   @ApiProperty(catalogStatus)
   status!: ProductStatus;

@@ -20,11 +20,9 @@ type CreateMaterialInput = Omit<
   'specificationFileIds' | 'specValues' | 'remark'
 > & {
   specificationFileIds?: string[];
-  specValues?: unknown;
+  specValues?: string;
   remark?: string | null;
 };
-
-type UpdateMaterialInput = Omit<UpdateMaterial, 'specValues'> & { specValues?: unknown };
 
 @Injectable()
 export class MaterialService {
@@ -52,7 +50,7 @@ export class MaterialService {
         categoryId: input.categoryId,
         unit: input.unit.trim(),
         acquireMethod: input.acquireMethod,
-        specValues: normalizeCatalogSpecValues(input.specValues),
+        specValues: normalizeCatalogSpecValues(input.specValues) ?? '',
         remark: input.remark?.trim() || null,
         specificationFileIds: normalizeSpecificationFileIds(input.specificationFileIds) ?? [],
       },
@@ -60,15 +58,14 @@ export class MaterialService {
     );
   }
 
-  update(id: string, input: UpdateMaterialInput, actor: ProductEditor): Promise<MaterialWithFiles> {
+  update(id: string, input: UpdateMaterial, actor: ProductEditor): Promise<MaterialWithFiles> {
     return this.materials.update(
       id,
       {
         ...input,
         specificationFileIds: normalizeSpecificationFileIds(input.specificationFileIds),
         materialName: input.materialName?.trim(),
-        specValues:
-          input.specValues === undefined ? undefined : normalizeCatalogSpecValues(input.specValues),
+        specValues: normalizeCatalogSpecValues(input.specValues),
         remark: normalizeOptionalRemark(input.remark),
       },
       actor,

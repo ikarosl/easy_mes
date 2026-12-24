@@ -30,9 +30,9 @@ import {
   CatalogPageQueryDto,
   ProductVersionDto,
   catalogDatabaseId,
+  catalogSpecValues,
   trimString,
 } from './catalog.dto.js';
-import { ProductSpecValuesDto } from './product.dto.js';
 
 const quantityPerUnit = { type: 'integer' as const, minimum: 1, maximum: productBomQuantityMax };
 
@@ -72,10 +72,10 @@ export class ProductBomMaterialOptionDto implements ProductBomMaterial {
   unit!: string;
 
   @ApiPropertyOptional({
-    type: ProductSpecValuesDto,
+    ...catalogSpecValues,
     description: '查询物料清单和物料候选时返回物料规格参数',
   })
-  specValues?: ProductSpecValuesDto;
+  specValues?: string;
 }
 
 class ProductBomLineDto extends ProductBomMaterialOptionDto implements ProductBomLine {

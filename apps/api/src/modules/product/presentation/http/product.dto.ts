@@ -4,7 +4,6 @@ import { Transform } from 'class-transformer';
 import {
   IsIn,
   IsNotEmpty,
-  IsObject,
   IsOptional,
   IsString,
   MaxLength,
@@ -25,22 +24,18 @@ import {
   type ProductAcquireMethod,
   type ProductStatus,
 } from '../../domain/product.js';
-import {
-  productSpecColumnKey,
-  productSpecLimits,
-  type ProductSpecColumn,
-  type ProductSpecValues,
-} from '../../domain/product-spec-values.js';
 import { isSpecificationFileIds } from '../../domain/product-specification-files.js';
 import {
   CatalogPageDto,
   CatalogStatusQueryDto,
+  IsCatalogSpecValues,
   ProductVersionDto,
   catalogAcquireMethod,
   catalogDatabaseId,
   catalogDateTime,
   catalogItemKind,
   catalogSpecificationFileIds,
+  catalogSpecValues,
   catalogStatus,
   trimString,
 } from './catalog.dto.js';
@@ -69,29 +64,6 @@ export class ProductListQueryDto extends CatalogStatusQueryDto {
   acquireMethod?: ProductAcquireMethod;
 }
 
-export class ProductSpecColumnDto implements ProductSpecColumn {
-  @ApiProperty({ pattern: productSpecColumnKey.source })
-  key!: string;
-
-  @ApiProperty({ minLength: 1, maxLength: productSpecLimits.columnLabel })
-  label!: string;
-}
-
-export class ProductSpecValuesDto implements ProductSpecValues {
-  @ApiProperty({ type: [ProductSpecColumnDto], maxItems: productSpecLimits.columns })
-  columns!: ProductSpecColumnDto[];
-
-  @ApiProperty({
-    type: 'array',
-    maxItems: productSpecLimits.rows,
-    items: {
-      type: 'object',
-      additionalProperties: { type: 'string', maxLength: productSpecLimits.cell },
-    },
-  })
-  rows!: Record<string, string>[];
-}
-
 class ProductFieldsDto {
   @ApiProperty(name)
   @Transform(trimString)
@@ -108,11 +80,10 @@ class ProductFieldsDto {
   @IsIn(productAcquireMethods)
   acquireMethod!: ProductAcquireMethod;
 
-  @ApiPropertyOptional({ type: ProductSpecValuesDto })
+  @ApiPropertyOptional(catalogSpecValues)
   @ValidateIf((_object, value) => value !== undefined)
-  @Transform(({ obj, key }) => obj[key] as unknown)
-  @IsObject()
-  specValues?: ProductSpecValuesDto;
+  @IsCatalogSpecValues()
+  specValues?: string;
 
   @ApiPropertyOptional({
     ...catalogSpecificationFileIds,
@@ -184,8 +155,8 @@ export class ProductDto extends ProductVersionDto implements ProductWithSpecific
   @ApiProperty(catalogAcquireMethod)
   acquireMethod!: ProductAcquireMethod;
 
-  @ApiProperty({ type: ProductSpecValuesDto })
-  specValues!: ProductSpecValuesDto;
+  @ApiProperty(catalogSpecValues)
+  specValues!: string;
 
   @ApiProperty(catalogSpecificationFileIds)
   specificationFileIds!: string[];
