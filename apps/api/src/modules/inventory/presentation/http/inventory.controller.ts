@@ -59,6 +59,7 @@ import {
   CorrectInventoryLineDto,
   BatchDetailsUpdateDto,
   InventorySourceSearchDto,
+  PurchaseDraftSourceQueryDto,
   PurchaseBatchQueryDto,
   CreateInventoryOrderDto,
   InventoryBalanceQueryDto,
@@ -393,7 +394,7 @@ export class InventoryController {
   @RequirePermission([purchaseInbound.create, purchaseInbound.update])
   @ApiOperation({ operationId: 'listPurchaseDraftSources', summary: '采购入库制单时选择采购行' })
   @ApiOkResponse({ type: PurchaseSourceOptionPageDto })
-  purchaseDraftSources(@Query() query: InventorySourceSearchDto) {
+  purchaseDraftSources(@Query() query: PurchaseDraftSourceQueryDto) {
     return this.inventory.listPurchaseDraftSources(query);
   }
 

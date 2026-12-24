@@ -2,6 +2,7 @@ export { supplierPermissions } from './domain/supplier.js';
 export type {
   PurchasePricingQuote,
   PurchaseSourceLine,
+  PurchaseSourceQuery,
 } from './application/purchase-pricing-quote.js';
 export {
   listOpenPurchaseSourceLines,

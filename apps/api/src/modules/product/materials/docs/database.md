@@ -31,6 +31,10 @@
 
 [库存查询](../../../inventory/infrastructure/queries/stock-queries.ts)按物料 ID 读取编码、名称、单位及分类，用于库存汇总、选批和查批次。各物料单独计算库存和缺口。建批和办理单据时，由产品模块在原事务核对所选档案。
 
+## 仓库选择采购行时怎样查物料？
+
+[采购行查询](../../../procurement/infrastructure/queries/mysql-purchase-pricing-quotes.ts)在 `procurement/infrastructure/queries/` 中按采购行的 `material_id` 只读关联 `materials.id`，用 `material_name` 筛选和显示当前名称。物料编码取采购行保存的编码。未填物料条件时，统计采购行数无需关联物料表。
+
 ## 采购到货能读取哪些物料资料？
 
 [采购到货查询](../../../procurement/receipts/infrastructure/queries/mysql-purchase-receipts.ts)按原采购行的 `material_id` 查询物料及直属分类。采购与到货的选料条件见[采购管理](../../../procurement/README.md)和[采购到货](../../../procurement/receipts/README.md)。

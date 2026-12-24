@@ -1,4 +1,5 @@
 import type { InventorySourceType, InventoryTargetMode } from '@mes/contracts/inventory';
+import type { PurchaseSourceQuery } from '../../procurement/public.js';
 import type { OutstandingMaterialDemand } from '../../production/public.js';
 import type {
   InventoryBalance,
@@ -145,7 +146,7 @@ export abstract class InventoryRepository {
     context: StockWriteContext,
   ): Promise<StockWriteResult>;
   abstract listPurchaseDraftSources(
-    query: StockSearch,
+    query: PurchaseSourceQuery,
   ): Promise<InventoryPage<PurchaseSourceOption>>;
   abstract listLineCorrections(
     direction: InventoryDirection,

@@ -1,3 +1,12 @@
+export interface PurchaseSourceQuery {
+  page?: number;
+  pageSize?: number;
+  purchaseNo?: string;
+  purchaseOrderLineId?: string;
+  supplierName?: string;
+  itemKeyword?: string;
+}
+
 export interface PurchaseSourceLine {
   purchaseOrderLineId: string;
   purchaseOrderId: string;

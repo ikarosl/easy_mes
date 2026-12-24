@@ -88,7 +88,10 @@ export class InventoryMaterialDemandQueryDto extends InventoryPageQueryDto {
   @validId()
   workOrderId?: string;
 }
-export class InventoryBatchQueryDto extends IntersectionType(InventoryPageQueryDto, InventoryKindDto) {
+export class InventoryBatchQueryDto extends IntersectionType(
+  InventoryPageQueryDto,
+  InventoryKindDto,
+) {
   @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() productId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
@@ -246,6 +249,33 @@ export class PurchaseBatchQueryDto extends IntersectionType(
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
 export class InventorySourceSearchDto extends SearchDto {}
+export class PurchaseDraftSourceQueryDto extends InventoryPageQueryDto {
+  @ApiPropertyOptional({ ...idField, description: '精确匹配采购行 ID' })
+  @optional()
+  @validId()
+  purchaseOrderLineId?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '采购单号，完整单号精确匹配，也可输入日期、前缀或片段',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  purchaseNo?: string;
+  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword, description: '物料编码或名称' })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  itemKeyword?: string;
+  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword, description: '供应商名称' })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  supplierName?: string;
+}
 export class PurchaseInboundSourceQueryDto extends SearchDto {
   @ApiPropertyOptional(idField) @optional() @validId() receiptId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() receiptLineId?: string;

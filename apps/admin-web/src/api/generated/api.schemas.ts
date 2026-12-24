@@ -8549,8 +8549,26 @@ export type ListPurchaseDraftSourcesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 精确匹配采购行 ID
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  purchaseOrderLineId?: string;
+  /**
+   * 采购单号，完整单号精确匹配，也可输入日期、前缀或片段
+   * @maxLength 100
+   */
+  purchaseNo?: string;
+  /**
+   * 物料编码或名称
+   * @maxLength 100
+   */
+  itemKeyword?: string;
+  /**
+   * 供应商名称
+   * @maxLength 100
+   */
+  supplierName?: string;
 };
 
 export type ListPurchaseInboundBatchesParams = {
