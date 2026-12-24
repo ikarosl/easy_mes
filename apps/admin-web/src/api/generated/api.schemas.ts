@@ -8304,14 +8304,27 @@ export type ListInventoryBatchOptionsParams = {
   positiveAvailableOnly?: boolean;
   /** 仅列出仍有库存可分配的批次 */
   positiveAvailableToAllocateOnly?: boolean;
-  /** @maxLength 100 */
-  keyword?: string;
   /**
-   * 精确匹配库存批号
-   * @minLength 1
+   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
    * @maxLength 100
    */
   batchCode?: string;
+  /**
+   * 物料或产品的编码或名称
+   * @maxLength 100
+   */
+  itemKeyword?: string;
+  /**
+   * 供应商名称，仅用于物料批次
+   * @maxLength 100
+   */
+  supplierName?: string;
+  /**
+   * 库存分配中限定的完整库存批号，与候选搜索条件同时生效
+   * @minLength 1
+   * @maxLength 100
+   */
+  exactBatchCode?: string;
   /** 只选择其他入库批次 */
   forOtherInbound?: boolean;
 };
@@ -8535,8 +8548,11 @@ export type ListPurchaseInboundBatchesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
+   * @maxLength 100
+   */
+  batchCode?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   purchaseOrderLineId: string;
 };

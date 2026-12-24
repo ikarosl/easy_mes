@@ -101,7 +101,7 @@
         :missing-selection-label="selectedBatch ? purchaseBatchLabel(selectedBatch) : undefined"
         :selected-label="selectedBatch?.batchCode"
         :aria-label="`第 ${index + 1} 行库存批次`"
-        placeholder="搜索批号、供应商或物料编码"
+        placeholder="搜索库存批号"
         @open="batches.open"
         @search="batches.search"
         @refresh="batches.refresh"
@@ -252,10 +252,10 @@ function selectReceipt(id: string | null) {
 }
 const batches = usePagedSearchOptions({
   active: () => active() && !!purchaseId.value,
-  async fetchPage(query, signal) {
+  async fetchPage({ keyword, ...page }, signal) {
     const id = purchaseId.value!;
     const { data } = await listPurchaseInboundBatches(
-      { ...query, purchaseOrderLineId: id },
+      { ...page, purchaseOrderLineId: id, batchCode: keyword },
       { signal, skipErrorHandling: true },
     );
     return { ...data, items: data.items.map((row) => ({ ...row, searchPurchaseLineId: id })) };

@@ -158,11 +158,6 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
   );
   where += searchText(['b.item_code_snapshot', name], query.itemKeyword, values);
   where += searchText(['s.supplier_name'], query.supplierName, values);
-  where += searchText(
-    ['b.batch_code', 'b.item_code_snapshot', name, ...(material ? ['s.supplier_name'] : [])],
-    query.keyword,
-    values,
-  );
 
   const itemJoin = material
     ? ' LEFT JOIN materials m ON m.id = b.material_id'
@@ -190,8 +185,8 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
   // 只有按数量筛选才需要为总数汇总余额；临期排序和展示字段只参与数据页查询。
   const countFrom =
     ' FROM item_batch b' +
-    (query.itemKeyword || query.keyword || query.positiveAvailableToAllocateOnly ? itemJoin : '') +
-    (query.supplierName || query.keyword ? supplierJoin : '') +
+    (query.itemKeyword || query.positiveAvailableToAllocateOnly ? itemJoin : '') +
+    (query.supplierName ? supplierJoin : '') +
     (query.positiveAvailableToAllocateOnly ? allocationJoins : '');
   const countSql = quantityFilter
     ? `SELECT COUNT(*) AS total FROM (SELECT ${query.positiveAvailableToAllocateOnly ? allocatable : availableQuantity} AS ${quantityFilter}

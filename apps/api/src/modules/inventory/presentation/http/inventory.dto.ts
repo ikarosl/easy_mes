@@ -88,7 +88,7 @@ export class InventoryMaterialDemandQueryDto extends InventoryPageQueryDto {
   @validId()
   workOrderId?: string;
 }
-class InventoryBatchScopeDto extends IntersectionType(InventoryPageQueryDto, InventoryKindDto) {
+export class InventoryBatchQueryDto extends IntersectionType(InventoryPageQueryDto, InventoryKindDto) {
   @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() productId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
@@ -114,8 +114,6 @@ class InventoryBatchScopeDto extends IntersectionType(InventoryPageQueryDto, Inv
   })
   @IsBoolean()
   positiveAvailableToAllocateOnly?: boolean;
-}
-export class InventoryBatchQueryDto extends InventoryBatchScopeDto {
   @ApiPropertyOptional({
     maxLength: inventoryMaxLength.keyword,
     description: '库存批号，完整批号精确匹配，也可输入日期、前缀或片段',
@@ -158,11 +156,18 @@ export class InventoryBatchCodeQueryDto {
   @MaxTextLength(inventoryMaxLength.keyword)
   batchCode?: string;
 }
-export class InventoryBatchOptionQueryDto extends IntersectionType(
-  InventoryBatchScopeDto,
-  PickType(SearchDto, ['keyword']),
-  InventoryBatchCodeQueryDto,
-) {
+export class InventoryBatchOptionQueryDto extends InventoryBatchQueryDto {
+  @ApiPropertyOptional({
+    minLength: 1,
+    maxLength: inventoryMaxLength.keyword,
+    description: '库存分配中限定的完整库存批号，与候选搜索条件同时生效',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  exactBatchCode?: string;
   @ApiPropertyOptional({ type: Boolean, description: '只选择其他入库批次' })
   @optional()
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
@@ -234,7 +239,10 @@ export class InventoryOrderQueryDto extends IntersectionType(
 export class PurchaseInboundRecordsQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
-export class PurchaseBatchQueryDto extends SearchDto {
+export class PurchaseBatchQueryDto extends IntersectionType(
+  InventoryPageQueryDto,
+  PickType(InventoryBatchQueryDto, ['batchCode']),
+) {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
 export class InventorySourceSearchDto extends SearchDto {}

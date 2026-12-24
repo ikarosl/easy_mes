@@ -340,7 +340,7 @@
                     :loading="batchChoices.loading.value"
                     :error="batchChoices.failed.value"
                     :has-more="batchChoices.hasMore.value"
-                    placeholder="搜索可分配批次"
+                    placeholder="搜索库存批号"
                     empty-text="暂无可分配批次"
                     paginated
                     @update:model-value="selectBatch"
@@ -835,13 +835,14 @@ const batchChoices = usePagedSearchOptions({
     active.value &&
     canAllocate.value &&
     (selectedDemand.value?.availableToAllocateQuantity ?? 0) > 0,
-  async fetchPage(query, signal) {
+  async fetchPage({ keyword, ...page }, signal) {
     const { data } = await listInventoryBatchOptions(
       {
-        ...query,
+        ...page,
         kind: 'material',
         materialId: selectedDemand.value!.materialId,
-        batchCode: filters.value.batchCode || undefined,
+        exactBatchCode: filters.value.batchCode || undefined,
+        batchCode: keyword,
         positiveAvailableToAllocateOnly: true,
       },
       { signal },
@@ -1027,7 +1028,7 @@ async function applyFilters(next: AllocationMaterialFilters): Promise<void> {
               kind: 'material',
               materialId: checkedBatch.materialId ?? undefined,
               batchId: checkedBatch.id,
-              batchCode: next.batchCode,
+              exactBatchCode: next.batchCode,
             },
             options,
           ).then((result) => result.data)
