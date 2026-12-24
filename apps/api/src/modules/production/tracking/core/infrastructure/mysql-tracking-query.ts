@@ -396,11 +396,12 @@ const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   IF(r.report_type = 'tracking', (${trackingReportCorrectionSql}), (${auxiliaryCorrectionWindowSql})) AS can_correct,
   IF(r.report_type = 'auxiliary', (${latestAuxiliaryCorrectionSql}), NULL) AS latest_correction_id,
   v.arrived_at, v.arrived_by, v.completion_kind`;
-const reportFrom = `production_work_report r
-  JOIN production_task t ON t.id = r.task_id
-  LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
+const reportVisit = 'LEFT JOIN production_tracking_visit v ON v.id = r.visit_id';
+const reportStep = 'COALESCE(v.task_step_id, r.auxiliary_task_step_id)';
+const reportJoins = `JOIN production_task t ON t.id = r.task_id
+  ${reportVisit}
   LEFT JOIN production_tracking_card c ON c.id = v.card_id
-  LEFT JOIN production_task_step s ON s.id = COALESCE(v.task_step_id, r.auxiliary_task_step_id)`;
+  LEFT JOIN production_task_step s ON s.id = ${reportStep}`;
 
 function applyScrapFilter(conditions: string[], hasScrap?: boolean) {
   if (hasScrap !== undefined)
@@ -417,7 +418,7 @@ export async function listTrackingReports(
   applyScrapFilter(conditions, filter.hasScrap);
   applyFilter(conditions, values, 'r.report_type = ?', filter.reportType);
   applyFilter(conditions, values, 'r.task_id = CAST(? AS UNSIGNED)', filter.taskId);
-  applyFilter(conditions, values, 's.id = CAST(? AS UNSIGNED)', filter.stepId);
+  applyFilter(conditions, values, `${reportStep} = CAST(? AS UNSIGNED)`, filter.stepId);
   applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
   applyFilter(conditions, values, 'r.completed_at >= ?', filter.startDate);
   applyFilter(conditions, values, "r.completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
@@ -431,14 +432,19 @@ export async function listTrackingReports(
     const pattern = searchPattern(keyword);
     values.push(pattern, pattern);
   }
-  const page = await readTrackingPage<TrackingReportRow | AuxiliaryReportRow>(
+  const visit = filter.stepId || filter.personnelId ? reportVisit : '';
+  const source = `production_work_report r ${visit} WHERE ${conditions.join(' AND ')}`;
+  const order = 'r.completed_at DESC, r.id DESC';
+  const sql = `SELECT ${reportColumns}
+    FROM (SELECT r.id FROM ${source} ORDER BY ${order} LIMIT ? OFFSET ?) p
+    JOIN production_work_report r ON r.id = p.id
+    ${reportJoins} ORDER BY ${order}`;
+  const page = await selectTrackingPage<TrackingReportRow | AuxiliaryReportRow>(
     db,
     filter,
-    reportColumns,
-    reportFrom,
-    conditions,
+    source,
+    sql,
     values,
-    'r.completed_at DESC, r.id DESC',
   );
   return {
     ...page,

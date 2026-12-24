@@ -32,6 +32,7 @@
       <el-form
         :inline="true"
         class="query-form"
+        :class="{ 'history-query': view === 'history' }"
         @submit.prevent="search"
       >
         <template v-if="view === 'cards'">
@@ -84,7 +85,10 @@
           </el-form-item>
         </template>
         <template v-if="view === 'history'">
-          <el-form-item label="生产任务">
+          <el-form-item
+            class="history-task"
+            label="生产任务"
+          >
             <TrackingCandidatePicker
               v-model="taskId"
               kind="task"
@@ -93,28 +97,25 @@
               @selected="selectTask"
             />
           </el-form-item>
-          <el-form-item label="报废情况">
-            <el-select
-              v-model="reportFilter.hasScrap"
-              clearable
-              placeholder="全部"
-            >
-              <el-option
-                :value="true"
-                label="有报废"
-              />
-              <el-option
-                :value="false"
-                label="无报废"
-              />
-            </el-select>
+          <el-form-item label="报工日期">
+            <el-date-picker
+              v-model="reportDates"
+              class="report-date-filter"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              @clear="search"
+            />
           </el-form-item>
           <el-form-item label="报工方式">
             <el-select
               v-model="reportFilter.reportType"
+              class="report-type-filter"
               clearable
               placeholder="全部"
               @change="stepId = ''"
+              @clear="search"
             >
               <el-option
                 v-for="kind in reportTypes"
@@ -124,50 +125,7 @@
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="工序"
-            ><el-input
-              v-model="reportFilter.stepKeyword"
-              clearable
-              placeholder="编码或名称"
-              v-bind="textLimit(workOrderMaxLength.keyword)"
-          /></el-form-item>
-          <el-form-item label="操作员"
-            ><el-input
-              v-model="reportFilter.operatorKeyword"
-              clearable
-              placeholder="编号或姓名"
-              v-bind="textLimit(workOrderMaxLength.keyword)"
-          /></el-form-item>
-          <el-form-item label="报工组长"
-            ><el-input
-              v-model="reportFilter.leaderKeyword"
-              clearable
-              placeholder="编号或姓名"
-              v-bind="textLimit(workOrderMaxLength.keyword)"
-          /></el-form-item>
-          <el-form-item label="报工日期"
-            ><el-date-picker
-              v-model="reportDates"
-              type="daterange"
-              value-format="YYYY-MM-DD"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
-          /></el-form-item>
         </template>
-        <el-form-item
-          v-if="view === 'history' && (reportFilter.reportType === 'tracking' || stepId)"
-          label="站点"
-          ><el-select
-            v-model="stepId"
-            clearable
-            :disabled="!context || contextLoading"
-            placeholder="全部站点"
-            ><el-option
-              v-for="step in context?.steps || []"
-              :key="step.id"
-              :label="`${step.stepOrder}. ${step.stepName}`"
-              :value="step.id" /></el-select
-        ></el-form-item>
         <el-form-item>
           <el-button
             type="primary"
@@ -177,7 +135,6 @@
           >
           <el-button @click="resetQuery">重置</el-button>
           <el-button
-            v-if="view === 'cards'"
             link
             type="primary"
             :aria-expanded="moreFilters"
@@ -191,10 +148,33 @@
           </el-button>
         </el-form-item>
         <div
-          v-if="view === 'cards' && moreFilters"
+          v-if="moreFilters"
           class="extra-filters"
         >
-          <el-form-item label="站点">
+          <el-form-item
+            v-if="view === 'history'"
+            label="报废情况"
+          >
+            <el-select
+              v-model="reportFilter.hasScrap"
+              clearable
+              placeholder="全部"
+              @clear="search"
+            >
+              <el-option
+                :value="true"
+                label="有报废"
+              />
+              <el-option
+                :value="false"
+                label="无报废"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item
+            v-if="view === 'cards' || reportFilter.reportType === 'tracking' || stepId"
+            label="站点"
+          >
             <el-select
               v-model="stepId"
               clearable
@@ -211,40 +191,71 @@
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="随盘异常">
-            <el-select
-              v-model="resolution"
-              clearable
-              placeholder="全部"
-              :value-on-clear="''"
-              @clear="search"
-            >
-              <el-option
-                v-for="(label, value) in abnormalityResolutionLabels"
-                :key="value"
-                :label="label"
-                :value="value"
+          <template v-if="view === 'history'">
+            <el-form-item label="工序">
+              <el-input
+                v-model="reportFilter.stepKeyword"
+                clearable
+                placeholder="编码或名称"
+                v-bind="textLimit(workOrderMaxLength.keyword)"
+                @clear="search"
               />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="工单号">
-            <el-input
-              v-model="workOrderNo"
-              clearable
-              placeholder="可输入部分工单号"
-              v-bind="textLimit(workOrderMaxLength.keyword)"
-              @clear="search"
-            />
-          </el-form-item>
-          <el-form-item label="产品">
-            <el-input
-              v-model="productKeyword"
-              clearable
-              placeholder="编码或名称"
-              v-bind="textLimit(workOrderMaxLength.keyword)"
-              @clear="search"
-            />
-          </el-form-item>
+            </el-form-item>
+            <el-form-item label="操作员">
+              <el-input
+                v-model="reportFilter.operatorKeyword"
+                clearable
+                placeholder="编号或姓名"
+                v-bind="textLimit(workOrderMaxLength.keyword)"
+                @clear="search"
+              />
+            </el-form-item>
+            <el-form-item label="报工组长">
+              <el-input
+                v-model="reportFilter.leaderKeyword"
+                clearable
+                placeholder="编号或姓名"
+                v-bind="textLimit(workOrderMaxLength.keyword)"
+                @clear="search"
+              />
+            </el-form-item>
+          </template>
+          <template v-else>
+            <el-form-item label="随盘异常">
+              <el-select
+                v-model="resolution"
+                clearable
+                placeholder="全部"
+                :value-on-clear="''"
+                @clear="search"
+              >
+                <el-option
+                  v-for="(label, value) in abnormalityResolutionLabels"
+                  :key="value"
+                  :label="label"
+                  :value="value"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="工单号">
+              <el-input
+                v-model="workOrderNo"
+                clearable
+                placeholder="可输入部分工单号"
+                v-bind="textLimit(workOrderMaxLength.keyword)"
+                @clear="search"
+              />
+            </el-form-item>
+            <el-form-item label="产品">
+              <el-input
+                v-model="productKeyword"
+                clearable
+                placeholder="编码或名称"
+                v-bind="textLimit(workOrderMaxLength.keyword)"
+                @clear="search"
+              />
+            </el-form-item>
+          </template>
         </div>
       </el-form>
       <InlineHint v-if="view === 'cards'"
@@ -738,16 +749,10 @@ const workOrderNo = ref('');
 const productKeyword = ref('');
 const choosingTask = ref(false);
 const moreFilters = ref(false);
-const extraFilterCount = computed(
-  () =>
-    [stepId.value, resolution.value, workOrderNo.value.trim(), productKeyword.value.trim()].filter(
-      Boolean,
-    ).length,
-);
 function trackingView(name: unknown): 'cards' | 'history' | 'summary' {
   return name === 'summary' || name === 'history' ? name : 'cards';
 }
-const view = ref(trackingView(route.query.view));
+const view = ref<ReturnType<typeof trackingView>>();
 function changeView(name: string | number): void {
   if (name === view.value) return;
   void router.push({
@@ -761,6 +766,24 @@ function selectSummaryTask(id?: string): void {
 type ReportQuery = NonNullable<Parameters<typeof listProductionTrackingReports>[0]>;
 const reportFilter = ref<ReportQuery>({});
 const reportDates = ref<[string, string] | null>(null);
+const extraFilterCount = computed(() => {
+  if (view.value === 'history') {
+    const { hasScrap, stepKeyword, operatorKeyword, leaderKeyword } = reportFilter.value;
+    const fields = [
+      stepId.value,
+      stepKeyword?.trim(),
+      operatorKeyword?.trim(),
+      leaderKeyword?.trim(),
+    ];
+    return fields.filter(Boolean).length + Number(typeof hasScrap === 'boolean');
+  }
+  return [
+    stepId.value,
+    resolution.value,
+    workOrderNo.value.trim(),
+    productKeyword.value.trim(),
+  ].filter(Boolean).length;
+});
 const appliedReports = shallowRef<ReportQuery>({});
 const auxiliaryOnly = computed(() => appliedReports.value.reportType === 'auxiliary');
 const {
@@ -831,6 +854,7 @@ function changePageSize(size: number): void {
 function search(): void {
   if (view.value === 'cards' && isScanTooLong(cardNo.value)) return;
   applyFilters();
+  changePage(1);
   const query =
     view.value === 'history'
       ? {
@@ -847,6 +871,9 @@ function applyFilters(): void {
   appliedReports.value = {
     ...reportFilter.value,
     reportType: reportFilter.value.reportType || undefined,
+    stepKeyword: reportFilter.value.stepKeyword?.trim() || undefined,
+    operatorKeyword: reportFilter.value.operatorKeyword?.trim() || undefined,
+    leaderKeyword: reportFilter.value.leaderKeyword?.trim() || undefined,
     taskId: taskId.value ?? undefined,
     startDate: reportDates.value?.[0],
     endDate: reportDates.value?.[1],
@@ -863,7 +890,6 @@ function applyFilters(): void {
     status: status.value || undefined,
     abnormalityResolution: resolution.value || undefined,
   };
-  changePage(1);
 }
 function editTaskNo(value: string): void {
   taskId.value = null;
@@ -943,8 +969,9 @@ watch(
     choosingTask.value = false;
     taskId.value = typeof id === 'string' && trackingIdPattern.test(id) ? id : null;
     stepId.value = typeof step === 'string' && trackingIdPattern.test(step) ? step : '';
-    view.value = trackingView(query.view);
-    if (view.value === 'summary') {
+    const nextView = trackingView(query.view);
+    if (nextView === 'summary') {
+      view.value = nextView;
       clearSelection();
       return;
     }
@@ -958,7 +985,6 @@ watch(
       Object.hasOwn(abnormalityResolutionLabels, query.abnormalityResolution)
         ? (query.abnormalityResolution as keyof typeof abnormalityResolutionLabels)
         : '';
-    moreFilters.value = extraFilterCount.value > 0;
     reportFilter.value = {
       hasScrap: query.hasScrap === 'true' ? true : query.hasScrap === 'false' ? false : undefined,
       stepKeyword: typeof query.stepKeyword === 'string' ? query.stepKeyword : undefined,
@@ -975,6 +1001,13 @@ watch(
         ? [query.startDate, query.endDate]
         : null;
     applyFilters();
+    // 初次打开和切换列表时，先回填条件，再由 useTrackingRecords 加载第一页。
+    if (view.value === nextView) changePage(1);
+    else {
+      clearSelection();
+      view.value = nextView;
+    }
+    moreFilters.value = extraFilterCount.value > 0;
     if (typeof card !== 'string' || !trackingIdPattern.test(card)) return;
     openCard(card, query.action === 'adjust' || query.quantityCorrection ? 'adjust' : undefined);
   },
@@ -1066,6 +1099,22 @@ useActivePageSerialScan(
 }
 .query-form .card-status-filter {
   width: 125px;
+}
+.history-query {
+  align-items: end;
+}
+.history-query .history-task {
+  width: 310px;
+  max-width: 100%;
+}
+.history-task :deep(.remote-search-select) {
+  max-width: 100%;
+}
+.history-query :deep(.report-date-filter) {
+  width: 246px;
+}
+.history-query .report-type-filter {
+  width: 118px;
 }
 .section-heading,
 .task-heading {
