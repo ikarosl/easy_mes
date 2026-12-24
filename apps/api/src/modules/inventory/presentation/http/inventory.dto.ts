@@ -1,5 +1,6 @@
 import {
   inventoryBatchStatuses,
+  inventoryBatchUpdateStatuses,
   inventoryDirections,
   inventoryItemKinds,
   inventoryMaxLength,
@@ -10,6 +11,8 @@ import {
   inventoryTargetModes,
   outputInboundLimit,
   shipmentLinkStatuses,
+  type InventoryBatchStatus,
+  type InventoryBatchUpdateStatus,
   type InventorySourceType,
   type InventoryTargetMode,
 } from '@mes/contracts/inventory';
@@ -95,7 +98,7 @@ class InventoryBatchScopeDto extends IntersectionType(InventoryPageQueryDto, Inv
   @ApiPropertyOptional({ enum: inventoryBatchStatuses })
   @optional()
   @IsIn(inventoryBatchStatuses)
-  batchStatus?: string;
+  batchStatus?: InventoryBatchStatus;
   @ApiPropertyOptional({ type: Boolean, description: '仅列出可用库存大于零的批次' })
   @optional()
   @Transform(({ value }: { value: unknown }) => {
@@ -488,6 +491,19 @@ export class BatchDetailsUpdateDto extends IntersectionType(
   InventoryVersionDto,
   BatchDetailsInputDto,
 ) {}
+
+export class BatchStatusUpdateDto extends InventoryVersionDto {
+  @ApiProperty({ enum: inventoryBatchUpdateStatuses })
+  @IsIn(inventoryBatchUpdateStatuses)
+  status!: InventoryBatchUpdateStatus;
+
+  @ApiProperty({ minLength: 1, maxLength: inventoryMaxLength.reason })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxTextLength(inventoryMaxLength.reason)
+  reason!: string;
+}
 
 export class BatchSupplierUpdateDto extends InventoryVersionDto {
   @ApiProperty({ ...idField, nullable: true })

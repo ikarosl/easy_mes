@@ -40,9 +40,19 @@
             label="批次状态"
             class-name="batch-status"
           >
-            <el-tag :type="batchStatusMeta(batch.batchStatus).type">{{
-              batchStatusMeta(batch.batchStatus).label
-            }}</el-tag>
+            <span class="batch-status-content">
+              <el-tag :type="batchStatusMeta(batch.batchStatus).type">{{
+                batchStatusMeta(batch.batchStatus).label
+              }}</el-tag>
+              <BatchStatusActions
+                ref="batchStatus"
+                :key="batch.id"
+                :batch="batch"
+                :enabled="visible"
+                :reload="load"
+                @saved="batchSaved(true)"
+              />
+            </span>
           </el-descriptions-item>
           <el-descriptions-item :label="inventoryItemKindLabels[kind]"
             >{{ batch.code }} · {{ batch.name }}</el-descriptions-item
@@ -59,7 +69,7 @@
               :batch="batch"
               :enabled="visible"
               :reload="load"
-              @saved="batchSaved"
+              @saved="batchSaved(false)"
             />
           </el-descriptions-item>
           <el-descriptions-item
@@ -72,11 +82,11 @@
               :batch="batch"
               :enabled="visible"
               :reload="load"
-              @saved="batchSaved"
+              @saved="batchSaved(false)"
             />
           </el-descriptions-item>
-          <el-descriptions-item label="可用库存"
-            >{{ formatInventoryQuantity(batch.availableQuantity) }}
+          <el-descriptions-item label="库存"
+            >{{ formatInventoryQuantity(batch.bookQuantity) }}
             {{ batch.unit }}</el-descriptions-item
           >
           <el-descriptions-item
@@ -278,6 +288,7 @@ import { useLatestReadRequest } from '../../composables/requests/use-latest-read
 import { useAuthStore } from '../../stores/auth';
 import BatchPricingPanel from './BatchPricingPanel.vue';
 import BatchDetailsEditor from './BatchDetailsEditor.vue';
+import BatchStatusActions from './BatchStatusActions.vue';
 import BatchSupplierField from './BatchSupplierField.vue';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
 import InventoryMaterialDemandPanel from './InventoryMaterialDemandPanel.vue';
@@ -305,12 +316,13 @@ const emit = defineEmits<{
   'open-allocations': [scope: MaterialAllocationScope];
   'change-material-view': [view: MaterialStockView];
   'clear-trace': [];
-  'batch-saved': [];
+  'batch-saved': [balanceChanged: boolean];
   close: [];
 }>();
 const auth = useAuthStore();
 const canViewPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
 const batchPricing = useTemplateRef('batchPricing');
+const batchStatus = useTemplateRef('batchStatus');
 const batchDetails = useTemplateRef('batchDetails');
 const batchSupplier = useTemplateRef('batchSupplier');
 const generation = auth.sessionGeneration;
@@ -421,12 +433,13 @@ function openTaskAllocations(taskId: string, taskNo: string): void {
   });
 }
 
-function batchSaved(): void {
+function batchSaved(balanceChanged: boolean): void {
   batchPricing.value?.refreshIfIdle();
-  emit('batch-saved');
+  emit('batch-saved', balanceChanged);
 }
 
 async function discardEdits(): Promise<boolean> {
+  if ((await batchStatus.value?.discard()) === false) return false;
   if ((await batchDetails.value?.discard()) === false) return false;
   if ((await batchSupplier.value?.discard()) === false) return false;
   return (await batchPricing.value?.discard()) !== false;
@@ -466,6 +479,15 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
 }
 .batch-overview :deep(.batch-status) {
   width: 23%;
+}
+.batch-overview :deep(.batch-status .el-descriptions__content) {
+  white-space: nowrap;
+}
+.batch-status-content {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .batch-overview :deep(.el-descriptions__content) {
   overflow-wrap: anywhere;

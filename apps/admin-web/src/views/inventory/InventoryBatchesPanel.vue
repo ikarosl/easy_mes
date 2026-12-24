@@ -187,12 +187,13 @@
         </template>
       </el-table-column>
       <el-table-column
-        label="可用库存"
+        :label="materialId ? '可用库存' : '库存'"
         min-width="100"
         align="right"
       >
         <template #default="{ row }"
-          >{{ formatInventoryQuantity(row.availableQuantity) }} {{ row.unit }}</template
+          >{{ formatInventoryQuantity(materialId ? row.availableQuantity : row.bookQuantity) }}
+          {{ row.unit }}</template
         >
       </el-table-column>
       <el-table-column

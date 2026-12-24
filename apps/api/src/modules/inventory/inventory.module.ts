@@ -3,6 +3,7 @@ import { listOutstandingMaterialDemands } from '../production/public.js';
 import { IdentityModule } from '../identity/public.js';
 import { correctStockLine } from './infrastructure/stock-line-correction.js';
 import { updateBatchDetails } from './infrastructure/update-batch-details.js';
+import { updateBatchStatus } from './infrastructure/update-batch-status.js';
 import { updateBatchSupplier } from './infrastructure/update-batch-supplier.js';
 import { listPurchaseDraftSources } from './infrastructure/queries/purchase-source-options.js';
 import { InventoryRepository } from './application/inventory.repository.js';
@@ -60,6 +61,7 @@ const inventoryRepository = {
   confirmOutputInbound,
   updateBatchSupplier,
   updateBatchDetails,
+  updateBatchStatus,
   listPurchaseDraftSources,
   listLineCorrections,
   correctLine: correctStockLine,

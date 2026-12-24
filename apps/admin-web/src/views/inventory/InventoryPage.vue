@@ -58,7 +58,7 @@
       :keep-open-on-tab-switch="kind === 'material'"
       :location="stockLocation"
       :revision="balanceRevision + batchRevision"
-      @batch-saved="batchRevision += 1"
+      @batch-saved="onBatchSaved"
       :show-allocations="canOpenAllocations"
       @open-batch="openBatch"
       @open-order="openOrder"
@@ -253,6 +253,11 @@ const inboundFilters = computed((): InboundFilters | undefined => {
 });
 
 let savedInboundFilters: InboundFilters | undefined;
+function onBatchSaved(balanceChanged: boolean): void {
+  if (balanceChanged) balanceRevision.value += 1;
+  else batchRevision.value += 1;
+}
+
 function changeTab(value: string | number): void {
   const target = visibleTabs.value.find((item) => item === value);
   if (!target || target === tab.value) return;

@@ -100,6 +100,8 @@ export class InventoryBatchDto extends BatchDetailsDto {
   unit!: string;
   @ApiProperty({ type: String })
   batchStatus!: string;
+  @ApiProperty({ type: String, description: '本批各库存状态合计的账面数量。' })
+  bookQuantity!: string;
   @ApiProperty({ type: String })
   availableQuantity!: string;
   @ApiProperty({ type: String, description: '本批可领用账面量扣除生产预留后的数量。' })

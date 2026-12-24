@@ -6,6 +6,7 @@
  */
 import type {
   BatchDetailsUpdateDto,
+  BatchStatusUpdateDto,
   BatchSupplierUpdateDto,
   CancelInventoryOrderDto,
   CancelInventoryOrderParams,
@@ -357,6 +358,24 @@ export const updateInventoryBatchDetails = (
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       data: batchDetailsUpdateDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 冻结或解冻库存批次
+ */
+export const updateInventoryBatchStatus = (
+  id: string,
+  batchStatusUpdateDto: BatchStatusUpdateDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/batches/${encodeURIComponent(String(id))}/status`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: batchStatusUpdateDto,
     },
     options,
   );
@@ -805,6 +824,9 @@ export type ListPurchaseInboundRecordsResult = NonNullable<
 >;
 export type UpdateInventoryBatchDetailsResult = NonNullable<
   Awaited<ReturnType<typeof updateInventoryBatchDetails>>
+>;
+export type UpdateInventoryBatchStatusResult = NonNullable<
+  Awaited<ReturnType<typeof updateInventoryBatchStatus>>
 >;
 export type UpdateInventoryBatchSupplierResult = NonNullable<
   Awaited<ReturnType<typeof updateInventoryBatchSupplier>>

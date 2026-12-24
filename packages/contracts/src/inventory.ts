@@ -176,7 +176,9 @@ export const inventoryTargetModes = ['new', 'existing'] as const;
 export type InventoryTargetMode = (typeof inventoryTargetModes)[number];
 export const inventoryTargetModeLabels = { new: '新建批次', existing: '已有批次' } as const;
 
-export const inventoryBatchStatuses = ['available', 'frozen', 'disabled'] as const;
+export const inventoryBatchUpdateStatuses = ['available', 'frozen'] as const;
+export type InventoryBatchUpdateStatus = (typeof inventoryBatchUpdateStatuses)[number];
+export const inventoryBatchStatuses = [...inventoryBatchUpdateStatuses, 'disabled'] as const;
 export type InventoryBatchStatus = (typeof inventoryBatchStatuses)[number];
 export const inventoryBatchStatusLabels = {
   available: '可用',
