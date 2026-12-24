@@ -1,6 +1,7 @@
 import { getPool, withActiveConnection } from '@mes/database';
 import type { RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
+import { searchText } from '../../../common/persistence/mysql-search.js';
 
 interface MaterialRow extends RowDataPacket {
   materialId: string;
@@ -9,27 +10,29 @@ interface MaterialRow extends RowDataPacket {
   unit: string;
 }
 
-const materialSelection = `SELECT CAST(m.id AS CHAR) AS materialId,
-  m.material_code AS materialCode, m.material_name AS materialName,
-  m.unit
-  FROM materials m
+const materialSource = `FROM materials m
   JOIN item_categories c ON c.id = m.category_id
   WHERE c.status = 1 AND c.item_kind = 'material'`;
+const materialSelection = `SELECT CAST(m.id AS CHAR) AS materialId,
+  m.material_code AS materialCode, m.material_name AS materialName, m.unit
+  ${materialSource}`;
 
 export function purchaseMaterialOptions(keyword: string, page: number, pageSize: number) {
   return withActiveConnection(getPool(), async (db) => {
-    const query = '%' + keyword.replace(/[!%_]/g, '!$&') + '%';
+    const params: string[] = [];
     const filter =
-      " AND m.status = 1 AND (m.material_code LIKE ? ESCAPE '!' OR m.material_name LIKE ? ESCAPE '!')";
+      ' AND m.status = 1' + searchText(['m.material_code', 'm.material_name'], keyword, params);
     const [[count]] = await db.query<RowDataPacket[]>(
-      `SELECT COUNT(*) total FROM (${materialSelection}${filter}) options`,
-      [query, query],
+      `SELECT COUNT(*) total ${materialSource}${filter}`,
+      params,
     );
+    const total = Number(count.total);
+    if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
     const [items] = await db.query<MaterialRow[]>(
       materialSelection + filter + ' ORDER BY m.material_code, m.id LIMIT ? OFFSET ?',
-      [query, query, pageSize, (page - 1) * pageSize],
+      [...params, pageSize, (page - 1) * pageSize],
     );
-    return { items, total: Number(count.total), page, pageSize };
+    return { items, total, page, pageSize };
   });
 }
 

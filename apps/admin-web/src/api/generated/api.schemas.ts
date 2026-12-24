@@ -8118,8 +8118,16 @@ export type ListPurchaseDemandTasksParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 生产任务号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 按生产任务的产品型号包含匹配。
+   * @maxLength 100
+   */
+  productModel?: string;
 };
 
 export type ListPurchaseDemandsParams = {

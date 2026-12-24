@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { IdentityService } from '../../identity/public.js';
 import {
   type PurchaseCommandContext,
+  type PurchaseDemandTaskQuery,
   type PurchaseHistoryQuery,
   type PurchaseListQuery,
   type PurchaseOrderCommand,
@@ -28,8 +29,9 @@ export class PurchaseOrderService {
     return this.repository.list({ ...query, page, pageSize });
   }
 
-  listDemandTasks(query: Partial<PurchasePageQuery>) {
-    return this.repository.listDemandTasks(pageQuery(query));
+  listDemandTasks(query: Partial<PurchaseDemandTaskQuery>) {
+    const { page, pageSize } = pageQuery(query);
+    return this.repository.listDemandTasks({ ...query, page, pageSize });
   }
 
   listDemands(query: Partial<PurchasePageQuery> & { taskId: string; materialIds?: string }) {

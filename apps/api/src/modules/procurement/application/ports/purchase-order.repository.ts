@@ -29,6 +29,11 @@ export interface PurchaseListQuery extends Pick<PurchasePageQuery, 'page' | 'pag
   source?: 'independent' | 'demand';
 }
 
+export interface PurchaseDemandTaskQuery extends Pick<PurchasePageQuery, 'page' | 'pageSize'> {
+  taskNo?: string;
+  productModel?: string;
+}
+
 export interface PurchaseDemandQuery extends PurchasePageQuery {
   taskId: string;
   materialIds?: string;
@@ -94,7 +99,9 @@ export type PurchaseOrderCommand =
 
 export abstract class PurchaseOrderRepository {
   abstract list(query: PurchaseListQuery): Promise<PurchasePage<PurchaseOrderSummary>>;
-  abstract listDemandTasks(query: PurchasePageQuery): Promise<PurchasePage<PurchaseDemandTask>>;
+  abstract listDemandTasks(
+    query: PurchaseDemandTaskQuery,
+  ): Promise<PurchasePage<PurchaseDemandTask>>;
   abstract listDemands(query: PurchaseDemandQuery): Promise<PurchasePage<PurchaseDemand>>;
   abstract createDemandDrafts(
     input: DemandPurchaseInput,

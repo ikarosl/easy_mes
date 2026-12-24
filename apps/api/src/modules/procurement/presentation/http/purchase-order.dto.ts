@@ -391,6 +391,28 @@ class PurchasePaginationDto {
   pageSize!: number;
 }
 
+export class PurchaseDemandTaskQueryDto extends PurchasePageQueryDto {
+  @ApiPropertyOptional({
+    maxLength: procurementMaxLength.keyword,
+    description: '生产任务号，支持完整编号、前缀、八位日期或片段。',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(procurementMaxLength.keyword)
+  taskNo?: string;
+
+  @ApiPropertyOptional({
+    maxLength: procurementMaxLength.keyword,
+    description: '按生产任务的产品型号包含匹配。',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(procurementMaxLength.keyword)
+  productModel?: string;
+}
+
 export class PurchaseDemandTaskDto implements PurchaseDemandTask {
   @ApiProperty(databaseId) taskId!: string;
   @ApiProperty() taskNo!: string;

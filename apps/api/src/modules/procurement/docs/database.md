@@ -33,7 +33,7 @@
 
 编辑草稿移除物料时，同步移除这行的需求关联。要查最初的来源，用采购单 ID 匹配[操作日志](../../../common/audit/docs/database.md)中 `action = 'purchase-order.create'` 的 `target_id`，在 `after_data.demandSources` 中按 `materialId` 核对。编辑草稿不会改写创建记录。
 
-[采购需求查询](../infrastructure/queries/mysql-purchase-demands.ts)通过生产模块公开的任务需求查询取未完成需求，通过库存模块查询可用库存和入库量。只读 `materials.id/material_code/material_name/unit/status/category_id` 和 `item_categories.id/item_kind/status`，用于按编码汇总和判断资料是否启用。保存草稿时由产品模块再次核对资料。
+[采购需求查询](../infrastructure/queries/mysql-purchase-demands.ts)通过生产模块的公开查询按[任务号或产品型号](../../production/docs/database.md#2-独立任务的产品和路线存在哪里)查有未完成需求的任务。选定任务后按物料分页，再通过库存模块查询本页物料的可用库存和入库量。只读 `materials.id/material_code/material_name/unit/status/category_id` 和 `item_categories.id/item_kind/status`，用于按编码汇总和判断资料是否启用。保存草稿时由产品模块再次核对资料。
 
 ## 一张采购单向哪家供应商采购？
 

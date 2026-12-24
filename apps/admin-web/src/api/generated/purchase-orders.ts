@@ -87,7 +87,7 @@ export const listPurchaseMaterialOptions = (
   );
 };
 /**
- * @summary 按任务号或产品型号查有未完成需求的生产任务，需同时有采购单和库存查看权限
+ * @summary 按任务号、产品型号查询有未完成需求的生产任务，需同时有采购单和库存查看权限
  */
 export const listPurchaseDemandTasks = (
   params?: ListPurchaseDemandTasksParams,
