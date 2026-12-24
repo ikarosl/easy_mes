@@ -86,6 +86,8 @@
 | `inventory_batch_balance` | `batch_id`、`stock_status VARCHAR(24)`、`current_quantity BIGINT` | 前两列作主键，一行是一个批次在一种库存状态下的余额。物料、成品共用。 |
 | `inventory_material_balance` | `material_id`、`stock_status VARCHAR(24)`、`batch_status VARCHAR(24)`、`current_quantity BIGINT` | 物料 ID、库存状态、批次状态作主键。物料 ID 对应 `materials.id`。 |
 
+批次流水按批次 ID 和可选的流水 ID 查询。统计总数和按流水 ID 倒序分页时均核对批次。只有「查看成品库存」时，批次须有关联产品。只为当页流水查更正记录、原明细和原单。更正流水与原流水各计一笔。
+
 库存状态区分可用、待检、冻结和不良。采购入库确认后记入可用库存。其他出入库办理可用批次的可用库存。两个余额字段创建时从 0 起累计，确认后不得为负。更正时追加差额流水，保留原记录。
 
 仓库在同一事务内追加流水并更新对应缓存。物料记账更新两张缓存，成品记账只更新批次余额。核对或重建时按流水汇总数量，物料余额按批次当前状态归类。查不到对应的余额行时，数量按零计。

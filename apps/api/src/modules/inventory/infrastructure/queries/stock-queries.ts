@@ -36,7 +36,7 @@ import { readOutputSources } from '../../output-inbound/infrastructure/queries/o
 import { readShipmentOutbounds } from '../../shipment-outbound/infrastructure/queries/shipment-outbounds.js';
 import { readShipmentAvailability } from '../../shipment-outbound/infrastructure/shipment-availability.js';
 import { numberFilter, searchText } from '../../../../common/persistence/mysql-search.js';
-import { pageOf } from './stock-page.js';
+import { pageOf, readStockPage } from './stock-page.js';
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
 
@@ -583,28 +583,34 @@ export function listTransactions(
   canViewMaterials: boolean,
 ) {
   const values = [query.batchId];
-  let sql = `SELECT CAST(t.id AS CHAR) AS id, CAST(t.batch_id AS CHAR) AS batchId,b.batch_code AS batchCode,
+  let source = `FROM inventory_transaction t JOIN item_batch b ON t.batch_id = b.id
+    WHERE t.batch_id = CAST(? AS UNSIGNED)`;
+  if (!canViewMaterials) source += ' AND b.product_id IS NOT NULL';
+  if (query.transactionId) {
+    source += ' AND t.id = CAST(? AS UNSIGNED)';
+    values.push(query.transactionId);
+  }
+  const countSql = `SELECT COUNT(*) AS total ${source}`;
+  const sql = `SELECT CAST(t.id AS CHAR) AS id, CAST(t.batch_id AS CHAR) AS batchId,t.batch_code AS batchCode,
     CAST(COALESCE(hi.id,ho.id) AS CHAR) AS orderId,COALESCE(hi.inbound_no,ho.outbound_no) AS orderNo,
     CAST(COALESCE(i.id,o.id) AS CHAR) AS lineId,COALESCE(i.line_no,o.line_no) AS lineNo,
     CASE WHEN i.id IS NOT NULL THEN 'inbound' ELSE 'outbound' END AS direction,
     COALESCE(hi.source_type,ho.source_type) AS sourceType,
     t.quantity_change AS quantityChange,t.stock_status AS stockStatus,t.posted_at AS postedAt,
     CAST(c.id AS CHAR) AS correctionId
-    FROM inventory_transaction t JOIN item_batch b ON t.batch_id = b.id
+    FROM (SELECT t.id,t.batch_id,b.batch_code,t.detail_type,t.detail_id,
+                 t.quantity_change,t.stock_status,t.posted_at
+          ${source} ORDER BY t.id DESC LIMIT ? OFFSET ?) t
     LEFT JOIN inventory_quantity_correction c ON t.detail_type = 'quantity_correction' AND c.id = t.detail_id
     LEFT JOIN inbound_detail i ON COALESCE(c.original_detail_type, t.detail_type) = 'inbound_detail'
       AND i.id = COALESCE(c.original_detail_id, t.detail_id)
     LEFT JOIN inbound_order hi ON hi.id = i.inbound_id
     LEFT JOIN outbound_detail o ON COALESCE(c.original_detail_type, t.detail_type) = 'outbound_detail'
       AND o.id = COALESCE(c.original_detail_id, t.detail_id)
-    LEFT JOIN outbound_order ho ON ho.id = o.outbound_id WHERE t.batch_id = CAST(? AS UNSIGNED)`;
-  if (!canViewMaterials) sql += ' AND b.product_id IS NOT NULL';
-  if (query.transactionId) {
-    sql += ' AND t.id = CAST(? AS UNSIGNED)';
-    values.push(query.transactionId);
-  }
+    LEFT JOIN outbound_order ho ON ho.id = o.outbound_id
+    ORDER BY t.id DESC`;
   return withTransaction(async (db) => {
-    const page = await pageOf<InventoryTransaction>(db, sql, values, 't.id DESC', query);
+    const page = await readStockPage<InventoryTransaction>(db, { countSql, sql, values }, query);
     return {
       ...page,
       items: page.items.map((row) => ({
