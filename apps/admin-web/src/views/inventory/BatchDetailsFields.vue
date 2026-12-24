@@ -61,11 +61,11 @@
       />
     </label>
     <label
-      >参数
+      >参数/信息
       <el-input
         v-model="fields.batchParameter"
         size="small"
-        aria-label="参数"
+        aria-label="参数/信息"
         clearable
         v-bind="textLimit(inventoryMaxLength.batchParameter)"
         :disabled="readOnly"
