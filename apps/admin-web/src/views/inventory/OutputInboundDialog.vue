@@ -9,10 +9,7 @@
   >
     <div :inert="locked">
       <InventoryListPanel
-        v-model:keyword="keyword"
         label="待入库产出"
-        keyword-label="关键字"
-        placeholder="产出编号、追踪卡号、任务号、产品"
         :loading="loading"
         :error="error"
         :page="page"
@@ -27,6 +24,65 @@
         @page-change="changePage"
         @page-size-change="changePageSize"
       >
+        <template #filters>
+          <el-form-item label="产出编号">
+            <el-input
+              v-model="outputNo"
+              class="number-filter"
+              clearable
+              v-bind="textLimit(inventoryMaxLength.keyword)"
+              :placeholder="'如 ' + productionOutputNo('123')"
+              @clear="search"
+            />
+          </el-form-item>
+          <el-form-item label="任务号">
+            <el-input
+              v-model="taskNo"
+              class="number-filter"
+              clearable
+              v-bind="textLimit(inventoryMaxLength.keyword)"
+              placeholder="可输入部分任务号"
+              @clear="search"
+            />
+          </el-form-item>
+        </template>
+        <template #filterActions>
+          <el-button
+            link
+            type="primary"
+            :aria-expanded="moreFilters"
+            @click="moreFilters = !moreFilters"
+          >
+            {{ moreFilters ? '收起筛选' : '更多筛选'
+            }}<span v-if="!moreFilters && extraFilterCount">（{{ extraFilterCount }}）</span>
+            <el-icon class="el-icon--right"
+              ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
+            /></el-icon>
+          </el-button>
+        </template>
+        <template
+          v-if="moreFilters"
+          #extraFilters
+        >
+          <el-form-item label="追踪卡号">
+            <el-input
+              v-model="cardNo"
+              clearable
+              v-bind="textLimit(inventoryMaxLength.keyword)"
+              placeholder="可输入部分卡号"
+              @clear="search"
+            />
+          </el-form-item>
+          <el-form-item label="产品">
+            <el-input
+              v-model="productKeyword"
+              clearable
+              v-bind="textLimit(inventoryMaxLength.keyword)"
+              placeholder="编码或名称"
+              @clear="search"
+            />
+          </el-form-item>
+        </template>
         <el-table
           v-loading="loading"
           :data="rows"
@@ -204,12 +260,18 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowDown, ArrowUp } from '@element-plus/icons-vue';
 import { productionOutputNo } from '@mes/contracts/production';
-import { outputInboundLimit, outputInboundPermissions } from '@mes/contracts/inventory';
+import {
+  inventoryMaxLength,
+  outputInboundLimit,
+  outputInboundPermissions,
+} from '@mes/contracts/inventory';
 import { ElMessage } from 'element-plus';
 import { computed, ref, watch } from 'vue';
 import type {
   InventoryCommandResultDto,
+  ListOutputInboundCandidatesParams,
   OutputInboundCandidateDto,
 } from '../../api/generated/api.schemas';
 import { confirmOutputInbound, listOutputInboundCandidates } from '../../api/generated/inventory';
@@ -217,6 +279,7 @@ import RouteDialog from '../../components/RouteDialog.vue';
 import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
 import { useIdempotentSubmission } from '../../composables/requests/use-idempotent-submission';
 import { useAuthStore } from '../../stores/auth';
+import { textLimit } from '../../text-limit';
 import { lastOutputChange, publishOutputChange } from '../production/output/output-changes';
 import InventoryListPanel from './InventoryListPanel.vue';
 import { formatInventoryQuantity, formatInventoryTime } from './inventory-presentation';
@@ -229,9 +292,16 @@ const auth = useAuthStore();
 const generation = auth.sessionGeneration;
 const canConfirm = computed(() => auth.hasPermission(outputInboundPermissions.confirm));
 const revision = ref(0);
-const keyword = ref('');
+const outputNo = ref('');
+const taskNo = ref('');
+const cardNo = ref('');
+const productKeyword = ref('');
+const moreFilters = ref(false);
+const extraFilterCount = computed(
+  () => [cardNo.value, productKeyword.value].filter((value) => value.trim()).length,
+);
 const staleMessage = ref('');
-let appliedKeyword = '';
+let filters: ListOutputInboundCandidatesParams = {};
 
 const submission = useIdempotentSubmission<InventoryCommandResultDto>(
   {
@@ -254,10 +324,7 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
     enabled: () => props.active && !locked.value,
     revision: () => revision.value,
     async fetchPage(paging, signal) {
-      const { data } = await listOutputInboundCandidates(
-        { ...paging, keyword: appliedKeyword || undefined },
-        { signal },
-      );
+      const { data } = await listOutputInboundCandidates({ ...paging, ...filters }, { signal });
       return data;
     },
   });
@@ -300,11 +367,20 @@ function search(): void {
   if (locked.value) return;
   if (first.value) ElMessage.info('已清空上次查询选中的产出。');
   clearSelection();
-  appliedKeyword = keyword.value.trim();
+  filters = {
+    outputNo: outputNo.value.trim() || undefined,
+    taskNo: taskNo.value.trim() || undefined,
+    cardNo: cardNo.value.trim() || undefined,
+    productKeyword: productKeyword.value.trim() || undefined,
+  };
   changePage(1);
 }
 function reset(): void {
-  keyword.value = '';
+  if (locked.value) return;
+  outputNo.value = '';
+  taskNo.value = '';
+  cardNo.value = '';
+  productKeyword.value = '';
   search();
 }
 function refresh(): void {
@@ -335,6 +411,9 @@ async function close(): Promise<void> {
 </script>
 
 <style scoped>
+.number-filter {
+  max-width: 188px;
+}
 .output-code {
   color: var(--el-text-color-secondary);
   font-size: 12px;

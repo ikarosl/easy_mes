@@ -248,7 +248,44 @@ export class PurchaseBatchQueryDto extends IntersectionType(
 ) {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
-export class InventorySourceSearchDto extends SearchDto {}
+export class OutputInboundQueryDto extends InventoryPageQueryDto {
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '产出编号，完整编号精确匹配，数字片段按包含查询',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  outputNo?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '生产任务号，支持完整编号、前缀、八位日期或片段',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  taskNo?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '追踪卡号，完整卡号或短条码精确匹配，也可输入卡号片段',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  cardNo?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '产出登记时的产品编码或名称',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  productKeyword?: string;
+}
 export class PurchaseDraftSourceQueryDto extends InventoryPageQueryDto {
   @ApiPropertyOptional({ ...idField, description: '精确匹配采购行 ID' })
   @optional()

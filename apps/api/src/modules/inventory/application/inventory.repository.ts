@@ -15,6 +15,7 @@ import type {
   InventoryPage,
   InventoryTransaction,
   OutputInboundCandidate,
+  OutputInboundSearch,
   PurchaseInboundRecordPage,
   PurchaseInboundSource,
   PurchaseInboundSourceQuery,
@@ -120,7 +121,7 @@ export interface StockWriteResult {
 
 export abstract class InventoryRepository {
   abstract listOutputInboundCandidates(
-    query: StockSearch,
+    query: OutputInboundSearch,
   ): Promise<InventoryPage<OutputInboundCandidate>>;
   abstract confirmOutputInbound(
     input: ConfirmOutputInboundInput,

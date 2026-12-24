@@ -58,7 +58,7 @@ import {
   BatchSupplierUpdateDto,
   CorrectInventoryLineDto,
   BatchDetailsUpdateDto,
-  InventorySourceSearchDto,
+  OutputInboundQueryDto,
   PurchaseDraftSourceQueryDto,
   PurchaseBatchQueryDto,
   CreateInventoryOrderDto,
@@ -364,10 +364,10 @@ export class InventoryController {
   @RequirePermission(outputInbound.view)
   @ApiOperation({
     operationId: 'listOutputInboundCandidates',
-    summary: '按产出编号、任务、追踪卡或产品查询待入库产出',
+    summary: '按产出编号、任务号、追踪卡号和产品组合查询待入库产出',
   })
   @ApiOkResponse({ type: OutputInboundCandidatePageDto })
-  outputCandidates(@Query() query: InventorySourceSearchDto) {
+  outputCandidates(@Query() query: OutputInboundQueryDto) {
     return this.inventory.listOutputInboundCandidates(query);
   }
 

@@ -187,6 +187,13 @@ export interface OutputInboundSource {
   remark: string | null;
 }
 
+export interface OutputInboundSearch extends Pick<StockSearch, 'page' | 'pageSize'> {
+  outputNo?: string;
+  taskNo?: string;
+  cardNo?: string;
+  productKeyword?: string;
+}
+
 export interface OutputInboundCandidate extends OutputInboundSource {
   productId: string;
   productCode: string;

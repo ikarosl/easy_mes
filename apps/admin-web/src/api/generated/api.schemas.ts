@@ -8545,8 +8545,26 @@ export type ListOutputInboundCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 产出编号，完整编号精确匹配，数字片段按包含查询
+   * @maxLength 100
+   */
+  outputNo?: string;
+  /**
+   * 生产任务号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 追踪卡号，完整卡号或短条码精确匹配，也可输入卡号片段
+   * @maxLength 100
+   */
+  cardNo?: string;
+  /**
+   * 产出登记时的产品编码或名称
+   * @maxLength 100
+   */
+  productKeyword?: string;
 };
 
 export type ListPurchaseDraftSourcesParams = {
