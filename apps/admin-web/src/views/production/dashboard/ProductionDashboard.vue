@@ -18,52 +18,79 @@
       label-position="top"
       @submit.prevent="applyFilters"
     >
-      <el-form-item label="工单"
-        ><DashboardSelect
-          v-model="draft.workOrderId"
-          kind="work-orders"
-          label="全部工单"
-          @update:model-value="draft.taskId = undefined"
-      /></el-form-item>
-      <el-form-item label="任务"
-        ><DashboardSelect
-          :key="draft.workOrderId ?? 'all'"
-          v-model="draft.taskId"
+      <el-form-item label="任务">
+        <DashboardFilterField
+          v-model="draft.taskNo"
+          v-model:selected-id="draft.taskId"
           kind="tasks"
-          label="全部任务"
-          :scope="{ workOrderId: draft.workOrderId }"
-      /></el-form-item>
-      <el-form-item label="产品"
-        ><DashboardSelect
-          v-model="draft.productId"
+          :scope="taskScope"
+          @clear="applyFilters"
+        />
+      </el-form-item>
+      <el-form-item label="产品">
+        <DashboardFilterField
+          v-model="draft.productKeyword"
+          v-model:selected-id="draft.productId"
           kind="products"
-          label="全部产品"
-      /></el-form-item>
+          @clear="applyFilters"
+        />
+      </el-form-item>
       <el-form-item label="任务状态"
         ><el-select
           v-model="draft.status"
           clearable
           placeholder="全部状态"
+          @clear="applyFilters"
           ><el-option
             v-for="item in taskStatusOptions"
             :key="item.value"
             :value="item.value"
             :label="item.label" /></el-select
       ></el-form-item>
-      <el-form-item label="关键字"
-        ><el-input
-          v-model="draft.keyword"
-          clearable
-          v-bind="textLimit(workOrderMaxLength.keyword)"
-          placeholder="单号、产品编码或名称"
-      /></el-form-item>
-      <el-form-item class="filter-actions"
-        ><el-button
+      <el-form-item class="filter-actions">
+        <el-button
           type="primary"
           native-type="submit"
           >查询</el-button
-        ><el-button @click="resetFilters">重置</el-button></el-form-item
+        >
+        <el-button @click="resetFilters">重置</el-button>
+        <el-button
+          link
+          type="primary"
+          :aria-expanded="moreFilters"
+          @click="moreFilters = !moreFilters"
+        >
+          {{ moreFilters ? '收起筛选' : '更多筛选'
+          }}<span v-if="!moreFilters && extraFilterCount">（{{ extraFilterCount }}）</span>
+          <el-icon class="el-icon--right"
+            ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
+          /></el-icon>
+        </el-button>
+      </el-form-item>
+      <el-form-item
+        v-show="moreFilters"
+        label="工单"
       >
+        <DashboardFilterField
+          v-model="draft.workOrderNo"
+          v-model:selected-id="draft.workOrderId"
+          kind="work-orders"
+          @changed="clearSelectedTask"
+          @clear="applyFilters"
+        />
+      </el-form-item>
+      <el-form-item
+        v-if="moreFilters"
+        label="产品型号"
+      >
+        <el-input
+          v-model="draft.productModel"
+          clearable
+          v-bind="textLimit(workOrderMaxLength.keyword)"
+          placeholder="可输入部分型号"
+          @clear="applyFilters"
+        />
+      </el-form-item>
     </el-form>
     <DashboardDateRange
       :range="query"
@@ -223,6 +250,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { ArrowDown, ArrowUp } from '@element-plus/icons-vue';
 import { textLimit } from '../../../text-limit';
 import type {
   DashboardOptionDto,
@@ -247,7 +275,7 @@ import { moduleLabels, useDashboardLayout } from './use-dashboard-layout';
 import { beijingDate } from './dashboard-presentation';
 import DashboardDateRange from './DashboardDateRange.vue';
 import { useDashboardRead } from './use-dashboard-read';
-import DashboardSelect from './DashboardSelect.vue';
+import DashboardFilterField from './DashboardFilterField.vue';
 import DashboardGantt from './DashboardGantt.vue';
 import DashboardFlow from './DashboardFlow.vue';
 import DashboardFlowTaskSelect from './DashboardFlowTaskSelect.vue';
@@ -271,6 +299,16 @@ function monthEnd(start: string, months: number): string {
 }
 const initialRange = { startDate: monthStart, endDate: monthEnd(monthStart, 1) };
 const draft = reactive<DashboardFilter>({});
+const moreFilters = ref(false);
+const extraFilterCount = computed(
+  () =>
+    [draft.workOrderId || draft.workOrderNo?.trim(), draft.productModel?.trim()].filter(Boolean)
+      .length,
+);
+const taskScope = computed<GetDashboardOptionsParams>(() => ({
+  workOrderId: draft.workOrderId,
+  workOrderNo: draft.workOrderId ? undefined : draft.workOrderNo?.trim() || undefined,
+}));
 const query = ref<GetDashboardScheduleParams>({ ...initialRange });
 const page = ref(1);
 const pageSize = ref(3);
@@ -283,7 +321,10 @@ const flowScope = computed<GetDashboardOptionsParams>(() => ({
   taskId: query.value.taskId,
   productId: query.value.productId,
   status: query.value.status,
-  keyword: query.value.keyword,
+  taskNo: query.value.taskNo,
+  workOrderNo: query.value.workOrderNo,
+  productKeyword: query.value.productKeyword,
+  productModel: query.value.productModel,
   onlyInProgress: onlyInProgress.value || undefined,
 }));
 const flowScopeKey = computed(() => JSON.stringify(flowScope.value));
@@ -325,7 +366,15 @@ async function selectTask(item: DashboardScheduleItemDto): Promise<void> {
   onlyInProgress.value = false;
   chooseFlowTask({
     id: item.taskId,
-    label: [item.taskNo, item.productName, item.workOrderNo].filter(Boolean).join(' / '),
+    code: item.taskNo,
+    label: [
+      item.taskNo,
+      item.productName,
+      item.workOrderNo,
+      item.status === 'cancelled' ? '已取消' : undefined,
+    ]
+      .filter(Boolean)
+      .join(' / '),
   });
   if (!visible.value.includes('flow')) visible.value = [...visible.value, 'flow'];
   await nextTick();
@@ -376,10 +425,20 @@ function applyDates(range: Pick<GetDashboardScheduleParams, 'startDate' | 'endDa
   schedule.clear();
   void loadSchedule();
 }
+function clearSelectedTask(): void {
+  if (!draft.taskId) return;
+  draft.taskId = undefined;
+  draft.taskNo = undefined;
+}
 function applyFilters(): void {
   query.value = {
-    ...draft,
-    keyword: draft.keyword?.trim() || undefined,
+    ...taskScope.value,
+    taskId: draft.taskId,
+    taskNo: draft.taskId ? undefined : draft.taskNo?.trim() || undefined,
+    productId: draft.productId,
+    productKeyword: draft.productId ? undefined : draft.productKeyword?.trim() || undefined,
+    productModel: draft.productModel?.trim() || undefined,
+    status: draft.status,
     startDate: query.value.startDate,
     endDate: query.value.endDate,
   };
@@ -394,7 +453,10 @@ function resetFilters(): void {
   draft.taskId = undefined;
   draft.productId = undefined;
   draft.status = undefined;
-  draft.keyword = undefined;
+  draft.workOrderNo = undefined;
+  draft.taskNo = undefined;
+  draft.productKeyword = undefined;
+  draft.productModel = undefined;
   applyFilters();
 }
 function changePage(value: number): void {
@@ -451,7 +513,7 @@ onMounted(async () => {
 }
 .filters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(125px, 0.55fr) auto;
   gap: 0 16px;
   background: var(--el-bg-color);
   padding: 14px 16px 0;
@@ -459,6 +521,7 @@ onMounted(async () => {
   border-radius: 8px;
 }
 .filters :deep(.el-form-item) {
+  min-width: 0;
   margin-bottom: 14px;
 }
 .filters :deep(.el-select) {
@@ -514,9 +577,9 @@ onMounted(async () => {
   color: var(--el-text-color-secondary);
   line-height: 1.6;
 }
-@media (min-width: 1600px) {
+@media (max-width: 1180px) {
   .filters {
-    grid-template-columns: repeat(5, minmax(150px, 1fr)) auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 1050px) {

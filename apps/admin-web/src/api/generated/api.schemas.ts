@@ -4325,6 +4325,8 @@ export interface ReplaceProcessRouteStepsDto {
 export interface DashboardOptionDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
+  /** @nullable */
+  code: string | null;
   label: string;
 }
 
@@ -9176,16 +9178,37 @@ export type GetDashboardOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /**
+   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 所属工单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 按市场部填写的产品型号包含匹配。
+   * @maxLength 100
+   */
+  productModel?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
+  /**
+   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
+   * @maxLength 100
+   */
+  productKeyword?: string;
   status?: GetDashboardOptionsStatus;
-  /** @maxLength 100 */
+  /**
+   * 工单候选只查工单号，任务候选只查任务号，产品候选只查产品编码或名称。
+   * @maxLength 100
+   */
   search?: string;
   onlyInProgress?: boolean;
 };
@@ -9212,14 +9235,32 @@ export type GetDashboardScheduleParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /**
+   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 所属工单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 按市场部填写的产品型号包含匹配。
+   * @maxLength 100
+   */
+  productModel?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
+  /**
+   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
+   * @maxLength 100
+   */
+  productKeyword?: string;
   status?: GetDashboardScheduleStatus;
   startDate: string;
   endDate: string;
@@ -9247,14 +9288,32 @@ export type GetDashboardOutputParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /**
+   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 所属工单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 按市场部填写的产品型号包含匹配。
+   * @maxLength 100
+   */
+  productModel?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
+  /**
+   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
+   * @maxLength 100
+   */
+  productKeyword?: string;
   status?: GetDashboardOutputStatus;
   startDate: string;
   endDate: string;
@@ -9328,14 +9387,32 @@ export type GetDashboardAbnormalitiesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /**
+   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 所属工单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 按市场部填写的产品型号包含匹配。
+   * @maxLength 100
+   */
+  productModel?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
+  /**
+   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
+   * @maxLength 100
+   */
+  productKeyword?: string;
   status?: GetDashboardAbnormalitiesStatus;
   startDate: string;
   endDate: string;
@@ -9372,14 +9449,32 @@ export type GetDashboardAbnormalityDetailsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
+  /**
+   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 所属工单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 按市场部填写的产品型号包含匹配。
+   * @maxLength 100
+   */
+  productModel?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
+  /**
+   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
+   * @maxLength 100
+   */
+  productKeyword?: string;
   status?: GetDashboardAbnormalityDetailsStatus;
   startDate: string;
   endDate: string;

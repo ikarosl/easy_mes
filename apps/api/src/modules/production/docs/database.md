@@ -103,6 +103,8 @@
 
 [生产任务列表](../tasks/README.md#怎样按编号或产品查任务)按 `task_no` 查任务号。只允许查看已下达任务时，`released_at` 必须有值，此时可以用 `occupied_task_no` 查同一号码。产品型号查 `product_model`，产品编码和名称查任务保存的 `product_code`、`product_name`。选择具体产品按 `product_id` 查。只有按工单号筛选时，统计任务总数才按 `work_order_id` 关联 `production_work_order`。
 
+[生产看板](dashboard.md#怎样同时按任务工单和产品筛选)沿用任务的编号和产品查询规则。核对排期时，还要查 `production_work_order` 中没有任何关联任务的工单，按工单上的产品查询。核对按日统计的产出时，产品条件查 `production_output` 的 `product_id`、`product_code` 和 `product_name`。产品型号仍查任务的 `product_model`。
+
 `occupied_task_no` 上有唯一索引。要区分取消的草稿与重用原号的任务，按 `id` 查明细和历史。`(owner_id, status)` 用于按技术负责人和状态查任务。`(work_order_id, status)` 用于查所属任务、汇总订单数量和核对工单能否完工。归属记录在任务的 `work_order_id` 字段。改挂时在同一事务核对任务版本、按工单 ID 顺序锁定相关工单、复核工单状态，再更新归属和操作日志。后续模块写入明确归属原工单的单据时，须与改挂或解绑按同一任务串行办理，并提供有效单据检查。
 
 工作台和追踪报工选任务时限定 `released_at IS NOT NULL`，按 `occupied_task_no` 查任务号，按任务保存的产品编码或名称查产品。统计候选总数只在按工单号查时关联工单。

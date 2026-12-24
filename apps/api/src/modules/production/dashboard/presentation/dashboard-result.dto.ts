@@ -25,6 +25,8 @@ import type {
 export class DashboardOptionDto implements DashboardOption {
   @ApiProperty(databaseId)
   id!: string;
+  @ApiProperty(nullableString)
+  code!: string | null;
   @ApiProperty()
   label!: string;
 }
