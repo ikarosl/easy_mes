@@ -1,9 +1,20 @@
 <template>
+  <el-radio-group
+    v-if="mode === 'order' && !productId && !disabled"
+    v-model="orderSearchField"
+    size="small"
+    aria-label="所属工单搜索范围"
+    @change="search('')"
+  >
+    <el-radio value="workOrderNo">工单号</el-radio>
+    <el-radio value="productKeyword">产品</el-radio>
+  </el-radio-group>
   <RemoteSearchSelect
+    :key="orderSearchField"
     ref="select"
     :model-value="model"
     :aria-label="labels[mode].field"
-    :placeholder="placeholder ?? labels[mode].placeholder"
+    :placeholder="searchPlaceholder"
     :disabled="disabled"
     :empty-text="labels[mode].empty"
     :options="options"
@@ -22,7 +33,7 @@
 
 <script setup lang="ts">
 import { workOrderTypeLabels, type WorkOrderType } from '@mes/contracts/production';
-import { computed, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import {
   listProductionTaskRouteOptions,
   listProductionTaskWorkOrderOptions,
@@ -55,6 +66,10 @@ const emit = defineEmits<{
 const model = defineModel<string | null>({ required: true });
 const select = useTemplateRef<{ blur: () => void }>('select');
 const selected = shallowRef<Candidate>();
+const orderSearchField = ref<'workOrderNo' | 'productKeyword'>('workOrderNo');
+const searchByProduct = computed(
+  () => !props.productId && orderSearchField.value === 'productKeyword',
+);
 let routeOptions: Candidate[] | undefined;
 const labels = {
   route: {
@@ -64,6 +79,12 @@ const labels = {
   },
   order: { field: '所属工单', placeholder: '请选择开放工单', empty: '暂无符合条件的开放工单' },
 };
+
+const searchPlaceholder = computed(() => {
+  if (props.mode === 'route' || props.disabled)
+    return props.placeholder ?? labels[props.mode].placeholder;
+  return searchByProduct.value ? '搜索产品编码或名称' : '搜索工单号';
+});
 
 const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
   usePagedSearchOptions<Candidate>({
@@ -88,7 +109,13 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
         return { items: matches.slice(offset, offset + query.pageSize), total: matches.length };
       }
       const { data } = await listProductionTaskWorkOrderOptions(
-        { ...query, productId: props.productId ?? undefined },
+        {
+          page: query.page,
+          pageSize: query.pageSize,
+          productId: props.productId ?? undefined,
+          workOrderNo: searchByProduct.value ? undefined : query.keyword,
+          productKeyword: searchByProduct.value ? query.keyword : undefined,
+        },
         { signal, skipErrorHandling: true },
       );
       return {

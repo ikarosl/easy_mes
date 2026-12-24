@@ -9449,8 +9449,16 @@ export type ListWorkOrdersParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 工单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 按工单上的产品编码或名称包含匹配。
+   * @maxLength 100
+   */
+  productKeyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
   status?: WorkOrderStatus;
@@ -9692,8 +9700,16 @@ export type ListProductionTaskWorkOrderOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 工单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 按工单上的产品编码或名称包含匹配。
+   * @maxLength 100
+   */
+  productKeyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
 };

@@ -3,13 +3,14 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { businessNumberPrefix } from '../../../../common/numbering/mysql-business-number.js';
 import { numberFilter, searchText } from '../../../../common/persistence/mysql-search.js';
+import type { WorkOrderSelectionFilter } from '../../application/ports/work-order.repository.js';
 import { displayWorkOrderStatus } from '../../domain/work-order.js';
+import { workOrderFilters } from '../../infrastructure/mysql-work-order-search.js';
 import { readWorkOrderTaskTotals } from '../../infrastructure/mysql-work-order-task-totals.js';
 import type {
   TaskListFilter,
   TaskPage,
   TaskPagination,
-  TaskSearchFilter,
   TaskStoredDetail,
   TaskWithOrder,
   TaskWorkOrderOption,
@@ -172,21 +173,12 @@ export async function listTasks(
 
 export async function listOpenTaskWorkOrders(
   db: PoolConnection,
-  filter: TaskSearchFilter,
+  filter: WorkOrderSelectionFilter,
 ): Promise<TaskPage<TaskWorkOrderOption>> {
-  const conditions = ['w.status IN (?, ?)', 'w.product_id IS NOT NULL'];
   const values: string[] = [...openTaskWorkOrderStatuses];
-  if (filter.keyword) {
-    const pattern = searchPattern(filter.keyword);
-    conditions.push(`(w.work_order_no LIKE ? ESCAPE '!' OR w.product_code LIKE ? ESCAPE '!'
-      OR w.product_name LIKE ? ESCAPE '!')`);
-    values.push(pattern, pattern, pattern);
-  }
-  if (filter.productId) {
-    conditions.push('w.product_id = CAST(? AS UNSIGNED)');
-    values.push(filter.productId);
-  }
-  const source = `production_work_order w WHERE ${conditions.join(' AND ')}`;
+  const source =
+    'production_work_order w WHERE w.status IN (?, ?) AND w.product_id IS NOT NULL' +
+    workOrderFilters(filter, values);
   const rows = await readPage<WorkOrderRow & { product_id: string }>(
     db,
     filter,
@@ -364,10 +356,6 @@ function mapTaskStep(row: TaskStepRow): TaskStep {
     stepName: row.step_name,
     remark: row.remark,
   };
-}
-
-function searchPattern(value: string): string {
-  return `%${value.replace(/[!%_]/g, '!$&')}%`;
 }
 
 function taskNotFound(): BusinessRuleError {

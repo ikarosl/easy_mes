@@ -53,7 +53,8 @@ export class WorkOrderService {
   async list(query: Partial<WorkOrderListFilter>): Promise<WorkOrderPage<WorkOrderItem>> {
     const page = await this.repository.list({
       ...resolvePagination(query),
-      keyword: query.keyword?.trim() || undefined,
+      workOrderNo: query.workOrderNo?.trim() || undefined,
+      productKeyword: query.productKeyword?.trim() || undefined,
       status: query.status,
       productId: query.productId,
       hasRunningTasks: query.hasRunningTasks,

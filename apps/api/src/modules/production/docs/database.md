@@ -77,6 +77,8 @@
 
 工单号建唯一索引。批量和研发工单共用 `work_order` 日序号。创建时在同一事务中[登记提交的单号](../../../common/numbering/docs/database.md)、写入工单、成功操作日志及[幂等表](../../../common/idempotency/docs/database.md)的首次成功结果。工单号和任务号分别参与各自创建请求的内容比对。同一办理人用同一请求标识和相同内容重试，返回首次成功结果。按任务的工单 ID 汇总未取消任务的订单数量。已报工数量查[报工明细](#怎样汇总追踪卡和辅助报工)。办理人和更改经过写[操作日志](../../../common/audit/docs/database.md)。
 
+[工单列表](work-orders.md#怎样筛选工单)和任务的工单候选按 `work_order_no` 查工单号，按 `product_code` 或 `product_name` 查工单保存的产品资料。指定产品时按 `product_id` 匹配。任务的工单候选只列已选产品的已下达工单，含历史状态 `doing`。主列表按「关联任务」筛选时，按 `production_task.work_order_id` 查当前是否有 `status = 'doing'` 的任务。一个工单有多张执行中的任务也只计一次。
+
 ### 2. 独立任务的产品和路线存在哪里？
 
 `production_task` 每行一张任务。在共用字段基础上保存以下字段。

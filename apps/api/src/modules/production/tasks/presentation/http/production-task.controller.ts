@@ -50,6 +50,7 @@ import {
   WorkOrderProductOptionPageDto,
   WorkOrderProductOptionsQueryDto,
   WorkOrderReasonDto,
+  WorkOrderSelectionQueryDto,
   WorkOrderVersionDto,
 } from '../../../presentation/http/work-order.dto.js';
 
@@ -63,7 +64,6 @@ import {
   ProductionTaskDetailDto,
   ProductionTaskListQueryDto,
   ProductionTaskPageDto,
-  ProductionTaskSearchQueryDto,
   ProductionTaskWorkOrderOptionPageDto,
   TaskRouteParamDto,
   ProductionTaskStepDto,
@@ -175,7 +175,7 @@ export class ProductionTaskController {
   })
   @ApiOkResponse({ type: ProductionTaskWorkOrderOptionPageDto })
   listWorkOrderOptions(
-    @Query() query: ProductionTaskSearchQueryDto,
+    @Query() query: WorkOrderSelectionQueryDto,
   ): Promise<ProductionTaskWorkOrderOptionPageDto> {
     return this.tasks.listWorkOrderOptions(query);
   }

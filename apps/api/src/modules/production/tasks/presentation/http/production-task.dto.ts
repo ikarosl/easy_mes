@@ -40,7 +40,7 @@ import {
   PageDto,
   WorkOrderFinalOutputDto,
   WorkOrderReasonDto,
-  WorkOrderSearchQueryDto,
+  WorkOrderSelectionQueryDto,
   WorkOrderVersionDto,
   databaseId,
   dateTime,
@@ -74,14 +74,7 @@ const nullableDate = { type: String, format: 'date', nullable: true, example: '2
 const nullableReason = { ...nullableString, maxLength: workOrderMaxLength.reason };
 const nullableRemark = { ...nullableString, maxLength: workOrderMaxLength.remark };
 
-export class ProductionTaskSearchQueryDto extends WorkOrderSearchQueryDto {
-  @ApiPropertyOptional(databaseId)
-  @ValidateIf((_object, value) => value !== undefined)
-  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  productId?: string;
-}
-
-export class ProductionTaskListQueryDto extends PickType(ProductionTaskSearchQueryDto, [
+export class ProductionTaskListQueryDto extends PickType(WorkOrderSelectionQueryDto, [
   'page',
   'pageSize',
   'productId',

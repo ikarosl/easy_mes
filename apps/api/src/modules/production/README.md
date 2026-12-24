@@ -19,7 +19,7 @@
 | 按追踪卡或手动登记产出、核对交接或纠错 | [登记产出](docs/output.md) · [撤销条件](docs/output.md#登记错了怎么办) · [仓库确认入库](../inventory/README.md#成品怎样按产出入库) |
 | 按任务登记发货、补填快递单号或核对出库单 | [发货记录与发货出库](../inventory/docs/shipments.md) |
 | 从一张单追查任务、到站记录、用料和报工明细 | [生产数据库设计](docs/database.md) |
-| 验收生产任务的编号查询、组合筛选和查看范围 | [列表筛选验收清单](docs/list-filters-checklist.md) |
+| 验收工单、生产任务的编号查询、组合筛选和查看范围 | [列表筛选验收清单](docs/list-filters-checklist.md) |
 
 ## 工序都报完了，为什么还没有产出？
 

@@ -11,6 +11,7 @@ import {
   suggestProductionNumber,
 } from '../../../../common/numbering/mysql-business-number.js';
 import { assertNoProductionIssueForWorkOrder } from '../../../inventory/allocation/public.js';
+import type { WorkOrderSelectionFilter } from '../../application/ports/work-order.repository.js';
 import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import { closeTaskMaterials } from '../../material-demand/infrastructure/task-material-changes.js';
 import {
@@ -20,7 +21,6 @@ import {
   type TaskDetail,
   type TaskListFilter,
   type TaskPage,
-  type TaskSearchFilter,
   type TaskStoredDetail,
   type TaskWithOrder,
   type TaskWorkOrderOption,
@@ -60,7 +60,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
     return withTransaction((db) => listTasks(db, filter));
   }
 
-  listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>> {
+  listOpenWorkOrders(filter: WorkOrderSelectionFilter): Promise<TaskPage<TaskWorkOrderOption>> {
     return withTransaction((db) => listOpenTaskWorkOrders(db, filter));
   }
 

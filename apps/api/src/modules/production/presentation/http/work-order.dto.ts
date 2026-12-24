@@ -117,12 +117,34 @@ export class WorkOrderSearchQueryDto extends WorkOrderPageQueryDto {
   keyword?: string;
 }
 
-export class WorkOrderListQueryDto extends WorkOrderSearchQueryDto {
+export class WorkOrderSelectionQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '工单号，支持完整编号、前缀、八位日期或片段。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  workOrderNo?: string;
+
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '按工单上的产品编码或名称包含匹配。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  productKeyword?: string;
+
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   productId?: string;
+}
 
+export class WorkOrderListQueryDto extends WorkOrderSelectionQueryDto {
   @ApiPropertyOptional(workOrderStatusEnum)
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(workOrderStatuses)

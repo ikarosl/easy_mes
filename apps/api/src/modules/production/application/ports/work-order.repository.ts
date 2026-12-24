@@ -17,9 +17,13 @@ export interface WorkOrderPagination {
   pageSize: number;
 }
 
-export interface WorkOrderListFilter extends WorkOrderPagination {
-  keyword?: string;
+export interface WorkOrderSelectionFilter extends WorkOrderPagination {
+  workOrderNo?: string;
+  productKeyword?: string;
   productId?: string;
+}
+
+export interface WorkOrderListFilter extends WorkOrderSelectionFilter {
   status?: WorkOrderStatus;
   hasRunningTasks?: boolean;
 }

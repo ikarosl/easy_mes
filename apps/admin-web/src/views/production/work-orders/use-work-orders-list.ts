@@ -5,12 +5,14 @@ import { showWorkOrderReadError, type WorkOrderPageScope } from './work-order-re
 
 export function useWorkOrdersList(scope: WorkOrderPageScope) {
   const query = reactive<{
-    keyword: string;
+    workOrderNo: string;
+    productKeyword: string;
     productId: string | null;
     status: ListWorkOrdersParams['status'] | '';
     runningTasks: 'yes' | 'no' | '';
   }>({
-    keyword: '',
+    workOrderNo: '',
+    productKeyword: '',
     productId: null,
     status: '',
     runningTasks: '',
@@ -68,7 +70,8 @@ export function useWorkOrdersList(scope: WorkOrderPageScope) {
 
   function searchOrders(): void {
     filters = {
-      keyword: query.keyword.trim() || undefined,
+      workOrderNo: query.workOrderNo.trim() || undefined,
+      productKeyword: query.productId ? undefined : query.productKeyword.trim() || undefined,
       productId: query.productId || undefined,
       status: query.status || undefined,
       hasRunningTasks: query.runningTasks ? query.runningTasks === 'yes' : undefined,
@@ -77,7 +80,13 @@ export function useWorkOrdersList(scope: WorkOrderPageScope) {
   }
 
   function resetQuery(): void {
-    Object.assign(query, { keyword: '', productId: null, status: '', runningTasks: '' });
+    Object.assign(query, {
+      workOrderNo: '',
+      productKeyword: '',
+      productId: null,
+      status: '',
+      runningTasks: '',
+    });
     searchOrders();
   }
 

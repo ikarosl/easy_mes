@@ -13,6 +13,7 @@ import {
   type WorkOrderProductOptionPage,
   type TaskRouteDefinition,
 } from '../../../product/public.js';
+import type { WorkOrderSelectionFilter } from '../../application/ports/work-order.repository.js';
 import { workOrderPageDefaults } from '../../application/work-order.service.js';
 import {
   OutputReadRepository,
@@ -45,7 +46,6 @@ import {
   type TaskListFilter,
   type TaskPage,
   type TaskPagination,
-  type TaskSearchFilter,
   type TaskStoredDetail,
   type TaskWithOrder,
   type TaskWorkOrderOption,
@@ -93,7 +93,7 @@ export class ProductionTaskService {
   }
 
   listProductOptions(
-    query: Partial<TaskSearchFilter> & { includeInactive?: boolean },
+    query: Partial<TaskPagination> & { keyword?: string; includeInactive?: boolean },
   ): Promise<WorkOrderProductOptionPage> {
     return this.products.listWorkOrderProductOptions({
       ...pagination(query),
@@ -119,10 +119,13 @@ export class ProductionTaskService {
     return this.routes.listOptions();
   }
 
-  listWorkOrderOptions(query: Partial<TaskSearchFilter>): Promise<TaskPage<TaskWorkOrderOption>> {
+  listWorkOrderOptions(
+    query: Partial<WorkOrderSelectionFilter>,
+  ): Promise<TaskPage<TaskWorkOrderOption>> {
     return this.repository.listOpenWorkOrders({
       ...pagination(query),
-      keyword: query.keyword?.trim() || undefined,
+      workOrderNo: query.workOrderNo?.trim() || undefined,
+      productKeyword: query.productKeyword?.trim() || undefined,
       productId: query.productId,
     });
   }
