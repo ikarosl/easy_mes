@@ -10,7 +10,6 @@ type UserFilters = Omit<ListIdentityUsersParams, 'page' | 'pageSize'>;
 type UserStatus = NonNullable<UserFilters['status']>;
 
 const emptyQuery = {
-  keyword: '',
   username: '',
   displayName: '',
   roleId: '',
@@ -90,7 +89,6 @@ export function useUserList(hasCurrentSession: () => boolean, pageActive: Ref<bo
 
   function handleSearch(): void {
     const filters: UserFilters = {
-      keyword: query.keyword.trim() || undefined,
       username: query.username.trim() || undefined,
       displayName: query.displayName.trim() || undefined,
       roleId: query.roleId || undefined,

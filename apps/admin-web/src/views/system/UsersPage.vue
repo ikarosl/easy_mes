@@ -10,19 +10,12 @@
         :model="query"
         @submit.prevent="handleSearch"
       >
-        <el-form-item label="关键字：">
-          <el-input
-            v-model="query.keyword"
-            v-bind="textLimit(identityNameMaxLength)"
-            clearable
-            placeholder="账号、姓名或角色"
-          />
-        </el-form-item>
         <el-form-item label="用户账号：">
           <el-input
             v-model="query.username"
             v-bind="textLimit(identityNameMaxLength)"
             clearable
+            @clear="handleSearch"
             placeholder="请输入用户账号"
           />
         </el-form-item>
@@ -31,29 +24,16 @@
             v-model="query.displayName"
             v-bind="textLimit(identityNameMaxLength)"
             clearable
+            @clear="handleSearch"
             placeholder="请输入姓名"
           />
-        </el-form-item>
-        <el-form-item label="角色：">
-          <el-select
-            v-model="query.roleId"
-            clearable
-            placeholder="请选择角色"
-            :loading="filterRoles.loading.value"
-            @visible-change="(visible: boolean) => visible && filterRoles.refresh()"
-          >
-            <el-option
-              v-for="role in filterRoles.options.value"
-              :key="role.id"
-              :label="role.name"
-              :value="role.id"
-            />
-          </el-select>
         </el-form-item>
         <el-form-item label="状态：">
           <el-select
             v-model="query.status"
+            :value-on-clear="''"
             clearable
+            @clear="handleSearch"
             placeholder="请选择状态"
           >
             <el-option
@@ -71,6 +51,40 @@
             >查询</el-button
           >
           <el-button @click="resetQuery">重置</el-button>
+          <el-button
+            link
+            type="primary"
+            :aria-expanded="moreFilters"
+            @click="moreFilters = !moreFilters"
+          >
+            {{ moreFilters ? '收起筛选' : '更多筛选'
+            }}<span v-if="!moreFilters && query.roleId">（1）</span>
+            <el-icon class="el-icon--right"
+              ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
+            /></el-icon>
+          </el-button>
+        </el-form-item>
+        <el-form-item
+          v-if="moreFilters"
+          class="extra-filter"
+          label="角色："
+        >
+          <el-select
+            v-model="query.roleId"
+            :value-on-clear="''"
+            clearable
+            @clear="handleSearch"
+            placeholder="请选择角色"
+            :loading="filterRoles.loading.value"
+            @visible-change="(visible: boolean) => visible && filterRoles.refresh()"
+          >
+            <el-option
+              v-for="role in filterRoles.options.value"
+              :key="role.id"
+              :label="role.name"
+              :value="role.id"
+            />
+          </el-select>
         </el-form-item>
       </el-form>
     </div>
@@ -279,7 +293,7 @@
 <script setup lang="ts">
 import { identityNameMaxLength } from '@mes/contracts/identity';
 import { textLimit } from '../../text-limit';
-import { Key, Plus, Refresh } from '@element-plus/icons-vue';
+import { ArrowDown, ArrowUp, Key, Plus, Refresh } from '@element-plus/icons-vue';
 import { computed, onActivated, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue';
 import {
   listAssignableIdentityUserRoles,
@@ -299,6 +313,7 @@ const pageSizes = [10, 20, 50];
 const auth = useAuthStore();
 const sessionGeneration = auth.sessionGeneration;
 const pageActive = ref(true);
+const moreFilters = ref(false);
 let disposed = false;
 
 function hasCurrentSession(): boolean {
@@ -375,7 +390,6 @@ watch(
 
 onMounted(() => {
   void loadUsers();
-  void filterRoles.refresh(false);
 });
 
 onActivated(() => {
@@ -424,6 +438,10 @@ onDeactivated(() => {
   min-height: 34px;
   border-radius: 6px;
   box-shadow: 0 0 0 1px #e5e7eb inset;
+}
+.extra-filter {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 .query-actions {
   margin-left: auto;

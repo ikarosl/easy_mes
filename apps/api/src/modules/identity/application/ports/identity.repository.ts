@@ -6,7 +6,6 @@ import type {
 } from '../../domain/identity.js';
 
 export interface IdentityUserListFilter {
-  keyword?: string;
   username?: string;
   displayName?: string;
   roleId?: string;
@@ -45,10 +44,10 @@ export interface IdentityUserOption {
   enabled: boolean;
 }
 
-export type IdentityUserOptionFilter = Pick<
-  IdentityUserListFilter,
-  'keyword' | 'page' | 'pageSize'
-> & { requiredPermissions?: readonly string[] };
+export type IdentityUserOptionFilter = Pick<IdentityUserListFilter, 'page' | 'pageSize'> & {
+  keyword?: string;
+  requiredPermissions?: readonly string[];
+};
 
 export type IdentityUserOptionPage = Omit<IdentityUserPage, 'items'> & {
   items: IdentityUserOption[];

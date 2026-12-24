@@ -7865,8 +7865,6 @@ export type ListIdentityUsersParams = {
    */
   pageSize?: number;
   /** @maxLength 64 */
-  keyword?: string;
-  /** @maxLength 64 */
   username?: string;
   /** @maxLength 64 */
   displayName?: string;
@@ -7894,9 +7892,9 @@ export type ListIdentityRolesParams = {
    * @maximum 100
    */
   pageSize?: number;
+  status?: ListIdentityRolesStatus;
   /** @maxLength 64 */
   keyword?: string;
-  status?: ListIdentityRolesStatus;
   /** @maxLength 64 */
   name?: string;
   /** @maxLength 64 */
