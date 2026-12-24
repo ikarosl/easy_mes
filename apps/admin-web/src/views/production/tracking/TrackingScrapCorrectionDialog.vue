@@ -265,7 +265,6 @@
               <div class="mark-search">
                 <el-input
                   v-model="markKeyword"
-                  maxlength="160"
                   clearable
                   placeholder="搜索本卡正常绑定码"
                   aria-label="搜索本卡正常绑定码"
@@ -344,8 +343,9 @@
             <el-input
               v-model="reason"
               type="textarea"
+              show-word-limit
               :rows="3"
-              :maxlength="taskTextLimit"
+              v-bind="textLimit(workOrderMaxLength.reason)"
             />
           </el-form-item>
         </el-form>
@@ -388,8 +388,9 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
-import { taskTextLimit } from '@mes/contracts/production';
+import { workOrderMaxLength } from '@mes/contracts/production';
 import { computed } from 'vue';
 import { listProductionTrackingScrapHistory } from '../../../api/generated/production-tracking';
 import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';

@@ -13,8 +13,8 @@
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
+            v-bind="textLimit(catalogTextLengths.keyword)"
             class="product-keyword"
-            maxlength="255"
             placeholder="物料名称或编码"
             clearable
           />
@@ -224,6 +224,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { computed, reactive } from 'vue';
 import type { ListMaterialsParams, MaterialDto } from '../../api/generated/api.schemas';
@@ -231,7 +232,7 @@ import { listMaterials } from '../../api/generated/materials';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import CatalogCategorySelect from './CatalogCategorySelect.vue';
-import { catalogStatusLabel } from './catalog-presentation';
+import { catalogStatusLabel, catalogTextLengths } from './catalog-presentation';
 import MaterialFormDialog from './components/MaterialFormDialog.vue';
 import SpecificationFileList from './components/SpecificationFileList.vue';
 import SpecificationSummary from './components/SpecificationSummary.vue';

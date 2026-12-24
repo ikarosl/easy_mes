@@ -120,7 +120,7 @@
             v-model="editing.remark"
             type="textarea"
             :rows="2"
-            maxlength="2000"
+            v-bind="textLimit(procurementMaxLength.orderRemark)"
             show-word-limit
           />
         </el-form-item>
@@ -242,7 +242,9 @@
 </template>
 
 <script setup lang="ts">
-import { purchaseOrderStatusLabels } from '@mes/contracts/procurement';
+import { procurementMaxLength, purchaseOrderStatusLabels } from '@mes/contracts/procurement';
+import { textLength } from '@mes/contracts/text';
+import { textLimit } from '../../text-limit';
 import { computed, ref, shallowRef } from 'vue';
 import type {
   DocumentResultDto,
@@ -347,6 +349,10 @@ async function save(): Promise<void> {
   fieldError.value = '';
   if (!draft.supplier) {
     fieldError.value = '请选择供应商。';
+    return;
+  }
+  if (textLength(draft.remark) > procurementMaxLength.orderRemark) {
+    fieldError.value = `采购单备注最多填写 ${procurementMaxLength.orderRemark} 个字符。`;
     return;
   }
   let body: PurchaseDraftDto;

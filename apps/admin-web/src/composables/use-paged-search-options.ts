@@ -1,3 +1,5 @@
+import { defaultKeywordLimit, textLength } from '@mes/contracts/text';
+import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useLatestReadRequest } from './requests/use-latest-read-request';
 
@@ -20,6 +22,7 @@ export function usePagedSearchOptions<T extends { id: string }>(source: PagedSea
   const loading = ref(false);
   const failed = ref(false);
   const pageSize = source.pageSize ?? 20;
+  const keywordLimit = source.keywordLimit ?? defaultKeywordLimit;
   const page = ref(0);
   const total = ref(0);
   const hasMore = computed(() => page.value * pageSize < total.value);
@@ -34,6 +37,12 @@ export function usePagedSearchOptions<T extends { id: string }>(source: PagedSea
 
   async function load(nextPage: number): Promise<void> {
     if (!source.active() || !reads.isActive()) return;
+    if (textLength(keyword) > keywordLimit) {
+      reads.invalidate();
+      failed.value = false;
+      ElMessage.warning({ message: `查询关键字最多 ${keywordLimit} 个字符。`, grouping: true });
+      return;
+    }
     const read = reads.begin(source.active);
     failed.value = false;
     loading.value = true;
@@ -80,7 +89,7 @@ export function usePagedSearchOptions<T extends { id: string }>(source: PagedSea
     return load(1);
   }
   function search(input: string) {
-    const term = [...input.trim()].slice(0, source.keywordLimit ?? 100).join('');
+    const term = input.trim();
     if (term === keyword) return;
     reset(term);
     return load(1);

@@ -100,7 +100,8 @@
         v-model="draft.resultNote"
         type="textarea"
         :rows="2"
-        :maxlength="incomingInspectionTextMaxLength"
+        v-bind="textLimit(procurementMaxLength.inspectionRemark)"
+        show-word-limit
       />
     </el-form-item>
     <el-form-item
@@ -113,7 +114,8 @@
         v-model="draft.correctionReason"
         type="textarea"
         :rows="2"
-        :maxlength="incomingInspectionTextMaxLength"
+        v-bind="textLimit(procurementMaxLength.correctionReason)"
+        show-word-limit
       />
     </el-form-item>
   </el-form>
@@ -124,8 +126,9 @@ import {
   incomingInspectionMethodLabels,
   incomingInspectionMethods,
   incomingInspectionQuantityMax,
-  incomingInspectionTextMaxLength,
+  procurementMaxLength,
 } from '@mes/contracts/procurement';
+import { textLimit } from '../../../text-limit';
 import { beijingWallDateTimeToISOString, formatBeijingDateTime } from '@mes/utils';
 import { computed } from 'vue';
 import InlineHint from '../../../components/InlineHint.vue';

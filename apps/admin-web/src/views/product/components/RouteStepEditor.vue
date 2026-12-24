@@ -83,7 +83,7 @@
         <template #default="{ row, $index }">
           <el-input
             v-model="row.remark"
-            :maxlength="routeTextLengths.remark"
+            v-bind="textLimit(routeTextLengths.remark)"
             :aria-label="`第 ${$index + 1} 道工序的备注`"
             :disabled="disabled"
             placeholder="可填写路线内备注"
@@ -136,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { ref, shallowRef, watch } from 'vue';
 import type { ProcessStepOptionDto } from '../../../api/generated/api.schemas';

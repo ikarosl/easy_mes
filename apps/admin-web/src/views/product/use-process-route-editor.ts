@@ -74,8 +74,8 @@ export function useProcessRouteEditor(
         }
         if (row) return errors;
       }
-      const code = checkCatalogText(fields.routeCode, '路线编号', routeTextLengths.routeCode);
-      const name = checkCatalogText(fields.routeName, '路线名称', routeTextLengths.routeName);
+      const code = checkCatalogText(fields.routeCode, '路线编号', routeTextLengths.code);
+      const name = checkCatalogText(fields.routeName, '路线名称', routeTextLengths.name);
       if (code) errors.routeCode = code;
       if (name) errors.routeName = name;
       return errors;

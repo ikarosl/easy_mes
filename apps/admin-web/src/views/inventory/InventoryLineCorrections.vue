@@ -72,7 +72,7 @@
           :disabled="locked"
           type="textarea"
           :rows="2"
-          :maxlength="inventoryTextLimit"
+          v-bind="textLimit(inventoryMaxLength.reason)"
           show-word-limit
         />
       </el-form-item>
@@ -84,6 +84,7 @@
 import {
   inventoryDirections,
   inventoryItemKindLabels,
+  inventoryMaxLength,
   inventoryMaxQuantity,
 } from '@mes/contracts/inventory';
 import { ElMessage, type InputNumberInstance } from 'element-plus';
@@ -97,7 +98,7 @@ import InlineHint from '../../components/InlineHint.vue';
 import SubmissionNotice from '../../components/requests/SubmissionNotice.vue';
 import { useIdempotentSubmission } from '../../composables/requests/use-idempotent-submission';
 import { useAuthStore } from '../../stores/auth';
-import { inventoryTextLimit } from './inventory-draft';
+import { textLimit } from '../../text-limit';
 import {
   canCorrectInventoryMovement,
   inventoryId,

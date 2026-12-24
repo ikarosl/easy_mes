@@ -1,7 +1,7 @@
 import {
+  inventoryMaxLength,
   shipmentLinkStatuses,
-  shipmentLogisticsLimit,
-  shipmentRemarkLimit,
+  shipmentMaxLength,
 } from '@mes/contracts/inventory';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -12,10 +12,10 @@ import {
   IsString,
   Max,
   Min,
-  MaxLength,
   ValidateBy,
   ValidateIf,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
   InventoryDraftLineDto,
@@ -28,14 +28,14 @@ const idField = { type: String, pattern: databaseIdPattern.source };
 const validId = () => ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } });
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const optional = () => ValidateIf((_object: unknown, value: unknown) => value !== undefined);
-const noField = { type: String, maxLength: 100 };
+const noField = { type: String, maxLength: inventoryMaxLength.keyword };
 
 export class ShipmentTaskSearchDto extends InventoryPageQueryDto {
   @ApiPropertyOptional(noField)
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(inventoryMaxLength.keyword)
   taskNo?: string;
 }
 export class ShipmentOptionSearchDto extends InventoryPageQueryDto {
@@ -44,7 +44,7 @@ export class ShipmentOptionSearchDto extends InventoryPageQueryDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(inventoryMaxLength.keyword)
   shipmentNo?: string;
 }
 export class ShipmentSearchDto extends ShipmentOptionSearchDto {
@@ -59,11 +59,10 @@ export class ShipmentOutboundSearchDto extends InventoryPageQueryDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(inventoryMaxLength.keyword)
   orderNo?: string;
 }
 
-const logisticsField = { type: String, nullable: true, maxLength: shipmentLogisticsLimit };
 const versionField = { type: Number, minimum: 1, maximum: 4294967295 };
 class ShipmentFieldsDto extends PickType(InventoryDraftLineDto, ['quantity']) {
   @ApiProperty({ type: String, format: 'date-time' })
@@ -73,23 +72,23 @@ class ShipmentFieldsDto extends PickType(InventoryDraftLineDto, ['quantity']) {
   })
   shippedAt!: string;
 
-  @ApiPropertyOptional(logisticsField)
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: shipmentMaxLength.carrier })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(shipmentLogisticsLimit)
+  @MaxTextLength(shipmentMaxLength.carrier)
   carrier?: string | null;
-  @ApiPropertyOptional(logisticsField)
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: shipmentMaxLength.trackingNo })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(shipmentLogisticsLimit)
+  @MaxTextLength(shipmentMaxLength.trackingNo)
   trackingNo?: string | null;
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: shipmentRemarkLimit })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: shipmentMaxLength.remark })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(shipmentRemarkLimit)
+  @MaxTextLength(shipmentMaxLength.remark)
   remark?: string | null;
 }
 export class CreateShipmentDto extends ShipmentFieldsDto {

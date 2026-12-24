@@ -141,7 +141,9 @@
         :model-value="line.remark"
         type="textarea"
         :autosize="{ minRows: 1, maxRows: 3 }"
-        :maxlength="inventoryTextLimit"
+        v-bind="textLimit(inventoryMaxLength.lineRemark)"
+        show-word-limit
+        word-limit-position="outside"
         :aria-label="`第 ${position} 行备注`"
         @update:model-value="update({ remark: $event })"
       />
@@ -174,6 +176,7 @@
 <script setup lang="ts">
 import {
   inventoryItemKindLabels,
+  inventoryMaxLength,
   inventoryMaxQuantity,
   inventoryTargetModeLabels,
   inventoryTargetModes,
@@ -187,9 +190,9 @@ import type { InventoryBatchDto, InventoryItemOptionDto } from '../../api/genera
 import { listInventoryBatchOptions, listInventoryItemOptions } from '../../api/generated/inventory';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
+import { textLimit } from '../../text-limit';
 import {
   batchFieldsFrom,
-  inventoryTextLimit,
   lineQuantityError,
   newBatchKey,
   type BatchGroup,
@@ -345,6 +348,9 @@ function selectGroup(value: unknown): void {
 </script>
 
 <style scoped>
+.el-textarea {
+  margin-bottom: 14px;
+}
 th,
 td {
   padding: 7px;

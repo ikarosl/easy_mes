@@ -22,7 +22,7 @@
           v-model="orderNo"
           class="order-number-filter"
           clearable
-          maxlength="100"
+          v-bind="textLimit(inventoryMaxLength.keyword)"
           placeholder="可输入部分单号"
           @clear="search"
         />
@@ -102,7 +102,7 @@
         <el-input
           v-model="itemKeyword"
           clearable
-          maxlength="200"
+          v-bind="textLimit(inventoryMaxLength.keyword)"
           placeholder="编码或名称"
           @clear="search"
         />
@@ -112,7 +112,7 @@
           v-model="batchCode"
           class="order-number-filter"
           clearable
-          maxlength="100"
+          v-bind="textLimit(inventoryMaxLength.keyword)"
           placeholder="可输入部分批号"
           @clear="search"
         />
@@ -128,18 +128,17 @@
             clearable
             inputmode="numeric"
             placeholder="采购明细 ID"
-            @input="purchaseLineError = ''"
             @clear="search"
           />
         </el-form-item>
         <el-form-item
           v-if="showReceiptControls || inboundFilters?.receiptNo"
           label="到货单号"
+          :error="receiptNoError"
         >
           <el-input
             v-model="receiptNo"
             clearable
-            maxlength="100"
             placeholder="完整到货单号"
             @clear="search"
           />
@@ -154,7 +153,6 @@
             clearable
             inputmode="numeric"
             placeholder="到货明细 ID"
-            @input="receiptLineError = ''"
             @clear="search"
           />
         </el-form-item>
@@ -341,8 +339,10 @@
 </template>
 
 <script setup lang="ts">
+import { textLength } from '@mes/contracts/text';
 import { ArrowDown, ArrowUp, Plus } from '@element-plus/icons-vue';
 import {
+  inventoryMaxLength,
   purchaseInboundPermissions,
   shipmentOutboundPermissions,
   type shipmentLinkStatuses,
@@ -369,6 +369,7 @@ import { listInventoryOrders } from '../../api/generated/inventory';
 import type { InventoryOrderDto } from '../../api/generated/api.schemas';
 import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
+import { textLimit } from '../../text-limit';
 import InventoryListPanel from './InventoryListPanel.vue';
 import InventoryOrderDialog from './InventoryOrderDialog.vue';
 import OutputInboundDialog from './OutputInboundDialog.vue';
@@ -497,10 +498,15 @@ const itemKeyword = ref('');
 const batchCode = ref('');
 const orderNo = ref(props.inboundFilters?.orderNo ?? '');
 const purchaseOrderLineId = ref(props.inboundFilters?.purchaseOrderLineId ?? '');
-const purchaseLineError = ref('');
+const purchaseLineError = computed(() => lineIdError(purchaseOrderLineId.value));
 const receiptNo = ref(props.inboundFilters?.receiptNo ?? '');
+const receiptNoError = computed(() =>
+  textLength(receiptNo.value.trim()) > inventoryMaxLength.keyword
+    ? `到货单号最多 ${inventoryMaxLength.keyword} 个字符。`
+    : '',
+);
 const receiptLineId = ref(props.inboundFilters?.receiptLineId ?? '');
-const receiptLineError = ref('');
+const receiptLineError = computed(() => lineIdError(receiptLineId.value));
 const extraFilterCount = computed(
   () =>
     [
@@ -563,10 +569,8 @@ watch(
     if (!value || (!fromSource && sameInboundFilters(value))) return;
     orderNo.value = value.orderNo ?? '';
     purchaseOrderLineId.value = value.purchaseOrderLineId ?? '';
-    purchaseLineError.value = '';
     receiptNo.value = value.receiptNo ?? '';
     receiptLineId.value = value.receiptLineId ?? '';
-    receiptLineError.value = '';
     itemKeyword.value = '';
     batchCode.value = '';
     status.value = '';
@@ -579,16 +583,19 @@ watch(
   },
 );
 
-function validOptionalId(id: string): boolean {
-  return !id || Boolean(inventoryId(id) && (id.length < 20 || id <= '18446744073709551615'));
+function lineIdError(value: string): string {
+  const id = value.trim();
+  if (!id) return '';
+  if (id.length > 20) return '行 ID 最多 20 位。';
+  return inventoryId(id) && (id.length < 20 || id <= '18446744073709551615')
+    ? ''
+    : '请输入有效的行 ID。';
 }
 
 function search(): void {
   const purchaseId = purchaseOrderLineId.value.trim();
   const id = receiptLineId.value.trim();
-  purchaseLineError.value = validOptionalId(purchaseId) ? '' : '请输入有效的采购行 ID。';
-  receiptLineError.value = validOptionalId(id) ? '' : '请输入有效的到货行 ID。';
-  if (purchaseLineError.value || receiptLineError.value) {
+  if (purchaseLineError.value || receiptNoError.value || receiptLineError.value) {
     moreFilters.value = true;
     return;
   }

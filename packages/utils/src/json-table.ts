@@ -10,10 +10,13 @@ export interface JsonTableData {
 
 const columnKey = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const reservedColumnKeys = new Set(['constructor', 'prototype', '__proto__']);
-export const jsonTableLimits = { columns: 20, rows: 200, labelLength: 100, cellLength: 1000 };
+export const jsonTableLimits = { columns: 20, rows: 200, labelLength: 30, cellLength: 200 };
 
-/** 校验并复制 JSON 表格，保留单元格原文及行列顺序。 */
-export function normalizeJsonTable(value: unknown): JsonTableData {
+/** 已登记的报告仍校验表格结构，当前字数上限只用于新输入和修订。 */
+export function normalizeJsonTable(
+  value: unknown,
+  source: 'input' | 'saved' = 'input',
+): JsonTableData {
   if (
     !isRecord(value) ||
     Object.keys(value).some((key) => key !== 'columns' && key !== 'rows') ||
@@ -44,8 +47,8 @@ export function normalizeJsonTable(value: unknown): JsonTableData {
     if (keys.has(column.key)) throw new Error(`列标识“${column.key}”重复`);
     if (typeof column.label !== 'string') throw new Error('列名称必须是文本');
     const label = column.label.trim();
-    if (!label || [...label].length > jsonTableLimits.labelLength) {
-      throw new Error('列名称必填且不能超过 100 个字符');
+    if (!label || (source === 'input' && [...label].length > jsonTableLimits.labelLength)) {
+      throw new Error(`列名必填且不能超过 ${jsonTableLimits.labelLength} 个字符`);
     }
     keys.add(column.key);
     return { key: column.key, label };
@@ -62,8 +65,10 @@ export function normalizeJsonTable(value: unknown): JsonTableData {
       if (typeof cell !== 'string') {
         throw new Error(`第 ${rowIndex + 1} 行的“${column.label}”必须是文本`);
       }
-      if ([...cell].length > jsonTableLimits.cellLength) {
-        throw new Error(`第 ${rowIndex + 1} 行的“${column.label}”不能超过 1000 个字符`);
+      if (source === 'input' && [...cell].length > jsonTableLimits.cellLength) {
+        throw new Error(
+          `第 ${rowIndex + 1} 行的“${column.label}”不能超过 ${jsonTableLimits.cellLength} 个字符`,
+        );
       }
       normalized[column.key] = cell;
     }

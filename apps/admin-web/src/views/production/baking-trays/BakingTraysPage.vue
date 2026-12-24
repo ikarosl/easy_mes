@@ -9,7 +9,6 @@
           v-model="keyword"
           clearable
           placeholder="扫描或输入编号"
-          maxlength="150"
           @clear="find"
       /></el-form-item>
       <el-form-item label="占用情况"
@@ -169,7 +168,6 @@
             id="baking-tray-card"
             ref="bindInput"
             placeholder="扫描或输入已有追踪卡号"
-            maxlength="150"
             :disabled="locked"
         /></el-form-item>
         <el-form-item
@@ -177,7 +175,8 @@
           :label="action === 'register' && quantity > 1 ? '整批共用备注' : '备注'"
           ><el-input
             v-model="draft"
-            maxlength="255"
+            v-bind="textLimit(bakingTrayRemarkMaxLength)"
+            show-word-limit
             placeholder="可留空"
             :disabled="locked"
         /></el-form-item>
@@ -242,10 +241,16 @@
   </section>
 </template>
 <script setup lang="ts">
+import { isScanTooLong } from '../tracking/tracking-scan';
+import { textLimit } from '../../../text-limit';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
-import { maxBakingTrayBatchSize, workbenchPermissions } from '@mes/contracts/production';
+import {
+  bakingTrayRemarkMaxLength,
+  maxBakingTrayBatchSize,
+  workbenchPermissions,
+} from '@mes/contracts/production';
 import {
   bindBakingTray,
   editBakingTray,
@@ -300,6 +305,7 @@ const { rows, total, page, pageSize, loading, failed, refresh, changePage, chang
     onError: (cause) => scope.showReadError(cause, true),
   });
 function find() {
+  if (isScanTooLong(keyword.value)) return;
   table.value?.clearSelection();
   const next = { keyword: keyword.value.trim(), status: status.value };
   if (next.keyword === query.value.keyword && next.status === query.value.status) changePage(1);
@@ -430,6 +436,7 @@ async function save(preparePrint = false) {
   const value = draft.value.trim(),
     row = tray.value,
     command = action.value;
+  if (command === 'bind' && isScanTooLong(value)) return;
   if (command === 'register') {
     if (!validQuantity.value) return;
     const count = quantity.value;

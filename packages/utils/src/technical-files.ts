@@ -54,6 +54,7 @@ export const TECHNICAL_FILE_MIME_TYPES_BY_EXTENSION = {
   ],
 } as const satisfies Record<(typeof TECHNICAL_FILE_EXTENSIONS)[number], readonly string[]>;
 
+export const TECHNICAL_FILE_NAME_MAX_LENGTH = 255;
 export const TECHNICAL_FILE_MAX_SIZE_BYTES = 20 * 1024 * 1024;
 
 /** 每个产品或物料当前关联的规格文件上限。 */

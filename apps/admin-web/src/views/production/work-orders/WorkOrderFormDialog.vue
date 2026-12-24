@@ -132,7 +132,7 @@
         >
           <el-input
             v-model="fields.customerName"
-            :maxlength="workOrderMaxLength.customerName"
+            v-bind="textLimit(workOrderMaxLength.customerName)"
             placeholder="可选填写"
             @input="$emit('field-change', 'customerName')"
           />
@@ -171,7 +171,7 @@
         >
           <el-input
             v-model="fields.qualityLevel"
-            :maxlength="workOrderMaxLength.qualityLevel"
+            v-bind="textLimit(workOrderMaxLength.qualityLevel)"
             placeholder="客户质量等级代码"
             @input="$emit('field-change', 'qualityLevel')"
           />
@@ -182,7 +182,7 @@
         >
           <el-input
             v-model="fields.externalOrderNo"
-            :maxlength="workOrderMaxLength.externalOrderNo"
+            v-bind="textLimit(workOrderMaxLength.externalOrderNo)"
             placeholder="可选填写"
             @input="$emit('field-change', 'externalOrderNo')"
           />
@@ -197,7 +197,8 @@
           v-model="fields.remark"
           type="textarea"
           :rows="3"
-          :maxlength="workOrderMaxLength.remark"
+          v-bind="textLimit(workOrderMaxLength.remark)"
+          show-word-limit
           placeholder="可填写生产要求或注意事项"
           @input="$emit('field-change', 'remark')"
         />
@@ -261,6 +262,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import { workOrderMaxLength, workOrderTypeLabels, workOrderTypes } from '@mes/contracts/production';
 import { computed, ref } from 'vue';
 import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';

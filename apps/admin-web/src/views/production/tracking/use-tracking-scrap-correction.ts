@@ -13,6 +13,7 @@ import { useLatestReadRequest } from '../../../composables/requests/use-latest-r
 import { RouteMessageBox } from '../../../utils/route-message-box';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { normalizeTrackingItemMarkCode } from './tracking-item-mark-code';
+import { isMarkQueryTooLong } from './tracking-scan';
 import { canCorrectTrackingScrap } from './tracking-presentation';
 import {
   lastTrackingChange,
@@ -246,6 +247,7 @@ export function useTrackingScrapCorrection(props: ScrapCorrectionProps, onClose:
   }
 
   function searchMarks(): void {
+    if (isMarkQueryTooLong(markKeyword.value)) return;
     markKeyword.value = normalizeTrackingItemMarkCode(markKeyword.value);
     appliedKeyword.value = markKeyword.value;
     marks.changePage(1);

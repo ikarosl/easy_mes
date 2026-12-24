@@ -5,6 +5,7 @@ export const productionNumberPrefixes = {
 
 export type ProductionNumberKind = keyof typeof productionNumberPrefixes;
 export const maxProductionSequence = 18446744073709551615n;
+export const productionNumberMaxLength = 31;
 
 export function parseProductionNumber(kind: ProductionNumberKind, value: string, today: string) {
   const prefix = productionNumberPrefixes[kind];

@@ -1,8 +1,8 @@
 import {
-  inventoryBatchParameterLimit,
   inventoryBatchStatuses,
   inventoryDirections,
   inventoryItemKinds,
+  inventoryMaxLength,
   inventoryMaxLines,
   inventoryMaxQuantity,
   inventoryOrderStatuses,
@@ -34,6 +34,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId, databaseIdPattern } from '../../../../common/persistence/database-id.js';
 import type { InventoryDirection, InventoryKind } from '../../application/stock-queries.js';
 
@@ -61,11 +62,11 @@ export class InventoryPageQueryDto {
   pageSize?: number;
 }
 class SearchDto extends InventoryPageQueryDto {
-  @ApiPropertyOptional({ maxLength: 200 })
+  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(200)
+  @MaxTextLength(inventoryMaxLength.keyword)
   keyword?: string;
 }
 export class InventoryKindDto {
@@ -118,14 +119,14 @@ export class InventoryBatchCodeQueryDto {
   @ApiPropertyOptional({
     type: String,
     minLength: 1,
-    maxLength: 100,
+    maxLength: inventoryMaxLength.keyword,
     description: '精确匹配库存批号',
   })
   @optional()
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(100)
+  @MaxTextLength(inventoryMaxLength.keyword)
   batchCode?: string;
 }
 export class InventoryBatchOptionQueryDto extends IntersectionType(
@@ -166,35 +167,38 @@ export class InventoryOrderQueryDto extends IntersectionType(
   shipmentLinkStatus?: (typeof shipmentLinkStatuses)[number];
   @ApiPropertyOptional(idField) @optional() @validId() procurementReceiptLineId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() purchaseOrderLineId?: string;
-  @ApiPropertyOptional({ maxLength: 100, description: '完整到货单号' })
+  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword, description: '完整到货单号' })
   @optional()
   @Transform(trim)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(inventoryMaxLength.keyword)
   receiptNo?: string;
   @ApiPropertyOptional({
-    maxLength: 100,
+    maxLength: inventoryMaxLength.keyword,
     description: '出入库单号，完整单号精确匹配，也可输入部分单号',
   })
   @optional()
   @Transform(trim)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(inventoryMaxLength.keyword)
   orderNo?: string;
-  @ApiPropertyOptional({ maxLength: 200, description: '按明细中的物料或产品编码、名称查询' })
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '按明细中的物料或产品编码、名称查询',
+  })
   @optional()
   @Transform(trim)
   @IsString()
-  @MaxLength(200)
+  @MaxTextLength(inventoryMaxLength.keyword)
   itemKeyword?: string;
   @ApiPropertyOptional({
-    maxLength: 100,
+    maxLength: inventoryMaxLength.keyword,
     description: '库存批号，完整批号精确匹配，也可输入部分批号',
   })
   @optional()
   @Transform(trim)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(inventoryMaxLength.keyword)
   batchCode?: string;
 }
 export class PurchaseInboundRecordsQueryDto extends InventoryPageQueryDto {
@@ -247,23 +251,27 @@ class BatchDetailsInputDto {
   })
   expiresOn?: string | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: inventoryBatchParameterLimit })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: inventoryMaxLength.batchParameter,
+  })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(inventoryBatchParameterLimit)
+  @MaxTextLength(inventoryMaxLength.batchParameter)
   batchParameter?: string | null;
 
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    maxLength: 2000,
+    maxLength: inventoryMaxLength.batchRemark,
     description: '批次备注。入库时仅新建批次可填，已有批次请在批次详情维护。',
   })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(2000)
+  @MaxTextLength(inventoryMaxLength.batchRemark)
   batchRemark?: string | null;
 }
 
@@ -301,30 +309,30 @@ export class InventoryDraftLineDto extends BatchDetailsInputDto {
   @IsNotEmpty()
   @MaxLength(100)
   newBatchKey?: string | null;
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 2000 })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: inventoryMaxLength.lineRemark })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(2000)
+  @MaxTextLength(inventoryMaxLength.lineRemark)
   remark?: string | null;
 }
-class InventoryDraftDto {
-  @ApiProperty({ minLength: 1, maxLength: 2000 })
+export class InventoryDraftDto {
+  @ApiProperty({ minLength: 1, maxLength: inventoryMaxLength.reason })
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(2000)
+  @MaxTextLength(inventoryMaxLength.reason)
   reason!: string;
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    maxLength: 2000,
+    maxLength: inventoryMaxLength.orderRemark,
     description: '单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。',
   })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(2000)
+  @MaxTextLength(inventoryMaxLength.orderRemark)
   remark?: string | null;
   @ApiProperty({ type: [InventoryDraftLineDto], minItems: 1, maxItems: inventoryMaxLines })
   @IsArray()
@@ -435,11 +443,11 @@ export class PurchaseInboundUpdateDto extends IntersectionType(
   PurchaseInboundDraftDto,
 ) {}
 export class CancelInventoryOrderDto extends InventoryVersionDto {
-  @ApiProperty({ minLength: 1, maxLength: 2000 })
+  @ApiProperty({ minLength: 1, maxLength: inventoryMaxLength.reason })
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(2000)
+  @MaxTextLength(inventoryMaxLength.reason)
   reason!: string;
 }
 

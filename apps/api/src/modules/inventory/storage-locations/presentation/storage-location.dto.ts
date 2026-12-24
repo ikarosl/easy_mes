@@ -1,16 +1,8 @@
 import { storageLocationNameMaxLength } from '@mes/contracts/inventory';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsBoolean,
-  IsInt,
-  IsOptional,
-  IsString,
-  Length,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { InventoryPageQueryDto } from '../../presentation/http/inventory.dto.js';
 import type {
   StorageLocation,
@@ -24,7 +16,7 @@ export class StorageLocationOptionQueryDto extends InventoryPageQueryDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(storageLocationNameMaxLength)
+  @MaxTextLength(storageLocationNameMaxLength)
   keyword?: string;
 }
 
@@ -44,7 +36,8 @@ export class CreateStorageLocationDto implements StorageLocationInput {
   @ApiProperty({ minLength: 1, maxLength: storageLocationNameMaxLength })
   @Transform(trim)
   @IsString()
-  @Length(1, storageLocationNameMaxLength)
+  @IsNotEmpty()
+  @MaxTextLength(storageLocationNameMaxLength)
   name!: string;
 
   @ApiProperty()

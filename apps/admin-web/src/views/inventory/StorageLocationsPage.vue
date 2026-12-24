@@ -19,7 +19,7 @@
           <el-input
             v-model="keyword"
             clearable
-            :maxlength="storageLocationNameMaxLength"
+            v-bind="textLimit(storageLocationNameMaxLength)"
             placeholder="请输入库位名称"
           />
         </el-form-item>
@@ -116,7 +116,7 @@
         >
           <el-input
             v-model="draft.name"
-            :maxlength="storageLocationNameMaxLength"
+            v-bind="textLimit(storageLocationNameMaxLength)"
             show-word-limit
             placeholder="请输入库位名称"
             @input="nameError = ''"
@@ -159,6 +159,7 @@ import { Plus } from '@element-plus/icons-vue';
 import { storageLocationNameMaxLength } from '@mes/contracts/inventory';
 import { ElMessage } from 'element-plus';
 import { onActivated, onDeactivated, onScopeDispose, ref, watch } from 'vue';
+import { textLimit } from '../../text-limit';
 import { showFinalRequestError } from '../../api/error-handler';
 import type {
   ListStorageLocationsParams,

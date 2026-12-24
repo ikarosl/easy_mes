@@ -4,7 +4,7 @@ import {
   type PurchaseOrderHistoryAction,
 } from '@mes/contracts/procurement';
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
-import { purchaseQuantityMax, purchaseTextMax } from './purchase-order.js';
+import { purchaseQuantityMax } from './purchase-order.js';
 
 type Snapshot = Record<string, unknown>;
 type ReadField = (value: unknown) => string | null | undefined;
@@ -194,10 +194,6 @@ export function describePurchaseOrderHistory(
       ? changes(orderFields, before.orderValues, after.orderValues)
       : [];
   const reason =
-    actionsWithReason.has(entry.action) &&
-    typeof after.reason === 'string' &&
-    after.reason.length <= purchaseTextMax
-      ? after.reason
-      : null;
+    actionsWithReason.has(entry.action) && typeof after.reason === 'string' ? after.reason : null;
   return { ...entry, reason, orderChanges, lineChanges: diffLines(before.lines, after.lines) };
 }

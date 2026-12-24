@@ -79,21 +79,21 @@
               v-model="reportFilter.stepKeyword"
               clearable
               placeholder="编码或名称"
-              maxlength="100"
+              v-bind="textLimit(workOrderMaxLength.keyword)"
           /></el-form-item>
           <el-form-item label="操作员"
             ><el-input
               v-model="reportFilter.operatorKeyword"
               clearable
               placeholder="编号或姓名"
-              maxlength="100"
+              v-bind="textLimit(workOrderMaxLength.keyword)"
           /></el-form-item>
           <el-form-item label="报工组长"
             ><el-input
               v-model="reportFilter.leaderKeyword"
               clearable
               placeholder="编号或姓名"
-              maxlength="100"
+              v-bind="textLimit(workOrderMaxLength.keyword)"
           /></el-form-item>
           <el-form-item label="报工日期"
             ><el-date-picker
@@ -150,7 +150,6 @@
           ><el-input
             v-model="keyword"
             clearable
-            maxlength="150"
             placeholder="扫码枪 / 手输追踪码"
             @blur="normalizeKeyword"
         /></el-form-item>
@@ -556,8 +555,11 @@
 </template>
 
 <script setup lang="ts">
+import { isScanTooLong } from './tracking-scan';
+import { textLimit } from '../../../text-limit';
 import { Refresh } from '@element-plus/icons-vue';
 import {
+  workOrderMaxLength,
   trackingCardStatuses,
   reportTypes,
   reportTypeLabels,
@@ -707,6 +709,7 @@ function changePageSize(size: number): void {
   current.value.changePageSize(size);
 }
 function search(): void {
+  if (view.value === 'cards' && isScanTooLong(keyword.value)) return;
   applyFilters();
   const query =
     view.value === 'history'

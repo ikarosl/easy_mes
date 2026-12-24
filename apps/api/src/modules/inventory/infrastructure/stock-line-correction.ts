@@ -1,4 +1,5 @@
 import {
+  inventoryMaxLength,
   inventoryMaxQuantity,
   isProductionStockSource,
   otherInboundPermissions,
@@ -9,6 +10,7 @@ import {
   type InventoryDirection,
   type InventorySourceType,
 } from '@mes/contracts/inventory';
+import { textLength } from '@mes/contracts/text';
 import { permissionMatches } from '@mes/utils';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
@@ -48,8 +50,8 @@ export function correctStockLine(
     }
   }
   const reason = input.reason.trim();
-  if (reason.length === 0 || Array.from(reason).length > 2000) {
-    invalidStockDraft('更正原因须为 1 至 2000 个字符');
+  if (!reason || textLength(reason) > inventoryMaxLength.reason) {
+    invalidStockDraft(`更正原因须为 1 至 ${inventoryMaxLength.reason} 个字符`);
   }
   const effectiveChange = quantity - expectedEffectiveQuantity;
   if (effectiveChange === 0) invalidStockDraft('数量与更正前相同');

@@ -114,7 +114,9 @@
         v-model="line.remark"
         type="textarea"
         :autosize="{ minRows: 1, maxRows: 3 }"
-        :maxlength="inventoryTextLimit"
+        v-bind="textLimit(inventoryMaxLength.lineRemark)"
+        show-word-limit
+        word-limit-position="outside"
         :aria-label="`第 ${index + 1} 行备注`"
       />
     </td>
@@ -144,6 +146,7 @@
 </template>
 
 <script setup lang="ts">
+import { inventoryMaxLength } from '@mes/contracts/inventory';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
 import { showReceiptControls } from '../procurement/receipt-visibility';
@@ -156,7 +159,8 @@ import {
 } from '../../api/generated/inventory';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
-import { batchFieldsFrom, inventoryTextLimit, lineQuantityError } from './inventory-draft';
+import { textLimit } from '../../text-limit';
+import { batchFieldsFrom, lineQuantityError } from './inventory-draft';
 import { formatInventoryQuantity } from './inventory-presentation';
 import {
   purchaseFromReceipt,
@@ -295,6 +299,9 @@ const difference = computed(() => {
 });
 </script>
 <style scoped>
+.el-textarea {
+  margin-bottom: 14px;
+}
 .purchase-cell {
   width: 34%;
 }

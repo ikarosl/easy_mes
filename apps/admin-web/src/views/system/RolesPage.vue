@@ -10,6 +10,7 @@
         <el-form-item label="关键字：">
           <el-input
             v-model="query.keyword"
+            v-bind="textLimit(identityNameMaxLength)"
             clearable
             placeholder="角色名称、编码或描述"
           />
@@ -17,6 +18,7 @@
         <el-form-item label="角色名称：">
           <el-input
             v-model="query.name"
+            v-bind="textLimit(identityNameMaxLength)"
             clearable
             placeholder="请输入角色名称"
           />
@@ -24,6 +26,7 @@
         <el-form-item label="角色编码：">
           <el-input
             v-model="query.code"
+            v-bind="textLimit(identityNameMaxLength)"
             clearable
             placeholder="请输入角色编码"
           />
@@ -200,6 +203,12 @@
 </template>
 
 <script setup lang="ts">
+import {
+  identityNameMaxLength,
+  identityRoleNameMaxLength,
+  identityRoleDescriptionMaxLength,
+} from '@mes/contracts/identity';
+import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import {
@@ -388,9 +397,12 @@ function makePayload(fields: RoleFields): CreateIdentityRoleDto | undefined {
   const name = fields.name.trim();
   const code = fields.code.trim();
   const description = fields.description.trim();
-  if (!hasValidText(name, 1, 64)) fieldErrors.name = '请输入 1 至 64 个字符的角色名称。';
-  if (!hasValidText(code, 1, 64)) fieldErrors.code = '请输入 1 至 64 个字符的角色编码。';
-  if (!hasValidText(description, 0, 255)) fieldErrors.description = '角色说明最多 255 个字符。';
+  if (!hasValidText(name, 1, identityRoleNameMaxLength))
+    fieldErrors.name = `请输入 1 至 ${identityRoleNameMaxLength} 个字符的角色名称。`;
+  if (!hasValidText(code, 1, identityNameMaxLength))
+    fieldErrors.code = `请输入 1 至 ${identityNameMaxLength} 个字符的角色编码。`;
+  if (!hasValidText(description, 0, identityRoleDescriptionMaxLength))
+    fieldErrors.description = `角色说明最多 ${identityRoleDescriptionMaxLength} 个字符。`;
   if (Object.keys(fieldErrors).length) return;
   return {
     name,

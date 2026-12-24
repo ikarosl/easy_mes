@@ -4,6 +4,23 @@ import {
 } from '@mes/utils/procurement-amount';
 import type { PurchaseDraftLineDto, PurchaseLineDto } from '../../api/generated/api.schemas';
 
+const maxPurchaseId = '18446744073709551615';
+
+export function locatedId(id: unknown): string | undefined {
+  return typeof id === 'string' &&
+    /^[1-9][0-9]{0,19}$/.test(id) &&
+    (id.length < maxPurchaseId.length || id <= maxPurchaseId)
+    ? id
+    : undefined;
+}
+
+export function purchaseIdError(input: string): string {
+  const id = input.trim();
+  if (!id || locatedId(id)) return '';
+  if (id.length > maxPurchaseId.length) return '最多 20 位，请核对后再查询。';
+  return `请输入 1 至 ${maxPurchaseId} 的整数。`;
+}
+
 export function giftQuantityWarning(
   plannedQuantity: number,
   giftQuantity: string,

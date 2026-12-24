@@ -96,6 +96,7 @@
             :error="labelSearch.failed.value"
             :has-loaded="labelsLoaded"
             :has-more="labelSearch.hasMore.value"
+            @update:model-value="labelsError = ''"
             @search="searchLabels"
             @refresh="labelSearch.refresh"
             @load-more="labelSearch.loadMore"
@@ -240,7 +241,7 @@
             v-model="reason"
             type="textarea"
             :rows="3"
-            :maxlength="taskTextLimit"
+            v-bind="textLimit(workOrderMaxLength.reason)"
             show-word-limit
           />
         </el-form-item>
@@ -269,7 +270,9 @@
 </template>
 
 <script setup lang="ts">
-import { taskTextLimit, trackingAbnormalityLabelMaxLength } from '@mes/contracts/production';
+import { textLimit } from '../../../text-limit';
+import { workOrderMaxLength, trackingAbnormalityLabelMaxLength } from '@mes/contracts/production';
+import { textLength } from '@mes/contracts/text';
 import { computed, ref, shallowRef, watch } from 'vue';
 import {
   adjustProductionTrackingQuantity,
@@ -290,6 +293,7 @@ import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TrackingAbnormalityLabels from './TrackingAbnormalityLabels.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
+import { isMarkQueryTooLong } from './tracking-scan';
 import {
   abnormalityResolutionLabels,
   canUseTrackingCard,
@@ -412,6 +416,7 @@ const labelOptions = computed(() => labelSearch.items.value.map(({ id }) => id))
 function searchLabels(text: string): void {
   labelInput.value = text;
   labelsError.value = '';
+  if (textLength(text.trim()) > trackingAbnormalityLabelMaxLength) return;
   void labelSearch.search(text);
 }
 watch(
@@ -447,6 +452,7 @@ function chooseMark(mark: TrackingItemMark, checked: boolean): void {
   marksError.value = '';
 }
 function searchMarks(): void {
+  if (isMarkQueryTooLong(markKeyword.value)) return;
   appliedMarkKeyword = markKeyword.value.trim();
   void loadMarks(1);
 }
@@ -578,7 +584,11 @@ async function save(): Promise<void> {
   }
   const disposition = resolution.value;
   if (!disposition) resolutionError.value = '请选择处置方式。';
-  if (labelInput.value.trim()) labelsError.value = '请回车添加尚未添加的描述，或清空输入。';
+  if (labels.value.some((label) => textLength(label) > trackingAbnormalityLabelMaxLength))
+    labelsError.value = `请移除超过 ${trackingAbnormalityLabelMaxLength} 字的描述，缩短后重新添加。`;
+  else if (textLength(labelInput.value.trim()) > trackingAbnormalityLabelMaxLength)
+    labelsError.value = '请缩短异常描述后按回车添加，或清空输入。';
+  else if (labelInput.value.trim()) labelsError.value = '请回车添加尚未添加的描述，或清空输入。';
   else if (!labels.value.length) labelsError.value = '请至少填写一条异常描述。';
   if (entered === undefined || !disposition || labelsError.value) return;
   const itemMarkIds = disposition === 'scrap' ? [...selectedMarks.value.keys()] : [];

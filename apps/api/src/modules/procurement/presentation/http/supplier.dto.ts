@@ -1,22 +1,15 @@
+import { procurementMaxLength } from '@mes/contracts/procurement';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  ValidateBy,
-} from 'class-validator';
+import { IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateBy } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import type {
   SupplierPage,
   UpdateSupplierCommand,
 } from '../../application/ports/supplier.repository.js';
 import { supplierPageDefaults, supplierPageSizeMax } from '../../application/supplier.service.js';
-import { type Supplier, supplierNameMaxLength, supplierVersionMax } from '../../domain/supplier.js';
+import { type Supplier, supplierVersionMax } from '../../domain/supplier.js';
 
 const trimString = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -53,11 +46,11 @@ export class PurchasePageQueryDto {
 }
 
 export class SupplierQueryDto extends PurchasePageQueryDto {
-  @ApiPropertyOptional({ maxLength: supplierNameMaxLength })
+  @ApiPropertyOptional({ maxLength: procurementMaxLength.keyword })
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(supplierNameMaxLength)
+  @MaxTextLength(procurementMaxLength.keyword)
   keyword?: string;
 }
 
@@ -68,11 +61,11 @@ export class SupplierIdParamDto {
 }
 
 export class CreateSupplierDto {
-  @ApiProperty({ minLength: 1, maxLength: supplierNameMaxLength })
+  @ApiProperty({ minLength: 1, maxLength: procurementMaxLength.supplierName })
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(supplierNameMaxLength)
+  @MaxTextLength(procurementMaxLength.supplierName)
   supplierName!: string;
 }
 

@@ -103,7 +103,7 @@
               v-model="taskKeyword"
               aria-label="任务号或工单号"
               placeholder="任务号或工单号"
-              maxlength="200"
+              v-bind="textLimit(inventoryMaxLength.keyword)"
               clearable
               @clear="searchTasks"
             />
@@ -506,7 +506,7 @@
                             <el-form-item label="释放原因（选填）">
                               <el-input
                                 v-model="releaseReason"
-                                :maxlength="inventoryTextLimit"
+                                v-bind="textLimit(inventoryMaxLength.reason)"
                                 clearable
                               />
                             </el-form-item>
@@ -552,6 +552,7 @@
 
 <script setup lang="ts">
 import {
+  inventoryMaxLength,
   inventoryMaxQuantity,
   materialAllocationPermissions,
   materialAllocationStatusLabels,
@@ -595,7 +596,7 @@ import {
   type AllocationMaterialFilters,
 } from './allocation-filters';
 import { readAllocationSelectionPage } from './allocation-selection-page';
-import { inventoryTextLimit } from './inventory-draft';
+import { textLimit } from '../../text-limit';
 import { inventoryRouteNames, type MaterialAllocationScope } from './inventory-navigation';
 import { formatInventoryQuantity, formatInventoryTime } from './inventory-presentation';
 import { inventoryReadError, useInventoryList } from './use-inventory-list';

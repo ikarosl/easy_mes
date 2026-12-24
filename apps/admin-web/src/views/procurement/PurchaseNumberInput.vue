@@ -4,7 +4,7 @@
     class="purchase-number-input"
     :aria-label="label"
     :inputmode="decimalPlaces === 0 ? 'numeric' : 'decimal'"
-    :maxlength="maxLength"
+    v-bind="maxLength ? textLimit(maxLength) : {}"
     :disabled="disabled"
     @keydown.up="change('increase', $event)"
     @keydown.down="change('decrease', $event)"
@@ -25,6 +25,7 @@
 <script setup lang="ts">
 import { useFormItem } from 'element-plus';
 import { computed } from 'vue';
+import { textLimit } from '../../text-limit';
 
 type Direction = 'increase' | 'decrease';
 

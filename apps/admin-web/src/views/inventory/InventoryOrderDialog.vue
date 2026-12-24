@@ -232,7 +232,7 @@
               v-model="cancelReason"
               type="textarea"
               :rows="2"
-              :maxlength="inventoryTextLimit"
+              v-bind="textLimit(inventoryMaxLength.reason)"
               show-word-limit
             />
           </el-form-item>
@@ -304,6 +304,7 @@
 
 <script setup lang="ts">
 import {
+  inventoryMaxLength,
   isProductionStockSource,
   type InventoryDirection,
   type InventoryItemKind,
@@ -321,7 +322,8 @@ import InventoryOrderDetails from './InventoryOrderDetails.vue';
 import PurchaseInboundDraftForm from './PurchaseInboundDraftForm.vue';
 import ProductionStockDraftForm from './ProductionStockDraftForm.vue';
 import ShipmentOptionField from './ShipmentOptionField.vue';
-import { inventoryTextLimit, shipmentBatchIssue } from './inventory-draft';
+import { textLimit } from '../../text-limit';
+import { shipmentBatchIssue } from './inventory-draft';
 import { duplicateReceiptLineIds } from './purchase-inbound-draft';
 import { notifyPurchaseInboundChange } from './purchase-inbound-changes';
 import type { InboundFilters, OrderLocation } from './inventory-navigation';

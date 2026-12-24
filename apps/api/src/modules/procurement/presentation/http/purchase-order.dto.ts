@@ -1,4 +1,5 @@
 import {
+  procurementMaxLength,
   purchaseLineStatusLabels,
   purchaseOrderHistoryActions,
   purchaseOrderStatuses,
@@ -23,6 +24,7 @@ import {
   ValidateBy,
   ValidateNested,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import type {
   PurchaseOrderHistoryItem,
@@ -38,7 +40,6 @@ import {
   purchaseBillingStatuses,
   purchaseLineLimit,
   purchaseQuantityMax,
-  purchaseTextMax,
   purchaseVersionMax,
   type PurchaseLineDetails,
   type PurchaseLineStatus,
@@ -140,10 +141,10 @@ export class PurchaseDraftDto {
   @validateDatabaseId()
   supplierId!: string;
 
-  @ApiPropertyOptional({ ...nullableText, maxLength: purchaseTextMax })
+  @ApiPropertyOptional({ ...nullableText, maxLength: procurementMaxLength.orderRemark })
   @IsOptional()
   @IsString()
-  @MaxLength(purchaseTextMax)
+  @MaxTextLength(procurementMaxLength.orderRemark)
   remark?: string | null;
 
   @ApiProperty({ type: [PurchaseDraftLineDto], minItems: 1, maxItems: purchaseLineLimit })
@@ -172,11 +173,11 @@ export class DocumentVersionDto {
 }
 
 export class DocumentReasonDto extends DocumentVersionDto {
-  @ApiProperty({ type: String, minLength: 1, maxLength: purchaseTextMax })
+  @ApiProperty({ type: String, minLength: 1, maxLength: procurementMaxLength.reason })
   @Transform(trim)
   @IsString()
   @Matches(/\S/)
-  @MaxLength(purchaseTextMax)
+  @MaxTextLength(procurementMaxLength.reason)
   reason!: string;
 }
 
@@ -185,11 +186,15 @@ export class PurchasePriceDto extends DocumentVersionDto {
   @Matches(giftQuantityPattern)
   giftQuantity!: string;
 
-  @ApiPropertyOptional({ type: String, maxLength: purchaseTextMax, nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: procurementMaxLength.pricingNote,
+    nullable: true,
+  })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(purchaseTextMax)
+  @MaxTextLength(procurementMaxLength.pricingNote)
   remark?: string | null;
 }
 

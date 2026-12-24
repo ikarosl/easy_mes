@@ -7,12 +7,12 @@ import {
   IsObject,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import type { CatalogPage } from '../../application/ports/product.repository.js';
 import {
@@ -102,7 +102,7 @@ export class ProductBomMaterialOptionsQueryDto extends CatalogPageQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.keyword)
+  @MaxTextLength(productMaxLength.keyword)
   keyword?: string;
 }
 

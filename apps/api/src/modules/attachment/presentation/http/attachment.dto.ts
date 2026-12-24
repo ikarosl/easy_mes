@@ -1,15 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  ValidateBy,
-} from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min, ValidateBy } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
   attachmentKeywordMaxLength,
@@ -83,7 +75,7 @@ export class AttachmentQueryDto extends AttachmentPageQueryDto implements Attach
   @ApiPropertyOptional({ maxLength: attachmentKeywordMaxLength })
   @IsOptional()
   @IsString()
-  @MaxLength(attachmentKeywordMaxLength)
+  @MaxTextLength(attachmentKeywordMaxLength)
   keyword?: string;
 
   @ApiPropertyOptional(fileType)

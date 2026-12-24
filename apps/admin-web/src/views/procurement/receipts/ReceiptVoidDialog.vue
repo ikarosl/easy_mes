@@ -85,7 +85,8 @@
           v-model="reason"
           type="textarea"
           :rows="3"
-          :maxlength="purchaseReceiptMaxTextLength"
+          v-bind="textLimit(procurementMaxLength.reason)"
+          show-word-limit
           :disabled="locked || basis?.isVoided"
         />
       </el-form-item>
@@ -109,7 +110,8 @@
 </template>
 
 <script setup lang="ts">
-import { purchaseReceiptMaxTextLength } from '@mes/contracts/procurement';
+import { procurementMaxLength } from '@mes/contracts/procurement';
+import { textLimit } from '../../../text-limit';
 import { formatBeijingDateTime } from '@mes/utils';
 import { ElMessage } from 'element-plus';
 import { computed, onActivated, ref, shallowRef } from 'vue';

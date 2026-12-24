@@ -1,6 +1,8 @@
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import {
   productionOutputRemarkLimit,
   trackingCardBatchLimit,
+  trackingCardNumberMaxLength,
   workOrderQuantityMax,
 } from '@mes/contracts/production';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -15,7 +17,6 @@ import {
   IsString,
   Matches,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
@@ -39,12 +40,15 @@ import type {
 } from '../application/production-outputs.js';
 
 export class OutputCandidateQueryDto extends WorkOrderPageQueryDto {
-  @ApiPropertyOptional({ maxLength: 150, description: '按追踪卡号、卡上条码或烤盘号精确查询。' })
+  @ApiPropertyOptional({
+    maxLength: trackingCardNumberMaxLength,
+    description: '按追踪卡号、卡上条码或烤盘号精确查询。',
+  })
   @ValidateIf((_o, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(150)
+  @MaxTextLength(trackingCardNumberMaxLength)
   scan?: string;
 }
 
@@ -137,7 +141,7 @@ export class ConfirmProductionOutputsDto extends WorkOrderVersionDto {
   @ValidateIf((_o, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productionOutputRemarkLimit)
+  @MaxTextLength(productionOutputRemarkLimit)
   remark?: string;
 }
 

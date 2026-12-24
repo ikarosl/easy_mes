@@ -146,7 +146,6 @@
                   size="large"
                   :disabled="!canScan || setupLocked"
                   :placeholder="trayMode ? '扫描烤盘二维码或输入 p-序号' : '扫描追踪卡或输入追踪码'"
-                  maxlength="150"
                   clearable
                   @input="cardInputChanged"
                   @compositionstart="composing = true"
@@ -443,6 +442,7 @@
 </template>
 
 <script setup lang="ts">
+import { isScanTooLong } from './tracking-scan';
 import { ArrowRight, FullScreen, Refresh } from '@element-plus/icons-vue';
 import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
@@ -898,6 +898,10 @@ async function scan(code?: string): Promise<void> {
   const person = leaderId.value;
   if (!id || !person) return;
   const text = (code ?? scanText.value).trim();
+  if (isScanTooLong(text)) {
+    if (code) clearCard();
+    return;
+  }
   const cardNo = trayMode.value ? text : normalizeTrackingCardNo(text);
   if (!cardNo) return;
   scanText.value = cardNo;

@@ -7,8 +7,7 @@
       v-model="specValues"
       type="textarea"
       :autosize="{ minRows: 3, maxRows: 8 }"
-      :maxlength="productMaxLength.specValues"
-      :count-graphemes="catalogTextLength"
+      v-bind="textLimit(productMaxLength.specValues)"
       show-word-limit
       placeholder="选填，可分行填写"
     />
@@ -16,7 +15,8 @@
 </template>
 
 <script setup lang="ts">
-import { catalogTextLength, productMaxLength } from '@mes/contracts/product';
+import { productMaxLength } from '@mes/contracts/product';
+import { textLimit } from '../../text-limit';
 
 defineProps<{ error?: string }>();
 const specValues = defineModel<string>({ required: true });

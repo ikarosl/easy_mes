@@ -1,20 +1,12 @@
+import { MaxTextLength } from '../../../../../common/http/max-text-length.js';
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsBoolean,
-  IsInt,
-  Min,
-  Max,
-  IsNotEmpty,
-  IsString,
-  MaxLength,
-  ValidateIf,
-} from 'class-validator';
-import { maxBakingTrayBatchSize } from '@mes/contracts/production';
+import { IsBoolean, IsInt, Min, Max, IsNotEmpty, IsString, ValidateIf } from 'class-validator';
+import { bakingTrayRemarkMaxLength, maxBakingTrayBatchSize } from '@mes/contracts/production';
 import { toQueryBoolean } from '../../../../../presentation/http/query-transform.js';
 import {
   PageDto,
-  WorkOrderSearchQueryDto,
+  WorkOrderPageQueryDto,
   WorkOrderVersionDto,
   databaseId,
   nullableString,
@@ -22,7 +14,14 @@ import {
 } from '../../../presentation/http/work-order.dto.js';
 import { trackingCardNumberMaxLength } from '../../core/domain/tracking.js';
 import type { BakingTray } from '../application/baking-trays.js';
-export class BakingTrayQueryDto extends WorkOrderSearchQueryDto {
+export class BakingTrayQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({ maxLength: trackingCardNumberMaxLength })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(trackingCardNumberMaxLength)
+  keyword?: string;
+
   @ApiPropertyOptional()
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(toQueryBoolean)
@@ -30,10 +29,10 @@ export class BakingTrayQueryDto extends WorkOrderSearchQueryDto {
   occupied?: boolean;
 }
 export class BakingTrayRemarkDto {
-  @ApiProperty({ maxLength: 255 })
+  @ApiProperty({ maxLength: bakingTrayRemarkMaxLength })
   @Transform(trimString)
   @IsString()
-  @MaxLength(255)
+  @MaxTextLength(bakingTrayRemarkMaxLength)
   remark!: string;
 }
 export class EditBakingTrayDto extends IntersectionType(WorkOrderVersionDto, BakingTrayRemarkDto) {}
@@ -53,7 +52,7 @@ export class BindBakingTrayDto extends WorkOrderVersionDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(trackingCardNumberMaxLength)
+  @MaxTextLength(trackingCardNumberMaxLength)
   cardNo!: string;
 }
 export class BakingTrayResultDto {

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { IsIn, IsString, ValidateIf } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import {
   AttachmentFileDto,
   TECHNICAL_FILE_STORAGE_PROVIDERS,
@@ -27,7 +28,7 @@ export class TechnicalFileQueryDto extends CatalogStatusQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.keyword)
+  @MaxTextLength(productMaxLength.keyword)
   keyword?: string;
 
   @ApiPropertyOptional(technicalFileProvider)

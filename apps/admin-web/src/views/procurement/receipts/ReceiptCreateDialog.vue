@@ -50,7 +50,7 @@
           <el-input
             v-model="searchInput"
             clearable
-            maxlength="100"
+            v-bind="textLimit(procurementMaxLength.keyword)"
           />
         </el-form-item>
         <el-form-item>
@@ -154,7 +154,8 @@
         <el-form-item label="交接凭据（选填）">
           <el-input
             v-model="handoverEvidence"
-            :maxlength="purchaseReceiptMaxTextLength"
+            v-bind="textLimit(procurementMaxLength.handoverEvidence)"
+            show-word-limit
           />
         </el-form-item>
       </div>
@@ -163,7 +164,8 @@
           v-model="remark"
           type="textarea"
           :rows="2"
-          :maxlength="purchaseReceiptMaxTextLength"
+          v-bind="textLimit(procurementMaxLength.receiptRemark)"
+          show-word-limit
         />
       </el-form-item>
       <p class="receipt-help">勾选本次交接的采购行并填写数量。已结束的采购行可登记免费补发。</p>
@@ -286,8 +288,9 @@
 import {
   purchaseReceiptMaxLines,
   purchaseReceiptMaxQuantity,
-  purchaseReceiptMaxTextLength,
+  procurementMaxLength,
 } from '@mes/contracts/procurement';
+import { textLimit } from '../../../text-limit';
 import { beijingWallDateTimeToISOString, formatBeijingDateTime } from '@mes/utils';
 import { ElMessage } from 'element-plus';
 import { computed, onActivated, ref, shallowRef } from 'vue';

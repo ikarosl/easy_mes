@@ -86,7 +86,7 @@
             v-model="reason"
             type="textarea"
             :rows="3"
-            :maxlength="workOrderMaxLength.reason"
+            v-bind="textLimit(transitionTextLimit(transition.mode))"
             :placeholder="`请填写${reasonLabel}`"
             :readonly="transition.submitting"
             show-word-limit
@@ -135,15 +135,13 @@
 </template>
 
 <script setup lang="ts">
-import {
-  workOrderCloseTypeLabels,
-  workOrderMaxLength,
-  workOrderStatusLabels,
-} from '@mes/contracts/production';
+import { textLimit } from '../../../text-limit';
+import { workOrderCloseTypeLabels, workOrderStatusLabels } from '@mes/contracts/production';
 import { computed } from 'vue';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import {
   canConfirmWorkOrderTransition,
+  transitionTextLimit,
   workOrderActions,
   type WorkOrderTransition,
 } from './use-work-order-transitions';

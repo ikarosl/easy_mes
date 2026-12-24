@@ -11,7 +11,6 @@ import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import type { DemandSource } from './purchase-demand.js';
 export const purchaseLineLimit = 100;
 export const purchaseQuantityMax = 99_999_999;
-export const purchaseTextMax = 2000;
 export const purchaseVersionMax = 4_294_967_295;
 export const purchaseBillingStatuses = ['calculated', 'quantity_mismatch', 'unpriced'] as const;
 

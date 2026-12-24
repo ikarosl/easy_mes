@@ -107,6 +107,8 @@
         >
           <el-input
             v-model="fields.productModel"
+            v-bind="textLimit(productModelLimit)"
+            show-word-limit
             :readonly="!isDraft"
             placeholder="填写产品型号，供技术负责人核对"
             @input="delete errors.productModel"
@@ -200,7 +202,7 @@
           >
             <el-input
               v-model="quantityReason"
-              :maxlength="workOrderMaxLength.reason"
+              v-bind="textLimit(workOrderMaxLength.reason)"
               placeholder="请填写变更原因，保存后可在变更记录中查看"
               @input="delete errors.reason"
             />
@@ -289,7 +291,8 @@
           <el-input
             v-model="fields.remark"
             type="textarea"
-            :maxlength="taskTextLimit"
+            v-bind="textLimit(workOrderMaxLength.remark)"
+            show-word-limit
             :rows="2"
             @update:model-value="delete errors.remark"
           />
@@ -515,10 +518,10 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import {
   productModelLimit,
   defaultWorkOrderType,
-  taskTextLimit,
   parseProductionNumber,
   taskTypeLabels,
   workOrderMaxLength,
@@ -856,8 +859,12 @@ async function save(): Promise<void> {
   ) {
     errors.planEndDate = '计划结束日期不能早于计划开始日期。';
   }
-  if ((!task || edited.includes('remark')) && remark && [...remark].length > taskTextLimit)
-    errors.remark = `备注最多可填写 ${taskTextLimit} 个字符。`;
+  if (
+    (!task || edited.includes('remark')) &&
+    remark &&
+    [...remark].length > workOrderMaxLength.remark
+  )
+    errors.remark = `备注最多可填写 ${workOrderMaxLength.remark} 个字符。`;
   if (Object.keys(errors).length) return;
 
   if (!task) {

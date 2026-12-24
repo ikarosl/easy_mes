@@ -1,15 +1,8 @@
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsIn,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  MaxLength,
-  ValidateBy,
-  ValidateIf,
-} from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateBy, ValidateIf } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { AttachmentFileDto } from '../../../attachment/public.js';
 import type {
@@ -28,7 +21,6 @@ import { isSpecificationFileIds } from '../../domain/product-specification-files
 import {
   CatalogPageDto,
   CatalogStatusQueryDto,
-  IsCatalogSpecValues,
   ProductVersionDto,
   catalogAcquireMethod,
   catalogDatabaseId,
@@ -50,7 +42,7 @@ export class ProductListQueryDto extends CatalogStatusQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.keyword)
+  @MaxTextLength(productMaxLength.keyword)
   keyword?: string;
 
   @ApiPropertyOptional(catalogDatabaseId)
@@ -69,7 +61,7 @@ class ProductFieldsDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.productName)
+  @MaxTextLength(productMaxLength.productName)
   productName!: string;
 
   @ApiProperty(catalogDatabaseId)
@@ -82,7 +74,8 @@ class ProductFieldsDto {
 
   @ApiPropertyOptional(catalogSpecValues)
   @ValidateIf((_object, value) => value !== undefined)
-  @IsCatalogSpecValues()
+  @IsString()
+  @MaxTextLength(productMaxLength.specValues)
   specValues?: string;
 
   @ApiPropertyOptional({
@@ -97,7 +90,7 @@ class ProductFieldsDto {
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.remark)
+  @MaxTextLength(productMaxLength.remark)
   remark?: string | null;
 }
 
@@ -106,14 +99,14 @@ export class CreateProductDto extends ProductFieldsDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.itemCode)
+  @MaxTextLength(productMaxLength.itemCode)
   itemCode!: string;
 
   @ApiProperty(unit)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.unit)
+  @MaxTextLength(productMaxLength.unit)
   unit!: string;
 
   @ApiPropertyOptional({ ...catalogStatus, default: 1 })

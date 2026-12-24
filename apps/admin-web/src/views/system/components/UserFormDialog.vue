@@ -19,6 +19,7 @@
         <el-input
           ref="usernameInput"
           v-model="fields.username"
+          v-bind="textLimit(identityNameMaxLength)"
           :readonly="submitting"
           :aria-invalid="Boolean(fieldErrors.username) || undefined"
           @input="$emit('field-change', 'username')"
@@ -47,6 +48,7 @@
       >
         <el-input
           v-model="fields.displayName"
+          v-bind="textLimit(identityNameMaxLength)"
           :readonly="submitting"
           :aria-invalid="Boolean(fieldErrors.displayName) || undefined"
           @input="$emit('field-change', 'displayName')"
@@ -82,6 +84,8 @@
 </template>
 
 <script setup lang="ts">
+import { identityNameMaxLength } from '@mes/contracts/identity';
+import { textLimit } from '../../../text-limit';
 import type { InputInstance } from 'element-plus';
 import { useTemplateRef } from 'vue';
 import {

@@ -308,7 +308,7 @@
               v-model="closeReason"
               type="textarea"
               :rows="3"
-              :maxlength="workOrderMaxLength.reason"
+              v-bind="textLimit(workOrderMaxLength.reason)"
               show-word-limit
               @input="closeReasonError = ''"
             />
@@ -333,6 +333,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import { materialRequestKindLabels, workOrderMaxLength } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';

@@ -1,8 +1,9 @@
+import { MaxTextLength } from '../../../../../common/http/max-text-length.js';
 import {
+  productionNumberMaxLength,
   productModelLimit,
   taskFinishModes,
   taskStatuses,
-  taskTextLimit,
   workOrderMaxLength,
   workOrderQuantityMax,
   workOrderStatuses,
@@ -22,7 +23,6 @@ import {
   IsObject,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
@@ -65,7 +65,8 @@ const taskStatusEnum = { enum: [...taskStatuses], enumName: 'ProductionTaskStatu
 const taskFinishModeEnum = { enum: [...taskFinishModes], enumName: 'ProductionTaskFinishMode' };
 const plannedQuantity = { type: 'integer' as const, minimum: 1, maximum: workOrderQuantityMax };
 const nullableDate = { type: String, format: 'date', nullable: true, example: '2026-12-01' };
-const nullableText = { ...nullableString, maxLength: taskTextLimit };
+const nullableReason = { ...nullableString, maxLength: workOrderMaxLength.reason };
+const nullableRemark = { ...nullableString, maxLength: workOrderMaxLength.remark };
 
 export class ProductionTaskSearchQueryDto extends WorkOrderSearchQueryDto {
   @ApiPropertyOptional(databaseId)
@@ -102,15 +103,19 @@ export class ProductionTaskListQueryDto extends ProductionTaskSearchQueryDto {
 }
 
 export class CreateProductionTaskDto implements CreateTaskInput {
-  @ApiProperty({ example: 'SC20261201-1', description: '按提交的任务号保存，重复时返回 409。' })
+  @ApiProperty({
+    example: 'SC20261201-1',
+    maxLength: productionNumberMaxLength,
+    description: '按提交的任务号保存，重复时返回 409。',
+  })
   @IsString()
-  @MaxLength(31)
+  @MaxTextLength(productionNumberMaxLength)
   taskNo!: string;
 
   @ApiProperty({ maxLength: productModelLimit })
   @Transform(trimString)
   @IsString()
-  @MaxLength(productModelLimit)
+  @MaxTextLength(productModelLimit)
   productModel!: string;
 
   @ApiProperty(taskTypeEnum)
@@ -137,11 +142,11 @@ export class CreateProductionTaskDto implements CreateTaskInput {
   @ValidateBy({ name: 'workOrderDate', validator: { validate: isWorkOrderDate } })
   planEndDate?: string | null;
 
-  @ApiPropertyOptional(nullableText)
+  @ApiPropertyOptional(nullableRemark)
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(taskTextLimit)
+  @MaxTextLength(workOrderMaxLength.remark)
   remark?: string | null;
 }
 
@@ -220,7 +225,7 @@ export class UpdateProductionTaskDto
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.reason)
+  @MaxTextLength(workOrderMaxLength.reason)
   reason?: string;
 
   @ApiPropertyOptional(nullableId)
@@ -347,7 +352,7 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   @ApiProperty({ type: String, enum: [...taskMaterialStatuses] })
   materialStatus!: TaskItem['materialStatus'];
 
-  @ApiProperty(nullableText)
+  @ApiProperty(nullableRemark)
   remark!: string | null;
 
   @ApiProperty(nullableDateTime)
@@ -380,7 +385,7 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   @ApiProperty({ ...taskFinishModeEnum, type: String, nullable: true })
   finishMode!: TaskFinishMode | null;
 
-  @ApiProperty(nullableText)
+  @ApiProperty(nullableReason)
   finishReason!: string | null;
 
   @ApiProperty(nullableDateTime)
@@ -392,7 +397,7 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   @ApiProperty(nullableString)
   cancelledByName!: string | null;
 
-  @ApiProperty(nullableText)
+  @ApiProperty(nullableReason)
   cancelReason!: string | null;
 
   @ApiProperty(databaseId)

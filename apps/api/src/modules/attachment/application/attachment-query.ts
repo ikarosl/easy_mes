@@ -7,7 +7,7 @@ import type {
 
 export const attachmentPageDefaults = { page: 1, pageSize: 10 };
 export const attachmentPageSizeMax = 100;
-export const attachmentKeywordMaxLength = 100;
+export { defaultKeywordLimit as attachmentKeywordMaxLength } from '@mes/contracts/text';
 
 export interface PageQuery {
   page?: number;

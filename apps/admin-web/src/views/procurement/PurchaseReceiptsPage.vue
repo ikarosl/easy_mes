@@ -15,15 +15,17 @@
         <el-input
           v-model="filterInput.keyword"
           clearable
-          maxlength="100"
+          v-bind="textLimit(procurementMaxLength.keyword)"
           placeholder="单号、供应商、物料名称或编码"
         />
       </el-form-item>
-      <el-form-item label="完整到货单号">
+      <el-form-item
+        label="完整到货单号"
+        :error="receiptNoError"
+      >
         <el-input
           v-model="filterInput.receiptNo"
           clearable
-          maxlength="100"
           placeholder="输入完整到货单号"
           @clear="clearReceiptNo"
         />
@@ -36,9 +38,7 @@
           v-model="filterInput.purchaseOrderLineId"
           clearable
           inputmode="numeric"
-          maxlength="20"
           placeholder="输入来源采购行编号"
-          @input="sourceFilterError = ''"
           @clear="clearPurchaseLine"
         />
         <span
@@ -208,7 +208,10 @@
 
 <script setup lang="ts">
 import { Plus, Refresh } from '@element-plus/icons-vue';
-import { receiptPermissions } from '@mes/contracts/procurement';
+import { procurementMaxLength, receiptPermissions } from '@mes/contracts/procurement';
+import { textLength } from '@mes/contracts/text';
+import { textLimit } from '../../text-limit';
+import { purchaseIdError } from './purchase-order-form';
 import {
   computed,
   onActivated,
@@ -284,7 +287,12 @@ const expanded = ref(new Set<string>());
 const loading = ref(false);
 const listError = ref('');
 const locationError = ref('');
-const sourceFilterError = ref('');
+const sourceFilterError = computed(() => purchaseIdError(filterInput.purchaseOrderLineId));
+const receiptNoError = computed(() =>
+  textLength(filterInput.receiptNo.trim()) > procurementMaxLength.receiptNo
+    ? `到货单号最多 ${procurementMaxLength.receiptNo} 个字符。`
+    : '',
+);
 const editor = useTemplateRef<ReceiptDialogState & { open(orderId?: string): boolean }>('editor');
 const detail = useTemplateRef<
   ReceiptDialogState & {
@@ -425,7 +433,6 @@ function replaceListLocation(): void {
 }
 
 function setFilters(next: ReceiptFilters): void {
-  sourceFilterError.value = '';
   if (!next.purchaseOrderLineId && focus.value === null) focus.value = undefined;
   filters.value = next;
   changePage(1);
@@ -435,11 +442,7 @@ function search(): void {
   filterInput.keyword = filterInput.keyword.trim();
   filterInput.receiptNo = filterInput.receiptNo.trim();
   filterInput.purchaseOrderLineId = filterInput.purchaseOrderLineId.trim();
-  const id = filterInput.purchaseOrderLineId;
-  if (id && (!/^[1-9]\d{0,19}$/u.test(id) || (id.length === 20 && id > '18446744073709551615'))) {
-    sourceFilterError.value = '请输入有效的采购行编号。';
-    return;
-  }
+  if (receiptNoError.value || sourceFilterError.value) return;
   if (
     focus.value &&
     filterInput.receiptNo &&

@@ -1,6 +1,7 @@
 import {
   TECHNICAL_FILE_EXTENSIONS,
   TECHNICAL_FILE_MAX_SIZE_BYTES,
+  TECHNICAL_FILE_NAME_MAX_LENGTH,
   TECHNICAL_FILE_MIME_TYPES_BY_EXTENSION,
 } from '@mes/utils';
 import { extname } from 'node:path';
@@ -24,8 +25,11 @@ export const requireValidAttachmentUpload = (
     throw new AttachmentError('INVALID_ATTACHMENT_INPUT', '上传文件不能为空');
   if (file.buffer.length > TECHNICAL_FILE_MAX_SIZE_BYTES)
     throw new AttachmentError('ATTACHMENT_TOO_LARGE', '附件不能超过 20 MiB');
-  if (!file.originalName.trim() || file.originalName.length > 255)
-    throw new AttachmentError('INVALID_ATTACHMENT_INPUT', '文件名不能为空，且不能超过 255 个字符');
+  if (!file.originalName.trim() || file.originalName.length > TECHNICAL_FILE_NAME_MAX_LENGTH)
+    throw new AttachmentError(
+      'INVALID_ATTACHMENT_INPUT',
+      `文件名不能为空，且不能超过 ${TECHNICAL_FILE_NAME_MAX_LENGTH} 个字符`,
+    );
   if (
     (fileType === 'sop' && (!versionNo?.trim() || versionNo.length > 64)) ||
     (fileType === 'specification' && versionNo !== null)

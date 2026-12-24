@@ -8,7 +8,7 @@ import {
 } from '@mes/contracts/production';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 
-export const trackingCardNumberMaxLength = 150;
+export { trackingCardNumberMaxLength } from '@mes/contracts/production';
 export const trackingCardAuditActions = {
   create: 'production.tracking.card.create',
   createBulk: 'production.tracking.card.create_bulk',

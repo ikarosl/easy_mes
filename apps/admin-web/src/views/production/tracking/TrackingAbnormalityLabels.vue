@@ -39,7 +39,7 @@
         class="tag-entry"
         :model-value="inputValue"
         :disabled="isDisabled"
-        placeholder="输入异常描述，回车添加"
+        :placeholder="`异常描述限 ${trackingAbnormalityLabelMaxLength} 字，回车添加`"
         aria-label="输入异常描述，回车添加"
         clearable
         @update:model-value="updateInput"
@@ -136,7 +136,8 @@
 
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, type CSSProperties } from 'vue';
-import { formContextKey, type InputInstance } from 'element-plus';
+import { ElMessage, formContextKey, type InputInstance } from 'element-plus';
+import { textLength } from '@mes/contracts/text';
 import { Check, Close, Refresh } from '@element-plus/icons-vue';
 import {
   trackingAbnormalityLabelLimit,
@@ -184,7 +185,7 @@ const newLabel = computed(() =>
 );
 const inputIssue = computed(() => {
   if (!newLabel.value.trim()) return '';
-  if (Array.from(newLabel.value).length > trackingAbnormalityLabelMaxLength)
+  if (textLength(newLabel.value) > trackingAbnormalityLabelMaxLength)
     return `每条描述最多 ${trackingAbnormalityLabelMaxLength} 字，请缩短后再添加。`;
   if (props.modelValue.includes(newLabel.value)) return '该描述已选中。';
   if (atLimit.value) return `最多选择 ${labelLimit} 条描述，请先移除不需要的描述。`;
@@ -231,8 +232,20 @@ function toggle(label: string): void {
   if (props.readonly || isDisabled.value || props.loading) return;
   if (props.modelValue.includes(label)) remove(label);
   else if (!atLimit.value) {
+    if (textLength(label) > trackingAbnormalityLabelMaxLength) {
+      if (props.inputValue) {
+        ElMessage.warning(
+          `这条历史描述超过 ${trackingAbnormalityLabelMaxLength} 字。请先处理已输入的内容，再点选历史描述，缩短后添加。`,
+        );
+      } else {
+        emit('search', label);
+      }
+      focusInput();
+      return;
+    }
     emit('update:modelValue', [...props.modelValue, label]);
-    if (props.inputValue) emit('search', '');
+    if (props.inputValue && textLength(newLabel.value) <= trackingAbnormalityLabelMaxLength)
+      emit('search', '');
   }
 }
 function refresh(): void {

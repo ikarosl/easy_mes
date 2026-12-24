@@ -176,6 +176,7 @@
 </template>
 
 <script setup lang="ts">
+import { productMaxLength } from '@mes/contracts/product';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { computed, ref } from 'vue';
@@ -268,7 +269,7 @@ const {
 
 const materials = usePagedSearchOptions<MaterialOption & { id: string }>({
   active: () => current() && props.canEdit,
-  keywordLimit: 255,
+  keywordLimit: productMaxLength.keyword,
   async fetchPage(query, signal) {
     const { data } = await listBomMaterialOptions(query, { signal, skipErrorHandling: true });
     return {

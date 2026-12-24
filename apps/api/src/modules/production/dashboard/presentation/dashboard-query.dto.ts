@@ -1,3 +1,4 @@
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import {
   dashboardOptionKinds,
   dashboardOutputGroups,
@@ -8,7 +9,7 @@ import {
 } from '@mes/contracts/production';
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { ValidateIf, ValidateBy, IsIn, IsString, IsBoolean, MaxLength } from 'class-validator';
+import { ValidateIf, ValidateBy, IsIn, IsString, IsBoolean } from 'class-validator';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { toQueryBoolean } from '../../../../presentation/http/query-transform.js';
 import { isWorkOrderDate } from '../../domain/work-order.js';
@@ -48,7 +49,7 @@ export class DashboardOptionsQueryDto extends DashboardFilterDto {
   @ValidateIf((_o, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.keyword)
+  @MaxTextLength(workOrderMaxLength.keyword)
   search?: string;
   @ApiPropertyOptional()
   @ValidateIf((_o, value) => value !== undefined)

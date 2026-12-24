@@ -1,3 +1,5 @@
+import { defaultKeywordLimit } from './text.js';
+
 import { purchaseOrderPermissions } from './procurement.js';
 
 export const inventoryPermissions = {
@@ -65,8 +67,11 @@ export const shipmentOutboundPermissions = {
 } as const;
 
 export const shipmentLinkStatuses = ['linked', 'unlinked'] as const;
-export const shipmentLogisticsLimit = 100;
-export const shipmentRemarkLimit = 2000;
+export const shipmentMaxLength = {
+  carrier: 50,
+  trackingNo: 100,
+  remark: 200,
+} as const;
 
 export const purchaseInboundPermissions = {
   view: 'warehouse:purchase-inbounds:view',
@@ -200,7 +205,14 @@ export const inventoryTransactionDetailTypes = [
 ] as const;
 export type InventoryTransactionDetailType = (typeof inventoryTransactionDetailTypes)[number];
 
-export const inventoryBatchParameterLimit = 50;
+export const inventoryMaxLength = {
+  keyword: defaultKeywordLimit,
+  batchParameter: 50,
+  batchRemark: 200,
+  lineRemark: 200,
+  orderRemark: 500,
+  reason: 200,
+} as const;
 export const inventoryExpiryWarningDays = 30;
 export const inventoryMaxLines = 50;
 export const outputInboundLimit = inventoryMaxLines;

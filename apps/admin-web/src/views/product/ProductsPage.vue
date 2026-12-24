@@ -13,8 +13,8 @@
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
+            v-bind="textLimit(catalogTextLengths.keyword)"
             class="product-keyword"
-            maxlength="255"
             placeholder="名称或产品编码"
             clearable
           />
@@ -227,6 +227,7 @@
           >
             <el-input
               v-model="draft.fields.itemCode"
+              v-bind="textLimit(catalogTextLengths.itemCode)"
               :disabled="Boolean(draft.row)"
               placeholder="请输入产品编码"
               @input="clearFieldError('itemCode')"
@@ -239,6 +240,7 @@
           >
             <el-input
               v-model="draft.fields.productName"
+              v-bind="textLimit(catalogTextLengths.productName)"
               placeholder="请输入产品名称"
               @input="clearFieldError('productName')"
             />
@@ -264,7 +266,7 @@
           >
             <el-input
               v-model="draft.fields.unit"
-              :maxlength="catalogTextLengths.unit"
+              v-bind="textLimit(catalogTextLengths.unit)"
               :disabled="Boolean(draft.row)"
               placeholder="pcs"
               @input="clearFieldError('unit')"
@@ -322,9 +324,10 @@
       >
         <el-input
           v-model="draft.fields.remark"
+          v-bind="textLimit(catalogTextLengths.remark)"
           type="textarea"
+          show-word-limit
           :rows="3"
-          :maxlength="catalogTextLengths.remark"
           placeholder="可填写产品说明"
           @input="clearFieldError('remark')"
         />
@@ -395,6 +398,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ElMessage } from 'element-plus';

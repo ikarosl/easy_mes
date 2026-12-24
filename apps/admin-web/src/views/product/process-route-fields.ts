@@ -18,7 +18,7 @@ export const routeStatusTagTypes = {
   archived: 'info',
 } as const;
 
-export const routeTextLengths = { routeCode: 64, routeName: 128, remark: 255 };
+export { processRouteMaxLength as routeTextLengths } from '@mes/contracts/product';
 export const maxRouteSteps = 200;
 
 export function routeLabel(

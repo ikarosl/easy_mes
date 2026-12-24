@@ -4,7 +4,7 @@ import type { ProductStatus } from '../../domain/product.js';
 export const processRouteStatusTargets = ['enabled', 'disabled', 'archived'] as const;
 export const processRouteStatuses = ['draft', ...processRouteStatusTargets] as const;
 export const processRouteStepLimit = 200;
-export const processRouteMaxLength = { code: 64, name: 128, remark: 255, keyword: 255 };
+export { processRouteMaxLength } from '@mes/contracts/product';
 
 export const processRouteErrorCodes = {
   notFound: 'PROCESS_ROUTE_NOT_FOUND',

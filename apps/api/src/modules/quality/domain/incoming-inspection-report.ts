@@ -1,8 +1,9 @@
 import {
   incomingInspectionMethods,
   incomingInspectionQuantityMax,
-  incomingInspectionTextMaxLength,
+  procurementMaxLength,
 } from '@mes/contracts/procurement';
+import { textLength } from '@mes/contracts/text';
 import {
   normalizeDateOnly,
   normalizeJsonTable,
@@ -89,18 +90,22 @@ function expiryDate(value?: string | null): string | null {
   return normalized;
 }
 
-function optionalText(value: string | null | undefined, label: string): string | null {
+function optionalText(
+  value: string | null | undefined,
+  label: string,
+  maxLength: number,
+): string | null {
   if (value == null) return null;
   if (typeof value !== 'string') return invalidReport(`${label}必须为文本`);
   const text = value.trim();
-  if ([...text].length > incomingInspectionTextMaxLength) {
-    return invalidReport(`${label}最多 ${incomingInspectionTextMaxLength} 字`);
+  if (textLength(text) > maxLength) {
+    return invalidReport(`${label}最多 ${maxLength} 字`);
   }
   return text || null;
 }
 
-export function readInspectionDetails(value: unknown): JsonTableData {
-  const table = normalizeJsonTable(value);
+export function readInspectionDetails(value: unknown, source: 'input' | 'saved'): JsonTableData {
+  const table = normalizeJsonTable(value, source);
   if (!table.columns.length || !table.rows.length) {
     throw new Error('检查记录至少需要一列和一行数据');
   }
@@ -153,13 +158,17 @@ export function normalizeIncomingInspectionReport(
   }
   const previousRecordId = input.previousRecordId ?? null;
   if (previousRecordId !== null && !isDatabaseId(previousRecordId)) invalidReport('原报告编号无效');
-  const correctionReason = optionalText(input.correctionReason, '修订原因');
+  const correctionReason = optionalText(
+    input.correctionReason,
+    '修订原因',
+    procurementMaxLength.correctionReason,
+  );
   if (Boolean(previousRecordId) !== Boolean(correctionReason)) {
     invalidReport('修订报告须同时提供原报告和修订原因');
   }
   let inspectionDetails: JsonTableData;
   try {
-    inspectionDetails = readInspectionDetails(input.inspectionDetails);
+    inspectionDetails = readInspectionDetails(input.inspectionDetails, 'input');
   } catch (error) {
     return invalidReport(error instanceof Error ? error.message : '检查记录无效');
   }
@@ -171,7 +180,7 @@ export function normalizeIncomingInspectionReport(
     unqualifiedQuantity,
     inspectedAt: inspectionDateTime(input.inspectedAt),
     expiresOn: expiryDate(input.expiresOn),
-    resultNote: optionalText(input.resultNote, '备注'),
+    resultNote: optionalText(input.resultNote, '备注', procurementMaxLength.inspectionRemark),
     inspectionDetails,
     previousRecordId,
     correctionReason,

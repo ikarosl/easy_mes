@@ -23,7 +23,7 @@
         v-model="draft.reason"
         type="textarea"
         :rows="2"
-        :maxlength="inventoryTextLimit"
+        v-bind="textLimit(inventoryMaxLength.reason)"
         show-word-limit
         placeholder="填写实际出入库的原因"
       />
@@ -133,6 +133,7 @@
 import { Plus } from '@element-plus/icons-vue';
 import {
   inventoryItemKindLabels,
+  inventoryMaxLength,
   inventoryMaxLines,
   inventoryMaxQuantity,
   type InventoryDirection,
@@ -141,12 +142,12 @@ import {
 import { computed } from 'vue';
 import type { InventoryBatchDto } from '../../api/generated/api.schemas';
 import InlineHint from '../../components/InlineHint.vue';
+import { textLimit } from '../../text-limit';
 import InventoryDraftLine from './InventoryDraftLine.vue';
 import ShipmentOutboundFields from './ShipmentOutboundFields.vue';
 import { formatInventoryQuantity } from './inventory-presentation';
 import {
   buildBatchGroups,
-  inventoryTextLimit,
   newInventoryLine,
   shipmentOutboundTotal,
   shipmentBatchIssue,

@@ -13,7 +13,7 @@
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
-            maxlength="255"
+            v-bind="textLimit(routeTextLengths.keyword)"
             placeholder="路线编号或名称"
             clearable
           />
@@ -235,7 +235,7 @@
           >
             <el-input
               v-model="draft.fields.routeCode"
-              :maxlength="routeTextLengths.routeCode"
+              v-bind="textLimit(routeTextLengths.code)"
               placeholder="例如 ROUTE-CIR-STD"
               @input="clearFieldError('routeCode')"
             />
@@ -247,7 +247,7 @@
           >
             <el-input
               v-model="draft.fields.routeName"
-              :maxlength="routeTextLengths.routeName"
+              v-bind="textLimit(routeTextLengths.name)"
               placeholder="例如 电路板标准生产路线"
               @input="clearFieldError('routeName')"
             />
@@ -256,9 +256,10 @@
         <el-form-item label="备注">
           <el-input
             v-model="draft.fields.remark"
+            v-bind="textLimit(routeTextLengths.remark)"
             type="textarea"
+            show-word-limit
             :rows="draft.fields.steps ? 1 : 3"
-            :maxlength="routeTextLengths.remark"
             placeholder="可填写路线说明"
           />
         </el-form-item>
@@ -314,6 +315,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { computed, reactive, shallowRef } from 'vue';
 import type {

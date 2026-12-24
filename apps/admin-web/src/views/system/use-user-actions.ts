@@ -1,3 +1,4 @@
+import { identityNameMaxLength } from '@mes/contracts/identity';
 import { ElMessage } from 'element-plus';
 import { computed, onScopeDispose, reactive, ref, watch, type Ref } from 'vue';
 import {
@@ -237,11 +238,11 @@ export function useUserActions({
     }
     if (current.kind === 'create' || current.kind === 'edit') {
       const { username, displayName, password } = current.fields;
-      if (!hasValidText(username.trim(), 1, 64)) {
-        fieldErrors.username = '用户账号须为 1 至 64 个有效字符。';
+      if (!hasValidText(username.trim(), 1, identityNameMaxLength)) {
+        fieldErrors.username = `用户账号须为 1 至 ${identityNameMaxLength} 个有效字符。`;
       }
-      if (!hasValidText(displayName.trim(), 1, 64)) {
-        fieldErrors.displayName = '姓名须为 1 至 64 个有效字符。';
+      if (!hasValidText(displayName.trim(), 1, identityNameMaxLength)) {
+        fieldErrors.displayName = `姓名须为 1 至 ${identityNameMaxLength} 个有效字符。`;
       }
       if (current.kind === 'create' && !hasValidText(password, 6, 128)) {
         fieldErrors.password = '初始密码须为 6 至 128 个有效字符。';
@@ -265,7 +266,13 @@ export function useUserActions({
       case 'create': {
         const { username, displayName, password, enabled, roleIds } = current.fields;
         const { status, data } = await createIdentityUser(
-          { username: username.trim(), displayName: displayName.trim(), password, enabled, roleIds },
+          {
+            username: username.trim(),
+            displayName: displayName.trim(),
+            password,
+            enabled,
+            roleIds,
+          },
           options,
         );
         assertWriteStatus(status, 201);

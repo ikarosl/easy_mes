@@ -254,7 +254,7 @@ export const CreateIdentityRoleDtoStatus = {
 export interface CreateIdentityRoleDto {
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   name: string;
   /**
@@ -263,7 +263,7 @@ export interface CreateIdentityRoleDto {
    */
   code: string;
   /**
-   * @maxLength 255
+   * @maxLength 200
    * @nullable
    */
   description?: string | null;
@@ -285,7 +285,7 @@ export const UpdateIdentityRoleDtoStatus = {
 export interface UpdateIdentityRoleDto {
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   name: string;
   /**
@@ -294,7 +294,7 @@ export interface UpdateIdentityRoleDto {
    */
   code: string;
   /**
-   * @maxLength 255
+   * @maxLength 200
    * @nullable
    */
   description?: string | null;
@@ -1136,7 +1136,7 @@ export interface PurchaseDraftDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   supplierId: string;
   /**
-   * @maxLength 2000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -1156,7 +1156,7 @@ export interface EditPurchaseDraftDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   supplierId: string;
   /**
-   * @maxLength 2000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -1188,7 +1188,7 @@ export interface DocumentReasonDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 2000
+   * @maxLength 200
    */
   reason: string;
 }
@@ -1223,7 +1223,7 @@ export interface CorrectPurchaseAmountsDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 2000
+   * @maxLength 200
    */
   reason: string;
   /**
@@ -1242,7 +1242,7 @@ export interface PurchasePriceDto {
   /** @pattern ^(0|[1-9][0-9]{0,19})$ */
   giftQuantity: string;
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -1490,12 +1490,12 @@ export interface ConfirmReceiptDto {
   purchaseOrderVersion: number;
   receivedAt: string;
   /**
-   * @maxLength 2000
+   * @maxLength 100
    * @nullable
    */
   handoverEvidence?: string | null;
   /**
-   * @maxLength 2000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -1529,7 +1529,7 @@ export interface VoidReceiptDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 2000
+   * @maxLength 200
    */
   reason: string;
   /**
@@ -1542,7 +1542,7 @@ export interface VoidReceiptDto {
 export interface RecordReceiptHandlingDto {
   /**
    * @minLength 1
-   * @maxLength 2000
+   * @maxLength 500
    */
   note: string;
 }
@@ -2005,7 +2005,7 @@ export interface CorrectInventoryLineDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 2000
+   * @maxLength 200
    */
   reason: string;
   /**
@@ -2150,7 +2150,7 @@ export interface BatchDetailsUpdateDto {
   batchParameter?: string | null;
   /**
    * 批次备注。入库时仅新建批次可填，已有批次请在批次详情维护。
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   batchRemark?: string | null;
@@ -2176,7 +2176,7 @@ export interface ShipmentOutboundLineDto {
    */
   quantity: number;
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -2209,7 +2209,7 @@ export interface ShipmentOutboundUpdateLineDto {
    */
   quantity: number;
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -2247,7 +2247,7 @@ export interface PurchaseInboundLineDto {
   batchParameter?: string | null;
   /**
    * 批次备注。入库时仅新建批次可填，已有批次请在批次详情维护。
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   batchRemark?: string | null;
@@ -2266,7 +2266,7 @@ export interface PurchaseInboundLineDto {
    */
   batchId?: string | null;
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -2282,7 +2282,7 @@ export interface PurchaseInboundLineDto {
 export interface PurchaseInboundDraftDto {
   /**
    * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
-   * @maxLength 2000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -2301,7 +2301,7 @@ export interface PurchaseInboundUpdateDto {
   version: number;
   /**
    * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
-   * @maxLength 2000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -2335,7 +2335,7 @@ export interface InventoryDraftLineDto {
   batchParameter?: string | null;
   /**
    * 批次备注。入库时仅新建批次可填，已有批次请在批次详情维护。
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   batchRemark?: string | null;
@@ -2370,7 +2370,7 @@ export interface InventoryDraftLineDto {
    */
   newBatchKey?: string | null;
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -2388,12 +2388,12 @@ export interface CreateInventoryOrderDto {
   kind: CreateInventoryOrderDtoKind;
   /**
    * @minLength 1
-   * @maxLength 2000
+   * @maxLength 200
    */
   reason: string;
   /**
    * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
-   * @maxLength 2000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -2412,12 +2412,12 @@ export interface UpdateInventoryOrderDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 2000
+   * @maxLength 200
    */
   reason: string;
   /**
    * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
-   * @maxLength 2000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -2444,7 +2444,7 @@ export interface CancelInventoryOrderDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 2000
+   * @maxLength 200
    */
   reason: string;
 }
@@ -2570,7 +2570,7 @@ export interface CreateShipmentDto {
   quantity: number;
   shippedAt: string;
   /**
-   * @maxLength 100
+   * @maxLength 50
    * @nullable
    */
   carrier?: string | null;
@@ -2580,7 +2580,7 @@ export interface CreateShipmentDto {
    */
   trackingNo?: string | null;
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -2610,7 +2610,7 @@ export interface UpdateShipmentDto {
   quantity: number;
   shippedAt: string;
   /**
-   * @maxLength 100
+   * @maxLength 50
    * @nullable
    */
   carrier?: string | null;
@@ -2620,7 +2620,7 @@ export interface UpdateShipmentDto {
    */
   trackingNo?: string | null;
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -2836,7 +2836,7 @@ export interface ReleaseMaterialAllocationDto {
   taskId: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   demandId: string;
-  /** @maxLength 2000 */
+  /** @maxLength 200 */
   reason?: string;
 }
 
@@ -2917,7 +2917,7 @@ export interface ProductionReturnCandidatePageDto {
 
 export interface ProductionIssueLineDto {
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -2927,7 +2927,8 @@ export interface ProductionIssueLineDto {
 
 export interface ProductionIssueDto {
   /**
-   * @maxLength 2000
+   * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -2947,7 +2948,7 @@ export interface ProductionReturnLineDto {
    */
   quantity: number;
   /**
-   * @maxLength 2000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -2957,7 +2958,8 @@ export interface ProductionReturnLineDto {
 
 export interface ProductionReturnDto {
   /**
-   * @maxLength 2000
+   * 单据备注。其他入库单不使用，留空即可。明细行备注可单独填写。
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -3212,29 +3214,26 @@ export interface InspectionReportHeaderDto {
   unit: string;
 }
 
-export interface InspectionTableColumnDto {
+export interface SavedInspectionColumnDto {
   /** @pattern ^[A-Za-z][A-Za-z0-9_]{0,63}$ */
   key: string;
-  /**
-   * @minLength 1
-   * @maxLength 100
-   */
+  /** @minLength 1 */
   label: string;
 }
 
-export type InspectionTableDtoRowsItem = { [key: string]: string };
+export type SavedInspectionTableDtoRowsItem = { [key: string]: string };
 
-export interface InspectionTableDto {
+export interface SavedInspectionTableDto {
   /**
    * @minItems 1
    * @maxItems 20
    */
-  columns: InspectionTableColumnDto[];
+  columns: SavedInspectionColumnDto[];
   /**
    * @minItems 1
    * @maxItems 200
    */
-  rows: InspectionTableDtoRowsItem[];
+  rows: SavedInspectionTableDtoRowsItem[];
 }
 
 export interface InspectionReportDto {
@@ -3257,7 +3256,32 @@ export interface InspectionReportDto {
   resultNote: string | null;
   /** @nullable */
   correctionReason: string | null;
-  inspectionDetails: InspectionTableDto;
+  inspectionDetails: SavedInspectionTableDto;
+}
+
+export interface InspectionTableColumnDto {
+  /** @pattern ^[A-Za-z][A-Za-z0-9_]{0,63}$ */
+  key: string;
+  /**
+   * @minLength 1
+   * @maxLength 30
+   */
+  label: string;
+}
+
+export type InspectionTableDtoRowsItem = { [key: string]: string };
+
+export interface InspectionTableDto {
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  columns: InspectionTableColumnDto[];
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  rows: InspectionTableDtoRowsItem[];
 }
 
 export interface CreateIncomingInspectionReportDto {
@@ -3276,7 +3300,7 @@ export interface CreateIncomingInspectionReportDto {
   /** @nullable */
   expiresOn?: string | null;
   /**
-   * @maxLength 4000
+   * @maxLength 500
    * @nullable
    */
   resultNote?: string | null;
@@ -3286,7 +3310,7 @@ export interface CreateIncomingInspectionReportDto {
    */
   previousRecordId?: string | null;
   /**
-   * @maxLength 4000
+   * @maxLength 200
    * @nullable
    */
   correctionReason?: string | null;
@@ -3317,12 +3341,12 @@ export interface ProductCategoryDto {
   parentId: string | null;
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   categoryCode: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   categoryName: string;
   itemKind: ProductCategoryKind;
@@ -3333,7 +3357,7 @@ export interface ProductCategoryDto {
    */
   version: number;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark: string | null;
@@ -3367,12 +3391,12 @@ export interface ProductCategoryOptionDto {
   parentId: string | null;
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   categoryCode: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   categoryName: string;
   itemKind: ProductCategoryKind;
@@ -3405,12 +3429,12 @@ export interface ProductCategoryDetailDto {
   parentId: string | null;
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   categoryCode: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   categoryName: string;
   itemKind: ProductCategoryKind;
@@ -3421,7 +3445,7 @@ export interface ProductCategoryDetailDto {
    */
   version: number;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark: string | null;
@@ -3438,12 +3462,12 @@ export interface CreateProductCategoryDto {
   itemKind: ProductCategoryKind;
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   categoryCode: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   categoryName: string;
   /**
@@ -3452,7 +3476,7 @@ export interface CreateProductCategoryDto {
    */
   parentId?: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -3463,12 +3487,12 @@ export interface UpdateProductCategoryDto {
   itemKind?: ProductCategoryKind;
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   categoryCode?: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   categoryName?: string;
   /**
@@ -3477,7 +3501,7 @@ export interface UpdateProductCategoryDto {
    */
   parentId?: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -3558,9 +3582,9 @@ export interface ProductDto {
   productName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId: string;
-  /** @maxLength 64 */
+  /** @maxLength 32 */
   categoryCode: string;
-  /** @maxLength 100 */
+  /** @maxLength 50 */
   categoryName: string;
   itemKind: ProductItemKind;
   /**
@@ -3580,7 +3604,7 @@ export interface ProductDto {
   specificationFiles: AttachmentFileDto[];
   status: ProductStatus;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark: string | null;
@@ -3704,7 +3728,7 @@ export interface CreateProductDto {
    */
   specificationFileIds?: string[];
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -3739,7 +3763,7 @@ export interface UpdateProductDto {
    */
   specificationFileIds?: string[];
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -3803,9 +3827,9 @@ export interface MaterialDto {
   materialName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId: string;
-  /** @maxLength 64 */
+  /** @maxLength 32 */
   categoryCode: string;
-  /** @maxLength 100 */
+  /** @maxLength 50 */
   categoryName: string;
   /**
    * @minLength 1
@@ -3817,7 +3841,7 @@ export interface MaterialDto {
   specValues: string;
   status: ProductStatus;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark: string | null;
@@ -3853,7 +3877,7 @@ export interface CreateMaterialDto {
   /** @maxLength 100 */
   specValues?: string;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -3887,7 +3911,7 @@ export interface UpdateMaterialDto {
   /** @maxLength 100 */
   specValues?: string;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -3914,12 +3938,12 @@ export const ProcessStepType = {
 export interface ProcessStepDto {
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 32
    */
   stepCode: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   stepName: string;
   /**
@@ -3940,7 +3964,7 @@ export interface ProcessStepDto {
   sopFileVersionNo: string | null;
   stepType: ProcessStepType;
   /**
-   * 按 UTF-8 编码计算，最多 65535 字节。
+   * @maxLength 200
    * @nullable
    */
   remark: string | null;
@@ -3973,12 +3997,12 @@ export interface ProcessStepPageDto {
 export interface ProcessStepOptionDto {
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 32
    */
   stepCode: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   stepName: string;
   /**
@@ -4003,12 +4027,12 @@ export interface CreateProcessStepDto {
   status: ProductStatus;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 32
    */
   stepCode: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   stepName: string;
   stepType?: ProcessStepType;
@@ -4018,7 +4042,7 @@ export interface CreateProcessStepDto {
    */
   description?: string | null;
   /**
-   * 按 UTF-8 编码计算，最多 65535 字节。
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -4028,12 +4052,12 @@ export interface UpdateProcessStepDto {
   status?: ProductStatus;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 32
    */
   stepCode?: string;
   /**
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 50
    */
   stepName?: string;
   stepType?: ProcessStepType;
@@ -4043,7 +4067,7 @@ export interface UpdateProcessStepDto {
    */
   description?: string | null;
   /**
-   * 按 UTF-8 编码计算，最多 65535 字节。
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -4096,12 +4120,12 @@ export interface ProcessRouteListItemDto {
   id: string;
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   routeCode: string;
   /**
    * @minLength 1
-   * @maxLength 128
+   * @maxLength 64
    */
   routeName: string;
   status: ProcessRouteStatus;
@@ -4110,7 +4134,7 @@ export interface ProcessRouteListItemDto {
   /** @minimum 0 */
   stepCount: number;
   /**
-   * @maxLength 255
+   * @maxLength 200
    * @nullable
    */
   remark: string | null;
@@ -4145,12 +4169,12 @@ export interface ProcessRouteOptionDto {
   id: string;
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   routeCode: string;
   /**
    * @minLength 1
-   * @maxLength 128
+   * @maxLength 64
    */
   routeName: string;
   status: ProcessRouteOptionDtoStatus;
@@ -4172,7 +4196,7 @@ export interface ProcessRouteStepInputDto {
   sopFileId?: string | null;
   status?: ProductStatus;
   /**
-   * @maxLength 255
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -4181,16 +4205,16 @@ export interface ProcessRouteStepInputDto {
 export interface CreateProcessRouteDto {
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   routeCode: string;
   /**
    * @minLength 1
-   * @maxLength 128
+   * @maxLength 64
    */
   routeName: string;
   /**
-   * @maxLength 255
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -4204,16 +4228,16 @@ export interface CreateProcessRouteDto {
 export interface UpdateProcessRouteDto {
   /**
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 32
    */
   routeCode?: string;
   /**
    * @minLength 1
-   * @maxLength 128
+   * @maxLength 64
    */
   routeName?: string;
   /**
-   * @maxLength 255
+   * @maxLength 200
    * @nullable
    */
   remark?: string | null;
@@ -4270,7 +4294,7 @@ export interface ProcessRouteStepDto {
   sopFileVersionNo: string | null;
   status: ProductStatus;
   /**
-   * @maxLength 255
+   * @maxLength 200
    * @nullable
    */
   remark: string | null;
@@ -4711,7 +4735,7 @@ export interface WorkOrderReasonDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
 }
@@ -4826,7 +4850,7 @@ export interface WorkOrderItemDto {
   /** @nullable */
   ownerEnabled: boolean | null;
   /**
-   * @maxLength 255
+   * @maxLength 100
    * @nullable
    */
   customerName: string | null;
@@ -4841,7 +4865,7 @@ export interface WorkOrderItemDto {
    */
   qualityLevel: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark: string | null;
@@ -4862,7 +4886,7 @@ export interface WorkOrderItemDto {
   /** @nullable */
   cancelledByName: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   cancelReason: string | null;
@@ -4876,7 +4900,7 @@ export interface WorkOrderItemDto {
   /** @nullable */
   closedByName: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   closeReason: string | null;
@@ -5044,7 +5068,7 @@ export interface WorkOrderDetailDto {
   /** @nullable */
   ownerEnabled: boolean | null;
   /**
-   * @maxLength 255
+   * @maxLength 100
    * @nullable
    */
   customerName: string | null;
@@ -5059,7 +5083,7 @@ export interface WorkOrderDetailDto {
    */
   qualityLevel: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark: string | null;
@@ -5080,7 +5104,7 @@ export interface WorkOrderDetailDto {
   /** @nullable */
   cancelledByName: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   cancelReason: string | null;
@@ -5094,7 +5118,7 @@ export interface WorkOrderDetailDto {
   /** @nullable */
   closedByName: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   closeReason: string | null;
@@ -5233,7 +5257,10 @@ export interface WorkOrderOutputPageDto {
 }
 
 export interface CreateWorkOrderDto {
-  /** 按提交的工单号保存，重复时返回 409。 */
+  /**
+   * 按提交的工单号保存，重复时返回 409。
+   * @maxLength 31
+   */
   workOrderNo: string;
   orderType?: WorkOrderType;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -5249,7 +5276,7 @@ export interface CreateWorkOrderDto {
    */
   workOrderOwnerId?: string | null;
   /**
-   * @maxLength 255
+   * @maxLength 100
    * @nullable
    */
   customerName?: string | null;
@@ -5266,7 +5293,7 @@ export interface CreateWorkOrderDto {
   planStartDate: string;
   planEndDate: string;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -5287,7 +5314,7 @@ export interface UpdateWorkOrderDto {
    */
   workOrderOwnerId?: string | null;
   /**
-   * @maxLength 255
+   * @maxLength 100
    * @nullable
    */
   customerName?: string | null;
@@ -5304,7 +5331,7 @@ export interface UpdateWorkOrderDto {
   planStartDate?: string;
   planEndDate?: string;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -5330,8 +5357,8 @@ export interface WorkOrderCloseDto {
    */
   version: number;
   /**
-   * 未生产关闭时必填。完工归档时可省略。
-   * @maxLength 5000
+   * 未生产关闭时须填写关闭原因，最多 200 字。完工归档时可填归档备注，最多 500 字。
+   * @maxLength 500
    * @nullable
    */
   reason?: string | null;
@@ -5611,7 +5638,7 @@ export interface AddTaskMaterialDemandsDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
   /** @minItems 1 */
@@ -5626,7 +5653,7 @@ export interface CloseTaskMaterialDemandDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
 }
@@ -5843,7 +5870,7 @@ export interface ProductionTaskItemDto {
   status: ProductionTaskStatus;
   materialStatus: ProductionTaskItemDtoMaterialStatus;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark: string | null;
@@ -5876,7 +5903,7 @@ export interface ProductionTaskItemDto {
   completedByName: string | null;
   finishMode: ProductionTaskFinishMode | null;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   finishReason: string | null;
@@ -5890,7 +5917,7 @@ export interface ProductionTaskItemDto {
   /** @nullable */
   cancelledByName: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   cancelReason: string | null;
@@ -6088,7 +6115,7 @@ export interface ProductionTaskDetailDto {
   status: ProductionTaskStatus;
   materialStatus: ProductionTaskDetailDtoMaterialStatus;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark: string | null;
@@ -6121,7 +6148,7 @@ export interface ProductionTaskDetailDto {
   completedByName: string | null;
   finishMode: ProductionTaskFinishMode | null;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   finishReason: string | null;
@@ -6135,7 +6162,7 @@ export interface ProductionTaskDetailDto {
   /** @nullable */
   cancelledByName: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 200
    * @nullable
    */
   cancelReason: string | null;
@@ -6150,7 +6177,10 @@ export interface ProductionTaskDetailDto {
 }
 
 export interface CreateProductionTaskDto {
-  /** 按提交的任务号保存，重复时返回 409。 */
+  /**
+   * 按提交的任务号保存，重复时返回 409。
+   * @maxLength 31
+   */
   taskNo: string;
   /** @maxLength 50 */
   productModel: string;
@@ -6167,7 +6197,7 @@ export interface CreateProductionTaskDto {
   /** @nullable */
   planEndDate?: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -6193,7 +6223,10 @@ export interface TaskMaterialDispositionDto {
 }
 
 export interface UpdateProductionTaskDto {
-  /** 按提交的任务号保存，重复时返回 409。 */
+  /**
+   * 按提交的任务号保存，重复时返回 409。
+   * @maxLength 31
+   */
   taskNo?: string;
   /** @maxLength 50 */
   productModel?: string;
@@ -6210,7 +6243,7 @@ export interface UpdateProductionTaskDto {
   /** @nullable */
   planEndDate?: string | null;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -6233,7 +6266,7 @@ export interface UpdateProductionTaskDto {
   orderedRouteStepIds?: string[];
   /**
    * 仅下达后修改订单数量时必填，其他情况不传。
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason?: string;
   /**
@@ -6292,7 +6325,7 @@ export interface FinishProductionTaskDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
   /** 办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。 */
@@ -6308,7 +6341,7 @@ export interface CloseTaskWithMaterialsDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
   /** 办理人已核对的所有待关闭需求行及版本。无待关闭需求时可省略。 */
@@ -6761,7 +6794,7 @@ export interface CorrectAuxiliaryReportDto {
   operatorId: string;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
   /**
@@ -7074,7 +7107,7 @@ export interface CreateProductionTrackingCardDto {
    */
   personnelId: string;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -7094,7 +7127,7 @@ export interface CreateProductionTrackingCardsDto {
    */
   personnelId: string;
   /**
-   * @maxLength 5000
+   * @maxLength 500
    * @nullable
    */
   remark?: string | null;
@@ -7202,7 +7235,7 @@ export interface CorrectProductionTrackingReportDto {
   operatorId: string;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
   /**
@@ -7299,7 +7332,7 @@ export interface VoidProductionTrackingCardDto {
   version: number;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
 }
@@ -7331,7 +7364,7 @@ export interface BakingTrayPageDto {
 }
 
 export interface BakingTrayRemarkDto {
-  /** @maxLength 255 */
+  /** @maxLength 200 */
   remark: string;
 }
 
@@ -7341,7 +7374,7 @@ export interface BakingTrayResultDto {
 }
 
 export interface RegisterBakingTrayBatchDto {
-  /** @maxLength 255 */
+  /** @maxLength 200 */
   remark: string;
   /**
    * @minimum 1
@@ -7361,7 +7394,7 @@ export interface EditBakingTrayDto {
    * @maximum 4294967295
    */
   version: number;
-  /** @maxLength 255 */
+  /** @maxLength 200 */
   remark: string;
 }
 
@@ -7519,7 +7552,7 @@ export interface SaveTrackingItemMarksDto {
   personnelId: string;
   /**
    * 改号或解绑时必填。
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason?: string;
   /**
@@ -7680,7 +7713,7 @@ export interface CreateTrackingAbnormalityDto {
    * @minItems 1
    * @maxItems 20
    * @items.minLength 1
-   * @items.maxLength 5000
+   * @items.maxLength 50
    */
   labels: string[];
   /**
@@ -7733,7 +7766,7 @@ export interface CorrectTrackingScrapDto {
   scrappedItemMarkIds: string[];
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
 }
@@ -7813,7 +7846,7 @@ export interface AdjustTrackingQuantityDto {
   quantity: number;
   /**
    * @minLength 1
-   * @maxLength 5000
+   * @maxLength 200
    */
   reason: string;
 }
@@ -8176,7 +8209,7 @@ export type ListInventoryBalancesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialId?: string;
@@ -8205,7 +8238,7 @@ export type ListInventoryBatchesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   kind: ListInventoryBatchesKind;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -8246,7 +8279,7 @@ export type ListInventoryBatchOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   kind: ListInventoryBatchOptionsKind;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -8309,7 +8342,7 @@ export type ListInventoryItemOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   kind: ListInventoryItemOptionsKind;
 };
@@ -8351,7 +8384,7 @@ export type ListInventoryOrdersParams = {
   orderNo?: string;
   /**
    * 按明细中的物料或产品编码、名称查询
-   * @maxLength 200
+   * @maxLength 100
    */
   itemKeyword?: string;
   /**
@@ -8465,7 +8498,7 @@ export type ListOutputInboundCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
 };
 
@@ -8477,7 +8510,7 @@ export type ListPurchaseDraftSourcesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
 };
 
@@ -8489,7 +8522,7 @@ export type ListPurchaseInboundBatchesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   purchaseOrderLineId: string;
@@ -8503,7 +8536,7 @@ export type ListPurchaseInboundSourcesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   receiptId?: string;
@@ -8661,7 +8694,7 @@ export type ListInventoryMaterialAllocationTasksParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
@@ -8685,7 +8718,7 @@ export type ListInventoryMaterialAllocationDemandsParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   /**
    * 精确匹配库存批号
@@ -8719,7 +8752,7 @@ export type ListInventoryMaterialAllocationsParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   /**
    * 精确匹配库存批号
@@ -8747,7 +8780,7 @@ export type ListProductionIssueTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
 };
 
@@ -8759,7 +8792,7 @@ export type ListProductionReturnTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
 };
 
@@ -8771,7 +8804,7 @@ export type ListProductionIssueCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
@@ -8785,7 +8818,7 @@ export type ListProductionReturnCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 200 */
+  /** @maxLength 100 */
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
@@ -8868,7 +8901,7 @@ export type ListProductCategoryOptionsParams = {
   pageSize?: number;
   status?: ProductStatus;
   itemKind?: ProductCategoryKind;
-  /** @maxLength 255 */
+  /** @maxLength 100 */
   keyword?: string;
 };
 
@@ -8884,7 +8917,7 @@ export type ListProductsParams = {
    */
   pageSize?: number;
   status?: ProductStatus;
-  /** @maxLength 255 */
+  /** @maxLength 100 */
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId?: string;
@@ -8902,7 +8935,7 @@ export type ListBomMaterialOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 255 */
+  /** @maxLength 100 */
   keyword?: string;
 };
 
@@ -8918,7 +8951,7 @@ export type ListTechnicalFilesParams = {
    */
   pageSize?: number;
   status?: ProductStatus;
-  /** @maxLength 255 */
+  /** @maxLength 100 */
   keyword?: string;
   storageProvider?: TechnicalFileStorageProvider;
   fileType?: TechnicalFileType;
@@ -8936,7 +8969,7 @@ export type ListMaterialsParams = {
    */
   pageSize?: number;
   status?: ProductStatus;
-  /** @maxLength 255 */
+  /** @maxLength 100 */
   keyword?: string;
   /**
    * 精确查询物料编码。
@@ -8968,7 +9001,7 @@ export type ListProcessStepsParams = {
   pageSize?: number;
   status?: ProductStatus;
   stepType?: ProcessStepType;
-  /** @maxLength 255 */
+  /** @maxLength 100 */
   keyword?: string;
 };
 
@@ -8983,7 +9016,7 @@ export type ListProcessRoutesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 255 */
+  /** @maxLength 100 */
   keyword?: string;
   status?: ProcessRouteStatus;
 };
@@ -9647,7 +9680,7 @@ export type ListBakingTraysParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
+  /** @maxLength 150 */
   keyword?: string;
   occupied?: boolean;
 };
@@ -9669,7 +9702,7 @@ export type ListProductionTrackingItemMarksParams = {
   cardId?: string;
   /** @maxLength 150 */
   cardNo?: string;
-  /** @maxLength 160 */
+  /** @maxLength 32 */
   keyword?: string;
   status?: TrackingItemMarkFilter;
 };
@@ -9698,7 +9731,7 @@ export type ListProductionTrackingAbnormalityLabelsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 5000 */
+  /** @maxLength 50 */
   keyword?: string;
 };
 

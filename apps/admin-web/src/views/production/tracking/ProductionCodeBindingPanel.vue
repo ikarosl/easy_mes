@@ -97,7 +97,6 @@
               :placeholder="
                 trayMode ? '扫描烤盘二维码或输入 p-序号' : '扫码或输入完整卡号，仅查询追踪卡'
               "
-              maxlength="150"
               clearable
               @input="cardInputChanged"
               @compositionstart="composing = true"
@@ -123,7 +122,6 @@
             aria-describedby="binding-mark-code-feedback"
             aria-required="true"
             placeholder="绑定后自动递增，可修改，整页刷新留空"
-            :maxlength="trackingItemMarkCodeMaxLength"
             inputmode="numeric"
             @blur="normalizeMarkCode"
             @keydown.enter.prevent="bind()"
@@ -365,11 +363,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-  trackingItemMarkCodeMaxLength,
-  trackingPermissions,
-  workbenchPermissions,
-} from '@mes/contracts/production';
+import { isScanTooLong } from './tracking-scan';
+import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -643,6 +638,10 @@ async function lookupCard(scanned?: string): Promise<void> {
   )
     return;
   const input = scanned ?? cardNo.value;
+  if (isScanTooLong(input)) {
+    if (scanned) clearLookup();
+    return;
+  }
   const code = trayMode.value ? input.trim() : normalizeTrackingCardNo(input);
   if (!code) return;
   manualCardDraft.value = false;

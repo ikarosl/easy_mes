@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { productMaxLength } from '@mes/contracts/product';
 import { ElMessage } from 'element-plus';
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import { getRequestError } from '../../api/http';
@@ -46,7 +47,7 @@ const { items, loading, failed, hasMore, open, search, refresh, loadMore } =
   usePagedSearchOptions<ProductCategoryOptionDto>({
     active: () => props.active,
     pageSize: 20,
-    keywordLimit: 255,
+    keywordLimit: productMaxLength.keyword,
     onError: (cause) => reportError(cause, '分类选项未加载，请重试。'),
     async fetchPage(query, signal) {
       const { data } = await listProductCategoryOptions(

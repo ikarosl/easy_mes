@@ -9,23 +9,25 @@
     @cancel="emit('cancel')"
     @clear="emit('apply', { materialCode: '', batchCode: '', demandId: '' })"
   >
-    <el-form-item label="物料编码">
+    <el-form-item
+      label="物料编码"
+      :error="materialCodeError"
+    >
       <el-input
         :id="fieldId('materialCode')"
         v-model="draft.materialCode"
         placeholder="精确匹配"
-        :maxlength="50"
-        :count-graphemes="codePointLength"
         clearable
       />
     </el-form-item>
-    <el-form-item label="库存批号">
+    <el-form-item
+      label="库存批号"
+      :error="batchCodeError"
+    >
       <el-input
         :id="fieldId('batchCode')"
         v-model="draft.batchCode"
         placeholder="精确匹配"
-        :maxlength="100"
-        :count-graphemes="codePointLength"
         clearable
       />
     </el-form-item>
@@ -40,7 +42,7 @@
         :aria-invalid="demandError ? 'true' : undefined"
         :aria-describedby="demandError ? fieldId('demand-error') : undefined"
         clearable
-        @input="demandError = ''"
+        @input="checkDemandLength"
       />
       <template #error="{ error }">
         <div
@@ -56,7 +58,10 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref, useId, watch } from 'vue';
+import { inventoryMaxLength } from '@mes/contracts/inventory';
+import { productMaxLength } from '@mes/contracts/product';
+import { textLength } from '@mes/contracts/text';
+import { computed, nextTick, onMounted, reactive, ref, useId, watch } from 'vue';
 import CompactFilterPanel from '../../components/CompactFilterPanel.vue';
 import { normalizeAllocationDemandId, type AllocationMaterialFilters } from './allocation-filters';
 
@@ -68,6 +73,16 @@ const props = defineProps<{
 const emit = defineEmits<{ apply: [filters: AllocationMaterialFilters]; cancel: [] }>();
 
 const draft = reactive({ ...props.filters });
+const materialCodeError = computed(() =>
+  textLength(draft.materialCode.trim()) > productMaxLength.itemCode
+    ? `物料编码最多 ${productMaxLength.itemCode} 个字符。`
+    : '',
+);
+const batchCodeError = computed(() =>
+  textLength(draft.batchCode.trim()) > inventoryMaxLength.keyword
+    ? `库存批号最多 ${inventoryMaxLength.keyword} 个字符。`
+    : '',
+);
 const demandError = ref('');
 const id = useId();
 
@@ -80,12 +95,16 @@ async function focusField(key = props.focusKey ?? 'materialCode'): Promise<void>
   if (!props.disabled) document.getElementById(fieldId(key))?.focus();
 }
 
-function codePointLength(value: string): number {
-  return Array.from(value).length;
+function checkDemandLength(value: string): void {
+  demandError.value = value.trim().replace(/^#/, '').length > 20 ? '需求编号最多 20 位。' : '';
 }
 
 function apply(): void {
   if (props.disabled) return;
+  if (materialCodeError.value || batchCodeError.value) {
+    void focusField(materialCodeError.value ? 'materialCode' : 'batchCode');
+    return;
+  }
   const demandId = normalizeAllocationDemandId(draft.demandId);
   if (draft.demandId.trim() && !demandId) {
     demandError.value = '请填写 1 至 18446744073709551615，可加 # 前缀。';

@@ -1,5 +1,6 @@
 import {
   defaultWorkOrderType,
+  workOrderMaxLength,
   workOrderQuantityMax,
   type TaskStatus,
   type WorkOrderAction,
@@ -9,6 +10,7 @@ import {
   type WorkOrderTaskProgress,
   type WorkOrderType,
 } from '@mes/contracts/production';
+import { textLength } from '@mes/contracts/text';
 import { normalizeDateOnly } from '@mes/utils';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 
@@ -176,6 +178,13 @@ export function resolveWorkOrderCloseType(
   }
   if (!reason) {
     throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写未生产关闭原因');
+  }
+  if (textLength(reason) > workOrderMaxLength.reason) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      `关闭原因最多可填写 ${workOrderMaxLength.reason} 个字符`,
+    );
   }
   return 'unproduced';
 }

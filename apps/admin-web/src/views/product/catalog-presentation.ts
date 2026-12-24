@@ -1,3 +1,4 @@
+import { textLength } from '@mes/contracts/text';
 import { formatBeijingDateTime } from '@mes/utils';
 import type { ProductDto, ProductStatus } from '../../api/generated/api.schemas';
 
@@ -19,5 +20,5 @@ export function catalogDateTime(value: string | null): string {
 
 export function checkCatalogText(value: string, label: string, max: number): string | undefined {
   if (!value.trim()) return `请输入${label}。`;
-  if ([...value.trim()].length > max) return `${label}不能超过 ${max} 个字符。`;
+  if (textLength(value.trim()) > max) return `${label}不能超过 ${max} 个字符。`;
 }

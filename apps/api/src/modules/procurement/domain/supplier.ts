@@ -1,3 +1,5 @@
+import { procurementMaxLength } from '@mes/contracts/procurement';
+import { textLength } from '@mes/contracts/text';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 
 export const supplierPermissions = {
@@ -6,7 +8,6 @@ export const supplierPermissions = {
   update: 'procurement:suppliers:update',
 } as const;
 
-export const supplierNameMaxLength = 100;
 export const supplierVersionMax = 4294967295;
 export const supplierErrorCodes = {
   nameTaken: 'SUPPLIER_NAME_TAKEN',
@@ -24,11 +25,11 @@ export interface Supplier {
 
 export function normalizeSupplierName(supplierName: string): string {
   const normalized = supplierName.trim();
-  if (!normalized || [...normalized].length > supplierNameMaxLength) {
+  if (!normalized || textLength(normalized) > procurementMaxLength.supplierName) {
     throw new BusinessRuleError(
       'invalid-input',
       'VALIDATION_ERROR',
-      `供应商名称不能为空且最多允许 ${supplierNameMaxLength} 个字符`,
+      `供应商名称不能为空且最多允许 ${procurementMaxLength.supplierName} 个字符`,
     );
   }
   return normalized;

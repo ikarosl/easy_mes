@@ -76,7 +76,7 @@
             <el-input
               :model-value="column.label"
               :disabled="disabled || confirming"
-              :maxlength="jsonTableLimits.labelLength"
+              v-bind="textLimit(jsonTableLimits.labelLength)"
               placeholder="列名（必填）"
               :aria-label="`第 ${index + 1} 列列名`"
               aria-required="true"
@@ -94,7 +94,7 @@
             v-else
             :model-value="row[column.key] ?? ''"
             :disabled="disabled || confirming"
-            :maxlength="jsonTableLimits.cellLength"
+            v-bind="textLimit(jsonTableLimits.cellLength)"
             :aria-label="`${column.label || `第 ${index + 1} 列`}，第 ${$index + 1} 行`"
             @update:model-value="changeCell($index, column.key, $event)"
           />
@@ -130,6 +130,7 @@
 import { onScopeDispose, ref, useId, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { jsonTableLimits, type JsonTableData } from '@mes/utils';
+import { textLimit } from '../../../text-limit';
 import { RouteMessageBox } from '../../../utils/route-message-box';
 const props = defineProps<{ modelValue: JsonTableData; readonly?: boolean; disabled?: boolean }>();
 const emit = defineEmits<{ (event: 'update:modelValue', value: JsonTableData): void }>();

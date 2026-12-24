@@ -54,7 +54,7 @@
         ><el-input
           v-model="draft.keyword"
           clearable
-          :maxlength="workOrderMaxLength.keyword"
+          v-bind="textLimit(workOrderMaxLength.keyword)"
           placeholder="单号、产品编码或名称"
       /></el-form-item>
       <el-form-item class="filter-actions"
@@ -223,6 +223,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import type {
   DashboardOptionDto,
   DashboardOptionPageDto,

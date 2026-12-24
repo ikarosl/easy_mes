@@ -1,7 +1,7 @@
 import {
+  procurementMaxLength,
   incomingInspectionMethods,
   incomingInspectionQuantityMax,
-  incomingInspectionTextMaxLength,
 } from '@mes/contracts/procurement';
 import { jsonTableLimits, type JsonTableData } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
@@ -14,10 +14,10 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import type {
   IncomingInspectionHeader,
@@ -35,10 +35,13 @@ export class InspectionIdParamDto {
 }
 
 export class InspectionReceiptsQueryDto extends SupplierQueryDto {
-  @ApiPropertyOptional({ maxLength: 100, description: '按完整到货单号精确筛选' })
+  @ApiPropertyOptional({
+    maxLength: procurementMaxLength.receiptNo,
+    description: '按完整到货单号精确筛选',
+  })
   @IsOptional()
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(procurementMaxLength.receiptNo)
   receiptNo?: string;
 
   @ApiPropertyOptional({ description: '筛选已作废或有效到货。省略时查询全部。' })
@@ -57,10 +60,32 @@ export class InspectionReportHistoryQueryDto extends PickType(SupplierQueryDto, 
   'pageSize',
 ]) {}
 
-class InspectionTableColumnDto {
+class SavedInspectionColumnDto {
   @ApiProperty({ pattern: '^[A-Za-z][A-Za-z0-9_]{0,63}$' })
   key!: string;
 
+  @ApiProperty({ minLength: 1 })
+  label!: string;
+}
+
+const inspectionRows = {
+  type: 'array' as const,
+  minItems: 1,
+  maxItems: jsonTableLimits.rows,
+};
+
+class SavedInspectionTableDto implements JsonTableData {
+  @ApiProperty({ type: [SavedInspectionColumnDto], minItems: 1, maxItems: jsonTableLimits.columns })
+  columns!: SavedInspectionColumnDto[];
+
+  @ApiProperty({
+    ...inspectionRows,
+    items: { type: 'object', additionalProperties: { type: 'string' } },
+  })
+  rows!: Record<string, string>[];
+}
+
+class InspectionTableColumnDto extends PickType(SavedInspectionColumnDto, ['key']) {
   @ApiProperty({ minLength: 1, maxLength: jsonTableLimits.labelLength })
   label!: string;
 }
@@ -70,9 +95,7 @@ export class InspectionTableDto implements JsonTableData {
   columns!: InspectionTableColumnDto[];
 
   @ApiProperty({
-    type: 'array',
-    minItems: 1,
-    maxItems: jsonTableLimits.rows,
+    ...inspectionRows,
     items: {
       type: 'object',
       additionalProperties: { type: 'string', maxLength: jsonTableLimits.cellLength },
@@ -107,10 +130,14 @@ export class CreateIncomingInspectionReportDto implements IncomingInspectionRepo
   @IsString()
   expiresOn?: string | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: incomingInspectionTextMaxLength })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: procurementMaxLength.inspectionRemark,
+  })
   @IsOptional()
   @IsString()
-  @MaxLength(incomingInspectionTextMaxLength)
+  @MaxTextLength(procurementMaxLength.inspectionRemark)
   resultNote?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, pattern: databaseIdPattern.source })
@@ -118,10 +145,14 @@ export class CreateIncomingInspectionReportDto implements IncomingInspectionRepo
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   previousRecordId?: string | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: incomingInspectionTextMaxLength })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: procurementMaxLength.correctionReason,
+  })
   @IsOptional()
   @IsString()
-  @MaxLength(incomingInspectionTextMaxLength)
+  @MaxTextLength(procurementMaxLength.correctionReason)
   correctionReason?: string | null;
 
   @ApiProperty({ type: InspectionTableDto })
@@ -161,7 +192,7 @@ export class InspectionReportDto
   @ApiProperty({ type: String, format: 'date', nullable: true }) expiresOn!: string | null;
   @ApiProperty({ type: String, nullable: true }) resultNote!: string | null;
   @ApiProperty({ type: String, nullable: true }) correctionReason!: string | null;
-  @ApiProperty({ type: InspectionTableDto }) inspectionDetails!: InspectionTableDto;
+  @ApiProperty({ type: SavedInspectionTableDto }) inspectionDetails!: SavedInspectionTableDto;
 }
 
 export class InspectionReceiptLineDto extends InspectionReportHeaderDto {

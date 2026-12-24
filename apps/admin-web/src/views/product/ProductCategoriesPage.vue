@@ -13,7 +13,7 @@
         <el-form-item label="分类编码">
           <el-input
             v-model="query.categoryCode"
-            :maxlength="catalogTextLengths.categoryCode"
+            v-bind="textLimit(catalogTextLengths.categoryCodeQuery)"
             placeholder="请输入分类编码"
             clearable
           />
@@ -21,7 +21,7 @@
         <el-form-item label="分类名称">
           <el-input
             v-model="query.categoryName"
-            :maxlength="catalogTextLengths.categoryName"
+            v-bind="textLimit(catalogTextLengths.categoryNameQuery)"
             placeholder="请输入分类名称"
             clearable
           />
@@ -228,7 +228,7 @@
       >
         <el-input
           v-model="draft.fields.categoryCode"
-          :maxlength="catalogTextLengths.categoryCode"
+          v-bind="textLimit(catalogTextLengths.categoryCode)"
           placeholder="请输入分类编码"
           @input="clearFieldError('categoryCode')"
         />
@@ -240,7 +240,7 @@
       >
         <el-input
           v-model="draft.fields.categoryName"
-          :maxlength="catalogTextLengths.categoryName"
+          v-bind="textLimit(catalogTextLengths.categoryName)"
           placeholder="请输入分类名称"
           @input="clearFieldError('categoryName')"
         />
@@ -260,9 +260,10 @@
       >
         <el-input
           v-model="draft.fields.remark"
+          v-bind="textLimit(catalogTextLengths.remark)"
           type="textarea"
+          show-word-limit
           :rows="3"
-          :maxlength="catalogTextLengths.remark"
           placeholder="可填写分类说明"
           @input="clearFieldError('remark')"
         />
@@ -305,6 +306,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { computed, reactive, shallowRef } from 'vue';

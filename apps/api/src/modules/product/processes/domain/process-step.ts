@@ -17,12 +17,7 @@ export const processStepErrorCodes = {
   notAvailable: 'PROCESS_STEP_NOT_AVAILABLE',
 } as const;
 
-export const processStepMaxLength = {
-  code: 100,
-  name: 100,
-  description: 255,
-  remarkBytes: 65_535,
-};
+export { processStepMaxLength } from '@mes/contracts/product';
 
 export interface ProcessStepFields {
   stepType: ProcessStepType;

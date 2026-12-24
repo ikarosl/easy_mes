@@ -203,7 +203,7 @@
             v-model="reason"
             type="textarea"
             :rows="3"
-            maxlength="2000"
+            v-bind="textLimit(noteLimit)"
             show-word-limit
           />
         </el-form-item>
@@ -229,7 +229,13 @@
 </template>
 
 <script setup lang="ts">
-import { purchaseLineStatusLabels, purchaseOrderStatusLabels } from '@mes/contracts/procurement';
+import {
+  procurementMaxLength,
+  purchaseLineStatusLabels,
+  purchaseOrderStatusLabels,
+} from '@mes/contracts/procurement';
+import { textLength } from '@mes/contracts/text';
+import { textLimit } from '../../text-limit';
 import {
   calculateAccruedPurchaseAmount,
   calculatePurchaseLineAmount,
@@ -317,6 +323,11 @@ const command = useIdempotentSubmission<DocumentResultDto>(
 const { submitting, failure, unconfirmed, retryable, conflict } = command;
 const visible = computed(() => Boolean(target.value));
 const actionLabel = computed(() => labels[action.value]);
+const noteLimit = computed(() =>
+  action.value === 'update-pricing'
+    ? procurementMaxLength.pricingNote
+    : procurementMaxLength.reason,
+);
 const openCount = computed(
   () => target.value?.order.lines.filter((line) => line.status === 'open').length ?? 0,
 );
@@ -430,6 +441,10 @@ async function save(): Promise<void> {
   formError.value = '';
   if (type !== 'place' && type !== 'update-pricing' && !note) {
     formError.value = '请填写办理原因。';
+    return;
+  }
+  if (type !== 'place' && textLength(note) > noteLimit.value) {
+    formError.value = `${type === 'update-pricing' ? '备注' : '原因'}最多填写 ${noteLimit.value} 个字符。`;
     return;
   }
   const gift = giftQuantity.value.trim();
