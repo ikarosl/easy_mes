@@ -8,7 +8,7 @@ import type { RoleRow } from './role-fields';
 
 type RoleFilters = Omit<ListIdentityRolesParams, 'page' | 'pageSize'>;
 const emptyQuery = {
-  keyword: '',
+  description: '',
   name: '',
   code: '',
   status: '' as RoleRow['status'] | '',
@@ -86,7 +86,7 @@ export function useSystemRoles(hasCurrentSession: () => boolean, pageActive: Ref
 
   function handleSearch(): void {
     const filters: RoleFilters = {
-      keyword: query.keyword.trim() || undefined,
+      description: query.description.trim() || undefined,
       name: query.name.trim() || undefined,
       code: query.code.trim() || undefined,
       status: query.status || undefined,

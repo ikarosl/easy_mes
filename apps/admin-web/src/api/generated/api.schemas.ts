@@ -7894,7 +7894,7 @@ export type ListIdentityRolesParams = {
   pageSize?: number;
   status?: ListIdentityRolesStatus;
   /** @maxLength 64 */
-  keyword?: string;
+  description?: string;
   /** @maxLength 64 */
   name?: string;
   /** @maxLength 64 */

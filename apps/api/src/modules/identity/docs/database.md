@@ -78,6 +78,8 @@
 | `user_id` | `BIGINT UNSIGNED` | 必填 | 对应 `identity_user.id` |
 | `role_id` | `BIGINT UNSIGNED` | 必填 | 对应 `identity_role.id` |
 
+[角色管理](../README.md#怎样按名称编码和说明查角色)按角色分页，总数只查未删除且满足条件的角色。用户数按当页角色的分配记录统计，停用账号仍计入。
+
 每行表示给一个账号分配一个角色。主键为 `(user_id, role_id)`，支持按账号查询角色并防止重复分配。普通索引 `idx_identity_user_role_role_id` 支持按角色统计成员、在删除前检查引用。账号的有效权限取已启用且未删除角色的权限并集。
 
 ## 5. `identity_role_permission`：角色可以做什么？

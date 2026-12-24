@@ -49,7 +49,7 @@ export class IdentityRoleService {
   list(query: IdentityRoleListFilter): Promise<IdentityRolePage> {
     return this.repository.list({
       ...query,
-      keyword: query.keyword?.trim() || undefined,
+      description: query.description?.trim() || undefined,
       name: query.name?.trim() || undefined,
       code: query.code?.trim() || undefined,
     });

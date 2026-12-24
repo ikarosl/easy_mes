@@ -7,19 +7,12 @@
         :model="query"
         @submit.prevent="handleSearch"
       >
-        <el-form-item label="关键字：">
-          <el-input
-            v-model="query.keyword"
-            v-bind="textLimit(identityNameMaxLength)"
-            clearable
-            placeholder="角色名称、编码或描述"
-          />
-        </el-form-item>
         <el-form-item label="角色名称：">
           <el-input
             v-model="query.name"
             v-bind="textLimit(identityNameMaxLength)"
             clearable
+            @clear="handleSearch"
             placeholder="请输入角色名称"
           />
         </el-form-item>
@@ -28,12 +21,16 @@
             v-model="query.code"
             v-bind="textLimit(identityNameMaxLength)"
             clearable
+            @clear="handleSearch"
             placeholder="请输入角色编码"
           />
         </el-form-item>
         <el-form-item label="状态：">
           <el-select
             v-model="query.status"
+            :value-on-clear="''"
+            clearable
+            @clear="handleSearch"
             placeholder="全部"
           >
             <el-option
@@ -55,6 +52,31 @@
             >查询</el-button
           >
           <el-button @click="resetQuery">重置</el-button>
+          <el-button
+            link
+            type="primary"
+            :aria-expanded="moreFilters"
+            @click="moreFilters = !moreFilters"
+          >
+            {{ moreFilters ? '收起筛选' : '更多筛选'
+            }}<span v-if="!moreFilters && query.description.trim()">（1）</span>
+            <el-icon class="el-icon--right"
+              ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
+            /></el-icon>
+          </el-button>
+        </el-form-item>
+        <el-form-item
+          v-if="moreFilters"
+          class="extra-filter"
+          label="角色说明："
+        >
+          <el-input
+            v-model="query.description"
+            v-bind="textLimit(identityNameMaxLength)"
+            clearable
+            @clear="handleSearch"
+            placeholder="请输入角色说明"
+          />
         </el-form-item>
       </el-form>
     </div>
@@ -106,7 +128,11 @@
           min-width="120"
         >
           <template #default="{ row }">
-            <span class="role-name">{{ row.name }}</span>
+            <span
+              class="role-name"
+              :title="row.description || undefined"
+              >{{ row.name }}</span
+            >
           </template>
         </el-table-column>
         <el-table-column
@@ -209,7 +235,7 @@ import {
   identityRoleDescriptionMaxLength,
 } from '@mes/contracts/identity';
 import { textLimit } from '../../text-limit';
-import { Plus, Refresh } from '@element-plus/icons-vue';
+import { ArrowDown, ArrowUp, Plus, Refresh } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import {
   computed,
@@ -262,6 +288,7 @@ type SaveFailure = { kind: 'conflict' } | { kind: 'unconfirmed'; submitted: Crea
 const auth = useAuthStore();
 const sessionGeneration = auth.sessionGeneration;
 const pageActive = ref(true);
+const moreFilters = ref(false);
 let disposed = false;
 
 function hasCurrentSession(): boolean {
@@ -650,6 +677,10 @@ onScopeDispose(() => {
   min-height: 34px;
   border-radius: 6px;
   box-shadow: 0 0 0 1px #e5e7eb inset;
+}
+.extra-filter {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 .query-actions {
   margin-left: auto;

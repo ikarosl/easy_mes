@@ -35,7 +35,7 @@ export class ListIdentityRolesQueryDto extends PickType(ListIdentityUsersQueryDt
   @Transform(trimText)
   @IsString()
   @MaxTextLength(identityNameMaxLength)
-  keyword?: string;
+  description?: string;
 
   @ApiPropertyOptional({ maxLength: identityNameMaxLength })
   @IsOptional()
