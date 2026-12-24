@@ -5,6 +5,7 @@ import { correctStockLine } from './infrastructure/stock-line-correction.js';
 import { updateBatchDetails } from './infrastructure/update-batch-details.js';
 import { updateBatchStatus } from './infrastructure/update-batch-status.js';
 import { updateBatchSupplier } from './infrastructure/update-batch-supplier.js';
+import { listBatchHistory } from './infrastructure/queries/batch-history.js';
 import { listPurchaseDraftSources } from './infrastructure/queries/purchase-source-options.js';
 import { InventoryRepository } from './application/inventory.repository.js';
 import {
@@ -68,6 +69,7 @@ const inventoryRepository = {
   listBalances,
   listMaterialDemands: listOutstandingMaterialDemands,
   listBatches,
+  listBatchHistory,
   listItemOptions,
   listOrders,
   listPurchaseInboundRecords,

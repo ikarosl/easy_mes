@@ -24,7 +24,7 @@
 
 [追踪卡报工更正历史](../../../modules/production/tracking/core/infrastructure/queries/mysql-tracking-report-corrections-query.ts)以本站作业 ID 为 `target_id`，按 `production.tracking.visit.correct_report` 查日志。从 `before_data` 和 `after_data` 读取更正前后的操作员、报废量和报工量，按各自的报工量加报废量显示投入量。从 `after_data` 读取办理组长和原因。`quantitiesChanged` 为真表示组长在更正报工时单独改过数量。登录账号和时间取 `actor_id` 与 `created_at`，按时间和日志 `id` 分页。
 
-[批次资料](../../../modules/inventory/docs/database.md#批次档案)的操作日志以库存批次 ID 为目标。查入库行历史时，以入库行 ID 为目标的 `inventory.inbound.purchase_source` 记录可用于核对曾变更的采购行、到货行和原因。[已确认入库行](../../../modules/inventory/docs/purchase-inbound-design.md#选哪种入库确认后还能改什么)不再提供修改来源的操作。
+[批次资料](../../../modules/inventory/docs/database.md#批次档案)的操作日志以库存批次 ID 为目标。[库存批次历史查询](../../../modules/inventory/infrastructure/queries/batch-history.ts)按批次 ID 和操作编码读取上表七个字段，只从 `inventory.batch.status` 和 `inventory.batch.details` 提取状态、原因及资料差异。查入库行历史时，以入库行 ID 为目标的 `inventory.inbound.purchase_source` 记录可用于核对曾变更的采购行、到货行和原因。[已确认入库行](../../../modules/inventory/docs/purchase-inbound-design.md#选哪种入库确认后还能改什么)不再提供修改来源的操作。
 
 [采购单历史查询](../../../modules/procurement/infrastructure/queries/mysql-purchase-order-history.ts)读取上文列出的七个日志字段，以采购主单 ID 为目标。行操作和主单操作都从同一组采购日志读取。查询一行时，在单内按物料 ID 匹配变更前后的业务字段，草稿编辑重建行 ID 也能查到该物料的变更。
 

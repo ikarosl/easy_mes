@@ -7,6 +7,7 @@ import type { OutstandingMaterialDemand } from '../../production/public.js';
 import type {
   InventoryBalance,
   InventoryBatch,
+  InventoryBatchHistory,
   InventoryDirection,
   InventoryItemOption,
   InventoryKind,
@@ -184,6 +185,11 @@ export abstract class InventoryRepository {
   abstract listBatches(
     query: StockSearch & { kind: InventoryKind },
   ): Promise<InventoryPage<InventoryBatch>>;
+  abstract listBatchHistory(
+    id: string,
+    query: Pick<StockSearch, 'page' | 'pageSize'>,
+    canViewMaterials: boolean,
+  ): Promise<InventoryPage<InventoryBatchHistory>>;
   abstract listItemOptions(
     query: StockSearch & { kind: InventoryKind },
   ): Promise<InventoryPage<InventoryItemOption>>;

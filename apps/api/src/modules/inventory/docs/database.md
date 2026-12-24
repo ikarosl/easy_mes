@@ -63,7 +63,7 @@
 | `manual_unit_price VARCHAR(100)`（可空）、`price_source VARCHAR(16)`（可空） | 手动单价沿用采购报价的非负十进制输入。默认采用 `manual` 手动价或 `purchase` 采购推算价，未选择时留空。采购推算价按[采购取价公式](../../procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算)实时计算，批次修改用版本号核对。 |
 | `batch_status VARCHAR(24)`、`version INT UNSIGNED`、`created_by`、`created_at` | 初始 `available`，冻结为 `frozen`。`disabled` 仅供查询，不允许转入或转出。版本默认 1。保留建批人和建批时间。 |
 
-批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录有效期至、库位、参数和批次备注，`inventory.batch.status` 记录批次状态变更原因、前后状态和状态变更时的批次版本，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
+批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录有效期至、库位、参数/信息和批次备注，`inventory.batch.status` 记录批次状态变更原因、前后状态和状态变更时的批次版本，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。[批次变更记录](../README.md#怎样查批次变更记录)按批次实际所属的物料或成品核对查看权限，只读取批次状态和批次资料两类操作。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
 
 ### 库位名称保存在哪里？
 

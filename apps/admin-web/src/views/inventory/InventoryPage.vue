@@ -45,7 +45,7 @@
         :create-from-receipt-line-id="createFromReceiptLineId"
         :inbound-filters="inboundFilters"
         @open-order="openOrder"
-        @open-batch="openBatch"
+        @open-batch="(id, transactionId) => openBatch(id, 'transactions', transactionId)"
         @close-location="closeLocation"
         @changed-balance="balanceRevision += 1"
         @changed-allocations="issueDraftRevision += 1"
@@ -64,6 +64,7 @@
       @open-order="openOrder"
       @open-allocations="openAllocations"
       @change-material-view="changeMaterialView"
+      @change-batch-view="changeBatchView"
       @clear-trace="clearTrace"
       @close="closeLocation"
     />
@@ -108,6 +109,7 @@ import {
   inventoryRouteNames,
   inventoryTabLabels,
   isMaterialStockView,
+  type BatchView,
   type InboundFilters,
   type InventoryTab,
   type MaterialAllocationScope,
@@ -197,6 +199,7 @@ const stockLocation = computed((): StockLocation | undefined => {
   return {
     materialId,
     batchId,
+    batchView: query.value.batchView === 'history' ? 'history' : 'transactions',
     materialView: isMaterialStockView(materialView) ? materialView : 'available',
     transactionId: inventoryId(query.value.transactionId),
   };
@@ -312,7 +315,7 @@ async function openTaskAllocations(taskId: string): Promise<void> {
   });
 }
 
-function openBatch(id: string, transactionId?: string): void {
+function openBatch(id: string, view: BatchView, transactionId?: string): void {
   if (!canViewStock.value) return;
   openLocation(
     inventoryLocation(props.kind, tab.value, {
@@ -320,9 +323,18 @@ function openBatch(id: string, transactionId?: string): void {
       materialId: stockLocation.value?.materialId,
       materialView: stockLocation.value?.materialView,
       batchId: id,
+      batchView: view === 'history' ? view : undefined,
       transactionId,
     }),
   );
+}
+
+function changeBatchView(view: BatchView): void {
+  if (!stockLocation.value?.batchId || route.name !== routeName) return;
+  void router.replace({
+    name: routeName,
+    query: { ...query.value, batchView: view === 'history' ? view : undefined },
+  });
 }
 
 function changeMaterialView(view: MaterialStockView): void {

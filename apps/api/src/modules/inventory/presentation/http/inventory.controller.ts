@@ -87,6 +87,7 @@ import {
 } from './inventory.dto.js';
 import {
   InventoryBalancePageDto,
+  InventoryBatchHistoryPageDto,
   InventoryBatchPageDto,
   InventoryCommandResultDto,
   PurchaseSourceOptionPageDto,
@@ -232,6 +233,32 @@ export class InventoryController {
       throw new ForbiddenException();
     }
     return this.inventory.listBatches(query);
+  }
+
+  @Get('batches/:id/history')
+  @RequirePermission(stockViewPermissions)
+  @ApiOperation({ operationId: 'listInventoryBatchHistory', summary: '查看库存批次变更记录' })
+  @ApiOkResponse({ type: InventoryBatchHistoryPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  async batchHistory(
+    @Param() { id }: InventoryOrderIdDto,
+    @Query() query: InventoryPageQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<InventoryBatchHistoryPageDto> {
+    const canViewMaterials = permissionMatches(
+      actor.permissions,
+      inventoryViewPermissions.material,
+    );
+    const page = await this.inventory.listBatchHistory(id, query, canViewMaterials);
+    const actors = await this.identity.findUserOptions(page.items.map((row) => row.actorId));
+    return {
+      ...page,
+      items: page.items.map(({ actorId, ...row }) => ({
+        ...row,
+        actorName:
+          actors.get(actorId)?.displayName || (actorId === '0' ? '系统' : `用户 ID ${actorId}`),
+      })),
+    };
   }
 
   @Get('batch-options')

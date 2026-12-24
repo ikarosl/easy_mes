@@ -101,6 +101,7 @@ export const inventoryTabLabels = {
 } as const;
 
 export type InventoryTab = keyof typeof inventoryTabLabels;
+export type BatchView = 'transactions' | 'history';
 export type MaterialStockView = 'available' | 'frozen' | 'demand';
 
 export function isMaterialStockView(value: unknown): value is MaterialStockView {
@@ -130,6 +131,7 @@ export interface StockLocation {
   materialId?: string;
   materialView: MaterialStockView;
   batchId?: string;
+  batchView: BatchView;
   transactionId?: string;
 }
 

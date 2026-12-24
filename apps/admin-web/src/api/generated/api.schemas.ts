@@ -1659,6 +1659,50 @@ export interface InventoryBatchPageDto {
   items: InventoryBatchDto[];
 }
 
+export type InventoryBatchHistoryFieldDtoField =
+  (typeof InventoryBatchHistoryFieldDtoField)[keyof typeof InventoryBatchHistoryFieldDtoField];
+
+export const InventoryBatchHistoryFieldDtoField = {
+  batchStatus: 'batchStatus',
+  expiresOn: 'expiresOn',
+  storageLocation: 'storageLocation',
+  batchParameter: 'batchParameter',
+  batchRemark: 'batchRemark',
+} as const;
+
+export interface InventoryBatchHistoryFieldDto {
+  field: InventoryBatchHistoryFieldDtoField;
+  /** @nullable */
+  before: string | null;
+  /** @nullable */
+  after: string | null;
+}
+
+export type InventoryBatchHistoryDtoAction =
+  (typeof InventoryBatchHistoryDtoAction)[keyof typeof InventoryBatchHistoryDtoAction];
+
+export const InventoryBatchHistoryDtoAction = {
+  inventorybatchstatus: 'inventory.batch.status',
+  inventorybatchdetails: 'inventory.batch.details',
+} as const;
+
+export interface InventoryBatchHistoryDto {
+  id: string;
+  createdAt: string;
+  actorName: string;
+  action: InventoryBatchHistoryDtoAction;
+  /** @nullable */
+  reason: string | null;
+  fields: InventoryBatchHistoryFieldDto[];
+}
+
+export interface InventoryBatchHistoryPageDto {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: InventoryBatchHistoryDto[];
+}
+
 export type InventoryTransactionDtoDirection =
   (typeof InventoryTransactionDtoDirection)[keyof typeof InventoryTransactionDtoDirection];
 
@@ -8309,6 +8353,16 @@ export const ListInventoryBatchesBatchStatus = {
   frozen: 'frozen',
   disabled: 'disabled',
 } as const;
+
+export type ListInventoryBatchHistoryParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+};
 
 export type ListInventoryBatchOptionsParams = {
   /** @minimum 1 */

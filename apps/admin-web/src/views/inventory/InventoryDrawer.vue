@@ -122,16 +122,39 @@
           show-reconciliation
           @saved="load"
         />
-        <InventoryTransactions
-          :key="[batch.id, contentLocation.transactionId].join('/')"
-          :batch-id="batch.id"
-          :unit="batch.unit"
-          :transaction-id="contentLocation.transactionId"
-          :enabled="visible"
-          :revision="revision"
-          @open-order="openOrder"
-          @clear-trace="$emit('clear-trace')"
-        />
+        <el-tabs
+          :key="`batch-tabs-${batch.id}`"
+          :model-value="contentLocation.batchView"
+          @tab-change="changeBatchView"
+        >
+          <el-tab-pane
+            name="transactions"
+            label="库存流水"
+            lazy
+          >
+            <InventoryTransactions
+              :key="contentLocation.transactionId"
+              :batch-id="batch.id"
+              :unit="batch.unit"
+              :transaction-id="contentLocation.transactionId"
+              :enabled="visible && contentLocation.batchView === 'transactions'"
+              :revision="revision"
+              @open-order="openOrder"
+              @clear-trace="$emit('clear-trace')"
+            />
+          </el-tab-pane>
+          <el-tab-pane
+            name="history"
+            label="变更记录"
+            lazy
+          >
+            <InventoryBatchHistory
+              :batch-id="batch.id"
+              :enabled="visible && contentLocation.batchView === 'history'"
+              :revision="revision"
+            />
+          </el-tab-pane>
+        </el-tabs>
       </template>
       <div
         v-if="material && material.materialId === contentLocation?.materialId"
@@ -258,7 +281,7 @@
                 visible && !contentLocation.batchId && contentLocation.materialView === tab.name
               "
               :revision="revision"
-              @open-batch="$emit('open-batch', $event)"
+              @open-batch="(id, view) => $emit('open-batch', id, view)"
               @refresh="load"
             />
           </el-tab-pane>
@@ -312,10 +335,12 @@ import BatchDetailsEditor from './BatchDetailsEditor.vue';
 import BatchStatusActions from './BatchStatusActions.vue';
 import BatchSupplierField from './BatchSupplierField.vue';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
+import InventoryBatchHistory from './InventoryBatchHistory.vue';
 import InventoryMaterialDemandPanel from './InventoryMaterialDemandPanel.vue';
 import InventoryTransactions from './InventoryTransactions.vue';
 import {
   isMaterialStockView,
+  type BatchView,
   type MaterialAllocationScope,
   type MaterialStockView,
   type OrderLocation,
@@ -337,7 +362,8 @@ const props = defineProps<{
   keepOpenOnTabSwitch?: boolean;
 }>();
 const emit = defineEmits<{
-  'open-batch': [id: string];
+  'open-batch': [id: string, view: BatchView];
+  'change-batch-view': [view: BatchView];
   'open-order': [direction: InventoryDirection, location: OrderLocation];
   'open-allocations': [scope: MaterialAllocationScope];
   'change-material-view': [view: MaterialStockView];
@@ -444,6 +470,11 @@ async function load(): Promise<InventoryBatchDto | undefined> {
   } finally {
     if (read.isCurrent()) loading.value = false;
   }
+}
+
+function changeBatchView(value: string | number): void {
+  if (value === props.location?.batchView) return;
+  if (value === 'history' || value === 'transactions') emit('change-batch-view', value);
 }
 
 function changeMaterialView(value: string | number): void {

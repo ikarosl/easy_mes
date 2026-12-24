@@ -1,6 +1,5 @@
 <template>
   <div class="inventory-transactions">
-    <h3>库存流水</h3>
     <InventoryListPanel
       label="库存流水"
       :loading="loading"
@@ -171,9 +170,6 @@ function rowClass({ row }: { row: InventoryTransactionDto }): string {
 </script>
 
 <style scoped>
-.inventory-transactions h3 {
-  margin: 16px 0 10px;
-}
 .transaction-line {
   color: var(--el-text-color-secondary);
 }

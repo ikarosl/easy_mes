@@ -137,7 +137,7 @@
           <el-button
             link
             type="primary"
-            @click="$emit('open-batch', row.id)"
+            @click="$emit('open-batch', row.id, 'transactions')"
             >{{ row.batchCode }}</el-button
           >
         </template>
@@ -217,16 +217,19 @@
       </el-table-column>
       <el-table-column
         label="操作"
-        width="82"
+        width="92"
+        fixed="right"
         align="center"
       >
         <template #default="{ row }">
-          <el-button
-            link
-            type="primary"
-            @click="$emit('open-batch', row.id)"
-            >查流水</el-button
+          <button
+            type="button"
+            class="text-action"
+            :aria-label="`查看 ${row.batchCode} 的变更记录`"
+            @click="$emit('open-batch', row.id, 'history')"
           >
+            变更记录
+          </button>
         </template>
       </el-table-column>
     </el-table>
@@ -252,7 +255,7 @@ import type {
 import { listInventoryBatches } from '../../api/generated/inventory';
 import { textLimit } from '../../text-limit';
 import InventoryListPanel from './InventoryListPanel.vue';
-import type { MaterialStockView } from './inventory-navigation';
+import type { BatchView, MaterialStockView } from './inventory-navigation';
 import { batchStatusMeta, formatInventoryQuantity } from './inventory-presentation';
 import { useInventoryList } from './use-inventory-list';
 
@@ -270,7 +273,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   refresh: [];
   'open-material': [id: string, view: MaterialStockView];
-  'open-batch': [id: string];
+  'open-batch': [id: string, view: BatchView];
   'open-allocations': [];
 }>();
 const batchCode = ref('');

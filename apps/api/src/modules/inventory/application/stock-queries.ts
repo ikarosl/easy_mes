@@ -102,6 +102,28 @@ export interface InventoryBatch extends BatchDetails {
   availableToAllocateQuantity: string;
 }
 
+export const inventoryBatchHistoryFields = {
+  'inventory.batch.status': ['batchStatus'],
+  'inventory.batch.details': ['expiresOn', 'storageLocation', 'batchParameter', 'batchRemark'],
+} as const;
+
+type BatchHistoryAction = keyof typeof inventoryBatchHistoryFields;
+
+export interface InventoryBatchHistoryField {
+  field: (typeof inventoryBatchHistoryFields)[BatchHistoryAction][number];
+  before: string | null;
+  after: string | null;
+}
+
+export interface InventoryBatchHistory {
+  id: string;
+  createdAt: string;
+  actorId: string;
+  action: BatchHistoryAction;
+  reason: string | null;
+  fields: InventoryBatchHistoryField[];
+}
+
 export interface InventoryTransaction {
   id: string;
   batchId: string;
