@@ -56,6 +56,7 @@ export class IdentityService {
 
   listUsers(query: Partial<IdentityUserListFilter>): Promise<IdentityUserPage> {
     return this.repository.listUsers({
+      keyword: query.keyword?.trim() || undefined,
       username: query.username?.trim() || undefined,
       displayName: query.displayName?.trim() || undefined,
       roleId: query.roleId,

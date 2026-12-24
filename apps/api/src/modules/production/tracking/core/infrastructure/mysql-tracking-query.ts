@@ -5,12 +5,7 @@ import {
   type WorkOrderType,
 } from '@mes/contracts/production';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
-import { businessNumberPrefix } from '../../../../../common/numbering/mysql-business-number.js';
-import {
-  numberFilter,
-  searchText,
-  trackingCardFilter,
-} from '../../../../../common/persistence/mysql-search.js';
+import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { cardReadyForOutputSql } from './mysql-tracking-output-condition.js';
 import { trackingInputQuantity } from './mysql-work-report.js';
@@ -184,6 +179,8 @@ interface TrackingReportedQuantityRow extends TrackingStepCountRow {
 const taskColumns = `t.id, t.task_no, t.task_type, t.work_order_id, w.work_order_no,
   t.product_id, t.product_code, t.product_name, t.unit, t.status, t.planned_quantity`;
 const taskFrom = 'production_task t LEFT JOIN production_work_order w ON w.id = t.work_order_id';
+const taskKeywordFilter = `(t.task_no LIKE ? ESCAPE '!' OR w.work_order_no LIKE ? ESCAPE '!'
+  OR t.product_code LIKE ? ESCAPE '!' OR t.product_name LIKE ? ESCAPE '!')`;
 const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_status, t.work_order_id, w.work_order_no,
   COALESCE(o.product_id, t.product_id) AS product_id, COALESCE(o.product_code, t.product_code) AS product_code,
   COALESCE(o.product_name, t.product_name) AS product_name, COALESCE(o.unit, t.unit) AS unit,
@@ -204,12 +201,11 @@ const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_sta
     AND m.active_code IS NULL) AS cancelled_item_mark_count,
   c.personnel_id, c.personnel_code, c.personnel_name, c.remark, c.created_by, c.created_at,
   c.void_reason, c.voided_at, c.voided_by, c.version`;
-const cardTask = ' JOIN production_task t ON t.id = c.task_id';
-const cardOutput = ' LEFT JOIN production_output o ON o.active_card_id = c.id';
-const cardOrder = ' LEFT JOIN production_work_order w ON w.id = t.work_order_id';
-const cardDetails = `${cardTask}${cardOutput}${cardOrder}
+const cardFrom = `production_tracking_card c
+  JOIN production_task t ON t.id = c.task_id
+  LEFT JOIN production_output o ON o.active_card_id = c.id
+  LEFT JOIN production_work_order w ON w.id = t.work_order_id
   LEFT JOIN production_task_step s ON s.id = c.current_task_step_id AND s.task_id = c.task_id`;
-const cardFrom = `production_tracking_card c${cardDetails}`;
 const visitColumns = `v.id, v.card_id, c.card_no, c.quantity AS card_quantity, c.task_id, t.task_no, v.task_step_id AS step_id,
   s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
   v.personnel_id, v.personnel_code, v.personnel_name, v.operator_id, v.operator_code, v.operator_name,
@@ -239,32 +235,27 @@ export async function listTrackingCards(
              WHERE a.card_id = c.id AND a.quantity > 0 AND a.resolution = ?)`,
     filter.abnormalityResolution,
   );
-  let source = 'production_tracking_card c';
-  if (filter.taskNo || filter.workOrderNo || filter.productKeyword) source += cardTask;
-  if (filter.productKeyword) source += cardOutput;
-  if (filter.workOrderNo) source += cardOrder;
-  source += conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ' WHERE TRUE';
-  source += trackingCardFilter('c.card_no', filter.cardNo, values);
-  source += numberFilter('t.task_no', businessNumberPrefix.production_batch, filter.taskNo, values);
-  source += numberFilter(
-    'w.work_order_no',
-    businessNumberPrefix.work_order,
-    filter.workOrderNo,
+  if (filter.keyword) {
+    if (isCanonicalTrackingCardNo(filter.keyword)) {
+      conditions.push('c.card_no = ?');
+      values.push(filter.keyword);
+    } else {
+      const keyword = searchPattern(filter.keyword);
+      conditions.push(`(c.card_no LIKE ? ESCAPE '!' OR t.task_no LIKE ? ESCAPE '!'
+        OR w.work_order_no LIKE ? ESCAPE '!' OR COALESCE(o.product_code, t.product_code) LIKE ? ESCAPE '!'
+        OR COALESCE(o.product_name, t.product_name) LIKE ? ESCAPE '!')`);
+      values.push(keyword, keyword, keyword, keyword, keyword);
+    }
+  }
+  const page = await readTrackingPage<TrackingCardRow>(
+    db,
+    filter,
+    cardColumns,
+    cardFrom,
+    conditions,
     values,
+    'c.created_at DESC, c.id DESC',
   );
-  source += searchText(
-    ['COALESCE(o.product_code, t.product_code)', 'COALESCE(o.product_name, t.product_name)'],
-    filter.productKeyword,
-    values,
-  );
-
-  // 先按卡分页，再读取本页卡片的工序、到站、随盘异常及刻码数量。
-  const order = 'c.created_at DESC, c.id DESC';
-  const sql = `SELECT ${cardColumns} FROM
-    (SELECT c.id FROM ${source} ORDER BY ${order} LIMIT ? OFFSET ?) p
-    JOIN production_tracking_card c ON c.id = p.id${cardDetails}
-    ORDER BY ${order}`;
-  const page = await selectTrackingPage<TrackingCardRow>(db, filter, source, sql, values);
   const labels = await readAbnormalityLabels(
     db,
     page.items.map((card) => card.id),
@@ -283,26 +274,20 @@ export async function listTrackingTaskOptions(
     conditions.push("t.status IN ('pending','doing') AND t.task_type = 'mass_production'");
   if (filter.scope === 'active')
     conditions.push("t.status = 'doing' AND t.task_type = 'mass_production'");
-  const where =
-    ' WHERE ' +
-    conditions.join(' AND ') +
-    numberFilter(
-      't.occupied_task_no',
-      businessNumberPrefix.production_batch,
-      filter.taskNo,
-      values,
-    ) +
-    numberFilter('w.work_order_no', businessNumberPrefix.work_order, filter.workOrderNo, values) +
-    searchText(['t.product_code', 't.product_name'], filter.productKeyword, values);
-  const source = (filter.workOrderNo ? taskFrom : 'production_task t') + where;
-  const sql =
-    'SELECT ' +
-    taskColumns +
-    ' FROM ' +
-    taskFrom +
-    where +
-    ' ORDER BY t.created_at DESC, t.id DESC LIMIT ? OFFSET ?';
-  const page = await selectTrackingPage<TrackingTaskRow>(db, filter, source, sql, values);
+  if (filter.keyword) {
+    const keyword = searchPattern(filter.keyword);
+    conditions.push(taskKeywordFilter);
+    values.push(keyword, keyword, keyword, keyword);
+  }
+  const page = await readTrackingPage<TrackingTaskRow>(
+    db,
+    filter,
+    taskColumns,
+    taskFrom,
+    conditions,
+    values,
+    't.created_at DESC, t.id DESC',
+  );
   return { ...page, items: page.items.map(mapTask) };
 }
 
@@ -396,12 +381,11 @@ const reportColumns = `r.id, r.report_type, r.visit_id, r.task_id, t.task_no,
   IF(r.report_type = 'tracking', (${trackingReportCorrectionSql}), (${auxiliaryCorrectionWindowSql})) AS can_correct,
   IF(r.report_type = 'auxiliary', (${latestAuxiliaryCorrectionSql}), NULL) AS latest_correction_id,
   v.arrived_at, v.arrived_by, v.completion_kind`;
-const reportVisit = 'LEFT JOIN production_tracking_visit v ON v.id = r.visit_id';
-const reportStep = 'COALESCE(v.task_step_id, r.auxiliary_task_step_id)';
-const reportJoins = `JOIN production_task t ON t.id = r.task_id
-  ${reportVisit}
+const reportFrom = `production_work_report r
+  JOIN production_task t ON t.id = r.task_id
+  LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
   LEFT JOIN production_tracking_card c ON c.id = v.card_id
-  LEFT JOIN production_task_step s ON s.id = ${reportStep}`;
+  LEFT JOIN production_task_step s ON s.id = COALESCE(v.task_step_id, r.auxiliary_task_step_id)`;
 
 function applyScrapFilter(conditions: string[], hasScrap?: boolean) {
   if (hasScrap !== undefined)
@@ -418,7 +402,7 @@ export async function listTrackingReports(
   applyScrapFilter(conditions, filter.hasScrap);
   applyFilter(conditions, values, 'r.report_type = ?', filter.reportType);
   applyFilter(conditions, values, 'r.task_id = CAST(? AS UNSIGNED)', filter.taskId);
-  applyFilter(conditions, values, `${reportStep} = CAST(? AS UNSIGNED)`, filter.stepId);
+  applyFilter(conditions, values, 's.id = CAST(? AS UNSIGNED)', filter.stepId);
   applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
   applyFilter(conditions, values, 'r.completed_at >= ?', filter.startDate);
   applyFilter(conditions, values, "r.completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
@@ -432,19 +416,14 @@ export async function listTrackingReports(
     const pattern = searchPattern(keyword);
     values.push(pattern, pattern);
   }
-  const visit = filter.stepId || filter.personnelId ? reportVisit : '';
-  const source = `production_work_report r ${visit} WHERE ${conditions.join(' AND ')}`;
-  const order = 'r.completed_at DESC, r.id DESC';
-  const sql = `SELECT ${reportColumns}
-    FROM (SELECT r.id FROM ${source} ORDER BY ${order} LIMIT ? OFFSET ?) p
-    JOIN production_work_report r ON r.id = p.id
-    ${reportJoins} ORDER BY ${order}`;
-  const page = await selectTrackingPage<TrackingReportRow | AuxiliaryReportRow>(
+  const page = await readTrackingPage<TrackingReportRow | AuxiliaryReportRow>(
     db,
     filter,
-    source,
-    sql,
+    reportColumns,
+    reportFrom,
+    conditions,
     values,
+    'r.completed_at DESC, r.id DESC',
   );
   return {
     ...page,
@@ -771,7 +750,7 @@ function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
 
 export async function readTrackingPage<Row extends RowDataPacket>(
   db: PoolConnection,
-  paging: TrackingPagination,
+  { page, pageSize }: TrackingPagination,
   columns: string,
   from: string,
   conditions: readonly string[],
@@ -779,24 +758,15 @@ export async function readTrackingPage<Row extends RowDataPacket>(
   orderBy: string,
 ): Promise<TrackingPage<Row>> {
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  const source = `${from} ${where}`;
-  const sql = `SELECT ${columns} FROM ${source} ORDER BY ${orderBy} LIMIT ? OFFSET ?`;
-  return selectTrackingPage<Row>(db, paging, source, sql, values);
-}
-
-async function selectTrackingPage<Row extends RowDataPacket>(
-  db: PoolConnection,
-  { page, pageSize }: TrackingPagination,
-  source: string,
-  sql: string,
-  values: readonly string[],
-): Promise<TrackingPage<Row>> {
   const [[count]] = await db.execute<(RowDataPacket & { total: string })[]>(
-    `SELECT COUNT(*) AS total FROM ${source}`,
+    `SELECT COUNT(*) AS total FROM ${from} ${where}`,
     [...values],
   );
   const total = Number(count.total);
   if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
-  const [items] = await db.execute<Row[]>(sql, [...values, pageSize, (page - 1) * pageSize]);
+  const [items] = await db.execute<Row[]>(
+    `SELECT ${columns} FROM ${from} ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
+    [...values, pageSize, (page - 1) * pageSize],
+  );
   return { items, total, page, pageSize };
 }

@@ -14,11 +14,9 @@
 | `status` | VARCHAR(16)，默认 `active` | `active` 启用，`inactive` 停用 |
 | `version` | INT UNSIGNED，默认 1 | 编辑时校验版本 |
 
-唯一索引 `uk_identity_personnel_code` 保证人员编号不重复。新增和编辑名册时须明确提交类别。工作台恢复最近操作员时，按人员 ID 一次查出仍启用的候选。恢复登记组长还要求类别为组长。
+唯一索引 `uk_identity_personnel_code` 保证人员编号不重复。新增和编辑名册时须明确提交类别。
 
 ## 1. `identity_user`：哪些人可以登录？
-
-[用户管理](../README.md#怎样按账号或角色查用户)分别按 `username` 和 `display_name` 查账号和姓名。选角色时才通过 `identity_user_role` 和 `identity_role` 核对指定角色未删除且已分给该账号。按账号分页后一次查出当页用户的角色。
 
 每行一个登录账号。多个工位可以登录同一个账号，每次登录各有一条会话。
 
@@ -77,8 +75,6 @@
 | --- | --- | --- | --- |
 | `user_id` | `BIGINT UNSIGNED` | 必填 | 对应 `identity_user.id` |
 | `role_id` | `BIGINT UNSIGNED` | 必填 | 对应 `identity_role.id` |
-
-[角色管理](../README.md#怎样按名称编码和说明查角色)按角色分页，总数只查未删除且满足条件的角色。用户数按当页角色的分配记录统计，停用账号仍计入。
 
 每行表示给一个账号分配一个角色。主键为 `(user_id, role_id)`，支持按账号查询角色并防止重复分配。普通索引 `idx_identity_user_role_role_id` 支持按角色统计成员、在删除前检查引用。账号的有效权限取已启用且未删除角色的权限并集。
 

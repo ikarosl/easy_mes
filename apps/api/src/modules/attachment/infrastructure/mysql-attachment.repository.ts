@@ -3,11 +3,9 @@ import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { Injectable } from '@nestjs/common';
 import type { RowDataPacket } from 'mysql2/promise';
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
-import { searchText } from '../../../common/persistence/mysql-search.js';
 import {
   attachmentPageDefaults,
   type AttachmentQuery,
-  type FileListQuery,
   type PageQuery,
   type PageResult,
   type TechnicalFileQuery,
@@ -58,6 +56,7 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
   listTechnicalFiles(query: TechnicalFileQuery): Promise<PageResult<TechnicalFileListItem>> {
     const conditions = ['is_deleted=0', "cleanup_status='retained'", 'file_type=?'];
     const parameters: (string | number)[] = [query.fileType ?? 'sop'];
+    this.keyword(query.keyword, conditions, parameters);
     if (query.status !== undefined) {
       conditions.push('status=?');
       parameters.push(query.status);
@@ -66,7 +65,7 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
       conditions.push('storage_provider=?');
       parameters.push(query.storageProvider);
     }
-    return this.page(query, conditions, parameters, mapAttachmentFile);
+    return this.page(query, conditions, parameters, ATTACHMENT_COLUMNS, mapAttachmentFile);
   }
 
   async getCurrent(id: string): Promise<TechnicalFileListItem> {
@@ -163,6 +162,7 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
   list(query: AttachmentQuery): Promise<PageResult<AttachmentListItem>> {
     const conditions = ['1=1'];
     const parameters: (string | number)[] = [];
+    this.keyword(query.keyword, conditions, parameters);
     if (query.fileType) {
       conditions.push('file_type=?');
       parameters.push(query.fileType);
@@ -178,9 +178,14 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
       conditions.push('cleanup_status=?');
       parameters.push(query.lifecycle);
     }
-    return this.page(query, conditions, parameters, mapManagedAttachment, {
-      countReferences: true,
-    });
+    return this.page(
+      query,
+      conditions,
+      parameters,
+      `${ATTACHMENT_COLUMNS},
+       (SELECT COUNT(*) FROM attachment_references r WHERE r.attachment_id = attachments.id) AS reference_count`,
+      mapManagedAttachment,
+    );
   }
 
   listReferences(id: string, query: PageQuery): Promise<PageResult<AttachmentReferenceItem>> {
@@ -235,18 +240,15 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
   }
 
   private page<T>(
-    query: FileListQuery,
+    query: PageQuery,
     conditions: string[],
     parameters: (string | number)[],
+    columns: string,
     mapRow: (row: AttachmentRow) => T,
-    { countReferences = false } = {},
   ): Promise<PageResult<T>> {
     const { page = attachmentPageDefaults.page, pageSize = attachmentPageDefaults.pageSize } =
       query;
-    const where =
-      conditions.join(' AND ') +
-      searchText(['file_name', 'original_name'], query.fileName, parameters) +
-      searchText(['version_no'], query.versionNo, parameters);
+    const where = conditions.join(' AND ');
     return withTransaction(async (db) => {
       const [[count]] = await db.execute<CountRow[]>(
         `SELECT COUNT(*) AS total FROM attachments WHERE ${where}`,
@@ -256,21 +258,21 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
       if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
 
       const [rows] = await db.execute<AttachmentRow[]>(
-        `SELECT ${ATTACHMENT_COLUMNS} FROM attachments WHERE ${where}
+        `SELECT ${columns} FROM attachments WHERE ${where}
          ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         [...parameters, pageSize, (page - 1) * pageSize],
       );
-      if (countReferences && rows.length) {
-        const [counts] = await db.execute<(CountRow & AttachmentIdRow)[]>(
-          `SELECT attachment_id AS id, COUNT(*) AS total FROM attachment_references
-           WHERE attachment_id IN (${rows.map(() => 'CAST(? AS UNSIGNED)').join(', ')})
-           GROUP BY attachment_id`,
-          rows.map((row) => row.id),
-        );
-        const byId = new Map(counts.map((row) => [String(row.id), Number(row.total)]));
-        for (const row of rows) row.reference_count = byId.get(String(row.id)) ?? 0;
-      }
       return { items: rows.map(mapRow), total, page, pageSize };
     });
+  }
+
+  private keyword(
+    keyword: string | undefined,
+    conditions: string[],
+    parameters: (string | number)[],
+  ): void {
+    if (!keyword) return;
+    conditions.push('(file_name LIKE ? OR original_name LIKE ? OR version_no LIKE ?)');
+    parameters.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
   }
 }

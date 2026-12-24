@@ -88,10 +88,7 @@ export class InventoryMaterialDemandQueryDto extends InventoryPageQueryDto {
   @validId()
   workOrderId?: string;
 }
-export class InventoryBatchQueryDto extends IntersectionType(
-  InventoryPageQueryDto,
-  InventoryKindDto,
-) {
+class InventoryBatchScopeDto extends IntersectionType(InventoryPageQueryDto, InventoryKindDto) {
   @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() productId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
@@ -117,6 +114,8 @@ export class InventoryBatchQueryDto extends IntersectionType(
   })
   @IsBoolean()
   positiveAvailableToAllocateOnly?: boolean;
+}
+export class InventoryBatchQueryDto extends InventoryBatchScopeDto {
   @ApiPropertyOptional({
     maxLength: inventoryMaxLength.keyword,
     description: '库存批号，完整批号精确匹配，也可输入日期、前缀或片段',
@@ -145,18 +144,25 @@ export class InventoryBatchQueryDto extends IntersectionType(
   @MaxTextLength(inventoryMaxLength.keyword)
   supplierName?: string;
 }
-export class InventoryBatchOptionQueryDto extends InventoryBatchQueryDto {
+export class InventoryBatchCodeQueryDto {
   @ApiPropertyOptional({
+    type: String,
     minLength: 1,
     maxLength: inventoryMaxLength.keyword,
-    description: '库存分配限定的库存批号，支持完整编号、前缀、八位日期或片段，与候选搜索同时生效',
+    description: '精确匹配库存批号',
   })
   @optional()
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
   @MaxTextLength(inventoryMaxLength.keyword)
-  scopedBatchCode?: string;
+  batchCode?: string;
+}
+export class InventoryBatchOptionQueryDto extends IntersectionType(
+  InventoryBatchScopeDto,
+  PickType(SearchDto, ['keyword']),
+  InventoryBatchCodeQueryDto,
+) {
   @ApiPropertyOptional({ type: Boolean, description: '只选择其他入库批次' })
   @optional()
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
@@ -228,77 +234,10 @@ export class InventoryOrderQueryDto extends IntersectionType(
 export class PurchaseInboundRecordsQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
-export class PurchaseBatchQueryDto extends IntersectionType(
-  InventoryPageQueryDto,
-  PickType(InventoryBatchQueryDto, ['batchCode']),
-) {
+export class PurchaseBatchQueryDto extends SearchDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
 }
-export class OutputInboundQueryDto extends InventoryPageQueryDto {
-  @ApiPropertyOptional({
-    maxLength: inventoryMaxLength.keyword,
-    description: '产出编号，完整编号精确匹配，数字片段按包含查询',
-  })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  outputNo?: string;
-  @ApiPropertyOptional({
-    maxLength: inventoryMaxLength.keyword,
-    description: '生产任务号，支持完整编号、前缀、八位日期或片段',
-  })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  taskNo?: string;
-  @ApiPropertyOptional({
-    maxLength: inventoryMaxLength.keyword,
-    description: '追踪卡号，完整卡号或短条码精确匹配，也可输入卡号片段',
-  })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  cardNo?: string;
-  @ApiPropertyOptional({
-    maxLength: inventoryMaxLength.keyword,
-    description: '产出登记时的产品编码或名称',
-  })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  productKeyword?: string;
-}
-export class PurchaseDraftSourceQueryDto extends InventoryPageQueryDto {
-  @ApiPropertyOptional({ ...idField, description: '精确匹配采购行 ID' })
-  @optional()
-  @validId()
-  purchaseOrderLineId?: string;
-  @ApiPropertyOptional({
-    maxLength: inventoryMaxLength.keyword,
-    description: '采购单号，完整单号精确匹配，也可输入日期、前缀或片段',
-  })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  purchaseNo?: string;
-  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword, description: '物料编码或名称' })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  itemKeyword?: string;
-  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword, description: '供应商名称' })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  supplierName?: string;
-}
+export class InventorySourceSearchDto extends SearchDto {}
 export class PurchaseInboundSourceQueryDto extends SearchDto {
   @ApiPropertyOptional(idField) @optional() @validId() receiptId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() receiptLineId?: string;

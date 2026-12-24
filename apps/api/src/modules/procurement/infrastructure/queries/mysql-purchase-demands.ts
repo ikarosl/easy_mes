@@ -1,8 +1,6 @@
 import { withTransaction } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { requestFingerprint } from '../../../../common/idempotency/canonical-request-fingerprint.js';
-import { businessNumberPrefix } from '../../../../common/numbering/mysql-business-number.js';
-import { numberFilter, searchText } from '../../../../common/persistence/mysql-search.js';
 import {
   readAvailableMaterialQuantities,
   readPurchaseInboundQuantities,
@@ -10,7 +8,7 @@ import {
 import { stockMaterialDemandsQuery } from '../../../production/public.js';
 import type {
   PurchaseDemandQuery,
-  PurchaseDemandTaskQuery,
+  PurchasePageQuery,
 } from '../../application/ports/purchase-order.repository.js';
 import type {
   DemandSource,
@@ -18,28 +16,18 @@ import type {
   PurchaseDemandTask,
 } from '../../domain/purchase-demand.js';
 
-const fromOutstanding = `FROM (${stockMaterialDemandsQuery({ includeWorkOrder: false })}) d`;
+const fromOutstanding = `FROM (${stockMaterialDemandsQuery()}) d`;
 const fromDemand = `${fromOutstanding}
  JOIN materials m ON m.id = d.material_id
  JOIN item_categories c ON c.id = m.category_id
  WHERE d.task_id = CAST(? AS UNSIGNED)`;
+const contains = (keyword: string) => '%' + keyword.replace(/[!%_]/g, '!$&') + '%';
 
-export function listPurchaseDemandTasks({
-  taskNo,
-  productModel,
-  page,
-  pageSize,
-}: PurchaseDemandTaskQuery) {
-  const params: string[] = [];
-  let filter = ' WHERE 1 = 1';
-  // 只列已下达待开工、执行中的任务，占用的任务号与当前任务号一致。
-  filter += numberFilter(
-    'd.occupied_task_no',
-    businessNumberPrefix.production_batch,
-    taskNo,
-    params,
-  );
-  filter += searchText(['d.product_model'], productModel, params);
+export function listPurchaseDemandTasks({ keyword, page, pageSize }: PurchasePageQuery) {
+  const filter = keyword
+    ? " WHERE d.task_no LIKE ? ESCAPE '!' OR d.product_model LIKE ? ESCAPE '!'"
+    : '';
+  const params = keyword ? [contains(keyword), contains(keyword)] : [];
   return withTransaction(async (db) => {
     const [[count]] = await db.execute<RowDataPacket[]>(
       `SELECT COUNT(DISTINCT d.task_id) AS total ${fromOutstanding}${filter}`,
@@ -67,15 +55,12 @@ export function listPurchaseDemands({
   materialIds,
 }: PurchaseDemandQuery) {
   return withTransaction(async (db) => {
-    const params = [taskId];
+    const pattern = contains(keyword ?? '');
     const ids = materialIds?.split(',');
-    let from = fromDemand;
-    if (ids) {
-      from += ` AND m.id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(',')})`;
-      params.push(...ids);
-    } else {
-      from += searchText(['m.material_code', 'm.material_name'], keyword, params);
-    }
+    const from = ids
+      ? `${fromDemand} AND m.id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(',')})`
+      : `${fromDemand} AND (m.material_code LIKE ? ESCAPE '!' OR m.material_name LIKE ? ESCAPE '!')`;
+    const params = [taskId, ...(ids ?? [pattern, pattern])];
     const [[count]] = await db.execute<RowDataPacket[]>(
       `SELECT COUNT(DISTINCT m.id) AS total ${from}`,
       params,

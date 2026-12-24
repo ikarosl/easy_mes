@@ -19,10 +19,7 @@ export interface DashboardFilter extends Partial<WorkOrderPagination> {
   workOrderId?: string;
   taskId?: string;
   productId?: string;
-  taskNo?: string;
-  workOrderNo?: string;
-  productKeyword?: string;
-  productModel?: string;
+  keyword?: string;
   status?: TaskStatus;
 }
 export interface OptionQuery extends DashboardFilter {
@@ -42,7 +39,6 @@ export type VisitQuery = CardQuery & DashboardRange;
 
 export interface DashboardOption {
   id: string;
-  code: string | null;
   label: string;
 }
 

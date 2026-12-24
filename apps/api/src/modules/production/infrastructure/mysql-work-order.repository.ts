@@ -29,7 +29,6 @@ import {
   type WorkOrderRecord,
   type WorkOrderTaskSummary,
 } from '../domain/work-order.js';
-import { workOrderFilters } from './mysql-work-order-search.js';
 import { readWorkOrderTaskTotals } from './mysql-work-order-task-totals.js';
 import { decodeWorkOrderCreateResult } from './work-order-create-result.js';
 
@@ -101,21 +100,33 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
   }
 
   list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderWithTaskTotals>> {
-    const { page, pageSize, status, hasRunningTasks } = filter;
+    const { page, pageSize, keyword, status, productId, hasRunningTasks } = filter;
+    const conditions: string[] = [];
     const parameters: (string | number)[] = [];
-    let where = 'WHERE TRUE' + workOrderFilters(filter, parameters);
+    if (keyword) {
+      const search = `%${keyword.replace(/[!%_]/g, '!$&')}%`;
+      conditions.push(
+        "(work_order_no LIKE ? ESCAPE '!' OR product_code LIKE ? ESCAPE '!' OR product_name LIKE ? ESCAPE '!')",
+      );
+      parameters.push(search, search, search);
+    }
     if (status === 'released') {
-      where += " AND status IN ('released', 'doing')";
+      conditions.push("status IN ('released', 'doing')");
     } else if (status) {
-      where += ' AND status = ?';
+      conditions.push('status = ?');
       parameters.push(status);
     }
+    if (productId) {
+      conditions.push('product_id = CAST(? AS UNSIGNED)');
+      parameters.push(productId);
+    }
     if (hasRunningTasks !== undefined) {
-      where += ` AND ${hasRunningTasks ? 'EXISTS' : 'NOT EXISTS'} (
+      conditions.push(`${hasRunningTasks ? 'EXISTS' : 'NOT EXISTS'} (
         SELECT 1 FROM production_task AS task
         WHERE task.work_order_id = production_work_order.id AND task.status = 'doing'
-      )`;
+      )`);
     }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     return withTransaction(async (connection) => {
       const [[count]] = await connection.execute<CountRow[]>(

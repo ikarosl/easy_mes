@@ -56,6 +56,13 @@ export class ListIdentityUsersQueryDto {
   @Transform(trimQueryText)
   @IsString()
   @MaxTextLength(identityNameMaxLength)
+  keyword?: string;
+
+  @ApiPropertyOptional({ maxLength: identityNameMaxLength })
+  @IsOptional()
+  @Transform(trimQueryText)
+  @IsString()
+  @MaxTextLength(identityNameMaxLength)
   username?: string;
 
   @ApiPropertyOptional({ maxLength: identityNameMaxLength })

@@ -30,29 +30,22 @@ export function canWriteTaskMaterials(status: ProductionTaskItem['status']): boo
   return status === 'pending' || status === 'doing';
 }
 
-async function readOpenDemandPage(
+export async function readTaskMaterialPage(
   taskId: string,
   page: number,
   pageSize: number,
   signal: AbortSignal,
-  demandId?: string,
 ) {
   const { data } = await listTaskMaterialDemands(
     taskId,
-    { page, pageSize, status: 'open', demandId },
+    { page, pageSize },
     { signal, skipErrorHandling: true },
   );
   if (
     !Array.isArray(data?.items) ||
     !Number.isSafeInteger(data.total) ||
     data.total < 0 ||
-    (demandId !== undefined && data.total > 1) ||
-    data.items.some(
-      (row) =>
-        row.taskId !== taskId ||
-        row.status !== 'open' ||
-        (demandId !== undefined && row.id !== demandId),
-    )
+    data.items.some((row) => row.taskId !== taskId)
   ) {
     throw new ApiRequestError('任务用料明细未加载完整，请重试。');
   }
@@ -110,20 +103,20 @@ export async function readTaskMaterialDemandGroupDemands(
   return data;
 }
 
-export async function readOpenDemands(taskId: string, signal: AbortSignal, demandId?: string) {
-  const pageSize = demandId ? 1 : 100;
-  const first = await readOpenDemandPage(taskId, 1, pageSize, signal, demandId);
+export async function readOpenDemands(taskId: string, signal: AbortSignal) {
+  const pageSize = 100;
+  const first = await readTaskMaterialPage(taskId, 1, pageSize, signal);
   const rows = [...first.items];
   const pageCount = Math.ceil(first.total / pageSize);
   for (let page = 2; page <= pageCount; page++) {
-    const next = await readOpenDemandPage(taskId, page, pageSize, signal, demandId);
+    const next = await readTaskMaterialPage(taskId, page, pageSize, signal);
     if (next.total !== first.total) throw new ApiRequestError('任务需求已有变化。');
     rows.push(...next.items);
   }
   if (rows.length !== first.total || new Set(rows.map(({ id }) => id)).size !== rows.length) {
     throw new ApiRequestError('任务用料明细未加载完整。');
   }
-  return rows.filter((row) => row.outstandingQuantity > 0);
+  return rows.filter((row) => row.status === 'open' && row.outstandingQuantity > 0);
 }
 
 export async function readRepeatMaterial(

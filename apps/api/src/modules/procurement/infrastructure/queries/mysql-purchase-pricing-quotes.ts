@@ -1,10 +1,7 @@
 import { withTransaction } from '@mes/database';
 import type { RowDataPacket } from 'mysql2/promise';
-import { businessNumberPrefix } from '../../../../common/numbering/mysql-business-number.js';
-import { numberFilter, searchText } from '../../../../common/persistence/mysql-search.js';
 import type {
   PurchasePricingQuote,
-  PurchaseSourceQuery,
   PurchaseSourceLine,
 } from '../../application/purchase-pricing-quote.js';
 import type { PurchasePage } from '../../application/ports/purchase-order.repository.js';
@@ -16,10 +13,8 @@ const sourceColumns = `CAST(l.id AS CHAR) AS purchaseOrderLineId,
   l.unit_snapshot AS unit`;
 const quoteColumns = `${sourceColumns}, l.tax_exclusive_amount AS taxExclusiveAmount,
   CAST(l.tax_rate_percent AS CHAR) AS taxRatePercent, CAST(l.gift_quantity AS CHAR) AS giftQuantity`;
-const orderTables =
-  'FROM procurement_order_line l JOIN procurement_order o ON o.id = l.purchase_order_id';
-const supplierJoin = ' JOIN procurement_supplier s ON s.id = o.supplier_id';
-const quoteTables = orderTables + supplierJoin;
+const quoteTables = `FROM procurement_order_line l JOIN procurement_order o ON o.id = l.purchase_order_id
+  JOIN procurement_supplier s ON s.id = o.supplier_id`;
 const eligible = `o.status IN ('ordered', 'completed') AND l.status IN ('open', 'closed')`;
 
 export async function readPurchaseSourceLines(
@@ -83,46 +78,44 @@ export function lockEligiblePurchasePricingReference(
   });
 }
 
-type PurchaseSourceOption = PurchaseSourceLine & { materialName: string | null };
-
-export function listOpenPurchaseSourceLines(
-  query: PurchaseSourceQuery,
-): Promise<PurchasePage<PurchaseSourceOption>> {
-  const { purchaseOrderLineId, page = 1, pageSize = 10 } = query;
+export function listOpenPurchaseSourceLines(query: {
+  materialId?: string;
+  supplierId?: string;
+  unit?: string;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<PurchasePage<PurchaseSourceLine>> {
+  const { materialId, keyword, page = 1, pageSize = 10 } = query;
   const parameters: (string | number)[] = [];
   let where = "WHERE o.status = 'ordered' AND l.status = 'open'";
-  if (purchaseOrderLineId) {
-    where += ' AND l.id = CAST(? AS UNSIGNED)';
-    parameters.push(purchaseOrderLineId);
+  if (materialId) {
+    where += ' AND l.material_id = CAST(? AS UNSIGNED)';
+    parameters.push(materialId);
   }
-  where += numberFilter(
-    'o.purchase_no',
-    businessNumberPrefix.purchase_order,
-    query.purchaseNo,
-    parameters,
-  );
-  where += searchText(['s.supplier_name'], query.supplierName, parameters);
-  where += searchText(
-    ['l.material_code_snapshot', 'm.material_name'],
-    query.itemKeyword,
-    parameters,
-  );
-
-  const materialJoin = ' LEFT JOIN materials m ON m.id = l.material_id';
-  const countTables =
-    orderTables +
-    (query.supplierName ? supplierJoin : '') +
-    (query.itemKeyword ? materialJoin : '');
+  if (query.supplierId) {
+    where += ' AND o.supplier_id = CAST(? AS UNSIGNED)';
+    parameters.push(query.supplierId);
+  }
+  if (query.unit) {
+    where += ' AND l.unit_snapshot = ?';
+    parameters.push(query.unit);
+  }
+  if (keyword) {
+    const term = `%${keyword.replace(/[!%_]/g, '!$&')}%`;
+    where +=
+      " AND (o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!' OR l.material_code_snapshot LIKE ? ESCAPE '!' OR CAST(l.id AS CHAR) = ?)";
+    parameters.push(term, term, term, keyword);
+  }
   return withTransaction(async (db) => {
     const [[count]] = await db.execute<(RowDataPacket & { total: string })[]>(
-      `SELECT COUNT(*) AS total ${countTables} ${where}`,
+      `SELECT COUNT(*) AS total ${quoteTables} ${where}`,
       parameters,
     );
     const total = Number(count.total);
     if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
-    const [items] = await db.execute<(RowDataPacket & PurchaseSourceOption)[]>(
-      `SELECT ${sourceColumns}, m.material_name AS materialName
-       ${quoteTables}${materialJoin} ${where} ORDER BY l.id DESC LIMIT ? OFFSET ?`,
+    const [items] = await db.execute<(RowDataPacket & PurchaseSourceLine)[]>(
+      `SELECT ${sourceColumns} ${quoteTables} ${where} ORDER BY l.id DESC LIMIT ? OFFSET ?`,
       [...parameters, pageSize, (page - 1) * pageSize],
     );
     return { items, total, page, pageSize };

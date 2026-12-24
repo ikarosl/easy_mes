@@ -7,17 +7,15 @@
     >
       <el-form-item label="文件名"
         ><el-input
-          v-model="list.query.fileName"
+          v-model="list.query.keyword"
           clearable
-          @clear="!pending && list.search()"
-          placeholder="文件名或原始名称"
+          placeholder="搜索文件名"
           v-bind="textLimit(defaultKeywordLimit)"
       /></el-form-item>
       <el-form-item label="类型"
         ><el-select
           v-model="list.query.fileType"
           clearable
-          @clear="!pending && list.search()"
           placeholder="全部"
           class="filter-select"
           ><el-option
@@ -26,11 +24,22 @@
             :value="type"
             :label="label" /></el-select
       ></el-form-item>
+      <el-form-item label="引用"
+        ><el-select
+          v-model="list.query.referenceState"
+          clearable
+          placeholder="全部"
+          class="filter-select"
+          ><el-option
+            v-for="(label, state) in referenceStateLabels"
+            :key="state"
+            :value="state"
+            :label="label" /></el-select
+      ></el-form-item>
       <el-form-item label="状态"
         ><el-select
           v-model="list.query.lifecycle"
           clearable
-          @clear="!pending && list.search()"
           placeholder="全部"
           class="filter-select"
           ><el-option
@@ -39,58 +48,18 @@
             :value="state"
             :label="label" /></el-select
       ></el-form-item>
-      <el-form-item>
-        <el-button
+      <el-form-item
+        ><el-button
           type="primary"
           native-type="submit"
           :disabled="pending"
           >查询</el-button
-        >
-        <el-button
+        ><el-button
           :disabled="pending"
           @click="list.reset"
           >重置</el-button
-        >
-        <el-button
-          link
-          type="primary"
-          :aria-expanded="moreFilters"
-          @click="moreFilters = !moreFilters"
-        >
-          {{ moreFilters ? '收起筛选' : '更多筛选'
-          }}<span v-if="!moreFilters && extraFilterCount">（{{ extraFilterCount }}）</span>
-          <el-icon class="el-icon--right"
-            ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
-          /></el-icon>
-        </el-button>
-      </el-form-item>
-      <div
-        v-if="moreFilters"
-        class="extra-filters"
+        ></el-form-item
       >
-        <el-form-item label="引用"
-          ><el-select
-            v-model="list.query.referenceState"
-            clearable
-            @clear="!pending && list.search()"
-            placeholder="全部"
-            class="filter-select"
-            ><el-option
-              v-for="(label, state) in referenceStateLabels"
-              :key="state"
-              :value="state"
-              :label="label" /></el-select
-        ></el-form-item>
-        <el-form-item label="版本号">
-          <el-input
-            v-model="list.query.versionNo"
-            v-bind="textLimit(defaultKeywordLimit)"
-            clearable
-            @clear="!pending && list.search()"
-            placeholder="请输入版本号"
-          />
-        </el-form-item>
-      </div>
     </el-form>
     <div class="table-panel">
       <TableToolbar>
@@ -164,23 +133,7 @@
           label="文件名"
           min-width="210"
           show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            <div>{{ row.fileName }}</div>
-            <div
-              v-if="row.originalName !== row.fileName"
-              class="secondary"
-            >
-              原始名称 {{ row.originalName }}
-            </div>
-            <div
-              v-if="row.versionNo"
-              class="secondary"
-            >
-              版本号 {{ row.versionNo }}
-            </div>
-          </template>
-        </el-table-column>
+        />
         <el-table-column
           label="类型"
           width="110"
@@ -327,7 +280,7 @@
 import { defaultKeywordLimit } from '@mes/contracts/text';
 import { textLimit } from '../../text-limit';
 import { computed, onActivated, onDeactivated, onScopeDispose, ref, watch } from 'vue';
-import { ArrowDown, ArrowUp, Refresh } from '@element-plus/icons-vue';
+import { Refresh } from '@element-plus/icons-vue';
 import { formatBeijingDateTime } from '@mes/utils';
 import { ElMessage } from 'element-plus';
 import {
@@ -364,10 +317,6 @@ const canDownload = computed(() => auth.hasPermission('system:attachments:downlo
 const active = ref(true);
 const pending = ref(false);
 const list = useAttachmentList(() => active.value && hasCurrentSession());
-const moreFilters = ref(false);
-const extraFilterCount = computed(
-  () => [list.query.referenceState, list.query.versionNo?.trim()].filter(Boolean).length,
-);
 const table = ref<{ clearSelection: () => void }>();
 const selected = ref<AttachmentListItem[]>([]);
 const blocked = computed(
@@ -534,18 +483,6 @@ const runAction = async (action: 'trash' | 'purge', rows: AttachmentListItem[]):
 }
 .query-panel {
   padding: 18px 20px 0;
-}
-.query-panel,
-.extra-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-}
-.extra-filters {
-  width: 100%;
-}
-.query-panel :deep(.el-form-item) {
-  margin-right: 0;
 }
 .filter-select {
   width: 155px;

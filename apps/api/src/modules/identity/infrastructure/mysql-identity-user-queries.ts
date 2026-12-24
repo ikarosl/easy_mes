@@ -57,9 +57,17 @@ const roleMatch = `SELECT 1 FROM identity_user_role AS ur
   WHERE ur.user_id = u.id AND r.deleted_at IS NULL`;
 
 export function listIdentityUsers(filter: IdentityUserListFilter): Promise<IdentityUserPage> {
-  const { username, displayName, roleId, status, page, pageSize } = filter;
+  const { keyword, username, displayName, roleId, status, page, pageSize } = filter;
   const conditions: string[] = [];
   const parameters: (number | string)[] = [];
+  if (keyword) {
+    const pattern = containsPattern(keyword);
+    conditions.push(
+      `(u.username LIKE ? ESCAPE '!' OR u.display_name LIKE ? ESCAPE '!'
+        OR EXISTS (${roleMatch} AND r.name LIKE ? ESCAPE '!'))`,
+    );
+    parameters.push(pattern, pattern, pattern);
+  }
   if (username) {
     conditions.push("u.username LIKE ? ESCAPE '!'");
     parameters.push(containsPattern(username));

@@ -28,15 +28,9 @@ const trimText = ({ value }: { value: unknown }) =>
 export class ListIdentityRolesQueryDto extends PickType(ListIdentityUsersQueryDto, [
   'page',
   'pageSize',
+  'keyword',
   'status',
 ] as const) {
-  @ApiPropertyOptional({ maxLength: identityNameMaxLength })
-  @IsOptional()
-  @Transform(trimText)
-  @IsString()
-  @MaxTextLength(identityNameMaxLength)
-  description?: string;
-
   @ApiPropertyOptional({ maxLength: identityNameMaxLength })
   @IsOptional()
   @Transform(trimText)

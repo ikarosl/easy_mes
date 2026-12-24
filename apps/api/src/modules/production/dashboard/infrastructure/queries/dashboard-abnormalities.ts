@@ -6,13 +6,11 @@ import type {
   DashboardAbnormalityItem,
   DashboardAbnormalityDetail,
 } from '../../application/dashboard-queries.js';
-import { paged, readRows, scopeFor, dashboardSource, inRange } from './dashboard-scope.js';
+import { paged, readRows, scopeFor, taskSource, inRange } from './dashboard-scope.js';
 
-const stepJoin = 'LEFT JOIN production_task_step s ON s.id=a.task_step_id AND s.task_id=c.task_id';
-function sourceFor(query: AbnormalityQuery) {
-  return `FROM production_tracking_abnormality a JOIN production_tracking_card c ON c.id=a.card_id
-          JOIN ${dashboardSource(query)} ON d.taskId=c.task_id`;
-}
+const source = `FROM production_tracking_abnormality a JOIN production_tracking_card c ON c.id=a.card_id
+ JOIN ${taskSource} ON d.taskId=c.task_id
+ LEFT JOIN production_task_step s ON s.id=a.task_step_id AND s.task_id=c.task_id`;
 const labels = `production_tracking_abnormality_label_assignment x
  JOIN production_tracking_abnormality_label l ON l.id=x.label_id`;
 function scopeForAbnormalities(query: AbnormalityQuery) {
@@ -23,27 +21,24 @@ function scopeForAbnormalities(query: AbnormalityQuery) {
 
 export async function abnormalities(db: PoolConnection, query: AbnormalityQuery) {
   const { sql, values } = scopeForAbnormalities(query);
-  const source = sourceFor(query);
   const [overall] = await readRows<{ total: string }>(
     db,
     `SELECT COUNT(*) total ${source} WHERE ${sql}`,
     values,
   );
   // 同名发现工序跨任务合并，取组内一个工序 ID 供明细定位原文。
-  const byStep = query.groupBy === 'step';
-  const groups = byStep
-    ? `${source} ${stepJoin} WHERE ${sql} GROUP BY CAST(s.step_name AS BINARY)`
-    : `${source} JOIN ${labels} ON x.abnormality_id=a.id WHERE ${sql} GROUP BY l.id`;
-  const columns = byStep
-    ? `COALESCE(CAST(MIN(s.id) AS CHAR),'unassigned') \`key\`,COALESCE(MAX(s.step_name),'未指定工序') label`
-    : 'CAST(l.id AS CHAR) `key`,l.label';
+  const grouped =
+    query.groupBy === 'step'
+      ? `SELECT COALESCE(CAST(MIN(s.id) AS CHAR),'unassigned') \`key\`,COALESCE(MAX(s.step_name),'未指定工序') label,
+ COUNT(*) count ${source} WHERE ${sql} GROUP BY CAST(s.step_name AS BINARY)`
+      : `SELECT CAST(l.id AS CHAR) \`key\`,l.label,COUNT(*) count
+ ${source} JOIN ${labels} ON x.abnormality_id=a.id WHERE ${sql} GROUP BY l.id`;
   const page = await paged<DashboardAbnormalityItem>(
     db,
     query,
-    `SELECT ${columns}, COUNT(*) count ${groups}`,
+    grouped,
     values,
     'count DESC, `key`',
-    `SELECT COUNT(*) total FROM (SELECT 1 ${groups}) ranked`,
   );
   return {
     ...page,
@@ -70,15 +65,13 @@ export async function abnormalityDetails(db: PoolConnection, query: AbnormalityD
     quantity: number;
     unit: string;
   };
-  const source = sourceFor(query);
   const page = await paged<Row>(
     db,
     query,
     `SELECT a.id,c.id cardId,c.card_no cardNo,d.taskId,d.taskNo,s.step_name stepName,
- a.created_at createdAt,a.resolution,a.quantity,d.unit ${source} ${stepJoin} WHERE ${scope.sql}`,
+ a.created_at createdAt,a.resolution,a.quantity,d.unit ${source} WHERE ${scope.sql}`,
     scope.values,
     'a.created_at DESC,a.id DESC',
-    `SELECT COUNT(*) total ${source} ${query.groupBy === 'step' ? stepJoin : ''} WHERE ${scope.sql}`,
   );
   const byId = new Map<string, string[]>();
   if (page.items.length) {

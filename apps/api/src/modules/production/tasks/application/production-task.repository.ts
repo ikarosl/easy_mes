@@ -1,7 +1,4 @@
-import type {
-  WorkOrderFinalOutput,
-  WorkOrderSelectionFilter,
-} from '../../application/ports/work-order.repository.js';
+import type { WorkOrderFinalOutput } from '../../application/ports/work-order.repository.js';
 import type {
   TaskAction,
   TaskStatus,
@@ -32,12 +29,12 @@ export interface TaskPage<T> extends TaskPagination {
   total: number;
 }
 
-export interface TaskListFilter extends TaskPagination {
-  taskNo?: string;
-  workOrderNo?: string;
-  productModel?: string;
-  productKeyword?: string;
+export interface TaskSearchFilter extends TaskPagination {
+  keyword?: string;
   productId?: string;
+}
+
+export interface TaskListFilter extends TaskSearchFilter {
   workOrderId?: string;
   ownerId?: string;
   status?: TaskStatus;
@@ -116,9 +113,7 @@ export type TaskChange =
 export abstract class ProductionTaskRepository {
   abstract suggestNumber(): Promise<string>;
   abstract list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>>;
-  abstract listOpenWorkOrders(
-    filter: WorkOrderSelectionFilter,
-  ): Promise<TaskPage<TaskWorkOrderOption>>;
+  abstract listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>>;
   abstract find(id: string): Promise<TaskStoredDetail>;
 
   abstract executeOnce(

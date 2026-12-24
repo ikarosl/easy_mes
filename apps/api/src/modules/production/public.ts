@@ -9,7 +9,6 @@ export {
 } from './output/infrastructure/mysql-output-for-stock.js';
 export {
   listOutstandingMaterialDemands,
-  materialAllocationSourcesQuery,
   outstandingMaterialTotalsQuery,
   stockMaterialDemandsQuery,
   type OutstandingMaterialDemand,

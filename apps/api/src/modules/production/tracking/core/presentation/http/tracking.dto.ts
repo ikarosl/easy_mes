@@ -48,6 +48,7 @@ import {
   workOrderTypeEnum,
   WorkOrderPageQueryDto,
   WorkOrderReasonDto,
+  WorkOrderSearchQueryDto,
   WorkOrderVersionDto,
 } from '../../../../presentation/http/work-order.dto.js';
 import type {
@@ -110,43 +111,12 @@ export class TrackingVisitParamDto {
 }
 
 export class TrackingCardListQueryDto extends WorkOrderPageQueryDto {
-  @ApiPropertyOptional({
-    maxLength: trackingCardNumberMaxLength,
-    description: '完整追踪卡号或短条码精确匹配，支持卡号片段',
-  })
+  @ApiPropertyOptional({ maxLength: trackingCardNumberMaxLength })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
   @MaxTextLength(trackingCardNumberMaxLength)
-  cardNo?: string;
-
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '生产任务号，支持完整编号、前缀、八位日期或片段',
-  })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  taskNo?: string;
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '工单号，支持完整编号、前缀、八位日期或片段',
-  })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  workOrderNo?: string;
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '产品编码或名称，按有效产出记录优先查询',
-  })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  productKeyword?: string;
+  keyword?: string;
 
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)
@@ -169,19 +139,7 @@ export class TrackingCardListQueryDto extends WorkOrderPageQueryDto {
   abnormalityResolution?: TrackingResolution;
 }
 
-export class TrackingTaskOptionsQueryDto extends PickType(TrackingCardListQueryDto, [
-  'page',
-  'pageSize',
-  'taskNo',
-  'workOrderNo',
-]) {
-  @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword, description: '任务产品编码或名称' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  productKeyword?: string;
-
+export class TrackingTaskOptionsQueryDto extends WorkOrderSearchQueryDto {
   @ApiPropertyOptional({
     enum: [...trackingTaskScopes],
     enumName: 'TrackingTaskScope',

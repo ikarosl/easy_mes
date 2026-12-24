@@ -63,12 +63,15 @@ const roleUpdateVersion = 'updated_at = CURRENT_TIMESTAMP(3), version = version 
 @Injectable()
 export class MysqlIdentityRoleRepository implements IdentityRoleRepository {
   list(filter: IdentityRoleListFilter): Promise<IdentityRolePage> {
-    const { description, name, code, status, page, pageSize } = filter;
+    const { keyword, name, code, status, page, pageSize } = filter;
     const conditions = ['r.deleted_at IS NULL'];
     const parameters: (number | string)[] = [];
-    if (description) {
-      conditions.push("r.description LIKE ? ESCAPE '!'");
-      parameters.push(containsPattern(description));
+    if (keyword) {
+      const pattern = containsPattern(keyword);
+      conditions.push(
+        "(r.name LIKE ? ESCAPE '!' OR r.code LIKE ? ESCAPE '!' OR r.description LIKE ? ESCAPE '!')",
+      );
+      parameters.push(pattern, pattern, pattern);
     }
     if (name) {
       conditions.push("r.name LIKE ? ESCAPE '!'");
@@ -93,10 +96,10 @@ export class MysqlIdentityRoleRepository implements IdentityRoleRepository {
       if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
 
       const [rows] = await connection.execute<RoleListRow[]>(
-        `SELECT ${roleColumns}, COUNT(ur.user_id) AS user_count
-         FROM (${roleSelection} WHERE ${where} ORDER BY r.id DESC LIMIT ? OFFSET ?) r
-         LEFT JOIN identity_user_role ur ON ur.role_id = r.id
-         GROUP BY ${roleColumns} ORDER BY r.id DESC`,
+        `SELECT ${roleColumns},
+                (SELECT COUNT(*) FROM identity_user_role AS ur WHERE ur.role_id = r.id) AS user_count
+         FROM identity_role AS r WHERE ${where}
+         ORDER BY r.id DESC LIMIT ? OFFSET ?`,
         [...parameters, pageSize, (page - 1) * pageSize],
       );
       return {

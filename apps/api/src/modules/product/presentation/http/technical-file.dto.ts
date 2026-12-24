@@ -1,14 +1,21 @@
-import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { IsIn, ValidateIf } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsString, ValidateIf } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import {
   AttachmentFileDto,
-  AttachmentFileSearchDto,
   TECHNICAL_FILE_STORAGE_PROVIDERS,
   TECHNICAL_FILE_TYPES,
   type TechnicalFileStorageProvider,
   type TechnicalFileType,
 } from '../../../attachment/public.js';
-import { CatalogPageDto, CatalogStatusQueryDto, catalogDatabaseId } from './catalog.dto.js';
+import { productMaxLength } from '../../domain/product.js';
+import {
+  CatalogPageDto,
+  CatalogStatusQueryDto,
+  catalogDatabaseId,
+  trimString,
+} from './catalog.dto.js';
 
 const technicalFileType = { enum: [...TECHNICAL_FILE_TYPES], enumName: 'TechnicalFileType' };
 const technicalFileProvider = {
@@ -16,10 +23,14 @@ const technicalFileProvider = {
   enumName: 'TechnicalFileStorageProvider',
 };
 
-export class TechnicalFileQueryDto extends IntersectionType(
-  CatalogStatusQueryDto,
-  AttachmentFileSearchDto,
-) {
+export class TechnicalFileQueryDto extends CatalogStatusQueryDto {
+  @ApiPropertyOptional({ maxLength: productMaxLength.keyword })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(productMaxLength.keyword)
+  keyword?: string;
+
   @ApiPropertyOptional(technicalFileProvider)
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(TECHNICAL_FILE_STORAGE_PROVIDERS)

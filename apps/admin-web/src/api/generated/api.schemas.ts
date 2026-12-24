@@ -4325,8 +4325,6 @@ export interface ReplaceProcessRouteStepsDto {
 export interface DashboardOptionDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
-  /** @nullable */
-  code: string | null;
   label: string;
 }
 
@@ -7865,6 +7863,8 @@ export type ListIdentityUsersParams = {
    */
   pageSize?: number;
   /** @maxLength 64 */
+  keyword?: string;
+  /** @maxLength 64 */
   username?: string;
   /** @maxLength 64 */
   displayName?: string;
@@ -7892,9 +7892,9 @@ export type ListIdentityRolesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  status?: ListIdentityRolesStatus;
   /** @maxLength 64 */
-  description?: string;
+  keyword?: string;
+  status?: ListIdentityRolesStatus;
   /** @maxLength 64 */
   name?: string;
   /** @maxLength 64 */
@@ -7963,8 +7963,6 @@ export type ListTrackingPersonnelOptionsParams = {
   /** @maxLength 100 */
   keyword?: string;
   category?: ListTrackingPersonnelOptionsCategory;
-  /** 用逗号分隔的现场人员 ID，最多 5 个。只返回符合其他条件的启用人员。 */
-  ids?: string;
 };
 
 export type ListTrackingPersonnelOptionsCategory =
@@ -7986,16 +7984,8 @@ export type ListAttachmentsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 按显示文件名或上传时的原名包含匹配。
-   * @maxLength 100
-   */
-  fileName?: string;
-  /**
-   * 按 SOP 版本号包含匹配，规格书没有版本号。
-   * @maxLength 100
-   */
-  versionNo?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   fileType?: TechnicalFileType;
   referenceState?: AttachmentReferenceState;
   lifecycle?: AttachmentLifecycle;
@@ -8040,21 +8030,8 @@ export type ListPurchaseOrdersParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 采购单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  purchaseNo?: string;
-  /**
-   * 按供应商当前名称包含匹配。
-   * @maxLength 100
-   */
-  supplierName?: string;
-  /**
-   * 制单时的生产任务号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  taskNo?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   status?: ListPurchaseOrdersStatus;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   supplierId?: string;
@@ -8128,16 +8105,8 @@ export type ListPurchaseDemandTasksParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 生产任务号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 按生产任务的产品型号包含匹配。
-   * @maxLength 100
-   */
-  productModel?: string;
+  /** @maxLength 100 */
+  keyword?: string;
 };
 
 export type ListPurchaseDemandsParams = {
@@ -8335,27 +8304,14 @@ export type ListInventoryBatchOptionsParams = {
   positiveAvailableOnly?: boolean;
   /** 仅列出仍有库存可分配的批次 */
   positiveAvailableToAllocateOnly?: boolean;
+  /** @maxLength 100 */
+  keyword?: string;
   /**
-   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
-   * @maxLength 100
-   */
-  batchCode?: string;
-  /**
-   * 物料或产品的编码或名称
-   * @maxLength 100
-   */
-  itemKeyword?: string;
-  /**
-   * 供应商名称，仅用于物料批次
-   * @maxLength 100
-   */
-  supplierName?: string;
-  /**
-   * 库存分配限定的库存批号，支持完整编号、前缀、八位日期或片段，与候选搜索同时生效
+   * 精确匹配库存批号
    * @minLength 1
    * @maxLength 100
    */
-  scopedBatchCode?: string;
+  batchCode?: string;
   /** 只选择其他入库批次 */
   forOtherInbound?: boolean;
 };
@@ -8555,26 +8511,8 @@ export type ListOutputInboundCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 产出编号，完整编号精确匹配，数字片段按包含查询
-   * @maxLength 100
-   */
-  outputNo?: string;
-  /**
-   * 生产任务号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 追踪卡号，完整卡号或短条码精确匹配，也可输入卡号片段
-   * @maxLength 100
-   */
-  cardNo?: string;
-  /**
-   * 产出登记时的产品编码或名称
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @maxLength 100 */
+  keyword?: string;
 };
 
 export type ListPurchaseDraftSourcesParams = {
@@ -8585,26 +8523,8 @@ export type ListPurchaseDraftSourcesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 精确匹配采购行 ID
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  purchaseOrderLineId?: string;
-  /**
-   * 采购单号，完整单号精确匹配，也可输入日期、前缀或片段
-   * @maxLength 100
-   */
-  purchaseNo?: string;
-  /**
-   * 物料编码或名称
-   * @maxLength 100
-   */
-  itemKeyword?: string;
-  /**
-   * 供应商名称
-   * @maxLength 100
-   */
-  supplierName?: string;
+  /** @maxLength 100 */
+  keyword?: string;
 };
 
 export type ListPurchaseInboundBatchesParams = {
@@ -8615,11 +8535,8 @@ export type ListPurchaseInboundBatchesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
-   * @maxLength 100
-   */
-  batchCode?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   purchaseOrderLineId: string;
 };
@@ -8694,10 +8611,7 @@ export type ListShipmentTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 生产任务号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
+  /** @maxLength 100 */
   taskNo?: string;
 };
 
@@ -8793,18 +8707,10 @@ export type ListInventoryMaterialAllocationTasksParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /**
-   * 生产任务号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 工单号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  workOrderNo?: string;
   /** 仅列出仍有待分配需求的任务 */
   onlyPending?: boolean;
 };
@@ -8825,18 +8731,22 @@ export type ListInventoryMaterialAllocationDemandsParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /**
-   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
+   * 精确匹配库存批号
+   * @minLength 1
    * @maxLength 100
    */
   batchCode?: string;
-  /**
-   * 物料编码或名称
-   * @maxLength 100
-   */
-  itemKeyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
+  /**
+   * 精确匹配物料编码
+   * @minLength 1
+   * @maxLength 50
+   */
+  materialCode?: string;
 };
 
 export type ListInventoryMaterialAllocationsParams = {
@@ -8855,18 +8765,22 @@ export type ListInventoryMaterialAllocationsParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /**
-   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
+   * 精确匹配库存批号
+   * @minLength 1
    * @maxLength 100
    */
   batchCode?: string;
-  /**
-   * 物料编码或名称
-   * @maxLength 100
-   */
-  itemKeyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
+  /**
+   * 精确匹配物料编码
+   * @minLength 1
+   * @maxLength 50
+   */
+  materialCode?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   allocationId?: string;
 };
@@ -8879,21 +8793,8 @@ export type ListProductionIssueTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 生产任务号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 工单号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 产品编码或名称
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @maxLength 100 */
+  keyword?: string;
 };
 
 export type ListProductionReturnTaskOptionsParams = {
@@ -8904,21 +8805,8 @@ export type ListProductionReturnTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 生产任务号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 工单号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 产品编码或名称
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @maxLength 100 */
+  keyword?: string;
 };
 
 export type ListProductionIssueCandidatesParams = {
@@ -8929,18 +8817,10 @@ export type ListProductionIssueCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
-  /**
-   * 物料编码或名称
-   * @maxLength 100
-   */
-  itemKeyword?: string;
-  /**
-   * 库存批号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  batchCode?: string;
 };
 
 export type ListProductionReturnCandidatesParams = {
@@ -8951,23 +8831,10 @@ export type ListProductionReturnCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
-  /**
-   * 物料编码或名称
-   * @maxLength 100
-   */
-  itemKeyword?: string;
-  /**
-   * 库存批号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  batchCode?: string;
-  /**
-   * 原领料单号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  issueOrderNo?: string;
 };
 
 export type GetPurchaseLineInventoryReconciliationParams = {
@@ -9097,16 +8964,8 @@ export type ListTechnicalFilesParams = {
    */
   pageSize?: number;
   status?: ProductStatus;
-  /**
-   * 按显示文件名或上传时的原名包含匹配。
-   * @maxLength 100
-   */
-  fileName?: string;
-  /**
-   * 按 SOP 版本号包含匹配，规格书没有版本号。
-   * @maxLength 100
-   */
-  versionNo?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   storageProvider?: TechnicalFileStorageProvider;
   fileType?: TechnicalFileType;
 };
@@ -9194,37 +9053,16 @@ export type GetDashboardOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
-  /**
-   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 所属工单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 按市场部填写的产品型号包含匹配。
-   * @maxLength 100
-   */
-  productModel?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /**
-   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
   status?: GetDashboardOptionsStatus;
-  /**
-   * 工单候选只查工单号，任务候选只查任务号，产品候选只查产品编码或名称。
-   * @maxLength 100
-   */
+  /** @maxLength 100 */
   search?: string;
   onlyInProgress?: boolean;
 };
@@ -9251,32 +9089,14 @@ export type GetDashboardScheduleParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
-  /**
-   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 所属工单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 按市场部填写的产品型号包含匹配。
-   * @maxLength 100
-   */
-  productModel?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /**
-   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
   status?: GetDashboardScheduleStatus;
   startDate: string;
   endDate: string;
@@ -9304,32 +9124,14 @@ export type GetDashboardOutputParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
-  /**
-   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 所属工单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 按市场部填写的产品型号包含匹配。
-   * @maxLength 100
-   */
-  productModel?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /**
-   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
   status?: GetDashboardOutputStatus;
   startDate: string;
   endDate: string;
@@ -9403,32 +9205,14 @@ export type GetDashboardAbnormalitiesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
-  /**
-   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 所属工单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 按市场部填写的产品型号包含匹配。
-   * @maxLength 100
-   */
-  productModel?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /**
-   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
   status?: GetDashboardAbnormalitiesStatus;
   startDate: string;
   endDate: string;
@@ -9465,32 +9249,14 @@ export type GetDashboardAbnormalityDetailsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId?: string;
-  /**
-   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 所属工单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 按市场部填写的产品型号包含匹配。
-   * @maxLength 100
-   */
-  productModel?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   workOrderId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
-  /**
-   * 按产品编码或名称包含匹配。按日统计产出时查登记时的产品。
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId?: string;
   status?: GetDashboardAbnormalityDetailsStatus;
   startDate: string;
   endDate: string;
@@ -9560,16 +9326,8 @@ export type ListWorkOrdersParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 工单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 按工单上的产品编码或名称包含匹配。
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
   status?: WorkOrderStatus;
@@ -9646,12 +9404,6 @@ export type ListTaskMaterialDemandsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  status?: MaterialDemandStatus;
-  /**
-   * 只查本任务的指定需求行。
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  demandId?: string;
 };
 
 export type ListTaskMaterialOptionsParams = {
@@ -9720,28 +9472,10 @@ export type ListProductionTasksParams = {
    * @maximum 100
    */
   pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
-  /**
-   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 所属工单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 按市场部填写的产品型号包含匹配。
-   * @maxLength 100
-   */
-  productModel?: string;
-  /**
-   * 按任务上的产品编码或名称包含匹配。
-   * @maxLength 100
-   */
-  productKeyword?: string;
   preparation?: ListProductionTasksPreparation;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   ownerId?: string;
@@ -9817,16 +9551,8 @@ export type ListProductionTaskWorkOrderOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 工单号，支持完整编号、前缀、八位日期或片段。
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 按工单上的产品编码或名称包含匹配。
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
 };
@@ -9855,26 +9581,8 @@ export type ListProductionTrackingCardsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 完整追踪卡号或短条码精确匹配，支持卡号片段
-   * @maxLength 150
-   */
-  cardNo?: string;
-  /**
-   * 生产任务号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 工单号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 产品编码或名称，按有效产出记录优先查询
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @maxLength 150 */
+  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -9894,21 +9602,8 @@ export type ListProductionTrackingTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /**
-   * 生产任务号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  taskNo?: string;
-  /**
-   * 工单号，支持完整编号、前缀、八位日期或片段
-   * @maxLength 100
-   */
-  workOrderNo?: string;
-  /**
-   * 任务产品编码或名称
-   * @maxLength 100
-   */
-  productKeyword?: string;
+  /** @maxLength 100 */
+  keyword?: string;
   /** active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的批量任务。 */
   scope?: TrackingTaskScope;
 };

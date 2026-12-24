@@ -86,11 +86,7 @@
 | `inventory_batch_balance` | `batch_id`、`stock_status VARCHAR(24)`、`current_quantity BIGINT` | 前两列作主键，一行是一个批次在一种库存状态下的余额。物料、成品共用。 |
 | `inventory_material_balance` | `material_id`、`stock_status VARCHAR(24)`、`batch_status VARCHAR(24)`、`current_quantity BIGINT` | 物料 ID、库存状态、批次状态作主键。物料 ID 对应 `materials.id`。 |
 
-批次流水按批次 ID 和可选的流水 ID 查询。统计总数和按流水 ID 倒序分页时均核对批次。只有「查看成品库存」时，批次须有关联产品。只为当页流水查更正记录、原明细和原单。更正流水与原流水各计一笔。
-
 库存状态区分可用、待检、冻结和不良。采购入库确认后记入可用库存。其他出入库办理可用批次的可用库存。两个余额字段创建时从 0 起累计，确认后不得为负。更正时追加差额流水，保留原记录。
-
-[物料汇总](../README.md#库存缺口和可分配库存怎么算)按物料统计。余额不能为负，任一状态的余额大于零或有未完成需求即计入总数。按物料 ID 定位时只按物料档案和输入条件计数。按编码和 ID 分页后，再查当页物料的直属分类、库存状态和批次状态都为可用的余额以及各批次的预留量。
 
 仓库在同一事务内追加流水并更新对应缓存。物料记账更新两张缓存，成品记账只更新批次余额。核对或重建时按流水汇总数量，物料余额按批次当前状态归类。查不到对应的余额行时，数量按零计。
 
@@ -183,13 +179,7 @@
 
 库存余额查询只读 `materials` 的 `id`、`material_code`、`material_name`、`unit`、`category_id` 和 `status`，以及 `item_categories` 的 `id`、`item_kind` 和 `status`。计算口径见[库存缺口](../README.md#库存缺口和可分配库存怎么算)。
 
-[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、需求行编号（`production_material_demand.id`）、需求类型（`production_material_request.request_kind`）、物料 ID、物料编码及尚未领取的数量。任务号和工单号分别按[生产模块提供的字段](../../production/docs/database.md#2-独立任务的产品和路线存在哪里)筛选。物料条件匹配需求行的 `material_code` 或当前 `materials.material_name`。
-
-按批号查[库存分配](material-issues.md)时，尚未领齐的有效需求按 `item_batch.material_id` 匹配。已关闭或领齐的需求须有指向该批次的 `inventory_material_allocation.batch_id`，分配记录也只列实际分配的批次。关联领料单和已领量按本页分配 ID 批量核对。
-
-任务总数按任务 ID 去重。勾选「仅看待分配」时，从每笔有效需求的未领量中扣除仍为 `allocated` 的预留量。至少一笔仍有余量的任务才计入总数。
-
-[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或产品选择单据来源。统计任务时仅按工单号筛选才关联工单。可领分配排除待确认领料单占用的记录。可退明细按原领料行汇总未移除的退料记录，已确认取 `effective_quantity`，待确认取 `quantity`，已取消不占用。
+[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、需求行编号（`production_material_demand.id`）、需求类型（`production_material_request.request_kind`）、物料 ID、物料编码及尚未领取的数量。[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或产品选择单据来源。
 
 ## 怎样保证确认和更正后能对上账？
 

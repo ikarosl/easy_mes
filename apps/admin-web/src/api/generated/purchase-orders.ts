@@ -34,7 +34,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 按采购单号、供应商、生产任务号等条件组合查询采购单
+ * @summary 按采购单号、供应商或生产任务号查询采购单
  */
 export const listPurchaseOrders = (
   params?: ListPurchaseOrdersParams,
@@ -87,7 +87,7 @@ export const listPurchaseMaterialOptions = (
   );
 };
 /**
- * @summary 按任务号、产品型号查询有未完成需求的生产任务，需同时有采购单和库存查看权限
+ * @summary 按任务号或产品型号查有未完成需求的生产任务，需同时有采购单和库存查看权限
  */
 export const listPurchaseDemandTasks = (
   params?: ListPurchaseDemandTasksParams,

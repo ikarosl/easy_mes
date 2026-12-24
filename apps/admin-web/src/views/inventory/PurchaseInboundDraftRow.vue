@@ -48,25 +48,26 @@
     </td>
     <td class="purchase-cell">
       <el-form-item :error="showErrors && !line.purchase ? '请选择采购行。' : undefined">
-        <div class="purchase-picker">
-          <el-button
-            :disabled="!!line.source"
-            :aria-label="`第 ${index + 1} 行采购行`"
-            :title="line.purchase ? purchaseCandidateLabel(line.purchase) : undefined"
-            :icon="Search"
-            @click="$emit('pick-purchase')"
-          >
-            {{ line.purchase ? purchaseLabel(line.purchase) : '选择采购行' }}
-          </el-button>
-          <el-button
-            v-if="line.purchase && !line.source"
-            link
-            :icon="CircleClose"
-            :aria-label="`清空第 ${index + 1} 行采购行`"
-            title="清空采购行"
-            @click="$emit('clear-purchase')"
-          />
-        </div>
+        <RemoteSearchSelect
+          :model-value="purchaseId ?? null"
+          :disabled="purchaseLocked"
+          :options="purchaseOptions"
+          :loading="purchases.loading.value"
+          :error="purchases.failed.value"
+          :has-more="purchases.hasMore.value"
+          paginated
+          :missing-selection-label="
+            line.purchase ? purchaseCandidateLabel(line.purchase) : undefined
+          "
+          :selected-label="line.purchase ? purchaseLabel(line.purchase) : undefined"
+          :aria-label="`第 ${index + 1} 行采购行`"
+          placeholder="采购单号、行 ID、供应商或物料编码"
+          @open="purchases.open"
+          @search="purchases.search"
+          @load-more="purchases.loadMore"
+          @refresh="purchases.refresh"
+          @update:model-value="selectPurchase"
+        />
       </el-form-item>
       <div
         v-if="line.purchase"
@@ -100,7 +101,7 @@
         :missing-selection-label="selectedBatch ? purchaseBatchLabel(selectedBatch) : undefined"
         :selected-label="selectedBatch?.batchCode"
         :aria-label="`第 ${index + 1} 行库存批次`"
-        placeholder="搜索库存批号"
+        placeholder="搜索批号、供应商或物料编码"
         @open="batches.open"
         @search="batches.search"
         @refresh="batches.refresh"
@@ -147,11 +148,12 @@
 <script setup lang="ts">
 import { inventoryMaxLength } from '@mes/contracts/inventory';
 import { computed, ref, shallowRef, watch } from 'vue';
-import { ArrowDown, ArrowRight, CircleClose, Search } from '@element-plus/icons-vue';
+import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
 import { showReceiptControls } from '../procurement/receipt-visibility';
 import BatchDetailsFields from './BatchDetailsFields.vue';
 import type { PurchaseInboundSourceDto } from '../../api/generated/api.schemas';
 import {
+  listPurchaseDraftSources,
   listPurchaseInboundBatches,
   listPurchaseInboundSources,
 } from '../../api/generated/inventory';
@@ -175,10 +177,18 @@ const props = defineProps<{
   active: boolean;
   showErrors: boolean;
 }>();
-defineEmits<{ remove: []; 'pick-purchase': []; 'clear-purchase': [] }>();
+defineEmits<{ remove: [] }>();
 const expanded = ref(false);
 const purchaseId = computed(() => props.line.purchase?.purchaseOrderLineId);
+const purchaseLocked = computed(() => !!props.line.source);
 const active = () => props.active && !props.disabled;
+const purchases = usePagedSearchOptions({
+  active: () => active() && !purchaseLocked.value,
+  async fetchPage(query, signal) {
+    const { data } = await listPurchaseDraftSources(query, { signal, skipErrorHandling: true });
+    return { ...data, items: data.items.map((row) => ({ ...row, id: row.purchaseOrderLineId })) };
+  },
+});
 type DraftPurchase = NonNullable<PurchaseInboundDraftLine['purchase']>;
 function purchaseLabel(p: DraftPurchase) {
   return p.purchaseNo + ' · 行 ID ' + p.purchaseOrderLineId;
@@ -187,6 +197,19 @@ function purchaseCandidateLabel(p: DraftPurchase) {
   return [purchaseLabel(p), p.materialName, p.materialCode, p.supplierName]
     .filter(Boolean)
     .join(' · ');
+}
+const purchaseOptions = computed(() =>
+  purchases.items.value.map((p) => ({
+    value: p.id,
+    label: purchaseCandidateLabel(p),
+  })),
+);
+function selectPurchase(id: string | null) {
+  if (purchaseLocked.value || id === purchaseId.value) return;
+  if (props.line.batch) props.line.batchFields = batchFieldsFrom();
+  props.line.purchase = purchases.items.value.find((p) => p.id === id) ?? null;
+  props.line.batch = null;
+  props.line.quantity = undefined;
 }
 const receipts = usePagedSearchOptions({
   active: () => showReceiptControls && active(),
@@ -229,10 +252,10 @@ function selectReceipt(id: string | null) {
 }
 const batches = usePagedSearchOptions({
   active: () => active() && !!purchaseId.value,
-  async fetchPage({ keyword, ...page }, signal) {
+  async fetchPage(query, signal) {
     const id = purchaseId.value!;
     const { data } = await listPurchaseInboundBatches(
-      { ...page, purchaseOrderLineId: id, batchCode: keyword },
+      { ...query, purchaseOrderLineId: id },
       { signal, skipErrorHandling: true },
     );
     return { ...data, items: data.items.map((row) => ({ ...row, searchPurchaseLineId: id })) };
@@ -281,26 +304,6 @@ const difference = computed(() => {
 }
 .purchase-cell {
   width: 34%;
-}
-.purchase-picker {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-}
-.purchase-picker .el-button:first-child {
-  flex: 1;
-  min-width: 0;
-  justify-content: flex-start;
-}
-.purchase-picker :deep(.el-button > span) {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.purchase-picker .el-button + .el-button {
-  margin-left: 0;
 }
 .receipt-cell + .purchase-cell {
   width: 24%;

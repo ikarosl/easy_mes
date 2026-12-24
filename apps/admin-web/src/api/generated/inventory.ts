@@ -267,7 +267,7 @@ export const correctInventoryLine = (
   );
 };
 /**
- * @summary 按产出编号、任务号、追踪卡号和产品组合查询待入库产出
+ * @summary 按产出编号、任务、追踪卡或产品查询待入库产出
  */
 export const listOutputInboundCandidates = (
   params?: ListOutputInboundCandidatesParams,

@@ -13,7 +13,6 @@ import {
   type WorkOrderProductOptionPage,
   type TaskRouteDefinition,
 } from '../../../product/public.js';
-import type { WorkOrderSelectionFilter } from '../../application/ports/work-order.repository.js';
 import { workOrderPageDefaults } from '../../application/work-order.service.js';
 import {
   OutputReadRepository,
@@ -46,6 +45,7 @@ import {
   type TaskListFilter,
   type TaskPage,
   type TaskPagination,
+  type TaskSearchFilter,
   type TaskStoredDetail,
   type TaskWithOrder,
   type TaskWorkOrderOption,
@@ -70,10 +70,7 @@ export class ProductionTaskService {
     const page = await this.repository.list({
       ...query,
       ...pagination(query),
-      taskNo: query.taskNo?.trim() || undefined,
-      workOrderNo: query.workOrderNo?.trim() || undefined,
-      productModel: query.productModel?.trim() || undefined,
-      productKeyword: query.productKeyword?.trim() || undefined,
+      keyword: query.keyword?.trim() || undefined,
     });
     const users = await this.resolveUsers(page.items);
     const routes = await this.resolveDraftRouteCodes(page.items);
@@ -93,7 +90,7 @@ export class ProductionTaskService {
   }
 
   listProductOptions(
-    query: Partial<TaskPagination> & { keyword?: string; includeInactive?: boolean },
+    query: Partial<TaskSearchFilter> & { includeInactive?: boolean },
   ): Promise<WorkOrderProductOptionPage> {
     return this.products.listWorkOrderProductOptions({
       ...pagination(query),
@@ -119,13 +116,10 @@ export class ProductionTaskService {
     return this.routes.listOptions();
   }
 
-  listWorkOrderOptions(
-    query: Partial<WorkOrderSelectionFilter>,
-  ): Promise<TaskPage<TaskWorkOrderOption>> {
+  listWorkOrderOptions(query: Partial<TaskSearchFilter>): Promise<TaskPage<TaskWorkOrderOption>> {
     return this.repository.listOpenWorkOrders({
       ...pagination(query),
-      workOrderNo: query.workOrderNo?.trim() || undefined,
-      productKeyword: query.productKeyword?.trim() || undefined,
+      keyword: query.keyword?.trim() || undefined,
       productId: query.productId,
     });
   }

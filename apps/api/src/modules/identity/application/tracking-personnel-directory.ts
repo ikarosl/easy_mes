@@ -15,7 +15,6 @@ export interface PersonnelQuery {
   page?: number;
   pageSize?: number;
   keyword?: string;
-  ids?: readonly string[];
   category?: PersonnelCategory;
   status?: PersonnelStatus;
 }

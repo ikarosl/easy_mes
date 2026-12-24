@@ -50,7 +50,6 @@ import {
   DemandPurchaseResultDto,
   PurchaseDemandPageDto,
   PurchaseDemandTaskPageDto,
-  PurchaseDemandTaskQueryDto,
   CorrectPurchaseAmountsDto,
   DocumentReasonDto,
   DocumentResultDto,
@@ -120,7 +119,7 @@ export class PurchaseOrderController {
   @RequirePermission(purchaseOrderPermissions.view)
   @ApiOperation({
     operationId: 'listPurchaseOrders',
-    summary: '按采购单号、供应商、生产任务号等条件组合查询采购单',
+    summary: '按采购单号、供应商或生产任务号查询采购单',
   })
   @ApiOkResponse({ type: PurchasePageDto })
   list(
@@ -153,11 +152,11 @@ export class PurchaseOrderController {
   @RequirePermission(purchaseOrderPermissions.create)
   @ApiOperation({
     operationId: 'listPurchaseDemandTasks',
-    summary: '按任务号、产品型号查询有未完成需求的生产任务，需同时有采购单和库存查看权限',
+    summary: '按任务号或产品型号查有未完成需求的生产任务，需同时有采购单和库存查看权限',
   })
   @ApiOkResponse({ type: PurchaseDemandTaskPageDto })
   listDemandTasks(
-    @Query() query: PurchaseDemandTaskQueryDto,
+    @Query() query: SupplierQueryDto,
     @CurrentActor() actor: IdentityPrincipal,
   ): Promise<PurchaseDemandTaskPageDto> {
     requireDemandPermissions(actor);

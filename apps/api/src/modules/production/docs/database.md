@@ -13,8 +13,6 @@
 
 生产模块在 `production_work_report` 中为每次[工序作业](workbench-reporting.md#投入量报废量和报工量怎么算)保存一行。追踪卡到站时建行，报工时更新同一行。只有 `completed_at` 有值才计入报工。辅助报工直接关联任务，同一任务和工序可登记多次。任务改挂、取消或结束后仍按原任务 ID 查询。
 
-[报工历史](workbench-reporting.md#在哪里查两种报工)按报工时间、记录 ID 倒序分页。工序、操作员和报工组长查报工记录中的编码和名称。筛选站点或到站组长时才在统计和分页时关联到站记录。站点取到站记录的任务工序，辅助报工取 `auxiliary_task_step_id`。只为当页记录读取任务、卡号、工序详情和更正信息。
-
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | `id` | BIGINT UNSIGNED | 报工明细自增主键 |
@@ -79,8 +77,6 @@
 
 工单号建唯一索引。批量和研发工单共用 `work_order` 日序号。创建时在同一事务中[登记提交的单号](../../../common/numbering/docs/database.md)、写入工单、成功操作日志及[幂等表](../../../common/idempotency/docs/database.md)的首次成功结果。工单号和任务号分别参与各自创建请求的内容比对。同一办理人用同一请求标识和相同内容重试，返回首次成功结果。按任务的工单 ID 汇总未取消任务的订单数量。已报工数量查[报工明细](#怎样汇总追踪卡和辅助报工)。办理人和更改经过写[操作日志](../../../common/audit/docs/database.md)。
 
-[工单列表](work-orders.md#怎样筛选工单)和任务的工单候选按 `work_order_no` 查工单号，按 `product_code` 或 `product_name` 查工单保存的产品资料。指定产品时按 `product_id` 匹配。任务的工单候选只列已选产品的已下达工单，含历史状态 `doing`。主列表按「关联任务」筛选时，按 `production_task.work_order_id` 查当前是否有 `status = 'doing'` 的任务。一个工单有多张执行中的任务也只计一次。
-
 ### 2. 独立任务的产品和路线存在哪里？
 
 `production_task` 每行一张任务。在共用字段基础上保存以下字段。
@@ -103,19 +99,9 @@
 | `finish_mode` / `finish_reason` | VARCHAR(20) / TEXT，可空 | 正常或提前结束，以及办理原因 |
 | `cancelled_at` / `cancelled_by` / `cancel_reason` | 时间点 / ID / TEXT，可空 | 取消时间、办理账号和原因 |
 
-[生产任务列表](../tasks/README.md#怎样按编号或产品查任务)按 `task_no` 查任务号。只允许查看已下达任务时，`released_at` 必须有值，此时可以用 `occupied_task_no` 查同一号码。产品型号查 `product_model`，产品编码和名称查任务保存的 `product_code`、`product_name`。选择具体产品按 `product_id` 查。只有按工单号筛选时，统计任务总数才按 `work_order_id` 关联 `production_work_order`。
-
-[生产看板](dashboard.md#怎样同时按任务工单和产品筛选)沿用任务的编号和产品查询规则。核对排期时，还要查 `production_work_order` 中没有任何关联任务的工单，按工单上的产品查询。核对按日统计的产出时，产品条件查 `production_output` 的 `product_id`、`product_code` 和 `product_name`。产品型号仍查任务的 `product_model`。
-
 `occupied_task_no` 上有唯一索引。要区分取消的草稿与重用原号的任务，按 `id` 查明细和历史。`(owner_id, status)` 用于按技术负责人和状态查任务。`(work_order_id, status)` 用于查所属任务、汇总订单数量和核对工单能否完工。归属记录在任务的 `work_order_id` 字段。改挂时在同一事务核对任务版本、按工单 ID 顺序锁定相关工单、复核工单状态，再更新归属和操作日志。后续模块写入明确归属原工单的单据时，须与改挂或解绑按同一任务串行办理，并提供有效单据检查。
 
-工作台和追踪报工选任务时限定 `released_at IS NOT NULL`，按 `occupied_task_no` 查任务号，按任务保存的产品编码或名称查产品。统计候选总数只在按工单号查时关联工单。
-
 任务的 `status` 记录生产办理状态。用料状态从需求记录读取。有待领需求时显示「有待领用料」，当前产品的需求均已关闭时显示「需求已关闭」，尚未提需时显示「尚未配置用料」。
-
-[按需求采购](../../procurement/infrastructure/queries/mysql-purchase-demands.ts)通过[生产模块的公开查询](../material-demand/infrastructure/task-material-outstanding.ts)只读 `production_task`。任务候选按 `occupied_task_no`、`product_model` 筛选，按 `id` 去重，查询返回 `task_no`、`product_model`、`product_code` 和 `product_name`。生产模块按 `status`、`product_id` 和[未完成需求](#怎样按一行需求追到物料和关闭量)限定候选范围。候选任务已下达，`occupied_task_no` 与 `task_no` 一致。
-
-[库存分配](../../inventory/allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块的公开查询只读 `production_task` 的 `id`、`occupied_task_no`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 和 `status`。按工单号查询或显示所属工单时，还读取 `production_work_order` 的 `id`、`work_order_no`。只有下达后才能建立正式需求，按 `occupied_task_no` 筛选也能查到下达后取消且有分配记录的任务。
 
 ### 3. 改用新路线后怎样查看原任务的工序？
 
@@ -171,8 +157,6 @@
 | `card_id` | BIGINT UNSIGNED，可空，默认 NULL | 占用此盘的 `production_tracking_card.id`。唯一索引允许多个空盘，阻止一张卡同时绑定多盘 |
 | `remark` | VARCHAR(255)，必填，默认空串 | 盘的登记备注 |
 | `version` | INT UNSIGNED，必填，默认 1 | 编辑、绑定和解绑后递增，人工修改和删除须核对当前版本 |
-
-[追踪卡列表](../tracking/core/infrastructure/mysql-tracking-query.ts)按卡计数并分页，再查询本页卡的任务、工单、工序和刻码统计。按产品筛选时，优先取 `production_output.active_card_id` 对应的产品。筛选随盘异常时，须同一张卡上存在数量大于零且处置状态匹配的异常。[刻码记录](../tracking/events/infrastructure/queries/mysql-tracking-event-queries.ts)按刻码行计数，按任务或卡号查时关联卡，区分正常和已报废时才需关联报废明细。
 
 ### 5. 同一任务同时建卡怎样取号？
 
@@ -281,7 +265,7 @@
 
 ## 发货出库怎样查任务？
 
-库存模块的[发货出库任务候选和发货汇总](../../inventory/shipments/infrastructure/queries/shipment-queries.ts)只读 `production_task` 的 `id`、`task_no`、`occupied_task_no`、`product_id`、`product_code`、`product_name`、`unit`、`planned_quantity`、`released_at` 和 `status`。发货出库只选已下达且未取消的任务，按 `occupied_task_no` 查询与任务号一致，可使用任务号唯一索引。登记发货和新建发货出库单时，通过[生产模块的公开接口](../public.ts)在同一事务内锁定任务并核对产品。生产任务页的发货记录还按[任务可见范围](../tasks/README.md#谁可以查看和办理)检查访问权限。
+库存模块的[发货出库任务候选和发货汇总](../../inventory/shipments/infrastructure/queries/shipment-queries.ts)只读 `production_task` 的 `id`、`task_no`、`product_id`、`product_code`、`product_name`、`unit`、`planned_quantity`、`released_at` 和 `status`。登记发货和新建发货出库单时，通过[生产模块的公开接口](../public.ts)在同一事务内锁定任务并核对产品。生产任务页的发货记录还按[任务可见范围](../tasks/README.md#谁可以查看和办理)检查访问权限。
 
 两张单据和关联记录均由库存模块保存。按任务查发货单、出库单和批次见[从发货单查出库流水](../../inventory/docs/database.md#怎样从发货单查出库批次和流水)。
 
@@ -320,5 +304,3 @@
 | `version` | INT UNSIGNED，默认 1 | 关闭、分配和领料时复查本行，避免并发覆盖 |
 
 按提料记录和物料设唯一键，按物料和状态索引查活动需求。按保留备料的工单 ID 可查指定给采购查看的已关闭行。先从提料记录查原任务，再按任务的当前归属展示活动需求。已领数量取[该需求的分配和已确认领料明细](../../inventory/docs/database.md#哪条需求占用了哪批料)，计入领料数量更正。关闭时锁定本行，复查待领料单和未释放的分配。操作日志记录关闭的办理人、时间和原因。
-
-[任务用料需求](material-demand.md#怎样查看每次提料的待领明细)先按 `production_material_request.task_id` 选出本页提料记录，再按 `request_id` 读取各组明细。查整张任务的明细可按状态和需求行 ID 筛选，查单组明细时按任务、分组和状态筛选。按本页需求行 ID 批量汇总已确认领料数量，已关闭或已领齐的行待领量为零。

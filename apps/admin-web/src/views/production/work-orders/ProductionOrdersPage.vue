@@ -10,39 +10,51 @@
         :model="query"
         @submit.prevent="searchOrders"
       >
-        <el-form-item label="工单号">
+        <el-form-item label="关键字">
           <el-input
-            v-model="query.workOrderNo"
-            class="text-filter"
+            v-model="query.keyword"
             v-bind="textLimit(workOrderMaxLength.keyword)"
             clearable
-            placeholder="可输入部分工单号"
-            @clear="searchOrders"
+            placeholder="工单号/产品编码/名称"
           />
         </el-form-item>
         <el-form-item label="产品">
-          <ProductionProductFilter
-            v-model:keyword="query.productKeyword"
-            v-model:product-id="query.productId"
+          <WorkOrderProductPicker
+            v-model="query.productId"
+            include-inactive
             :visible="pageActive"
             :scope="scope"
-            @clear="searchOrders"
           />
         </el-form-item>
         <el-form-item label="状态">
           <el-select
             v-model="query.status"
-            class="status-filter"
             clearable
             placeholder="全部"
             :value-on-clear="''"
-            @clear="searchOrders"
           >
             <el-option
               v-for="item in orderStatusOptions"
               :key="item.value"
               :label="item.label"
               :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="关联任务">
+          <el-select
+            v-model="query.runningTasks"
+            clearable
+            placeholder="全部"
+            :value-on-clear="''"
+          >
+            <el-option
+              value="yes"
+              label="有执行中的任务"
+            />
+            <el-option
+              value="no"
+              label="无执行中的任务"
             />
           </el-select>
         </el-form-item>
@@ -54,41 +66,6 @@
             >查询</el-button
           >
           <el-button @click="resetQuery">重置</el-button>
-          <el-button
-            link
-            type="primary"
-            :aria-expanded="moreFilters"
-            @click="moreFilters = !moreFilters"
-          >
-            {{ moreFilters ? '收起筛选' : '更多筛选'
-            }}<span v-if="!moreFilters && query.runningTasks">（1）</span>
-            <el-icon class="el-icon--right"
-              ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
-            /></el-icon>
-          </el-button>
-        </el-form-item>
-        <el-form-item
-          v-if="moreFilters"
-          label="关联任务"
-          class="extra-filter"
-        >
-          <el-select
-            v-model="query.runningTasks"
-            class="text-filter"
-            clearable
-            placeholder="全部"
-            :value-on-clear="''"
-            @clear="searchOrders"
-          >
-            <el-option
-              value="yes"
-              label="有执行中的任务"
-            />
-            <el-option
-              value="no"
-              label="无执行中的任务"
-            />
-          </el-select>
         </el-form-item>
       </el-form>
     </section>
@@ -433,7 +410,7 @@
 
 <script setup lang="ts">
 import { textLimit } from '../../../text-limit';
-import { ArrowDown, ArrowUp, Plus, Refresh } from '@element-plus/icons-vue';
+import { Plus, Refresh } from '@element-plus/icons-vue';
 import {
   taskPermissions,
   workOrderMaxLength,
@@ -463,7 +440,7 @@ import { lastTaskChange } from '../tasks/task-changes';
 import WorkOrderBomDialog from './WorkOrderBomDialog.vue';
 import WorkOrderDetailDialog from './WorkOrderDetailDialog.vue';
 import WorkOrderFormDialog from './WorkOrderFormDialog.vue';
-import ProductionProductFilter from './ProductionProductFilter.vue';
+import WorkOrderProductPicker from './WorkOrderProductPicker.vue';
 import WorkOrderTransitionDialog from './WorkOrderTransitionDialog.vue';
 import { useWorkOrderEditor } from './use-work-order-editor';
 import {
@@ -524,7 +501,6 @@ const {
   searchOrders,
   resetQuery,
 } = useWorkOrdersList(scope);
-const moreFilters = ref(false);
 
 const detailId = ref<string>();
 const detailHistory = useProductionHistory('work-order', detailId, scope);
@@ -842,19 +818,14 @@ onScopeDispose(() => {
 .query-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 14px;
+  gap: 10px 22px;
 }
 .query-form :deep(.el-form-item) {
   margin: 0;
 }
-.text-filter {
-  width: 165px;
-}
-.status-filter {
-  width: 125px;
-}
-.extra-filter {
-  flex-basis: 100%;
+.query-form :deep(.el-input),
+.query-form :deep(.el-select) {
+  width: 180px;
 }
 .query-form .query-actions {
   margin-left: auto;

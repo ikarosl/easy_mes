@@ -67,37 +67,7 @@ export class PurchaseIdParamDto {
   id!: string;
 }
 
-export class PurchaseQueryDto extends PurchasePageQueryDto {
-  @ApiPropertyOptional({
-    maxLength: procurementMaxLength.keyword,
-    description: '采购单号，支持完整编号、前缀、八位日期或片段。',
-  })
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(procurementMaxLength.keyword)
-  purchaseNo?: string;
-
-  @ApiPropertyOptional({
-    maxLength: procurementMaxLength.keyword,
-    description: '按供应商当前名称包含匹配。',
-  })
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(procurementMaxLength.keyword)
-  supplierName?: string;
-
-  @ApiPropertyOptional({
-    maxLength: procurementMaxLength.keyword,
-    description: '制单时的生产任务号，支持完整编号、前缀、八位日期或片段。',
-  })
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(procurementMaxLength.keyword)
-  taskNo?: string;
-
+export class PurchaseQueryDto extends SupplierQueryDto {
   @ApiPropertyOptional({ enum: purchaseOrderStatuses })
   @IsOptional()
   @IsIn(purchaseOrderStatuses)
@@ -389,28 +359,6 @@ class PurchasePaginationDto {
 
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 100 })
   pageSize!: number;
-}
-
-export class PurchaseDemandTaskQueryDto extends PurchasePageQueryDto {
-  @ApiPropertyOptional({
-    maxLength: procurementMaxLength.keyword,
-    description: '生产任务号，支持完整编号、前缀、八位日期或片段。',
-  })
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(procurementMaxLength.keyword)
-  taskNo?: string;
-
-  @ApiPropertyOptional({
-    maxLength: procurementMaxLength.keyword,
-    description: '按生产任务的产品型号包含匹配。',
-  })
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(procurementMaxLength.keyword)
-  productModel?: string;
 }
 
 export class PurchaseDemandTaskDto implements PurchaseDemandTask {

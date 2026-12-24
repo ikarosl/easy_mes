@@ -67,24 +67,7 @@
         v-if="line.mode === 'existing'"
         :error="showErrors && !line.batch ? '请选择库存批次。' : undefined"
       >
-        <el-radio-group
-          v-if="!shipmentTask"
-          v-model="batchSearchField"
-          class="batch-search-fields"
-          size="small"
-          :aria-label="`第 ${position} 行批次搜索范围`"
-          @change="batches.search('')"
-        >
-          <el-radio value="batchCode">库存批号</el-radio>
-          <el-radio value="itemKeyword">{{ itemLabel }}</el-radio>
-          <el-radio
-            v-if="kind === 'material'"
-            value="supplierName"
-            >供应商</el-radio
-          >
-        </el-radio-group>
         <RemoteSearchSelect
-          :key="batchSearchField"
           :model-value="line.batch?.id ?? null"
           :options="batchOptions"
           :loading="batches.loading.value"
@@ -92,7 +75,7 @@
           :has-more="batches.hasMore.value"
           :missing-selection-label="line.batch?.code"
           :selected-label="shipmentTask ? line.batch?.code : undefined"
-          :placeholder="batchSearchPlaceholder"
+          :placeholder="shipmentTask ? '搜索库存批号' : '搜索库存批号、编码或名称'"
           :empty-text="shipmentTask ? '该产品暂无匹配的可用批次，请核对入库情况' : undefined"
           :aria-label="`第 ${position} 行库存批次`"
           paginated
@@ -242,19 +225,12 @@ const items = usePagedSearchOptions({
     return data;
   },
 });
-const batchSearchField = ref<'batchCode' | 'itemKeyword' | 'supplierName'>('batchCode');
-const batchSearchPlaceholder = computed(() => {
-  if (batchSearchField.value === 'itemKeyword') return `搜索${itemLabel.value}编码或名称`;
-  if (batchSearchField.value === 'supplierName') return '搜索供应商名称';
-  return '搜索库存批号';
-});
 const batches = usePagedSearchOptions({
   active: () => !props.disabled && line.value.mode === 'existing',
-  async fetchPage({ keyword, ...page }, signal) {
+  async fetchPage(query, signal) {
     const { data } = await listInventoryBatchOptions(
       {
-        ...page,
-        [batchSearchField.value]: keyword,
+        ...query,
         kind: props.kind,
         forOtherInbound: props.direction === 'inbound' || undefined,
         productId: props.shipmentTask?.productId,
@@ -285,10 +261,9 @@ const batchOptions = computed(() =>
         (id, index) => id === batch.id && index + 1 !== props.position,
       ) ?? -1;
     const selected = selectedIndex >= 0 ? ` · 第 ${selectedIndex + 1} 行已选` : '';
-    const supplier = batch.supplierName ? ' · ' + batch.supplierName : '';
     return {
       value: batch.id,
-      label: `${batch.batchCode}${selected} · ${batch.code} · ${batch.name}${supplier} · 可用 ${formatInventoryQuantity(batch.availableQuantity)} ${batch.unit}`,
+      label: `${batch.batchCode}${selected} · ${batch.code} · ${batch.name} · 可用 ${formatInventoryQuantity(batch.availableQuantity)} ${batch.unit}`,
       disabled:
         selectedIndex >= 0 ||
         (Boolean(props.shipmentTask) && BigInt(batch.availableQuantity) <= 0n),
@@ -389,12 +364,6 @@ th {
 }
 .batch-mode {
   margin: 0 0 3px;
-}
-.batch-search-fields {
-  column-gap: 8px;
-}
-.batch-search-fields .el-radio {
-  margin-right: 0;
 }
 .secondary-line {
   margin-top: 4px;

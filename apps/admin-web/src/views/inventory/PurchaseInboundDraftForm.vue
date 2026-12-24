@@ -51,55 +51,27 @@
             :show-receipt-column="showReceiptColumn"
             :active="active"
             :show-errors="showErrors"
-            @pick-purchase="choosingLineKey = line.key"
-            @clear-purchase="selectPurchase(line, null)"
             @remove="draft.lines.splice(index, 1)"
           />
         </tbody>
       </table>
     </div>
   </el-form>
-  <PurchaseLinePickerDialog
-    v-if="choosingLine && !choosingLine.source"
-    :active="active && !disabled"
-    :selected="choosingLine.purchase"
-    @close="choosingLineKey = undefined"
-    @select="selectPurchase(choosingLine, $event)"
-  />
 </template>
 <script setup lang="ts">
 import { Plus } from '@element-plus/icons-vue';
 import { inventoryMaxLines } from '@mes/contracts/inventory';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import InlineHint from '../../components/InlineHint.vue';
 import { showReceiptControls } from '../procurement/receipt-visibility';
 import PurchaseInboundDraftRow from './PurchaseInboundDraftRow.vue';
-import PurchaseLinePickerDialog from './PurchaseLinePickerDialog.vue';
-import { batchFieldsFrom } from './inventory-draft';
 import {
   duplicateReceiptLineIds,
   newPurchaseInboundLine,
   type PurchaseInboundDraft,
-  type PurchaseInboundDraftLine,
 } from './purchase-inbound-draft';
-const props = defineProps<{ active: boolean; disabled: boolean; showErrors: boolean }>();
+defineProps<{ active: boolean; disabled: boolean; showErrors: boolean }>();
 const draft = defineModel<PurchaseInboundDraft>({ required: true });
-const choosingLineKey = ref<string>();
-const choosingLine = computed(() =>
-  draft.value.lines.find((line) => line.key === choosingLineKey.value),
-);
-function selectPurchase(
-  line: PurchaseInboundDraftLine | undefined,
-  purchase: PurchaseInboundDraftLine['purchase'],
-) {
-  if (!props.active || props.disabled || !line || line.source) return;
-  choosingLineKey.value = undefined;
-  if (purchase?.purchaseOrderLineId === line.purchase?.purchaseOrderLineId) return;
-  if (line.batch) line.batchFields = batchFieldsFrom();
-  line.purchase = purchase;
-  line.batch = null;
-  line.quantity = undefined;
-}
 const showReceiptColumn = computed(
   () => showReceiptControls || draft.value.lines.some((line) => line.source),
 );

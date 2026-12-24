@@ -33,13 +33,11 @@
 
 编辑草稿移除物料时，同步移除这行的需求关联。要查最初的来源，用采购单 ID 匹配[操作日志](../../../common/audit/docs/database.md)中 `action = 'purchase-order.create'` 的 `target_id`，在 `after_data.demandSources` 中按 `materialId` 核对。编辑草稿不会改写创建记录。
 
-[采购需求查询](../infrastructure/queries/mysql-purchase-demands.ts)通过生产模块的公开查询按[任务号或产品型号](../../production/docs/database.md#2-独立任务的产品和路线存在哪里)查有未完成需求的任务。选定任务后按物料分页，再通过库存模块查询本页物料的可用库存和入库量。只读 `materials.id/material_code/material_name/unit/status/category_id` 和 `item_categories.id/item_kind/status`，用于按编码汇总和判断资料是否启用。保存草稿时由产品模块再次核对资料。
+[采购需求查询](../infrastructure/queries/mysql-purchase-demands.ts)通过生产模块公开的任务需求查询取未完成需求，通过库存模块查询可用库存和入库量。只读 `materials.id/material_code/material_name/unit/status/category_id` 和 `item_categories.id/item_kind/status`，用于按编码汇总和判断资料是否启用。保存草稿时由产品模块再次核对资料。
 
 ## 一张采购单向哪家供应商采购？
 
 `procurement_order` 每行是一张单，由采购模块写入。采购编号以 CG 开头，创建时按北京时间从[每日序号](../../../common/numbering/docs/database.md)取号。`purchase_no` 永久唯一。`(supplier_id,id)` 用于按供应商查询历史采购单。
-
-[筛选采购单](../README.md#怎样筛选采购单)时，采购单号查 `purchase_no`，生产任务号查 `task_no_snapshot`，从任务跳转查 `task_id`。供应商名称按 `supplier_id` 关联 `procurement_supplier` 查当前名称。按需求 ID 查询时，核对 `procurement_order_demand` 中是否存在该单的需求来源，同一张采购单只计一次。
 
 | 字段 | 类型 | 空值及默认 | 含义 |
 | --- | --- | --- | --- |

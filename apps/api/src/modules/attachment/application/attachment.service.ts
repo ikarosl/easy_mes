@@ -41,7 +41,7 @@ export class AttachmentService {
   ) {}
 
   listTechnicalFiles(query: TechnicalFileQuery): Promise<PageResult<TechnicalFileListItem>> {
-    return this.files.listTechnicalFiles(query);
+    return this.files.listTechnicalFiles({ ...query, keyword: query.keyword?.trim() || undefined });
   }
 
   /** 历史显示包括停用、软删除或已清理记录；不能用来判断新写入资格。 */
@@ -95,7 +95,7 @@ export class AttachmentService {
   }
 
   async list(query: AttachmentQuery): Promise<PageResult<AttachmentListItem>> {
-    const result = await this.files.list(query);
+    const result = await this.files.list({ ...query, keyword: query.keyword?.trim() || undefined });
     const names = await this.userNames(result.items.map((item) => item.createdBy));
     return {
       ...result,

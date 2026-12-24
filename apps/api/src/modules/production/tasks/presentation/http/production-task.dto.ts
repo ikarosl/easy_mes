@@ -12,13 +12,7 @@ import {
   type ReviewedTaskDemand,
   type WorkOrderType,
 } from '@mes/contracts/production';
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-  IntersectionType,
-  PartialType,
-  PickType,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -40,7 +34,7 @@ import {
   PageDto,
   WorkOrderFinalOutputDto,
   WorkOrderReasonDto,
-  WorkOrderSelectionQueryDto,
+  WorkOrderSearchQueryDto,
   WorkOrderVersionDto,
   databaseId,
   dateTime,
@@ -74,51 +68,14 @@ const nullableDate = { type: String, format: 'date', nullable: true, example: '2
 const nullableReason = { ...nullableString, maxLength: workOrderMaxLength.reason };
 const nullableRemark = { ...nullableString, maxLength: workOrderMaxLength.remark };
 
-export class ProductionTaskListQueryDto extends PickType(WorkOrderSelectionQueryDto, [
-  'page',
-  'pageSize',
-  'productId',
-]) {
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。',
-  })
+export class ProductionTaskSearchQueryDto extends WorkOrderSearchQueryDto {
+  @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  taskNo?: string;
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  productId?: string;
+}
 
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '所属工单号，支持完整编号、前缀、八位日期或片段。',
-  })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  workOrderNo?: string;
-
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '按市场部填写的产品型号包含匹配。',
-  })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  productModel?: string;
-
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '按任务上的产品编码或名称包含匹配。',
-  })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  productKeyword?: string;
-
+export class ProductionTaskListQueryDto extends ProductionTaskSearchQueryDto {
   @ApiPropertyOptional({ enum: ['unassigned', 'assigned'] })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['unassigned', 'assigned'])

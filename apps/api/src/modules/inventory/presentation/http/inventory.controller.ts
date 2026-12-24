@@ -58,8 +58,7 @@ import {
   BatchSupplierUpdateDto,
   CorrectInventoryLineDto,
   BatchDetailsUpdateDto,
-  OutputInboundQueryDto,
-  PurchaseDraftSourceQueryDto,
+  InventorySourceSearchDto,
   PurchaseBatchQueryDto,
   CreateInventoryOrderDto,
   InventoryBalanceQueryDto,
@@ -253,7 +252,12 @@ export class InventoryController {
     ) {
       throw new ForbiddenException();
     }
-    return this.inventory.listBatches({ ...query, batchStatus: 'available' });
+    const { batchCode, ...options } = query;
+    return this.inventory.listBatches({
+      ...options,
+      exactBatchCode: batchCode,
+      batchStatus: 'available',
+    });
   }
 
   @Get('transactions')
@@ -364,10 +368,10 @@ export class InventoryController {
   @RequirePermission(outputInbound.view)
   @ApiOperation({
     operationId: 'listOutputInboundCandidates',
-    summary: '按产出编号、任务号、追踪卡号和产品组合查询待入库产出',
+    summary: '按产出编号、任务、追踪卡或产品查询待入库产出',
   })
   @ApiOkResponse({ type: OutputInboundCandidatePageDto })
-  outputCandidates(@Query() query: OutputInboundQueryDto) {
+  outputCandidates(@Query() query: InventorySourceSearchDto) {
     return this.inventory.listOutputInboundCandidates(query);
   }
 
@@ -394,7 +398,7 @@ export class InventoryController {
   @RequirePermission([purchaseInbound.create, purchaseInbound.update])
   @ApiOperation({ operationId: 'listPurchaseDraftSources', summary: '采购入库制单时选择采购行' })
   @ApiOkResponse({ type: PurchaseSourceOptionPageDto })
-  purchaseDraftSources(@Query() query: PurchaseDraftSourceQueryDto) {
+  purchaseDraftSources(@Query() query: InventorySourceSearchDto) {
     return this.inventory.listPurchaseDraftSources(query);
   }
 

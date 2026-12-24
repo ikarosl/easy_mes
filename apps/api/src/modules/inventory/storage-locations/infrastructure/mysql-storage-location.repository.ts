@@ -4,8 +4,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import type { InventoryPage } from '../../application/stock-queries.js';
-import { searchText } from '../../../../common/persistence/mysql-search.js';
-import { pageOf } from '../../infrastructure/queries/stock-page.js';
+import { pageOf, searchText } from '../../infrastructure/queries/stock-page.js';
 import { lastStockInsertId } from '../../infrastructure/stock-write-shared.js';
 import {
   StorageLocationRepository,

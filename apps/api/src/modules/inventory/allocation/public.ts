@@ -5,7 +5,6 @@ export {
   assertUnreservedStock,
   materialDemandIssuedTotalsQuery,
   readCurrentMaterialDemandIssuedTotals,
-  readMaterialDemandIssuedTotals,
   readMaterialAllocationsForIssue,
   readMaterialDemandAllocations,
   type MaterialAllocationForIssue,

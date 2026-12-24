@@ -19,18 +19,16 @@ export interface PageResult<T> extends Required<PageQuery> {
   total: number;
 }
 
-export interface FileListQuery extends PageQuery {
-  fileName?: string;
-  versionNo?: string;
+export interface AttachmentQuery extends PageQuery {
+  keyword?: string;
   fileType?: TechnicalFileType;
-}
-
-export interface AttachmentQuery extends FileListQuery {
   referenceState?: AttachmentReferenceState;
   lifecycle?: AttachmentLifecycle;
 }
 
-export interface TechnicalFileQuery extends FileListQuery {
+export interface TechnicalFileQuery extends PageQuery {
+  keyword?: string;
   status?: number;
   storageProvider?: TechnicalFileStorageProvider;
+  fileType?: TechnicalFileType;
 }

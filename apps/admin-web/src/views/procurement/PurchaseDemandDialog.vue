@@ -18,20 +18,7 @@
         required
         class="task-filter"
       >
-        <el-radio-group
-          v-model="taskSearchField"
-          class="task-search-fields"
-          size="small"
-          aria-label="生产任务搜索范围"
-          :disabled="locked"
-          @change="tasks.search('')"
-        >
-          <el-radio value="taskNo">任务号</el-radio>
-          <el-radio value="productModel">产品型号</el-radio>
-        </el-radio-group>
         <RemoteSearchSelect
-          :key="taskSearchField"
-          class="task-options"
           :model-value="task?.taskId ?? null"
           :options="taskOptions"
           :missing-selection-label="task && taskLabel(task)"
@@ -40,7 +27,7 @@
           :has-more="tasks.hasMore.value"
           :disabled="locked"
           aria-label="生产任务"
-          :placeholder="taskSearchField === 'taskNo' ? '搜索生产任务号' : '搜索产品型号'"
+          placeholder="搜索任务号或产品型号"
           empty-text="没有符合条件的生产任务"
           paginated
           @open="tasks.open"
@@ -58,7 +45,6 @@
           placeholder="物料编码或名称"
           :disabled="!task || locked"
           style="width: 210px"
-          @clear="search"
         />
       </el-form-item>
       <el-form-item
@@ -319,14 +305,10 @@ const visible = ref(false),
 const items = ref<PurchaseDemandDto[]>([]),
   lines = ref<Selection[]>([]);
 const task = ref<PurchaseDemandTaskDto>();
-const taskSearchField = ref<'taskNo' | 'productModel'>('taskNo');
 const tasks = usePagedSearchOptions({
   active: () => visible.value && props.active && props.scope.isCurrent(),
-  async fetchPage({ keyword, ...page }, signal) {
-    const { data } = await listPurchaseDemandTasks(
-      { ...page, [taskSearchField.value]: keyword },
-      { signal, skipErrorHandling: true },
-    );
+  async fetchPage(query, signal) {
+    const { data } = await listPurchaseDemandTasks(query, { signal, skipErrorHandling: true });
     return { total: data.total, items: data.items.map((item) => ({ ...item, id: item.taskId })) };
   },
 });
@@ -576,7 +558,6 @@ function resetTask() {
   fieldError.value = '';
 }
 function reset() {
-  taskSearchField.value = 'taskNo';
   reviewing.value = false;
   visible.value = false;
   resetTask();
@@ -601,22 +582,11 @@ defineExpose({ open, visible, closeStatus, reviewing, resume });
   margin: 0 0 12px;
 }
 .task-filter {
-  flex: 1 1 480px;
-  max-width: 700px;
+  flex: 1 1 360px;
+  max-width: 570px;
   min-width: 0;
 }
 .task-filter :deep(.el-form-item__content) {
-  column-gap: 12px;
-  min-width: 0;
-}
-.task-search-fields {
-  column-gap: 10px;
-}
-.task-search-fields .el-radio {
-  margin-right: 0;
-}
-.task-options {
-  flex: 1 1 210px;
   min-width: 0;
 }
 .demand-hint {

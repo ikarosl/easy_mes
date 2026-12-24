@@ -672,9 +672,9 @@ async function loadAction(): Promise<void> {
       initialConfirmed.value = data.initialConfirmed;
     } else {
       const id = closeLine.value?.id;
-      const rows = id ? await readOpenDemands(props.task.id, read.signal, id) : [];
+      const rows = await readOpenDemands(props.task.id, read.signal);
       if (!read.isCurrent()) return;
-      closeLine.value = rows[0];
+      closeLine.value = rows.find((row) => row.id === id);
     }
     submission.reset();
     listStale.value = true;

@@ -7,7 +7,7 @@ import {
   type TaskStatus,
   workOrderMaxLength,
 } from '@mes/contracts/production';
-import { ApiProperty, ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ValidateIf, ValidateBy, IsIn, IsString, IsBoolean } from 'class-validator';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
@@ -16,9 +16,9 @@ import { isWorkOrderDate } from '../../domain/work-order.js';
 import {
   databaseId,
   WorkOrderPageQueryDto,
+  WorkOrderSearchQueryDto,
   trimString,
 } from '../../presentation/http/work-order.dto.js';
-import { ProductionTaskListQueryDto } from '../../tasks/presentation/http/production-task.dto.js';
 import type { OptionKind } from '../application/dashboard-queries.js';
 
 export class DashboardOptionsParamDto {
@@ -26,38 +26,26 @@ export class DashboardOptionsParamDto {
   @IsIn(dashboardOptionKinds)
   kind!: OptionKind;
 }
-class DashboardFilterDto extends PickType(ProductionTaskListQueryDto, [
-  'page',
-  'pageSize',
-  'workOrderId',
-  'productId',
-  'taskNo',
-  'workOrderNo',
-  'productModel',
-]) {
+class DashboardFilterDto extends WorkOrderSearchQueryDto {
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_o, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  workOrderId?: string;
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_o, value) => value !== undefined)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   taskId?: string;
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '按产品编码或名称包含匹配。按日统计产出时查登记时的产品。',
-  })
+  @ApiPropertyOptional(databaseId)
   @ValidateIf((_o, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @MaxTextLength(workOrderMaxLength.keyword)
-  productKeyword?: string;
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  productId?: string;
   @ApiPropertyOptional({ enum: [...taskStatuses] })
   @ValidateIf((_o, value) => value !== undefined)
   @IsIn(taskStatuses)
   status?: TaskStatus;
 }
 export class DashboardOptionsQueryDto extends DashboardFilterDto {
-  @ApiPropertyOptional({
-    maxLength: workOrderMaxLength.keyword,
-    description: '工单候选只查工单号，任务候选只查任务号，产品候选只查产品编码或名称。',
-  })
+  @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword })
   @ValidateIf((_o, value) => value !== undefined)
   @Transform(trimString)
   @IsString()

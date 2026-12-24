@@ -11,10 +11,7 @@ import { businessNumberPrefix } from '../../../../common/numbering/mysql-busines
 import { outstandingMaterialTotalsQuery } from '../../../production/public.js';
 import { receiptLineIdsByNumberQuery } from '../../../procurement/receipts/public.js';
 import { readPurchasePricingQuote, readPurchaseSourceLines } from '../../../procurement/public.js';
-import {
-  materialReservationsQuery,
-  materialReservedByBatchQuery,
-} from '../../allocation/infrastructure/mysql-material-allocation-facts.js';
+import { materialReservedByBatchQuery } from '../../allocation/infrastructure/mysql-material-allocation-facts.js';
 import type {
   BatchPurchaseSource,
   InventoryBalance,
@@ -38,8 +35,7 @@ import { readReturnSources } from '../../production-stock/infrastructure/queries
 import { readOutputSources } from '../../output-inbound/infrastructure/queries/output-candidates.js';
 import { readShipmentOutbounds } from '../../shipment-outbound/infrastructure/queries/shipment-outbounds.js';
 import { readShipmentAvailability } from '../../shipment-outbound/infrastructure/shipment-availability.js';
-import { numberFilter, searchText } from '../../../../common/persistence/mysql-search.js';
-import { pageOf, readStockPage } from './stock-page.js';
+import { numberFilter, pageOf, searchText } from './stock-page.js';
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
 
@@ -69,57 +65,45 @@ const enabledMaterial = "m.status = 1 AND c.status = 1 AND c.item_kind = 'materi
 
 export function listBalances(query: StockSearch): Promise<InventoryPage<InventoryBalance>> {
   const outstanding = outstandingMaterialTotalsQuery(query.materialId);
-  const filters: string[] = [];
+  const values = [...outstanding.values];
   let where = ' WHERE 1 = 1';
   if (query.materialId) {
     where += ' AND m.id = CAST(? AS UNSIGNED)';
-    filters.push(query.materialId);
+    values.push(query.materialId);
   }
-  where += searchText(['m.material_code', 'm.material_name'], query.keyword, filters);
-  const demandJoin = `LEFT JOIN (${outstanding.sql}) d ON d.material_id = m.id`;
-  // 各状态余额非负。普通列表保留有任一账面余额或仍有需求的物料，按 ID 定位时也能查零余额。
-  if (!query.materialId) {
-    where += ` AND (EXISTS (SELECT 1 FROM inventory_material_balance b
-        WHERE b.material_id = m.id AND b.current_quantity > 0) OR d.outstanding_quantity > 0)`;
-  }
-  const countSql = `SELECT COUNT(*) AS total FROM materials m
-    ${query.materialId ? '' : demandJoin} ${where}`;
-  const available = 'COALESCE(q.current_quantity, 0)';
+  where += searchText(['m.material_code', 'm.material_name'], query.keyword, values);
+  const available = `COALESCE(SUM(CASE WHEN ${isAvailable} THEN q.current_quantity ELSE 0 END), 0)`;
   const issuable = `CASE WHEN ${enabledMaterial} THEN ${available} ELSE 0 END`;
   const allocatable = `CASE WHEN ${enabledMaterial}
     THEN GREATEST(${available} - COALESCE(reserved.available_batch_quantity, 0), 0) ELSE 0 END`;
-  const sql = `WITH stock_page AS (
-      SELECT m.id,m.material_code,m.material_name,m.unit,m.status,m.category_id,
-        COALESCE(d.outstanding_quantity, 0) AS outstanding_quantity
-      FROM materials m ${demandJoin} ${where}
-      ORDER BY m.material_code, m.id LIMIT ? OFFSET ?
-    ), reserved AS (
-      SELECT b.material_id, SUM(a.allocated_quantity) AS quantity,
-        SUM(CASE WHEN b.batch_status = 'available' THEN a.allocated_quantity ELSE 0 END) AS available_batch_quantity
-      FROM stock_page p JOIN item_batch b ON b.material_id = p.id
-      JOIN (${materialReservationsQuery()}) a ON a.batch_id = b.id
-      GROUP BY b.material_id
-    )
-    SELECT CAST(m.id AS CHAR) AS materialId, m.material_code AS code,
+  const demand = 'COALESCE(d.outstanding_quantity, 0)';
+  const sql = `SELECT CAST(m.id AS CHAR) AS materialId, m.material_code AS code,
     m.material_name AS name, m.unit,
     CAST(${available} AS CHAR) AS availableQuantity,
     CASE WHEN ${enabledMaterial} THEN 1 ELSE 0 END AS issuable,
     CAST(${issuable} AS CHAR) AS issuableQuantity,
     CAST(COALESCE(reserved.quantity, 0) AS CHAR) AS reservedQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity,
-    CAST(m.outstanding_quantity AS CHAR) AS outstandingQuantity,
-    CAST(GREATEST(m.outstanding_quantity - ${issuable}, 0) AS CHAR) AS shortageQuantity
-    FROM stock_page m
+    CAST(${demand} AS CHAR) AS outstandingQuantity,
+    CAST(GREATEST(${demand} - ${issuable}, 0) AS CHAR) AS shortageQuantity
+    FROM materials m
     LEFT JOIN item_categories c ON c.id = m.category_id
-    LEFT JOIN inventory_material_balance q ON q.material_id = m.id AND ${isAvailable}
-    LEFT JOIN reserved ON reserved.material_id = m.id
-    ORDER BY m.material_code, m.id`;
+    LEFT JOIN inventory_material_balance q ON q.material_id = m.id
+    LEFT JOIN (SELECT b.material_id, SUM(a.reserved_quantity) AS quantity,
+      SUM(CASE WHEN b.batch_status = 'available' THEN a.reserved_quantity ELSE 0 END) AS available_batch_quantity
+      FROM (${materialReservedByBatchQuery()}) a JOIN item_batch b ON b.id = a.batch_id
+      GROUP BY b.material_id) reserved
+      ON reserved.material_id = m.id
+    LEFT JOIN (${outstanding.sql}) d ON d.material_id = m.id
+    ${where} GROUP BY m.id, m.material_code, m.material_name, m.unit, m.status,
+      c.status, c.item_kind, d.outstanding_quantity, reserved.quantity, reserved.available_batch_quantity
+    ${query.materialId ? '' : `HAVING SUM(q.current_quantity) > 0 OR ${demand} > 0`}`;
   return withTransaction(async (db) => {
-    const result = await readStockPage<
-      Omit<InventoryBalance, 'issuable'> & { issuable: number | string }
-    >(
+    const result = await pageOf<Omit<InventoryBalance, 'issuable'> & { issuable: number | string }>(
       db,
-      { countSql, countValues: filters, sql, values: [...outstanding.values, ...filters] },
+      sql,
+      values,
+      'm.material_code, m.id',
       query,
     );
     return {
@@ -139,6 +123,7 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
     ['b.material_id', query.materialId],
     ['b.product_id', query.productId],
     ['b.id', query.batchId],
+    ['b.batch_code', query.exactBatchCode],
     ['b.batch_status', query.batchStatus],
   ]) {
     if (value) {
@@ -168,17 +153,16 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
   where += numberFilter(
     'b.batch_code',
     businessNumberPrefix.inventory_batch,
-    query.scopedBatchCode,
-    values,
-  );
-  where += numberFilter(
-    'b.batch_code',
-    businessNumberPrefix.inventory_batch,
     query.batchCode,
     values,
   );
   where += searchText(['b.item_code_snapshot', name], query.itemKeyword, values);
   where += searchText(['s.supplier_name'], query.supplierName, values);
+  where += searchText(
+    ['b.batch_code', 'b.item_code_snapshot', name, ...(material ? ['s.supplier_name'] : [])],
+    query.keyword,
+    values,
+  );
 
   const itemJoin = material
     ? ' LEFT JOIN materials m ON m.id = b.material_id'
@@ -206,8 +190,8 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
   // 只有按数量筛选才需要为总数汇总余额；临期排序和展示字段只参与数据页查询。
   const countFrom =
     ' FROM item_batch b' +
-    (query.itemKeyword || query.positiveAvailableToAllocateOnly ? itemJoin : '') +
-    (query.supplierName ? supplierJoin : '') +
+    (query.itemKeyword || query.keyword || query.positiveAvailableToAllocateOnly ? itemJoin : '') +
+    (query.supplierName || query.keyword ? supplierJoin : '') +
     (query.positiveAvailableToAllocateOnly ? allocationJoins : '');
   const countSql = quantityFilter
     ? `SELECT COUNT(*) AS total FROM (SELECT ${query.positiveAvailableToAllocateOnly ? allocatable : availableQuantity} AS ${quantityFilter}
@@ -598,34 +582,28 @@ export function listTransactions(
   canViewMaterials: boolean,
 ) {
   const values = [query.batchId];
-  let source = `FROM inventory_transaction t JOIN item_batch b ON t.batch_id = b.id
-    WHERE t.batch_id = CAST(? AS UNSIGNED)`;
-  if (!canViewMaterials) source += ' AND b.product_id IS NOT NULL';
-  if (query.transactionId) {
-    source += ' AND t.id = CAST(? AS UNSIGNED)';
-    values.push(query.transactionId);
-  }
-  const countSql = `SELECT COUNT(*) AS total ${source}`;
-  const sql = `SELECT CAST(t.id AS CHAR) AS id, CAST(t.batch_id AS CHAR) AS batchId,t.batch_code AS batchCode,
+  let sql = `SELECT CAST(t.id AS CHAR) AS id, CAST(t.batch_id AS CHAR) AS batchId,b.batch_code AS batchCode,
     CAST(COALESCE(hi.id,ho.id) AS CHAR) AS orderId,COALESCE(hi.inbound_no,ho.outbound_no) AS orderNo,
     CAST(COALESCE(i.id,o.id) AS CHAR) AS lineId,COALESCE(i.line_no,o.line_no) AS lineNo,
     CASE WHEN i.id IS NOT NULL THEN 'inbound' ELSE 'outbound' END AS direction,
     COALESCE(hi.source_type,ho.source_type) AS sourceType,
     t.quantity_change AS quantityChange,t.stock_status AS stockStatus,t.posted_at AS postedAt,
     CAST(c.id AS CHAR) AS correctionId
-    FROM (SELECT t.id,t.batch_id,b.batch_code,t.detail_type,t.detail_id,
-                 t.quantity_change,t.stock_status,t.posted_at
-          ${source} ORDER BY t.id DESC LIMIT ? OFFSET ?) t
+    FROM inventory_transaction t JOIN item_batch b ON t.batch_id = b.id
     LEFT JOIN inventory_quantity_correction c ON t.detail_type = 'quantity_correction' AND c.id = t.detail_id
     LEFT JOIN inbound_detail i ON COALESCE(c.original_detail_type, t.detail_type) = 'inbound_detail'
       AND i.id = COALESCE(c.original_detail_id, t.detail_id)
     LEFT JOIN inbound_order hi ON hi.id = i.inbound_id
     LEFT JOIN outbound_detail o ON COALESCE(c.original_detail_type, t.detail_type) = 'outbound_detail'
       AND o.id = COALESCE(c.original_detail_id, t.detail_id)
-    LEFT JOIN outbound_order ho ON ho.id = o.outbound_id
-    ORDER BY t.id DESC`;
+    LEFT JOIN outbound_order ho ON ho.id = o.outbound_id WHERE t.batch_id = CAST(? AS UNSIGNED)`;
+  if (!canViewMaterials) sql += ' AND b.product_id IS NOT NULL';
+  if (query.transactionId) {
+    sql += ' AND t.id = CAST(? AS UNSIGNED)';
+    values.push(query.transactionId);
+  }
   return withTransaction(async (db) => {
-    const page = await readStockPage<InventoryTransaction>(db, { countSql, sql, values }, query);
+    const page = await pageOf<InventoryTransaction>(db, sql, values, 't.id DESC', query);
     return {
       ...page,
       items: page.items.map((row) => ({

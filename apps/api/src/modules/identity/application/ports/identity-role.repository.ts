@@ -4,7 +4,7 @@ import type { IdentitySessionKey } from '../../domain/identity.js';
 export const IDENTITY_ROLE_REPOSITORY = Symbol('IdentityRoleRepository');
 
 export interface IdentityRoleListFilter {
-  description?: string;
+  keyword?: string;
   name?: string;
   code?: string;
   status?: IdentityRoleStatus;

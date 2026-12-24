@@ -20,7 +20,7 @@ export interface StockSearch {
   productId?: string;
   batchId?: string;
   batchCode?: string;
-  scopedBatchCode?: string;
+  exactBatchCode?: string;
   itemKeyword?: string;
   supplierName?: string;
   transactionId?: string;
@@ -185,13 +185,6 @@ export interface OutputInboundSource {
   cardId: string | null;
   cardNo: string | null;
   remark: string | null;
-}
-
-export interface OutputInboundSearch extends Pick<StockSearch, 'page' | 'pageSize'> {
-  outputNo?: string;
-  taskNo?: string;
-  cardNo?: string;
-  productKeyword?: string;
 }
 
 export interface OutputInboundCandidate extends OutputInboundSource {

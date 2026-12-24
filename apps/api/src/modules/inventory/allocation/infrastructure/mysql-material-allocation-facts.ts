@@ -43,7 +43,7 @@ const issueFrom = 'FROM outbound_detail d JOIN outbound_order h ON h.id = d.outb
 const issueCondition = "d.is_removed = 0 AND h.source_type = 'production_issue'";
 
 /** 已领取生效数量，并从对应的有效领料单查单据来源。 */
-function allocationIssueFactsQuery(allocationIds?: readonly string[]): string {
+function allocationIssueFactsQuery(): string {
   return `SELECT d.material_allocation_id AS allocation_id,
       SUM(CASE WHEN h.status = 'completed' THEN CAST(d.effective_quantity AS SIGNED) ELSE 0 END) AS issued_quantity,
       MAX(CASE WHEN h.status = 'completed' THEN h.id END) AS issued_order_id,
@@ -52,75 +52,31 @@ function allocationIssueFactsQuery(allocationIds?: readonly string[]): string {
       MAX(CASE WHEN h.status = ${pendingOutbound} THEN h.outbound_no END) AS pending_order_no
     ${issueFrom}
     WHERE ${issueCondition} AND d.material_allocation_id IS NOT NULL
-      ${allocationIds ? `AND d.material_allocation_id IN (${sqlIds(allocationIds)})` : ''}
       AND h.status IN ('completed', ${pendingOutbound})
     GROUP BY d.material_allocation_id`;
 }
 
-export interface AllocationIssueFacts {
-  allocationId: string;
-  issuedQuantity: string;
-  pendingOrderId: string | null;
-  pendingOrderNo: string | null;
-  issuedOrderId: string | null;
-  issuedOrderNo: string | null;
-}
-
-export async function readAllocationIssueFacts(db: PoolConnection, ids: string[]) {
-  if (!ids.length) return new Map<string, AllocationIssueFacts>();
-  const [rows] = await db.execute<(RowDataPacket & AllocationIssueFacts)[]>(
-    `SELECT CAST(allocation_id AS CHAR) AS allocationId, issued_quantity AS issuedQuantity,
-       CAST(pending_order_id AS CHAR) AS pendingOrderId, pending_order_no AS pendingOrderNo,
-       CAST(issued_order_id AS CHAR) AS issuedOrderId, issued_order_no AS issuedOrderNo
-       FROM (${allocationIssueFactsQuery(ids)}) issues`,
-    ids,
-  );
-  return new Map<string, AllocationIssueFacts>(rows.map((row) => [row.allocationId, row]));
-}
-
-export function materialDemandIssuedTotalsQuery(demandIds?: readonly string[]): string {
+export function materialDemandIssuedTotalsQuery(): string {
   return `SELECT a.demand_id, SUM(CAST(d.effective_quantity AS SIGNED)) AS issued_quantity
     ${issueFrom}
     JOIN inventory_material_allocation a ON a.id = d.material_allocation_id
     WHERE ${issueCondition} AND h.status = 'completed'
-    ${demandIds ? `AND a.demand_id IN (${sqlIds(demandIds) || 'NULL'})` : ''}
     GROUP BY a.demand_id`;
 }
 
-/** 列表在当前事务快照中只查本页需求的已领量，办理用料时仍须锁定记录复核。 */
-export async function readMaterialDemandIssuedTotals(
-  db: PoolConnection,
-  demandIds: readonly string[],
-): Promise<Map<string, number>> {
-  const totals = new Map<string, number>();
-  const batchSize = 500;
-  for (let start = 0; start < demandIds.length; start += batchSize) {
-    const ids = demandIds.slice(start, start + batchSize);
-    const [rows] = await db.execute<
-      (RowDataPacket & { demand_id: string; issued_quantity: string })[]
-    >(materialDemandIssuedTotalsQuery(ids), ids);
-    for (const row of rows) totals.set(String(row.demand_id), Number(row.issued_quantity));
-  }
-  return totals;
-}
-
-/** 领料候选只需排除已被待确认领料单占用的分配。 */
-export function unclaimedAllocationsQuery(): string {
-  return `SELECT a.id, a.demand_id, a.batch_id, a.allocated_quantity
+export function materialAllocationsQuery(): string {
+  return `SELECT a.id, a.demand_id, a.batch_id, a.allocated_quantity, a.status,
+    a.created_at, a.released_at, a.version,
+    COALESCE(i.issued_quantity, 0) AS issued_quantity,
+    CASE WHEN a.status = 'allocated' THEN a.allocated_quantity ELSE 0 END AS reserved_quantity,
+    i.issued_order_id, i.issued_order_no, i.pending_order_id, i.pending_order_no
     FROM inventory_material_allocation a
-    WHERE a.status = 'allocated' AND NOT EXISTS (
-      SELECT 1 ${issueFrom}
-      WHERE ${issueCondition} AND h.status = ${pendingOutbound} AND d.material_allocation_id = a.id
-    )`;
-}
-
-export function materialReservationsQuery(): string {
-  return "SELECT batch_id, allocated_quantity FROM inventory_material_allocation WHERE status = 'allocated'";
+    LEFT JOIN (${allocationIssueFactsQuery()}) i ON i.allocation_id = a.id`;
 }
 
 export function materialReservedByBatchQuery(): string {
   return `SELECT batch_id, SUM(allocated_quantity) AS reserved_quantity
-    FROM (${materialReservationsQuery()}) allocations GROUP BY batch_id`;
+    FROM inventory_material_allocation WHERE status = 'allocated' GROUP BY batch_id`;
 }
 
 async function readCurrentAllocations(

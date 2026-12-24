@@ -94,9 +94,7 @@
               type="primary"
               @click="
                 $emit('open-allocations', {
-                  materialId: batch.materialId ?? undefined,
                   materialCode: batch.code,
-                  batchId: batch.id,
                   batchCode: batch.batchCode,
                 })
               "
@@ -204,7 +202,6 @@
                 type="primary"
                 @click="
                   $emit('open-allocations', {
-                    materialId: material.materialId,
                     materialCode: material.code,
                   })
                 "
@@ -418,7 +415,6 @@ function changeMaterialView(value: string | number): void {
 function openTaskAllocations(taskId: string, taskNo: string): void {
   if (!material.value) return;
   emit('open-allocations', {
-    materialId: material.value.materialId,
     materialCode: material.value.code,
     taskId,
     taskNo,

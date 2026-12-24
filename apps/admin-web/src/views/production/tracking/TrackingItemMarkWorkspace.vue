@@ -9,14 +9,12 @@
         placeholder="搜索实际单件刻码"
         clearable
         aria-label="搜索实际单件刻码"
-        @clear="search"
       />
       <el-input
         v-model="cardNo"
         placeholder="筛选追踪卡号"
         clearable
         aria-label="筛选追踪卡号"
-        @clear="search"
       />
       <el-select
         v-model="status"
@@ -33,11 +31,6 @@
         />
       </el-select>
       <el-button native-type="submit">查询</el-button>
-      <el-button
-        :disabled="editLocked || reviewOpen"
-        @click="emit('reset')"
-        >重置</el-button
-      >
       <el-button @click="refreshWorkspace">刷新</el-button>
     </form>
     <el-alert
@@ -385,7 +378,6 @@ const props = defineProps<{
   locked: boolean;
 }>();
 const emit = defineEmits<{
-  reset: [];
   card: [id: string];
   choosePersonnel: [];
   refreshCard: [];
@@ -452,14 +444,6 @@ function search(): void {
     status: status.value || 'occupied',
   };
   changePage(1);
-}
-function resetFilters(): void {
-  keyword.value = '';
-  cardNo.value = '';
-  status.value = '';
-  filters.value = { keyword: '', cardNo: '', status: 'occupied' };
-  // 有记录任务时，由父级清空任务触发第一页查询。
-  if (!props.taskId) changePage(1);
 }
 function filterCard(code: string): void {
   if (isScanTooLong(code)) return;
@@ -727,7 +711,6 @@ async function retrySave(): Promise<void> {
 }
 defineExpose({
   confirmDiscardDrafts,
-  resetFilters,
   filterCard,
   isEditing: computed(() => reviewOpen.value || busy.value || unconfirmed.value),
   reload: refreshWorkspace,

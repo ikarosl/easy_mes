@@ -78,7 +78,9 @@
               :model-value="filters.onlyPending"
               size="small"
               :disabled="locked"
-              @change="searchTasks($event === true)"
+              @change="
+                applyTaskFilters({ taskKeyword: filters.taskKeyword, onlyPending: $event === true })
+              "
               >仅看待分配</el-checkbox
             >
             <InventoryListRefresh
@@ -94,34 +96,18 @@
           </div>
           <el-form
             class="task-search"
-            size="small"
             :disabled="locked"
-            @submit.prevent="searchTasks()"
+            @submit.prevent="searchTasks"
           >
-            <el-form-item label="任务号">
-              <el-input
-                v-model="taskNo"
-                placeholder="可输入部分任务号"
-                v-bind="textLimit(inventoryMaxLength.keyword)"
-                clearable
-                @clear="searchTasks()"
-              />
-            </el-form-item>
-            <el-form-item label="工单号">
-              <el-input
-                v-model="workOrderNo"
-                placeholder="可输入部分工单号"
-                v-bind="textLimit(inventoryMaxLength.keyword)"
-                clearable
-                @clear="searchTasks()"
-              />
-            </el-form-item>
-            <el-button
-              native-type="submit"
-              type="primary"
-              >查询</el-button
-            >
-            <el-button @click="resetTasks">重置</el-button>
+            <el-input
+              v-model="taskKeyword"
+              aria-label="任务号或工单号"
+              placeholder="任务号或工单号"
+              v-bind="textLimit(inventoryMaxLength.keyword)"
+              clearable
+              @clear="searchTasks"
+            />
+            <el-button native-type="submit">查询</el-button>
           </el-form>
           <InlineHint
             v-if="taskFilterFailure"
@@ -354,7 +340,7 @@
                     :loading="batchChoices.loading.value"
                     :error="batchChoices.failed.value"
                     :has-more="batchChoices.hasMore.value"
-                    placeholder="搜索库存批号"
+                    placeholder="搜索可分配批次"
                     empty-text="暂无可分配批次"
                     paginated
                     @update:model-value="selectBatch"
@@ -641,17 +627,14 @@ onDeactivated(() => (pageActive.value = false));
 
 const filters = shallowRef<AllocationFilters>({
   ...emptyAllocationFilters(),
-  materialId: props.scope.materialId,
-  itemKeyword: props.scope.materialCode ?? '',
-  batchId: props.scope.batchId,
+  materialCode: props.scope.materialCode ?? '',
   batchCode: props.scope.batchCode ?? '',
-  taskNo: props.scope.taskNo ?? '',
+  taskKeyword: props.scope.taskNo ?? '',
 });
-const taskNo = ref(filters.value.taskNo);
-const workOrderNo = ref(filters.value.workOrderNo);
+const taskKeyword = ref(filters.value.taskKeyword);
 const editingFilters = ref(false);
 const filterFocus = ref<string>();
-type TaskFilters = Pick<AllocationFilters, 'taskNo' | 'workOrderNo' | 'onlyPending'>;
+type TaskFilters = Pick<AllocationFilters, 'taskKeyword' | 'onlyPending'>;
 const changingFilters = ref<'task' | 'material'>();
 const taskFilterFailure = shallowRef<{ filters: TaskFilters; message: string }>();
 const materialFilterFailure = shallowRef<{ filters: AllocationMaterialFilters; message: string }>();
@@ -662,9 +645,9 @@ watch(active, (showing) => {
   if (!showing) filterReads.invalidate();
 });
 const activeFilterLabels = computed(() => {
-  const { materialId, itemKeyword, batchCode, demandId } = filters.value;
+  const { materialCode, batchCode, demandId } = filters.value;
   return [
-    { key: 'itemKeyword', label: materialId ? '物料编码' : '物料', value: itemKeyword },
+    { key: 'materialCode', label: '物料编码', value: materialCode },
     { key: 'batchCode', label: '库存批号', value: batchCode },
     { key: 'demandId', label: '需求编号', value: demandId && '#' + demandId },
   ].filter((field) => field.value);
@@ -731,12 +714,7 @@ type AllocationPageQuery = { page: number; pageSize: number };
 type AllocationReadOptions = { signal: AbortSignal; skipErrorHandling?: boolean };
 
 function windowQuery(scope: AllocationMaterialFilters) {
-  return {
-    materialId: scope.materialId,
-    itemKeyword: scope.materialId ? undefined : scope.itemKeyword || undefined,
-    batchId: scope.batchId,
-    batchCode: scope.batchId ? undefined : scope.batchCode || undefined,
-  };
+  return { materialCode: scope.materialCode || undefined, batchCode: scope.batchCode || undefined };
 }
 
 function readTasks(
@@ -747,8 +725,7 @@ function readTasks(
 ) {
   const query = {
     ...page,
-    taskNo: scope.taskNo || undefined,
-    workOrderNo: scope.workOrderNo || undefined,
+    keyword: scope.taskKeyword || undefined,
     onlyPending: scope.onlyPending || undefined,
   };
   return readAllocationSelectionPage<MaterialAllocationTaskDto>(
@@ -858,15 +835,13 @@ const batchChoices = usePagedSearchOptions({
     active.value &&
     canAllocate.value &&
     (selectedDemand.value?.availableToAllocateQuantity ?? 0) > 0,
-  async fetchPage({ keyword, ...page }, signal) {
+  async fetchPage(query, signal) {
     const { data } = await listInventoryBatchOptions(
       {
-        ...page,
+        ...query,
         kind: 'material',
         materialId: selectedDemand.value!.materialId,
-        batchId: filters.value.batchId,
-        scopedBatchCode: filters.value.batchId ? undefined : filters.value.batchCode || undefined,
-        batchCode: keyword,
+        batchCode: filters.value.batchCode || undefined,
         positiveAvailableToAllocateOnly: true,
       },
       { signal },
@@ -924,35 +899,21 @@ function cancelFilterEdit(): void {
 
 function cancelTaskQuery(): void {
   taskFilterFailure.value = undefined;
-  taskNo.value = filters.value.taskNo;
-  workOrderNo.value = filters.value.workOrderNo;
+  taskKeyword.value = filters.value.taskKeyword;
 }
 
 function removeWindowFilter(key: string): void {
-  if (key !== 'itemKeyword' && key !== 'batchCode' && key !== 'demandId') return;
-  const { materialId, itemKeyword, batchId, batchCode, demandId } = filters.value;
-  void applyFilters({
-    materialId: key === 'itemKeyword' ? undefined : materialId,
-    itemKeyword,
-    batchId: key === 'batchCode' ? undefined : batchId,
-    batchCode,
-    demandId,
-    [key]: '',
-  });
+  if (key === 'materialCode' || key === 'batchCode' || key === 'demandId') {
+    const { materialCode, batchCode, demandId } = filters.value;
+    void applyFilters({ materialCode, batchCode, demandId, [key]: '' });
+  }
 }
 
-function searchTasks(onlyPending = filters.value.onlyPending): void {
+function searchTasks(): void {
   void applyTaskFilters({
-    taskNo: taskNo.value.trim(),
-    workOrderNo: workOrderNo.value.trim(),
-    onlyPending,
+    taskKeyword: taskKeyword.value.trim(),
+    onlyPending: filters.value.onlyPending,
   });
-}
-
-function resetTasks(): void {
-  taskNo.value = '';
-  workOrderNo.value = '';
-  searchTasks(false);
 }
 
 function applyPage<T>(
@@ -967,7 +928,14 @@ function applyPage<T>(
 
 async function applyTaskFilters(next: TaskFilters): Promise<void> {
   if (locked.value || !active.value || !filterReads.isActive()) return;
+  const previous = filters.value;
+  const keywordChanged = previous.taskKeyword !== next.taskKeyword;
+  const taskChanged = keywordChanged || previous.onlyPending !== next.onlyPending;
   taskFilterFailure.value = undefined;
+  if (!taskChanged) {
+    void tasks.load();
+    return;
+  }
 
   const read = filterReads.begin(() => active.value && auth.sessionGeneration === generation);
   const taskId = selectedTaskId.value;
@@ -982,14 +950,13 @@ async function applyTaskFilters(next: TaskFilters): Promise<void> {
     if (!read.isCurrent()) return;
     const taskExcluded = taskId && !page.items.some((row) => row.taskId === taskId);
     if (taskExcluded && dirty.value && !(await submission.confirmDiscard(dirty.value))) {
-      if (read.isCurrent()) cancelTaskQuery();
+      if (read.isCurrent() && keywordChanged) taskKeyword.value = previous.taskKeyword;
       return;
     }
     if (!read.isCurrent()) return;
 
     filters.value = { ...filters.value, ...next };
-    taskNo.value = next.taskNo;
-    workOrderNo.value = next.workOrderNo;
+    if (keywordChanged) taskKeyword.value = next.taskKeyword;
     applyPage(tasks, page);
     if (taskExcluded) {
       selectedTaskId.value = undefined;
@@ -1012,11 +979,8 @@ async function applyTaskFilters(next: TaskFilters): Promise<void> {
 async function applyFilters(next: AllocationMaterialFilters): Promise<void> {
   if (locked.value || !active.value || !filterReads.isActive()) return;
   const previous = filters.value;
-  const batchChanged = previous.batchCode !== next.batchCode || previous.batchId !== next.batchId;
-  const stockScopeChanged =
-    previous.itemKeyword !== next.itemKeyword ||
-    previous.materialId !== next.materialId ||
-    batchChanged;
+  const batchChanged = previous.batchCode !== next.batchCode;
+  const stockScopeChanged = previous.materialCode !== next.materialCode || batchChanged;
   if (!stockScopeChanged && previous.demandId === next.demandId) {
     cancelFilterEdit();
     return;
@@ -1044,9 +1008,7 @@ async function applyFilters(next: AllocationMaterialFilters): Promise<void> {
 
     const retainedDemand = demandPage?.items.find((row) => row.demandId === demand?.demandId);
     const checkedBatch =
-      retainedDemand && batchChanged && (next.batchId || next.batchCode)
-        ? selectedBatch.value
-        : undefined;
+      retainedDemand && batchChanged && next.batchCode ? selectedBatch.value : undefined;
     const [recordPage, batchPage] = await Promise.all([
       retainedDemand && stockScopeChanged
         ? readRecords(
@@ -1064,8 +1026,8 @@ async function applyFilters(next: AllocationMaterialFilters): Promise<void> {
               pageSize: 1,
               kind: 'material',
               materialId: checkedBatch.materialId ?? undefined,
-              batchId: next.batchId ?? checkedBatch.id,
-              scopedBatchCode: next.batchId ? undefined : next.batchCode,
+              batchId: checkedBatch.id,
+              batchCode: next.batchCode,
             },
             options,
           ).then((result) => result.data)
@@ -1344,17 +1306,12 @@ defineExpose({ confirmClose });
   white-space: nowrap;
 }
 .task-search {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   gap: 6px;
   margin-bottom: 6px;
 }
-.task-search .el-form-item {
-  grid-column: 1 / -1;
-  margin-bottom: 0;
-}
-.task-search .el-button {
-  margin-left: 0;
+.task-search .el-input {
+  min-width: 0;
 }
 .task-rows {
   flex: 1;

@@ -9,27 +9,14 @@
       required
       :error="showErrors && !model.taskId ? '请选择生产任务。' : undefined"
     >
-      <el-radio-group
-        v-model="taskSearchField"
-        size="small"
-        aria-label="生产任务搜索范围"
-        @change="tasks.search('')"
-      >
-        <el-radio value="taskNo">任务号</el-radio>
-        <el-radio value="workOrderNo">工单号</el-radio>
-        <el-radio value="productKeyword">产品</el-radio>
-      </el-radio-group>
       <RemoteSearchSelect
-        :key="taskSearchField"
-        aria-label="生产任务"
         :model-value="model.taskId"
         :options="taskOptions"
         :loading="tasks.loading.value"
         :error="tasks.failed.value"
         :has-more="tasks.hasMore.value"
         :missing-selection-label="model.taskLabel"
-        :placeholder="taskSearchPlaceholder"
-        :empty-text="isReturn ? '没有符合条件且有可退领料的任务' : '没有符合条件且有可领分配的任务'"
+        :placeholder="isReturn ? '搜索有可退领料的任务' : '搜索有可领分配的任务'"
         paginated
         @update:model-value="selectTask"
         @open="tasks.open"
@@ -41,7 +28,10 @@
   </el-form>
   <InventoryListPanel
     v-if="model.taskId"
+    v-model:keyword="keyword"
     :label="isReturn ? '原领料明细' : '任务分配明细'"
+    :keyword-label="selectedOnly ? undefined : '关键字'"
+    :placeholder="isReturn ? '搜索原领料单号、物料或批次' : '搜索物料或批次'"
     :loading="loading"
     :error="selectedOnly ? '' : error"
     :page="page"
@@ -56,77 +46,6 @@
     @page-change="changePage"
     @page-size-change="changePageSize"
   >
-    <template
-      v-if="!selectedOnly"
-      #filters
-    >
-      <el-form-item
-        v-if="isReturn"
-        label="原领料单号"
-      >
-        <el-input
-          v-model="issueOrderNo"
-          class="candidate-filter"
-          clearable
-          v-bind="textLimit(inventoryMaxLength.keyword)"
-          placeholder="可输入部分单号"
-          @clear="search"
-        />
-      </el-form-item>
-      <el-form-item label="物料">
-        <el-input
-          v-model="itemKeyword"
-          class="candidate-filter"
-          clearable
-          v-bind="textLimit(inventoryMaxLength.keyword)"
-          placeholder="编码或名称"
-          @clear="search"
-        />
-      </el-form-item>
-      <el-form-item
-        v-if="!isReturn"
-        label="库存批号"
-      >
-        <el-input
-          v-model="batchCode"
-          class="candidate-filter"
-          clearable
-          v-bind="textLimit(inventoryMaxLength.keyword)"
-          placeholder="可输入部分批号"
-          @clear="search"
-        />
-      </el-form-item>
-    </template>
-    <template
-      v-if="isReturn && !selectedOnly"
-      #filterActions
-    >
-      <el-button
-        link
-        type="primary"
-        :aria-expanded="moreFilters"
-        @click="moreFilters = !moreFilters"
-      >
-        {{ moreFilters ? '收起筛选' : '更多筛选'
-        }}<span v-if="!moreFilters && batchCode.trim()">（1）</span>
-        <el-icon class="el-icon--right"><ArrowUp v-if="moreFilters" /><ArrowDown v-else /></el-icon>
-      </el-button>
-    </template>
-    <template
-      v-if="isReturn && !selectedOnly && moreFilters"
-      #extraFilters
-    >
-      <el-form-item label="库存批号">
-        <el-input
-          v-model="batchCode"
-          class="candidate-filter"
-          clearable
-          v-bind="textLimit(inventoryMaxLength.keyword)"
-          placeholder="可输入部分批号"
-          @clear="search"
-        />
-      </el-form-item>
-    </template>
     <template #actions>
       <template v-if="isReturn">
         <el-checkbox
@@ -287,7 +206,6 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, ArrowUp } from '@element-plus/icons-vue';
 import {
   inventoryMaxLength,
   inventoryMaxLines,
@@ -295,7 +213,6 @@ import {
 } from '@mes/contracts/inventory';
 import { ElMessage } from 'element-plus';
 import { computed, ref, watch } from 'vue';
-import type { ListProductionReturnCandidatesParams } from '../../api/generated/api.schemas';
 import {
   listProductionIssueCandidates,
   listProductionIssueTaskOptions,
@@ -305,7 +222,6 @@ import {
 import InlineHint from '../../components/InlineHint.vue';
 import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
 import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
-import { textLimit } from '../../text-limit';
 import { RouteMessageBox } from '../../utils/route-message-box';
 import InventoryListPanel from './InventoryListPanel.vue';
 import { formatInventoryQuantity } from './inventory-presentation';
@@ -325,39 +241,26 @@ const props = defineProps<{
 }>();
 const model = defineModel<ProductionStockDraft>({ required: true });
 const isReturn = computed(() => props.sourceType === 'production_return');
-const taskSearchField = ref<'taskNo' | 'workOrderNo' | 'productKeyword'>('taskNo');
-const taskSearchPlaceholder = computed(() => {
-  if (taskSearchField.value === 'productKeyword') return '搜索产品编码或名称';
-  return taskSearchField.value === 'workOrderNo' ? '搜索工单号' : '搜索任务号';
-});
-const itemKeyword = ref('');
-const batchCode = ref('');
-const issueOrderNo = ref('');
-const moreFilters = ref(false);
+const keyword = ref('');
 const selectedOnly = ref(false);
 const selectedLabel = computed(
   () => `已选明细（${model.value.lines.length}/${inventoryMaxLines}）`,
 );
-let filters: Pick<
-  ListProductionReturnCandidatesParams,
-  'itemKeyword' | 'batchCode' | 'issueOrderNo'
-> = {};
+let searchedKeyword: string | undefined;
 const taskRevision = ref(0);
 const tasks = usePagedSearchOptions({
   active: () => props.active,
   keywordLimit: inventoryMaxLength.keyword,
-  async fetchPage({ keyword, ...page }, signal) {
+  async fetchPage(query, signal) {
     const list = isReturn.value ? listProductionReturnTaskOptions : listProductionIssueTaskOptions;
-    const { data } = await list({ ...page, [taskSearchField.value]: keyword }, { signal });
+    const { data } = await list(query, { signal });
     return { ...data, items: data.items.map((task) => ({ ...task, id: task.taskId })) };
   },
 });
 const taskOptions = computed(() =>
   tasks.items.value.map((task) => ({
     value: task.id,
-    label: [task.taskNo, task.workOrderNo ?? '独立任务', task.productName, task.productCode].join(
-      ' · ',
-    ),
+    label: [task.taskNo, task.workOrderNo ?? '独立任务', task.productName].join(' · '),
   })),
 );
 
@@ -367,7 +270,7 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
     revision: () => taskRevision.value,
     async fetchPage(page, signal) {
       const taskId = model.value.taskId!;
-      const query = { ...page, taskId, ...filters };
+      const query = { ...page, taskId, keyword: searchedKeyword };
       if (isReturn.value) {
         const { data } = await listProductionReturnCandidates(query, { signal });
         return {
@@ -400,7 +303,7 @@ const errors = computed(
 );
 const selectedRows = computed(() => model.value.lines.map((line) => line.candidate));
 const rows = computed(() =>
-  selectedOnly.value ? selectedRows.value : error.value ? [] : (result.value?.items ?? []),
+  selectedOnly.value ? selectedRows.value : (result.value?.items ?? []),
 );
 const pageSelectedCount = computed(
   () => rows.value.filter((row) => selectedLines.value.has(row.id)).length,
@@ -458,8 +361,8 @@ async function selectTask(id: string | null): Promise<void> {
   };
   result.value = undefined;
   selectedOnly.value = false;
-  moreFilters.value = false;
-  clearFilters();
+  keyword.value = '';
+  searchedKeyword = undefined;
   page.value = 1;
   taskRevision.value += 1;
 }
@@ -487,24 +390,13 @@ function setQuantity(id: string, quantity: number | undefined): void {
 }
 
 function search(): void {
-  filters = {
-    itemKeyword: itemKeyword.value.trim() || undefined,
-    batchCode: batchCode.value.trim() || undefined,
-    ...(isReturn.value ? { issueOrderNo: issueOrderNo.value.trim() || undefined } : {}),
-  };
+  searchedKeyword = keyword.value.trim() || undefined;
   changePage(1);
-}
-
-function clearFilters(): void {
-  itemKeyword.value = '';
-  batchCode.value = '';
-  issueOrderNo.value = '';
-  filters = {};
 }
 
 function resetSearch(): void {
-  clearFilters();
-  changePage(1);
+  keyword.value = '';
+  search();
 }
 
 async function refresh(): Promise<boolean> {
@@ -517,9 +409,6 @@ defineExpose({ refresh });
 </script>
 
 <style scoped>
-.candidate-filter {
-  max-width: 175px;
-}
 .selection-switch {
   margin-inline-start: auto;
 }
