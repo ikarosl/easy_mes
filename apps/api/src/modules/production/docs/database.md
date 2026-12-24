@@ -269,7 +269,7 @@
 
 ## 发货出库怎样查任务？
 
-库存模块的[发货出库任务候选和发货汇总](../../inventory/shipments/infrastructure/queries/shipment-queries.ts)只读 `production_task` 的 `id`、`task_no`、`product_id`、`product_code`、`product_name`、`unit`、`planned_quantity`、`released_at` 和 `status`。登记发货和新建发货出库单时，通过[生产模块的公开接口](../public.ts)在同一事务内锁定任务并核对产品。生产任务页的发货记录还按[任务可见范围](../tasks/README.md#谁可以查看和办理)检查访问权限。
+库存模块的[发货出库任务候选和发货汇总](../../inventory/shipments/infrastructure/queries/shipment-queries.ts)只读 `production_task` 的 `id`、`task_no`、`occupied_task_no`、`product_id`、`product_code`、`product_name`、`unit`、`planned_quantity`、`released_at` 和 `status`。发货出库只选已下达且未取消的任务，按 `occupied_task_no` 查询与任务号一致，可使用任务号唯一索引。登记发货和新建发货出库单时，通过[生产模块的公开接口](../public.ts)在同一事务内锁定任务并核对产品。生产任务页的发货记录还按[任务可见范围](../tasks/README.md#谁可以查看和办理)检查访问权限。
 
 两张单据和关联记录均由库存模块保存。按任务查发货单、出库单和批次见[从发货单查出库流水](../../inventory/docs/database.md#怎样从发货单查出库批次和流水)。
 

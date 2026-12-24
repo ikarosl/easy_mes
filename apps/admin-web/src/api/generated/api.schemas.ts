@@ -8684,7 +8684,10 @@ export type ListShipmentTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
+  /**
+   * 生产任务号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
   taskNo?: string;
 };
 

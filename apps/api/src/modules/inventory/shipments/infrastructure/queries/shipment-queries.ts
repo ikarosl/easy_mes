@@ -3,7 +3,7 @@ import { beijingWallDateTimeToISOString as localTime } from '@mes/utils';
 import type { RowDataPacket } from 'mysql2/promise';
 import { businessNumberPrefix } from '../../../../../common/numbering/mysql-business-number.js';
 import { checkShipmentTaskAccess } from '../../../../production/public.js';
-import { numberFilter, searchText } from '../../../../../common/persistence/mysql-search.js';
+import { numberFilter } from '../../../../../common/persistence/mysql-search.js';
 import { pageOf } from '../../../infrastructure/queries/stock-page.js';
 import type {
   ShipmentActor,
@@ -21,7 +21,7 @@ export function listShipmentTasks(query: ShipmentTaskSearch) {
   const where =
     ` FROM production_task t WHERE t.released_at IS NOT NULL
     AND t.status <> 'cancelled' AND t.product_id IS NOT NULL` +
-    searchText(['t.task_no'], query.taskNo, values);
+    numberFilter('t.occupied_task_no', businessNumberPrefix.production_batch, query.taskNo, values);
   return withTransaction((db) =>
     pageOf<ShipmentTaskOption>(
       db,

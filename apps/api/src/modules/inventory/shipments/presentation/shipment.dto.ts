@@ -31,7 +31,10 @@ const optional = () => ValidateIf((_object: unknown, value: unknown) => value !=
 const noField = { type: String, maxLength: inventoryMaxLength.keyword };
 
 export class ShipmentTaskSearchDto extends InventoryPageQueryDto {
-  @ApiPropertyOptional(noField)
+  @ApiPropertyOptional({
+    ...noField,
+    description: '生产任务号，支持完整编号、前缀、八位日期或片段',
+  })
   @IsOptional()
   @Transform(trim)
   @IsString()
