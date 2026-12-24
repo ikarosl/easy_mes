@@ -36,6 +36,8 @@
 
 `id` 是主键。唯一索引 `uk_attachments_object` 锁定 `storage_provider`、`bucket`、`object_key` 的组合，每个对象只可登记一次。`idx_attachments_lifecycle` 按 `is_deleted`、`cleanup_status`、`id` 支持生命周期筛选。`idx_attachments_type` 按 `file_type`、`id` 支持用途查询。
 
+[附件管理](../README.md#怎样查找和处理附件)与[产品技术文件](../../product/docs/technical-files.md)的 `fileName` 查 `file_name` 或 `original_name`，`versionNo` 只查 `version_no`。两项同时填写时，须由同一条附件记录满足。回收或清理时核对的 `version` 不参与版本号筛选。
+
 操作者 ID 对应[身份模块](../../identity/docs/database.md#1-identity_user哪些人可以登录)。附件写入时使用已校验请求的操作者 ID。附件模块按用途和版本校验上传，按版本、清理状态和当前引用校验生命周期操作。字段组合与操作者关系由应用保证。
 
 ## `attachment_references`
@@ -52,5 +54,7 @@
 | `created_at` | `DATETIME(3)` | 否 | `CURRENT_TIMESTAMP(3)` | 引用登记的北京时间 |
 
 主键依次为 `owner_type`、`owner_id`、`slot`、`attachment_id`。同一个业务对象可以为某用途保留多个附件，每个附件只登记一次。`idx_attachment_references_file` 按 `attachment_id` 支持查引用及校验是否还有引用。
+
+按引用情况筛选时，按 `attachment_id` 检查是否存在引用。同一附件有多条引用时，列表和总数仍只计一份附件。展示引用数时，只按当前页附件 ID 分组统计。
 
 业务模块在事务中校验记录和办理资格。附件模块按[引用规则](lifecycle.md#怎样保留业务引用)校验用途和附件资格，锁定相关附件行后写入引用。由于同一 `owner_id` 列指向不同业务表，对象的存在性由所属模块校验，表间使用 ID 关联。

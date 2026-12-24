@@ -20,7 +20,7 @@ export {
   type TechnicalFileType,
 } from './domain/attachment.js';
 export { createS3Client, ensureS3Bucket } from './infrastructure/s3-bucket.js';
-export { AttachmentFileDto } from './presentation/http/attachment.dto.js';
+export { AttachmentFileDto, AttachmentFileSearchDto } from './presentation/http/attachment.dto.js';
 export {
   attachmentBinaryContent,
   streamAttachment,

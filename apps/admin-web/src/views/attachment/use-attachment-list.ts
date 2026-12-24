@@ -65,7 +65,8 @@ export function useAttachmentList(active: () => boolean) {
   });
   const search = async (): Promise<void> => {
     appliedFilters = {
-      keyword: query.keyword?.trim() || undefined,
+      fileName: query.fileName?.trim() || undefined,
+      versionNo: query.versionNo?.trim() || undefined,
       fileType: query.fileType || undefined,
       referenceState: query.referenceState || undefined,
       lifecycle: query.lifecycle || undefined,
@@ -74,7 +75,8 @@ export function useAttachmentList(active: () => boolean) {
     await load();
   };
   const reset = async (): Promise<void> => {
-    query.keyword = undefined;
+    query.fileName = undefined;
+    query.versionNo = undefined;
     query.fileType = undefined;
     query.referenceState = undefined;
     query.lifecycle = undefined;

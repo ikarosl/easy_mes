@@ -7986,8 +7986,16 @@ export type ListAttachmentsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 按显示文件名或上传时的原名包含匹配。
+   * @maxLength 100
+   */
+  fileName?: string;
+  /**
+   * 按 SOP 版本号包含匹配，规格书没有版本号。
+   * @maxLength 100
+   */
+  versionNo?: string;
   fileType?: TechnicalFileType;
   referenceState?: AttachmentReferenceState;
   lifecycle?: AttachmentLifecycle;
@@ -9089,8 +9097,16 @@ export type ListTechnicalFilesParams = {
    */
   pageSize?: number;
   status?: ProductStatus;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 按显示文件名或上传时的原名包含匹配。
+   * @maxLength 100
+   */
+  fileName?: string;
+  /**
+   * 按 SOP 版本号包含匹配，规格书没有版本号。
+   * @maxLength 100
+   */
+  versionNo?: string;
   storageProvider?: TechnicalFileStorageProvider;
   fileType?: TechnicalFileType;
 };

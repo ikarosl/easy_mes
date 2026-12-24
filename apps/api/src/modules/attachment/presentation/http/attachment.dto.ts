@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, Min, ValidateBy } from 'class-validator';
 import { MaxTextLength } from '../../../../common/http/max-text-length.js';
@@ -71,13 +71,35 @@ export class AttachmentPageQueryDto implements PageQuery {
   pageSize?: number;
 }
 
-export class AttachmentQueryDto extends AttachmentPageQueryDto implements AttachmentQuery {
-  @ApiPropertyOptional({ maxLength: attachmentKeywordMaxLength })
+const trimFilter = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class AttachmentFileSearchDto {
+  @ApiPropertyOptional({
+    maxLength: attachmentKeywordMaxLength,
+    description: '按显示文件名或上传时的原名包含匹配。',
+  })
   @IsOptional()
+  @Transform(trimFilter)
   @IsString()
   @MaxTextLength(attachmentKeywordMaxLength)
-  keyword?: string;
+  fileName?: string;
 
+  @ApiPropertyOptional({
+    maxLength: attachmentKeywordMaxLength,
+    description: '按 SOP 版本号包含匹配，规格书没有版本号。',
+  })
+  @IsOptional()
+  @Transform(trimFilter)
+  @IsString()
+  @MaxTextLength(attachmentKeywordMaxLength)
+  versionNo?: string;
+}
+
+export class AttachmentQueryDto
+  extends IntersectionType(AttachmentPageQueryDto, AttachmentFileSearchDto)
+  implements AttachmentQuery
+{
   @ApiPropertyOptional(fileType)
   @IsOptional()
   @IsIn(TECHNICAL_FILE_TYPES)
