@@ -2,6 +2,10 @@ import { trackingReportCorrectionHours } from '@mes/contracts/production';
 import { beijingWallDateTimeToISOString as toBeijingDateTime } from '@mes/utils';
 import type { RowDataPacket } from 'mysql2/promise';
 import {
+  searchText,
+  trackingCardFilter,
+} from '../../../../../../common/persistence/mysql-search.js';
+import {
   laterCompletedVisitSql,
   quantityBlockSql,
   actualScrapQuantitySql,
@@ -50,44 +54,45 @@ export async function readTrackingItemMarks(
       pageSize: query.pageSize ?? workOrderPageDefaults.pageSize,
     };
   }
-  const filters: string[] = [];
   const values: string[] = [];
+  let where = 'WHERE 1 = 1';
   if (query.taskId) {
-    filters.push('c.task_id = CAST(? AS UNSIGNED)');
+    where += ' AND c.task_id = CAST(? AS UNSIGNED)';
     values.push(query.taskId);
   }
   if (query.cardId) {
-    filters.push('c.id = CAST(? AS UNSIGNED)');
+    where += ' AND m.card_id = CAST(? AS UNSIGNED)';
     values.push(query.cardId);
   }
-  if (query.cardNo) {
-    filters.push("c.card_no LIKE ? ESCAPE '!'");
-    values.push(`%${escapeTrackingSearch(query.cardNo)}%`);
-  }
-  if (query.keyword) {
-    filters.push("m.mark_code LIKE ? ESCAPE '!'");
-    values.push(`%${escapeTrackingSearch(query.keyword)}%`);
-  }
-  if (query.status === 'active') {
-    filters.push('m.active_code IS NOT NULL', 's.item_mark_id IS NULL');
-  } else if (query.status === 'scrapped') {
-    filters.push('m.active_code IS NOT NULL', 's.item_mark_id IS NOT NULL');
+  where += trackingCardFilter('c.card_no', query.cardNo, values);
+  where += searchText(['m.mark_code'], query.keyword, values);
+  const checkScrap = query.status === 'active' || query.status === 'scrapped';
+  if (checkScrap) {
+    where += ' AND m.active_code IS NOT NULL';
+    where +=
+      query.status === 'active' ? ' AND s.item_mark_id IS NULL' : ' AND s.item_mark_id IS NOT NULL';
   } else if (query.status === 'cancelled') {
-    filters.push('m.active_code IS NULL');
+    where += ' AND m.active_code IS NULL';
   } else if (query.status === 'occupied' || query.keyword || !query.cardId) {
-    filters.push('m.active_code IS NOT NULL');
+    where += ' AND m.active_code IS NOT NULL';
   }
 
+  const cardJoin = 'JOIN production_tracking_card c ON c.id = m.card_id';
+  const scrapJoin = 'LEFT JOIN production_tracking_scrap_item_mark s ON s.item_mark_id = m.id';
   const page = await queryTrackingPage<ItemMarkRow>(
     connection,
     query,
     {
+      countFrom: `FROM production_tracking_item_mark m
+                  ${query.taskId || query.cardNo ? cardJoin : ''}
+                  ${checkScrap ? scrapJoin : ''}
+                  ${where}`,
       from: `FROM production_tracking_item_mark m
-             JOIN production_tracking_card c ON c.id = m.card_id
+             ${cardJoin}
              JOIN production_task t ON t.id = c.task_id
-             LEFT JOIN production_tracking_scrap_item_mark s ON s.item_mark_id = m.id
+             ${scrapJoin}
              LEFT JOIN production_tracking_abnormality a ON a.id = s.abnormality_id
-             ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`,
+             ${where}`,
       select: `m.id, m.card_id AS cardId, c.card_no AS cardNo, c.task_id AS taskId,
                t.task_no AS taskNo, c.version AS cardVersion, m.mark_code AS markCode, m.version,
                CASE WHEN m.active_code IS NULL THEN 'cancelled'

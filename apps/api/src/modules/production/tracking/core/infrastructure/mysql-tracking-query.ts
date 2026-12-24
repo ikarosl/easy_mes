@@ -5,7 +5,12 @@ import {
   type WorkOrderType,
 } from '@mes/contracts/production';
 import { beijingWallDateTimeToISOString } from '@mes/utils';
-import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import { businessNumberPrefix } from '../../../../../common/numbering/mysql-business-number.js';
+import {
+  numberFilter,
+  searchText,
+  trackingCardFilter,
+} from '../../../../../common/persistence/mysql-search.js';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { cardReadyForOutputSql } from './mysql-tracking-output-condition.js';
 import { trackingInputQuantity } from './mysql-work-report.js';
@@ -201,11 +206,12 @@ const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_sta
     AND m.active_code IS NULL) AS cancelled_item_mark_count,
   c.personnel_id, c.personnel_code, c.personnel_name, c.remark, c.created_by, c.created_at,
   c.void_reason, c.voided_at, c.voided_by, c.version`;
-const cardFrom = `production_tracking_card c
-  JOIN production_task t ON t.id = c.task_id
-  LEFT JOIN production_output o ON o.active_card_id = c.id
-  LEFT JOIN production_work_order w ON w.id = t.work_order_id
+const cardTask = ' JOIN production_task t ON t.id = c.task_id';
+const cardOutput = ' LEFT JOIN production_output o ON o.active_card_id = c.id';
+const cardOrder = ' LEFT JOIN production_work_order w ON w.id = t.work_order_id';
+const cardDetails = `${cardTask}${cardOutput}${cardOrder}
   LEFT JOIN production_task_step s ON s.id = c.current_task_step_id AND s.task_id = c.task_id`;
+const cardFrom = `production_tracking_card c${cardDetails}`;
 const visitColumns = `v.id, v.card_id, c.card_no, c.quantity AS card_quantity, c.task_id, t.task_no, v.task_step_id AS step_id,
   s.step_order, s.step_code, s.step_name, t.product_id, t.product_code, t.product_name,
   v.personnel_id, v.personnel_code, v.personnel_name, v.operator_id, v.operator_code, v.operator_name,
@@ -235,27 +241,32 @@ export async function listTrackingCards(
              WHERE a.card_id = c.id AND a.quantity > 0 AND a.resolution = ?)`,
     filter.abnormalityResolution,
   );
-  if (filter.keyword) {
-    if (isCanonicalTrackingCardNo(filter.keyword)) {
-      conditions.push('c.card_no = ?');
-      values.push(filter.keyword);
-    } else {
-      const keyword = searchPattern(filter.keyword);
-      conditions.push(`(c.card_no LIKE ? ESCAPE '!' OR t.task_no LIKE ? ESCAPE '!'
-        OR w.work_order_no LIKE ? ESCAPE '!' OR COALESCE(o.product_code, t.product_code) LIKE ? ESCAPE '!'
-        OR COALESCE(o.product_name, t.product_name) LIKE ? ESCAPE '!')`);
-      values.push(keyword, keyword, keyword, keyword, keyword);
-    }
-  }
-  const page = await readTrackingPage<TrackingCardRow>(
-    db,
-    filter,
-    cardColumns,
-    cardFrom,
-    conditions,
+  let source = 'production_tracking_card c';
+  if (filter.taskNo || filter.workOrderNo || filter.productKeyword) source += cardTask;
+  if (filter.productKeyword) source += cardOutput;
+  if (filter.workOrderNo) source += cardOrder;
+  source += conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ' WHERE TRUE';
+  source += trackingCardFilter('c.card_no', filter.cardNo, values);
+  source += numberFilter('t.task_no', businessNumberPrefix.production_batch, filter.taskNo, values);
+  source += numberFilter(
+    'w.work_order_no',
+    businessNumberPrefix.work_order,
+    filter.workOrderNo,
     values,
-    'c.created_at DESC, c.id DESC',
   );
+  source += searchText(
+    ['COALESCE(o.product_code, t.product_code)', 'COALESCE(o.product_name, t.product_name)'],
+    filter.productKeyword,
+    values,
+  );
+
+  // 先按卡分页，再读取本页卡片的工序、到站、随盘异常及刻码数量。
+  const order = 'c.created_at DESC, c.id DESC';
+  const sql = `SELECT ${cardColumns} FROM
+    (SELECT c.id FROM ${source} ORDER BY ${order} LIMIT ? OFFSET ?) p
+    JOIN production_tracking_card c ON c.id = p.id${cardDetails}
+    ORDER BY ${order}`;
+  const page = await selectTrackingPage<TrackingCardRow>(db, filter, source, sql, values);
   const labels = await readAbnormalityLabels(
     db,
     page.items.map((card) => card.id),
@@ -750,7 +761,7 @@ function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
 
 export async function readTrackingPage<Row extends RowDataPacket>(
   db: PoolConnection,
-  { page, pageSize }: TrackingPagination,
+  paging: TrackingPagination,
   columns: string,
   from: string,
   conditions: readonly string[],
@@ -758,15 +769,24 @@ export async function readTrackingPage<Row extends RowDataPacket>(
   orderBy: string,
 ): Promise<TrackingPage<Row>> {
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const source = `${from} ${where}`;
+  const sql = `SELECT ${columns} FROM ${source} ORDER BY ${orderBy} LIMIT ? OFFSET ?`;
+  return selectTrackingPage<Row>(db, paging, source, sql, values);
+}
+
+async function selectTrackingPage<Row extends RowDataPacket>(
+  db: PoolConnection,
+  { page, pageSize }: TrackingPagination,
+  source: string,
+  sql: string,
+  values: readonly string[],
+): Promise<TrackingPage<Row>> {
   const [[count]] = await db.execute<(RowDataPacket & { total: string })[]>(
-    `SELECT COUNT(*) AS total FROM ${from} ${where}`,
+    `SELECT COUNT(*) AS total FROM ${source}`,
     [...values],
   );
   const total = Number(count.total);
   if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
-  const [items] = await db.execute<Row[]>(
-    `SELECT ${columns} FROM ${from} ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
-    [...values, pageSize, (page - 1) * pageSize],
-  );
+  const [items] = await db.execute<Row[]>(sql, [...values, pageSize, (page - 1) * pageSize]);
   return { items, total, page, pageSize };
 }

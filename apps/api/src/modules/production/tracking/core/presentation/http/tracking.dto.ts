@@ -111,12 +111,43 @@ export class TrackingVisitParamDto {
 }
 
 export class TrackingCardListQueryDto extends WorkOrderPageQueryDto {
-  @ApiPropertyOptional({ maxLength: trackingCardNumberMaxLength })
+  @ApiPropertyOptional({
+    maxLength: trackingCardNumberMaxLength,
+    description: '完整追踪卡号或短条码精确匹配，支持卡号片段',
+  })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
   @MaxTextLength(trackingCardNumberMaxLength)
-  keyword?: string;
+  cardNo?: string;
+
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '生产任务号，支持完整编号、前缀、八位日期或片段',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  taskNo?: string;
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '工单号，支持完整编号、前缀、八位日期或片段',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  workOrderNo?: string;
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '产品编码或名称，按有效产出记录优先查询',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  productKeyword?: string;
 
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)

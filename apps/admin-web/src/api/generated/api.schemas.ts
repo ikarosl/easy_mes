@@ -9738,8 +9738,26 @@ export type ListProductionTrackingCardsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 150 */
-  keyword?: string;
+  /**
+   * 完整追踪卡号或短条码精确匹配，支持卡号片段
+   * @maxLength 150
+   */
+  cardNo?: string;
+  /**
+   * 生产任务号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 工单号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 产品编码或名称，按有效产出记录优先查询
+   * @maxLength 100
+   */
+  productKeyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */

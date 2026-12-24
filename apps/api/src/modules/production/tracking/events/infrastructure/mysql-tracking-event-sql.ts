@@ -32,7 +32,7 @@ export async function insertedTrackingId(connection: PoolConnection): Promise<st
 export async function queryTrackingPage<T extends RowDataPacket>(
   connection: TrackingQueryConnection,
   query: TrackingEventPagination,
-  statement: { from: string; select: string; order: string },
+  statement: { from: string; countFrom?: string; select: string; order: string },
   values: (string | number)[],
   orderValues: (string | number)[] = [],
 ): Promise<TrackingEventPage<T>> {
@@ -40,7 +40,7 @@ export async function queryTrackingPage<T extends RowDataPacket>(
   const pageSize = query.pageSize ?? workOrderPageDefaults.pageSize;
   const offset = (page - 1) * pageSize;
   const [[count]] = await connection.execute<(RowDataPacket & { total: string | number })[]>(
-    `SELECT COUNT(*) AS total ${statement.from}`,
+    `SELECT COUNT(*) AS total ${statement.countFrom ?? statement.from}`,
     values,
   );
   const total = Number(count?.total ?? 0);

@@ -34,15 +34,65 @@
         class="query-form"
         @submit.prevent="search"
       >
-        <el-form-item label="生产任务"
-          ><TrackingCandidatePicker
-            v-model="taskId"
-            kind="task"
-            :scope="scope"
-            :known-label="taskLabel"
-            @selected="selectTask"
-        /></el-form-item>
+        <template v-if="view === 'cards'">
+          <el-form-item label="追踪卡号">
+            <el-input
+              v-model="cardNo"
+              clearable
+              placeholder="可扫码或输入部分卡号"
+              @blur="normalizeCardNo"
+              @clear="search"
+            />
+          </el-form-item>
+          <el-form-item label="生产任务">
+            <el-input
+              :model-value="taskId ? (context?.task.taskNo ?? '#' + taskId) : taskNo"
+              class="task-number-filter"
+              v-bind="textLimit(workOrderMaxLength.keyword)"
+              clearable
+              placeholder="可输入部分任务号"
+              @update:model-value="editTaskNo"
+              @clear="search"
+            >
+              <template
+                v-if="taskId"
+                #prefix
+              >
+                <el-tag size="small">已选</el-tag>
+              </template>
+              <template #append>
+                <el-button @click="choosingTask = true">选任务</el-button>
+              </template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="卡状态">
+            <el-select
+              v-model="status"
+              class="card-status-filter"
+              clearable
+              placeholder="全部"
+              :value-on-clear="''"
+              @clear="search"
+            >
+              <el-option
+                v-for="value in trackingCardStatuses"
+                :key="value"
+                :label="trackingCardStatusLabels[value]"
+                :value="value"
+              />
+            </el-select>
+          </el-form-item>
+        </template>
         <template v-if="view === 'history'">
+          <el-form-item label="生产任务">
+            <TrackingCandidatePicker
+              v-model="taskId"
+              kind="task"
+              :scope="scope"
+              :known-label="taskLabel"
+              @selected="selectTask"
+            />
+          </el-form-item>
           <el-form-item label="报废情况">
             <el-select
               v-model="reportFilter.hasScrap"
@@ -105,7 +155,7 @@
           /></el-form-item>
         </template>
         <el-form-item
-          v-if="view === 'cards' || reportFilter.reportType === 'tracking' || stepId"
+          v-if="view === 'history' && (reportFilter.reportType === 'tracking' || stepId)"
           label="站点"
           ><el-select
             v-model="stepId"
@@ -118,54 +168,108 @@
               :label="`${step.stepOrder}. ${step.stepName}`"
               :value="step.id" /></el-select
         ></el-form-item>
-        <el-form-item
-          v-if="view === 'cards'"
-          label="卡状态"
-          ><el-select
-            v-model="status"
-            clearable
-            placeholder="全部"
-            ><el-option
-              v-for="status in trackingCardStatuses"
-              :key="status"
-              :label="trackingCardStatusLabels[status]"
-              :value="status" /></el-select
-        ></el-form-item>
-        <el-form-item
-          v-if="view === 'cards'"
-          label="随盘异常"
-          ><el-select
-            v-model="resolution"
-            clearable
-            placeholder="全部"
-            ><el-option
-              v-for="(label, status) in abnormalityResolutionLabels"
-              :key="status"
-              :label="label"
-              :value="status" /></el-select
-        ></el-form-item>
-        <el-form-item
-          v-if="view === 'cards'"
-          label="追踪码"
-          ><el-input
-            v-model="keyword"
-            clearable
-            placeholder="扫码枪 / 手输追踪码"
-            @blur="normalizeKeyword"
-        /></el-form-item>
-        <el-form-item
-          ><el-button
+        <el-form-item>
+          <el-button
             type="primary"
             native-type="submit"
             :loading="loading"
             >查询</el-button
-          ><el-button @click="resetQuery">重置</el-button></el-form-item
+          >
+          <el-button @click="resetQuery">重置</el-button>
+          <el-button
+            v-if="view === 'cards'"
+            link
+            type="primary"
+            :aria-expanded="moreFilters"
+            @click="moreFilters = !moreFilters"
+          >
+            {{ moreFilters ? '收起筛选' : '更多筛选'
+            }}<span v-if="!moreFilters && extraFilterCount">（{{ extraFilterCount }}）</span>
+            <el-icon class="el-icon--right"
+              ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
+            /></el-icon>
+          </el-button>
+        </el-form-item>
+        <div
+          v-if="view === 'cards' && moreFilters"
+          class="extra-filters"
         >
+          <el-form-item label="站点">
+            <el-select
+              v-model="stepId"
+              clearable
+              :disabled="!stepId && (!context || contextLoading)"
+              :placeholder="taskId ? '全部站点' : '请先选任务'"
+              :value-on-clear="''"
+              @clear="search"
+            >
+              <el-option
+                v-for="step in context?.steps || []"
+                :key="step.id"
+                :label="`${step.stepOrder}. ${step.stepName}`"
+                :value="step.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="随盘异常">
+            <el-select
+              v-model="resolution"
+              clearable
+              placeholder="全部"
+              :value-on-clear="''"
+              @clear="search"
+            >
+              <el-option
+                v-for="(label, value) in abnormalityResolutionLabels"
+                :key="value"
+                :label="label"
+                :value="value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="工单号">
+            <el-input
+              v-model="workOrderNo"
+              clearable
+              placeholder="可输入部分工单号"
+              v-bind="textLimit(workOrderMaxLength.keyword)"
+              @clear="search"
+            />
+          </el-form-item>
+          <el-form-item label="产品">
+            <el-input
+              v-model="productKeyword"
+              clearable
+              placeholder="编码或名称"
+              v-bind="textLimit(workOrderMaxLength.keyword)"
+              @clear="search"
+            />
+          </el-form-item>
+        </div>
       </el-form>
       <InlineHint v-if="view === 'cards'"
-        >此处扫码仅查询。到站和确认报工在生产工作台办理。</InlineHint
+        >扫描完整追踪卡号或短码仅查询。到站和确认报工在生产工作台办理。</InlineHint
       >
     </section>
+
+    <RouteDialog
+      v-if="choosingTask"
+      :model-value="active"
+      title="选择生产任务"
+      width="min(520px, calc(100% - 24px))"
+      :before-close="() => (choosingTask = false)"
+    >
+      <TrackingCandidatePicker
+        v-model="taskId"
+        kind="task"
+        :scope="scope"
+        :known-label="taskLabel"
+        @selected="selectTask"
+      />
+      <template #footer>
+        <el-button @click="choosingTask = false">取消</el-button>
+      </template>
+    </RouteDialog>
 
     <section
       v-if="taskId && view === 'cards'"
@@ -557,7 +661,8 @@
 <script setup lang="ts">
 import { isScanTooLong } from './tracking-scan';
 import { textLimit } from '../../../text-limit';
-import { Refresh } from '@element-plus/icons-vue';
+import { ArrowDown, ArrowUp, Refresh } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
 import {
   workOrderMaxLength,
   trackingCardStatuses,
@@ -567,7 +672,10 @@ import {
   trackingPermissions,
   workbenchPermissions,
 } from '@mes/contracts/production';
-import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import {
+  isCanonicalTrackingCardNo,
+  normalizeTrackingCardNo,
+} from '@mes/utils/tracking-card-barcode';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -576,6 +684,7 @@ import {
 } from '../../../api/generated/production-tracking';
 import InlineHint from '../../../components/InlineHint.vue';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
+import RouteDialog from '../../../components/RouteDialog.vue';
 import TableToolbar from '../../../components/TableToolbar.vue';
 import LabelPrinterSettingsDialog from '../../../devices/label-printer/LabelPrinterSettingsDialog.vue';
 import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-active-page-serial-scan';
@@ -623,7 +732,18 @@ const taskId = ref<string | null>(null);
 const stepId = ref('');
 const status = ref<(typeof trackingCardStatuses)[number] | ''>('');
 const resolution = ref<keyof typeof abnormalityResolutionLabels | ''>('');
-const keyword = ref('');
+const cardNo = ref('');
+const taskNo = ref('');
+const workOrderNo = ref('');
+const productKeyword = ref('');
+const choosingTask = ref(false);
+const moreFilters = ref(false);
+const extraFilterCount = computed(
+  () =>
+    [stepId.value, resolution.value, workOrderNo.value.trim(), productKeyword.value.trim()].filter(
+      Boolean,
+    ).length,
+);
 function trackingView(name: unknown): 'cards' | 'history' | 'summary' {
   return name === 'summary' || name === 'history' ? name : 'cards';
 }
@@ -693,8 +813,8 @@ const current = computed(() => (view.value === 'cards' ? cards : reports));
 const loading = computed(() => current.value.loading.value);
 const failed = computed(() => current.value.failed.value);
 
-function normalizeKeyword(): void {
-  keyword.value = normalizeTrackingCardNo(keyword.value);
+function normalizeCardNo(): void {
+  cardNo.value = normalizeTrackingCardNo(cardNo.value);
 }
 function clearSelection(): void {
   selectedCards.value = [];
@@ -709,7 +829,7 @@ function changePageSize(size: number): void {
   current.value.changePageSize(size);
 }
 function search(): void {
-  if (view.value === 'cards' && isScanTooLong(keyword.value)) return;
+  if (view.value === 'cards' && isScanTooLong(cardNo.value)) return;
   applyFilters();
   const query =
     view.value === 'history'
@@ -732,17 +852,27 @@ function applyFilters(): void {
     endDate: reportDates.value?.[1],
     stepId: stepId.value || undefined,
   };
-  normalizeKeyword();
+  normalizeCardNo();
   applied.value = {
     taskId: taskId.value ?? undefined,
     stepId: stepId.value || undefined,
-    keyword: keyword.value || undefined,
+    cardNo: cardNo.value || undefined,
+    taskNo: taskId.value ? undefined : taskNo.value.trim() || undefined,
+    workOrderNo: workOrderNo.value.trim() || undefined,
+    productKeyword: productKeyword.value.trim() || undefined,
     status: status.value || undefined,
     abnormalityResolution: resolution.value || undefined,
   };
   changePage(1);
 }
+function editTaskNo(value: string): void {
+  taskId.value = null;
+  stepId.value = '';
+  taskNo.value = value;
+}
 function selectTask(): void {
+  choosingTask.value = false;
+  taskNo.value = '';
   stepId.value = '';
   search();
 }
@@ -757,7 +887,8 @@ function resetQuery(): void {
 function resetFilters() {
   reportFilter.value = {};
   reportDates.value = null;
-  stepId.value = status.value = resolution.value = keyword.value = '';
+  stepId.value = status.value = resolution.value = '';
+  cardNo.value = taskNo.value = workOrderNo.value = productKeyword.value = '';
   search();
 }
 function refresh(): void {
@@ -809,6 +940,7 @@ watch(
     const card = query.cardId;
     if (route.fullPath === lastLocation) return;
     lastLocation = route.fullPath;
+    choosingTask.value = false;
     taskId.value = typeof id === 'string' && trackingIdPattern.test(id) ? id : null;
     stepId.value = typeof step === 'string' && trackingIdPattern.test(step) ? step : '';
     view.value = trackingView(query.view);
@@ -816,13 +948,17 @@ watch(
       clearSelection();
       return;
     }
-    keyword.value = typeof query.keyword === 'string' ? query.keyword : '';
+    cardNo.value = typeof query.cardNo === 'string' ? query.cardNo : '';
+    taskNo.value = !taskId.value && typeof query.taskNo === 'string' ? query.taskNo : '';
+    workOrderNo.value = typeof query.workOrderNo === 'string' ? query.workOrderNo : '';
+    productKeyword.value = typeof query.productKeyword === 'string' ? query.productKeyword : '';
     status.value = trackingCardStatuses.find((item) => item === query.status) ?? '';
     resolution.value =
       typeof query.abnormalityResolution === 'string' &&
       Object.hasOwn(abnormalityResolutionLabels, query.abnormalityResolution)
         ? (query.abnormalityResolution as keyof typeof abnormalityResolutionLabels)
         : '';
+    moreFilters.value = extraFilterCount.value > 0;
     reportFilter.value = {
       hasScrap: query.hasScrap === 'true' ? true : query.hasScrap === 'false' ? false : undefined,
       stepKeyword: typeof query.stepKeyword === 'string' ? query.stepKeyword : undefined,
@@ -864,10 +1000,21 @@ watch(lastTaskChange, (change) => {
   void current.value.refresh();
 });
 useActivePageSerialScan(
-  () => active.value && scope.isCurrent() && view.value === 'cards' && !dialogOpen.value,
+  () =>
+    active.value &&
+    scope.isCurrent() &&
+    view.value === 'cards' &&
+    !dialogOpen.value &&
+    !choosingTask.value,
   [taskId, stepId],
   (code) => {
-    keyword.value = code;
+    if (isScanTooLong(code)) return;
+    const scanned = normalizeTrackingCardNo(code);
+    if (!isCanonicalTrackingCardNo(scanned)) {
+      ElMessage.warning('请扫描完整追踪卡号或短码。');
+      return;
+    }
+    cardNo.value = scanned;
     search();
   },
 );
@@ -895,10 +1042,14 @@ useActivePageSerialScan(
 .overview-panel {
   padding: 20px;
 }
-.query-form {
+.query-form,
+.extra-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  gap: 0 14px;
+}
+.extra-filters {
+  width: 100%;
 }
 .query-form :deep(.el-form-item) {
   margin-right: 0;
@@ -909,6 +1060,12 @@ useActivePageSerialScan(
 }
 .query-form :deep(.remote-search-select) {
   width: 290px;
+}
+.query-form .task-number-filter {
+  width: 250px;
+}
+.query-form .card-status-filter {
+  width: 125px;
 }
 .section-heading,
 .task-heading {

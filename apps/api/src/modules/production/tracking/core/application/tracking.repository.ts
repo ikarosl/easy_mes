@@ -25,7 +25,10 @@ export interface TrackingPage<T> extends TrackingPagination {
 }
 
 export interface TrackingCardFilter extends TrackingPagination {
-  keyword?: string;
+  cardNo?: string;
+  taskNo?: string;
+  workOrderNo?: string;
+  productKeyword?: string;
   taskId?: string;
   stepId?: string;
   status?: TrackingCardStatus;

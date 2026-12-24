@@ -95,7 +95,7 @@
               v-model="cardNo"
               :disabled="locked || locationPending || !taskId"
               :placeholder="
-                trayMode ? '扫描烤盘二维码或输入 p-序号' : '扫码或输入完整卡号，仅查询追踪卡'
+                trayMode ? '扫描烤盘二维码或输入 p-序号' : '输入完整追踪卡号或短码，仅查卡'
               "
               clearable
               @input="cardInputChanged"
@@ -315,6 +315,7 @@
         :scope="scope"
         :locked="locationPending || bindingBusy || Boolean(batchTarget || detailId || scrapTarget)"
         @card="openDetail"
+        @reset="resetRecordFilters"
         @choose-personnel="choosePersonnel"
         @refresh-card="refreshCard"
         @scrap="openScrap"
@@ -365,7 +366,10 @@
 <script setup lang="ts">
 import { isScanTooLong } from './tracking-scan';
 import { trackingPermissions, workbenchPermissions } from '@mes/contracts/production';
-import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import {
+  isCanonicalTrackingCardNo,
+  normalizeTrackingCardNo,
+} from '@mes/utils/tracking-card-barcode';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { listBakingTrays } from '../../../api/generated/production-baking-trays';
@@ -625,6 +629,12 @@ async function changeRecordTask(id: string | null): Promise<void> {
   recordTaskId.value = id;
 }
 
+async function resetRecordFilters(): Promise<void> {
+  if (locationPending.value || scrapTarget.value || !(await confirmRecordTaskChange(null))) return;
+  workspace.value?.resetFilters();
+  recordTaskId.value = null;
+}
+
 async function lookupCard(scanned?: string): Promise<void> {
   const id = taskId.value;
   if (
@@ -650,6 +660,11 @@ async function lookupCard(scanned?: string): Promise<void> {
   matchedTrayId.value = undefined;
   cardError.value = '';
   resultLabel.value = '';
+  if (!trayMode.value && !isCanonicalTrackingCardNo(code)) {
+    reads.invalidate();
+    cardError.value = '请输入完整追踪卡号或短码。';
+    return;
+  }
   const read = reads.begin(() => scope.isCurrent() && taskId.value === id && cardNo.value === code);
   cardLoading.value = true;
   try {
@@ -676,7 +691,7 @@ async function lookupCard(scanned?: string): Promise<void> {
       targetCardNo = tray.cardNo;
     }
     const { data } = await listProductionTrackingCards(
-      { taskId: id, keyword: targetCardNo, page: 1, pageSize: 10 },
+      { taskId: id, cardNo: targetCardNo, page: 1, pageSize: 1 },
       options,
     );
     if (!read.isCurrent()) return;

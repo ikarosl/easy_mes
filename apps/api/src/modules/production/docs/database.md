@@ -166,6 +166,8 @@
 | `remark` | VARCHAR(255)，必填，默认空串 | 盘的登记备注 |
 | `version` | INT UNSIGNED，必填，默认 1 | 编辑、绑定和解绑后递增，人工修改和删除须核对当前版本 |
 
+[追踪卡列表](../tracking/core/infrastructure/mysql-tracking-query.ts)按卡计数并分页，再查询本页卡的任务、工单、工序和刻码统计。按产品筛选时，优先取 `production_output.active_card_id` 对应的产品。筛选随盘异常时，须同一张卡上存在数量大于零且处置状态匹配的异常。[刻码记录](../tracking/events/infrastructure/queries/mysql-tracking-event-queries.ts)按刻码行计数，按任务或卡号查时关联卡，区分正常和已报废时才需关联报废明细。
+
 ### 5. 同一任务同时建卡怎样取号？
 
 `production_tracking_card_sequence` 每张已取过卡号的任务一行。主键 `task_id`（ID，必填，由任务提供），`last_sequence`（BIGINT UNSIGNED，必填，默认 0）表示最后已分配的序号。首次建卡时创建计数，锁定这一行后给单盘或整批分配连续序号，和建卡一起提交。作废、补打都保留计数。

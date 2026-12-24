@@ -50,10 +50,7 @@ export class TrackingService {
   ) {}
 
   listCards(filter: TrackingCardFilter): Promise<TrackingPage<TrackingCard>> {
-    return this.repository.listCards({
-      ...filter,
-      keyword: filter.keyword === undefined ? undefined : normalizeTrackingCardNo(filter.keyword),
-    });
+    return this.repository.listCards(filter);
   }
 
   getCard(cardId: string): Promise<TrackingCardDetail> {
