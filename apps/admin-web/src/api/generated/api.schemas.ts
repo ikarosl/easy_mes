@@ -9777,8 +9777,21 @@ export type ListProductionTrackingTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 生产任务号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 工单号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 任务产品编码或名称
+   * @maxLength 100
+   */
+  productKeyword?: string;
   /** active 仅返回执行中的批量任务，auxiliary 返回已下达和执行中的批量任务。 */
   scope?: TrackingTaskScope;
 };

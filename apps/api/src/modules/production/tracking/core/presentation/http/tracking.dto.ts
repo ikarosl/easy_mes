@@ -48,7 +48,6 @@ import {
   workOrderTypeEnum,
   WorkOrderPageQueryDto,
   WorkOrderReasonDto,
-  WorkOrderSearchQueryDto,
   WorkOrderVersionDto,
 } from '../../../../presentation/http/work-order.dto.js';
 import type {
@@ -170,7 +169,19 @@ export class TrackingCardListQueryDto extends WorkOrderPageQueryDto {
   abnormalityResolution?: TrackingResolution;
 }
 
-export class TrackingTaskOptionsQueryDto extends WorkOrderSearchQueryDto {
+export class TrackingTaskOptionsQueryDto extends PickType(TrackingCardListQueryDto, [
+  'page',
+  'pageSize',
+  'taskNo',
+  'workOrderNo',
+]) {
+  @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword, description: '任务产品编码或名称' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  productKeyword?: string;
+
   @ApiPropertyOptional({
     enum: [...trackingTaskScopes],
     enumName: 'TrackingTaskScope',

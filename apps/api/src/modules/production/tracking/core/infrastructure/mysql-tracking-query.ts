@@ -184,8 +184,6 @@ interface TrackingReportedQuantityRow extends TrackingStepCountRow {
 const taskColumns = `t.id, t.task_no, t.task_type, t.work_order_id, w.work_order_no,
   t.product_id, t.product_code, t.product_name, t.unit, t.status, t.planned_quantity`;
 const taskFrom = 'production_task t LEFT JOIN production_work_order w ON w.id = t.work_order_id';
-const taskKeywordFilter = `(t.task_no LIKE ? ESCAPE '!' OR w.work_order_no LIKE ? ESCAPE '!'
-  OR t.product_code LIKE ? ESCAPE '!' OR t.product_name LIKE ? ESCAPE '!')`;
 const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_status, t.work_order_id, w.work_order_no,
   COALESCE(o.product_id, t.product_id) AS product_id, COALESCE(o.product_code, t.product_code) AS product_code,
   COALESCE(o.product_name, t.product_name) AS product_name, COALESCE(o.unit, t.unit) AS unit,
@@ -285,20 +283,26 @@ export async function listTrackingTaskOptions(
     conditions.push("t.status IN ('pending','doing') AND t.task_type = 'mass_production'");
   if (filter.scope === 'active')
     conditions.push("t.status = 'doing' AND t.task_type = 'mass_production'");
-  if (filter.keyword) {
-    const keyword = searchPattern(filter.keyword);
-    conditions.push(taskKeywordFilter);
-    values.push(keyword, keyword, keyword, keyword);
-  }
-  const page = await readTrackingPage<TrackingTaskRow>(
-    db,
-    filter,
-    taskColumns,
-    taskFrom,
-    conditions,
-    values,
-    't.created_at DESC, t.id DESC',
-  );
+  const where =
+    ' WHERE ' +
+    conditions.join(' AND ') +
+    numberFilter(
+      't.occupied_task_no',
+      businessNumberPrefix.production_batch,
+      filter.taskNo,
+      values,
+    ) +
+    numberFilter('w.work_order_no', businessNumberPrefix.work_order, filter.workOrderNo, values) +
+    searchText(['t.product_code', 't.product_name'], filter.productKeyword, values);
+  const source = (filter.workOrderNo ? taskFrom : 'production_task t') + where;
+  const sql =
+    'SELECT ' +
+    taskColumns +
+    ' FROM ' +
+    taskFrom +
+    where +
+    ' ORDER BY t.created_at DESC, t.id DESC LIMIT ? OFFSET ?';
+  const page = await selectTrackingPage<TrackingTaskRow>(db, filter, source, sql, values);
   return { ...page, items: page.items.map(mapTask) };
 }
 

@@ -109,7 +109,9 @@ export class TrackingController {
   listTaskOptions(@Query() query: TrackingTaskOptionsQueryDto): Promise<TrackingTaskPageDto> {
     return this.tracking.listTaskOptions({
       ...pagination(query),
-      keyword: query.keyword,
+      taskNo: query.taskNo,
+      workOrderNo: query.workOrderNo,
+      productKeyword: query.productKeyword,
       scope: query.scope ?? 'all',
     });
   }

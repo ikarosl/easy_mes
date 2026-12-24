@@ -105,6 +105,8 @@
 
 `occupied_task_no` 上有唯一索引。要区分取消的草稿与重用原号的任务，按 `id` 查明细和历史。`(owner_id, status)` 用于按技术负责人和状态查任务。`(work_order_id, status)` 用于查所属任务、汇总订单数量和核对工单能否完工。归属记录在任务的 `work_order_id` 字段。改挂时在同一事务核对任务版本、按工单 ID 顺序锁定相关工单、复核工单状态，再更新归属和操作日志。后续模块写入明确归属原工单的单据时，须与改挂或解绑按同一任务串行办理，并提供有效单据检查。
 
+工作台和追踪报工选任务时限定 `released_at IS NOT NULL`，按 `occupied_task_no` 查任务号，按任务保存的产品编码或名称查产品。统计候选总数只在按工单号查时关联工单。
+
 任务的 `status` 记录生产办理状态。用料状态从需求记录读取。有待领需求时显示「有待领用料」，当前产品的需求均已关闭时显示「需求已关闭」，尚未提需时显示「尚未配置用料」。
 
 [按需求采购](../../procurement/infrastructure/queries/mysql-purchase-demands.ts)通过[生产模块的公开查询](../material-demand/infrastructure/task-material-outstanding.ts)只读 `production_task`。任务候选按 `occupied_task_no`、`product_model` 筛选，按 `id` 去重，查询返回 `task_no`、`product_model`、`product_code` 和 `product_name`。生产模块按 `status`、`product_id` 和[未完成需求](#怎样按一行需求追到物料和关闭量)限定候选范围。候选任务已下达，`occupied_task_no` 与 `task_no` 一致。
