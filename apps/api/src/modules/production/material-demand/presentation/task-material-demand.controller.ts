@@ -45,6 +45,7 @@ import {
   TaskMaterialCloseResultDto,
   TaskMaterialDemandIdParamDto,
   TaskMaterialDemandPageDto,
+  TaskMaterialDemandQueryDto,
   TaskMaterialDemandGroupDemandsQueryDto,
   TaskMaterialDemandGroupPageDto,
   TaskMaterialRequestIdParamDto,
@@ -77,7 +78,7 @@ export class TaskMaterialDemandController {
   @ApiOkResponse({ type: TaskMaterialDemandPageDto })
   list(
     @Param() { id }: WorkOrderIdParamDto,
-    @Query() query: WorkOrderPageQueryDto,
+    @Query() query: TaskMaterialDemandQueryDto,
   ): Promise<TaskMaterialDemandPageDto> {
     return this.service.list(id, query);
   }
@@ -190,7 +191,7 @@ export class TaskMaterialDemandGroupController {
     @Param() { id, requestId }: TaskMaterialRequestIdParamDto,
     @Query() query: TaskMaterialDemandGroupDemandsQueryDto,
   ): Promise<TaskMaterialDemandPageDto> {
-    return this.service.listGroupDemands(id, requestId, query);
+    return this.service.list(id, { ...query, requestId });
   }
 }
 

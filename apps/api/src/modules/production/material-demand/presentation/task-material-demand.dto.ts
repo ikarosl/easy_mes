@@ -339,6 +339,13 @@ export class TaskMaterialDemandGroupDemandsQueryDto extends WorkOrderPageQueryDt
   status?: MaterialDemandStatus;
 }
 
+export class TaskMaterialDemandQueryDto extends TaskMaterialDemandGroupDemandsQueryDto {
+  @ApiPropertyOptional({ ...databaseId, description: '只查本任务的指定需求行。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  demandId?: string;
+}
+
 export class TaskMaterialRequestIdParamDto extends WorkOrderIdParamDto {
   @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })

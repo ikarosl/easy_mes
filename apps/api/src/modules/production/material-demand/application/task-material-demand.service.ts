@@ -20,13 +20,13 @@ import {
   type RetainedWorkOrderMaterial,
   type TaskMaterialCloseResult,
   type TaskMaterialDemandLine,
-  type MaterialDemandStatus,
   type TaskMaterialEntry,
   type TaskMaterialPreview,
   type TaskMaterialRequestResult,
 } from '../domain/task-material-demand.js';
 import {
   TaskMaterialDemandRepository,
+  type TaskMaterialDemandFilter,
   type TaskMaterialDemandGroupPage,
   type TaskMaterialTask,
 } from './task-material-demand.repository.js';
@@ -40,23 +40,13 @@ export class TaskMaterialDemandService {
 
   async list(
     id: string,
-    query: Partial<TaskPagination>,
+    query: Partial<TaskPagination> & TaskMaterialDemandFilter,
   ): Promise<TaskPage<TaskMaterialDemandLine>> {
-    return this.addMaterialNames(await this.repository.list(id, pageQuery(query)));
+    return this.addMaterialNames(await this.repository.list(id, pageQuery(query), query));
   }
 
   listGroups(id: string, query: Partial<TaskPagination>): Promise<TaskMaterialDemandGroupPage> {
     return this.repository.listGroups(id, pageQuery(query));
-  }
-
-  async listGroupDemands(
-    id: string,
-    requestId: string,
-    query: Partial<TaskPagination> & { status?: MaterialDemandStatus },
-  ): Promise<TaskPage<TaskMaterialDemandLine>> {
-    return this.addMaterialNames(
-      await this.repository.listGroupDemands(id, requestId, pageQuery(query), query.status),
-    );
   }
 
   private async addMaterialNames(

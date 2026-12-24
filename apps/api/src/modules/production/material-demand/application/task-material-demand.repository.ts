@@ -22,6 +22,12 @@ export type TaskMaterialTask = Pick<
 >;
 
 export type StoredTaskMaterialDemand = Omit<TaskMaterialDemandLine, 'materialName'>;
+export interface TaskMaterialDemandFilter {
+  status?: MaterialDemandStatus;
+  requestId?: string;
+  demandId?: string;
+}
+
 export interface TaskMaterialDemandGroupPage extends TaskPage<TaskMaterialDemandGroup> {
   initialConfirmed: boolean;
 }
@@ -44,14 +50,12 @@ export abstract class TaskMaterialDemandRepository {
     project: (task: TaskMaterialTask, initialConfirmed: boolean) => Promise<T>,
   ): Promise<T>;
   abstract checkTask(taskId: string): Promise<void>;
-  abstract list(taskId: string, page: TaskPagination): Promise<TaskPage<StoredTaskMaterialDemand>>;
-  abstract listGroups(taskId: string, page: TaskPagination): Promise<TaskMaterialDemandGroupPage>;
-  abstract listGroupDemands(
+  abstract list(
     taskId: string,
-    requestId: string,
     page: TaskPagination,
-    status?: MaterialDemandStatus,
+    filter: TaskMaterialDemandFilter,
   ): Promise<TaskPage<StoredTaskMaterialDemand>>;
+  abstract listGroups(taskId: string, page: TaskPagination): Promise<TaskMaterialDemandGroupPage>;
   abstract listRetainedForWorkOrder(
     workOrderId: string,
     page: TaskPagination,

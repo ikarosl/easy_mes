@@ -78,12 +78,30 @@ export async function readAllocationIssueFacts(db: PoolConnection, ids: string[]
   return new Map<string, AllocationIssueFacts>(rows.map((row) => [row.allocationId, row]));
 }
 
-export function materialDemandIssuedTotalsQuery(): string {
+export function materialDemandIssuedTotalsQuery(demandIds?: readonly string[]): string {
   return `SELECT a.demand_id, SUM(CAST(d.effective_quantity AS SIGNED)) AS issued_quantity
     ${issueFrom}
     JOIN inventory_material_allocation a ON a.id = d.material_allocation_id
     WHERE ${issueCondition} AND h.status = 'completed'
+    ${demandIds ? `AND a.demand_id IN (${sqlIds(demandIds) || 'NULL'})` : ''}
     GROUP BY a.demand_id`;
+}
+
+/** 列表在当前事务快照中只查本页需求的已领量，办理用料时仍须锁定记录复核。 */
+export async function readMaterialDemandIssuedTotals(
+  db: PoolConnection,
+  demandIds: readonly string[],
+): Promise<Map<string, number>> {
+  const totals = new Map<string, number>();
+  const batchSize = 500;
+  for (let start = 0; start < demandIds.length; start += batchSize) {
+    const ids = demandIds.slice(start, start + batchSize);
+    const [rows] = await db.execute<
+      (RowDataPacket & { demand_id: string; issued_quantity: string })[]
+    >(materialDemandIssuedTotalsQuery(ids), ids);
+    for (const row of rows) totals.set(String(row.demand_id), Number(row.issued_quantity));
+  }
+  return totals;
 }
 
 /** 领料候选只需排除已被待确认领料单占用的分配。 */
