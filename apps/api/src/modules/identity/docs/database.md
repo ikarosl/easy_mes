@@ -14,7 +14,7 @@
 | `status` | VARCHAR(16)，默认 `active` | `active` 启用，`inactive` 停用 |
 | `version` | INT UNSIGNED，默认 1 | 编辑时校验版本 |
 
-唯一索引 `uk_identity_personnel_code` 保证人员编号不重复。新增和编辑名册时须明确提交类别。
+唯一索引 `uk_identity_personnel_code` 保证人员编号不重复。新增和编辑名册时须明确提交类别。工作台恢复最近操作员时，按人员 ID 一次查出仍启用的候选。恢复登记组长还要求类别为组长。
 
 ## 1. `identity_user`：哪些人可以登录？
 

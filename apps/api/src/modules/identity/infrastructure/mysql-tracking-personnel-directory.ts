@@ -18,9 +18,14 @@ const selectPersonnel =
 
 @Injectable()
 export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory {
-  list({ page = 1, pageSize = 10, keyword, category, status }: PersonnelQuery) {
+  list({ page = 1, pageSize = 10, ids, keyword, category, status }: PersonnelQuery) {
     const conditions: string[] = [],
       params: string[] = [];
+    if (ids) {
+      if (!ids.length) return Promise.resolve({ items: [], total: 0, page, pageSize });
+      conditions.push(`id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(', ')})`);
+      params.push(...ids);
+    }
     if (keyword) {
       const pattern = '%' + keyword.replace(/[!_%]/g, '!$&') + '%';
       conditions.push("(code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!')");
@@ -36,6 +41,13 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
     }
     const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
     return withTransaction(async (db) => {
+      if (ids && ids.length <= pageSize) {
+        const [rows] = await db.execute<PersonnelRow[]>(
+          selectPersonnel + where + ' ORDER BY code,id',
+          params,
+        );
+        return { items: page === 1 ? rows : [], total: rows.length, page, pageSize };
+      }
       const [[count]] = await db.execute<RowDataPacket[]>(
         'SELECT COUNT(*) total FROM identity_personnel' + where,
         params,

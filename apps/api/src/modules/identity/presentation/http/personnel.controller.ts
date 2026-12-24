@@ -43,11 +43,11 @@ export class PersonnelController {
   ])
   @ApiOperation({
     operationId: 'listTrackingPersonnelOptions',
-    summary: '按编号、姓名或类别查询启用的现场人员',
+    summary: '按编号、姓名、类别或指定 ID 查询启用的现场人员',
   })
   @ApiOkResponse({ type: PersonnelOptionPageDto })
   options(@Query() query: PersonnelOptionQueryDto) {
-    return this.personnel.options(query);
+    return this.personnel.options({ ...query, ids: query.ids?.split(',') });
   }
   @Post()
   @RequirePermission(personnelPermissions.manage)

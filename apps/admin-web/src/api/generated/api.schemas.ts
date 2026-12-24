@@ -7963,6 +7963,8 @@ export type ListTrackingPersonnelOptionsParams = {
   /** @maxLength 100 */
   keyword?: string;
   category?: ListTrackingPersonnelOptionsCategory;
+  /** 用逗号分隔的现场人员 ID，最多 5 个。只返回符合其他条件的启用人员。 */
+  ids?: string;
 };
 
 export type ListTrackingPersonnelOptionsCategory =

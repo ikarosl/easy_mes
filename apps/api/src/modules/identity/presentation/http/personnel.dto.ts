@@ -1,8 +1,19 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PickType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsString, Max, Min, ValidateIf } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsString,
+  Max,
+  Min,
+  ValidateBy,
+  ValidateIf,
+} from 'class-validator';
+import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import {
+  recentPersonnelLimit,
   personnelCategories,
   personnelStatuses,
   personnelTextLimit,
@@ -17,10 +28,7 @@ import type {
 import { ListIdentityUsersQueryDto } from './identity-user-list.dto.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
-export class PersonnelOptionQueryDto extends PickType(ListIdentityUsersQueryDto, [
-  'page',
-  'pageSize',
-]) {
+class PersonnelQueryDto extends PickType(ListIdentityUsersQueryDto, ['page', 'pageSize']) {
   @ApiPropertyOptional({ type: String, maxLength: personnelTextLimit.keyword })
   @ValidateIf((_o, v) => v !== undefined)
   @Transform(trim)
@@ -33,7 +41,26 @@ export class PersonnelOptionQueryDto extends PickType(ListIdentityUsersQueryDto,
   @IsIn(personnelCategories)
   category?: PersonnelCategory;
 }
-export class PersonnelListQueryDto extends PersonnelOptionQueryDto {
+export class PersonnelOptionQueryDto extends PersonnelQueryDto {
+  @ApiPropertyOptional({
+    description: `用逗号分隔的现场人员 ID，最多 ${recentPersonnelLimit} 个。只返回符合其他条件的启用人员。`,
+  })
+  @ValidateIf((_o, value) => value !== undefined)
+  @IsString()
+  @ValidateBy({
+    name: 'personnelIds',
+    validator: {
+      validate(value: unknown) {
+        if (typeof value !== 'string') return false;
+        const ids = value.split(',');
+        return ids.length <= recentPersonnelLimit && ids.every(isDatabaseId);
+      },
+    },
+  })
+  ids?: string;
+}
+
+export class PersonnelListQueryDto extends PersonnelQueryDto {
   @ApiPropertyOptional({ enum: personnelStatuses })
   @ValidateIf((_o, v) => v !== undefined)
   @IsIn(personnelStatuses)

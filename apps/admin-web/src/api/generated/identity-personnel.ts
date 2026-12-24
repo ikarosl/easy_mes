@@ -48,7 +48,7 @@ export const createPersonnel = (
   );
 };
 /**
- * @summary 按编号、姓名或类别查询启用的现场人员
+ * @summary 按编号、姓名、类别或指定 ID 查询启用的现场人员
  */
 export const listTrackingPersonnelOptions = (
   params?: ListTrackingPersonnelOptionsParams,
