@@ -1,16 +1,26 @@
 export interface AllocationMaterialFilters {
-  materialCode: string;
+  materialId?: string;
+  itemKeyword: string;
+  batchId?: string;
   batchCode: string;
   demandId: string;
 }
 
 export interface AllocationFilters extends AllocationMaterialFilters {
-  taskKeyword: string;
+  taskNo: string;
+  workOrderNo: string;
   onlyPending: boolean;
 }
 
 export function emptyAllocationFilters(): AllocationFilters {
-  return { materialCode: '', batchCode: '', taskKeyword: '', onlyPending: false, demandId: '' };
+  return {
+    itemKeyword: '',
+    batchCode: '',
+    taskNo: '',
+    workOrderNo: '',
+    onlyPending: false,
+    demandId: '',
+  };
 }
 
 const maxDemandId = '18446744073709551615';

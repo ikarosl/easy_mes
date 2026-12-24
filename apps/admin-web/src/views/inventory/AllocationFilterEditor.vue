@@ -7,28 +7,36 @@
     layout="dialog"
     @apply="apply"
     @cancel="emit('cancel')"
-    @clear="emit('apply', { materialCode: '', batchCode: '', demandId: '' })"
+    @clear="
+      emit('apply', {
+        materialId: undefined,
+        itemKeyword: '',
+        batchId: undefined,
+        batchCode: '',
+        demandId: '',
+      })
+    "
   >
-    <el-form-item
-      label="物料编码"
-      :error="materialCodeError"
-    >
+    <el-form-item :label="draft.materialId ? '物料编码' : '物料'">
       <el-input
-        :id="fieldId('materialCode')"
-        v-model="draft.materialCode"
-        placeholder="精确匹配"
+        :id="fieldId('itemKeyword')"
+        v-model="draft.itemKeyword"
+        v-bind="textLimit(inventoryMaxLength.keyword)"
+        placeholder="编码或名称"
         clearable
+        @input="draft.materialId = undefined"
+        @clear="apply"
       />
     </el-form-item>
-    <el-form-item
-      label="库存批号"
-      :error="batchCodeError"
-    >
+    <el-form-item label="库存批号">
       <el-input
         :id="fieldId('batchCode')"
         v-model="draft.batchCode"
-        placeholder="精确匹配"
+        v-bind="textLimit(inventoryMaxLength.keyword)"
+        placeholder="可输入部分批号"
         clearable
+        @input="draft.batchId = undefined"
+        @clear="apply"
       />
     </el-form-item>
     <el-form-item
@@ -43,6 +51,7 @@
         :aria-describedby="demandError ? fieldId('demand-error') : undefined"
         clearable
         @input="checkDemandLength"
+        @clear="apply"
       />
       <template #error="{ error }">
         <div
@@ -59,10 +68,9 @@
 
 <script setup lang="ts">
 import { inventoryMaxLength } from '@mes/contracts/inventory';
-import { productMaxLength } from '@mes/contracts/product';
-import { textLength } from '@mes/contracts/text';
-import { computed, nextTick, onMounted, reactive, ref, useId, watch } from 'vue';
+import { nextTick, onMounted, reactive, ref, useId, watch } from 'vue';
 import CompactFilterPanel from '../../components/CompactFilterPanel.vue';
+import { textLimit } from '../../text-limit';
 import { normalizeAllocationDemandId, type AllocationMaterialFilters } from './allocation-filters';
 
 const props = defineProps<{
@@ -73,16 +81,6 @@ const props = defineProps<{
 const emit = defineEmits<{ apply: [filters: AllocationMaterialFilters]; cancel: [] }>();
 
 const draft = reactive({ ...props.filters });
-const materialCodeError = computed(() =>
-  textLength(draft.materialCode.trim()) > productMaxLength.itemCode
-    ? `物料编码最多 ${productMaxLength.itemCode} 个字符。`
-    : '',
-);
-const batchCodeError = computed(() =>
-  textLength(draft.batchCode.trim()) > inventoryMaxLength.keyword
-    ? `库存批号最多 ${inventoryMaxLength.keyword} 个字符。`
-    : '',
-);
 const demandError = ref('');
 const id = useId();
 
@@ -90,7 +88,7 @@ function fieldId(key: string): string {
   return `${id}-${key}`;
 }
 
-async function focusField(key = props.focusKey ?? 'materialCode'): Promise<void> {
+async function focusField(key = props.focusKey ?? 'itemKeyword'): Promise<void> {
   await nextTick();
   if (!props.disabled) document.getElementById(fieldId(key))?.focus();
 }
@@ -101,10 +99,6 @@ function checkDemandLength(value: string): void {
 
 function apply(): void {
   if (props.disabled) return;
-  if (materialCodeError.value || batchCodeError.value) {
-    void focusField(materialCodeError.value ? 'materialCode' : 'batchCode');
-    return;
-  }
   const demandId = normalizeAllocationDemandId(draft.demandId);
   if (draft.demandId.trim() && !demandId) {
     demandError.value = '请填写 1 至 18446744073709551615，可加 # 前缀。';
@@ -112,7 +106,9 @@ function apply(): void {
     return;
   }
   emit('apply', {
-    materialCode: draft.materialCode.trim(),
+    materialId: draft.itemKeyword ? draft.materialId : undefined,
+    itemKeyword: draft.itemKeyword.trim(),
+    batchId: draft.batchCode ? draft.batchId : undefined,
     batchCode: draft.batchCode.trim(),
     demandId: demandId ?? '',
   });

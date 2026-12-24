@@ -8341,11 +8341,11 @@ export type ListInventoryBatchOptionsParams = {
    */
   supplierName?: string;
   /**
-   * 库存分配中限定的完整库存批号，与候选搜索条件同时生效
+   * 库存分配限定的库存批号，支持完整编号、前缀、八位日期或片段，与候选搜索同时生效
    * @minLength 1
    * @maxLength 100
    */
-  exactBatchCode?: string;
+  scopedBatchCode?: string;
   /** 只选择其他入库批次 */
   forOtherInbound?: boolean;
 };
@@ -8780,10 +8780,18 @@ export type ListInventoryMaterialAllocationTasksParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
-  /** @maxLength 100 */
-  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId?: string;
+  /**
+   * 生产任务号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 工单号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  workOrderNo?: string;
   /** 仅列出仍有待分配需求的任务 */
   onlyPending?: boolean;
 };
@@ -8804,22 +8812,18 @@ export type ListInventoryMaterialAllocationDemandsParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
-  /** @maxLength 100 */
-  keyword?: string;
   /**
-   * 精确匹配库存批号
-   * @minLength 1
+   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
    * @maxLength 100
    */
   batchCode?: string;
+  /**
+   * 物料编码或名称
+   * @maxLength 100
+   */
+  itemKeyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
-  /**
-   * 精确匹配物料编码
-   * @minLength 1
-   * @maxLength 50
-   */
-  materialCode?: string;
 };
 
 export type ListInventoryMaterialAllocationsParams = {
@@ -8838,22 +8842,18 @@ export type ListInventoryMaterialAllocationsParams = {
   materialId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
-  /** @maxLength 100 */
-  keyword?: string;
   /**
-   * 精确匹配库存批号
-   * @minLength 1
+   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
    * @maxLength 100
    */
   batchCode?: string;
+  /**
+   * 物料编码或名称
+   * @maxLength 100
+   */
+  itemKeyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
-  /**
-   * 精确匹配物料编码
-   * @minLength 1
-   * @maxLength 50
-   */
-  materialCode?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   allocationId?: string;
 };

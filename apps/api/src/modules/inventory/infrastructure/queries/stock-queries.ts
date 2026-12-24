@@ -124,7 +124,6 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
     ['b.material_id', query.materialId],
     ['b.product_id', query.productId],
     ['b.id', query.batchId],
-    ['b.batch_code', query.exactBatchCode],
     ['b.batch_status', query.batchStatus],
   ]) {
     if (value) {
@@ -151,6 +150,12 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
       '只有物料库存支持按供应商查询。',
     );
   const name = material ? 'm.material_name' : 'p.product_name';
+  where += numberFilter(
+    'b.batch_code',
+    businessNumberPrefix.inventory_batch,
+    query.scopedBatchCode,
+    values,
+  );
   where += numberFilter(
     'b.batch_code',
     businessNumberPrefix.inventory_batch,

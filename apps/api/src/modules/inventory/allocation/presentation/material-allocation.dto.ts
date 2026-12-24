@@ -5,9 +5,8 @@ import {
   materialAllocationDisplayStatuses,
   type MaterialAllocationDisplayStatus,
 } from '@mes/contracts/inventory';
-import { productMaxLength } from '@mes/contracts/product';
 import { materialRequestKinds, type MaterialRequestKind } from '@mes/contracts/production';
-import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -15,7 +14,6 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
-  IsNotEmpty,
   IsString,
   Max,
   Min,
@@ -26,7 +24,7 @@ import {
 import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
-  InventoryBatchCodeQueryDto,
+  InventoryBatchQueryDto,
   InventoryPageQueryDto,
   InventoryVersionDto,
 } from '../../presentation/http/inventory.dto.js';
@@ -43,16 +41,28 @@ class MaterialAllocationScopeDto extends InventoryPageQueryDto {
   @ApiPropertyOptional(idField) @optional() @validId() demandId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
-  @ApiPropertyOptional({ type: String, maxLength: inventoryMaxLength.keyword })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  keyword?: string;
 }
 
 export class MaterialAllocationTaskQueryDto extends MaterialAllocationScopeDto {
   @ApiPropertyOptional(idField) @optional() @validId() taskId?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '生产任务号，支持完整编号、前缀、八位日期或片段',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  taskNo?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '工单号，支持完整编号、前缀、八位日期或片段',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  workOrderNo?: string;
   @ApiPropertyOptional({ type: Boolean, default: false, description: '仅列出仍有待分配需求的任务' })
   @optional()
   @Transform(({ value }: { value: unknown }) => {
@@ -66,21 +76,15 @@ export class MaterialAllocationTaskQueryDto extends MaterialAllocationScopeDto {
 
 export class MaterialAllocationDemandQueryDto extends IntersectionType(
   MaterialAllocationScopeDto,
-  InventoryBatchCodeQueryDto,
+  PickType(InventoryBatchQueryDto, ['batchCode']),
 ) {
-  @ApiProperty(idField) @validId() taskId!: string;
-  @ApiPropertyOptional({
-    type: String,
-    minLength: 1,
-    maxLength: productMaxLength.itemCode,
-    description: '精确匹配物料编码',
-  })
+  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword, description: '物料编码或名称' })
   @optional()
   @Transform(trim)
   @IsString()
-  @IsNotEmpty()
-  @MaxTextLength(productMaxLength.itemCode)
-  materialCode?: string;
+  @MaxTextLength(inventoryMaxLength.keyword)
+  itemKeyword?: string;
+  @ApiProperty(idField) @validId() taskId!: string;
 }
 
 export class MaterialAllocationQueryDto extends MaterialAllocationDemandQueryDto {

@@ -16,11 +16,21 @@ interface OutstandingMaterialDemandFilter {
   workOrderId?: string;
 }
 
-function demandFrom(): string {
-  return `FROM production_material_demand d
+const demandSource = `FROM production_material_demand d
     JOIN production_material_request r ON r.id = d.request_id
-    JOIN production_task t ON t.id = r.task_id
+    JOIN production_task t ON t.id = r.task_id`;
+const workOrderJoin = 'LEFT JOIN production_work_order w ON w.id = t.work_order_id';
+
+function demandFrom(): string {
+  return `${demandSource}
     LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id`;
+}
+
+/** 分配记录按原需求查任务和物料，包含历史需求，无需合计整行需求的领料量。 */
+export function materialAllocationSourcesQuery({ includeWorkOrder = true } = {}): string {
+  return `SELECT d.id AS demand_id, d.material_id, d.material_code, d.unit,
+      t.id AS task_id, t.task_no, t.work_order_id${includeWorkOrder ? ', w.work_order_no' : ''}
+    ${demandSource} ${includeWorkOrder ? workOrderJoin : ''}`;
 }
 
 const activeDemand =
@@ -35,16 +45,12 @@ export function stockMaterialDemandsQuery({
   includeClosed = false,
   includeWorkOrder = true,
 } = {}): string {
-  const workOrderFields = includeWorkOrder ? 't.work_order_id, w.work_order_no,' : '';
-  const workOrderJoin = includeWorkOrder
-    ? 'LEFT JOIN production_work_order w ON w.id = t.work_order_id'
-    : '';
   return `SELECT d.id AS demand_id, r.request_kind, d.version, d.material_id, d.material_code, d.unit,
       d.requested_quantity, COALESCE(issued.issued_quantity, 0) AS issued_quantity,
       ${remaining} AS outstanding_quantity, (${activeDemand}) AS is_active,
-      t.id AS task_id, t.task_no, t.occupied_task_no, ${workOrderFields}
+      t.id AS task_id, t.task_no, t.occupied_task_no, t.work_order_id,${includeWorkOrder ? ' w.work_order_no,' : ''}
       t.product_id, t.product_model, t.product_code, t.product_name
-    ${demandFrom()} ${workOrderJoin}
+    ${demandFrom()} ${includeWorkOrder ? workOrderJoin : ''}
     ${includeClosed ? '' : `WHERE ${activeDemand} AND ${remaining} > 0`}`;
 }
 

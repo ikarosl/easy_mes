@@ -179,7 +179,13 @@
 
 库存余额查询只读 `materials` 的 `id`、`material_code`、`material_name`、`unit`、`category_id` 和 `status`，以及 `item_categories` 的 `id`、`item_kind` 和 `status`。计算口径见[库存缺口](../README.md#库存缺口和可分配库存怎么算)。
 
-[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、需求行编号（`production_material_demand.id`）、需求类型（`production_material_request.request_kind`）、物料 ID、物料编码及尚未领取的数量。[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或产品选择单据来源。
+[分配候选](../allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块公开的正式需求查询取得任务、需求行编号（`production_material_demand.id`）、需求类型（`production_material_request.request_kind`）、物料 ID、物料编码及尚未领取的数量。任务号和工单号分别按[生产模块提供的字段](../../production/docs/database.md#2-独立任务的产品和路线存在哪里)筛选。物料条件匹配需求行的 `material_code` 或当前 `materials.material_name`。
+
+按批号查[库存分配](material-issues.md)时，尚未领齐的有效需求按 `item_batch.material_id` 匹配。已关闭或领齐的需求须有指向该批次的 `inventory_material_allocation.batch_id`，分配记录也只列实际分配的批次。关联领料单和已领量按本页分配 ID 批量核对。
+
+任务总数按任务 ID 去重。勾选「仅看待分配」时，从每笔有效需求的未领量中扣除仍为 `allocated` 的预留量。至少一笔仍有余量的任务才计入总数。
+
+[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或产品选择单据来源。
 
 ## 怎样保证确认和更正后能对上账？
 

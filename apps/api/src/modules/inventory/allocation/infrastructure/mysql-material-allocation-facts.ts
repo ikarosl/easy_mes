@@ -43,7 +43,7 @@ const issueFrom = 'FROM outbound_detail d JOIN outbound_order h ON h.id = d.outb
 const issueCondition = "d.is_removed = 0 AND h.source_type = 'production_issue'";
 
 /** 已领取生效数量，并从对应的有效领料单查单据来源。 */
-function allocationIssueFactsQuery(): string {
+function allocationIssueFactsQuery(allocationIds?: readonly string[]): string {
   return `SELECT d.material_allocation_id AS allocation_id,
       SUM(CASE WHEN h.status = 'completed' THEN CAST(d.effective_quantity AS SIGNED) ELSE 0 END) AS issued_quantity,
       MAX(CASE WHEN h.status = 'completed' THEN h.id END) AS issued_order_id,
@@ -52,8 +52,30 @@ function allocationIssueFactsQuery(): string {
       MAX(CASE WHEN h.status = ${pendingOutbound} THEN h.outbound_no END) AS pending_order_no
     ${issueFrom}
     WHERE ${issueCondition} AND d.material_allocation_id IS NOT NULL
+      ${allocationIds ? `AND d.material_allocation_id IN (${sqlIds(allocationIds)})` : ''}
       AND h.status IN ('completed', ${pendingOutbound})
     GROUP BY d.material_allocation_id`;
+}
+
+export interface AllocationIssueFacts {
+  allocationId: string;
+  issuedQuantity: string;
+  pendingOrderId: string | null;
+  pendingOrderNo: string | null;
+  issuedOrderId: string | null;
+  issuedOrderNo: string | null;
+}
+
+export async function readAllocationIssueFacts(db: PoolConnection, ids: string[]) {
+  if (!ids.length) return new Map<string, AllocationIssueFacts>();
+  const [rows] = await db.execute<(RowDataPacket & AllocationIssueFacts)[]>(
+    `SELECT CAST(allocation_id AS CHAR) AS allocationId, issued_quantity AS issuedQuantity,
+       CAST(pending_order_id AS CHAR) AS pendingOrderId, pending_order_no AS pendingOrderNo,
+       CAST(issued_order_id AS CHAR) AS issuedOrderId, issued_order_no AS issuedOrderNo
+       FROM (${allocationIssueFactsQuery(ids)}) issues`,
+    ids,
+  );
+  return new Map<string, AllocationIssueFacts>(rows.map((row) => [row.allocationId, row]));
 }
 
 export function materialDemandIssuedTotalsQuery(): string {

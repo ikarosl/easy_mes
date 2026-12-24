@@ -105,6 +105,8 @@
 
 [按需求采购](../../procurement/infrastructure/queries/mysql-purchase-demands.ts)通过[生产模块的公开查询](../material-demand/infrastructure/task-material-outstanding.ts)只读 `production_task`。任务候选按 `occupied_task_no`、`product_model` 筛选，按 `id` 去重，查询返回 `task_no`、`product_model`、`product_code` 和 `product_name`。生产模块按 `status`、`product_id` 和[未完成需求](#怎样按一行需求追到物料和关闭量)限定候选范围。候选任务已下达，`occupied_task_no` 与 `task_no` 一致。
 
+[库存分配](../../inventory/allocation/infrastructure/queries/mysql-material-allocation-queries.ts)通过生产模块的公开查询只读 `production_task` 的 `id`、`occupied_task_no`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 和 `status`。按工单号查询或显示所属工单时，还读取 `production_work_order` 的 `id`、`work_order_no`。只有下达后才能建立正式需求，按 `occupied_task_no` 筛选也能查到下达后取消且有分配记录的任务。
+
 ### 3. 改用新路线后怎样查看原任务的工序？
 
 `production_task_step` 每行是一张批量任务的一道工序。[技术准备](../tasks/README.md#怎样设置随卡工序和顺序)保存路线时，同一事务写入路线中的全部可用工序。草稿换路线时替换这些行，清空路线时移除。下达只核对并沿用已保存的工序，扫码和报工使用本表的 `id`。

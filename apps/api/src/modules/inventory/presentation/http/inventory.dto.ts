@@ -145,32 +145,18 @@ export class InventoryBatchQueryDto extends IntersectionType(
   @MaxTextLength(inventoryMaxLength.keyword)
   supplierName?: string;
 }
-export class InventoryBatchCodeQueryDto {
-  @ApiPropertyOptional({
-    type: String,
-    minLength: 1,
-    maxLength: inventoryMaxLength.keyword,
-    description: '精确匹配库存批号',
-  })
-  @optional()
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty()
-  @MaxTextLength(inventoryMaxLength.keyword)
-  batchCode?: string;
-}
 export class InventoryBatchOptionQueryDto extends InventoryBatchQueryDto {
   @ApiPropertyOptional({
     minLength: 1,
     maxLength: inventoryMaxLength.keyword,
-    description: '库存分配中限定的完整库存批号，与候选搜索条件同时生效',
+    description: '库存分配限定的库存批号，支持完整编号、前缀、八位日期或片段，与候选搜索同时生效',
   })
   @optional()
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
   @MaxTextLength(inventoryMaxLength.keyword)
-  exactBatchCode?: string;
+  scopedBatchCode?: string;
   @ApiPropertyOptional({ type: Boolean, description: '只选择其他入库批次' })
   @optional()
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
