@@ -8238,8 +8238,6 @@ export type ListInventoryBatchesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
   kind: ListInventoryBatchesKind;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialId?: string;
@@ -8252,6 +8250,21 @@ export type ListInventoryBatchesParams = {
   positiveAvailableOnly?: boolean;
   /** 仅列出仍有库存可分配的批次 */
   positiveAvailableToAllocateOnly?: boolean;
+  /**
+   * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
+   * @maxLength 100
+   */
+  batchCode?: string;
+  /**
+   * 物料或产品的编码或名称
+   * @maxLength 100
+   */
+  itemKeyword?: string;
+  /**
+   * 供应商名称，仅用于物料批次
+   * @maxLength 100
+   */
+  supplierName?: string;
 };
 
 export type ListInventoryBatchesKind =
@@ -8279,8 +8292,6 @@ export type ListInventoryBatchOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
   kind: ListInventoryBatchOptionsKind;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialId?: string;
@@ -8293,6 +8304,8 @@ export type ListInventoryBatchOptionsParams = {
   positiveAvailableOnly?: boolean;
   /** 仅列出仍有库存可分配的批次 */
   positiveAvailableToAllocateOnly?: boolean;
+  /** @maxLength 100 */
+  keyword?: string;
   /**
    * 精确匹配库存批号
    * @minLength 1

@@ -123,7 +123,7 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
     ['b.material_id', query.materialId],
     ['b.product_id', query.productId],
     ['b.id', query.batchId],
-    ['b.batch_code', query.batchCode],
+    ['b.batch_code', query.exactBatchCode],
     ['b.batch_status', query.batchStatus],
   ]) {
     if (value) {
@@ -142,42 +142,74 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
       AND EXISTS (SELECT 1 ${purchaseOrigins} AND d.purchase_order_line_id=CAST(? AS UNSIGNED))`;
     values.push(source.materialId, source.unit, source.supplierId, query.purchaseOrderLineId);
   }
+  const material = query.kind === 'material';
+  if (!material && query.supplierName)
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '只有物料库存支持按供应商查询。',
+    );
+  const name = material ? 'm.material_name' : 'p.product_name';
+  where += numberFilter(
+    'b.batch_code',
+    businessNumberPrefix.inventory_batch,
+    query.batchCode,
+    values,
+  );
+  where += searchText(['b.item_code_snapshot', name], query.itemKeyword, values);
+  where += searchText(['s.supplier_name'], query.supplierName, values);
   where += searchText(
-    [
-      'b.batch_code',
-      'b.item_code_snapshot',
-      'm.material_name',
-      'p.product_name',
-      's.supplier_name',
-    ],
+    ['b.batch_code', 'b.item_code_snapshot', name, ...(material ? ['s.supplier_name'] : [])],
     query.keyword,
     values,
   );
-  const usable = "b.batch_status = 'available' AND q.stock_status = 'available'";
-  const availableQuantity = `COALESCE(SUM(CASE WHEN ${usable} THEN q.current_quantity ELSE 0 END),0)`;
-  const allocatable = `CASE WHEN ${enabledMaterial}
-    THEN GREATEST(${availableQuantity} - COALESCE(a.reserved_quantity, 0), 0) ELSE 0 END`;
-  const conditions = [];
-  if (query.positiveAvailableOnly) conditions.push('availableQuantity > 0');
-  if (query.positiveAvailableToAllocateOnly) conditions.push('availableToAllocateQuantity > 0');
+
+  const itemJoin = material
+    ? ' LEFT JOIN materials m ON m.id = b.material_id'
+    : ' LEFT JOIN products p ON p.id = b.product_id';
+  const supplierJoin = material ? ' LEFT JOIN procurement_supplier s ON s.id = b.supplier_id' : '';
+  const allocationJoins = material
+    ? ` LEFT JOIN item_categories c ON c.id = m.category_id
+        LEFT JOIN (${materialReservedByBatchQuery()}) a ON a.batch_id = b.id`
+    : '';
+  const balanceJoin = ' LEFT JOIN inventory_batch_balance q ON q.batch_id = b.id';
+  const availableQuantity = `COALESCE(SUM(CASE WHEN b.batch_status = 'available' AND q.stock_status = 'available'
+    THEN q.current_quantity ELSE 0 END),0)`;
+  const allocatable = material
+    ? `CASE WHEN ${enabledMaterial}
+        THEN GREATEST(${availableQuantity} - COALESCE(a.reserved_quantity, 0), 0) ELSE 0 END`
+    : '0';
+  const allocationGroup = material ? ', m.status, c.status, c.item_kind, a.reserved_quantity' : '';
+  const quantityFilter = query.positiveAvailableToAllocateOnly
+    ? 'availableToAllocateQuantity'
+    : query.positiveAvailableOnly
+      ? 'availableQuantity'
+      : '';
+  const having = quantityFilter ? ` HAVING ${quantityFilter} > 0` : '';
+
+  // 只有按数量筛选才需要为总数汇总余额；临期排序和展示字段只参与数据页查询。
+  const countFrom =
+    ' FROM item_batch b' +
+    (query.itemKeyword || query.keyword || query.positiveAvailableToAllocateOnly ? itemJoin : '') +
+    (query.supplierName || query.keyword ? supplierJoin : '') +
+    (query.positiveAvailableToAllocateOnly ? allocationJoins : '');
+  const countSql = quantityFilter
+    ? `SELECT COUNT(*) AS total FROM (SELECT ${query.positiveAvailableToAllocateOnly ? allocatable : availableQuantity} AS ${quantityFilter}
+         ${countFrom}${balanceJoin}${where}
+         GROUP BY b.id${query.positiveAvailableToAllocateOnly ? allocationGroup : ''}${having}) matching_batches`
+    : `SELECT COUNT(*) AS total ${countFrom}${where}`;
   const sql = `SELECT CAST(b.id AS CHAR) AS id, b.batch_code AS batchCode, '${query.kind}' AS kind,
-    b.version, CAST(b.supplier_id AS CHAR) AS supplierId, s.supplier_name AS supplierName,
+    b.version, CAST(b.supplier_id AS CHAR) AS supplierId, ${material ? 's.supplier_name' : 'NULL'} AS supplierName,
     CAST(b.material_id AS CHAR) AS materialId, CAST(b.product_id AS CHAR) AS productId,
-    b.item_code_snapshot AS code, COALESCE(m.material_name,p.product_name,b.item_code_snapshot) AS name,
+    b.item_code_snapshot AS code, COALESCE(${name},b.item_code_snapshot) AS name,
     b.unit_snapshot AS unit, b.batch_status AS batchStatus,
     b.storage_location AS storageLocation, b.expires_on AS expiresOn, b.batch_parameter AS batchParameter,
     b.batch_remark AS batchRemark,
     CASE WHEN SUM(q.current_quantity) > 0 THEN DATEDIFF(b.expires_on, CURRENT_DATE) END AS expiryDays,
     CAST(${availableQuantity} AS CHAR) AS availableQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity
-    FROM item_batch b LEFT JOIN inventory_batch_balance q ON q.batch_id = b.id
-    LEFT JOIN procurement_supplier s ON s.id = b.supplier_id
-    LEFT JOIN materials m ON m.id = b.material_id
-    LEFT JOIN item_categories c ON c.id = m.category_id
-    LEFT JOIN (${materialReservedByBatchQuery()}) a ON a.batch_id = b.id
-    LEFT JOIN products p ON p.id = b.product_id ${where}
-    GROUP BY b.id, s.supplier_name, m.material_name, p.product_name, m.status, c.status, c.item_kind, a.reserved_quantity
-    ${conditions.length ? 'HAVING ' + conditions.join(' AND ') : ''}`;
+    FROM item_batch b${balanceJoin}${itemJoin}${supplierJoin}${allocationJoins}${where}
+    GROUP BY b.id, ${name}${material ? ', s.supplier_name' : ''}${allocationGroup}${having}`;
   return withTransaction(async (db) => {
     const order = `CASE WHEN expiryDays BETWEEN 0 AND ${inventoryExpiryWarningDays} THEN 0
                         WHEN expiryDays < 0 THEN 1 ELSE 2 END,
@@ -188,6 +220,7 @@ export async function listBatches(query: StockSearch & { kind: InventoryKind }) 
       values,
       order,
       query,
+      countSql,
     );
     for (const batch of page.items) {
       if (batch.expiryDays !== null) batch.expiryDays = Number(batch.expiryDays);

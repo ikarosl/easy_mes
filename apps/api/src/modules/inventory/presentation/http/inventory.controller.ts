@@ -252,7 +252,12 @@ export class InventoryController {
     ) {
       throw new ForbiddenException();
     }
-    return this.inventory.listBatches({ ...query, batchStatus: 'available' });
+    const { batchCode, ...options } = query;
+    return this.inventory.listBatches({
+      ...options,
+      exactBatchCode: batchCode,
+      batchStatus: 'available',
+    });
   }
 
   @Get('transactions')

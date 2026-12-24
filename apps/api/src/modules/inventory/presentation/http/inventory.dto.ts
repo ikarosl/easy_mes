@@ -88,7 +88,7 @@ export class InventoryMaterialDemandQueryDto extends InventoryPageQueryDto {
   @validId()
   workOrderId?: string;
 }
-export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
+class InventoryBatchScopeDto extends IntersectionType(InventoryPageQueryDto, InventoryKindDto) {
   @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() productId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
@@ -115,6 +115,35 @@ export class InventoryBatchQueryDto extends InventoryOptionQueryDto {
   @IsBoolean()
   positiveAvailableToAllocateOnly?: boolean;
 }
+export class InventoryBatchQueryDto extends InventoryBatchScopeDto {
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '库存批号，完整批号精确匹配，也可输入日期、前缀或片段',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  batchCode?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '物料或产品的编码或名称',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  itemKeyword?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '供应商名称，仅用于物料批次',
+  })
+  @optional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  supplierName?: string;
+}
 export class InventoryBatchCodeQueryDto {
   @ApiPropertyOptional({
     type: String,
@@ -130,7 +159,8 @@ export class InventoryBatchCodeQueryDto {
   batchCode?: string;
 }
 export class InventoryBatchOptionQueryDto extends IntersectionType(
-  InventoryBatchQueryDto,
+  InventoryBatchScopeDto,
+  PickType(SearchDto, ['keyword']),
   InventoryBatchCodeQueryDto,
 ) {
   @ApiPropertyOptional({ type: Boolean, description: '只选择其他入库批次' })

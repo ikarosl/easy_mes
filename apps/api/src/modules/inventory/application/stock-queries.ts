@@ -20,6 +20,9 @@ export interface StockSearch {
   productId?: string;
   batchId?: string;
   batchCode?: string;
+  exactBatchCode?: string;
+  itemKeyword?: string;
+  supplierName?: string;
   transactionId?: string;
   purchaseOrderLineId?: string;
   batchStatus?: string;

@@ -1,11 +1,6 @@
 <template>
   <InventoryListPanel
-    v-model:keyword="keyword"
     label="库存批次"
-    :keyword-label="materialId ? undefined : '库存批次'"
-    :placeholder="
-      kind === 'material' ? '搜索批号、供应商、物料编码或名称' : '搜索批号、产品编码或名称'
-    "
     :loading="loading"
     :error="error"
     :page="page"
@@ -29,12 +24,33 @@
       v-if="!materialId"
       #filters
     >
+      <el-form-item label="库存批号">
+        <el-input
+          v-model="batchCode"
+          class="batch-filter"
+          clearable
+          v-bind="textLimit(inventoryMaxLength.keyword)"
+          placeholder="可输入部分批号"
+          @clear="search"
+        />
+      </el-form-item>
+      <el-form-item :label="inventoryItemKindLabels[kind]">
+        <el-input
+          v-model="itemKeyword"
+          class="batch-filter"
+          clearable
+          v-bind="textLimit(inventoryMaxLength.keyword)"
+          placeholder="编码或名称"
+          @clear="search"
+        />
+      </el-form-item>
       <el-form-item label="批次状态">
         <el-select
           v-model="status"
           clearable
           class="batch-status-filter"
           placeholder="全部"
+          @clear="search"
         >
           <el-option
             v-for="item in inventoryBatchStatuses"
@@ -43,6 +59,36 @@
             :value="item"
           />
         </el-select>
+      </el-form-item>
+    </template>
+    <template
+      v-if="!materialId && kind === 'material'"
+      #filterActions
+    >
+      <el-button
+        link
+        type="primary"
+        :aria-expanded="moreFilters"
+        @click="moreFilters = !moreFilters"
+      >
+        {{ moreFilters ? '收起筛选' : '更多筛选'
+        }}<span v-if="!moreFilters && supplierName.trim()">（1）</span>
+        <el-icon class="el-icon--right"><ArrowUp v-if="moreFilters" /><ArrowDown v-else /></el-icon>
+      </el-button>
+    </template>
+    <template
+      v-if="moreFilters"
+      #extraFilters
+    >
+      <el-form-item label="供应商">
+        <el-input
+          v-model="supplierName"
+          class="batch-filter"
+          clearable
+          v-bind="textLimit(inventoryMaxLength.keyword)"
+          placeholder="供应商名称"
+          @clear="search"
+        />
       </el-form-item>
     </template>
     <el-table
@@ -178,17 +224,23 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowDown, ArrowUp } from '@element-plus/icons-vue';
 import {
   inventoryExpiryWarningDays,
   inventoryBatchStatusLabels,
   inventoryBatchStatuses,
   inventoryItemKindLabels,
+  inventoryMaxLength,
   type InventoryBatchStatus,
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
 import { ref } from 'vue';
-import type { InventoryBatchDto } from '../../api/generated/api.schemas';
+import type {
+  InventoryBatchDto,
+  ListInventoryBatchesParams,
+} from '../../api/generated/api.schemas';
 import { listInventoryBatches } from '../../api/generated/inventory';
+import { textLimit } from '../../text-limit';
 import InventoryListPanel from './InventoryListPanel.vue';
 import type { MaterialStockView } from './inventory-navigation';
 import { batchStatusMeta, formatInventoryQuantity } from './inventory-presentation';
@@ -210,9 +262,15 @@ const emit = defineEmits<{
   'open-batch': [id: string];
   'open-allocations': [];
 }>();
-const keyword = ref('');
+const batchCode = ref('');
+const itemKeyword = ref('');
+const supplierName = ref('');
+const moreFilters = ref(false);
 const status = ref<InventoryBatchStatus | ''>('');
-let filters: { keyword?: string; batchStatus?: InventoryBatchStatus } = {};
+let filters: Pick<
+  ListInventoryBatchesParams,
+  'batchCode' | 'itemKeyword' | 'supplierName' | 'batchStatus'
+> = {};
 
 const { result, loading, error, page, pageSize, load, changePage, changePageSize } =
   useInventoryList({
@@ -251,20 +309,30 @@ function refresh(): void {
 }
 
 function search(): void {
-  filters = { keyword: keyword.value.trim() || undefined, batchStatus: status.value || undefined };
+  filters = {
+    batchCode: batchCode.value.trim() || undefined,
+    itemKeyword: itemKeyword.value.trim() || undefined,
+    supplierName: supplierName.value.trim() || undefined,
+    batchStatus: status.value || undefined,
+  };
   changePage(1);
 }
 
 function reset(): void {
-  keyword.value = '';
+  batchCode.value = '';
+  itemKeyword.value = '';
+  supplierName.value = '';
   status.value = '';
   search();
 }
 </script>
 
 <style scoped>
+.batch-filter {
+  max-width: 184px;
+}
 .batch-status-filter {
-  width: 132px;
+  width: 124px;
 }
 .secondary-cell {
   color: var(--el-text-color-secondary);
