@@ -49,6 +49,9 @@ import {
   linkShipment,
 } from './shipments/infrastructure/shipment-write.js';
 import { InventoryMaterialAllocationModule } from './allocation/inventory-material-allocation.module.js';
+import { StorageLocationRepository } from './storage-locations/application/storage-location.repository.js';
+import { MysqlStorageLocationRepository } from './storage-locations/infrastructure/mysql-storage-location.repository.js';
+import { StorageLocationController } from './storage-locations/presentation/storage-location.controller.js';
 
 const inventoryRepository = {
   createShipmentOutbound,
@@ -89,10 +92,11 @@ const shipments = {
 
 @Module({
   imports: [IdentityModule, InventoryMaterialAllocationModule, ProductionStockModule],
-  controllers: [InventoryController, ShipmentController],
+  controllers: [InventoryController, ShipmentController, StorageLocationController],
   providers: [
     { provide: InventoryRepository, useValue: inventoryRepository },
     { provide: ShipmentRepository, useValue: shipments },
+    { provide: StorageLocationRepository, useClass: MysqlStorageLocationRepository },
   ],
 })
 export class InventoryModule {}

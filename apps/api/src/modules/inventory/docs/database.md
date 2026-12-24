@@ -63,6 +63,19 @@
 
 批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录有效期至、库位、参数和批次备注，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
 
+### 库位名称保存在哪里？
+
+仓库模块在 `inventory_storage_location` 维护物料和成品共用的[库位列表](../README.md#库位在哪里维护)。每行一个库位，无外键。
+
+| 字段（均非空） | 用途 |
+| --- | --- |
+| `id BIGINT UNSIGNED` | 自增主键。按此 ID 查[操作日志](../../../common/audit/docs/database.md)中的新增（`inventory.storage-location.create`）和修改（`inventory.storage-location.update`）。 |
+| `name VARCHAR(100)` | 去掉首尾空白后的库位名称。唯一索引 `uk_inventory_storage_location_name` 覆盖启用和停用的库位，按 `utf8mb4_0900_ai_ci` 比较，不区分大小写和重音。 |
+| `enabled TINYINT UNSIGNED` | 默认 1（启用）。0 表示停用，下拉列表只查启用的名称。 |
+| `version INT UNSIGNED` | 从 1 开始。修改时核对版本，名称或状态变更后加 1。 |
+
+入库草稿的 `inbound_detail.draft_storage_location` 和批次的 `item_batch.storage_location` 直接保存名称，允许为空。保存和确认入库时不按库位表校验名称。核对已有记录时直接读对应的文字，不能用当前名称反查库位 ID。
+
 ### 库存流水与余额缓存
 
 | 表 | 字段与取值 | 主键、查询与核对依据 |

@@ -33,6 +33,7 @@ const identityTables = [
 ];
 const maxUnsignedBigint = 18_446_744_073_709_551_615n;
 const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0052_inventory_storage_location', ['inventory_storage_location']],
   ['0048_finished_product_shipments', ['finished_product_shipment', 'shipment_outbound']],
   ['0040_production_output', ['production_output']],
   ['0027_production_baking_trays', ['production_baking_tray']],

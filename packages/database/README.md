@@ -143,6 +143,10 @@ Remove-Item Env:ALLOW_DEMO_SEED
 
 升级后同时更新 API 和管理端，刷新已打开的页面。按报工方式核对笔数、报废量和报工量。复点过的追踪卡可能影响投入量合计和报废率。迁移中断或需要回退时，保持停写并恢复升级前的备份。
 
+## 升级到 0052 后怎样准备库位？
+
+`0052_inventory_storage_location` 新建空的[库位表](../../apps/api/src/modules/inventory/docs/database.md#库位名称保存在哪里)。已有入库单和批次的库位文字保留，不自动导入列表。管理员可在[库位管理](../../apps/api/src/modules/inventory/README.md#库位在哪里维护)录入常用库位，或给负责维护的角色分配「维护库位」权限。仅当库位表为空时可以降级。
+
 ## 中断后怎样恢复？
 
 同一目标库的迁移进程通过 MySQL 会话锁串行执行。运行器检查已登记的文件名、编号、两份 SQL 的 SHA-256 校验和，并校验初始建表的存在状态。迁移会先登记 `applying` 或 `reverting`，等 MySQL 完成 DDL 后再登记 `applied` 或 `reverted`。降级之后仍保留文件校验和。

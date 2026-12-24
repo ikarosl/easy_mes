@@ -2641,6 +2641,54 @@ export interface LinkShipmentDto {
   outboundVersion: number;
 }
 
+export interface StorageLocationDto {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  name: string;
+  enabled: boolean;
+  id: string;
+  version: number;
+}
+
+export interface StorageLocationPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: StorageLocationDto[];
+}
+
+export interface StorageLocationOptionPageDto {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: string[];
+}
+
+export interface CreateStorageLocationDto {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  name: string;
+  enabled: boolean;
+}
+
+export interface UpdateStorageLocationDto {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  name: string;
+  enabled: boolean;
+  /**
+   * @minimum 1
+   * @maximum 4294967294
+   */
+  version: number;
+}
+
 export interface MaterialAllocationTaskDto {
   taskId: string;
   taskNo: string;
@@ -8578,6 +8626,31 @@ export const ListShipmentsLinkStatus = {
   linked: 'linked',
   unlinked: 'unlinked',
 } as const;
+
+export type ListStorageLocationsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+  enabled?: boolean;
+};
+
+export type ListStorageLocationOptionsParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+};
 
 export type ListInventoryMaterialAllocationTasksParams = {
   /** @minimum 1 */

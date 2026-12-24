@@ -103,6 +103,20 @@ export const otherInboundPermissions = {
   cancel: 'warehouse:other-inbounds:cancel',
 } as const;
 
+export const storageLocationNameMaxLength = 100;
+export const storageLocationPermissions = {
+  manage: 'warehouse:storage-locations:manage',
+} as const;
+export const storageLocationOptionPermissions = [
+  storageLocationPermissions.manage,
+  purchaseInboundPermissions.create,
+  purchaseInboundPermissions.update,
+  purchaseInboundPermissions.confirm,
+  otherInboundPermissions.create,
+  otherInboundPermissions.update,
+  otherInboundPermissions.confirm,
+] as const;
+
 const purchaseSourceOrderTypes = ['purchase'] as const;
 export type PurchaseSourceOrderType = (typeof purchaseSourceOrderTypes)[number];
 

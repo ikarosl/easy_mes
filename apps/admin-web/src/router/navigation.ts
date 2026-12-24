@@ -83,6 +83,7 @@ export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): 
     receipts,
     resolveItem(inventoryRouteNames.material),
     resolveItem(inventoryRouteNames.finished_product),
+    resolveItem('inventory-storage-locations'),
   ].filter((item) => item !== undefined);
   const inspections = resolveItem('quality-inbound-inspections');
   if (inspections) groups.push({ key: 'quality', title: '质量管理', items: [inspections] });

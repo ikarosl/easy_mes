@@ -77,7 +77,7 @@
             >可直接选进行中的采购行。采购行已结束，请选对应的有效到货行。清空到货行后可改选采购行。</template
           ><template v-else
             >请选择进行中的采购行。采购行已结束且没有有效到货来源时，请采购员恢复该行后再确认。</template
-          >同一批货可选本采购行已入库的批次。展开明细可填有效期至、库位、参数和批次备注。</InlineHint
+          >同一批货可选本采购行已入库的批次。新建批次时，展开明细可选择库位，填写有效期至、参数和批次备注。</InlineHint
         >
         <PurchaseInboundDraftForm
           v-model="purchaseDraft"
@@ -98,7 +98,7 @@
         </InlineHint>
         <InlineHint v-else-if="direction === 'inbound'"
           ><template v-if="kind === 'material'">其他入库不能选采购批次。</template
-          >展开明细可填有效期至、库位、参数和批次备注。</InlineHint
+          >新建批次时，展开明细可选择库位，填写有效期至、参数和批次备注。</InlineHint
         >
         <InlineHint v-else>有编辑权限时，确认前可修改草稿。确认整单时才会更新库存。</InlineHint>
         <InventoryDraftForm
