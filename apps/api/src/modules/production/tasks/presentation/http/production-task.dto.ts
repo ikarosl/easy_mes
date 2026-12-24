@@ -12,7 +12,13 @@ import {
   type ReviewedTaskDemand,
   type WorkOrderType,
 } from '@mes/contracts/production';
-import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  PartialType,
+  PickType,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -75,7 +81,51 @@ export class ProductionTaskSearchQueryDto extends WorkOrderSearchQueryDto {
   productId?: string;
 }
 
-export class ProductionTaskListQueryDto extends ProductionTaskSearchQueryDto {
+export class ProductionTaskListQueryDto extends PickType(ProductionTaskSearchQueryDto, [
+  'page',
+  'pageSize',
+  'productId',
+]) {
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  taskNo?: string;
+
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '所属工单号，支持完整编号、前缀、八位日期或片段。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  workOrderNo?: string;
+
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '按市场部填写的产品型号包含匹配。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  productModel?: string;
+
+  @ApiPropertyOptional({
+    maxLength: workOrderMaxLength.keyword,
+    description: '按任务上的产品编码或名称包含匹配。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(trimString)
+  @IsString()
+  @MaxTextLength(workOrderMaxLength.keyword)
+  productKeyword?: string;
+
   @ApiPropertyOptional({ enum: ['unassigned', 'assigned'] })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['unassigned', 'assigned'])

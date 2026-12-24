@@ -34,7 +34,12 @@ export interface TaskSearchFilter extends TaskPagination {
   productId?: string;
 }
 
-export interface TaskListFilter extends TaskSearchFilter {
+export interface TaskListFilter extends TaskPagination {
+  taskNo?: string;
+  workOrderNo?: string;
+  productModel?: string;
+  productKeyword?: string;
+  productId?: string;
   workOrderId?: string;
   ownerId?: string;
   status?: TaskStatus;

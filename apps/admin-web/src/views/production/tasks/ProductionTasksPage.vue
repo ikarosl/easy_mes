@@ -10,44 +10,34 @@
         :model="query"
         @submit.prevent="searchTasks"
       >
-        <el-form-item label="关键字">
+        <el-form-item label="任务号">
           <el-input
-            v-model="query.keyword"
+            v-model="query.taskNo"
+            class="text-filter"
             v-bind="textLimit(workOrderMaxLength.keyword)"
             clearable
-            placeholder="任务号、工单号、产品型号、产品"
+            placeholder="可输入部分任务号"
+            @clear="searchTasks"
           />
         </el-form-item>
         <el-form-item label="产品">
-          <WorkOrderProductPicker
-            v-model="query.productId"
+          <ProductionProductFilter
+            v-model:keyword="query.productKeyword"
+            v-model:product-id="query.productId"
             task-candidates
-            include-inactive
             :visible="pageActive"
             :scope="scope"
+            @clear="searchTasks"
           />
-        </el-form-item>
-        <el-form-item label="任务类型">
-          <el-select
-            v-model="query.taskType"
-            clearable
-            placeholder="全部"
-            :value-on-clear="''"
-          >
-            <el-option
-              v-for="type in workOrderTypes"
-              :key="type"
-              :label="taskTypeLabels[type]"
-              :value="type"
-            />
-          </el-select>
         </el-form-item>
         <el-form-item label="状态">
           <el-select
             v-model="query.status"
+            class="select-filter"
             clearable
             placeholder="全部"
             :value-on-clear="''"
+            @clear="searchTasks"
           >
             <el-option
               v-for="item in stageOptions"
@@ -65,7 +55,61 @@
             >查询</el-button
           >
           <el-button @click="resetQuery">重置</el-button>
+          <el-button
+            link
+            type="primary"
+            :aria-expanded="moreFilters"
+            @click="moreFilters = !moreFilters"
+          >
+            {{ moreFilters ? '收起筛选' : '更多筛选'
+            }}<span v-if="!moreFilters && extraFilterCount">（{{ extraFilterCount }}）</span>
+            <el-icon class="el-icon--right"
+              ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
+            /></el-icon>
+          </el-button>
         </el-form-item>
+        <div
+          v-if="moreFilters"
+          class="extra-filters"
+        >
+          <el-form-item label="工单号">
+            <el-input
+              v-model="query.workOrderNo"
+              class="text-filter"
+              v-bind="textLimit(workOrderMaxLength.keyword)"
+              clearable
+              placeholder="可输入部分工单号"
+              @clear="searchTasks"
+            />
+          </el-form-item>
+          <el-form-item label="产品型号">
+            <el-input
+              v-model="query.productModel"
+              class="text-filter"
+              v-bind="textLimit(workOrderMaxLength.keyword)"
+              clearable
+              placeholder="可输入部分型号"
+              @clear="searchTasks"
+            />
+          </el-form-item>
+          <el-form-item label="任务类型">
+            <el-select
+              v-model="query.taskType"
+              class="select-filter"
+              clearable
+              placeholder="全部"
+              :value-on-clear="''"
+              @clear="searchTasks"
+            >
+              <el-option
+                v-for="type in workOrderTypes"
+                :key="type"
+                :label="taskTypeLabels[type]"
+                :value="type"
+              />
+            </el-select>
+          </el-form-item>
+        </div>
       </el-form>
     </section>
 
@@ -407,7 +451,7 @@
 <script setup lang="ts">
 import { textLimit } from '../../../text-limit';
 import { useTaskAccess, type TaskFormMode } from './use-task-access';
-import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
+import { ArrowDown, ArrowUp, Plus, Refresh } from '@element-plus/icons-vue';
 import { materialAllocationPermissions, shipmentPermissions } from '@mes/contracts/inventory';
 import { purchaseOrderPermissions } from '@mes/contracts/procurement';
 import {
@@ -441,7 +485,7 @@ import { useTabsStore } from '../../../stores/tabs';
 import { materialAllocationLocation } from '../../inventory/inventory-navigation';
 import { useProductionHistory } from '../history/use-production-history';
 import { lastOutputChange } from '../output/output-changes';
-import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
+import ProductionProductFilter from '../work-orders/ProductionProductFilter.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import TaskDetailDialog from './TaskDetailDialog.vue';
@@ -528,6 +572,11 @@ const {
   searchTasks,
   resetQuery,
 } = useProductionTasksList(scope);
+const moreFilters = ref(false);
+const extraFilterCount = computed(
+  () =>
+    [query.workOrderNo.trim(), query.productModel.trim(), query.taskType].filter(Boolean).length,
+);
 const detailId = ref<string>();
 const detailHistory = useProductionHistory('task', detailId, scope);
 const detailLoading = ref(false);
@@ -838,19 +887,23 @@ onScopeDispose(() => {
 .query-panel {
   padding: 16px 20px;
 }
-.query-form {
+.query-form,
+.extra-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 22px;
+  gap: 10px 14px;
+}
+.extra-filters {
+  width: 100%;
 }
 .query-form :deep(.el-form-item) {
   margin: 0;
 }
-.query-form :deep(.el-input) {
-  width: 256px;
+.text-filter {
+  width: 165px;
 }
-.query-form :deep(.el-select) {
-  width: 180px;
+.select-filter {
+  width: 125px;
 }
 .query-form .query-actions {
   margin-left: auto;

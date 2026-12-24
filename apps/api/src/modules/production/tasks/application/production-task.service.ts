@@ -70,7 +70,10 @@ export class ProductionTaskService {
     const page = await this.repository.list({
       ...query,
       ...pagination(query),
-      keyword: query.keyword?.trim() || undefined,
+      taskNo: query.taskNo?.trim() || undefined,
+      workOrderNo: query.workOrderNo?.trim() || undefined,
+      productModel: query.productModel?.trim() || undefined,
+      productKeyword: query.productKeyword?.trim() || undefined,
     });
     const users = await this.resolveUsers(page.items);
     const routes = await this.resolveDraftRouteCodes(page.items);

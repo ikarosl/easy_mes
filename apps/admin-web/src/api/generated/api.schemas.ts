@@ -9595,10 +9595,28 @@ export type ListProductionTasksParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId?: string;
+  /**
+   * 任务号，支持完整编号、前缀、八位日期或片段，按权限包含已取消的草稿。
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 所属工单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 按市场部填写的产品型号包含匹配。
+   * @maxLength 100
+   */
+  productModel?: string;
+  /**
+   * 按任务上的产品编码或名称包含匹配。
+   * @maxLength 100
+   */
+  productKeyword?: string;
   preparation?: ListProductionTasksPreparation;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   ownerId?: string;

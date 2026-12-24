@@ -1,6 +1,8 @@
 import { beijingWallDateTimeToISOString as toBeijingDateTime } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { businessNumberPrefix } from '../../../../common/numbering/mysql-business-number.js';
+import { numberFilter, searchText } from '../../../../common/persistence/mysql-search.js';
 import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import { readWorkOrderTaskTotals } from '../../infrastructure/mysql-work-order-task-totals.js';
 import type {
@@ -106,8 +108,8 @@ const taskWithOrderColumns = `${taskColumns}, w.work_order_no, w.status AS work_
   ) THEN 'requested' WHEN EXISTS (
     SELECT 1 FROM production_material_request r WHERE r.task_id = t.id AND r.product_id = t.product_id
   ) THEN 'closed' ELSE 'unconfigured' END AS material_status`;
-const taskWithOrderFrom =
-  'production_task t LEFT JOIN production_work_order w ON w.id = t.work_order_id';
+const taskOrderJoin = 'LEFT JOIN production_work_order w ON w.id = t.work_order_id';
+const taskWithOrderFrom = `production_task t ${taskOrderJoin}`;
 const workOrderColumns = `w.id, w.work_order_no, w.order_type, w.product_id,
   w.product_code, w.product_name, w.unit, w.planned_quantity, w.status`;
 
@@ -126,12 +128,6 @@ export async function listTasks(
       "t.status = 'draft' AND t.owner_id IS " +
         (filter.preparation === 'assigned' ? 'NOT NULL' : 'NULL'),
     );
-  if (filter.keyword) {
-    const pattern = searchPattern(filter.keyword);
-    conditions.push(`(t.product_model LIKE ? ESCAPE '!' OR t.task_no LIKE ? ESCAPE '!' OR t.product_code LIKE ? ESCAPE '!'
-      OR t.product_name LIKE ? ESCAPE '!' OR w.work_order_no LIKE ? ESCAPE '!')`);
-    values.push(pattern, pattern, pattern, pattern, pattern);
-  }
   if (filter.productId) {
     conditions.push('t.product_id = CAST(? AS UNSIGNED)');
     values.push(filter.productId);
@@ -152,15 +148,25 @@ export async function listTasks(
     conditions.push('t.task_type = ?');
     values.push(filter.taskType);
   }
-  const rows = await readPage<TaskWithOrderRow>(
-    db,
-    filter,
-    taskWithOrderColumns,
-    taskWithOrderFrom,
-    conditions,
+  let where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : 'WHERE TRUE';
+  // 取消的草稿可以释放号码。只在权限已限定为下达过的任务时使用占号索引。
+  const taskNumber = filter.visibility?.scope === 'released' ? 't.occupied_task_no' : 't.task_no';
+  where += numberFilter(taskNumber, businessNumberPrefix.production_batch, filter.taskNo, values);
+  where += numberFilter(
+    'w.work_order_no',
+    businessNumberPrefix.work_order,
+    filter.workOrderNo,
     values,
-    't.created_at DESC, t.id DESC',
   );
+  where += searchText(['t.product_model'], filter.productModel, values);
+  where += searchText(['t.product_code', 't.product_name'], filter.productKeyword, values);
+
+  const source = `${filter.workOrderNo ? taskWithOrderFrom : 'production_task t'} ${where}`;
+  const order = 't.created_at DESC, t.id DESC';
+  const sql = `SELECT ${taskWithOrderColumns}
+    FROM (SELECT ${taskColumns} FROM ${source} ORDER BY ${order} LIMIT ? OFFSET ?) t
+    ${taskOrderJoin} ORDER BY ${order}`;
+  const rows = await readPage<TaskWithOrderRow>(db, filter, source, sql, values);
   return { ...rows, items: rows.items.map(mapTaskWithOrder) };
 }
 
@@ -180,14 +186,13 @@ export async function listOpenTaskWorkOrders(
     conditions.push('w.product_id = CAST(? AS UNSIGNED)');
     values.push(filter.productId);
   }
+  const source = `production_work_order w WHERE ${conditions.join(' AND ')}`;
   const rows = await readPage<WorkOrderRow & { product_id: string }>(
     db,
     filter,
-    workOrderColumns,
-    'production_work_order w',
-    conditions,
+    source,
+    `SELECT ${workOrderColumns} FROM ${source} ORDER BY w.created_at DESC, w.id DESC LIMIT ? OFFSET ?`,
     values,
-    'w.created_at DESC, w.id DESC',
   );
   const totals = await readWorkOrderTaskTotals(
     db,
@@ -277,23 +282,14 @@ export async function readTaskDetail(db: PoolConnection, id: string): Promise<Ta
 async function readPage<Row extends RowDataPacket>(
   db: PoolConnection,
   { page, pageSize }: TaskPagination,
-  columns: string,
-  from: string,
-  conditions: string[],
+  source: string,
+  sql: string,
   values: string[],
-  orderBy: string,
 ): Promise<TaskPage<Row>> {
-  const where = conditions.length === 0 ? '' : `WHERE ${conditions.join(' AND ')}`;
-  const [[count]] = await db.execute<CountRow[]>(
-    `SELECT COUNT(*) AS total FROM ${from} ${where}`,
-    values,
-  );
+  const [[count]] = await db.execute<CountRow[]>(`SELECT COUNT(*) AS total FROM ${source}`, values);
   const total = Number(count.total);
   if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
-  const [items] = await db.execute<Row[]>(
-    `SELECT ${columns} FROM ${from} ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
-    [...values, pageSize, (page - 1) * pageSize],
-  );
+  const [items] = await db.execute<Row[]>(sql, [...values, pageSize, (page - 1) * pageSize]);
   return { items, total, page, pageSize };
 }
 

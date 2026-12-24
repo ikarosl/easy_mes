@@ -99,6 +99,8 @@
 | `finish_mode` / `finish_reason` | VARCHAR(20) / TEXT，可空 | 正常或提前结束，以及办理原因 |
 | `cancelled_at` / `cancelled_by` / `cancel_reason` | 时间点 / ID / TEXT，可空 | 取消时间、办理账号和原因 |
 
+[生产任务列表](../tasks/README.md#怎样按编号或产品查任务)按 `task_no` 查任务号。只允许查看已下达任务时，`released_at` 必须有值，此时可以用 `occupied_task_no` 查同一号码。产品型号查 `product_model`，产品编码和名称查任务保存的 `product_code`、`product_name`。选择具体产品按 `product_id` 查。只有按工单号筛选时，统计任务总数才按 `work_order_id` 关联 `production_work_order`。
+
 `occupied_task_no` 上有唯一索引。要区分取消的草稿与重用原号的任务，按 `id` 查明细和历史。`(owner_id, status)` 用于按技术负责人和状态查任务。`(work_order_id, status)` 用于查所属任务、汇总订单数量和核对工单能否完工。归属记录在任务的 `work_order_id` 字段。改挂时在同一事务核对任务版本、按工单 ID 顺序锁定相关工单、复核工单状态，再更新归属和操作日志。后续模块写入明确归属原工单的单据时，须与改挂或解绑按同一任务串行办理，并提供有效单据检查。
 
 任务的 `status` 记录生产办理状态。用料状态从需求记录读取。有待领需求时显示「有待领用料」，当前产品的需求均已关闭时显示「需求已关闭」，尚未提需时显示「尚未配置用料」。

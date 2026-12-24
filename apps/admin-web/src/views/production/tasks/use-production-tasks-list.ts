@@ -6,12 +6,24 @@ import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { showTaskReadError } from './task-requests';
 
 export function useProductionTasksList(scope: WorkOrderPageScope) {
+  const emptyQuery = {
+    taskNo: '',
+    workOrderNo: '',
+    productKeyword: '',
+    productModel: '',
+    status: '',
+    taskType: '',
+    productId: null,
+  } as const;
   const query = reactive<{
-    keyword: string;
+    taskNo: string;
+    workOrderNo: string;
+    productKeyword: string;
+    productModel: string;
     status: ListProductionTasksParams['status'] | ListProductionTasksParams['preparation'] | '';
     taskType: ListProductionTasksParams['taskType'] | '';
     productId: string | null;
-  }>({ keyword: '', status: '', taskType: '', productId: null });
+  }>({ ...emptyQuery });
   const result = shallowRef<Awaited<ReturnType<typeof listProductionTasks>>['data']>();
   const currentPage = ref(1);
   const pageSize = ref(10);
@@ -59,7 +71,10 @@ export function useProductionTasksList(scope: WorkOrderPageScope) {
   }
   function searchTasks(): void {
     filters = {
-      keyword: query.keyword.trim() || undefined,
+      taskNo: query.taskNo.trim() || undefined,
+      workOrderNo: query.workOrderNo.trim() || undefined,
+      productKeyword: query.productId ? undefined : query.productKeyword.trim() || undefined,
+      productModel: query.productModel.trim() || undefined,
       ...(query.status === 'unassigned' || query.status === 'assigned'
         ? { preparation: query.status }
         : { status: query.status || undefined }),
@@ -69,7 +84,7 @@ export function useProductionTasksList(scope: WorkOrderPageScope) {
     changePage(1);
   }
   function resetQuery(): void {
-    Object.assign(query, { keyword: '', status: '', taskType: '', productId: null });
+    Object.assign(query, emptyQuery);
     searchTasks();
   }
 
