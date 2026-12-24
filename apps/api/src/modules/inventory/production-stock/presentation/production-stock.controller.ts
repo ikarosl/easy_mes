@@ -44,6 +44,7 @@ import {
   ProductionIssueCandidatePageDto,
   ProductionIssueDto,
   ProductionReturnCandidatePageDto,
+  ProductionReturnCandidateSearchDto,
   ProductionReturnDto,
   ProductionStockCandidateSearchDto,
   ProductionStockSearchDto,
@@ -110,7 +111,7 @@ export class ProductionStockController {
     summary: '按任务查询可退料的原领料行',
   })
   @ApiOkResponse({ type: ProductionReturnCandidatePageDto })
-  listReturnCandidates(@Query() query: ProductionStockCandidateSearchDto) {
+  listReturnCandidates(@Query() query: ProductionReturnCandidateSearchDto) {
     return this.inventory.listReturnCandidates(query);
   }
 

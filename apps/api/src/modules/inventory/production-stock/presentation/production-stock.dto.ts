@@ -23,16 +23,61 @@ const validId = () => ValidateBy({ name: 'databaseId', validator: { validate: is
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class ProductionStockSearchDto extends InventoryPageQueryDto {
-  @ApiPropertyOptional({ type: String, maxLength: inventoryMaxLength.keyword })
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '生产任务号，支持完整编号、前缀、八位日期或片段',
+  })
   @IsOptional()
   @Transform(trim)
   @IsString()
   @MaxTextLength(inventoryMaxLength.keyword)
-  keyword?: string;
+  taskNo?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '工单号，支持完整编号、前缀、八位日期或片段',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  workOrderNo?: string;
+  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword, description: '产品编码或名称' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  productKeyword?: string;
 }
 
-export class ProductionStockCandidateSearchDto extends ProductionStockSearchDto {
+export class ProductionStockCandidateSearchDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() taskId!: string;
+  @ApiPropertyOptional({ maxLength: inventoryMaxLength.keyword, description: '物料编码或名称' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  itemKeyword?: string;
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '库存批号，支持完整编号、前缀、八位日期或片段',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  batchCode?: string;
+}
+
+export class ProductionReturnCandidateSearchDto extends ProductionStockCandidateSearchDto {
+  @ApiPropertyOptional({
+    maxLength: inventoryMaxLength.keyword,
+    description: '原领料单号，支持完整编号、前缀、八位日期或片段',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxTextLength(inventoryMaxLength.keyword)
+  issueOrderNo?: string;
 }
 
 class ProductionIssueLineDto extends PickType(InventoryDraftLineDto, ['remark']) {

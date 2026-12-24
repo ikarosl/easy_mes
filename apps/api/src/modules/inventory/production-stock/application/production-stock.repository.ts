@@ -9,11 +9,22 @@ import type { InventoryPage } from '../../application/stock-queries.js';
 export interface ProductionStockSearch {
   page?: number;
   pageSize?: number;
-  keyword?: string;
+  taskNo?: string;
+  workOrderNo?: string;
+  productKeyword?: string;
 }
 
-export interface ProductionStockCandidateSearch extends ProductionStockSearch {
+export interface ProductionStockCandidateSearch extends Pick<
+  ProductionStockSearch,
+  'page' | 'pageSize'
+> {
   taskId: string;
+  itemKeyword?: string;
+  batchCode?: string;
+}
+
+export interface ProductionReturnCandidateSearch extends ProductionStockCandidateSearch {
+  issueOrderNo?: string;
 }
 
 export interface ProductionStockTaskOption {
@@ -86,7 +97,7 @@ export abstract class ProductionStockRepository {
     query: ProductionStockCandidateSearch,
   ): Promise<InventoryPage<ProductionIssueCandidate>>;
   abstract listReturnCandidates(
-    query: ProductionStockCandidateSearch,
+    query: ProductionReturnCandidateSearch,
   ): Promise<InventoryPage<ProductionReturnCandidate>>;
   abstract createIssue(
     input: ProductionIssueInput,

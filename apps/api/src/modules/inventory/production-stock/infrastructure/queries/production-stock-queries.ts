@@ -1,12 +1,15 @@
 import { withTransaction } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { stockMaterialDemandsQuery } from '../../../../production/public.js';
-import { materialAllocationsQuery } from '../../../allocation/infrastructure/mysql-material-allocation-facts.js';
-import type { InventoryPage } from '../../../application/stock-queries.js';
+import { unclaimedAllocationsQuery } from '../../../allocation/infrastructure/mysql-material-allocation-facts.js';
+import { pageOf } from '../../../infrastructure/queries/stock-page.js';
+import { businessNumberPrefix } from '../../../../../common/numbering/mysql-business-number.js';
+import { numberFilter, searchText } from '../../../../../common/persistence/mysql-search.js';
 import { sortedStockIds } from '../../../infrastructure/stock-write-shared.js';
 import type {
   ProductionIssueCandidate,
   ProductionReturnCandidate,
+  ProductionReturnCandidateSearch,
   ProductionStockCandidateSearch,
   ProductionStockSearch,
   ProductionStockTaskOption,
@@ -14,73 +17,49 @@ import type {
 
 const idParameter = 'CAST(? AS UNSIGNED)';
 
-function searchText(columns: readonly string[], keyword: string | undefined, values: string[]) {
-  if (!keyword) return '';
-  const search = '%' + keyword.replace(/[!%_]/g, '!$&') + '%';
-  values.push(...columns.map(() => search));
-  return ' AND (' + columns.map((column) => column + " LIKE ? ESCAPE '!'").join(' OR ') + ')';
-}
-
-function pageOf<T>(
-  sql: string,
-  values: string[],
-  orderBy: string,
-  { page = 1, pageSize = 10 }: ProductionStockSearch,
-): Promise<InventoryPage<T>> {
-  return withTransaction(async (db) => {
-    const [[count]] = await db.query<(RowDataPacket & { total: string })[]>(
-      `SELECT COUNT(*) AS total FROM (${sql}) matching_rows`,
-      values,
-    );
-    const total = Number(count.total);
-    if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
-    const [items] = await db.query<(RowDataPacket & T)[]>(
-      `${sql} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
-      [...values, pageSize, (page - 1) * pageSize],
-    );
-    return { items, total, page, pageSize };
-  });
-}
-
 function issueSourcesSql(filter = '') {
   return `SELECT a.id AS allocation_id, a.demand_id, demand.task_id,
            b.id AS batch_id, b.batch_code, demand.material_id,
            b.item_code_snapshot AS code, m.material_name AS name, b.unit_snapshot AS unit,
            a.allocated_quantity AS available_quantity
-      FROM (${materialAllocationsQuery()}) a
-      JOIN (${stockMaterialDemandsQuery()}) demand ON demand.demand_id = a.demand_id
+      FROM (${unclaimedAllocationsQuery()}) a
+      JOIN (${stockMaterialDemandsQuery({ includeWorkOrder: false })}) demand ON demand.demand_id = a.demand_id
       JOIN item_batch b ON b.id = a.batch_id AND b.material_id = demand.material_id
       JOIN materials m ON m.id = demand.material_id AND m.status = 1
       JOIN item_categories category ON category.id = m.category_id AND category.status = 1 AND category.item_kind = 'material'
       LEFT JOIN inventory_batch_balance balance ON balance.batch_id = b.id AND balance.stock_status = 'available'
-      WHERE b.batch_status = 'available' AND a.status = 'allocated' AND a.pending_order_id IS NULL
+      WHERE b.batch_status = 'available'
         AND a.allocated_quantity <= demand.outstanding_quantity
         AND a.allocated_quantity <= COALESCE(balance.current_quantity, 0)${filter}`;
 }
 
-const originalIssueFrom = `FROM outbound_detail issue_line
+const originalIssueTables = `FROM outbound_detail issue_line
     JOIN outbound_order issue_order ON issue_order.id = issue_line.outbound_id
-    JOIN item_batch b ON b.id = issue_line.batch_id AND b.material_id = issue_line.material_id
-    WHERE issue_order.source_type = 'production_issue' AND issue_order.status = 'completed'
+    JOIN item_batch b ON b.id = issue_line.batch_id AND b.material_id = issue_line.material_id`;
+const originalIssueScope = `WHERE issue_order.source_type = 'production_issue' AND issue_order.status = 'completed'
       AND issue_line.is_removed = 0
       AND issue_line.material_allocation_id IS NOT NULL AND issue_line.production_task_id IS NOT NULL`;
+const originalIssueFrom = `${originalIssueTables} ${originalIssueScope}`;
 const returnFrom = `FROM inbound_detail return_line
     JOIN inbound_order return_order ON return_order.id = return_line.inbound_id
     WHERE return_line.is_removed = 0 AND return_order.source_type = 'production_return'`;
 
 function returnSourcesSql(filter = '') {
-  const returned = `COALESCE((SELECT SUM(return_line.effective_quantity) ${returnFrom}
-    AND return_order.status = 'completed' AND return_line.original_issue_detail_id = issue_line.id), 0)`;
-  const pending = `COALESCE((SELECT SUM(return_line.quantity)
-    ${returnFrom} AND return_order.status = 'pending' AND return_line.original_issue_detail_id = issue_line.id), 0)`;
   return `SELECT issue_line.id AS original_issue_detail_id, issue_line.outbound_id AS original_issue_order_id,
            issue_order.outbound_no AS original_issue_order_no, issue_line.line_no AS original_issue_line_no,
            issue_line.production_task_id AS task_id, issue_line.batch_id, b.batch_code,
            issue_line.material_id, issue_line.item_code_snapshot AS code,
            issue_line.item_name_snapshot AS name, issue_line.unit_snapshot AS unit,
            CAST(issue_line.effective_quantity AS SIGNED) AS issued_quantity,
-           ${returned} AS returned_quantity, ${pending} AS pending_return_quantity
-      ${originalIssueFrom}${filter}`;
+           SUM(CASE WHEN return_order.status = 'completed' THEN return_line.effective_quantity ELSE 0 END) AS returned_quantity,
+           SUM(CASE WHEN return_order.status = 'pending' THEN return_line.quantity ELSE 0 END) AS pending_return_quantity
+      ${originalIssueTables}
+      LEFT JOIN inbound_detail return_line ON return_line.original_issue_detail_id = issue_line.id
+        AND return_line.is_removed = 0
+      LEFT JOIN inbound_order return_order ON return_order.id = return_line.inbound_id
+        AND return_order.source_type = 'production_return'
+      ${originalIssueScope}${filter}
+      GROUP BY issue_line.id`;
 }
 
 const returnAvailable = 'issued_quantity - returned_quantity - pending_return_quantity';
@@ -95,17 +74,20 @@ const returnCandidateColumns = `CAST(original_issue_detail_id AS CHAR) AS origin
 
 function listTaskOptions(query: ProductionStockSearch, eligibleTasks: string) {
   const values: string[] = [];
-  const search = searchText(
-    ['t.task_no', 'w.work_order_no', 't.product_code', 't.product_name'],
-    query.keyword,
-    values,
-  );
+  const workOrder = ' LEFT JOIN production_work_order w ON w.id = t.work_order_id';
+  const where =
+    ` WHERE t.id IN (${eligibleTasks})` +
+    numberFilter('t.task_no', businessNumberPrefix.production_batch, query.taskNo, values) +
+    numberFilter('w.work_order_no', businessNumberPrefix.work_order, query.workOrderNo, values) +
+    searchText(['t.product_code', 't.product_name'], query.productKeyword, values);
+  const countSql = `SELECT COUNT(*) AS total FROM production_task t${query.workOrderNo ? workOrder : ''}${where}`;
   const sql = `SELECT CAST(t.id AS CHAR) AS taskId, t.task_no AS taskNo,
       CAST(t.work_order_id AS CHAR) AS workOrderId, w.work_order_no AS workOrderNo,
       CAST(t.product_id AS CHAR) AS productId, t.product_code AS productCode, t.product_name AS productName
-    FROM production_task t LEFT JOIN production_work_order w ON w.id = t.work_order_id
-    WHERE t.id IN (${eligibleTasks})${search}`;
-  return pageOf<ProductionStockTaskOption>(sql, values, 'CAST(taskId AS UNSIGNED) DESC', query);
+    FROM production_task t${workOrder}${where}`;
+  return withTransaction((db) =>
+    pageOf<ProductionStockTaskOption>(db, sql, values, 't.id DESC', query, countSql),
+  );
 }
 
 export function listIssueTaskOptions(query: ProductionStockSearch) {
@@ -124,29 +106,51 @@ export function listReturnTaskOptions(query: ProductionStockSearch) {
 
 export function listIssueCandidates(query: ProductionStockCandidateSearch) {
   const values = [query.taskId];
-  const search = searchText(['code', 'name', 'batch_code'], query.keyword, values);
+  const filter =
+    ` AND demand.task_id = ${idParameter}` +
+    searchText(['b.item_code_snapshot', 'm.material_name'], query.itemKeyword, values) +
+    numberFilter('b.batch_code', businessNumberPrefix.inventory_batch, query.batchCode, values);
+  const from = `FROM (${issueSourcesSql(filter)}) issue_sources WHERE available_quantity > 0`;
   const sql = `SELECT CAST(allocation_id AS CHAR) AS allocationId, CAST(demand_id AS CHAR) AS demandId,
-    ${candidateColumns}, CAST(available_quantity AS CHAR) AS availableQuantity
-    FROM (${issueSourcesSql(` AND demand.task_id = ${idParameter}`)}) issue_sources
-    WHERE available_quantity > 0${search}`;
-  return pageOf<ProductionIssueCandidate>(sql, values, 'CAST(allocationId AS UNSIGNED)', query);
+    ${candidateColumns}, CAST(available_quantity AS CHAR) AS availableQuantity ${from}`;
+  return withTransaction((db) =>
+    pageOf<ProductionIssueCandidate>(
+      db,
+      sql,
+      values,
+      'allocation_id',
+      query,
+      `SELECT COUNT(*) AS total ${from}`,
+    ),
+  );
 }
 
-export function listReturnCandidates(query: ProductionStockCandidateSearch) {
+export function listReturnCandidates(query: ProductionReturnCandidateSearch) {
   const values = [query.taskId];
-  const search = searchText(
-    ['original_issue_order_no', 'code', 'name', 'batch_code'],
-    query.keyword,
-    values,
-  );
-  const sql = `SELECT ${returnCandidateColumns}
-    FROM (${returnSourcesSql(` AND issue_line.production_task_id = ${idParameter}`)}) return_sources
-    WHERE ${returnAvailable} > 0${search}`;
-  return pageOf<ProductionReturnCandidate>(
-    sql,
-    values,
-    'CAST(originalIssueDetailId AS UNSIGNED) DESC',
-    query,
+  const filter =
+    ` AND issue_line.production_task_id = ${idParameter}` +
+    numberFilter(
+      'issue_order.outbound_no',
+      businessNumberPrefix.outbound_order,
+      query.issueOrderNo,
+      values,
+    ) +
+    searchText(
+      ['issue_line.item_code_snapshot', 'issue_line.item_name_snapshot'],
+      query.itemKeyword,
+      values,
+    ) +
+    numberFilter('b.batch_code', businessNumberPrefix.inventory_batch, query.batchCode, values);
+  const from = `FROM (${returnSourcesSql(filter)}) return_sources WHERE ${returnAvailable} > 0`;
+  return withTransaction((db) =>
+    pageOf<ProductionReturnCandidate>(
+      db,
+      `SELECT ${returnCandidateColumns} ${from}`,
+      values,
+      'original_issue_detail_id DESC',
+      query,
+      `SELECT COUNT(*) AS total ${from}`,
+    ),
   );
 }
 

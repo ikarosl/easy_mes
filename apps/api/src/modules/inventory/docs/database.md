@@ -185,7 +185,7 @@
 
 任务总数按任务 ID 去重。勾选「仅看待分配」时，从每笔有效需求的未领量中扣除仍为 `allocated` 的预留量。至少一笔仍有余量的任务才计入总数。
 
-[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或产品选择单据来源。
+[生产领退候选](../production-stock/infrastructure/queries/production-stock-queries.ts)另读取 `production_task` 的 `id`、`task_no`、`work_order_id`、`product_id`、`product_code`、`product_name` 及 `production_work_order` 的 `id`、`work_order_no`，供仓管员按任务号、工单号或产品选择单据来源。统计任务时仅按工单号筛选才关联工单。可领分配排除待确认领料单占用的记录。可退明细按原领料行汇总未移除的退料记录，已确认取 `effective_quantity`，待确认取 `quantity`，已取消不占用。
 
 ## 怎样保证确认和更正后能对上账？
 

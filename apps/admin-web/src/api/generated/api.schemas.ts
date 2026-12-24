@@ -8866,8 +8866,21 @@ export type ListProductionIssueTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 生产任务号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 工单号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 产品编码或名称
+   * @maxLength 100
+   */
+  productKeyword?: string;
 };
 
 export type ListProductionReturnTaskOptionsParams = {
@@ -8878,8 +8891,21 @@ export type ListProductionReturnTaskOptionsParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 生产任务号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  taskNo?: string;
+  /**
+   * 工单号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  workOrderNo?: string;
+  /**
+   * 产品编码或名称
+   * @maxLength 100
+   */
+  productKeyword?: string;
 };
 
 export type ListProductionIssueCandidatesParams = {
@@ -8890,10 +8916,18 @@ export type ListProductionIssueCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
+  /**
+   * 物料编码或名称
+   * @maxLength 100
+   */
+  itemKeyword?: string;
+  /**
+   * 库存批号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  batchCode?: string;
 };
 
 export type ListProductionReturnCandidatesParams = {
@@ -8904,10 +8938,23 @@ export type ListProductionReturnCandidatesParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
+  /**
+   * 物料编码或名称
+   * @maxLength 100
+   */
+  itemKeyword?: string;
+  /**
+   * 库存批号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  batchCode?: string;
+  /**
+   * 原领料单号，支持完整编号、前缀、八位日期或片段
+   * @maxLength 100
+   */
+  issueOrderNo?: string;
 };
 
 export type GetPurchaseLineInventoryReconciliationParams = {

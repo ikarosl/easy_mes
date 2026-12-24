@@ -86,14 +86,14 @@ export function materialDemandIssuedTotalsQuery(): string {
     GROUP BY a.demand_id`;
 }
 
-export function materialAllocationsQuery(): string {
-  return `SELECT a.id, a.demand_id, a.batch_id, a.allocated_quantity, a.status,
-    a.created_at, a.released_at, a.version,
-    COALESCE(i.issued_quantity, 0) AS issued_quantity,
-    CASE WHEN a.status = 'allocated' THEN a.allocated_quantity ELSE 0 END AS reserved_quantity,
-    i.issued_order_id, i.issued_order_no, i.pending_order_id, i.pending_order_no
+/** 领料候选只需排除已被待确认领料单占用的分配。 */
+export function unclaimedAllocationsQuery(): string {
+  return `SELECT a.id, a.demand_id, a.batch_id, a.allocated_quantity
     FROM inventory_material_allocation a
-    LEFT JOIN (${allocationIssueFactsQuery()}) i ON i.allocation_id = a.id`;
+    WHERE a.status = 'allocated' AND NOT EXISTS (
+      SELECT 1 ${issueFrom}
+      WHERE ${issueCondition} AND h.status = ${pendingOutbound} AND d.material_allocation_id = a.id
+    )`;
 }
 
 export function materialReservedByBatchQuery(): string {
