@@ -1,5 +1,7 @@
 import { withTransaction } from '@mes/database';
 import type { RowDataPacket } from 'mysql2/promise';
+import { businessNumberPrefix } from '../../../../common/numbering/mysql-business-number.js';
+import { numberFilter, searchText } from '../../../../common/persistence/mysql-search.js';
 import { readPurchaseInboundQuantities } from '../../../inventory/public.js';
 import { purchaseMaterialNames } from '../../../product/public.js';
 import type {
@@ -37,10 +39,11 @@ function selectPage<T extends object>(
   source: string,
   order: string,
   parameters: string[],
+  countSource = source,
 ): Promise<PurchasePage<T>> {
   return withTransaction(async (db) => {
     const [[count]] = await db.execute<(RowDataPacket & { total: string })[]>(
-      `SELECT COUNT(*) AS total ${source}`,
+      `SELECT COUNT(*) AS total ${countSource}`,
       parameters,
     );
     const total = Number(count.total);
@@ -56,42 +59,48 @@ function selectPage<T extends object>(
 export async function listPurchaseOrders(
   query: PurchaseListQuery,
 ): Promise<PurchasePage<PurchaseOrderSummary>> {
-  const conditions = [];
   const parameters: string[] = [];
-  if (query.keyword) {
-    conditions.push(
-      "(o.purchase_no LIKE ? ESCAPE '!' OR s.supplier_name LIKE ? ESCAPE '!' OR o.task_no_snapshot LIKE ? ESCAPE '!')",
-    );
-    const pattern = contains(query.keyword);
-    parameters.push(pattern, pattern, pattern);
-  }
+  let where = ' WHERE 1 = 1';
+  where += numberFilter(
+    'o.purchase_no',
+    businessNumberPrefix.purchase_order,
+    query.purchaseNo,
+    parameters,
+  );
+  where += searchText(['s.supplier_name'], query.supplierName, parameters);
+  where += numberFilter(
+    'o.task_no_snapshot',
+    businessNumberPrefix.production_batch,
+    query.taskNo,
+    parameters,
+  );
   if (query.status) {
-    conditions.push('o.status = ?');
+    where += ' AND o.status = ?';
     parameters.push(query.status);
   }
   if (query.supplierId) {
-    conditions.push('o.supplier_id = CAST(? AS UNSIGNED)');
+    where += ' AND o.supplier_id = CAST(? AS UNSIGNED)';
     parameters.push(query.supplierId);
   }
   if (query.source) {
-    conditions.push(query.source === 'demand' ? 'o.task_id IS NOT NULL' : 'o.task_id IS NULL');
+    where += query.source === 'demand' ? ' AND o.task_id IS NOT NULL' : ' AND o.task_id IS NULL';
   }
   if (query.taskId) {
-    conditions.push('o.task_id = CAST(? AS UNSIGNED)');
+    where += ' AND o.task_id = CAST(? AS UNSIGNED)';
     parameters.push(query.taskId);
   }
   if (query.demandId) {
-    conditions.push(`EXISTS (SELECT 1 FROM procurement_order_demand d
-      WHERE d.purchase_order_id = o.id AND d.demand_id = CAST(? AS UNSIGNED))`);
+    where += ` AND EXISTS (SELECT 1 FROM procurement_order_demand d
+      WHERE d.purchase_order_id = o.id AND d.demand_id = CAST(? AS UNSIGNED))`;
     parameters.push(query.demandId);
   }
-  const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
   const result = await selectPage<PurchaseOrderSummary>(
     query,
     purchaseOrderColumns,
     purchaseOrderFrom + where,
     'o.created_at DESC, o.id DESC',
     parameters,
+    query.supplierName ? undefined : 'FROM procurement_order o' + where,
   );
   return { ...result, items: result.items.map(mapPurchaseOrder) };
 }

@@ -34,7 +34,7 @@ import { apiRequest } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * @summary 按采购单号、供应商或生产任务号查询采购单
+ * @summary 按采购单号、供应商、生产任务号等条件组合查询采购单
  */
 export const listPurchaseOrders = (
   params?: ListPurchaseOrdersParams,

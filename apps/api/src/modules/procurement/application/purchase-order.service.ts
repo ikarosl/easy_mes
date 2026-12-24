@@ -24,15 +24,8 @@ export class PurchaseOrderService {
   ) {}
 
   list(query: Partial<PurchaseListQuery>) {
-    const { status, supplierId, taskId, demandId, source } = query;
-    return this.repository.list({
-      ...pageQuery(query),
-      status,
-      supplierId,
-      taskId,
-      demandId,
-      source,
-    });
+    const { page, pageSize } = pageQuery(query);
+    return this.repository.list({ ...query, page, pageSize });
   }
 
   listDemandTasks(query: Partial<PurchasePageQuery>) {

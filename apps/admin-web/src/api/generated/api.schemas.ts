@@ -8030,8 +8030,21 @@ export type ListPurchaseOrdersParams = {
    * @maximum 100
    */
   pageSize?: number;
-  /** @maxLength 100 */
-  keyword?: string;
+  /**
+   * 采购单号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  purchaseNo?: string;
+  /**
+   * 按供应商当前名称包含匹配。
+   * @maxLength 100
+   */
+  supplierName?: string;
+  /**
+   * 制单时的生产任务号，支持完整编号、前缀、八位日期或片段。
+   * @maxLength 100
+   */
+  taskNo?: string;
   status?: ListPurchaseOrdersStatus;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   supplierId?: string;

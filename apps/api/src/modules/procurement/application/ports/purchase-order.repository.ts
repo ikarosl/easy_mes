@@ -18,7 +18,10 @@ export interface PurchasePageQuery {
   keyword?: string;
 }
 
-export interface PurchaseListQuery extends PurchasePageQuery {
+export interface PurchaseListQuery extends Pick<PurchasePageQuery, 'page' | 'pageSize'> {
+  purchaseNo?: string;
+  supplierName?: string;
+  taskNo?: string;
   status?: PurchaseOrderStatus;
   supplierId?: string;
   taskId?: string;

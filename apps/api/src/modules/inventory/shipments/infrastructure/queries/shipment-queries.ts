@@ -3,7 +3,8 @@ import { beijingWallDateTimeToISOString as localTime } from '@mes/utils';
 import type { RowDataPacket } from 'mysql2/promise';
 import { businessNumberPrefix } from '../../../../../common/numbering/mysql-business-number.js';
 import { checkShipmentTaskAccess } from '../../../../production/public.js';
-import { numberFilter, pageOf, searchText } from '../../../infrastructure/queries/stock-page.js';
+import { numberFilter, searchText } from '../../../../../common/persistence/mysql-search.js';
+import { pageOf } from '../../../infrastructure/queries/stock-page.js';
 import type {
   ShipmentActor,
   ShipmentTaskOption,

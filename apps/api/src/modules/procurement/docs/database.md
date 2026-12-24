@@ -39,6 +39,8 @@
 
 `procurement_order` 每行是一张单，由采购模块写入。采购编号以 CG 开头，创建时按北京时间从[每日序号](../../../common/numbering/docs/database.md)取号。`purchase_no` 永久唯一。`(supplier_id,id)` 用于按供应商查询历史采购单。
 
+[筛选采购单](../README.md#怎样筛选采购单)时，采购单号查 `purchase_no`，生产任务号查 `task_no_snapshot`，从任务跳转查 `task_id`。供应商名称按 `supplier_id` 关联 `procurement_supplier` 查当前名称。按需求 ID 查询时，核对 `procurement_order_demand` 中是否存在该单的需求来源，同一张采购单只计一次。
+
 | 字段 | 类型 | 空值及默认 | 含义 |
 | --- | --- | --- | --- |
 | id | BIGINT UNSIGNED | 自增主键 | 采购单 ID |

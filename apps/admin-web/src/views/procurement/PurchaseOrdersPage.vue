@@ -9,43 +9,25 @@
         class="query-form"
         @submit.prevent="search"
       >
-        <el-form-item :label="filter.taskId ? '生产任务号' : '关键词'">
+        <el-form-item label="采购单号">
           <el-input
-            v-model="keyword"
-            class="keyword-filter"
-            placeholder="采购单号、供应商或生产任务号"
+            v-model="purchaseNo"
+            class="text-filter"
+            placeholder="可输入部分单号"
             v-bind="textLimit(procurementMaxLength.keyword)"
             clearable
             @clear="search"
           />
         </el-form-item>
-        <el-form-item
-          v-if="filter.demandId"
-          label="需求 ID"
-          :error="demandIdError"
-        >
+        <el-form-item label="供应商">
           <el-input
-            v-model="demandId"
-            class="demand-filter"
-            inputmode="numeric"
+            v-model="supplierName"
+            class="text-filter"
+            placeholder="供应商名称"
+            v-bind="textLimit(procurementMaxLength.keyword)"
             clearable
             @clear="search"
           />
-        </el-form-item>
-        <el-form-item label="采购来源">
-          <el-select
-            v-model="source"
-            clearable
-            placeholder="全部"
-            class="source-filter"
-          >
-            <el-option
-              v-for="(label, value) in purchaseSourceLabels"
-              :key="value"
-              :value="value"
-              :label="label"
-            />
-          </el-select>
         </el-form-item>
         <el-form-item label="状态">
           <el-select
@@ -53,6 +35,7 @@
             clearable
             placeholder="全部"
             class="status-filter"
+            @clear="search"
           >
             <el-option
               v-for="value in purchaseOrderStatuses"
@@ -70,7 +53,63 @@
             >查询</el-button
           >
           <el-button @click="resetSearch">重置</el-button>
+          <el-button
+            link
+            type="primary"
+            :aria-expanded="moreFilters"
+            @click="moreFilters = !moreFilters"
+          >
+            {{ moreFilters ? '收起筛选' : '更多筛选'
+            }}<span v-if="!moreFilters && extraFilterCount">（{{ extraFilterCount }}）</span>
+            <el-icon class="el-icon--right"
+              ><ArrowUp v-if="moreFilters" /><ArrowDown v-else
+            /></el-icon>
+          </el-button>
         </el-form-item>
+        <div
+          v-if="moreFilters"
+          class="extra-filters"
+        >
+          <el-form-item label="生产任务号">
+            <el-input
+              v-model="taskNo"
+              class="text-filter"
+              placeholder="可输入部分任务号"
+              v-bind="textLimit(procurementMaxLength.keyword)"
+              clearable
+              @clear="search"
+            />
+          </el-form-item>
+          <el-form-item label="采购来源">
+            <el-select
+              v-model="source"
+              clearable
+              placeholder="全部"
+              class="source-filter"
+              @clear="search"
+            >
+              <el-option
+                v-for="(label, value) in purchaseSourceLabels"
+                :key="value"
+                :value="value"
+                :label="label"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item
+            v-if="canViewDemand"
+            label="需求 ID"
+            :error="demandIdError"
+          >
+            <el-input
+              v-model="demandId"
+              class="demand-filter"
+              inputmode="numeric"
+              clearable
+              @clear="search"
+            />
+          </el-form-item>
+        </div>
       </el-form>
     </section>
 
@@ -95,7 +134,7 @@
             独立备料采购
           </el-button>
           <el-button
-            v-if="canCreate && !reviewing && auth.hasPermission(inventoryPermissions.view)"
+            v-if="canCreate && !reviewing && canViewDemand"
             type="primary"
             :icon="Plus"
             @click="demandEditor?.open()"
@@ -495,7 +534,7 @@
 </template>
 
 <script setup lang="ts">
-import { Plus, Refresh } from '@element-plus/icons-vue';
+import { ArrowDown, ArrowUp, Plus, Refresh } from '@element-plus/icons-vue';
 import { changedPurchaseOrders } from '../inventory/purchase-inbound-changes';
 import {
   inventoryPermissions,
@@ -586,6 +625,7 @@ const canClose = computed(() => auth.hasPermission(purchaseOrderPermissions.clos
 const canCancel = computed(() => auth.hasPermission(purchaseOrderPermissions.cancel));
 const canPrice = computed(() => auth.hasPermission(purchaseOrderPermissions.price));
 const canViewTask = computed(() => auth.hasPermission(taskPermissions.view));
+const canViewDemand = computed(() => auth.hasPermission(inventoryPermissions.view));
 
 interface PurchaseHistoryTarget {
   orderId: string;
@@ -682,15 +722,17 @@ function sourceLabel(row: PurchaseSummaryDto): string {
   return row.taskId ? purchaseSourceLabels.demand : purchaseSourceLabels.independent;
 }
 
-const keyword = ref('');
+const purchaseNo = ref('');
+const supplierName = ref('');
 const source = ref<ListPurchaseOrdersParams['source']>();
 const status = ref<ListPurchaseOrdersParams['status']>();
 const filter = shallowRef<ListPurchaseOrdersParams>({});
 const taskNo = ref('');
 const demandId = ref('');
 const demandIdError = computed(() => purchaseIdError(demandId.value));
-const isTaskLookup = computed(() =>
-  Boolean(filter.value.taskId && keyword.value.trim() === taskNo.value),
+const moreFilters = ref(false);
+const extraFilterCount = computed(
+  () => [taskNo.value, source.value, demandId.value].filter((value) => value?.trim()).length,
 );
 const orders = shallowRef<PurchaseSummaryDto[]>([]);
 const newDraftIds = shallowRef(new Set<string>());
@@ -773,6 +815,8 @@ async function refreshList(): Promise<void> {
   loading.value = true;
   listError.value = '';
   const query = { ...filter.value, page: page.value, pageSize: pageSize.value };
+  // 从生产任务跳转时，任务号只用于回显，按任务 ID 精确查询。
+  if (query.taskId) delete query.taskNo;
   try {
     const { data } = await listPurchaseOrders(query, {
       signal: read.signal,
@@ -819,10 +863,11 @@ async function refreshList(): Promise<void> {
   }
 }
 
-function setFilters(next: ListPurchaseOrdersParams, nextTaskNo = ''): void {
+function setFilters(next: ListPurchaseOrdersParams): void {
   filter.value = next;
-  taskNo.value = nextTaskNo;
-  keyword.value = nextTaskNo || next.keyword || '';
+  purchaseNo.value = next.purchaseNo ?? '';
+  supplierName.value = next.supplierName ?? '';
+  taskNo.value = next.taskNo ?? '';
   source.value = next.source;
   status.value = next.status;
   demandId.value = next.demandId ?? '';
@@ -831,35 +876,37 @@ function setFilters(next: ListPurchaseOrdersParams, nextTaskNo = ''): void {
 }
 function replaceListLocation(): void {
   if (route.name !== routeName) return;
-  const { keyword, source, status, taskId, demandId } = filter.value;
+  const { purchaseNo, supplierName, source, status, taskId, taskNo, demandId } = filter.value;
   void router.replace({
     hash: route.hash,
     query: {
       ...route.query,
-      keyword,
+      purchaseNo,
+      supplierName,
       source,
       status,
       taskId,
-      taskNo: taskNo.value || undefined,
+      taskNo,
       demandId,
       locate: undefined,
     },
   });
 }
 function search(): void {
-  const id = demandId.value.trim();
-  if (demandIdError.value) return;
-  const taskId = isTaskLookup.value ? filter.value.taskId : undefined;
-  setFilters(
-    {
-      keyword: taskId ? undefined : keyword.value.trim() || undefined,
-      source: source.value || undefined,
-      status: status.value || undefined,
-      taskId,
-      demandId: id || undefined,
-    },
-    taskId ? taskNo.value : '',
-  );
+  if (canViewDemand.value && demandIdError.value) {
+    moreFilters.value = true;
+    return;
+  }
+  const task = taskNo.value.trim() || undefined;
+  setFilters({
+    purchaseNo: purchaseNo.value.trim() || undefined,
+    supplierName: supplierName.value.trim() || undefined,
+    source: source.value || undefined,
+    status: status.value || undefined,
+    taskId: task === filter.value.taskNo ? filter.value.taskId : undefined,
+    taskNo: task,
+    demandId: canViewDemand.value ? demandId.value.trim() || undefined : undefined,
+  });
   replaceListLocation();
 }
 function resetSearch(): void {
@@ -1033,15 +1080,14 @@ function applyListLocation(): void {
   lastListPath = route.fullPath;
   const query = route.query;
   const taskId = locatedId(query.taskId);
-  const nextTaskNo = taskId
-    ? (typeof query.taskNo === 'string' && query.taskNo.trim()) || `任务 ID ${taskId}`
-    : '';
-  const canViewDemand = auth.hasPermission(inventoryPermissions.view);
+  const text = (value: unknown) =>
+    typeof value === 'string' ? value.trim() || undefined : undefined;
   const next: ListPurchaseOrdersParams = {
     taskId,
-    demandId: canViewDemand ? locatedId(query.demandId) : undefined,
-    keyword:
-      !taskId && typeof query.keyword === 'string' ? query.keyword.trim() || undefined : undefined,
+    taskNo: text(query.taskNo) ?? (taskId ? `任务 ID ${taskId}` : undefined),
+    demandId: canViewDemand.value ? locatedId(query.demandId) : undefined,
+    purchaseNo: text(query.purchaseNo),
+    supplierName: text(query.supplierName),
     status: purchaseOrderStatuses.find((item) => item === query.status),
     source: query.source === 'independent' || query.source === 'demand' ? query.source : undefined,
   };
@@ -1052,20 +1098,22 @@ function applyListLocation(): void {
     return;
   }
   const changed =
-    taskNo.value !== nextTaskNo ||
+    next.taskNo !== filter.value.taskNo ||
     next.taskId !== filter.value.taskId ||
     next.demandId !== filter.value.demandId ||
-    next.keyword !== filter.value.keyword ||
+    next.purchaseNo !== filter.value.purchaseNo ||
+    next.supplierName !== filter.value.supplierName ||
     next.status !== filter.value.status ||
     next.source !== filter.value.source;
   if (changed || explicit) {
     historyTarget.value = undefined;
     if (detailId.value && !query.purchaseOrderId) closeDetail();
-    setFilters(next, nextTaskNo);
+    setFilters(next);
+    moreFilters.value = extraFilterCount.value > 0;
   }
-  if (query.demandId && !canViewDemand)
+  if (query.demandId && !canViewDemand.value)
     ElMessage.warning('没有查看库存的权限，已清除需求 ID 筛选。');
-  if (explicit || (query.demandId && !canViewDemand)) replaceListLocation();
+  if (explicit || (query.demandId && !canViewDemand.value)) replaceListLocation();
 }
 function applyLocation(): void {
   if (
@@ -1173,7 +1221,8 @@ onScopeDispose(() => {
 .query-panel {
   padding: 16px 20px;
 }
-.query-form {
+.query-form,
+.extra-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
@@ -1181,8 +1230,14 @@ onScopeDispose(() => {
 .query-form :deep(.el-form-item) {
   margin: 0;
 }
-.keyword-filter {
-  width: 250px;
+.extra-filters {
+  flex-basis: 100%;
+}
+.extra-filters :deep(.el-form-item.is-error) {
+  margin-bottom: 20px;
+}
+.text-filter {
+  width: 170px;
 }
 .source-filter {
   width: 150px;

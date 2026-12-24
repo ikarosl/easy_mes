@@ -7,7 +7,8 @@ import type {
   OutputInboundSource,
   StockSearch,
 } from '../../../application/stock-queries.js';
-import { pageOf, searchText } from '../../../infrastructure/queries/stock-page.js';
+import { searchText } from '../../../../../common/persistence/mysql-search.js';
+import { pageOf } from '../../../infrastructure/queries/stock-page.js';
 
 const outputColumns = `CAST(o.id AS CHAR) AS outputId, CAST(o.task_id AS CHAR) AS taskId,
   t.task_no AS taskNo, CAST(o.card_id AS CHAR) AS cardId, o.card_no AS cardNo, o.remark`;

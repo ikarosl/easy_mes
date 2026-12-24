@@ -35,7 +35,8 @@ import { readReturnSources } from '../../production-stock/infrastructure/queries
 import { readOutputSources } from '../../output-inbound/infrastructure/queries/output-candidates.js';
 import { readShipmentOutbounds } from '../../shipment-outbound/infrastructure/queries/shipment-outbounds.js';
 import { readShipmentAvailability } from '../../shipment-outbound/infrastructure/shipment-availability.js';
-import { numberFilter, pageOf, searchText } from './stock-page.js';
+import { numberFilter, searchText } from '../../../../common/persistence/mysql-search.js';
+import { pageOf } from './stock-page.js';
 
 const isAvailable = "q.stock_status = 'available' AND q.batch_status = 'available'";
 

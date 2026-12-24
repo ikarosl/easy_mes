@@ -119,7 +119,7 @@ export class PurchaseOrderController {
   @RequirePermission(purchaseOrderPermissions.view)
   @ApiOperation({
     operationId: 'listPurchaseOrders',
-    summary: '按采购单号、供应商或生产任务号查询采购单',
+    summary: '按采购单号、供应商、生产任务号等条件组合查询采购单',
   })
   @ApiOkResponse({ type: PurchasePageDto })
   list(
