@@ -96,9 +96,13 @@ export function unclaimedAllocationsQuery(): string {
     )`;
 }
 
+export function materialReservationsQuery(): string {
+  return "SELECT batch_id, allocated_quantity FROM inventory_material_allocation WHERE status = 'allocated'";
+}
+
 export function materialReservedByBatchQuery(): string {
   return `SELECT batch_id, SUM(allocated_quantity) AS reserved_quantity
-    FROM inventory_material_allocation WHERE status = 'allocated' GROUP BY batch_id`;
+    FROM (${materialReservationsQuery()}) allocations GROUP BY batch_id`;
 }
 
 async function readCurrentAllocations(

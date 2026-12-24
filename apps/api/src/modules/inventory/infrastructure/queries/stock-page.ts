@@ -22,6 +22,7 @@ export async function pageOf<T>(
 
 interface StockPageSql {
   countSql: string;
+  countValues?: (string | number)[];
   sql: string;
   values: (string | number)[];
 }
@@ -29,11 +30,11 @@ interface StockPageSql {
 // 展示字段需要额外关联时，可把 LIMIT 和 OFFSET 放在关联前的子查询里。
 export async function readStockPage<T>(
   db: PoolConnection,
-  { countSql, sql, values }: StockPageSql,
+  { countSql, sql, values, countValues = values }: StockPageSql,
   query: Pick<StockSearch, 'page' | 'pageSize'>,
 ): Promise<InventoryPage<T>> {
   const { page = 1, pageSize = 10 } = query;
-  const [[count]] = await db.query<RowDataPacket[]>(countSql, values);
+  const [[count]] = await db.query<RowDataPacket[]>(countSql, countValues);
   const total = Number(count.total);
   if (page > Math.ceil(total / pageSize)) return { items: [], total, page, pageSize };
   const [items] = await db.query<(RowDataPacket & T)[]>(sql, [

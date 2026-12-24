@@ -11,7 +11,10 @@ import { businessNumberPrefix } from '../../../../common/numbering/mysql-busines
 import { outstandingMaterialTotalsQuery } from '../../../production/public.js';
 import { receiptLineIdsByNumberQuery } from '../../../procurement/receipts/public.js';
 import { readPurchasePricingQuote, readPurchaseSourceLines } from '../../../procurement/public.js';
-import { materialReservedByBatchQuery } from '../../allocation/infrastructure/mysql-material-allocation-facts.js';
+import {
+  materialReservationsQuery,
+  materialReservedByBatchQuery,
+} from '../../allocation/infrastructure/mysql-material-allocation-facts.js';
 import type {
   BatchPurchaseSource,
   InventoryBalance,
@@ -66,45 +69,57 @@ const enabledMaterial = "m.status = 1 AND c.status = 1 AND c.item_kind = 'materi
 
 export function listBalances(query: StockSearch): Promise<InventoryPage<InventoryBalance>> {
   const outstanding = outstandingMaterialTotalsQuery(query.materialId);
-  const values = [...outstanding.values];
+  const filters: string[] = [];
   let where = ' WHERE 1 = 1';
   if (query.materialId) {
     where += ' AND m.id = CAST(? AS UNSIGNED)';
-    values.push(query.materialId);
+    filters.push(query.materialId);
   }
-  where += searchText(['m.material_code', 'm.material_name'], query.keyword, values);
-  const available = `COALESCE(SUM(CASE WHEN ${isAvailable} THEN q.current_quantity ELSE 0 END), 0)`;
+  where += searchText(['m.material_code', 'm.material_name'], query.keyword, filters);
+  const demandJoin = `LEFT JOIN (${outstanding.sql}) d ON d.material_id = m.id`;
+  // 各状态余额非负。普通列表保留有任一账面余额或仍有需求的物料，按 ID 定位时也能查零余额。
+  if (!query.materialId) {
+    where += ` AND (EXISTS (SELECT 1 FROM inventory_material_balance b
+        WHERE b.material_id = m.id AND b.current_quantity > 0) OR d.outstanding_quantity > 0)`;
+  }
+  const countSql = `SELECT COUNT(*) AS total FROM materials m
+    ${query.materialId ? '' : demandJoin} ${where}`;
+  const available = 'COALESCE(q.current_quantity, 0)';
   const issuable = `CASE WHEN ${enabledMaterial} THEN ${available} ELSE 0 END`;
   const allocatable = `CASE WHEN ${enabledMaterial}
     THEN GREATEST(${available} - COALESCE(reserved.available_batch_quantity, 0), 0) ELSE 0 END`;
-  const demand = 'COALESCE(d.outstanding_quantity, 0)';
-  const sql = `SELECT CAST(m.id AS CHAR) AS materialId, m.material_code AS code,
+  const sql = `WITH stock_page AS (
+      SELECT m.id,m.material_code,m.material_name,m.unit,m.status,m.category_id,
+        COALESCE(d.outstanding_quantity, 0) AS outstanding_quantity
+      FROM materials m ${demandJoin} ${where}
+      ORDER BY m.material_code, m.id LIMIT ? OFFSET ?
+    ), reserved AS (
+      SELECT b.material_id, SUM(a.allocated_quantity) AS quantity,
+        SUM(CASE WHEN b.batch_status = 'available' THEN a.allocated_quantity ELSE 0 END) AS available_batch_quantity
+      FROM stock_page p JOIN item_batch b ON b.material_id = p.id
+      JOIN (${materialReservationsQuery()}) a ON a.batch_id = b.id
+      GROUP BY b.material_id
+    )
+    SELECT CAST(m.id AS CHAR) AS materialId, m.material_code AS code,
     m.material_name AS name, m.unit,
     CAST(${available} AS CHAR) AS availableQuantity,
     CASE WHEN ${enabledMaterial} THEN 1 ELSE 0 END AS issuable,
     CAST(${issuable} AS CHAR) AS issuableQuantity,
     CAST(COALESCE(reserved.quantity, 0) AS CHAR) AS reservedQuantity,
     CAST(${allocatable} AS CHAR) AS availableToAllocateQuantity,
-    CAST(${demand} AS CHAR) AS outstandingQuantity,
-    CAST(GREATEST(${demand} - ${issuable}, 0) AS CHAR) AS shortageQuantity
-    FROM materials m
+    CAST(m.outstanding_quantity AS CHAR) AS outstandingQuantity,
+    CAST(GREATEST(m.outstanding_quantity - ${issuable}, 0) AS CHAR) AS shortageQuantity
+    FROM stock_page m
     LEFT JOIN item_categories c ON c.id = m.category_id
-    LEFT JOIN inventory_material_balance q ON q.material_id = m.id
-    LEFT JOIN (SELECT b.material_id, SUM(a.reserved_quantity) AS quantity,
-      SUM(CASE WHEN b.batch_status = 'available' THEN a.reserved_quantity ELSE 0 END) AS available_batch_quantity
-      FROM (${materialReservedByBatchQuery()}) a JOIN item_batch b ON b.id = a.batch_id
-      GROUP BY b.material_id) reserved
-      ON reserved.material_id = m.id
-    LEFT JOIN (${outstanding.sql}) d ON d.material_id = m.id
-    ${where} GROUP BY m.id, m.material_code, m.material_name, m.unit, m.status,
-      c.status, c.item_kind, d.outstanding_quantity, reserved.quantity, reserved.available_batch_quantity
-    ${query.materialId ? '' : `HAVING SUM(q.current_quantity) > 0 OR ${demand} > 0`}`;
+    LEFT JOIN inventory_material_balance q ON q.material_id = m.id AND ${isAvailable}
+    LEFT JOIN reserved ON reserved.material_id = m.id
+    ORDER BY m.material_code, m.id`;
   return withTransaction(async (db) => {
-    const result = await pageOf<Omit<InventoryBalance, 'issuable'> & { issuable: number | string }>(
+    const result = await readStockPage<
+      Omit<InventoryBalance, 'issuable'> & { issuable: number | string }
+    >(
       db,
-      sql,
-      values,
-      'm.material_code, m.id',
+      { countSql, countValues: filters, sql, values: [...outstanding.values, ...filters] },
       query,
     );
     return {
