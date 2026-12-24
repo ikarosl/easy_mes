@@ -20,6 +20,8 @@ export class InventoryBalanceDto implements InventoryBalance {
   unit!: string;
   @ApiProperty({ type: String })
   availableQuantity!: string;
+  @ApiProperty({ type: String, description: '冻结批次的剩余数量合计，不计入可用库存。' })
+  frozenQuantity!: string;
   @ApiProperty({ type: Boolean, description: '物料及直属物料分类均已启用。' })
   issuable!: boolean;
   @ApiProperty({ type: String, description: '可供生产领用的账面数量。' })

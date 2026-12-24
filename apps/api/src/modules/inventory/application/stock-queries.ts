@@ -57,6 +57,7 @@ export interface InventoryBalance {
   name: string;
   unit: string;
   availableQuantity: string;
+  frozenQuantity: string;
   issuable: boolean;
   issuableQuantity: string;
   reservedQuantity: string;

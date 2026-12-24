@@ -73,6 +73,7 @@ export function listBalances(query: StockSearch): Promise<InventoryPage<Inventor
   }
   where += searchText(['m.material_code', 'm.material_name'], query.keyword, values);
   const available = `COALESCE(SUM(CASE WHEN ${isAvailable} THEN q.current_quantity ELSE 0 END), 0)`;
+  const frozen = `COALESCE(SUM(CASE WHEN q.batch_status = 'frozen' THEN q.current_quantity ELSE 0 END), 0)`;
   const issuable = `CASE WHEN ${enabledMaterial} THEN ${available} ELSE 0 END`;
   const allocatable = `CASE WHEN ${enabledMaterial}
     THEN GREATEST(${available} - COALESCE(reserved.available_batch_quantity, 0), 0) ELSE 0 END`;
@@ -80,6 +81,7 @@ export function listBalances(query: StockSearch): Promise<InventoryPage<Inventor
   const sql = `SELECT CAST(m.id AS CHAR) AS materialId, m.material_code AS code,
     m.material_name AS name, m.unit,
     CAST(${available} AS CHAR) AS availableQuantity,
+    CAST(${frozen} AS CHAR) AS frozenQuantity,
     CASE WHEN ${enabledMaterial} THEN 1 ELSE 0 END AS issuable,
     CAST(${issuable} AS CHAR) AS issuableQuantity,
     CAST(COALESCE(reserved.quantity, 0) AS CHAR) AS reservedQuantity,

@@ -1553,6 +1553,8 @@ export interface InventoryBalanceDto {
   name: string;
   unit: string;
   availableQuantity: string;
+  /** 冻结批次的剩余数量合计，不计入可用库存。 */
+  frozenQuantity: string;
   /** 物料及直属物料分类均已启用。 */
   issuable: boolean;
   /** 可供生产领用的账面数量。 */

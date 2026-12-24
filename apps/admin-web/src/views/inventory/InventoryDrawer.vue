@@ -170,6 +170,18 @@
             </dd>
           </div>
           <div>
+            <dt>冻结库存</dt>
+            <dd>
+              <el-button
+                link
+                type="primary"
+                @click="$emit('change-material-view', 'frozen')"
+              >
+                {{ formatInventoryQuantity(material.frozenQuantity) }} {{ material.unit }}
+              </el-button>
+            </dd>
+          </div>
+          <div>
             <dt>已分配</dt>
             <dd>{{ formatInventoryQuantity(material.reservedQuantity) }} {{ material.unit }}</dd>
           </div>
@@ -225,16 +237,25 @@
           @tab-change="changeMaterialView"
         >
           <el-tab-pane
-            label="可用批次"
-            name="available"
+            v-for="tab in materialBatchTabs"
+            :key="tab.name"
+            :label="tab.label"
+            :name="tab.name"
             lazy
           >
+            <p
+              v-if="tab.name === 'frozen'"
+              class="frozen-note"
+            >
+              冻结批次的库存未计入可用库存，不能用于出库或分配。
+            </p>
             <InventoryBatchesPanel
               :key="material.materialId"
+              :material-view="tab.name"
               kind="material"
               :material-id="material.materialId"
               :enabled="
-                visible && !contentLocation.batchId && contentLocation.materialView === 'available'
+                visible && !contentLocation.batchId && contentLocation.materialView === tab.name
               "
               :revision="revision"
               @open-batch="$emit('open-batch', $event)"
@@ -302,6 +323,11 @@ import {
 } from './inventory-navigation';
 import { batchStatusMeta, formatInventoryQuantity } from './inventory-presentation';
 import { inventoryReadError } from './use-inventory-list';
+
+const materialBatchTabs = [
+  { name: 'available', label: '可用批次' },
+  { name: 'frozen', label: '冻结批次' },
+] as const;
 
 const props = defineProps<{
   kind: InventoryItemKind;
@@ -496,6 +522,11 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
   .batch-overview :deep(.el-descriptions__label) {
     width: 22%;
   }
+}
+.frozen-note {
+  margin: 0 0 12px;
+  color: var(--el-text-color-regular);
+  font-size: var(--el-font-size-base);
 }
 .issuance-state {
   color: var(--el-text-color-secondary);
