@@ -64,6 +64,7 @@
         </template>
       </el-table-column>
       <el-table-column
+        v-if="showProcessSop"
         label="技术文件"
         min-width="180"
       >
@@ -142,7 +143,12 @@ import { ref, shallowRef, watch } from 'vue';
 import type { ProcessStepOptionDto } from '../../../api/generated/api.schemas';
 import { listProcessStepOptions } from '../../../api/generated/process-steps';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
-import { maxRouteSteps, routeTextLengths, type RouteStepFields } from '../process-route-fields';
+import {
+  maxRouteSteps,
+  routeTextLengths,
+  showProcessSop,
+  type RouteStepFields,
+} from '../process-route-fields';
 import ProcessStepPicker from './ProcessStepPicker.vue';
 
 const props = defineProps<{ active: boolean; disabled: boolean; error?: string }>();

@@ -113,6 +113,7 @@
           show-overflow-tooltip
         />
         <el-table-column
+          v-if="showProcessSop"
           label="技术文件"
           min-width="230"
         >
@@ -268,7 +269,7 @@
     </CatalogFormDialog>
 
     <ProcessStepSopDialog
-      v-if="uploadStep"
+      v-if="showProcessSop && uploadStep"
       :row="uploadStep"
       :scope="scope"
       :active="pageActive && canUploadSop"
@@ -303,6 +304,7 @@
           >{{ detail.description || '—' }}</el-descriptions-item
         >
         <el-descriptions-item
+          v-if="showProcessSop"
           label="技术文件"
           :span="2"
         >
@@ -344,6 +346,7 @@ import CatalogFormDialog from './CatalogFormDialog.vue';
 import ProcessStepSopDialog from './components/ProcessStepSopDialog.vue';
 import SpecificationFileList from './components/SpecificationFileList.vue';
 import { catalogDateTime, catalogStatusLabel, checkCatalogText } from './catalog-presentation';
+import { showProcessSop } from './process-route-fields';
 import { useCatalogActions } from './use-catalog-actions';
 import { useCatalogList, useCatalogPageScope } from './use-catalog-list';
 
@@ -362,7 +365,9 @@ const { canCreate, canUpdate, canChangeStatus } = scope;
 const auth = useAuthStore();
 const pageActive = computed(() => scope.active.value && scope.isCurrent());
 const canDownload = computed(() => auth.hasPermission('product:files:download'));
-const canUploadSop = computed(() => auth.hasPermission('product:processes:upload-sop'));
+const canUploadSop = computed(
+  () => showProcessSop && auth.hasPermission('product:processes:upload-sop'),
+);
 const actionColumnWidth = computed(
   () =>
     68 +

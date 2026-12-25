@@ -237,7 +237,10 @@
               @update:model-value="(remark: string) => patchStep({ remark })"
             />
           </label>
-          <div class="field">
+          <div
+            v-if="showProcessSop"
+            class="field"
+          >
             技术文件
             <span class="muted"
               >{{ selected.data.sopFileName || '—' }} {{ selected.data.sopFileVersionNo }}</span
@@ -333,7 +336,11 @@ import {
 import { ElMessage } from 'element-plus';
 import { computed, nextTick, shallowRef } from 'vue';
 import RouteDialog from '../RouteDialog.vue';
-import { maxRouteSteps, routeTextLengths } from '../../views/product/process-route-fields';
+import {
+  maxRouteSteps,
+  routeTextLengths,
+  showProcessSop,
+} from '../../views/product/process-route-fields';
 import BoardPalette from './BoardPalette.vue';
 import BoardStepCard from './BoardStepCard.vue';
 import {

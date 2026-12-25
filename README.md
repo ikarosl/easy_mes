@@ -81,7 +81,7 @@ corepack pnpm image:build:web
 | 库存批次怎样取价，每只合格品分摊多少材料费？ | [材料单价核算方案](apps/api/src/modules/procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算) |
 | 怎样建立产品档案、维护分类，哪些产品能开工单？ | [产品资料](apps/api/src/modules/product/README.md) |
 | 怎样给物料建码、复制新增或补规格书？ | [物料档案](apps/api/src/modules/product/materials/README.md) |
-| 怎样维护标准工序和默认 SOP？ | [标准工序](apps/api/src/modules/product/processes/README.md) |
+| 怎样维护标准工序？ | [标准工序](apps/api/src/modules/product/processes/README.md) |
 | 怎样配置和发布工艺路线？ | [工艺路线](apps/api/src/modules/product/routes/README.md) |
 | 怎样查附件被谁使用、下载文件、回收和清理附件？ | [附件管理](apps/api/src/modules/attachment/README.md) |
 | 本地怎样加载演示产品、物料和物料清单？ | [演示数据初始化](packages/database/README.md#怎样加载演示数据) |

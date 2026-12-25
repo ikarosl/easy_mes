@@ -81,7 +81,7 @@
             {{ step.description }}
           </p>
           <p
-            v-if="step.sopFileName"
+            v-if="showProcessSop && step.sopFileName"
             class="step-description"
           >
             <span class="step-label">技术文件</span>
@@ -114,7 +114,7 @@ import type {
 import { listProcessRouteSteps } from '../../../api/generated/process-routes';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
-import { routeStatusLabels } from '../process-route-fields';
+import { routeStatusLabels, showProcessSop } from '../process-route-fields';
 
 const props = defineProps<{ row: ProcessRouteListItemDto; active: boolean }>();
 defineEmits<{ close: [] }>();

@@ -21,6 +21,9 @@ export const routeStatusTagTypes = {
 export { processRouteMaxLength as routeTextLengths } from '@mes/contracts/product';
 export const maxRouteSteps = 200;
 
+// 同一道工序在不同任务中可能使用不同的装配图，暂时隐藏标准工序和通用路线的技术文件。
+export const showProcessSop = false;
+
 export function routeLabel(
   route: Pick<ProcessRouteListItemDto, 'routeName' | 'routeCode'>,
 ): string {

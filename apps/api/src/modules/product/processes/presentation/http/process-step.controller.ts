@@ -141,7 +141,8 @@ export class ProcessStepController {
     return this.steps.setStatus(id, body, actorId);
   }
 
-  @Post(':id/sop')
+  // 同一道工序在不同任务中可能使用不同的装配图，暂时关闭标准工序的上传入口。
+  // @Post(':id/sop')
   @HttpCode(200)
   @RequirePermission(processStepPermissions.uploadSop)
   @UseInterceptors(TechnicalFileUploadInterceptor)
@@ -163,7 +164,8 @@ export class ProcessStepController {
     return this.steps.uploadSop(id, version, toTechnicalFileUpload(file), actorId);
   }
 
-  @Patch(':id/default-sop')
+  // 标准工序上传暂停期间，同步关闭关联和移除默认 SOP 的入口，保留已有引用。
+  // @Patch(':id/default-sop')
   @RequirePermission(technicalFilePermissions.attach)
   @ApiOperation({ operationId: 'setProcessStepDefaultSop', summary: '关联已有 SOP 或移除默认 SOP' })
   @ApiOkResponse({ type: ProcessStepDto })

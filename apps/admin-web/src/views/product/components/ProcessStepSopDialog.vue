@@ -90,7 +90,8 @@ import {
 } from 'element-plus';
 import { onScopeDispose, ref, watch } from 'vue';
 import type { ProcessStepDto } from '../../../api/generated/api.schemas';
-import { uploadProcessStepSop } from '../../../api/generated/process-steps';
+// 标准工序上传接口暂时关闭，恢复接口并重新生成请求函数后再启用此导入。
+// import { uploadProcessStepSop } from '../../../api/generated/process-steps';
 import { ApiRequestError, getRequestError } from '../../../api/http';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { useTabsStore } from '../../../stores/tabs';
@@ -158,6 +159,8 @@ async function requestClose(): Promise<void> {
 }
 
 async function submitUpload(): Promise<void> {
+  // 定制装配图的归属尚未确定，暂时停用标准工序的文件提交，保留原上传流程。
+  /*
   if (!props.active || uploading.value || needsReview.value || confirmingClose) return;
   const file = selectedFiles.value[0]?.raw;
   if (!file) {
@@ -212,6 +215,7 @@ async function submitUpload(): Promise<void> {
       uploading.value = false;
     }
   }
+  */
 }
 
 const unregisterCloseGuard = useTabsStore().registerCloseGuard(props.scope.routeName, () => {
