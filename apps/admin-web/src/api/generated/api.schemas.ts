@@ -9287,12 +9287,6 @@ export type ListMaterialsParams = {
    * @maxLength 50
    */
   materialCode?: string;
-  /**
-   * 按编码前缀查找相似物料，含停用物料。
-   * @minLength 1
-   * @maxLength 50
-   */
-  codePrefix?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId?: string;
   acquireMethod?: ProductAcquireMethod;

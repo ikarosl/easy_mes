@@ -52,7 +52,7 @@
         </el-form-item>
       </div>
       <MaterialPrefixSearch
-        v-if="!draft.row"
+        v-if="showMaterialPrefixSearch && !draft.row"
         :active="active && !reviewing"
         :code="draft.fields.materialCode"
         :source-code="draft.fields.copiedFrom?.materialCode"
@@ -182,6 +182,8 @@ defineEmits<{
   uploading: [pending: boolean];
 }>();
 
+// 新增和复制新增暂不显示编码前缀，恢复时一并启用 MaterialPrefixSearch 的查询。
+const showMaterialPrefixSearch = false;
 const title = computed(() =>
   props.draft.row ? '编辑物料' : props.draft.fields.copiedFrom ? '复制新增物料' : '新增物料',
 );

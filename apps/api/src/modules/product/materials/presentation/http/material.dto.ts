@@ -48,13 +48,14 @@ export class MaterialListQueryDto extends CatalogStatusQueryDto {
   @MaxTextLength(productMaxLength.itemCode)
   materialCode?: string;
 
-  @ApiPropertyOptional({ ...materialCode, description: '按编码前缀查找相似物料，含停用物料。' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(trimString)
-  @IsString()
-  @IsNotEmpty()
-  @MaxTextLength(productMaxLength.itemCode)
-  codePrefix?: string;
+  // 新增和复制新增物料时暂不使用编码前缀查询。保留物料列表的其他筛选条件。
+  // @ApiPropertyOptional({ ...materialCode, description: '按编码前缀查找相似物料，含停用物料。' })
+  // @ValidateIf((_object, value) => value !== undefined)
+  // @Transform(trimString)
+  // @IsString()
+  // @IsNotEmpty()
+  // @MaxTextLength(productMaxLength.itemCode)
+  // codePrefix?: string;
 
   @ApiPropertyOptional(catalogDatabaseId)
   @ValidateIf((_object, value) => value !== undefined)
