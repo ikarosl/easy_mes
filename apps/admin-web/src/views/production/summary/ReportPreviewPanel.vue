@@ -235,14 +235,9 @@ const groups = computed(() => {
         </div>
       </dl>
     </section>
-    <ReportPreviewCharts
-      v-if="rows.length"
-      :rows="rows"
-    />
-
     <section
       class="summary-panel"
-      aria-label="报工分组"
+      aria-label="报工汇总"
     >
       <div class="detail-section-heading">
         <div class="detail-section-label">
@@ -255,6 +250,13 @@ const groups = computed(() => {
             <el-radio-button value="operator">按操作员</el-radio-button>
             <el-radio-button value="taskStep">按任务工序</el-radio-button>
           </el-radio-group>
+          <div
+            v-if="rows.length"
+            class="legend"
+          >
+            <span>{{ reportTypeLabels.tracking }}</span>
+            <span>{{ reportTypeLabels.auxiliary }}</span>
+          </div>
         </div>
         <el-button
           type="primary"
@@ -264,6 +266,13 @@ const groups = computed(() => {
           >查看报工明细（{{ rows.length }} 笔）</el-button
         >
       </div>
+      <ReportPreviewCharts
+        v-if="rows.length"
+        :rows="rows"
+        :groups="groups"
+        :grouping="grouping"
+        :show-daily="dateMode === 'range' && dates[0] !== dates[1]"
+      />
       <el-table
         :key="grouping"
         :data="groups"
@@ -339,7 +348,10 @@ const groups = computed(() => {
 
 <style scoped>
 .reports {
+  --tracking-color: var(--el-color-primary);
+  --auxiliary-color: #15ad98;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .filters {
@@ -399,6 +411,24 @@ dl > div:first-child dd {
 }
 .detail-section-label {
   gap: 12px;
+}
+.legend {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+.legend span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--tracking-color);
+}
+.legend span + span::before {
+  background: var(--auxiliary-color);
 }
 .code {
   color: var(--el-text-color-secondary);

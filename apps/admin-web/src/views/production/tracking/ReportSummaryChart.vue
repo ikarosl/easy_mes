@@ -15,7 +15,13 @@ import type { ReportGroup } from './report-groups';
 
 use([BarChart, GridComponent, TooltipComponent, SVGRenderer]);
 type ChartOptions = ComposeOption<BarSeriesOption | GridComponentOption | TooltipComponentOption>;
-const props = defineProps<{ groups: ReportGroup[] }>();
+type ChartGroup = Pick<
+  ReportGroup,
+  'title' | 'subtitle' | 'stepCode' | 'trackingQuantity' | 'auxiliaryQuantity'
+>;
+const props = withDefaults(defineProps<{ groups: ChartGroup[]; columnWidth?: number }>(), {
+  columnWidth: 116,
+});
 const plot = useTemplateRef('plot');
 let chart: ECharts | undefined;
 let observer: ResizeObserver;
@@ -104,7 +110,7 @@ onBeforeUnmount(() => {
     <div
       ref="plot"
       class="chart"
-      :style="{ minWidth: groups.length * 116 + 48 + 'px' }"
+      :style="{ minWidth: groups.length * columnWidth + 48 + 'px' }"
     ></div>
   </div>
 </template>
