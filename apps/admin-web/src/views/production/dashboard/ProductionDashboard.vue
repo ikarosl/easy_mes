@@ -18,20 +18,11 @@
       label-position="top"
       @submit.prevent="applyFilters"
     >
-      <el-form-item label="工单"
-        ><DashboardSelect
-          v-model="draft.workOrderId"
-          kind="work-orders"
-          label="全部工单"
-          @update:model-value="draft.taskId = undefined"
-      /></el-form-item>
       <el-form-item label="任务"
         ><DashboardSelect
-          :key="draft.workOrderId ?? 'all'"
           v-model="draft.taskId"
           kind="tasks"
           label="全部任务"
-          :scope="{ workOrderId: draft.workOrderId }"
       /></el-form-item>
       <el-form-item label="产品"
         ><DashboardSelect
@@ -254,9 +245,9 @@ import DashboardFlowTaskSelect from './DashboardFlowTaskSelect.vue';
 import DashboardOutput from './DashboardOutput.vue';
 import DashboardAbnormalities from './DashboardAbnormalities.vue';
 defineOptions({ name: 'ProductionDashboard' });
-type DashboardFilter = Omit<
+type DashboardFilter = Pick<
   GetDashboardScheduleParams,
-  'startDate' | 'endDate' | 'page' | 'pageSize'
+  'taskId' | 'productId' | 'status' | 'keyword'
 >;
 type Panel = { refresh: () => Promise<void> };
 const auth = useAuthStore();
@@ -279,7 +270,6 @@ const selectedId = computed(() => selectedTask.value?.id ?? null);
 const flowMode = ref<FlowMode>('current');
 const onlyInProgress = ref(false);
 const flowScope = computed<GetDashboardOptionsParams>(() => ({
-  workOrderId: query.value.workOrderId,
   taskId: query.value.taskId,
   productId: query.value.productId,
   status: query.value.status,
@@ -390,7 +380,6 @@ function applyFilters(): void {
   void loadDefaultTask();
 }
 function resetFilters(): void {
-  draft.workOrderId = undefined;
   draft.taskId = undefined;
   draft.productId = undefined;
   draft.status = undefined;
@@ -514,9 +503,9 @@ onMounted(async () => {
   color: var(--el-text-color-secondary);
   line-height: 1.6;
 }
-@media (min-width: 1600px) {
+@media (min-width: 1280px) {
   .filters {
-    grid-template-columns: repeat(5, minmax(150px, 1fr)) auto;
+    grid-template-columns: repeat(4, minmax(150px, 1fr)) auto;
   }
 }
 @media (max-width: 1050px) {
