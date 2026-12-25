@@ -164,7 +164,7 @@
                 {{ row.status === 'draft' ? '配置工序' : '路线画板' }}
               </el-button>
               <el-button
-                v-if="row.status === 'draft' && canManageSteps"
+                v-if="row.status === 'draft' && showSequenceTable"
                 link
                 type="primary"
                 :disabled="busy || hasDialog"
@@ -174,7 +174,7 @@
                 顺序表
               </el-button>
               <el-button
-                v-if="canUseTemplate && row.stepCount"
+                v-if="showSequenceEditors && canUseTemplate && row.stepCount"
                 link
                 type="primary"
                 :disabled="busy || hasDialog"
@@ -238,6 +238,13 @@
       @save="saveDraft"
       @review="reviewList"
     >
+      <InlineHint
+        v-if="!showSequenceEditors && !draft.row && !draft.fields.steps"
+        class="sequence-hint"
+        tone="warning"
+      >
+        保存会建立空草稿，删除后编号仍会占用。试用期间，画板仅供本地试排，暂时无法在此页面为新草稿添加正式工序并启用。
+      </InlineHint>
       <template v-if="!draft.row || !draft.fields.steps">
         <div :class="{ 'template-fields': draft.fields.steps }">
           <el-form-item
@@ -280,8 +287,12 @@
         v-if="draft.fields.steps"
         class="sequence-hint"
       >
-        {{ draft.row ? '保存后更新这条路线的工序和顺序。' : '保存后按下表创建新的路线草稿。' }}
-        画板上的调整不会带入顺序表。
+        {{
+          draft.row
+            ? '保存后更新这条路线的工序和顺序。'
+            : '下表从原路线带入正式工序。保存后按下表创建新的路线草稿。'
+        }}
+        本地画板的修改不会带入。
       </InlineHint>
       <RouteStepEditor
         v-if="draft.fields.steps"
@@ -356,6 +367,7 @@ import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
+import { showSequenceEditors } from '../../components/route-board/visibility';
 import { useAuthStore } from '../../stores/auth';
 import CatalogFormDialog from './CatalogFormDialog.vue';
 import ProcessRouteDetailDialog from './components/ProcessRouteDetailDialog.vue';
@@ -441,15 +453,17 @@ const RouteBoardDialog = defineAsyncComponent({
 const hasDialog = computed(() =>
   Boolean(draft.value || stepsTarget.value || detail.value || board.value),
 );
+// 顺序表和「用作模板」共用原来的上下排序组件，试用画板时一起隐藏。
+const showSequenceTable = computed(() => showSequenceEditors && canManageSteps.value);
 const actionColumnWidth = computed(() => {
   const draftActions =
-    (canUpdate.value ? 44 : 0) + (canManageSteps.value ? 54 : 0) + (canDelete.value ? 44 : 0);
+    (canUpdate.value ? 44 : 0) + (showSequenceTable.value ? 54 : 0) + (canDelete.value ? 44 : 0);
   const widths = items.value.map(
     (row) =>
       68 +
       (canOpenBoard(row) ? 94 : 0) +
       (row.status === 'draft' ? draftActions : 0) +
-      (canUseTemplate.value && row.stepCount ? 74 : 0) +
+      (showSequenceEditors && canUseTemplate.value && row.stepCount ? 74 : 0) +
       (canChangeStatus.value && row.status !== 'archived' ? 44 : 0),
   );
   return Math.max(68, ...widths);

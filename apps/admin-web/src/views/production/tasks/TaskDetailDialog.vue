@@ -95,7 +95,7 @@
         "
         class="detail-note"
       >
-        在「技术准备」中选择工艺路线、设置随卡工序并拖动排序。
+        在「技术准备」中选择工艺路线并核对正式工序。任务画板仅供本地试排。
       </InlineHint>
       <el-descriptions
         class="task-descriptions"

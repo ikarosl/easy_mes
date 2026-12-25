@@ -35,30 +35,41 @@ export function link(source: string, target: string): Edge {
   return { id: source + '>' + target, source, target };
 }
 
-export function graphFor({ nodes, edges }: Board) {
+export function graphFor({ nodes, edges }: Board, compact = false) {
   const graph = new graphlib.Graph()
-    .setGraph({ rankdir: 'TB', nodesep: 60, ranksep: 72 })
+    .setGraph(
+      compact
+        ? { rankdir: 'LR', nodesep: 18, ranksep: 44 }
+        : { rankdir: 'TB', nodesep: 60, ranksep: 72 },
+    )
     .setDefaultEdgeLabel(() => ({}));
-  for (const { id } of nodes) graph.setNode(id, { width: cardWidth, height: cardHeight });
+  for (const { id } of nodes)
+    graph.setNode(
+      id,
+      compact ? { width: 146, height: 66 } : { width: cardWidth, height: cardHeight },
+    );
   for (const { source, target } of edges) graph.setEdge(source, target);
   return graph;
 }
 
-export function arranged(board: Board): Board {
-  const graph = graphFor(board);
+export function arranged(board: Board, compact = false): Board {
+  const graph = graphFor(board, compact);
   layout(graph);
   const nodes = board.nodes.map((node) => {
-    const center = graph.node(node.id);
-    return { ...node, position: { x: center.x - cardWidth / 2, y: center.y - cardHeight / 2 } };
+    const { x, y, width, height } = graph.node(node.id);
+    return { ...node, width, height, position: { x: x - width / 2, y: y - height / 2 } };
   });
   return { nodes, edges: board.edges };
 }
 
-export function inSequence(steps: BoardStep[]): Board {
-  return arranged({
-    nodes: steps.map((step) => stepNode(step, { x: 0, y: 0 })),
-    edges: steps.slice(1).map((step, i) => link(steps[i].key, step.key)),
-  });
+export function inSequence(steps: BoardStep[], compact = false): Board {
+  return arranged(
+    {
+      nodes: steps.map((step) => stepNode(step, { x: 0, y: 0 })),
+      edges: steps.slice(1).map((step, i) => link(steps[i].key, step.key)),
+    },
+    compact,
+  );
 }
 
 // 示例只在画板中使用，不对应标准工序或生产单据。

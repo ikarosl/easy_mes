@@ -51,7 +51,7 @@
       </el-button>
       <span class="spacer" />
       <el-dropdown
-        v-if="taskId"
+        v-if="taskId || !showSequenceEditors"
         trigger="click"
         @visible-change="(show: boolean) => show && refreshTemplates()"
         @command="importTemplate"
@@ -64,7 +64,9 @@
             <el-dropdown-item
               v-if="!templates.length"
               disabled
-              >请先在工艺路线页保存本地模板</el-dropdown-item
+              >{{
+                taskId ? '请先在工艺路线页保存本地模板' : '暂无其他路线的本地模板'
+              }}</el-dropdown-item
             >
             <el-dropdown-item
               v-for="item in templates"
@@ -93,7 +95,7 @@
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item command="restore">{{
-              taskId ? '恢复表单中的工序' : '恢复正式路线工序'
+              taskId ? '恢复技术准备中的正式工序' : '恢复正式路线工序'
             }}</el-dropdown-item>
             <el-dropdown-item
               v-if="hasDraft"
@@ -292,7 +294,7 @@
           <span>{{
             taskId
               ? '仅保存在当前浏览器，不修改通用模板，也不随技术准备提交。'
-              : '仅保存在当前浏览器。正式路线仍按顺序表执行。'
+              : '模板仅保存在当前浏览器，不修改正式路线，启用时也不会发布画板上的调整。'
           }}</span>
         </div>
         <el-button @click="requestClose">关闭</el-button>
@@ -343,6 +345,7 @@ import {
 } from '../../views/product/process-route-fields';
 import BoardPalette from './BoardPalette.vue';
 import BoardStepCard from './BoardStepCard.vue';
+import { showSequenceEditors } from './visibility';
 import {
   arranged,
   cardHeight,

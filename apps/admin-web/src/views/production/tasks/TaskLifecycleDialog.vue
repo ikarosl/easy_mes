@@ -258,7 +258,7 @@ const blockedReason = computed(() => {
       if (task.taskType === 'mass_production' && !task.routeId)
         return '下达前，请在技术准备中选择启用的工艺路线。';
       if (task.taskType === 'mass_production' && !requiredCount.value)
-        return '请回到技术准备，核对并保存随卡工序和顺序后再下达。';
+        return '请在技术准备中选择有随卡工序的正式路线并保存，再下达任务。';
       break;
     case 'start':
       if (status !== 'pending') return `请核对任务状态。${taskStatusLabels.pending}的任务可开工。`;

@@ -1,12 +1,12 @@
 <template>
   <div
     class="step-card"
-    :class="{ selected, merge: incoming > 1, start: !incoming }"
+    :class="{ compact, selected, merge: incoming > 1, start: !incoming }"
   >
     <Handle
       type="target"
-      :position="Position.Top"
-      title="前道工序从这里接入"
+      :position="compact ? Position.Left : Position.Top"
+      :title="compact ? undefined : '前道工序从这里接入'"
     />
     <div class="step-top">
       <span class="role">
@@ -23,7 +23,7 @@
     </div>
     <strong :title="name">{{ name }}</strong>
     <div
-      v-if="data.remark || data.stepCode"
+      v-if="!compact && (data.remark || data.stepCode)"
       class="step-note"
       :title="data.remark || data.stepCode"
     >
@@ -31,8 +31,8 @@
     </div>
     <Handle
       type="source"
-      :position="Position.Bottom"
-      title="拖到下一道工序的上端"
+      :position="compact ? Position.Right : Position.Bottom"
+      :title="compact ? undefined : '拖到下一道工序的上端'"
     />
   </div>
 </template>
@@ -43,7 +43,13 @@ import { Handle, Position, useNodeConnections } from '@xyflow/vue';
 import { computed } from 'vue';
 import type { BoardStep } from './route-board';
 
-const props = defineProps<{ id: string; name: string; data: BoardStep; selected: boolean }>();
+const props = defineProps<{
+  id: string;
+  name: string;
+  data: BoardStep;
+  selected: boolean;
+  compact?: boolean;
+}>();
 const connections = useNodeConnections({ id: () => props.id, handleType: 'target' });
 const incoming = computed(() => connections.value.length);
 </script>
@@ -135,5 +141,15 @@ const incoming = computed(() => connections.value.length);
   background: #0ba18a;
   border-color: #b6f6e8;
   box-shadow: 0 0 0 4px #0ba18a33;
+}
+.step-card.compact {
+  padding: 8px 11px;
+  gap: 5px;
+}
+.compact strong {
+  font-size: 14px;
+}
+.compact :deep(.vue-flow__handle) {
+  opacity: 0;
 }
 </style>

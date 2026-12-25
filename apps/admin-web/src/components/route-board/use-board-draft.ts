@@ -35,7 +35,7 @@ function readLocal(key: string): LocalBoard | undefined {
   return { title: data.title, content: data.content };
 }
 
-export function useBoardDraft(context: BoardContext, close: () => void) {
+export function useBoardStorage(context: Pick<BoardContext, 'routeId' | 'taskId'>) {
   const user = useAuthStore().user?.id;
   const prefix = 'easy-mes.route-board.' + user + '.';
   const templatePrefix = prefix + 'route.';
@@ -44,6 +44,21 @@ export function useBoardDraft(context: BoardContext, close: () => void) {
   const key = context.taskId
     ? prefix + 'task.' + context.taskId + '.' + (context.routeId ?? 'none')
     : templateKey;
+
+  // 预览和编辑共用同一读取顺序，优先显示本任务在当前路线下保存的草稿。
+  function read() {
+    const draft = readLocal(key);
+    if (draft) return { board: readBoard(draft.content), own: true };
+    if (context.taskId && context.routeId) {
+      const template = readLocal(templateKey);
+      if (template) return { board: readBoard(template.content), own: false };
+    }
+  }
+  return { user, key, templatePrefix, read };
+}
+
+export function useBoardDraft(context: BoardContext, close: () => void) {
+  const { user, key, templatePrefix, read } = useBoardStorage(context);
   const templates = shallowRef<{ key: string; title: string }[]>([]);
   const hasDraft = ref(false);
   const initial = inSequence(context.steps);
@@ -60,12 +75,11 @@ export function useBoardDraft(context: BoardContext, close: () => void) {
   });
 
   function refreshTemplates() {
-    if (!context.taskId) return;
     try {
       const items = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (!k?.startsWith(templatePrefix)) continue;
+        if (!k?.startsWith(templatePrefix) || k === key) continue;
         const item = readLocal(k);
         if (item) items.push({ key: k, title: item.title });
       }
@@ -76,13 +90,10 @@ export function useBoardDraft(context: BoardContext, close: () => void) {
   }
 
   try {
-    const draft = readLocal(key);
+    const draft = read();
     if (draft) {
-      content.value = draft.content;
-      hasDraft.value = true;
-    } else if (context.taskId && context.routeId) {
-      const template = readLocal(templateKey);
-      if (template) content.value = template.content;
+      replace(draft.board);
+      hasDraft.value = draft.own;
     }
   } catch {
     ElMessage.warning('本地画板未加载，已显示原工序。');

@@ -61,11 +61,15 @@ export function useProcessRouteCommands(scope: CatalogPageScope, actions: RouteC
     }
   }
 
-  function toggleStatus(row: ProcessRouteListItemDto): Promise<void> {
+  async function toggleStatus(row: ProcessRouteListItemDto): Promise<void> {
+    if (row.status === 'draft' && row.stepCount === 0) {
+      ElMessage.warning('这条草稿尚无正式工序，无法启用。画板的本地模板仅供试排。');
+      return;
+    }
     const status = row.status === 'enabled' ? 'disabled' : 'enabled';
     const impact =
       row.status === 'draft'
-        ? '首次启用将按顺序表发布，不包含本地画板的修改。发布后路线和工序配置会锁定，调整时使用新编号另建路线。'
+        ? '首次启用将发布路线详情中的正式工序，不包含本地画板的修改。发布后路线和工序配置会锁定，调整时使用新编号另建路线。'
         : status === 'disabled'
           ? '停用后，这条路线退出启用候选。可重新启用。'
           : '';

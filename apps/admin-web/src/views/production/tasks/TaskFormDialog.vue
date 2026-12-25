@@ -1,6 +1,11 @@
 <template>
   <TaskMutationDialog
     :visible="visible && !showBoard"
+    :width="
+      mode === 'technical' && canEditRoute && !showSequenceEditors
+        ? 'min(900px, calc(100% - 32px))'
+        : undefined
+    "
     :title="
       !baseTask
         ? '新增任务草稿'
@@ -380,7 +385,7 @@
           title="保存后将清空本任务的工艺路线、随卡工序和顺序。"
         />
         <div
-          v-if="canEditRoute && baseTask && !blockedReason"
+          v-if="showSequenceEditors && canEditRoute && baseTask && !blockedReason"
           class="task-board-entry"
         >
           <el-button
@@ -392,7 +397,7 @@
             >任务画板</el-button
           >
           <el-text size="small"
-            >用连线表示并行工序和合装。画板草稿仅保存在本地，不随技术准备提交。</el-text
+            >在画板中调整连线和随卡设置。试排结果仅存本地，不随技术准备提交。</el-text
           >
         </div>
         <section
@@ -453,11 +458,16 @@
         </section>
 
         <section
-          v-if="preparationRoute"
+          v-if="
+            canEditRoute && baseTask && !blockedReason && (!showSequenceEditors || preparationRoute)
+          "
           class="preparation-steps"
           aria-label="任务工序"
         >
-          <div class="detail-section-heading">
+          <div
+            v-if="showSequenceEditors"
+            class="detail-section-heading"
+          >
             <div class="detail-section-label">
               任务工序
               <small v-if="steps.length">随卡 {{ requiredCount }} / {{ steps.length }}</small>
@@ -494,7 +504,7 @@
               >重试</el-button
             >
           </div>
-          <template v-else>
+          <template v-else-if="showSequenceEditors">
             <InlineHint v-if="steps.length"
               >随卡工序需逐盘确认报工，辅助报工可选择全部任务工序。</InlineHint
             >
@@ -511,6 +521,32 @@
               role="alert"
               >请至少保留一道随卡工序。</el-text
             >
+          </template>
+          <template v-else>
+            <TaskBoardPreview
+              v-if="visible && !showBoard"
+              :key="fields.routeId ?? 'none'"
+              :task-id="baseTask.id"
+              :route-id="fields.routeId"
+              :steps="boardSteps"
+              :disabled="locked"
+              @open="showBoard = true"
+            />
+            <el-text
+              v-if="stepsInvalid"
+              type="danger"
+              role="alert"
+            >
+              正式路线缺少随卡工序，请更换工艺路线。
+            </el-text>
+            <div
+              v-else-if="steps.length"
+              class="formal-steps"
+            >
+              <strong>正式工序</strong>
+              <span>随卡 {{ requiredCount }} / {{ steps.length }}</span>
+              <span class="formal-order">{{ formalOrder }}</span>
+            </div>
           </template>
         </section>
       </template>
@@ -569,6 +605,7 @@ import {
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import InlineHint from '../../../components/InlineHint.vue';
 import type { BoardStep } from '../../../components/route-board/route-board';
+import { showSequenceEditors } from '../../../components/route-board/visibility';
 import ProductionNumberInput from '../ProductionNumberInput.vue';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
@@ -704,6 +741,10 @@ const {
   () => props.visible && props.scope.isCurrent(),
 );
 const showBoard = ref(false);
+const TaskBoardPreview = defineAsyncComponent(() => import('./TaskBoardPreview.vue'));
+const formalOrder = computed(() =>
+  steps.value.map((step) => step.stepName + (step.enabled ? '' : '（不随卡）')).join(' → '),
+);
 const RouteBoardDialog = defineAsyncComponent({
   loader: () => import('../../../components/route-board/RouteBoardDialog.vue'),
   onError(_error, _retry, fail) {
@@ -1113,7 +1154,22 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
+}
+.formal-steps {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+.formal-order {
+  overflow-wrap: anywhere;
+  max-height: 90px;
+  overflow: auto;
+  line-height: 1.6;
 }
 .preparation-steps {
   --task-step-list-max-height: min(35dvh, 320px);
