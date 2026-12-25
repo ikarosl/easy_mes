@@ -20,17 +20,20 @@ export interface PurchaseLineAmountResult {
   totalAmount: string | null;
 }
 
-// Cover every permitted unit-price digit, the quantity and the percentage factor before rounding.
-// A private constructor prevents another consumer's Decimal configuration from changing this rule.
-const MoneyDecimal = Decimal.clone({
-  precision:
-    PURCHASE_ORDER_AMOUNT_TEXT_MAX_LENGTH +
-    String(PURCHASE_ORDER_MAX_QUANTITY).length +
-    MAX_RECEIPT_LINE_ID_DIGITS +
-    PURCHASE_ORDER_TAX_RATE_MAX_DECIMAL_PLACES +
-    16,
-  rounding: Decimal.ROUND_HALF_UP,
-});
+/** 采购取价和材料费试算使用相同精度，各自的舍入设置互不影响。 */
+export function createMoneyDecimal(): typeof Decimal {
+  return Decimal.clone({
+    precision:
+      PURCHASE_ORDER_AMOUNT_TEXT_MAX_LENGTH +
+      String(PURCHASE_ORDER_MAX_QUANTITY).length +
+      MAX_RECEIPT_LINE_ID_DIGITS +
+      PURCHASE_ORDER_TAX_RATE_MAX_DECIMAL_PLACES +
+      16,
+    rounding: Decimal.ROUND_HALF_UP,
+  });
+}
+
+const MoneyDecimal = createMoneyDecimal();
 
 function decimalText(value: string | null | undefined, label: string): string | null {
   if (value === null || value === undefined) return null;

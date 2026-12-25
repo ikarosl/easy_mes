@@ -5,6 +5,10 @@ export {
 } from './infrastructure/queries/inbound-quantities.js';
 export { readAvailableMaterialQuantities } from './infrastructure/queries/stock-queries.js';
 export {
+  readTaskMaterialIssues,
+  type TaskMaterialIssue,
+} from './production-stock/infrastructure/queries/production-stock-queries.js';
+export {
   hasProductionOutputInbound,
   readOutputInbounds,
   type OutputInbound,

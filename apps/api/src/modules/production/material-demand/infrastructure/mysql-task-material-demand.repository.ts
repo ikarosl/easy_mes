@@ -7,6 +7,7 @@ import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { executeIdempotently } from '../../../../common/idempotency/mysql-idempotency.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { materialDemandIssuedTotalsQuery } from '../../../inventory/allocation/public.js';
+import { readTaskMaterialIssues } from '../../../inventory/public.js';
 import { workOrderVersionMax } from '../../domain/work-order.js';
 import { readWorkOrder } from '../../infrastructure/mysql-work-order.repository.js';
 import type {
@@ -63,6 +64,44 @@ const demandFrom = `FROM production_material_request r
   JOIN production_material_demand d ON d.request_id = r.id`;
 const taskScope = 'WHERE r.task_id = CAST(? AS UNSIGNED)';
 
+async function readDemandLines(
+  db: PoolConnection,
+  taskId: string,
+  page?: TaskPagination,
+  group?: { requestId: string; status?: MaterialDemandStatus },
+): Promise<StoredTaskMaterialDemand[]> {
+  const [rows] = await db.execute<StoredDemandRow[]>(
+    `SELECT CAST(d.id AS CHAR) AS id, CAST(r.id AS CHAR) AS requestId,
+      CAST(r.task_id AS CHAR) AS taskId, CAST(r.product_id AS CHAR) AS productId,
+      CAST(r.work_order_id AS CHAR) AS workOrderId, r.request_kind AS requestKind,
+      r.planned_quantity AS plannedQuantity, r.reason, CAST(r.created_by AS CHAR) AS createdBy,
+      r.created_at AS createdAt, CAST(d.material_id AS CHAR) AS materialId,
+      d.material_code AS materialCode, d.unit, d.quantity_per_unit AS quantityPerUnit,
+      d.requested_quantity AS requestedQuantity,
+      COALESCE(issued.issued_quantity, 0) AS issuedQuantity,
+      d.closed_quantity AS closedQuantity, d.status,
+      CAST(d.retained_for_work_order_id AS CHAR) AS retainedForWorkOrderId, d.version
+     ${demandFrom} LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id
+     ${taskScope}
+     ${group ? 'AND r.id = CAST(? AS UNSIGNED)' : ''}
+     ${group?.status ? 'AND d.status = ?' : ''}
+     ORDER BY r.id DESC, d.id ${page ? 'LIMIT ? OFFSET ?' : ''}`,
+    [
+      taskId,
+      ...(group ? [group.requestId] : []),
+      ...(group?.status ? [group.status] : []),
+      ...(page ? [page.pageSize, (page.page - 1) * page.pageSize] : []),
+    ],
+  );
+  return rows.map((row) => ({
+    ...row,
+    createdAt: beijingWallDateTimeToISOString(row.createdAt),
+    issuedQuantity: Number(row.issuedQuantity),
+    outstandingQuantity:
+      row.status === 'open' ? row.requestedQuantity - Number(row.issuedQuantity) : 0,
+  }));
+}
+
 @Injectable()
 export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandRepository {
   read<T>(
@@ -84,33 +123,16 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
       await readTask(db, id);
       const total = await countRows(db, demandFrom, taskScope, id);
       if (page.page > Math.ceil(total / page.pageSize)) return { total, items: [], ...page };
-      const [rows] = await db.execute<StoredDemandRow[]>(
-        `SELECT CAST(d.id AS CHAR) AS id, CAST(r.id AS CHAR) AS requestId,
-          CAST(r.task_id AS CHAR) AS taskId, CAST(r.product_id AS CHAR) AS productId,
-          CAST(r.work_order_id AS CHAR) AS workOrderId, r.request_kind AS requestKind,
-          r.planned_quantity AS plannedQuantity, r.reason, CAST(r.created_by AS CHAR) AS createdBy,
-          r.created_at AS createdAt, CAST(d.material_id AS CHAR) AS materialId,
-          d.material_code AS materialCode, d.unit, d.quantity_per_unit AS quantityPerUnit,
-          d.requested_quantity AS requestedQuantity,
-          COALESCE(issued.issued_quantity, 0) AS issuedQuantity,
-          d.closed_quantity AS closedQuantity, d.status,
-          CAST(d.retained_for_work_order_id AS CHAR) AS retainedForWorkOrderId, d.version
-         ${demandFrom} LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id
-         ${taskScope}
-         ORDER BY r.id DESC, d.id LIMIT ? OFFSET ?`,
-        [id, page.pageSize, (page.page - 1) * page.pageSize],
-      );
-      return {
-        total,
-        ...page,
-        items: rows.map((row) => ({
-          ...row,
-          createdAt: beijingWallDateTimeToISOString(row.createdAt),
-          issuedQuantity: Number(row.issuedQuantity),
-          outstandingQuantity:
-            row.status === 'open' ? row.requestedQuantity - Number(row.issuedQuantity) : 0,
-        })),
-      };
+      return { total, ...page, items: await readDemandLines(db, id, page) };
+    });
+  }
+
+  summary(taskId: string) {
+    return withTransaction(async (db) => {
+      await readTask(db, taskId);
+      const demands = await readDemandLines(db, taskId);
+      const issues = await readTaskMaterialIssues(db, taskId);
+      return { demands, issues };
     });
   }
 
@@ -178,39 +200,10 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
       }
       const total = await countGroupDemandRows(db, taskId, requestId, status);
       if (page.page > Math.ceil(total / page.pageSize)) return { total, items: [], ...page };
-      const [rows] = await db.execute<StoredDemandRow[]>(
-        `SELECT CAST(d.id AS CHAR) AS id, CAST(r.id AS CHAR) AS requestId,
-          CAST(r.task_id AS CHAR) AS taskId, CAST(r.product_id AS CHAR) AS productId,
-          CAST(r.work_order_id AS CHAR) AS workOrderId, r.request_kind AS requestKind,
-          r.planned_quantity AS plannedQuantity, r.reason, CAST(r.created_by AS CHAR) AS createdBy,
-          r.created_at AS createdAt, CAST(d.material_id AS CHAR) AS materialId,
-          d.material_code AS materialCode, d.unit, d.quantity_per_unit AS quantityPerUnit,
-          d.requested_quantity AS requestedQuantity,
-          COALESCE(issued.issued_quantity, 0) AS issuedQuantity,
-          d.closed_quantity AS closedQuantity, d.status,
-          CAST(d.retained_for_work_order_id AS CHAR) AS retainedForWorkOrderId, d.version
-         ${demandFrom} LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id
-         WHERE r.task_id = CAST(? AS UNSIGNED) AND r.id = CAST(? AS UNSIGNED)
-         ${status ? 'AND d.status = ?' : ''}
-         ORDER BY d.id LIMIT ? OFFSET ?`,
-        [
-          taskId,
-          requestId,
-          ...(status ? [status] : []),
-          page.pageSize,
-          (page.page - 1) * page.pageSize,
-        ],
-      );
       return {
         total,
         ...page,
-        items: rows.map((row) => ({
-          ...row,
-          createdAt: beijingWallDateTimeToISOString(row.createdAt),
-          issuedQuantity: Number(row.issuedQuantity),
-          outstandingQuantity:
-            row.status === 'open' ? row.requestedQuantity - Number(row.issuedQuantity) : 0,
-        })),
+        items: await readDemandLines(db, taskId, page, { requestId, status }),
       };
     });
   }

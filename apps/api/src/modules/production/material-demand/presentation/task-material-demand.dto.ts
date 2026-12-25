@@ -1,3 +1,4 @@
+import { batchPriceSources, type BatchPriceSource } from '@mes/contracts/inventory';
 import {
   materialRequestKinds,
   taskStatuses,
@@ -19,6 +20,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
+import type { TaskMaterialIssue } from '../../../inventory/public.js';
 import type { ProductBomMaterial } from '../../../product/public.js';
 import { workOrderVersionMax } from '../../domain/work-order.js';
 import {
@@ -277,6 +279,60 @@ class TaskMaterialDemandLineDto extends WorkOrderVersionDto implements TaskMater
 export class TaskMaterialDemandPageDto extends PageDto {
   @ApiProperty({ type: [TaskMaterialDemandLineDto] })
   items!: TaskMaterialDemandLineDto[];
+}
+
+class TaskMaterialReturnDto {
+  @ApiProperty({ type: String })
+  orderNo!: string;
+
+  @ApiProperty(nonNegativeQuantity)
+  quantity!: number;
+}
+
+class TaskMaterialIssueDto implements TaskMaterialIssue {
+  @ApiProperty({ ...databaseId, description: '领料出库明细 ID' })
+  id!: string;
+
+  @ApiProperty(databaseId)
+  demandId!: string;
+
+  @ApiProperty(databaseId)
+  materialId!: string;
+
+  @ApiProperty(databaseId)
+  batchId!: string;
+
+  @ApiProperty({ type: String })
+  batchCode!: string;
+
+  @ApiProperty({ type: String })
+  orderNo!: string;
+
+  @ApiProperty(nonNegativeQuantity)
+  quantity!: number;
+
+  @ApiProperty({ type: String, enum: batchPriceSources, nullable: true })
+  priceSource!: BatchPriceSource | null;
+
+  @ApiProperty(nullableString)
+  manualUnitPrice!: string | null;
+
+  @ApiProperty({ ...nullableString, description: '采购推算价，试算时使用未按显示精度舍入的值' })
+  purchaseUnitPrice!: string | null;
+
+  @ApiProperty({ type: [TaskMaterialReturnDto] })
+  returns!: TaskMaterialReturnDto[];
+}
+
+export class TaskMaterialSummaryDto {
+  @ApiProperty({ type: [TaskMaterialDemandLineDto], description: '本任务全部初始和人工追加需求' })
+  demands!: TaskMaterialDemandLineDto[];
+
+  @ApiProperty({
+    type: [TaskMaterialIssueDto],
+    description: '按原领料明细列出已确认的领料和退料，数量包含更正',
+  })
+  issues!: TaskMaterialIssueDto[];
 }
 
 export class TaskMaterialDemandGroupDto implements TaskMaterialDemandGroup {

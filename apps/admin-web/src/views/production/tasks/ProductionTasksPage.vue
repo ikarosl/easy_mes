@@ -84,11 +84,6 @@
             @click="mutation = { type: 'form', mode: 'market' }"
             >新增任务草稿</el-button
           >
-          <el-button
-            v-if="showSummaryPreview"
-            @click="router.push({ name: 'production-task-summary' })"
-            >生产汇总预览</el-button
-          >
         </template>
         <template #tools>
           <el-tooltip
@@ -275,6 +270,16 @@
                   <template #dropdown>
                     <el-dropdown-menu>
                       <el-dropdown-item
+                        v-if="canViewSummary"
+                        @click="
+                          router.push({
+                            name: 'production-task-summary',
+                            query: { taskId: row.id },
+                          })
+                        "
+                        >生产汇总</el-dropdown-item
+                      >
+                      <el-dropdown-item
                         v-if="canEdit(row, 'market')"
                         @click="openEditor(row, 'market')"
                         >编辑市场资料</el-dropdown-item
@@ -446,6 +451,7 @@ import { useTabsStore } from '../../../stores/tabs';
 import { materialAllocationLocation } from '../../inventory/inventory-navigation';
 import { useProductionHistory } from '../history/use-production-history';
 import { lastOutputChange } from '../output/output-changes';
+import { costingPermissions } from '../summary/summary-access';
 import WorkOrderProductPicker from '../work-orders/WorkOrderProductPicker.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
@@ -482,7 +488,6 @@ const auth = useAuthStore();
 const generation = auth.sessionGeneration;
 const route = useRoute();
 const router = useRouter();
-const showSummaryPreview = import.meta.env.DEV;
 const pageActive = ref(true);
 let disposed = false;
 const scope: WorkOrderPageScope = {
@@ -501,6 +506,9 @@ const canUpdate = computed(() => auth.hasPermission(taskPermissions.update));
 const canTransition = computed(() => auth.hasPermission(taskPermissions.transition));
 const canViewWorkOrder = computed(() => auth.hasPermission(workOrderPermissions.view));
 const canViewTracking = computed(() => auth.hasPermission(trackingPermissions.view));
+const canViewSummary = computed(
+  () => canViewTracking.value || costingPermissions.every(auth.hasPermission),
+);
 const canViewPurchases = computed(() => auth.hasPermission(purchaseOrderPermissions.view));
 const canViewShipments = computed(
   () => auth.hasPermission(taskPermissions.view) && auth.hasPermission(shipmentPermissions.view),
@@ -588,6 +596,7 @@ function canCancel(task: ProductionTaskItem): boolean {
 }
 function hasMoreActions(task: ProductionTaskItem): boolean {
   return (
+    canViewSummary.value ||
     (canViewShipments.value && !!task.releasedAt) ||
     (canViewAllocations.value && task.status !== 'draft') ||
     canEdit(task, 'market') ||

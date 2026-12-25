@@ -20,7 +20,7 @@ import {
   type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingReportInput,
-  type ReportDateRange,
+  type ReportSummaryFilter,
   type TrackingCardBulkCreationInput,
   type TrackingCardCreationInput,
   type TrackingCardFilter,
@@ -143,8 +143,8 @@ export class MysqlTrackingRepository extends TrackingRepository {
     return withTransaction((db) => listTrackingReports(db, filter));
   }
 
-  getReportSummary(range: ReportDateRange): Promise<StepReportSummary[]> {
-    return withTransaction((db) => readReportSummary(db, range));
+  getReportSummary(filter: ReportSummaryFilter): Promise<StepReportSummary[]> {
+    return withTransaction((db) => readReportSummary(db, filter));
   }
 
   reportAuxiliary(

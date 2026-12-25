@@ -95,7 +95,8 @@ corepack pnpm image:build:web
 | 工单怎样查备料参考，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |
 | 怎样登记烤盘、打印盘号和解除占用？ | [烤盘绑定](apps/api/src/modules/production/docs/tracking.md#烤盘怎样登记和周转)（管理端暂时隐藏） |
 | 怎样建卡、扫码报工、绑定实物码或登记报废？ | [追踪卡和工作台](apps/api/src/modules/production/docs/tracking.md#一盘实物怎样报工) |
-| 怎样按工序或操作员汇总报工量、核对报废率？ | [生产追踪与报工 → 报工汇总](apps/api/src/modules/production/docs/workbench-reporting.md#报工汇总的数量怎么算) |
+| 怎样按工序或操作员汇总报工量、核对报废率？ | [生产汇总 → 报工汇总](apps/api/src/modules/production/docs/workbench-reporting.md#报工汇总的数量怎么算) |
+| 怎样按任务核对领退料、试算单件材料费？ | [生产汇总 → 用料与核算](apps/api/src/modules/production/docs/material-demand.md#怎样按任务试算材料费) |
 | 组长怎样按卡报工、登记开工前的辅助工作、更正报工的操作员和数量？ | [工作台报工](apps/api/src/modules/production/docs/workbench-reporting.md) |
 | 项目覆盖哪些业务？ | [产品范围](docs/product-scope.md) |
 | 哪个模块可以读写数据，代码如何分层？ | [工程结构与模块分工](docs/architecture.md) |

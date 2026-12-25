@@ -172,26 +172,29 @@ export class ReportSummaryQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(reportTypes)
   reportType?: ReportType;
-  @ApiProperty({ format: 'date', description: '报工开始日期，按北京时间计算，含当天。' })
+  @ApiPropertyOptional({ format: 'date', description: '报工开始日期，按北京时间计算，含当天。' })
+  @ValidateIf((_object, value) => value !== undefined)
   @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
-  startDate!: string;
+  startDate?: string;
 
-  @ApiProperty({ format: 'date', description: '报工结束日期，含当天。查单日时与开始日期相同。' })
+  @ApiPropertyOptional({
+    format: 'date',
+    description: '报工结束日期，含当天。查单日时与开始日期相同。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
   @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
-  endDate!: string;
+  endDate?: string;
+
+  @ApiPropertyOptional(databaseId)
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  taskId?: string;
 }
 
-export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
-  @ApiPropertyOptional({ description: '只看有报废或无报废的工序作业。' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Transform(toQueryBoolean)
-  @IsBoolean()
-  hasScrap?: boolean;
-  @ApiPropertyOptional({ enum: reportTypes, enumName: 'ReportType' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsIn(reportTypes)
-  reportType?: ReportType;
-
+export class TrackingReportQueryDto extends IntersectionType(
+  WorkOrderPageQueryDto,
+  ReportSummaryQueryDto,
+) {
   @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
@@ -213,20 +216,27 @@ export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
   @MaxTextLength(workOrderMaxLength.keyword)
   leaderKeyword?: string;
 
-  @ApiPropertyOptional({ format: 'date' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
-  startDate?: string;
-
-  @ApiPropertyOptional({ format: 'date' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @ValidateBy({ name: 'reportDate', validator: { validate: isWorkOrderDate } })
-  endDate?: string;
-
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  taskId?: string;
+  operatorId?: string;
+
+  @ApiPropertyOptional({ description: '是否未登记操作员。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  unassignedOperator?: boolean;
+
+  @ApiPropertyOptional({ ...databaseId, description: '标准工序 ID，包含在任务工序上登记的报工。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  processStepId?: string;
+
+  @ApiPropertyOptional({ description: '是否按标准工序单独登记。' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  standaloneStep?: boolean;
 
   @ApiPropertyOptional(databaseId)
   @ValidateIf((_object, value) => value !== undefined)
@@ -726,6 +736,7 @@ export class AuxiliaryReportDto
     'id',
     'taskId',
     'taskNo',
+    'productName',
     'stepCode',
     'stepName',
     'inputQuantity',
@@ -789,6 +800,9 @@ export class StepReportSummaryDto
   ])
   implements StepReportSummary
 {
+  @ApiProperty({ format: 'date', description: '报工日期，按北京时间计算。' })
+  reportDate!: string;
+
   @ApiProperty({ ...nullableId, description: '任务工序 ID。按标准工序单独登记时为空。' })
   stepId!: string | null;
 

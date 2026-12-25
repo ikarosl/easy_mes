@@ -1,26 +1,57 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { formatQuantity } from '../work-orders/work-order-presentation';
-import type { SummaryTask } from './summary-preview';
+import { computed, ref, shallowRef, watch } from 'vue';
+import type {
+  ListProductionTaskOutputsReceipt,
+  ProductionTaskDetailDto,
+  WorkOrderOutputPageDto,
+} from '../../../api/generated/api.schemas';
+import { listProductionTaskOutputs } from '../../../api/generated/production-tasks';
+import PaginationFooter from '../../../components/PaginationFooter.vue';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { formatOrderTime, formatQuantity } from '../work-orders/work-order-presentation';
 
-const props = defineProps<{ task: SummaryTask; output: number }>();
-const inbound = computed(() =>
-  props.task.outputs.reduce((sum, row) => sum + (row.inboundNo ? row.quantity : 0), 0),
-);
+const props = defineProps<{ task: ProductionTaskDetailDto }>();
 const quantities = computed(() => [
-  { label: '订单数量', value: props.task.planned },
-  { label: '已确认产出', value: props.output },
-  { label: '已入库', value: inbound.value },
-  { label: '待入库', value: props.output - inbound.value },
+  { label: '订单数量', value: props.task.plannedQuantity },
+  { label: '已确认产出', value: props.task.finalOutput.availableQuantity },
+  { label: '已入库', value: props.task.finalOutput.inboundQuantity },
+  { label: '待入库', value: props.task.finalOutput.pendingInboundQuantity },
 ]);
-const progress = computed(() => (props.output / props.task.planned) * 100);
-const showOutputs = ref(false);
-const filter = ref('all');
-const outputs = computed(() =>
-  props.task.outputs.filter(
-    (item) => filter.value === 'all' || Boolean(item.inboundNo) === (filter.value === 'received'),
-  ),
+const progress = computed(
+  () => (props.task.finalOutput.availableQuantity / props.task.plannedQuantity) * 100,
 );
+const showOutputs = ref(false);
+const filter = ref<ListProductionTaskOutputsReceipt>('confirmed');
+const pageSize = ref(10);
+const records = shallowRef<WorkOrderOutputPageDto>();
+const loading = ref(false);
+const failed = ref(false);
+const reads = useLatestReadRequest(() => {
+  loading.value = false;
+});
+
+async function load(page = 1) {
+  const read = reads.begin();
+  loading.value = true;
+  failed.value = false;
+  try {
+    const { data } = await listProductionTaskOutputs(
+      props.task.id,
+      { page, pageSize: pageSize.value, receipt: filter.value },
+      { signal: read.signal, skipErrorHandling: true },
+    );
+    if (read.isCurrent()) records.value = data;
+  } catch {
+    if (read.isCurrent()) failed.value = true;
+  } finally {
+    if (read.isCurrent()) loading.value = false;
+  }
+}
+watch([showOutputs, filter, pageSize], () => {
+  records.value = undefined;
+  if (showOutputs.value) void load();
+  else reads.invalidate();
+});
 </script>
 
 <template>
@@ -34,13 +65,15 @@ const outputs = computed(() =>
         :key="entry.label"
       >
         <dt>{{ entry.label }}</dt>
-        <dd>{{ formatQuantity(entry.value) }} <small>pcs</small></dd>
+        <dd>
+          {{ formatQuantity(entry.value) }} <small>{{ task.unit }}</small>
+        </dd>
       </div>
     </dl>
     <div class="progress">
       <div class="progress-label">
         <span>任务产出进度</span>
-        <strong>{{ formatQuantity(progress) }}%</strong>
+        <strong>{{ formatQuantity(Number(progress.toFixed(2))) }}%</strong>
       </div>
       <el-progress
         aria-label="任务产出进度"
@@ -54,12 +87,12 @@ const outputs = computed(() =>
       link
       @click="showOutputs = true"
     >
-      产出记录（{{ task.outputs.length }} 笔）
+      已确认产出记录（{{ task.finalOutput.confirmedOutputCount }} 笔）
     </el-button>
 
     <el-drawer
       v-model="showOutputs"
-      title="产出记录"
+      title="已确认产出记录"
       size="min(960px, 100%)"
       :lock-scroll="false"
       :close-on-click-modal="false"
@@ -68,33 +101,47 @@ const outputs = computed(() =>
     >
       <div class="detail-section-heading">
         <div class="detail-section-label">
-          <strong>{{ task.taskNo }} / {{ task.product }}</strong>
-          <small>共 {{ outputs.length }} 笔</small>
+          <strong>{{ task.taskNo }} {{ task.productName }}</strong>
+          <small>只列当前产品和单位的已确认产出。完整历史请到「生产任务」查看。</small>
         </div>
         <el-radio-group
           v-model="filter"
           aria-label="入库状态"
           size="small"
         >
-          <el-radio-button value="all">全部</el-radio-button>
+          <el-radio-button value="confirmed">全部</el-radio-button>
           <el-radio-button value="pending">待入库</el-radio-button>
           <el-radio-button value="received">已入库</el-radio-button>
         </el-radio-group>
       </div>
+      <el-alert
+        v-if="failed"
+        type="error"
+        :closable="false"
+      >
+        产出记录加载失败。<el-button
+          link
+          type="primary"
+          @click="load()"
+          >重试</el-button
+        >
+      </el-alert>
       <el-table
-        :data="outputs"
-        :empty-text="task.outputs.length ? '没有符合条件的产出记录' : '尚未登记产出'"
+        v-else
+        v-loading="loading"
+        :data="records?.items ?? []"
+        empty-text="没有符合条件的已确认产出"
       >
         <el-table-column
           label="产出编号"
-          prop="no"
+          prop="id"
           min-width="108"
         />
         <el-table-column
           label="来源"
           min-width="168"
         >
-          <template #default="{ row }">{{ row.card ?? '手动登记' }}</template>
+          <template #default="{ row }">{{ row.cardNo ?? '手动登记' }}</template>
         </el-table-column>
         <el-table-column
           label="产出量"
@@ -102,15 +149,16 @@ const outputs = computed(() =>
           align="right"
         >
           <template #default="{ row }"
-            ><strong>{{ row.quantity }}</strong> pcs</template
+            ><strong>{{ formatQuantity(row.quantity) }}</strong> {{ row.unit }}</template
           >
         </el-table-column>
         <el-table-column
           label="登记时间"
-          prop="time"
-          min-width="155"
+          min-width="165"
           align="center"
-        />
+        >
+          <template #default="{ row }">{{ formatOrderTime(row.confirmedAt) }}</template>
+        </el-table-column>
         <el-table-column
           label="入库状态"
           min-width="94"
@@ -118,10 +166,10 @@ const outputs = computed(() =>
         >
           <template #default="{ row }">
             <el-tag
-              :type="row.inboundNo ? 'success' : 'warning'"
+              :type="row.inboundOrderNo ? 'success' : 'warning'"
               size="small"
             >
-              {{ row.inboundNo ? '已入库' : '待入库' }}
+              {{ row.inboundOrderNo ? '已入库' : '待入库' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -129,9 +177,19 @@ const outputs = computed(() =>
           label="入库单号"
           min-width="135"
         >
-          <template #default="{ row }">{{ row.inboundNo ?? '—' }}</template>
+          <template #default="{ row }">{{ row.inboundOrderNo ?? '—' }}</template>
         </el-table-column>
       </el-table>
+      <PaginationFooter
+        v-if="records && !failed"
+        v-model:page-size="pageSize"
+        :total="records.total"
+        :current-page="records.page"
+        :disabled="loading"
+        total-suffix="笔"
+        compact
+        @page-change="load"
+      />
     </el-drawer>
   </section>
 </template>

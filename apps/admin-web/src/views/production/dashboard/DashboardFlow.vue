@@ -179,7 +179,7 @@
     class="hint"
   >
     图中只统计登记在任务工序上的辅助报工。按标准工序单独登记的，请到<router-link
-      :to="{ name: 'production-tracking', query: { view: 'summary', taskId } }"
+      :to="{ name: 'production-task-summary', query: { view: 'reports', taskId } }"
       >报工汇总</router-link
     >选日期核对。
   </p>

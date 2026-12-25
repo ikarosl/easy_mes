@@ -1,9 +1,11 @@
+import type { BatchPriceSource } from '@mes/contracts/inventory';
 import { withTransaction } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { stockMaterialDemandsQuery } from '../../../../production/public.js';
 import { materialAllocationsQuery } from '../../../allocation/infrastructure/mysql-material-allocation-facts.js';
 import type { InventoryPage } from '../../../application/stock-queries.js';
 import { sortedStockIds } from '../../../infrastructure/stock-write-shared.js';
+import { readBatchPurchaseUnitPrices } from '../../../pricing/infrastructure/queries/read-inventory-pricing.js';
 import type {
   ProductionIssueCandidate,
   ProductionReturnCandidate,
@@ -67,6 +69,72 @@ const originalIssueFrom = `FROM outbound_detail issue_line
 const returnFrom = `FROM inbound_detail return_line
     JOIN inbound_order return_order ON return_order.id = return_line.inbound_id
     WHERE return_line.is_removed = 0 AND return_order.source_type = 'production_return'`;
+
+export interface TaskMaterialIssue {
+  id: string;
+  demandId: string;
+  materialId: string;
+  batchId: string;
+  batchCode: string;
+  orderNo: string;
+  quantity: number;
+  priceSource: BatchPriceSource | null;
+  manualUnitPrice: string | null;
+  purchaseUnitPrice: string | null;
+  returns: { orderNo: string; quantity: number }[];
+}
+
+type IssueWithReturn = RowDataPacket &
+  Omit<TaskMaterialIssue, 'returns' | 'purchaseUnitPrice'> & {
+    returnNo: string | null;
+    returnQuantity: number | null;
+  };
+
+/** 退料按原领料明细冲减，同一批次多次领用时仍可逐笔选择试算单价。 */
+export async function readTaskMaterialIssues(
+  db: PoolConnection,
+  taskId: string,
+): Promise<TaskMaterialIssue[]> {
+  const [rows] = await db.execute<IssueWithReturn[]>(
+    `SELECT CAST(i.id AS CHAR) AS id, CAST(a.demand_id AS CHAR) AS demandId,
+        CAST(i.material_id AS CHAR) AS materialId, CAST(i.batch_id AS CHAR) AS batchId,
+        i.batch_code AS batchCode, i.outbound_no AS orderNo, i.effective_quantity AS quantity,
+        i.price_source AS priceSource, i.manual_unit_price AS manualUnitPrice,
+        r.inbound_no AS returnNo, r.effective_quantity AS returnQuantity
+     FROM (
+       SELECT issue_line.id, issue_line.material_allocation_id, issue_line.material_id,
+         issue_line.batch_id, issue_line.effective_quantity, issue_order.outbound_no,
+         b.batch_code, b.price_source, b.manual_unit_price
+       ${originalIssueFrom} AND issue_line.production_task_id = ${idParameter}
+     ) i
+     JOIN inventory_material_allocation a ON a.id = i.material_allocation_id
+     LEFT JOIN (
+       SELECT return_line.id, return_line.original_issue_detail_id,
+         return_line.effective_quantity, return_order.inbound_no
+       ${returnFrom} AND return_order.status = 'completed'
+     ) r ON r.original_issue_detail_id = i.id
+     ORDER BY i.id, r.id`,
+    [taskId],
+  );
+  const batchIds = [...new Set(rows.map(({ batchId }) => batchId))];
+  const prices = await readBatchPurchaseUnitPrices(db, batchIds);
+  const issues = new Map<string, TaskMaterialIssue>();
+  for (const { returnNo, returnQuantity, ...line } of rows) {
+    let issue = issues.get(line.id);
+    if (!issue) {
+      issue = {
+        ...line,
+        quantity: Number(line.quantity),
+        purchaseUnitPrice: prices.get(line.batchId) ?? null,
+        returns: [],
+      };
+      issues.set(line.id, issue);
+    }
+    if (returnNo !== null && returnQuantity !== null)
+      issue.returns.push({ orderNo: returnNo, quantity: Number(returnQuantity) });
+  }
+  return [...issues.values()];
+}
 
 function returnSourcesSql(filter = '') {
   const returned = `COALESCE((SELECT SUM(return_line.effective_quantity) ${returnFrom}

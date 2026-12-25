@@ -12,23 +12,8 @@
         label="报工历史"
         name="history"
       />
-      <el-tab-pane
-        label="报工汇总"
-        name="summary"
-      />
     </el-tabs>
-    <KeepAlive>
-      <ReportSummary
-        v-if="view === 'summary'"
-        :task-id="taskId"
-        :task-label="taskLabel"
-        @select-task="selectSummaryTask"
-      />
-    </KeepAlive>
-    <section
-      v-if="view !== 'summary'"
-      class="panel query-panel"
-    >
+    <section class="panel query-panel">
       <el-form
         :inline="true"
         class="query-form"
@@ -260,10 +245,7 @@
       </template>
     </section>
 
-    <section
-      v-if="view !== 'summary'"
-      class="panel list-panel"
-    >
+    <section class="panel list-panel">
       <TableToolbar>
         <template #tools>
           <el-button
@@ -582,7 +564,6 @@ import { useActivePageSerialScan } from '../../../devices/serial-scanner/use-act
 import { useAuthStore } from '../../../stores/auth';
 import { lastTaskChange } from '../tasks/task-changes';
 import { taskStatusMeta } from '../tasks/task-presentation';
-import ReportSummary from './ReportSummary.vue';
 import TrackingAbnormalityTags from './TrackingAbnormalityTags.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingCardDetailDialog from './TrackingCardDetailDialog.vue';
@@ -624,8 +605,8 @@ const stepId = ref('');
 const status = ref<(typeof trackingCardStatuses)[number] | ''>('');
 const resolution = ref<keyof typeof abnormalityResolutionLabels | ''>('');
 const keyword = ref('');
-function trackingView(name: unknown): 'cards' | 'history' | 'summary' {
-  return name === 'summary' || name === 'history' ? name : 'cards';
+function trackingView(name: unknown): 'cards' | 'history' {
+  return name === 'history' ? name : 'cards';
 }
 const view = ref(trackingView(route.query.view));
 function changeView(name: string | number): void {
@@ -635,10 +616,18 @@ function changeView(name: string | number): void {
     query: { view: name === 'cards' ? undefined : name, taskId: taskId.value ?? undefined },
   });
 }
-function selectSummaryTask(id?: string): void {
-  void router.replace({ name: 'production-tracking', query: { view: 'summary', taskId: id } });
-}
-type ReportQuery = NonNullable<Parameters<typeof listProductionTrackingReports>[0]>;
+type ReportQuery = Pick<
+  NonNullable<Parameters<typeof listProductionTrackingReports>[0]>,
+  | 'taskId'
+  | 'stepId'
+  | 'reportType'
+  | 'hasScrap'
+  | 'startDate'
+  | 'endDate'
+  | 'stepKeyword'
+  | 'operatorKeyword'
+  | 'leaderKeyword'
+>;
 const reportFilter = ref<ReportQuery>({});
 const reportDates = ref<[string, string] | null>(null);
 const appliedReports = shallowRef<ReportQuery>({});
@@ -812,10 +801,6 @@ watch(
     taskId.value = typeof id === 'string' && trackingIdPattern.test(id) ? id : null;
     stepId.value = typeof step === 'string' && trackingIdPattern.test(step) ? step : '';
     view.value = trackingView(query.view);
-    if (view.value === 'summary') {
-      clearSelection();
-      return;
-    }
     keyword.value = typeof query.keyword === 'string' ? query.keyword : '';
     status.value = trackingCardStatuses.find((item) => item === query.status) ?? '';
     resolution.value =
@@ -847,19 +832,10 @@ watch(
 
 watch(lastTrackingChange, (change) => {
   if (!change) return;
-  if (view.value === 'summary') {
-    if (taskId.value === change.taskId) void refreshContext();
-    return;
-  }
   if (!applied.value.taskId || applied.value.taskId === change.taskId) refresh();
 });
 watch(lastTaskChange, (change) => {
-  if (
-    view.value === 'summary' ||
-    !change ||
-    (applied.value.taskId && applied.value.taskId !== change.taskId)
-  )
-    return;
+  if (!change || (applied.value.taskId && applied.value.taskId !== change.taskId)) return;
   clearSelection();
   void current.value.refresh();
 });

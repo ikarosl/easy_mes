@@ -2,10 +2,10 @@
 import { computed } from 'vue';
 import type { ReportGroup, ReportGrouping } from '../tracking/report-groups';
 import ReportSummaryChart from '../tracking/ReportSummaryChart.vue';
-import type { PreviewReport } from './report-preview';
+import type { StepReportSummaryDto } from '../../../api/generated/api.schemas';
 
 const props = defineProps<{
-  rows: PreviewReport[];
+  rows: StepReportSummaryDto[];
   groups: ReportGroup[];
   grouping: ReportGrouping;
   showDaily: boolean;
@@ -14,14 +14,20 @@ const props = defineProps<{
 const days = computed(() => {
   const totals = new Map<string, { trackingQuantity: number; auxiliaryQuantity: number }>();
   for (const row of props.rows) {
-    const day = totals.get(row.date) ?? { trackingQuantity: 0, auxiliaryQuantity: 0 };
+    const day = totals.get(row.reportDate) ?? { trackingQuantity: 0, auxiliaryQuantity: 0 };
     day.trackingQuantity += row.trackingQuantity;
     day.auxiliaryQuantity += row.auxiliaryQuantity;
-    totals.set(row.date, day);
+    totals.set(row.reportDate, day);
   }
+  const fullDate =
+    props.rows[0]?.reportDate.slice(0, 4) !== props.rows.at(-1)?.reportDate.slice(0, 4);
   return [...totals.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, quantities]) => ({ title: date.slice(5), subtitle: '', ...quantities }));
+    .map(([date, quantities]) => ({
+      title: fullDate ? date : date.slice(5),
+      subtitle: '',
+      ...quantities,
+    }));
 });
 const comparisonTitle = computed(() =>
   props.grouping === 'operator' ? '操作员报工量对比' : '任务工序报工量对比',
@@ -46,7 +52,7 @@ const columnWidth = computed(() => (props.grouping === 'operator' ? 76 : 116));
       >
         <ReportSummaryChart
           :groups="days"
-          :column-width="60"
+          :column-width="days[0]?.title.length > 5 ? 90 : 60"
         />
       </div>
     </section>

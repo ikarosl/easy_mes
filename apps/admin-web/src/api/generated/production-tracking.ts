@@ -195,10 +195,11 @@ export const listAuxiliaryCorrections = (
   );
 };
 /**
- * @summary 按任务、工序和操作员汇总日期区间内的报工，按各组最后报工时间倒序返回
+ * 报工起止日期须同时填写。只查一张任务时可省略起止日期，汇总任务全程。
+ * @summary 按日期、任务、工序和操作员汇总报工，按各组最后报工时间倒序返回
  */
 export const getProductionReportSummary = (
-  params: GetProductionReportSummaryParams,
+  params?: GetProductionReportSummaryParams,
   options?: SecondParameter<typeof apiRequest<StepReportSummaryDto[]>>,
 ) => {
   return apiRequest<StepReportSummaryDto[]>(

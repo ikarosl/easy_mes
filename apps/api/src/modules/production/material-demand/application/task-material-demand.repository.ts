@@ -1,3 +1,4 @@
+import type { TaskMaterialIssue } from '../../../inventory/public.js';
 import type {
   TaskCommandContext,
   TaskPage,
@@ -45,6 +46,10 @@ export abstract class TaskMaterialDemandRepository {
   ): Promise<T>;
   abstract checkTask(taskId: string): Promise<void>;
   abstract list(taskId: string, page: TaskPagination): Promise<TaskPage<StoredTaskMaterialDemand>>;
+  abstract summary(taskId: string): Promise<{
+    demands: StoredTaskMaterialDemand[];
+    issues: TaskMaterialIssue[];
+  }>;
   abstract listGroups(taskId: string, page: TaskPagination): Promise<TaskMaterialDemandGroupPage>;
   abstract listGroupDemands(
     taskId: string,

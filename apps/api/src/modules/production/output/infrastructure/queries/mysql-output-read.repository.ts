@@ -11,6 +11,7 @@ import type {
 import {
   OutputReadRepository,
   type OutputOwner,
+  type OutputReceiptFilter,
   type OutputScope,
   type ProductionOutputPage,
   type ProductionOutputRecord,
@@ -48,6 +49,7 @@ type OutputRow = RowDataPacket &
   >;
 
 const outputFrom = 'FROM production_output o JOIN production_task t ON t.id = o.task_id';
+const currentOutput = "o.status = 'confirmed' AND o.product_id = t.product_id AND o.unit = t.unit";
 const ownerColumn = { task: 'o.task_id', workOrder: 't.work_order_id' };
 
 function summary(owner: OutputOwner, row?: OutputTotalsRow): WorkOrderFinalOutput {
@@ -81,7 +83,7 @@ export class MysqlOutputReadRepository extends OutputReadRepository {
         ${outputFrom}
         LEFT JOIN inbound_detail d ON d.production_output_id = o.id
         WHERE ${ownerId} IN (${owners.map(() => 'CAST(? AS UNSIGNED)').join(', ')})
-          AND o.status = 'confirmed' AND o.product_id = t.product_id AND o.unit = t.unit
+          AND ${currentOutput}
         GROUP BY ${ownerId}`,
         owners.map((owner) => owner.id),
       ),
@@ -94,17 +96,23 @@ export class MysqlOutputReadRepository extends OutputReadRepository {
     scope: OutputScope,
     owner: OutputOwner,
     page: WorkOrderPagination,
+    receipt?: OutputReceiptFilter,
   ): Promise<ProductionOutputPage> {
     return withTransaction(async (db) => {
-      const source = `${outputFrom} WHERE ${ownerColumn[scope]} = CAST(? AS UNSIGNED)`;
+      // 任务详情保留全部历史。生产汇总只核对计入当前累计产出的记录。
+      let source = `${outputFrom} WHERE ${ownerColumn[scope]} = CAST(? AS UNSIGNED)`;
+      if (receipt) source += ` AND ${currentOutput}`;
+      if (receipt === 'received' || receipt === 'pending') {
+        source += ` AND ${receipt === 'pending' ? 'NOT ' : ''}EXISTS (
+          SELECT 1 FROM inbound_detail d WHERE d.production_output_id = o.id)`;
+      }
       const [[count]] = await db.execute<(RowDataPacket & { total: string })[]>(
         `SELECT COUNT(*) AS total ${source}`,
         [owner.id],
       );
       const total = Number(count.total);
-      const finalOutput = total
-        ? (await this.summaries(scope, [owner])).get(owner.id)!
-        : summary(owner);
+      const finalOutput =
+        total || receipt ? (await this.summaries(scope, [owner])).get(owner.id)! : summary(owner);
       if (page.page > Math.ceil(total / page.pageSize))
         return { ...page, total, finalOutput, items: [] };
       const [rows] = await db.query<OutputRow[]>(

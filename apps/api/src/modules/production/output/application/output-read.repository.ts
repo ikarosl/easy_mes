@@ -5,6 +5,8 @@ import type {
 } from '../../application/ports/work-order.repository.js';
 
 export type OutputScope = 'task' | 'workOrder';
+export const outputReceiptFilters = ['confirmed', 'pending', 'received'] as const;
+export type OutputReceiptFilter = (typeof outputReceiptFilters)[number];
 export interface OutputOwner {
   id: string;
   plannedQuantity: number;
@@ -52,5 +54,6 @@ export abstract class OutputReadRepository {
     scope: OutputScope,
     owner: OutputOwner,
     page: WorkOrderPagination,
+    receipt?: OutputReceiptFilter,
   ): Promise<ProductionOutputPage>;
 }

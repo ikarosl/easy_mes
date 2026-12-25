@@ -1,8 +1,15 @@
 import { RequireVisibleTask } from '../../tasks/presentation/http/visible-task.guard.js';
+import {
+  batchPricingPermissions,
+  productionIssuePermissions,
+  productionReturnPermissions,
+} from '@mes/contracts/inventory';
 import { taskPermissions, workOrderPermissions } from '@mes/contracts/production';
+import { permissionMatches } from '@mes/utils';
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -28,8 +35,13 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { ApiRequest } from '../../../../common/http/request-context.middleware.js';
 import { readIdempotencyKey } from '../../../../common/idempotency/idempotency-key.js';
-import { CurrentActorId, RequirePermission } from '../../../../common/security/auth.decorators.js';
+import {
+  CurrentActor,
+  CurrentActorId,
+  RequirePermission,
+} from '../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../presentation/http/api-error.dto.js';
+import type { IdentityPrincipal } from '../../../identity/public.js';
 import {
   WorkOrderIdParamDto,
   WorkOrderPageQueryDto,
@@ -51,6 +63,7 @@ import {
   TaskMaterialPreviewDto,
   TaskMaterialRequestResultDto,
   TaskMaterialOptionPageDto,
+  TaskMaterialSummaryDto,
 } from './task-material-demand.dto.js';
 
 const idempotencyHeader = {
@@ -80,6 +93,28 @@ export class TaskMaterialDemandController {
     @Query() query: WorkOrderPageQueryDto,
   ): Promise<TaskMaterialDemandPageDto> {
     return this.service.list(id, query);
+  }
+
+  @Get('summary')
+  @RequirePermission(taskPermissions.view)
+  @ApiOperation({
+    operationId: 'getTaskMaterialSummary',
+    summary: '查询单个任务全部用料、领退料和试算单价',
+  })
+  @ApiOkResponse({ type: TaskMaterialSummaryDto })
+  summary(
+    @Param() { id }: WorkOrderIdParamDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<TaskMaterialSummaryDto> {
+    const required = [
+      productionIssuePermissions.view,
+      productionReturnPermissions.view,
+      batchPricingPermissions.view,
+    ];
+    if (!required.every((code) => permissionMatches(actor.permissions, code))) {
+      throw new ForbiddenException('用料与核算需要查看生产领料、生产退料和批次取价的权限。');
+    }
+    return this.service.summary(id);
   }
 
   @Get('initial-preview')

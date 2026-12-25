@@ -3,6 +3,7 @@ import type { PoolConnection } from 'mysql2/promise';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
 import {
   readPurchasePricingQuote,
+  readPurchasePricingQuotes,
   type PurchasePricingQuote,
 } from '../../../../procurement/public.js';
 import type { InventoryPage } from '../../../application/stock-queries.js';
@@ -21,6 +22,30 @@ import {
   readResolvedPricingBatch,
 } from './batch-pricing-queries.js';
 import { readPurchaseInboundQuantities } from '../../../infrastructure/queries/inbound-quantities.js';
+import { readPostedBatchPurchases } from '../../../infrastructure/queries/posted-batch-purchases.js';
+
+/** 按采购行的全部已确认入库量取价，同一采购行的多个批次共用未舍入的单价。 */
+export async function readBatchPurchaseUnitPrices(
+  db: PoolConnection,
+  batchIds: string[],
+): Promise<Map<string, string | null>> {
+  const owners = await readPostedBatchPurchases(db, batchIds, false);
+  const byBatch = new Map<string, string>();
+  for (const [batchId, lineIds] of owners) {
+    const lineId = lineIds.values().next().value;
+    if (lineIds.size === 1 && lineId) byBatch.set(batchId, lineId);
+  }
+  const lineIds = [...new Set(byBatch.values())];
+  const quotes = await readPurchasePricingQuotes(lineIds);
+  const quantities = await readPurchaseInboundQuantities(db, lineIds);
+  const prices = new Map<string, string | null>();
+  for (const [id, quote] of quotes) {
+    prices.set(id, pricePurchaseStock(quote, quantities.get(id) ?? '0').purchaseUnitPrice);
+  }
+  const result = new Map<string, string | null>();
+  for (const [batchId, id] of byBatch) result.set(batchId, prices.get(id) ?? null);
+  return result;
+}
 
 async function getPurchaseStockPrice(
   db: PoolConnection,

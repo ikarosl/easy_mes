@@ -31,8 +31,13 @@ import {
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { isWorkOrderDate } from '../../../domain/work-order.js';
 import {
+  outputReceiptFilters,
+  type OutputReceiptFilter,
+} from '../../../output/application/output-read.repository.js';
+import {
   PageDto,
   WorkOrderFinalOutputDto,
+  WorkOrderPageQueryDto,
   WorkOrderReasonDto,
   WorkOrderSearchQueryDto,
   WorkOrderVersionDto,
@@ -67,6 +72,16 @@ const plannedQuantity = { type: 'integer' as const, minimum: 1, maximum: workOrd
 const nullableDate = { type: String, format: 'date', nullable: true, example: '2026-12-01' };
 const nullableReason = { ...nullableString, maxLength: workOrderMaxLength.reason };
 const nullableRemark = { ...nullableString, maxLength: workOrderMaxLength.remark };
+
+export class TaskOutputQueryDto extends WorkOrderPageQueryDto {
+  @ApiPropertyOptional({
+    enum: [...outputReceiptFilters],
+    description: '按当前产品与单位查已确认产出，可限待入库或已入库。不传时查全部历史。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(outputReceiptFilters)
+  receipt?: OutputReceiptFilter;
+}
 
 export class ProductionTaskSearchQueryDto extends WorkOrderSearchQueryDto {
   @ApiPropertyOptional(databaseId)

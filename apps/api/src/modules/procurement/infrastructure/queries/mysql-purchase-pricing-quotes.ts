@@ -33,17 +33,26 @@ export async function readPurchaseSourceLines(
   });
 }
 
-export function readPurchasePricingQuote(
+export async function readPurchasePricingQuote(
   id: string,
   eligibleOnly = false,
 ): Promise<PurchasePricingQuote | null> {
+  return (await readPurchasePricingQuotes([id], eligibleOnly)).get(id) ?? null;
+}
+
+export async function readPurchasePricingQuotes(
+  ids: readonly string[],
+  eligibleOnly = false,
+): Promise<Map<string, PurchasePricingQuote>> {
+  if (!ids.length) return new Map();
   return withTransaction(async (db) => {
-    const [[quote]] = await db.execute<(RowDataPacket & PurchasePricingQuote)[]>(
+    const [quotes] = await db.execute<(RowDataPacket & PurchasePricingQuote)[]>(
       `SELECT ${quoteColumns} ${quoteTables}
-       WHERE l.id = CAST(? AS UNSIGNED) ${eligibleOnly ? `AND ${eligible}` : ''}`,
-      [id],
+       WHERE l.id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(', ')})
+       ${eligibleOnly ? `AND ${eligible}` : ''}`,
+      [...ids],
     );
-    return quote ?? null;
+    return new Map(quotes.map((quote) => [quote.purchaseOrderLineId, quote]));
   });
 }
 

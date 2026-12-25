@@ -36,6 +36,7 @@ import type {
   TaskMaterialOptionPageDto,
   TaskMaterialPreviewDto,
   TaskMaterialRequestResultDto,
+  TaskMaterialSummaryDto,
   UpdateProductionTaskDto,
   WorkOrderOutputPageDto,
   WorkOrderOwnerOptionPageDto,
@@ -78,6 +79,21 @@ export const listTaskMaterialDemands = (
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands`,
       method: 'GET',
       params,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询单个任务全部用料、领退料和试算单价
+ */
+export const getTaskMaterialSummary = (
+  id: string,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialSummaryDto>>,
+) => {
+  return apiRequest<TaskMaterialSummaryDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/summary`,
+      method: 'GET',
     },
     options,
   );
@@ -485,6 +501,9 @@ export type ListProductionTaskOutputsResult = NonNullable<
 >;
 export type ListTaskMaterialDemandsResult = NonNullable<
   Awaited<ReturnType<typeof listTaskMaterialDemands>>
+>;
+export type GetTaskMaterialSummaryResult = NonNullable<
+  Awaited<ReturnType<typeof getTaskMaterialSummary>>
 >;
 export type PreviewTaskInitialMaterialsResult = NonNullable<
   Awaited<ReturnType<typeof previewTaskInitialMaterials>>

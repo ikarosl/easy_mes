@@ -23,7 +23,7 @@ import {
   type CorrectAuxiliaryReportInput,
   type AssignTrackingOperatorInput,
   type CorrectTrackingReportInput,
-  type ReportDateRange,
+  type ReportSummaryFilter,
   type TrackingCardBulkCreationInput,
   type TrackingCardCreationInput,
   type TrackingCardFilter,
@@ -37,7 +37,7 @@ import {
   type TrackingVisitCommandInput,
 } from './tracking.repository.js';
 
-function assertReportDates({ startDate, endDate }: Partial<ReportDateRange>): void {
+function assertReportDates({ startDate, endDate }: ReportSummaryFilter): void {
   if (startDate && endDate && startDate > endDate)
     throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '开始日期不能晚于结束日期');
 }
@@ -93,9 +93,16 @@ export class TrackingService {
     return this.repository.listAuxiliaryCorrections(id, pagination);
   }
 
-  getReportSummary(range: ReportDateRange): Promise<StepReportSummary[]> {
-    assertReportDates(range);
-    return this.repository.getReportSummary(range);
+  getReportSummary(filter: ReportSummaryFilter): Promise<StepReportSummary[]> {
+    const { taskId, startDate, endDate } = filter;
+    if (!(startDate && endDate) && !(taskId && !startDate && !endDate))
+      throw new BusinessRuleError(
+        'invalid-input',
+        'VALIDATION_ERROR',
+        '请选择完整的报工日期区间，或选择一张任务查看任务全程',
+      );
+    assertReportDates(filter);
+    return this.repository.getReportSummary(filter);
   }
 
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>> {

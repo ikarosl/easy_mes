@@ -5579,6 +5579,65 @@ export interface TaskMaterialDemandPageDto {
   items: TaskMaterialDemandLineDto[];
 }
 
+export interface TaskMaterialReturnDto {
+  orderNo: string;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+/**
+ * @nullable
+ */
+export type TaskMaterialIssueDtoPriceSource =
+  | (typeof TaskMaterialIssueDtoPriceSource)[keyof typeof TaskMaterialIssueDtoPriceSource]
+  | null;
+
+export const TaskMaterialIssueDtoPriceSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface TaskMaterialIssueDto {
+  /**
+   * 领料出库明细 ID
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  batchCode: string;
+  orderNo: string;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  quantity: number;
+  /** @nullable */
+  priceSource: TaskMaterialIssueDtoPriceSource;
+  /** @nullable */
+  manualUnitPrice: string | null;
+  /**
+   * 采购推算价，试算时使用未按显示精度舍入的值
+   * @nullable
+   */
+  purchaseUnitPrice: string | null;
+  returns: TaskMaterialReturnDto[];
+}
+
+export interface TaskMaterialSummaryDto {
+  /** 本任务全部初始和人工追加需求 */
+  demands: TaskMaterialDemandLineDto[];
+  /** 按原领料明细列出已确认的领料和退料，数量包含更正 */
+  issues: TaskMaterialIssueDto[];
+}
+
 export interface TaskMaterialBasisLineDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialId: string;
@@ -6972,6 +7031,8 @@ export interface StepReportSummaryDto {
   operatorName: string | null;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   processStepId: string;
+  /** 报工日期，按北京时间计算。 */
+  reportDate: string;
   /**
    * 任务工序 ID。按标准工序单独登记时为空。
    * @nullable
@@ -7102,6 +7163,7 @@ export const AuxiliaryReportDtoReportType = {
 } as const;
 
 export interface AuxiliaryReportDto {
+  productName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -9393,7 +9455,18 @@ export type ListProductionTaskOutputsParams = {
    * @maximum 100
    */
   pageSize?: number;
+  /** 按当前产品与单位查已确认产出，可限待入库或已入库。不传时查全部历史。 */
+  receipt?: ListProductionTaskOutputsReceipt;
 };
+
+export type ListProductionTaskOutputsReceipt =
+  (typeof ListProductionTaskOutputsReceipt)[keyof typeof ListProductionTaskOutputsReceipt];
+
+export const ListProductionTaskOutputsReceipt = {
+  confirmed: 'confirmed',
+  pending: 'pending',
+  received: 'received',
+} as const;
 
 export type ListWorkOrdersParams = {
   /**
@@ -9711,9 +9784,11 @@ export type GetProductionReportSummaryParams = {
   hasScrap?: boolean;
   reportType?: ReportType;
   /** 报工开始日期，按北京时间计算，含当天。 */
-  startDate: string;
+  startDate?: string;
   /** 报工结束日期，含当天。查单日时与开始日期相同。 */
-  endDate: string;
+  endDate?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
 };
 
 export type ListProductionTrackingReportsParams = {
@@ -9730,16 +9805,29 @@ export type ListProductionTrackingReportsParams = {
   /** 只看有报废或无报废的工序作业。 */
   hasScrap?: boolean;
   reportType?: ReportType;
+  /** 报工开始日期，按北京时间计算，含当天。 */
+  startDate?: string;
+  /** 报工结束日期，含当天。查单日时与开始日期相同。 */
+  endDate?: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  taskId?: string;
   /** @maxLength 100 */
   stepKeyword?: string;
   /** @maxLength 100 */
   operatorKeyword?: string;
   /** @maxLength 100 */
   leaderKeyword?: string;
-  startDate?: string;
-  endDate?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  taskId?: string;
+  operatorId?: string;
+  /** 是否未登记操作员。 */
+  unassignedOperator?: boolean;
+  /**
+   * 标准工序 ID，包含在任务工序上登记的报工。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  processStepId?: string;
+  /** 是否按标准工序单独登记。 */
+  standaloneStep?: boolean;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   stepId?: string;
   /**

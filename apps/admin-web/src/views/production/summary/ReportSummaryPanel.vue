@@ -1,127 +1,160 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import { Refresh } from '@element-plus/icons-vue';
+import { computed, defineAsyncComponent, onActivated, ref, shallowRef, watch } from 'vue';
 import { reportTypeLabels, reportTypes, type ReportType } from '@mes/contracts/production';
-import { shiftDate } from '../dashboard/dashboard-presentation';
-import { groupReports, type ReportGroup, type ReportGrouping } from '../tracking/report-groups';
+import type {
+  GetProductionReportSummaryParams,
+  StepReportSummaryDto,
+} from '../../../api/generated/api.schemas';
+import { getProductionReportSummary } from '../../../api/generated/production-tracking';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { useAuthStore } from '../../../stores/auth';
+import { beijingDate, shiftDate } from '../dashboard/dashboard-presentation';
+import { groupReports, type ReportGrouping } from '../tracking/report-groups';
+import { lastTrackingChange } from '../tracking/tracking-requests';
 import { formatQuantity } from '../work-orders/work-order-presentation';
-import { previewTasks } from './summary-preview';
-import { operators, previewReports, processNames, reportTotals, scrapRate } from './report-preview';
-import ReportPreviewDetails from './ReportPreviewDetails.vue';
+import {
+  allOperators,
+  allSteps,
+  matchReport,
+  operatorOptions,
+  reportGroups,
+  reportTotals,
+  scrapRate,
+  stepOptions,
+  type ReportTask,
+} from './report-summary';
+import ReportSummaryDetails from './ReportSummaryDetails.vue';
 
-const ReportPreviewCharts = defineAsyncComponent(() => import('./ReportPreviewCharts.vue'));
-const props = defineProps<{ taskNo: string }>();
-const task = computed(() => previewTasks.find((item) => item.taskNo === props.taskNo));
-const stepOptions = computed(() =>
-  task.value
-    ? task.value.steps.map((name, index) => ({
-        value: String(index + 1),
-        label: index + 1 + '. ' + name,
-      }))
-    : processNames.map((name) => ({ value: name, label: name })),
-);
+const ReportSummaryCharts = defineAsyncComponent(() => import('./ReportSummaryCharts.vue'));
+const props = defineProps<{ taskId: string | null; task: ReportTask | null }>();
+const auth = useAuthStore();
+const summary = shallowRef<StepReportSummaryDto[]>();
+const loading = ref(false);
+const failed = ref(false);
+const reads = useLatestReadRequest(() => (loading.value = false));
+const dateMode = ref<'day' | 'week' | 'month' | 'whole' | 'custom'>('month');
+const dates = ref<[string, string]>([beijingDate(), beijingDate()]);
 
-const today = previewReports[0].date;
-const weekStart = shiftDate(today, -((new Date(today).getUTCDay() + 6) % 7));
-const monthStart = today.slice(0, 7) + '-01';
-const monthEnd = new Date(monthStart);
-monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1, 0);
-const periods = {
-  day: [today, today],
-  week: [weekStart, shiftDate(weekStart, 6)],
-  month: [monthStart, monthEnd.toISOString().slice(0, 10)],
-};
-const dateMode = ref<keyof typeof periods | 'whole' | 'custom'>('month');
-const dates = ref(periods.month);
 function choosePeriod() {
-  if (dateMode.value !== 'whole' && dateMode.value !== 'custom') {
-    dates.value = periods[dateMode.value];
+  const today = beijingDate();
+  if (dateMode.value === 'day') dates.value = [today, today];
+  if (dateMode.value === 'week') {
+    const weekStart = shiftDate(today, -((new Date(today).getUTCDay() + 6) % 7));
+    dates.value = [weekStart, shiftDate(weekStart, 6)];
+  }
+  if (dateMode.value === 'month') {
+    const monthStart = today.slice(0, 7) + '-01';
+    const monthEnd = new Date(monthStart);
+    monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1, 0);
+    dates.value = [monthStart, monthEnd.toISOString().slice(0, 10)];
   }
 }
-const step = ref('');
-const operator = ref('');
+const step = shallowRef(allSteps);
+const operator = shallowRef(allOperators);
 const method = ref<ReportType | ''>('');
 const scrap = ref('');
 const grouping = ref<ReportGrouping>('operator');
 const groupingOptions = computed<ReportGrouping[]>(() =>
-  task.value ? ['taskStep', 'operator'] : ['operator', 'taskStep'],
+  props.taskId ? ['taskStep', 'operator'] : ['operator', 'taskStep'],
 );
 const showDetails = ref(false);
-
 function resetFilters() {
-  dateMode.value = task.value ? 'whole' : 'month';
-  dates.value = periods.month;
-  grouping.value = task.value ? 'taskStep' : 'operator';
-  step.value = '';
-  operator.value = '';
+  dateMode.value = props.taskId ? 'whole' : 'month';
+  choosePeriod();
+  grouping.value = props.taskId ? 'taskStep' : 'operator';
+  step.value = allSteps;
+  operator.value = allOperators;
   method.value = '';
   scrap.value = '';
   showDetails.value = false;
 }
-watch(task, resetFilters, { immediate: true });
+watch(() => props.taskId, resetFilters, { immediate: true });
 
-const rows = computed(() => {
-  const [start, end] = dates.value;
-  return previewReports.filter(
-    (row) =>
-      (dateMode.value === 'whole' || (row.date >= start && row.date <= end)) &&
-      (!props.taskNo || row.taskNo === props.taskNo) &&
-      (!step.value || (task.value ? row.stepId : row.stepName) === step.value) &&
-      (!operator.value || row.operatorId === operator.value) &&
-      (!method.value || (row.cardNo ? 'tracking' : 'auxiliary') === method.value) &&
-      (!scrap.value || row.scrapQuantity > 0 === (scrap.value === 'yes')),
-  );
+const filter = computed<GetProductionReportSummaryParams>(() => ({
+  taskId: props.taskId ?? undefined,
+  startDate: dateMode.value === 'whole' ? undefined : dates.value[0],
+  endDate: dateMode.value === 'whole' ? undefined : dates.value[1],
+  reportType: method.value || undefined,
+  hasScrap: scrap.value ? scrap.value === 'yes' : undefined,
+}));
+async function refresh() {
+  const generation = auth.sessionGeneration;
+  const read = reads.begin(() => auth.sessionGeneration === generation);
+  loading.value = true;
+  failed.value = false;
+  summary.value = undefined;
+  try {
+    const { data } = await getProductionReportSummary(filter.value, {
+      signal: read.signal,
+      skipErrorHandling: true,
+    });
+    if (read.isCurrent()) summary.value = data;
+  } catch {
+    if (read.isCurrent()) failed.value = true;
+  } finally {
+    if (read.isCurrent()) loading.value = false;
+  }
+}
+
+watch(
+  [filter, () => props.task, lastTrackingChange],
+  () => {
+    summary.value = undefined;
+    failed.value = false;
+    showDetails.value = false;
+    if (reads.isActive()) void refresh();
+  },
+  { immediate: true },
+);
+onActivated(() => {
+  if (!summary.value && !failed.value && !loading.value) void refresh();
 });
+
+const operators = computed(() => operatorOptions(summary.value ?? [], operator.value));
+const steps = computed(() =>
+  stepOptions(summary.value ?? [], Boolean(props.taskId), props.task, step.value),
+);
+const detailFilter = computed(() => ({
+  ...filter.value,
+  ...step.value.filter,
+  ...operator.value.filter,
+}));
+const rows = computed(() =>
+  (summary.value ?? []).filter((row) => matchReport(row, detailFilter.value)),
+);
+const totals = computed(() => reportTotals(rows.value));
 const metrics = computed(() => {
-  const { input, scrap, tracking, auxiliary } = reportTotals(rows.value);
+  const { input, scrap, tracking, auxiliary, count } = totals.value;
   return [
     { label: '报工量', value: formatQuantity(tracking + auxiliary) },
     { label: '投入量', value: formatQuantity(input) },
     { label: '报废量', value: formatQuantity(scrap) },
     { label: '报废率', value: scrapRate(scrap, input) },
-    { label: '报工笔数', value: formatQuantity(rows.value.length) },
+    { label: '报工笔数', value: formatQuantity(count) },
   ];
 });
-const inlineBars = computed(() => Boolean(task.value) && grouping.value === 'taskStep');
+
+const inlineBars = computed(() => Boolean(props.taskId) && grouping.value === 'taskStep');
 const showDaily = computed(
   () =>
     (!inlineBars.value || dateMode.value !== 'whole') &&
-    rows.value[0]?.date !== rows.value.at(-1)?.date,
-);
-const reportGroups = computed<ReportGroup[]>(() => {
-  const result = groupReports(rows.value, grouping.value);
-  // 查看任务全程时也列出尚未报工的工序，筛选具体记录时仅显示匹配项。
-  if (
-    !inlineBars.value ||
-    dateMode.value !== 'whole' ||
-    operator.value ||
-    method.value ||
-    scrap.value
-  )
-    return result;
-  const byStep = new Map(result.map((group) => [group.entries[0].stepId, group]));
-  const steps = stepOptions.value
-    .filter((option) => !step.value || option.value === step.value)
-    .map(
-      (option) =>
-        byStep.get(option.value) ?? {
-          key: 'empty-step-' + option.value,
-          title: option.label,
-          subtitle: '',
-          inputQuantity: 0,
-          scrapQuantity: 0,
-          trackingQuantity: 0,
-          auxiliaryQuantity: 0,
-          entries: [],
-        },
-    );
-  return [...steps, ...result.filter((group) => group.entries[0].stepId === null)];
-});
-const maxReport = computed(() =>
-  Math.max(1, ...reportGroups.value.map((row) => row.trackingQuantity + row.auxiliaryQuantity)),
+    rows.value[0]?.reportDate !== rows.value.at(-1)?.reportDate,
 );
 const groups = computed(() => {
+  // 单任务全程默认列出尚未报工的工序，筛选具体报工后仅显示匹配项。
+  const showEmpty =
+    summary.value &&
+    inlineBars.value &&
+    dateMode.value === 'whole' &&
+    !operator.value.key &&
+    !method.value &&
+    !scrap.value;
+  const taskSteps = showEmpty
+    ? props.task?.steps.filter((s) => !step.value.key || step.value.key === s.id)
+    : [];
   const other = grouping.value === 'operator' ? 'taskStep' : 'operator';
-  return reportGroups.value.map((group) => ({
+  return reportGroups(rows.value, grouping.value, taskSteps ?? []).map((group) => ({
     ...group,
     children: groupReports(group.entries, other).map((child) => ({
       ...child,
@@ -129,6 +162,9 @@ const groups = computed(() => {
     })),
   }));
 });
+const maxReport = computed(() =>
+  groups.value.reduce((max, row) => Math.max(max, row.trackingQuantity + row.auxiliaryQuantity), 1),
+);
 </script>
 
 <template>
@@ -139,7 +175,7 @@ const groups = computed(() => {
     >
       <div class="filters">
         <div class="date-field">
-          <label for="preview-report-date">报工日期</label>
+          <label for="summary-report-date">报工日期</label>
           <el-radio-group
             v-model="dateMode"
             aria-label="报工日期范围"
@@ -147,7 +183,7 @@ const groups = computed(() => {
             @change="choosePeriod"
           >
             <el-radio-button
-              v-if="task"
+              v-if="taskId"
               value="whole"
               >任务全程</el-radio-button
             >
@@ -158,7 +194,7 @@ const groups = computed(() => {
           </el-radio-group>
           <el-date-picker
             v-if="dateMode !== 'whole'"
-            :id="['preview-report-date', 'preview-report-end']"
+            :id="['summary-report-date', 'summary-report-end']"
             v-model="dates"
             type="daterange"
             range-separator="至"
@@ -166,51 +202,54 @@ const groups = computed(() => {
             :clearable="false"
             @change="dateMode = 'custom'"
           />
-          <span class="date-hint">示例以 {{ today }} 为本日</span>
+          <span class="date-hint">按北京时间统计</span>
+          <el-tooltip content="刷新报工汇总">
+            <el-button
+              :icon="Refresh"
+              :loading="loading"
+              aria-label="刷新报工汇总"
+              @click="refresh"
+            />
+          </el-tooltip>
         </div>
         <div>
-          <label for="preview-operator">操作员</label>
+          <label for="summary-operator">操作员</label>
           <el-select
-            id="preview-operator"
+            id="summary-operator"
             v-model="operator"
+            value-key="key"
             filterable
             placeholder="全部操作员"
           >
             <el-option
-              value=""
-              label="全部操作员"
-            />
-            <el-option
               v-for="item in operators"
-              :key="item.id"
-              :value="item.id"
-              :label="item.id + ' / ' + item.name"
-            />
-          </el-select>
-        </div>
-        <div>
-          <label for="preview-report-step">工序</label>
-          <el-select
-            id="preview-report-step"
-            v-model="step"
-            placeholder="全部工序"
-          >
-            <el-option
-              value=""
-              label="全部工序"
-            />
-            <el-option
-              v-for="item in stepOptions"
-              :key="item.value"
-              :value="item.value"
+              :key="item.key"
+              :value="item"
               :label="item.label"
             />
           </el-select>
         </div>
         <div>
-          <label for="preview-report-type">报工方式</label>
+          <label for="summary-report-step">工序</label>
           <el-select
-            id="preview-report-type"
+            id="summary-report-step"
+            v-model="step"
+            value-key="key"
+            filterable
+            placeholder="全部工序"
+          >
+            <el-option
+              v-for="item in steps"
+              :key="item.key"
+              :value="item"
+              :label="item.label"
+            />
+          </el-select>
+        </div>
+        <div>
+          <label for="summary-report-type">报工方式</label>
+          <el-select
+            id="summary-report-type"
             v-model="method"
             placeholder="全部"
           >
@@ -227,9 +266,9 @@ const groups = computed(() => {
           </el-select>
         </div>
         <div>
-          <label for="preview-report-scrap">报废情况</label>
+          <label for="summary-report-scrap">报废情况</label>
           <el-select
-            id="preview-report-scrap"
+            id="summary-report-scrap"
             v-model="scrap"
             placeholder="全部"
           >
@@ -255,12 +294,13 @@ const groups = computed(() => {
           :key="item.label"
         >
           <dt>{{ item.label }}</dt>
-          <dd>{{ item.value }}</dd>
+          <dd>{{ summary ? item.value : '—' }}</dd>
         </div>
       </dl>
     </section>
     <section
       class="summary-panel"
+      v-loading="loading"
       aria-label="报工汇总"
     >
       <div class="detail-section-heading">
@@ -285,17 +325,17 @@ const groups = computed(() => {
             <span>{{ reportTypeLabels.tracking }}</span>
             <span>{{ reportTypeLabels.auxiliary }}</span>
           </div>
-          <small v-if="task">每道工序分别统计报工量，成品产出以登记为准。</small>
+          <small v-if="taskId">每道工序分别统计报工量，成品产出以登记为准。</small>
         </div>
         <el-button
           type="primary"
           link
           :disabled="!rows.length"
           @click="showDetails = true"
-          >查看报工明细（{{ rows.length }} 笔）</el-button
+          >查看报工明细（{{ summary ? formatQuantity(totals.count) : '—' }} 笔）</el-button
         >
       </div>
-      <ReportPreviewCharts
+      <ReportSummaryCharts
         v-if="rows.length && (!inlineBars || showDaily)"
         :rows="rows"
         :groups="groups"
@@ -304,22 +344,28 @@ const groups = computed(() => {
         :show-comparison="!inlineBars"
       />
       <el-table
-        :key="taskNo + grouping"
+        :key="(taskId ?? '') + grouping"
         :data="groups"
         row-key="key"
-        empty-text="当前筛选条件下没有报工记录"
+        :empty-text="failed ? '报工汇总未加载，请刷新' : '当前筛选条件下没有报工记录'"
       >
         <el-table-column
           :label="grouping === 'operator' ? '操作员 / 任务工序' : '任务工序 / 操作员'"
-          :min-width="task ? 180 : 223"
+          :min-width="taskId ? 180 : 223"
         >
           <template #default="{ row }">
             <span
-              v-if="row.subtitle && row.subtitle !== taskNo"
+              v-if="row.subtitle && row.subtitle !== task?.taskNo"
               class="code"
               >{{ row.subtitle }} /
             </span>
             <span>{{ row.title }}</span>
+            <span
+              v-if="row.stepCode"
+              class="code"
+            >
+              / {{ row.stepCode }}</span
+            >
           </template>
         </el-table-column>
         <el-table-column
@@ -376,9 +422,9 @@ const groups = computed(() => {
         </el-table-column>
       </el-table>
     </section>
-    <ReportPreviewDetails
+    <ReportSummaryDetails
       v-if="showDetails"
-      :rows="rows"
+      :filter="detailFilter"
       @close="showDetails = false"
     />
   </div>
@@ -408,7 +454,7 @@ const groups = computed(() => {
   flex: 0 0 56px;
   color: var(--el-text-color-regular);
 }
-.filters .el-button {
+.filters > .el-button {
   justify-self: end;
 }
 .date-field {
@@ -418,6 +464,9 @@ const groups = computed(() => {
 .date-field :deep(.el-date-editor) {
   flex: 0 1 256px;
   min-width: 0;
+}
+.date-field .el-button {
+  margin-left: auto;
 }
 .date-hint {
   color: var(--el-text-color-secondary);
@@ -469,7 +518,8 @@ dl > div:first-child dd {
 }
 .reported {
   display: grid;
-  grid-template-columns: 1fr 44px;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
   align-items: center;
   padding-left: 8px;
 }
@@ -497,7 +547,7 @@ dl > div:first-child dd {
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
-  .filters .el-button {
+  .filters > .el-button {
     grid-column: 3;
     grid-row: 2 / 4;
     align-self: end;
@@ -507,7 +557,7 @@ dl > div:first-child dd {
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .filters .el-button {
+  .filters > .el-button {
     grid-column: 1 / -1;
     grid-row: auto;
   }

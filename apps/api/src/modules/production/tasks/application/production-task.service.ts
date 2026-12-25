@@ -16,6 +16,7 @@ import {
 import { workOrderPageDefaults } from '../../application/work-order.service.js';
 import {
   OutputReadRepository,
+  type OutputReceiptFilter,
   type ProductionOutputPage,
 } from '../../output/application/output-read.repository.js';
 import {
@@ -128,9 +129,12 @@ export class ProductionTaskService {
     return this.displayDetail(await this.repository.find(id));
   }
 
-  async listOutputs(id: string, query: Partial<TaskPagination>): Promise<ProductionOutputPage> {
+  async listOutputs(
+    id: string,
+    query: Partial<TaskPagination> & { receipt?: OutputReceiptFilter },
+  ): Promise<ProductionOutputPage> {
     const task = await this.repository.find(id);
-    return this.outputs.list('task', task, pagination(query));
+    return this.outputs.list('task', task, pagination(query), query.receipt);
   }
 
   suggestNumber(): Promise<string> {

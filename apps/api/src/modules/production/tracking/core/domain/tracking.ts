@@ -166,6 +166,7 @@ export interface AuxiliaryReport extends ReportQuantities {
   id: string;
   taskId: string;
   taskNo: string;
+  productName: string;
   processStepId: string;
   stepCode: string;
   stepName: string;
@@ -194,6 +195,7 @@ export interface StepReportSummary extends Pick<
   | 'operatorCode'
   | 'operatorName'
 > {
+  reportDate: string;
   stepId: string | null;
   stepOrder: number | null;
   inputQuantity: number;

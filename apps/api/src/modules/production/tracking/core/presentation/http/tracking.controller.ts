@@ -198,7 +198,8 @@ export class TrackingController {
   @RequirePermission(trackingPermissions.view)
   @ApiOperation({
     operationId: 'getProductionReportSummary',
-    summary: '按任务、工序和操作员汇总日期区间内的报工，按各组最后报工时间倒序返回',
+    summary: '按日期、任务、工序和操作员汇总报工，按各组最后报工时间倒序返回',
+    description: '报工起止日期须同时填写。只查一张任务时可省略起止日期，汇总任务全程。',
   })
   @ApiOkResponse({ type: [StepReportSummaryDto] })
   getReportSummary(@Query() query: ReportSummaryQueryDto): Promise<StepReportSummaryDto[]> {

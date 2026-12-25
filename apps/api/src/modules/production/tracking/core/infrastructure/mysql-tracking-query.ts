@@ -10,7 +10,7 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { cardReadyForOutputSql } from './mysql-tracking-output-condition.js';
 import { trackingInputQuantity } from './mysql-work-report.js';
 import type {
-  ReportDateRange,
+  ReportSummaryFilter,
   TrackingCardFilter,
   TrackingPage,
   TrackingPagination,
@@ -124,6 +124,7 @@ interface TrackingVisitRow extends RowDataPacket {
 }
 
 interface AuxiliaryReportRow extends RowDataPacket {
+  product_name: string;
   latest_correction_id: string | null;
   can_correct: number;
   report_type: 'auxiliary';
@@ -292,6 +293,7 @@ export async function listTrackingTaskOptions(
 }
 
 interface ReportSummaryRow extends RowDataPacket {
+  report_date: string;
   task_id: string;
   task_no: string;
   product_name: string;
@@ -313,14 +315,12 @@ interface ReportSummaryRow extends RowDataPacket {
 
 export async function readReportSummary(
   db: PoolConnection,
-  range: ReportDateRange,
+  filter: ReportSummaryFilter,
 ): Promise<StepReportSummary[]> {
-  const conditions: string[] = [];
-  const values: string[] = [range.startDate, range.endDate];
-  applyFilter(conditions, values, 'r.report_type = ?', range.reportType);
-  applyScrapFilter(conditions, range.hasScrap);
+  const { conditions, values } = reportConditions(filter);
   const [rows] = await db.execute<ReportSummaryRow[]>(
-    `SELECT d.task_id, t.task_no, t.product_name, d.step_id, s.step_order,
+    `SELECT DATE_FORMAT(d.completed_at, '%Y-%m-%d') AS report_date,
+            d.task_id, t.task_no, t.product_name, d.step_id, s.step_order,
             d.process_step_id, d.step_code, d.step_name,
             d.operator_id, d.operator_code, d.operator_name,
             d.input_quantity, d.scrap_quantity, d.tracking_count, d.tracking_quantity, d.auxiliary_count, d.auxiliary_quantity
@@ -336,9 +336,8 @@ export async function readReportSummary(
               SUM(IF(r.report_type = 'auxiliary', r.reported_quantity, 0)) OVER reports AS auxiliary_quantity
        FROM production_work_report r
        LEFT JOIN production_tracking_visit v ON v.id = r.visit_id
-       WHERE r.completed_at >= ? AND r.completed_at <= CONCAT(?, ' 23:59:59.999')
-       ${conditions.length ? ' AND ' + conditions.join(' AND ') : ''}
-       WINDOW reports AS (PARTITION BY r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id),
+       WHERE ${conditions.join(' AND ')}
+       WINDOW reports AS (PARTITION BY DATE(r.completed_at), r.task_id, COALESCE(v.task_step_id, r.auxiliary_task_step_id),
                                        r.process_step_id, r.operator_id)
      ) d
      JOIN production_task t ON t.id = d.task_id
@@ -348,6 +347,7 @@ export async function readReportSummary(
     values,
   );
   return rows.map((row) => ({
+    reportDate: row.report_date,
     taskId: row.task_id,
     taskNo: row.task_no,
     productName: row.product_name,
@@ -387,25 +387,33 @@ const reportFrom = `production_work_report r
   LEFT JOIN production_tracking_card c ON c.id = v.card_id
   LEFT JOIN production_task_step s ON s.id = COALESCE(v.task_step_id, r.auxiliary_task_step_id)`;
 
-function applyScrapFilter(conditions: string[], hasScrap?: boolean) {
-  if (hasScrap !== undefined)
-    conditions.push(hasScrap ? 'r.scrap_quantity > 0' : 'r.scrap_quantity = 0');
+function reportConditions(filter: ReportSummaryFilter) {
+  const conditions = ['r.completed_at IS NOT NULL'];
+  const values: string[] = [];
+  if (filter.hasScrap !== undefined)
+    conditions.push(filter.hasScrap ? 'r.scrap_quantity > 0' : 'r.scrap_quantity = 0');
+  applyFilter(conditions, values, 'r.report_type = ?', filter.reportType);
+  applyFilter(conditions, values, 'r.task_id = CAST(? AS UNSIGNED)', filter.taskId);
+  applyFilter(conditions, values, 'r.completed_at >= ?', filter.startDate);
+  applyFilter(conditions, values, "r.completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
+  return { conditions, values };
 }
 
 export async function listTrackingReports(
   db: PoolConnection,
   filter: TrackingReportFilter,
 ): Promise<TrackingPage<ProductionReport>> {
-  const conditions: string[] = [];
-  const values: string[] = [];
-  conditions.push('r.completed_at IS NOT NULL');
-  applyScrapFilter(conditions, filter.hasScrap);
-  applyFilter(conditions, values, 'r.report_type = ?', filter.reportType);
-  applyFilter(conditions, values, 'r.task_id = CAST(? AS UNSIGNED)', filter.taskId);
+  const { conditions, values } = reportConditions(filter);
+  applyFilter(conditions, values, 'r.operator_id = CAST(? AS UNSIGNED)', filter.operatorId);
+  if (filter.unassignedOperator !== undefined)
+    conditions.push(
+      filter.unassignedOperator ? 'r.operator_id IS NULL' : 'r.operator_id IS NOT NULL',
+    );
+  applyFilter(conditions, values, 'r.process_step_id = CAST(? AS UNSIGNED)', filter.processStepId);
+  if (filter.standaloneStep !== undefined)
+    conditions.push(filter.standaloneStep ? 's.id IS NULL' : 's.id IS NOT NULL');
   applyFilter(conditions, values, 's.id = CAST(? AS UNSIGNED)', filter.stepId);
   applyFilter(conditions, values, 'v.personnel_id = CAST(? AS UNSIGNED)', filter.personnelId);
-  applyFilter(conditions, values, 'r.completed_at >= ?', filter.startDate);
-  applyFilter(conditions, values, "r.completed_at <= CONCAT(?, ' 23:59:59.999')", filter.endDate);
   for (const [prefix, keyword] of [
     ['step', filter.stepKeyword],
     ['operator', filter.operatorKeyword],
@@ -443,6 +451,7 @@ function mapAuxiliaryReport(row: AuxiliaryReportRow): AuxiliaryReport {
     id: row.id,
     taskId: row.task_id,
     taskNo: row.task_no,
+    productName: row.product_name,
     processStepId: row.process_step_id,
     stepCode: row.step_code,
     stepName: row.step_name,

@@ -28,6 +28,7 @@ import {
   materialInventoryPagePermissions,
 } from '../views/inventory/inventory-navigation';
 import { showReceiptControls } from '../views/procurement/receipt-visibility';
+import { summaryPermissions } from '../views/production/summary/summary-access';
 import { canOpenPage } from './navigation';
 
 declare module 'vue-router' {
@@ -35,7 +36,8 @@ declare module 'vue-router' {
     title?: string;
     keepAliveName?: string;
     pinnedTab?: boolean;
-    permission?: string | readonly string[];
+    // 任一入口可用即可打开页面。需要同时具备多项权限的入口写在同一组。
+    permission?: string | readonly (string | readonly string[])[];
     public?: boolean;
   }
 }
@@ -214,6 +216,16 @@ const pages: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'production/task-summary',
+    name: 'production-task-summary',
+    component: () => import('../views/production/summary/TaskSummaryPage.vue'),
+    meta: {
+      title: '生产汇总',
+      keepAliveName: 'TaskSummaryPage',
+      permission: summaryPermissions,
+    },
+  },
+  {
     path: 'system/personnel',
     name: 'system-personnel',
     component: () => import('../views/system/PersonnelPage.vue'),
@@ -260,19 +272,6 @@ const pages: RouteRecordRaw[] = [
     meta: { title: '无权限' },
   },
 ];
-
-if (import.meta.env.DEV) {
-  pages.push({
-    path: 'production/task-summary',
-    name: 'production-task-summary',
-    component: () => import('../views/production/summary/TaskSummaryPage.vue'),
-    meta: {
-      title: '生产汇总',
-      keepAliveName: 'TaskSummaryPage',
-      permission: taskPermissions.view,
-    },
-  });
-}
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -322,6 +321,13 @@ function checkPageAccess(to: RouteLocationNormalized): RouteLocationNamedRaw | u
   if (to.meta.public) return;
   if (auth.status !== 'authenticated') return loginLocation(to);
   if (!canOpenPage(to.meta)) return { name: 'no-permission', replace: true };
+  if (to.name === 'production-tracking' && to.query.view === 'summary') {
+    return {
+      name: 'production-task-summary',
+      query: { view: 'reports', taskId: to.query.taskId },
+      replace: true,
+    };
+  }
 }
 
 router.beforeEach(async (to) => {

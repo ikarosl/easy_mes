@@ -62,6 +62,7 @@ import {
   CloseTaskWithMaterialsDto,
   ProductionTaskDetailDto,
   ProductionTaskListQueryDto,
+  TaskOutputQueryDto,
   ProductionTaskPageDto,
   ProductionTaskSearchQueryDto,
   ProductionTaskWorkOrderOptionPageDto,
@@ -208,7 +209,7 @@ export class ProductionTaskController {
   @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })
   listOutputs(
     @Param() { id }: WorkOrderIdParamDto,
-    @Query() query: WorkOrderPageQueryDto,
+    @Query() query: TaskOutputQueryDto,
   ): Promise<WorkOrderOutputPageDto> {
     return this.tasks.listOutputs(id, query);
   }

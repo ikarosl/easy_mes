@@ -1,39 +1,141 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { Refresh } from '@element-plus/icons-vue';
+import { taskPermissions, trackingPermissions } from '@mes/contracts/production';
+import { computed, onActivated, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import type {
+  ProductionTaskDetailDto,
+  TrackingTaskDto,
+  TrackingWorkbenchDto,
+} from '../../../api/generated/api.schemas';
+import { getProductionTask, listProductionTasks } from '../../../api/generated/production-tasks';
+import {
+  getProductionTrackingWorkbench,
+  listProductionTrackingTaskOptions,
+} from '../../../api/generated/production-tracking';
+import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
+import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
+import { useAuthStore } from '../../../stores/auth';
+import { lastOutputChange } from '../output/output-changes';
+import { lastTaskChange } from '../tasks/task-changes';
 import { taskStatusMeta } from '../tasks/task-presentation';
-import ReportPreviewPanel from './ReportPreviewPanel.vue';
+import { trackingIdPattern } from '../tracking/tracking-requests';
+import ReportSummaryPanel from './ReportSummaryPanel.vue';
+import { costingPermissions } from './summary-access';
 import TaskProductionOverview from './TaskProductionOverview.vue';
 import TaskCostSummary from './TaskCostSummary.vue';
-import { previewTasks } from './summary-preview';
 
 defineOptions({ name: 'TaskSummaryPage' });
 const router = useRouter();
 const route = useRoute();
+const auth = useAuthStore();
+const generation = auth.sessionGeneration;
+const canReport = computed(() => auth.hasPermission(trackingPermissions.view));
+const canCost = computed(() => costingPermissions.every(auth.hasPermission));
+const canReadTask = computed(() => auth.hasPermission(taskPermissions.view));
 const view = ref<'reports' | 'costing'>('reports');
-const reportTaskNo = ref('');
-const task = ref(previewTasks[0]);
-const allTasks = computed(() => view.value === 'reports' && !reportTaskNo.value);
-const status = computed(() => taskStatusMeta(task.value.status));
-const output = computed(() => task.value.outputs.reduce((sum, row) => sum + row.quantity, 0));
+const taskId = ref<string | null>(null);
+const task = shallowRef<ProductionTaskDetailDto | null>(null);
+const trackingTask = shallowRef<(TrackingTaskDto & Pick<TrackingWorkbenchDto, 'steps'>) | null>(
+  null,
+);
+const current = computed(() => task.value ?? trackingTask.value);
+const status = computed(() => current.value && taskStatusMeta(current.value.status));
+const loading = ref(false);
+const failed = ref(false);
+const reads = useLatestReadRequest(() => {
+  loading.value = false;
+});
+const active = () =>
+  auth.sessionGeneration === generation && route.name === 'production-task-summary';
+
+function taskLabel(item: {
+  taskNo: string;
+  productName: string | null;
+  productModel?: string | null;
+}) {
+  return [item.taskNo, item.productName || item.productModel].filter(Boolean).join(' / ');
+}
+const {
+  items,
+  loading: searching,
+  failed: searchFailed,
+  hasMore,
+  open,
+  search,
+  refresh,
+  loadMore,
+} = usePagedSearchOptions<{ id: string; label: string }>({
+  active,
+  async fetchPage(query, signal) {
+    const options = { signal, skipErrorHandling: true };
+    const { data } = canReadTask.value
+      ? await listProductionTasks(query, options)
+      : await listProductionTrackingTaskOptions({ ...query, scope: 'all' }, options);
+    return {
+      total: data.total,
+      items: data.items.map((item) => ({ id: item.id, label: taskLabel(item) })),
+    };
+  },
+});
+const options = computed(() => items.value.map(({ id, label }) => ({ value: id, label })));
+
+async function loadTask() {
+  reads.invalidate();
+  task.value = null;
+  trackingTask.value = null;
+  failed.value = false;
+  const id = taskId.value;
+  if (!id || !active()) return;
+  const read = reads.begin(active);
+  loading.value = true;
+  const options = { signal: read.signal, skipErrorHandling: true };
+  try {
+    if (canReadTask.value) {
+      const { data } = await getProductionTask(id, options);
+      if (read.isCurrent()) task.value = data;
+    } else {
+      const { data } = await getProductionTrackingWorkbench(id, {}, options);
+      if (read.isCurrent()) trackingTask.value = { ...data.task, steps: data.steps };
+    }
+  } catch {
+    if (read.isCurrent()) failed.value = true;
+  } finally {
+    if (read.isCurrent()) loading.value = false;
+  }
+}
 
 watch(
   () => route.fullPath,
   () => {
-    if (route.name !== 'production-task-summary') return;
-    view.value = route.query.view === 'costing' ? 'costing' : 'reports';
-    const selected = previewTasks.find((item) => item.taskNo === route.query.task);
-    // 从全部任务切到核算时沿用上次查看的任务，返回时保留跨任务报工筛选。
-    if (selected) task.value = selected;
-    reportTaskNo.value = selected?.taskNo ?? '';
+    if (!active()) return;
+    view.value =
+      canCost.value && (!canReport.value || route.query.view === 'costing') ? 'costing' : 'reports';
+    const id = route.query.taskId;
+    const next = typeof id === 'string' && trackingIdPattern.test(id) ? id : null;
+    if (taskId.value !== next) {
+      taskId.value = next;
+      void loadTask();
+    }
   },
   { immediate: true },
 );
+let stale = false;
+watch([lastTaskChange, lastOutputChange], ([change, output], [previous]) => {
+  if (!taskId.value || (change !== previous ? change : output)?.taskId !== taskId.value) return;
+  if (active()) void loadTask();
+  else stale = true;
+});
+onActivated(() => {
+  if (taskId.value && (stale || (!current.value && !loading.value))) void loadTask();
+  stale = false;
+});
 
-function openView(next: string | number, taskNo = reportTaskNo.value) {
+function openView(next: string | number, id = taskId.value) {
   void router.replace({
     name: 'production-task-summary',
-    query: { view: next === 'costing' ? 'costing' : 'reports', task: taskNo || undefined },
+    query: { view: next === 'costing' ? 'costing' : 'reports', taskId: id || undefined },
   });
 }
 </script>
@@ -46,72 +148,89 @@ function openView(next: string | number, taskNo = reportTaskNo.value) {
         @tab-change="openView"
       >
         <el-tab-pane
+          v-if="canReport"
           label="报工汇总"
           name="reports"
         />
         <el-tab-pane
+          v-if="canCost"
           label="用料与核算"
           name="costing"
         />
       </el-tabs>
       <div class="task-picker">
         <label for="summary-task">生产任务</label>
-        <el-select
+        <RemoteSearchSelect
           id="summary-task"
-          :model-value="allTasks ? '' : task.taskNo"
-          filterable
-          placeholder="全部任务"
-          @change="openView(view, $event)"
-        >
-          <el-option
-            v-if="view === 'reports'"
-            value=""
-            label="全部任务"
-          />
-          <el-option
-            v-for="item in previewTasks"
-            :key="item.taskNo"
-            :value="item.taskNo"
-            :label="item.taskNo + ' / ' + item.product"
-          >
-            {{ item.taskNo }} / {{ item.product }}
-            <span class="option-status">{{ taskStatusMeta(item.status).label }}</span>
-          </el-option>
-        </el-select>
+          :model-value="taskId"
+          :options="options"
+          :selected-label="current ? taskLabel(current) : undefined"
+          :missing-selection-label="failed ? '无法读取所选任务' : '正在加载任务…'"
+          :loading="searching"
+          :error="searchFailed"
+          :has-more="hasMore"
+          :placeholder="view === 'reports' ? '全部任务' : '请选择生产任务'"
+          paginated
+          @search="search"
+          @open="open"
+          @refresh="refresh"
+          @load-more="loadMore"
+          @update:model-value="openView(view, $event)"
+        />
         <el-tag
-          v-if="!allTasks"
+          v-if="status"
           :type="status.type"
           size="small"
           >{{ status.label }}</el-tag
         >
+        <el-tooltip
+          v-if="taskId"
+          :content="view === 'costing' ? '刷新任务数据并恢复默认单价来源' : '刷新任务数据'"
+        >
+          <el-button
+            :icon="Refresh"
+            :loading="loading"
+            aria-label="刷新任务数据"
+            @click="loadTask"
+          />
+        </el-tooltip>
       </div>
-      <el-tag
-        type="warning"
-        size="small"
-        >示例数据</el-tag
-      >
     </div>
-
+    <el-alert
+      v-if="failed"
+      type="error"
+      :closable="false"
+      title="无法读取所选任务，请刷新或重新选择。"
+    />
+    <el-skeleton
+      v-else-if="loading"
+      :rows="4"
+      animated
+    />
     <TaskProductionOverview
-      v-if="view === 'reports' && !allTasks"
-      :key="task.taskNo"
+      v-if="view === 'reports' && canReport && task"
+      :key="task.id"
       :task="task"
-      :output="output"
     />
     <KeepAlive>
-      <ReportPreviewPanel
-        v-if="view === 'reports'"
-        :task-no="reportTaskNo"
+      <ReportSummaryPanel
+        v-if="view === 'reports' && canReport && (!taskId || current)"
+        :task-id="taskId"
+        :task="current"
       />
     </KeepAlive>
-    <KeepAlive>
+    <KeepAlive v-if="canCost && task">
       <TaskCostSummary
         v-if="view === 'costing'"
-        :key="task.taskNo"
+        :key="task.id"
         :task="task"
-        :output="output"
       />
     </KeepAlive>
+    <el-empty
+      v-if="view === 'costing' && !taskId"
+      class="summary-panel"
+      description="请选择一张生产任务，查看用料并试算材料费。"
+    />
   </div>
 </template>
 
@@ -173,12 +292,6 @@ function openView(next: string | number, taskNo = reportTaskNo.value) {
 .task-picker .el-select {
   width: 312px;
   min-width: 0;
-}
-.option-status {
-  float: right;
-  margin-left: 12px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 @container (width < 760px) {
   .summary-tabs {

@@ -1,6 +1,7 @@
 import { workOrderQuantityMax } from '@mes/contracts/production';
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import type { TaskMaterialIssue } from '../../../inventory/public.js';
 import {
   ProductBomService,
   type BomMaterialFilter,
@@ -27,6 +28,7 @@ import {
 } from '../domain/task-material-demand.js';
 import {
   TaskMaterialDemandRepository,
+  type StoredTaskMaterialDemand,
   type TaskMaterialDemandGroupPage,
   type TaskMaterialTask,
 } from './task-material-demand.repository.js';
@@ -42,7 +44,16 @@ export class TaskMaterialDemandService {
     id: string,
     query: Partial<TaskPagination>,
   ): Promise<TaskPage<TaskMaterialDemandLine>> {
-    return this.addMaterialNames(await this.repository.list(id, pageQuery(query)));
+    const page = await this.repository.list(id, pageQuery(query));
+    return { ...page, items: await this.addMaterialNames(page.items) };
+  }
+
+  async summary(id: string): Promise<{
+    demands: TaskMaterialDemandLine[];
+    issues: TaskMaterialIssue[];
+  }> {
+    const { demands, issues } = await this.repository.summary(id);
+    return { demands: await this.addMaterialNames(demands), issues };
   }
 
   listGroups(id: string, query: Partial<TaskPagination>): Promise<TaskMaterialDemandGroupPage> {
@@ -54,26 +65,27 @@ export class TaskMaterialDemandService {
     requestId: string,
     query: Partial<TaskPagination> & { status?: MaterialDemandStatus },
   ): Promise<TaskPage<TaskMaterialDemandLine>> {
-    return this.addMaterialNames(
-      await this.repository.listGroupDemands(id, requestId, pageQuery(query), query.status),
+    const page = await this.repository.listGroupDemands(
+      id,
+      requestId,
+      pageQuery(query),
+      query.status,
     );
+    return { ...page, items: await this.addMaterialNames(page.items) };
   }
 
   private async addMaterialNames(
-    result: TaskPage<Omit<TaskMaterialDemandLine, 'materialName'>>,
-  ): Promise<TaskPage<TaskMaterialDemandLine>> {
-    const ids = result.items.map((line) => line.materialId);
+    lines: StoredTaskMaterialDemand[],
+  ): Promise<TaskMaterialDemandLine[]> {
+    const ids = lines.map((line) => line.materialId);
     const byId = new Map(
       (await this.productBom.getBomMaterials(ids)).map((item) => [item.materialId, item]),
     );
-    return {
-      ...result,
-      items: result.items.map((line) => {
-        const material = byId.get(line.materialId);
-        if (!material) throw new Error('任务需求引用的物料不存在');
-        return { ...line, materialName: material.materialName };
-      }),
-    };
+    return lines.map((line) => {
+      const material = byId.get(line.materialId);
+      if (!material) throw new Error('任务需求引用的物料不存在');
+      return { ...line, materialName: material.materialName };
+    });
   }
 
   preview(id: string): Promise<TaskMaterialPreview> {

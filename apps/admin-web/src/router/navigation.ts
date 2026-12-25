@@ -26,7 +26,12 @@ export function canOpenPage(meta: RouteMeta): boolean {
   if (auth.status !== 'authenticated') return false;
   const { permission } = meta;
   if (typeof permission === 'string') return auth.hasPermission(permission);
-  return !permission || permission.some((item) => auth.hasPermission(item));
+  return (
+    !permission ||
+    permission.some((item) =>
+      typeof item === 'string' ? auth.hasPermission(item) : item.every(auth.hasPermission),
+    )
+  );
 }
 
 export function getVisibleNavigation(router: Router, tabs: readonly ViewTab[]): Navigation {
