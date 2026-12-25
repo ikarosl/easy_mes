@@ -15,22 +15,7 @@
         :removable="canAttach"
         :disabled="disabled"
         @remove="emit('change', null)"
-      >
-        <template #dxf="{ file }">
-          <el-button
-            link
-            type="primary"
-            :disabled="!active"
-            @click="drawingId = file.id"
-            >预览（试用）</el-button
-          >
-          <DxfPreviewDialog
-            v-if="drawingId === file.id && active"
-            :file="file"
-            @close="drawingId = null"
-          />
-        </template>
-      </SpecificationFileList>
+      />
     </template>
     <span
       v-if="editable && files.length > 1"
@@ -76,7 +61,6 @@ import {
   validateTechnicalFileUpload,
 } from '../../product/components/file-validation';
 import type { ProductionTask } from './task-requests';
-import DxfPreviewDialog from './DxfPreviewDialog.vue';
 import { useTaskAccess } from './use-task-access';
 
 type TaskStep = ProductionTask['steps'][number];
@@ -106,7 +90,6 @@ const canAttach = computed(() => singleFile.value && canAttachSop());
 const canUpload = computed(() => singleFile.value && canUploadSop());
 const uploadLabel = computed(() => (files.value.length ? '替换 SOP' : '上传 SOP'));
 const picker = ref<HTMLInputElement>();
-const drawingId = ref<string | null>(null);
 const uploading = ref(false);
 const progress = ref(0);
 let controller: AbortController | undefined;
@@ -165,7 +148,6 @@ async function upload() {
 watch(
   [() => props.active, canUpload],
   ([active, allowed]) => {
-    if (!active) drawingId.value = null;
     if (!active || !allowed) cancelUpload();
   },
   { flush: 'sync' },

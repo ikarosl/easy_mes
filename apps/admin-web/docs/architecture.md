@@ -17,6 +17,12 @@
 
 接口已经返回能否办理时，页面结合当前账号的权限显示操作，保留必要的输入校验。长时间打开的窗口需要在到期时更新按钮，可使用接口提供的截止时间或重新查询。不要在多个组件里各写一遍办理期限。提交时由后端再次核对。
 
+## 怎样接入附件预览？
+
+附件预览统一用全局组件 [AttachmentPreviewDialog](../src/components/attachment-preview/AttachmentPreviewDialog.vue)，在当前页面打开。页面按本模块的权限和附件状态决定能否读取文件，把对应的读取接口交给 [useTechnicalFileActions](../src/composables/use-technical-file-actions.ts)。有 `previewState` 时才挂载组件，关闭时调用 `closePreview`。关闭预览或切换标签会取消读取并释放预览资源。
+
+用 [previewOf](../src/utils/file-preview.ts) 判断支持的扩展名和按钮文字。新增格式时在组件内处理，解析库和资源从本站按需加载。图纸仅在浏览器中解析。DWG 试用依赖 [libredwg-web](https://github.com/mlightcad/libredwg-web)，对外分发前须核对 [GPL 许可](../public/libredwg-COPYING.txt)和相应源码的提供方式。
+
 ## 怎样在详情里接入变更记录？
 
 列表行和单据详情可以用[历史记录抽屉](../src/components/ChangeHistoryDrawer.vue)在原位置查看变更。已有历史弹窗可直接使用共用时间线。抽屉标题标明单号，查明细时再加对应对象。页面提供标题、打开状态及[分页查询状态](../src/composables/use-change-history.ts)。业务模块提供查询函数，并把一条业务操作整理成一条时间线记录。

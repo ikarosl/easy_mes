@@ -1,3 +1,7 @@
+@mlightcad/libredwg-web 0.10.1  https://github.com/mlightcad/libredwg-web
+GNU General Public License version 3. See libredwg-COPYING.txt.
+LibreDWG  https://www.gnu.org/software/libredwg/
+
 dxf-parser 1.1.2  https://github.com/gdsestimating/dxf-parser
 
 The MIT License (MIT)

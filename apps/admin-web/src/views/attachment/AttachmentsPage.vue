@@ -191,12 +191,12 @@
           fixed="right"
           ><template #default="{ row }">
             <el-button
-              v-if="canDownload && canPreviewFile(row.originalName)"
+              v-if="canDownload && previewOf(row.originalName)"
               link
               type="primary"
               :disabled="!row.canDownload || blocked || Boolean(fileActions.pendingAction.value)"
               @click="openFile(row, 'preview')"
-              >预览</el-button
+              >{{ previewOf(row.originalName)?.label }}</el-button
             >
             <el-button
               v-if="canDownload"
@@ -267,6 +267,11 @@
           min-width="300"
       /></el-table>
     </div>
+    <AttachmentPreviewDialog
+      v-if="fileActions.previewState.value"
+      v-bind="fileActions.previewState.value"
+      @close="fileActions.closePreview"
+    />
     <AttachmentReferencesDialog
       v-model="referencesVisible"
       :active="active && hasCurrentSession()"
@@ -294,7 +299,7 @@ import PaginationFooter from '../../components/PaginationFooter.vue';
 import { useTechnicalFileActions } from '../../composables/use-technical-file-actions';
 import { useAuthStore } from '../../stores/auth';
 import { useTabsStore } from '../../stores/tabs';
-import { canPreviewFile } from '../../utils/file-preview';
+import { previewOf } from '../../utils/file-preview';
 import { RouteMessageBox } from '../../utils/route-message-box';
 import AttachmentReferencesDialog from './AttachmentReferencesDialog.vue';
 import {
