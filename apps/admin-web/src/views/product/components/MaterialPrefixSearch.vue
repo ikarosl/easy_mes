@@ -61,7 +61,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { MaterialPageDto } from '../../../api/generated/api.schemas';
-import { listMaterials } from '../../../api/generated/materials';
+// 物料列表恢复 codePrefix 参数并重新生成请求类型后，再启用此导入和下方查询。
+// import { listMaterials } from '../../../api/generated/materials';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { catalogStatusLabel, catalogTextLengths } from '../catalog-presentation';
 
@@ -83,6 +84,7 @@ const reads = useLatestReadRequest(() => {
 });
 
 async function search(codePrefix: string): Promise<void> {
+  /*
   if (!reads.isActive() || !codePrefix) return;
   const read = reads.begin(() => query.value === codePrefix);
   try {
@@ -94,6 +96,7 @@ async function search(codePrefix: string): Promise<void> {
   } catch {
     if (read.isCurrent()) failed.value = true;
   }
+  */
 }
 
 watch(

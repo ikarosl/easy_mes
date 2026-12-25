@@ -1,7 +1,11 @@
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import { TECHNICAL_FILE_MIME_TYPES_BY_EXTENSION } from '@mes/utils';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
-import { AttachmentService, type AttachmentContent } from '../../../../attachment/public.js';
+import {
+  AttachmentService,
+  requireValidAttachmentMediaType,
+  type AttachmentContent,
+} from '../../../../attachment/public.js';
 import { ProcessStepService } from '../../../../product/processes/public.js';
 import { Injectable } from '@nestjs/common';
 import {
@@ -38,7 +42,17 @@ import {
   type TrackingVisitCommandInput,
 } from './tracking.repository.js';
 
-const previewExtensions = ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] as const;
+const previewExtensions = [
+  'pdf',
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'bmp',
+  'dxf',
+  'dwg',
+] as const;
 export const workbenchSopMimeTypes: ReadonlySet<string> = new Set(
   previewExtensions.flatMap((extension) => TECHNICAL_FILE_MIME_TYPES_BY_EXTENSION[extension]),
 );
@@ -113,6 +127,8 @@ export class TrackingService {
         '找不到这道任务工序可预览的 SOP',
       );
     }
+    // CAD 的通用二进制类型必须同时匹配图纸扩展名。
+    requireValidAttachmentMediaType(file.originalName, file.mimeType);
     return this.attachments.readCurrent(fileId);
   }
 

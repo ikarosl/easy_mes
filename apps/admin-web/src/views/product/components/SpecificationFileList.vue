@@ -18,13 +18,13 @@
       </span>
       <div class="file-actions">
         <el-button
-          v-if="canDownload && canPreviewFile(file.originalName)"
+          v-if="canDownload && previewOf(file.originalName)"
           link
           type="primary"
           :loading="selectedId === file.id && actions.pendingAction.value === 'preview'"
           :disabled="Boolean(actions.pendingAction.value)"
           @click="run(file.id, 'preview')"
-          >预览</el-button
+          >{{ previewOf(file.originalName)?.label }}</el-button
         >
         <el-text
           v-else-if="canDownload && previewOnly"
@@ -57,6 +57,11 @@
       class="empty-file"
       >未上传</span
     >
+    <AttachmentPreviewDialog
+      v-if="actions.previewState.value"
+      v-bind="actions.previewState.value"
+      @close="actions.closePreview"
+    />
   </div>
 </template>
 
@@ -67,7 +72,7 @@ import {
   useTechnicalFileActions,
   type TechnicalFile,
 } from '../../../composables/use-technical-file-actions';
-import { canPreviewFile } from '../../../utils/file-preview';
+import { previewOf } from '../../../utils/file-preview';
 
 const props = withDefaults(
   defineProps<{

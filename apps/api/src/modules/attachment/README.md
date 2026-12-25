@@ -14,6 +14,8 @@
 | 移入回收站 | `POST /api/attachments/:id/trash` | `system:attachments:manage` |
 | 清理回收站文件 | `POST /api/attachments/:id/purge` | `system:attachments:manage` |
 
+有下载权限且文件仍可读取时，点「预览」或「预览（试用）」在当前页面查看。[支持的格式和 CAD 预览限制](../product/docs/technical-files.md#怎样预览附件)与技术文件共用。已清理的文件无法预览或下载。
+
 移入回收站和清理都需提交列表上的当前 `version`。附件有引用、版本已变化或当前状态不允许时，服务端拒绝办理。清理失败时，响应包含已保存的失败状态和错误码。批量操作逐项提交和显示结果。
 
 ## 业务模块怎样使用附件？

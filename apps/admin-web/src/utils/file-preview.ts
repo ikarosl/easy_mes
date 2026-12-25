@@ -21,11 +21,17 @@ export const getFileExtension = (fileName: string): string => {
   return dot >= 0 ? fileName.slice(dot).toLowerCase() : '';
 };
 
-/** 仅允许浏览器可直接渲染、风险可控的格式走 Blob URL 预览。 */
-export const canPreviewFile = (fileName: string): boolean =>
-  getFileExtension(fileName) in PREVIEW_MIME_BY_EXTENSION;
-
-export const previewMimeOf = (fileName: string, fallbackMime?: string): string =>
-  PREVIEW_MIME_BY_EXTENSION[getFileExtension(fileName)] ??
-  fallbackMime ??
-  'application/octet-stream';
+/** 只按允许的扩展名选择预览方式，不使用上传时声明的 MIME。 */
+export function previewOf(fileName: string) {
+  const extension = getFileExtension(fileName);
+  if (extension === '.dxf' || extension === '.dwg') {
+    return { format: extension === '.dxf' ? 'dxf' : 'dwg', label: '预览（试用）' } as const;
+  }
+  const mime = PREVIEW_MIME_BY_EXTENSION[extension];
+  if (!mime) return;
+  return {
+    format: mime === 'application/pdf' ? 'pdf' : mime === 'text/plain' ? 'text' : 'image',
+    mime,
+    label: '预览',
+  } as const;
+}

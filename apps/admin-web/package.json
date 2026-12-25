@@ -15,9 +15,12 @@
     "@mes/auth-client": "workspace:*",
     "@mes/contracts": "workspace:*",
     "@element-plus/icons-vue": "catalog:",
+    "@mlightcad/libredwg-web": "0.10.1",
     "axios": "catalog:",
+    "dxf-parser": "1.1.2",
     "echarts": "^6.1.0",
     "element-plus": "catalog:",
+    "pdfjs-dist": "6.5.438",
     "pinia": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:",
@@ -30,6 +33,7 @@
     "@vitejs/plugin-vue": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
+    "vite-plugin-static-copy": "4.1.1",
     "vue-tsc": "catalog:"
   }
 }

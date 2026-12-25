@@ -48,8 +48,8 @@
       role="status"
     >
       已选 {{ modelValue.length }} / {{ SPECIFICATION_FILE_MAX_COUNT }} 个。支持
-      PDF、Office、图片、DWG、DXF，单文件不超过 {{ TECHNICAL_FILE_MAX_SIZE_MIB }} MiB。CAD
-      文件支持下载。保存资料后关联生效。
+      PDF、Office、图片、DWG、DXF，单文件不超过 {{ TECHNICAL_FILE_MAX_SIZE_MIB }} MiB。5 MiB 以内的
+      DWG 和文本 DXF 可试用预览。保存资料后关联生效。
     </div>
   </div>
 </template>
