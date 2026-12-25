@@ -72,7 +72,10 @@
       class="instruction"
     >
       <strong>任务工序（随卡 {{ requiredCount }} / {{ currentTask.steps.length }}）</strong>
-      <TaskStepList :steps="currentTask.steps" />
+      <TaskStepList
+        :steps="currentTask.steps"
+        :active="visible"
+      />
     </section>
     <InlineHint
       v-if="instruction && !blockedReason"

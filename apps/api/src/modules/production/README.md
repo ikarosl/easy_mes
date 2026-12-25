@@ -11,6 +11,7 @@
 | 看排期，查各工序在制的盘、已确认产出和随盘异常 | [首页生产看板](docs/dashboard.md) |
 | 建工单、指派负责人、核对计划或确认完工 | [建工单](docs/work-orders.md#怎样建工单和指派负责人) · [工单状态和完工条件](docs/work-orders.md#工单状态和关联任务怎么看) |
 | 建任务、分派、技术准备、开工、结束或恢复执行 | [生产任务](tasks/README.md) · [调整随卡工序](tasks/README.md#怎样设置随卡工序和顺序) |
+| 上传、替换或查看本次任务的装配图 | [任务工序 SOP](tasks/README.md#怎样为本次任务的工序上传-sop) |
 | 核对任务的工单归属和变更记录 | [关联、改挂和解绑条件](docs/work-orders.md#已报工的任务选错了工单怎么办) · [变更记录](docs/work-orders.md#在哪里看单据的变更记录) |
 | 查看备料参考、提料、关闭剩余需求 | [工单备料与任务用料](docs/material-demand.md) · [分配批次和释放预留](../inventory/docs/material-issues.md#怎样给任务分料和释放预留) |
 | 建卡、扫追踪卡、绑码或更正报废量或选码 | [追踪卡与刻码](docs/tracking.md) · [烤盘登记、打印和解绑](docs/tracking.md#烤盘怎样登记和周转)（管理端暂时隐藏） |

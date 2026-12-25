@@ -26,7 +26,7 @@ export class AttachmentReferenceService {
     );
   }
 
-  /** 当前规格资料可同时保留多个文件；SOP 仍只允许一个当前文件。 */
+  /** 规格书和任务工序 SOP 可关联多份文件。标准工序和路线步骤仍限一份。 */
   setReferences(
     ownerType: AttachmentOwnerType,
     ownerId: string,
@@ -34,11 +34,14 @@ export class AttachmentReferenceService {
     attachmentIds: string[],
     actorId: string,
   ): Promise<void> {
-    referenceFileType(ownerType, slot);
+    const fileType = referenceFileType(ownerType, slot);
     if (ownerType === 'production_batch_step')
       throw new AttachmentError('IMMUTABLE_ATTACHMENT_REFERENCE', '生产历史附件引用不能替换或解除');
-    if (slot !== 'specification' && attachmentIds.length > 1)
-      throw new AttachmentError('INVALID_ATTACHMENT_REFERENCE', '当前 SOP 只能关联一个文件');
+    if (fileType === 'sop' && ownerType !== 'production_task_step' && attachmentIds.length > 1)
+      throw new AttachmentError(
+        'INVALID_ATTACHMENT_REFERENCE',
+        '标准工序和路线步骤各只能关联一份 SOP',
+      );
     requireValidReferenceIds(ownerId, attachmentIds);
     return this.references.setReferences(ownerType, ownerId, slot, attachmentIds, actorId);
   }

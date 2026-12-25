@@ -574,6 +574,7 @@ export const AttachmentOwnerType = {
   product_route_step: 'product_route_step',
   product: 'product',
   material: 'material',
+  production_task_step: 'production_task_step',
   production_batch_step: 'production_batch_step',
 } as const;
 
@@ -6203,7 +6204,15 @@ export interface ProductionTaskPageDto {
   items: ProductionTaskItemDto[];
 }
 
+export interface TaskStepSopFileDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  originalName: string;
+}
+
 export interface ProductionTaskStepDto {
+  sopFileIds: string[];
+  sopFiles: TaskStepSopFileDto[];
   /** 该工序是否随卡。 */
   enabled: boolean;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -6463,6 +6472,16 @@ export interface CreateProductionTaskDto {
   remark?: string | null;
 }
 
+export interface TaskStepSopInputDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  routeStepId: string;
+  /**
+   * 本次保存的该步骤全部 SOP 附件 ID，传空数组移除关联。
+   * @maxItems 5
+   */
+  sopFileIds: string[];
+}
+
 export type TaskMaterialDispositionDtoDisposition =
   (typeof TaskMaterialDispositionDtoDisposition)[keyof typeof TaskMaterialDispositionDtoDisposition];
 
@@ -6524,6 +6543,11 @@ export interface UpdateProductionTaskDto {
    * @maxItems 200
    */
   orderedRouteStepIds?: string[];
+  /**
+   * 技术准备中改动的任务工序 SOP。按路线步骤 ID 指定，原路线未提交的工序保留关联。
+   * @maxItems 200
+   */
+  stepSops?: TaskStepSopInputDto[];
   /**
    * 仅下达后修改订单数量时必填，其他情况不传。
    * @maxLength 200

@@ -1,6 +1,7 @@
 import { taskPermissions as rights, type TaskAction } from '@mes/contracts/production';
 import { permissionMatches } from '@mes/utils';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { technicalFilePermissions } from '../../../product/public-permissions.js';
 import { releasedMarketFields, type TaskRecord, type UpdateTaskInput } from './production-task.js';
 
 type Actor = { userId: string; permissions: readonly string[] };
@@ -65,7 +66,9 @@ export function authorizeTaskEdit(actor: Actor, task: TaskRecord, input: UpdateT
       throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请单独保存技术负责人');
   }
   const preparingSteps =
-    input.routeStepIds !== undefined || input.orderedRouteStepIds !== undefined;
+    input.routeStepIds !== undefined ||
+    input.orderedRouteStepIds !== undefined ||
+    input.stepSops !== undefined;
   if (
     preparingSteps ||
     input.productId !== undefined ||
@@ -73,6 +76,19 @@ export function authorizeTaskEdit(actor: Actor, task: TaskRecord, input: UpdateT
     input.materialDispositions !== undefined
   ) {
     requireAllowed(canPrepare(actor, task), '仅技术部主管和本任务的技术负责人可修改技术资料');
+    if (input.stepSops !== undefined) {
+      requireAllowed(
+        permissionMatches(actor.permissions, technicalFilePermissions.attach),
+        '没有关联或移除任务工序 SOP 的权限',
+      );
+      if (task.status !== 'draft') {
+        throw new BusinessRuleError(
+          'conflict',
+          'PRODUCTION_TASK_INVALID_STATE',
+          '下达后不能更改任务工序的 SOP。',
+        );
+      }
+    }
     if (preparingSteps && task.status !== 'draft')
       throw new BusinessRuleError(
         'conflict',

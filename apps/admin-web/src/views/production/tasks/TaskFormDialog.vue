@@ -22,6 +22,7 @@
     :disabled="
       locked ||
       numberLoading ||
+      uploadingSop ||
       stepsInvalid ||
       Boolean(workOrderTypeError) ||
       (correctingTask && !materials.loaded.value)
@@ -256,7 +257,7 @@
           class="task-identity"
           type="warning"
           :closable="false"
-          title="保存为研发任务会清空工艺路线、随卡工序和顺序。改回批量生产后需重新做技术准备。"
+          :title="`保存为研发任务会清空工艺路线、随卡工序和顺序。${removeSopsHint}改回批量生产后需重新做技术准备。`"
         />
         <div class="task-fields">
           <el-form-item
@@ -365,19 +366,30 @@
             label="工艺路线"
           >
             <TaskCandidatePicker
-              v-model="fields.routeId"
+              :model-value="fields.routeId"
               mode="route"
+              :disabled="locked || uploadingSop"
               :original-label="originalRouteLabel"
               :visible="visible"
               :scope="scope"
+              @update:model-value="selectRoute"
             />
           </el-form-item>
         </div>
         <el-alert
-          v-if="canEditRoute && baseTask?.routeId && !fields.routeId"
+          v-if="
+            canEditRoute &&
+            baseTask?.routeId &&
+            fields.routeId !== baseTask.routeId &&
+            (!fields.routeId || removeSopsHint)
+          "
           type="warning"
           :closable="false"
-          title="保存后将清空本任务的工艺路线、随卡工序和顺序。"
+          :title="
+            fields.routeId
+              ? `更换工艺路线后，请重新核对任务工序。${removeSopsHint}`
+              : `保存后将清空本任务的工艺路线、随卡工序和顺序。${removeSopsHint}`
+          "
         />
         <section
           v-if="correctingTask"
@@ -455,7 +467,8 @@
               v-if="stepsEdited"
               link
               type="primary"
-              :disabled="locked"
+              :disabled="locked || uploadingSop"
+              title="撤回本次未保存的排序、随卡设置和 SOP 调整"
               @click="restoreSteps"
               >恢复原设置</el-button
             >
@@ -479,15 +492,23 @@
             >
           </div>
           <template v-else>
-            <InlineHint v-if="steps.length"
-              >随卡工序需逐盘确认报工，辅助报工可选择全部任务工序。</InlineHint
-            >
+            <InlineHint v-if="steps.length">
+              随卡工序需逐盘确认报工，辅助报工可选择全部任务工序。
+              <template v-if="canUploadSop()">
+                每道工序可选传一份 SOP，单份不超过 {{ TECHNICAL_FILE_MAX_SIZE_MIB }} MiB。建议使用
+                PDF 或图片，方便直接预览。保存后仅对本任务生效，下达后只能查看。
+              </template>
+            </InlineHint>
             <TaskStepList
               :steps="steps"
+              :active="visible && scope.isCurrent()"
               editable
-              :disabled="locked"
+              sop-editable
+              :disabled="locked || uploadingSop"
               @reorder="steps = $event"
               @toggle="toggleStep"
+              @set-sop="setStepSop"
+              @uploading="uploadingSop = $event"
             />
             <el-text
               v-if="stepsInvalid"
@@ -541,6 +562,8 @@ import {
   updateProductionTask,
 } from '../../../api/generated/production-tasks';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
+import { RouteMessageBox } from '../../../utils/route-message-box';
+import { TECHNICAL_FILE_MAX_SIZE_MIB } from '../../product/components/file-validation';
 import InlineHint from '../../../components/InlineHint.vue';
 import ProductionNumberInput from '../ProductionNumberInput.vue';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
@@ -572,7 +595,7 @@ import {
 import { useTaskSubmission } from './use-task-submission';
 
 import { useTaskAccess, type TaskFormMode } from './use-task-access';
-const { canEdit } = useTaskAccess();
+const { canEdit, canUploadSop } = useTaskAccess();
 const props = defineProps<{
   mode: TaskFormMode;
   visible: boolean;
@@ -660,6 +683,11 @@ const canEditRoute = computed(() => isDraft.value && fields.taskType === 'mass_p
 const preparationRoute = computed(() =>
   props.mode === 'technical' && canEditRoute.value ? fields.routeId : null,
 );
+const uploadingSop = ref(false);
+const removeSopsHint = computed(() => {
+  const count = baseTask.value?.steps.reduce((sum, step) => sum + step.sopFileIds.length, 0);
+  return count ? `保存后将移除原任务工序的 ${count} 份 SOP 关联。` : '';
+});
 const {
   steps,
   requiredCount,
@@ -669,6 +697,7 @@ const {
   failed: stepsFailed,
   load: loadSteps,
   toggle: toggleStep,
+  setStepSop,
   selection: stepSelection,
   restore: restoreSteps,
 } = useTaskPreparationSteps(
@@ -688,6 +717,7 @@ const dirty = computed(
   () =>
     failure.value?.kind === 'unconfirmed' ||
     failure.value?.kind === 'blocked' ||
+    uploadingSop.value ||
     stepsEdited.value ||
     changedFields.value.length > 0,
 );
@@ -767,6 +797,22 @@ function selectProduct(product?: WorkOrderProductOptionDto): void {
   pickedProduct.value = product;
 }
 
+async function selectRoute(id: string | null) {
+  if (id === fields.routeId || locked.value || uploadingSop.value) return;
+  if (stepsEdited.value) {
+    try {
+      await RouteMessageBox.confirm(
+        '切换路线会放弃本次未保存的任务工序调整，包括排序、随卡设置和 SOP。确定继续吗？',
+        '切换工艺路线',
+        { type: 'warning', confirmButtonText: '放弃调整并切换', cancelButtonText: '保留当前路线' },
+      );
+    } catch {
+      return;
+    }
+  }
+  if (props.visible && props.scope.isCurrent()) fields.routeId = id;
+}
+
 function selectWorkOrder(order?: TaskWorkOrderOption): void {
   pickedOrder.value = order;
   if (!order || baseTask.value) return;
@@ -816,6 +862,7 @@ async function save(): Promise<void> {
   if (
     locked.value ||
     numberLoading.value ||
+    uploadingSop.value ||
     stepsInvalid.value ||
     !props.visible ||
     workOrderTypeError.value
@@ -1025,6 +1072,8 @@ const latestTaskSummary = computed(() => {
   if (!task) return '';
   const summary = `最新记录为${taskStage(task)}，产品型号 ${task.productModel || '—'}，产品 ${taskProductLabel(task)}，订单数量 ${formatQuantity(task.plannedQuantity, task.unit)}，技术负责人 ${taskOwnerName(task)}。`;
   const next = refreshedFields.value;
+  if (next && stepsEdited.value)
+    return `${summary} 继续编辑时，已被他人修改的工序顺序、随卡设置和 SOP 将使用最新记录。保存前请重新核对路线和任务工序。`;
   if (next && changedFields.value.some((field) => fields[field] !== next[field]))
     return `${summary} 继续编辑时，已锁定或与最新资料冲突的字段会使用最新记录。`;
   return summary;
@@ -1047,6 +1096,7 @@ function acceptLatest(): void {
 }
 
 function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
+  if (field === 'routeId' && task.routeId !== baseTask.value?.routeId) return false;
   if (
     [
       'ownerId',

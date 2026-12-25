@@ -8,6 +8,7 @@ import {
   type WorkOrderType,
 } from '@mes/contracts/production';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { isWorkOrderDate, type WorkOrderRecord } from '../../domain/work-order.js';
 
 export const openTaskWorkOrderStatuses = ['released', 'doing'] as const;
@@ -60,12 +61,29 @@ export interface DemandDisposition extends ReviewedTaskDemand {
 export const taskMaterialStatuses = ['unconfigured', 'requested', 'closed'] as const;
 export type TaskMaterialStatus = (typeof taskMaterialStatuses)[number];
 
+export interface TaskStepSopInput {
+  routeStepId: string;
+  sopFileIds: string[];
+}
+
+export const taskStepSopLimit = 5;
+
+export function isTaskStepSopIds(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= taskStepSopLimit &&
+    value.every(isDatabaseId) &&
+    new Set(value).size === value.length
+  );
+}
+
 export type UpdateTaskInput = Partial<CreateTaskInput> & {
   reason?: string;
   ownerId?: string;
   routeId?: string | null;
   routeStepIds?: string[];
   orderedRouteStepIds?: string[];
+  stepSops?: TaskStepSopInput[];
   productId?: string;
   workOrderId?: string | null;
   version: number;
@@ -105,10 +123,12 @@ interface TaskStepFields {
 
 export interface TaskStep extends TaskStepFields {
   id: string;
+  sopFileIds: string[];
 }
 
 export interface TaskStepDraft extends TaskStepFields {
   processStepId: string;
+  sopFileIds?: string[];
 }
 
 export type TaskWorkOrder = Pick<

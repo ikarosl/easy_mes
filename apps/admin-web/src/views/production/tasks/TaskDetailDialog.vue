@@ -224,6 +224,7 @@
         <TaskStepList
           v-else
           :steps="steps"
+          :active="visible && !showAuxiliary"
           :editable="canConfigureSteps"
           :disabled="stepChangeLocked"
           @reorder="steps = $event"

@@ -112,6 +112,7 @@
 | --- | --- | --- |
 | `id` / `task_id` / `route_step_id` | ID | 本行、所属任务和来源路线步骤 |
 | `process_step_id` | ID | 技术准备时路线步骤对应的标准工序，报工按此 ID 跨任务汇总 |
+| `sop_file_ids` | JSON，可空，默认 NULL | [任务工序 SOP](../tasks/README.md#怎样为本次任务的工序上传-sop) 的附件 ID 数组。每个 ID 是十进制字符串，如 `["101"]`。无文件时为 NULL |
 | `step_order` | INT UNSIGNED | 任务内顺序，从 1 开始按保存的排列连续编号 |
 | `enabled` | TINYINT，默认 1 | 1 表示随卡，0 表示不随卡。调整随卡设置和顺序均保留任务工序 ID |
 | `step_code` / `step_name` | VARCHAR(100) | 技术准备时的工序编码和名称 |
@@ -120,6 +121,10 @@
 | `default_sop_name` / `override_sop_name` | VARCHAR(255)，可空 | 历史文件名，新保存的工序留空 |
 | `default_sop_object_key` / `override_sop_object_key` | VARCHAR(500)，可空 | 历史文件存储键，新保存的工序留空 |
 | `remark` | TEXT，可空 | 在路线中为该步骤填写的备注 |
+
+按 `task_id` 和 `route_step_id` 找到任务工序，再用该行 `id` 在 [attachment_references](../../attachment/docs/database.md#attachment_references) 中查 `owner_type = 'production_task_step'`、`owner_id` 为该行 ID、`slot = 'sop'` 的引用。每份附件一行，按 `attachment_id` 核对文件。首次保存或换路线后先取得新任务工序 ID 再关联。技术准备按路线步骤提交变动，每道工序的接口可接收最多 5 个不同附件 ID。同一路线中未提交的工序保留原关联，提交空数组解除该工序的关联。
+
+任务工序、附件引用和操作审计在同一事务中保存。按任务 ID 在 `production-task.update` 的 `preparedSteps` 中核对保存前后的 SOP 附件 ID。换路线或清空工序时，移除原任务工序的当前引用，保留 `production_batch_step` 的历史引用。新保存的任务工序只使用 `sop_file_ids`，历史默认和指定文件字段留空。
 
 `(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。技术准备选定路线或调整工序时，用 `routeStepIds` 指定随卡工序，`orderedRouteStepIds` 指定全部来源步骤的顺序。按任务 ID 和 `production-task.update` 查 `preparedSteps`，可对照保存前后的排列和随卡设置。下达后调整随卡设置可省略顺序。锁定任务并核对版本后，只更新随卡设置或序号变化的工序。下达后调整没有变化时，保留任务版本，不新增变更记录。查历史作业和报工时包含已取消随卡的工序。
 

@@ -14,6 +14,7 @@ import type {
 } from '../application/production-task.repository.js';
 import {
   openTaskWorkOrderStatuses,
+  isTaskStepSopIds,
   taskErrorCodes,
   type TaskStep,
   type TaskRecord,
@@ -81,6 +82,7 @@ interface WorkOrderRow extends RowDataPacket {
 }
 
 interface TaskStepRow extends RowDataPacket {
+  sop_file_ids: unknown;
   enabled: number;
   id: string;
   route_step_id: string;
@@ -246,7 +248,7 @@ export async function readTaskDetail(db: PoolConnection, id: string): Promise<Ta
   );
   if (!row) throw taskNotFound();
   const [steps] = await db.execute<TaskStepRow[]>(
-    `SELECT id, route_step_id, enabled, step_order, step_code, step_name, remark
+    `SELECT id, route_step_id, enabled, step_order, step_code, step_name, remark, sop_file_ids
      FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED) ORDER BY step_order`,
     [id],
   );
@@ -359,7 +361,11 @@ function mapWorkOrder(row: WorkOrderRow): TaskWorkOrder {
 }
 
 function mapTaskStep(row: TaskStepRow): TaskStep {
+  const ids: unknown =
+    typeof row.sop_file_ids === 'string' ? JSON.parse(row.sop_file_ids) : (row.sop_file_ids ?? []);
+  if (!isTaskStepSopIds(ids)) throw new Error('任务工序 SOP 附件 ID 格式无效');
   return {
+    sopFileIds: ids,
     id: row.id,
     routeStepId: row.route_step_id,
     enabled: row.enabled === 1,

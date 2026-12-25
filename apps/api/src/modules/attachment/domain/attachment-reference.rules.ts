@@ -11,7 +11,8 @@ export const referenceFileType = (
 ): TechnicalFileType => {
   if (
     (ownerType === 'product_process_step' && slot === 'default_sop') ||
-    (ownerType === 'product_route_step' && slot === 'sop') ||
+    ((ownerType === 'product_route_step' || ownerType === 'production_task_step') &&
+      slot === 'sop') ||
     (ownerType === 'production_batch_step' && (slot === 'default_sop' || slot === 'actual_sop'))
   )
     return 'sop';

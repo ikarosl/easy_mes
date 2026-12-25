@@ -11,6 +11,7 @@ import {
   suggestProductionNumber,
 } from '../../../../common/numbering/mysql-business-number.js';
 import { assertNoProductionIssueForWorkOrder } from '../../../inventory/allocation/public.js';
+import { AttachmentReferenceService } from '../../../attachment/public.js';
 import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import { closeTaskMaterials } from '../../material-demand/infrastructure/task-material-changes.js';
 import {
@@ -52,6 +53,10 @@ const productAssignments =
 
 @Injectable()
 export class MysqlProductionTaskRepository extends ProductionTaskRepository {
+  constructor(private readonly references: AttachmentReferenceService) {
+    super();
+  }
+
   suggestNumber(): Promise<string> {
     return suggestProductionNumber('production_batch');
   }
@@ -75,7 +80,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
     work: () => Promise<TaskDetail>,
   ): Promise<TaskDetail> {
     return executeIdempotently(
-      { ...context, input, scope: `production.task.${action}.v2`, decodeResult: decodeTaskResult },
+      { ...context, input, scope: `production.task.${action}.v3`, decodeResult: decodeTaskResult },
       work,
     );
   }
@@ -155,7 +160,18 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       if (change.type === 'update' && change.steps !== undefined) {
         const previous = await readTaskDetail(db, id);
         previousSteps = previous.steps;
-        if (change.plan.routeId !== before.routeId || !previousSteps.length) {
+        const replace = change.plan.routeId !== before.routeId || !previousSteps.length;
+        if (replace) {
+          for (const step of previousSteps) {
+            if (step.sopFileIds.length)
+              await this.references.setReferences(
+                'production_task_step',
+                step.id,
+                'sop',
+                [],
+                actorId,
+              );
+          }
           await db.execute('DELETE FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED)', [
             id,
           ]);
@@ -169,6 +185,32 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
               .map((step) => step.routeStepId),
           });
           await updateTaskSteps(db, previous, changes);
+        }
+        if (change.steps.some((step) => step.sopFileIds !== undefined)) {
+          // 首次保存或换路线后读取实际生成的任务工序 ID，重复的标准工序按路线步骤分别关联。
+          const current = replace ? (await readTaskDetail(db, id)).steps : previousSteps;
+          const byRouteStep = new Map(current.map((step) => [step.routeStepId, step]));
+          for (const { routeStepId, sopFileIds } of change.steps) {
+            if (sopFileIds === undefined) continue;
+            const step = byRouteStep.get(routeStepId);
+            if (!step) throw versionConflict();
+            if (
+              step.sopFileIds.length === sopFileIds.length &&
+              step.sopFileIds.every((fileId, index) => fileId === sopFileIds[index])
+            )
+              continue;
+            await this.references.setReferences(
+              'production_task_step',
+              step.id,
+              'sop',
+              sopFileIds,
+              actorId,
+            );
+            await db.execute(
+              'UPDATE production_task_step SET sop_file_ids = ? WHERE id = CAST(? AS UNSIGNED) AND task_id = CAST(? AS UNSIGNED)',
+              [sopFileIds.length ? JSON.stringify(sopFileIds) : null, step.id, id],
+            );
+          }
         }
       }
       let configured: { previous: TaskStoredDetail; changedIds: Set<string> } | undefined;
@@ -285,7 +327,8 @@ function preparedSteps(steps: TaskStoredDetail['steps']): string | null {
     steps
       .map(
         (step) =>
-          `${step.stepOrder}. ${step.stepName} (${step.stepCode}) · ${step.enabled ? '随卡' : '不随卡'}`,
+          `${step.stepOrder}. ${step.stepName} (${step.stepCode}) · ${step.enabled ? '随卡' : '不随卡'}` +
+          (step.sopFileIds.length ? ` · SOP 附件 ID ${step.sopFileIds.join('、')}` : ''),
       )
       .join('、') || null
   );

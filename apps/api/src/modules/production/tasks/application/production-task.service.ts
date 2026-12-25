@@ -1,6 +1,7 @@
 import { taskPermissions, type TaskAction } from '@mes/contracts/production';
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
+import { AttachmentService } from '../../../attachment/public.js';
 import {
   IdentityService,
   type IdentityUserOption,
@@ -23,7 +24,7 @@ import {
   assertTaskAction,
   requireTaskSelection,
   requireTaskStepOrder,
-  type TaskStep,
+  type TaskStepSopInput,
   assertTaskCanBeEdited,
   assertTaskMatchesWorkOrder,
   createTaskPlan,
@@ -48,6 +49,7 @@ import {
   type TaskPagination,
   type TaskSearchFilter,
   type TaskStoredDetail,
+  type TaskStepDetail,
   type TaskWithOrder,
   type TaskWorkOrderOption,
 } from './production-task.repository.js';
@@ -65,6 +67,7 @@ export class ProductionTaskService {
     private readonly products: ProductService,
     private readonly routes: ProcessRouteService,
     private readonly outputs: OutputReadRepository,
+    private readonly attachments: AttachmentService,
   ) {}
 
   async list(query: Partial<TaskListFilter>): Promise<TaskPage<TaskItem>> {
@@ -100,11 +103,13 @@ export class ProductionTaskService {
     });
   }
 
-  async previewSteps(routeId: string): Promise<TaskStep[]> {
+  async previewSteps(routeId: string): Promise<TaskStepDetail[]> {
     const route = await this.requireRoute(routeId);
     return route.steps.map(({ id, stepName, stepCode, remark }, index) => ({
       id,
       routeStepId: id,
+      sopFileIds: [],
+      sopFiles: [],
       stepOrder: index + 1,
       enabled: true,
       stepName,
@@ -182,7 +187,15 @@ export class ProductionTaskService {
     return this.repository.executeOnce(
       context,
       'update',
-      { ...input, materialDispositions, id },
+      {
+        ...input,
+        materialDispositions,
+        id,
+        stepSops: input.stepSops?.map(({ routeStepId, sopFileIds }) => ({
+          routeStepId,
+          sopFileIds,
+        })),
+      },
       update,
     );
   }
@@ -199,6 +212,7 @@ export class ProductionTaskService {
       materialDispositions,
       routeStepIds,
       orderedRouteStepIds,
+      stepSops,
       productId = before.productId,
       workOrderId = before.workOrderId,
       ...planInput
@@ -240,9 +254,10 @@ export class ProductionTaskService {
     if (
       plan.routeId !== before.routeId ||
       routeStepIds !== undefined ||
-      orderedRouteStepIds !== undefined
+      orderedRouteStepIds !== undefined ||
+      stepSops !== undefined
     ) {
-      if (plan.routeId === null && !routeStepIds && !orderedRouteStepIds) {
+      if (plan.routeId === null && !routeStepIds && !orderedRouteStepIds && !stepSops) {
         steps = [];
       } else {
         if (!plan.routeId || !routeStepIds || !orderedRouteStepIds)
@@ -252,7 +267,7 @@ export class ProductionTaskService {
             '请在技术准备中一起保存路线、随卡工序和顺序',
           );
         const route = await this.requireRoute(plan.routeId);
-        steps = prepareTaskSteps(route, routeStepIds, orderedRouteStepIds);
+        steps = prepareTaskSteps(route, routeStepIds, orderedRouteStepIds, stepSops);
       }
     }
 
@@ -434,11 +449,21 @@ export class ProductionTaskService {
     const users = await this.resolveUsers([item]);
     const routes = await this.resolveDraftRouteCodes([item]);
     const summaries = await this.outputs.summaries('task', [item]);
+    const ids = [...new Set(steps.flatMap((step) => step.sopFileIds))];
+    const files = ids.length ? await this.attachments.getManyTechnicalFiles(ids) : [];
+    const byId = new Map(
+      files
+        .filter((file) => file.fileType === 'sop')
+        .map(({ id, originalName }) => [id, { id, originalName }]),
+    );
     return {
       ...displayTask(item, users, routes, summaries.get(item.id)!),
       workOrderType,
       workOrderAllocation,
-      steps,
+      steps: steps.map((step) => ({
+        ...step,
+        sopFiles: step.sopFileIds.flatMap((id) => byId.get(id) ?? []),
+      })),
     };
   }
 
@@ -467,11 +492,20 @@ function prepareTaskSteps(
   route: TaskRouteDefinition,
   required: string[],
   order: string[],
+  stepSops: TaskStepSopInput[] = [],
 ): TaskStepDraft[] {
   const byId = new Map(route.steps.map((step) => [step.id, step]));
   const available = new Set(byId.keys());
   requireTaskStepOrder(order, available);
   requireTaskSelection(required, available);
+  const sops = new Map(stepSops.map(({ routeStepId, sopFileIds }) => [routeStepId, sopFileIds]));
+  if (sops.size !== stepSops.length || stepSops.some((step) => !available.has(step.routeStepId))) {
+    throw new BusinessRuleError(
+      'invalid-input',
+      'VALIDATION_ERROR',
+      '请核对 SOP 所属的路线步骤，不能重复或指定其他路线的工序。',
+    );
+  }
   const selected = new Set(required);
   return order.map((id, index) => {
     const { processStepId, stepCode, stepName, remark } = byId.get(id)!;
@@ -480,6 +514,7 @@ function prepareTaskSteps(
       processStepId,
       stepCode,
       stepName,
+      sopFileIds: sops.get(id),
       remark,
       enabled: selected.has(id),
       stepOrder: index + 1,

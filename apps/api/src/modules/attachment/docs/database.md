@@ -53,4 +53,6 @@
 
 主键依次为 `owner_type`、`owner_id`、`slot`、`attachment_id`。同一个业务对象可以为某用途保留多个附件，每个附件只登记一次。`idx_attachment_references_file` 按 `attachment_id` 支持查引用及校验是否还有引用。
 
+查任务工序的 SOP 时，用 `production_task_step.id` 对应 `owner_id`，限定 `owner_type = 'production_task_step'` 和 `slot = 'sop'`。每行的 `attachment_id` 对应该任务工序 `sop_file_ids` 数组中的一个文件。相同的标准工序在任务中出现多次时，逐个任务工序 ID 核对。
+
 业务模块在事务中校验记录和办理资格。附件模块按[引用规则](lifecycle.md#怎样保留业务引用)校验用途和附件资格，锁定相关附件行后写入引用。由于同一 `owner_id` 列指向不同业务表，对象的存在性由所属模块校验，表间使用 ID 关联。

@@ -26,8 +26,14 @@
           @click="run(file.id, 'preview')"
           >预览</el-button
         >
+        <el-text
+          v-else-if="canDownload && previewOnly"
+          type="info"
+          size="small"
+          >暂不支持预览</el-text
+        >
         <el-button
-          v-if="canDownload"
+          v-if="canDownload && !previewOnly"
           link
           type="primary"
           :loading="selectedId === file.id && actions.pendingAction.value === 'download'"
@@ -67,6 +73,7 @@ const props = withDefaults(
   defineProps<{
     files: TechnicalFile[];
     canDownload: boolean;
+    previewOnly?: boolean;
     active?: boolean;
     removable?: boolean;
     disabled?: boolean;

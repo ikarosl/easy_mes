@@ -90,6 +90,7 @@ corepack pnpm image:build:web
 | 领过料的任务还能换工单或解绑吗？ | [先核对领料单](apps/api/src/modules/production/docs/work-orders.md#领过料的任务还能换工单吗) |
 | 怎样分料、释放预留和退料，领料单填错了怎么办？ | [库存分配与领退料](apps/api/src/modules/inventory/docs/material-issues.md) |
 | 市场部怎样建任务，技术部怎样分派、关联产品和下达，生产管理员怎样开工？ | [生产任务](apps/api/src/modules/production/tasks/README.md) |
+| 同一道工序在不同任务中用不同装配图，文件放在哪里？ | [技术准备 → 任务工序 SOP](apps/api/src/modules/production/tasks/README.md#怎样为本次任务的工序上传-sop) |
 | 有卡或无卡的成品怎样登记产出、交给仓库或纠错？ | [登记和撤销产出](apps/api/src/modules/production/docs/output.md) · [按产出入库](apps/api/src/modules/inventory/README.md#成品怎样按产出入库) |
 | 怎样登记发货、补填快递单号或关联发货出库单？ | [发货记录与发货出库](apps/api/src/modules/inventory/docs/shipments.md) |
 | 工单怎样查备料参考，任务怎样提料和关闭剩余？ | [工单备料与任务用料设计](apps/api/src/modules/production/docs/material-demand.md) |

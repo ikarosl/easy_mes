@@ -116,6 +116,7 @@ const migrationsKeepingInitialTables = new Set([
   '0050_shared_abnormality_labels',
   '0051_work_report_quantities',
   '0053_catalog_spec_text',
+  '0055_production_task_step_sops',
   singleMaterialsMigration,
 ]);
 
@@ -514,6 +515,19 @@ async function revertMigration(
 ): Promise<void> {
   if (/^-- irreversible(?:\r?\n|$)/.test(migration.down)) {
     throw new MigrationError(`${migration.name} 无法无损降级。请使用已确认的恢复方案。`);
+  }
+
+  if (migration.name === '0055_production_task_step_sops') {
+    await connection.query('LOCK TABLES production_task_step WRITE, attachment_references WRITE, _schema_migrations WRITE');
+    const [files] = await connection.query<RowDataPacket[]>(
+      'SELECT 1 FROM production_task_step WHERE sop_file_ids IS NOT NULL LIMIT 1',
+    );
+    const [references] = await connection.query<RowDataPacket[]>(
+      "SELECT 1 FROM attachment_references WHERE owner_type = 'production_task_step' LIMIT 1",
+    );
+    if (files.length || references.length) {
+      throw new MigrationError('任务工序仍有关联的 SOP，本次降级停止。');
+    }
   }
 
   if (migration.name === '0011_product_specification_files') {

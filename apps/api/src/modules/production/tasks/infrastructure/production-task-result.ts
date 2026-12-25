@@ -7,12 +7,12 @@ import {
 } from '@mes/contracts/production';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { isWorkOrderDate, workOrderVersionMax } from '../../domain/work-order.js';
-import { taskMaterialStatuses } from '../domain/production-task.js';
+import { taskMaterialStatuses, isTaskStepSopIds } from '../domain/production-task.js';
 import type {
   TaskDetail,
+  TaskStepDetail,
   TaskWorkOrderAllocation,
 } from '../application/production-task.repository.js';
-import type { TaskStep } from '../domain/production-task.js';
 
 type Validator = (value: unknown) => boolean;
 const nullable =
@@ -43,6 +43,10 @@ const isDateTime: Validator = (value) =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+08:00$/.test(value);
 
 const stepFields = {
+  sopFileIds: isTaskStepSopIds,
+  sopFiles: (value) =>
+    Array.isArray(value) &&
+    value.every((file) => matchesFields(file, { id: isDatabaseId, originalName: isText })),
   enabled: isBoolean,
   id: isDatabaseId,
   routeStepId: isDatabaseId,
@@ -50,7 +54,7 @@ const stepFields = {
   stepCode: isText,
   stepName: isText,
   remark: nullable(isText),
-} satisfies Record<keyof TaskStep, Validator>;
+} satisfies Record<keyof TaskStepDetail, Validator>;
 
 const allocationFields = {
   plannedQuantity: isIntegerUpTo(workOrderQuantityMax),

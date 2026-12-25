@@ -1,6 +1,6 @@
 # 附件管理
 
-附件模块登记文件、读取对象、保存业务引用和办理清理。产品的文件用途、选取条件和保存权限由[产品资料](../product/docs/technical-files.md)维护。
+附件模块登记文件、读取对象、保存业务引用和办理清理。规格书和 SOP 的通用上传、下载权限见[技术文件](../product/docs/technical-files.md)。要为本次生产单独上传装配图等 SOP，见[生产任务的技术准备](../production/tasks/README.md)。
 
 ## 怎样查找和处理附件？
 

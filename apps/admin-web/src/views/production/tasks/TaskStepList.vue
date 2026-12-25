@@ -46,6 +46,16 @@
             class="step-original-order"
             >原序号 {{ step.stepOrder }}</span
           >
+          <TaskStepSop
+            v-if="sopEditable || step.sopFileIds.length"
+            :step="step"
+            :position="index + 1"
+            :active="active"
+            :editable="!!sopEditable"
+            :disabled="!!disabled"
+            @change="emit('setSop', step.routeStepId, $event)"
+            @uploading="emit('uploading', $event)"
+          />
         </div>
         <div
           v-if="step.remark"
@@ -81,18 +91,23 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import TaskStepSop from './TaskStepSop.vue';
 import type { ProductionTask } from './task-requests';
 import { useTaskStepDrag, type StepDropTarget } from './use-task-step-drag';
 
 type TaskStep = ProductionTask['steps'][number];
 const props = defineProps<{
   steps: ProductionTask['steps'];
+  active: boolean;
   editable?: boolean;
+  sopEditable?: boolean;
   disabled?: boolean;
 }>();
 const emit = defineEmits<{
   reorder: [steps: ProductionTask['steps']];
   toggle: [step: TaskStep, enabled: boolean];
+  setSop: [routeStepId: string, file: TaskStep['sopFiles'][number] | null];
+  uploading: [value: boolean];
 }>();
 
 const { stepList, stepItemClassName, startStepDrag, updateStepDrag, dropStep, finishStepDrag } =

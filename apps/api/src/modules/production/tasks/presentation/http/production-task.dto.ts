@@ -51,6 +51,7 @@ import {
 } from '../../../presentation/http/work-order.dto.js';
 import type {
   TaskDetail,
+  TaskStepDetail,
   TaskItem,
   TaskListFilter,
   TaskPage,
@@ -61,7 +62,9 @@ import {
   taskMaterialStatuses,
   type DemandDisposition,
   type CreateTaskInput,
-  type TaskStep,
+  type TaskStepSopInput,
+  isTaskStepSopIds,
+  taskStepSopLimit,
   type UpdateTaskInput,
 } from '../../domain/production-task.js';
 
@@ -223,6 +226,29 @@ class TaskStepsDto extends RequiredStepsDto {
 
 export class ConfigureTaskStepsDto extends IntersectionType(WorkOrderVersionDto, TaskStepsDto) {}
 
+export class TaskStepSopInputDto implements TaskStepSopInput {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  routeStepId!: string;
+
+  @ApiProperty({
+    type: [String],
+    maxItems: taskStepSopLimit,
+    uniqueItems: true,
+    description: '本次保存的该步骤全部 SOP 附件 ID，传空数组移除关联。',
+  })
+  @IsArray()
+  @ValidateBy({
+    name: 'taskStepSopIds',
+    validator: {
+      validate: isTaskStepSopIds,
+      defaultMessage: () =>
+        `每道任务工序最多关联 ${taskStepSopLimit} 份 SOP，附件 ID 须有效且不能重复。`,
+    },
+  })
+  sopFileIds!: string[];
+}
+
 export class UpdateProductionTaskDto
   extends IntersectionType(
     PartialType(CreateProductionTaskDto, {
@@ -233,6 +259,19 @@ export class UpdateProductionTaskDto
   )
   implements UpdateTaskInput
 {
+  @ApiPropertyOptional({
+    type: [TaskStepSopInputDto],
+    maxItems: 200,
+    description: '技术准备中改动的任务工序 SOP。按路线步骤 ID 指定，原路线未提交的工序保留关联。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => TaskStepSopInputDto)
+  stepSops?: TaskStepSopInputDto[];
+
   @ApiPropertyOptional({
     maxLength: workOrderMaxLength.reason,
     description: '仅下达后修改订单数量时必填，其他情况不传。',
@@ -425,7 +464,21 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   updatedAt!: string;
 }
 
-export class ProductionTaskStepDto implements TaskStep {
+export class TaskStepSopFileDto {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty()
+  originalName!: string;
+}
+
+export class ProductionTaskStepDto implements TaskStepDetail {
+  @ApiProperty({ type: [String] })
+  sopFileIds!: string[];
+
+  @ApiProperty({ type: [TaskStepSopFileDto] })
+  sopFiles!: TaskStepSopFileDto[];
+
   @ApiProperty({ description: '该工序是否随卡。' })
   enabled!: boolean;
 

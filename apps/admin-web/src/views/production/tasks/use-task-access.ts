@@ -41,5 +41,16 @@ export function useTaskAccess() {
       (task.status === 'pending' || task.status === 'doing')
     );
   }
-  return { canEdit, canPrepare, canRun, canConfigureSteps };
+  const canAttachSop = () => auth.hasPermission('product:files:attach');
+  const canUploadSop = () => canAttachSop() && auth.hasPermission('product:files:upload');
+  const canDownloadSop = () => auth.hasPermission('product:files:download');
+  return {
+    canEdit,
+    canPrepare,
+    canRun,
+    canConfigureSteps,
+    canAttachSop,
+    canUploadSop,
+    canDownloadSop,
+  };
 }

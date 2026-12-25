@@ -71,9 +71,13 @@ export interface TaskItem extends TaskWithOrder {
   cancelledByName: string | null;
 }
 
+export interface TaskStepDetail extends TaskStep {
+  sopFiles: { id: string; originalName: string }[];
+}
+
 export interface TaskDetail extends TaskItem {
   workOrderType: WorkOrderType | null;
-  steps: TaskStep[];
+  steps: TaskStepDetail[];
   workOrderAllocation: TaskWorkOrderAllocation | null;
 }
 

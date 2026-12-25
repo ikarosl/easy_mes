@@ -1,8 +1,9 @@
 import { computed, ref, watch, type Ref } from 'vue';
+import type { TaskStepSopFileDto } from '../../../api/generated/api.schemas';
 import { previewProductionTaskSteps } from '../../../api/generated/production-tasks';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { showTaskReadError, type ProductionTask } from './task-requests';
-import { sameSteps, useTaskStepDraft } from './use-task-step-draft';
+import { sameStepSops, sameSteps, useTaskStepDraft } from './use-task-step-draft';
 
 export function useTaskPreparationSteps(
   task: Ref<ProductionTask | undefined>,
@@ -59,14 +60,25 @@ export function useTaskPreparationSteps(
     else if (!steps.value.length && !loading.value) void load();
   });
 
-  function selection() {
-    if (
-      !routeId.value ||
-      (routeId.value === task.value?.routeId && sameSteps(steps.value, task.value.steps))
-    )
-      return;
-    return draft.selection();
+  function setStepSop(routeStepId: string, file: TaskStepSopFileDto | null) {
+    steps.value = steps.value.map((step) =>
+      step.routeStepId === routeStepId
+        ? { ...step, sopFileIds: file ? [file.id] : [], sopFiles: file ? [file] : [] }
+        : step,
+    );
   }
 
-  return { ...draft, invalid, loading, failed, load, selection };
+  function selection() {
+    if (!routeId.value) return;
+    const saved = task.value?.routeId === routeId.value ? task.value.steps : [];
+    if (sameSteps(steps.value, saved)) return;
+    // 首次保存前还没有任务工序 ID，同名工序按各自的路线步骤区分。
+    const previous = new Map(saved.map((step) => [step.routeStepId, step]));
+    const stepSops = steps.value
+      .filter((step) => !sameStepSops(step, previous.get(step.routeStepId)))
+      .map(({ routeStepId, sopFileIds }) => ({ routeStepId, sopFileIds }));
+    return { ...draft.selection(), stepSops: stepSops.length ? stepSops : undefined };
+  }
+
+  return { ...draft, invalid, loading, failed, load, selection, setStepSop };
 }
