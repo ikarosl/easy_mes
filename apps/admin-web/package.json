@@ -12,17 +12,20 @@
     "typecheck:run": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@element-plus/icons-vue": "catalog:",
     "@mes/auth-client": "workspace:*",
     "@mes/contracts": "workspace:*",
-    "@element-plus/icons-vue": "catalog:",
+    "@mes/request": "workspace:*",
+    "@mes/utils": "workspace:*",
+    "@vueuse/core": "14.3.0",
+    "@xyflow/vue": "^2.1.0",
     "axios": "catalog:",
     "echarts": "^6.1.0",
     "element-plus": "catalog:",
     "pinia": "catalog:",
     "vue": "catalog:",
-    "vue-router": "catalog:",
-    "@mes/request": "workspace:*",
-    "@mes/utils": "workspace:*"
+    "vue-router": "catalog:"
   },
   "devDependencies": {
     "@mes/config": "workspace:*",

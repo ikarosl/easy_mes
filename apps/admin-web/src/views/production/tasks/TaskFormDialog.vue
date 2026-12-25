@@ -1,6 +1,6 @@
 <template>
   <TaskMutationDialog
-    :visible="visible"
+    :visible="visible && !showBoard"
     :title="
       !baseTask
         ? '新增任务草稿'
@@ -379,6 +379,22 @@
           :closable="false"
           title="保存后将清空本任务的工艺路线、随卡工序和顺序。"
         />
+        <div
+          v-if="canEditRoute && baseTask && !blockedReason"
+          class="task-board-entry"
+        >
+          <el-button
+            type="primary"
+            plain
+            :icon="Share"
+            :disabled="locked || stepsLoading || stepsFailed"
+            @click="showBoard = true"
+            >任务画板</el-button
+          >
+          <el-text size="small"
+            >用连线表示并行工序和合装。画板草稿仅保存在本地，不随技术准备提交。</el-text
+          >
+        </div>
         <section
           v-if="correctingTask"
           class="material-dispositions"
@@ -515,6 +531,15 @@
       >
     </template>
   </TaskMutationDialog>
+  <RouteBoardDialog
+    v-if="showBoard && baseTask"
+    :active="visible"
+    :title="`任务画板 · ${baseTask.taskNo}`"
+    :task-id="baseTask.id"
+    :route-id="fields.routeId"
+    :steps="boardSteps"
+    @close="showBoard = false"
+  />
 </template>
 
 <script setup lang="ts">
@@ -528,8 +553,9 @@ import {
   workOrderTypes,
 } from '@mes/contracts/production';
 import { toBeijingDateString } from '@mes/utils';
+import { Share } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
-import { computed, reactive, ref, shallowRef } from 'vue';
+import { computed, defineAsyncComponent, reactive, ref, shallowRef } from 'vue';
 import type {
   TaskMaterialDemandLineDto,
   TaskMaterialDispositionDto,
@@ -542,6 +568,7 @@ import {
 } from '../../../api/generated/production-tasks';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import InlineHint from '../../../components/InlineHint.vue';
+import type { BoardStep } from '../../../components/route-board/route-board';
 import ProductionNumberInput from '../ProductionNumberInput.vue';
 import ProductionQuantityInput from '../ProductionQuantityInput.vue';
 import { invalidProductionQuantityMessage, parseProductionQuantity } from '../production-quantity';
@@ -675,6 +702,24 @@ const {
   baseTask,
   preparationRoute,
   () => props.visible && props.scope.isCurrent(),
+);
+const showBoard = ref(false);
+const RouteBoardDialog = defineAsyncComponent({
+  loader: () => import('../../../components/route-board/RouteBoardDialog.vue'),
+  onError(_error, _retry, fail) {
+    showBoard.value = false;
+    if (props.visible) ElMessage.error('任务画板未加载，请重试。');
+    fail();
+  },
+});
+const boardSteps = computed<BoardStep[]>(() =>
+  steps.value.map((step) => ({
+    key: `step-${step.routeStepId}`,
+    stepName: step.stepName,
+    stepCode: step.stepCode,
+    required: step.enabled,
+    remark: step.remark ?? '',
+  })),
 );
 const canEditTaskType = computed(() => isDraft.value && !fields.workOrderId);
 const canEditPlan = computed(() => !baseTask.value || canEditTaskPlan(baseTask.value));
@@ -1063,6 +1108,13 @@ function canKeepPlanField(task: ProductionTask, field: TaskField): boolean {
 </script>
 
 <style scoped>
+.task-board-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
 .preparation-steps {
   --task-step-list-max-height: min(35dvh, 320px);
 }

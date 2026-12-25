@@ -65,7 +65,7 @@ export function useProcessRouteCommands(scope: CatalogPageScope, actions: RouteC
     const status = row.status === 'enabled' ? 'disabled' : 'enabled';
     const impact =
       row.status === 'draft'
-        ? '首次启用即发布。发布后路线和工序配置会锁定，调整时使用新编号另建路线。'
+        ? '首次启用将按顺序表发布，不包含本地画板的修改。发布后路线和工序配置会锁定，调整时使用新编号另建路线。'
         : status === 'disabled'
           ? '停用后，这条路线退出启用候选。可重新启用。'
           : '';

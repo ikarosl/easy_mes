@@ -153,20 +153,32 @@
                 编辑
               </el-button>
               <el-button
+                v-if="canOpenBoard(row)"
+                link
+                type="primary"
+                :icon="Share"
+                :disabled="busy || hasDialog"
+                title="在画板上试排工序，仅保存在当前浏览器"
+                @click="loadStepsFor(row, 'board')"
+              >
+                {{ row.status === 'draft' ? '配置工序' : '路线画板' }}
+              </el-button>
+              <el-button
                 v-if="row.status === 'draft' && canManageSteps"
                 link
                 type="primary"
                 :disabled="busy || hasDialog"
-                @click="loadStepsFor(row)"
+                title="配置正式路线的工序和顺序"
+                @click="loadStepsFor(row, 'sequence')"
               >
-                配置工序
+                顺序表
               </el-button>
               <el-button
                 v-if="canUseTemplate && row.stepCount"
                 link
                 type="primary"
                 :disabled="busy || hasDialog"
-                @click="loadStepsFor(row, true)"
+                @click="loadStepsFor(row, 'template')"
               >
                 用作模板
               </el-button>
@@ -209,7 +221,7 @@
       :title="
         draft.fields.steps
           ? draft.row
-            ? '配置工序'
+            ? '工序顺序表'
             : '从模板新增工艺路线'
           : draft.row
             ? '编辑工艺路线'
@@ -264,6 +276,13 @@
           />
         </el-form-item>
       </template>
+      <InlineHint
+        v-if="draft.fields.steps"
+        class="sequence-hint"
+      >
+        {{ draft.row ? '保存后更新这条路线的工序和顺序。' : '保存后按下表创建新的路线草稿。' }}
+        画板上的调整不会带入顺序表。
+      </InlineHint>
       <RouteStepEditor
         v-if="draft.fields.steps"
         v-model="draft.fields.steps"
@@ -274,10 +293,19 @@
       />
     </CatalogFormDialog>
 
+    <RouteBoardDialog
+      v-if="board"
+      :active="pageActive"
+      :route-id="board.row.id"
+      :title="`${board.row.routeName}（${board.row.routeCode}）`"
+      :steps="board.steps"
+      @close="board = undefined"
+    />
+
     <RouteDialog
       v-if="stepsTarget"
       :model-value="pageActive"
-      :title="stepsTarget.asTemplate ? '从模板新增工艺路线' : '配置工序'"
+      :title="stepDialogTitles[stepsTarget.mode]"
       width="min(1060px, calc(100% - 32px))"
       :before-close="closeStepsRead"
     >
@@ -316,13 +344,15 @@
 
 <script setup lang="ts">
 import { textLimit } from '../../text-limit';
-import { Plus, Refresh } from '@element-plus/icons-vue';
-import { computed, reactive, shallowRef } from 'vue';
+import { Plus, Refresh, Share } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
+import { computed, defineAsyncComponent, reactive, shallowRef } from 'vue';
 import type {
   ListProcessRoutesParams,
   ProcessRouteListItemDto,
 } from '../../api/generated/api.schemas';
 import { listProcessRoutes } from '../../api/generated/process-routes';
+import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import RouteDialog from '../../components/RouteDialog.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
@@ -384,6 +414,8 @@ const {
   saveDraft,
   reviewList,
   returnToDraft,
+  board,
+  canOpenBoard,
   canManageSteps,
   canUseTemplate,
   stepsTarget,
@@ -393,13 +425,29 @@ const {
   closeStepsRead,
   requestSteps,
 } = useProcessRouteEditor(scope, loadPage, () => pendingId.value !== undefined);
-const hasDialog = computed(() => Boolean(draft.value || stepsTarget.value || detail.value));
+const stepDialogTitles = {
+  board: '路线画板',
+  sequence: '工序顺序表',
+  template: '从模板新增工艺路线',
+};
+const RouteBoardDialog = defineAsyncComponent({
+  loader: () => import('../../components/route-board/RouteBoardDialog.vue'),
+  onError(_error, _retry, fail) {
+    board.value = undefined;
+    if (pageActive.value) ElMessage.error('路线画板未加载，请重试。');
+    fail();
+  },
+});
+const hasDialog = computed(() =>
+  Boolean(draft.value || stepsTarget.value || detail.value || board.value),
+);
 const actionColumnWidth = computed(() => {
   const draftActions =
-    (canUpdate.value ? 44 : 0) + (canManageSteps.value ? 74 : 0) + (canDelete.value ? 44 : 0);
+    (canUpdate.value ? 44 : 0) + (canManageSteps.value ? 54 : 0) + (canDelete.value ? 44 : 0);
   const widths = items.value.map(
     (row) =>
       68 +
+      (canOpenBoard(row) ? 94 : 0) +
       (row.status === 'draft' ? draftActions : 0) +
       (canUseTemplate.value && row.stepCount ? 74 : 0) +
       (canChangeStatus.value && row.status !== 'archived' ? 44 : 0),
@@ -416,6 +464,9 @@ function resetQuery(): void {
 
 <style scoped src="./catalog.css"></style>
 <style scoped>
+.sequence-hint {
+  margin-bottom: 12px;
+}
 .template-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));

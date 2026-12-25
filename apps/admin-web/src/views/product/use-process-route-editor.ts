@@ -8,6 +8,7 @@ import {
   updateProcessRoute,
 } from '../../api/generated/process-routes';
 import { ApiRequestError } from '../../api/http';
+import type { BoardStep } from '../../components/route-board/route-board';
 import { useLatestReadRequest } from '../../composables/requests/use-latest-read-request';
 import { useAuthStore } from '../../stores/auth';
 import { checkCatalogText } from './catalog-presentation';
@@ -29,6 +30,7 @@ interface RouteFields {
 }
 
 type RouteEditorRow = ProcessRouteListItemDto & { savedSteps?: ProcessRouteStepDto[] };
+type StepEditorMode = 'board' | 'sequence' | 'template';
 
 export function useProcessRouteEditor(
   scope: CatalogPageScope,
@@ -39,7 +41,8 @@ export function useProcessRouteEditor(
   const canManageSteps = computed(() => auth.hasPermission('product:routes:manage-steps'));
   const pageActive = computed(() => scope.active.value && scope.isCurrent());
   const canUseTemplate = computed(() => scope.canCreate.value && canManageSteps.value);
-  const stepsTarget = shallowRef<{ row: ProcessRouteListItemDto; asTemplate: boolean }>();
+  const stepsTarget = shallowRef<{ row: ProcessRouteListItemDto; mode: StepEditorMode }>();
+  const board = shallowRef<{ row: ProcessRouteListItemDto; steps: BoardStep[] }>();
   const loadingSteps = ref(false);
   const stepsFailed = ref(false);
   const reads = useLatestReadRequest(() => (loadingSteps.value = false));
@@ -123,18 +126,23 @@ export function useProcessRouteEditor(
     refreshList,
   });
 
-  function loadStepsFor(row: ProcessRouteListItemDto, asTemplate = false): void {
+  function canOpenBoard(row: ProcessRouteListItemDto): boolean {
+    return canManageSteps.value && (row.status === 'draft' || row.status === 'enabled');
+  }
+
+  function loadStepsFor(row: ProcessRouteListItemDto, mode: StepEditorMode): void {
     if (
       !pageActive.value ||
       stepsTarget.value ||
+      board.value ||
       editor.draft.value ||
       editor.busy.value ||
-      (asTemplate
-        ? !canUseTemplate.value || !row.stepCount
-        : row.status !== 'draft' || !canManageSteps.value)
+      (mode === 'board' && !canOpenBoard(row)) ||
+      (mode === 'sequence' && (row.status !== 'draft' || !canManageSteps.value)) ||
+      (mode === 'template' && (!canUseTemplate.value || !row.stepCount))
     )
       return;
-    stepsTarget.value = { row, asTemplate };
+    stepsTarget.value = { row, mode };
     void requestSteps();
   }
 
@@ -147,7 +155,7 @@ export function useProcessRouteEditor(
   async function requestSteps(): Promise<void> {
     const target = stepsTarget.value;
     if (!target || !pageActive.value || !reads.isActive() || loadingSteps.value) return;
-    const { row, asTemplate } = target;
+    const { row, mode } = target;
     const { isCurrent, signal } = reads.begin(
       () => pageActive.value && stepsTarget.value === target,
     );
@@ -166,7 +174,23 @@ export function useProcessRouteEditor(
         return;
       }
       const savedSteps = [...data.items].sort((a, b) => a.stepOrder - b.stepOrder);
-      if (asTemplate) {
+      if (mode === 'board') {
+        if (!canOpenBoard(row)) return;
+        board.value = {
+          row,
+          steps: savedSteps
+            .filter((step) => step.status === 1)
+            .map((step) => ({
+              key: `step-${step.id}`,
+              stepCode: step.stepCode,
+              stepName: step.stepName,
+              required: true,
+              remark: step.remark ?? '',
+              sopFileName: step.sopFileName,
+              sopFileVersionNo: step.sopFileVersionNo,
+            })),
+        };
+      } else if (mode === 'template') {
         editor.openDraft(undefined, {
           routeCode: '',
           routeName: row.routeName,
@@ -190,6 +214,8 @@ export function useProcessRouteEditor(
 
   return {
     ...editor,
+    board,
+    canOpenBoard,
     canManageSteps,
     canUseTemplate,
     stepsTarget,
