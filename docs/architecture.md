@@ -25,4 +25,6 @@
 
 两端都要使用的业务类型和取值放在 `@mes/contracts`，按模块导入。例如，[工单和任务](../packages/contracts/src/production.ts)从 `@mes/contracts/production` 提供状态码、中文名称、办理动作、权限码和表单限值。API 用这些取值校验输入，页面用它们显示状态和检查表单。能否办理仍由后端核对。
 
+普通文本的字数按 Unicode 码位计算，页面和接口共用[计数函数](../packages/contracts/src/text.ts)。管理端的文本输入框可用 [textLimit](../apps/admin-web/src/text-limit.ts) 限制输入，粘贴超长时提示用户缩短原文。接口用 [MaxTextLength](../apps/api/src/common/http/max-text-length.ts) 校验，并在 OpenAPI 标明相同的上限。扫码和编号按完整内容校验，避免截短后查到其他记录。
+
 页面发送和接收的 HTTP 字段类型由 [OpenAPI 生成](api-conventions.md#怎样查看接口和生成前端请求函数)。数据库行留在后端，表单草稿和按钮样式留在页面。读取数据库里的历史 JSON 时，先校验实际字段，再按对应的业务类型使用。

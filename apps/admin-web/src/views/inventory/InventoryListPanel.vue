@@ -16,7 +16,7 @@
         <el-input
           v-model="keyword"
           clearable
-          maxlength="120"
+          v-bind="textLimit(inventoryMaxLength.keyword)"
           :placeholder="placeholder"
         />
       </el-form-item>
@@ -85,6 +85,8 @@
 </template>
 
 <script setup lang="ts">
+import { inventoryMaxLength } from '@mes/contracts/inventory';
+import { textLimit } from '../../text-limit';
 import InlineHint from '../../components/InlineHint.vue';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';

@@ -9,7 +9,7 @@
           <el-input
             v-model="searchKeyword"
             clearable
-            maxlength="100"
+            v-bind="textLimit(procurementMaxLength.keyword)"
             placeholder="单号、供应商、物料名称或编码"
             class="keyword"
           />
@@ -135,7 +135,8 @@
 
 <script setup lang="ts">
 import { Refresh } from '@element-plus/icons-vue';
-import { incomingInspectionPermissions } from '@mes/contracts/procurement';
+import { incomingInspectionPermissions, procurementMaxLength } from '@mes/contracts/procurement';
+import { textLimit } from '../../text-limit';
 import {
   computed,
   nextTick,

@@ -27,6 +27,10 @@ export type WorkOrderTransitionMode =
   | 'early-close'
   | 'archive';
 
+export function transitionTextLimit(mode: WorkOrderTransitionMode): number {
+  return mode === 'archive' ? workOrderMaxLength.remark : workOrderMaxLength.reason;
+}
+
 export const workOrderActions = {
   release: { title: '下达工单', confirm: '确认下达', success: workOrderStatusLabels.released },
   cancel: { title: '取消工单', confirm: '确认取消', success: workOrderStatusLabels.cancelled },
@@ -136,8 +140,9 @@ export function useWorkOrderTransitions(
       action.reasonError = mode === 'cancel' ? '请填写取消原因。' : '请填写关闭原因。';
       return;
     }
-    if ([...reason].length > workOrderMaxLength.reason) {
-      action.reasonError = `原因最多可填写 ${workOrderMaxLength.reason} 个字符。`;
+    const max = transitionTextLimit(mode);
+    if ([...reason].length > max) {
+      action.reasonError = `${mode === 'archive' ? '归档备注' : '原因'}最多可填写 ${max} 个字符。`;
       return;
     }
 

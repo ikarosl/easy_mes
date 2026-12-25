@@ -13,8 +13,8 @@
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
+            v-bind="textLimit(catalogTextLengths.keyword)"
             class="product-keyword"
-            maxlength="255"
             placeholder="物料名称或编码"
             clearable
           />
@@ -124,19 +124,11 @@
           show-overflow-tooltip
         />
         <el-table-column
-          label="规格摘要"
+          label="规格参数"
           min-width="170"
         >
           <template #default="{ row }">
-            <el-tooltip
-              :content="specSummaries.get(row.id)"
-              :disabled="!row.specValues.rows.length"
-              :show-after="300"
-              :popper-style="{ maxWidth: '480px', whiteSpace: 'normal', overflowWrap: 'anywhere' }"
-              placement="top"
-            >
-              <div class="product-spec-summary">{{ specSummaries.get(row.id) }}</div>
-            </el-tooltip>
+            <SpecificationSummary :text="row.specValues" />
           </template>
         </el-table-column>
         <el-table-column
@@ -232,6 +224,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { computed, reactive } from 'vue';
 import type { ListMaterialsParams, MaterialDto } from '../../api/generated/api.schemas';
@@ -239,9 +232,10 @@ import { listMaterials } from '../../api/generated/materials';
 import PaginationFooter from '../../components/PaginationFooter.vue';
 import TableToolbar from '../../components/TableToolbar.vue';
 import CatalogCategorySelect from './CatalogCategorySelect.vue';
-import { catalogStatusLabel, formatSpecSummary } from './catalog-presentation';
+import { catalogStatusLabel, catalogTextLengths } from './catalog-presentation';
 import MaterialFormDialog from './components/MaterialFormDialog.vue';
 import SpecificationFileList from './components/SpecificationFileList.vue';
+import SpecificationSummary from './components/SpecificationSummary.vue';
 import { copyMaterialFields } from './material-fields';
 import { specificationFilesFor } from './specification-files';
 import { useCatalogList, useCatalogPageScope } from './use-catalog-list';
@@ -276,9 +270,6 @@ const {
     status: query.status === '' ? undefined : query.status,
   }),
   listMaterials,
-);
-const specSummaries = computed(
-  () => new Map(items.value.map((row) => [row.id, formatSpecSummary(row.specValues)])),
 );
 
 const {

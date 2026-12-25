@@ -1,12 +1,14 @@
+import { MaxTextLength } from '../../../../../../common/http/max-text-length.js';
 import {
   quantityChangeScenarios,
-  taskTextLimit,
   trackingAbnormalityLabelLimit,
   trackingAbnormalityLabelMaxLength,
+  trackingCardNumberMaxLength,
   trackingItemMarkAvailabilityBatchSize,
   trackingItemMarkCodeMaxLength,
   trackingItemMarkStatuses,
   trackingResolutions,
+  workOrderMaxLength,
   workOrderQuantityMax,
 } from '@mes/contracts/production';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -24,7 +26,6 @@ import {
   IsString,
   Matches,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
@@ -138,18 +139,18 @@ export class TrackingItemMarkQueryDto
   @IsDatabaseId()
   cardId?: string;
 
-  @ApiPropertyOptional({ maxLength: 150 })
+  @ApiPropertyOptional({ maxLength: trackingCardNumberMaxLength })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(150)
+  @MaxTextLength(trackingCardNumberMaxLength)
   cardNo?: string;
 
-  @ApiPropertyOptional({ maxLength: 160 })
+  @ApiPropertyOptional({ maxLength: trackingItemMarkCodeMaxLength })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(160)
+  @MaxTextLength(trackingItemMarkCodeMaxLength)
   keyword?: string;
 
   @ApiPropertyOptional({ enum: itemMarkFilters, enumName: 'TrackingItemMarkFilter' })
@@ -223,11 +224,11 @@ export class SaveTrackingItemMarksDto {
   @IsDatabaseId()
   personnelId!: string;
 
-  @ApiPropertyOptional({ maxLength: taskTextLimit, description: '改号或解绑时必填。' })
+  @ApiPropertyOptional({ maxLength: workOrderMaxLength.reason, description: '改号或解绑时必填。' })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(taskTextLimit)
+  @MaxTextLength(workOrderMaxLength.reason)
   reason?: string;
 
   @ApiProperty({ type: [TrackingItemMarkChangeDto], minItems: 1, maxItems: workOrderQuantityMax })
@@ -250,7 +251,7 @@ export class TrackingLabelQueryDto extends WorkOrderPageQueryDto implements Trac
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(trackingAbnormalityLabelMaxLength)
+  @MaxTextLength(trackingAbnormalityLabelMaxLength)
   keyword?: string;
 }
 
@@ -285,7 +286,7 @@ export class CreateTrackingAbnormalityDto extends WorkOrderVersionDto {
   @ArrayMaxSize(trackingAbnormalityLabelLimit)
   @IsString({ each: true })
   @IsNotEmpty({ each: true })
-  @MaxLength(trackingAbnormalityLabelMaxLength, { each: true })
+  @MaxTextLength(trackingAbnormalityLabelMaxLength, { each: true })
   labels!: string[];
 
   @ApiPropertyOptional(scrappedItemMarkIds)
@@ -322,11 +323,11 @@ export class CorrectTrackingScrapDto
   @IsDatabaseId({ each: true })
   scrappedItemMarkIds!: string[];
 
-  @ApiProperty({ minLength: 1, maxLength: taskTextLimit })
+  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.reason })
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(taskTextLimit)
+  @MaxTextLength(workOrderMaxLength.reason)
   reason!: string;
 }
 
@@ -344,11 +345,11 @@ export class AdjustTrackingQuantityDto
   @Max(workOrderQuantityMax)
   quantity!: number;
 
-  @ApiProperty({ minLength: 1, maxLength: taskTextLimit })
+  @ApiProperty({ minLength: 1, maxLength: workOrderMaxLength.reason })
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(taskTextLimit)
+  @MaxTextLength(workOrderMaxLength.reason)
   reason!: string;
 }
 

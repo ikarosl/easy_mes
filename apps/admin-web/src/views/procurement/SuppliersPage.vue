@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { procurementMaxLength } from '@mes/contracts/procurement';
+import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { ElMessage, type InputInstance } from 'element-plus';
 import {
@@ -413,6 +415,7 @@ onUnmounted(() => {
         <el-form-item label="供应商名称">
           <el-input
             v-model="searchInput"
+            v-bind="textLimit(procurementMaxLength.keyword)"
             class="supplier-query-input"
             placeholder="请输入供应商名称"
             clearable
@@ -576,6 +579,8 @@ onUnmounted(() => {
             <el-input
               ref="nameInput"
               v-model="draft.supplierName"
+              v-bind="textLimit(procurementMaxLength.supplierName)"
+              show-word-limit
               placeholder="请输入供应商名称"
               :readonly="saving"
               :aria-invalid="Boolean(fieldFailure) || undefined"

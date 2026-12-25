@@ -8,7 +8,8 @@ import {
   PickType,
 } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsNotEmpty, IsString, MaxLength, ValidateBy, ValidateIf } from 'class-validator';
+import { IsIn, IsNotEmpty, IsString, ValidateBy, ValidateIf } from 'class-validator';
+import { MaxTextLength } from '../../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import type { CatalogPage } from '../../../application/ports/product.repository.js';
 import { productMaxLength } from '../../../domain/product.js';
@@ -42,7 +43,7 @@ export class ProcessStepQueryDto extends CatalogStatusQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.keyword)
+  @MaxTextLength(productMaxLength.keyword)
   keyword?: string;
 }
 
@@ -54,14 +55,14 @@ class ProcessStepFieldsDto
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(processStepMaxLength.code)
+  @MaxTextLength(processStepMaxLength.code)
   stepCode!: string;
 
   @ApiProperty({ type: String, minLength: 1, maxLength: processStepMaxLength.name })
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(processStepMaxLength.name)
+  @MaxTextLength(processStepMaxLength.name)
   stepName!: string;
 
   @ApiProperty({ enum: processStepTypes, enumName: 'ProcessStepType' })
@@ -72,24 +73,18 @@ class ProcessStepFieldsDto
   @Transform(trimString)
   @ValidateIf((_object, value) => value !== null)
   @IsString()
-  @MaxLength(processStepMaxLength.description)
+  @MaxTextLength(processStepMaxLength.description)
   description!: string | null;
 
   @ApiProperty({
     type: String,
     nullable: true,
-    description: `按 UTF-8 编码计算，最多 ${processStepMaxLength.remarkBytes} 字节。`,
+    maxLength: processStepMaxLength.remark,
   })
   @Transform(trimString)
   @ValidateIf((_object, value) => value !== null)
-  @ValidateBy({
-    name: 'processStepRemark',
-    validator: {
-      validate: (value: unknown) =>
-        typeof value === 'string' &&
-        Buffer.byteLength(value, 'utf8') <= processStepMaxLength.remarkBytes,
-    },
-  })
+  @IsString()
+  @MaxTextLength(processStepMaxLength.remark)
   remark!: string | null;
 }
 

@@ -1,3 +1,5 @@
+import { defaultKeywordLimit } from './text.js';
+
 export * from './production-tracking.js';
 export * from './production-number.js';
 
@@ -104,15 +106,14 @@ export const workOrderMaxLength = {
   productName: 50,
   productSpec: 255,
   unit: 20,
-  customerName: 255,
+  customerName: 100,
   externalOrderNo: 100,
   qualityLevel: 50,
-  remark: 5000,
-  reason: 5000,
-  keyword: 100,
+  remark: 500,
+  reason: 200,
+  keyword: defaultKeywordLimit,
 } as const;
 export const productModelLimit = 50;
-export const taskTextLimit = 5000;
 
 export interface WorkOrderProductSnapshot {
   productId: string;

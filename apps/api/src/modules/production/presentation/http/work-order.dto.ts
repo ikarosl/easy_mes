@@ -1,4 +1,6 @@
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import {
+  productionNumberMaxLength,
   taskStatuses,
   workOrderCloseTypes,
   workOrderMaxLength,
@@ -23,7 +25,6 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
@@ -112,7 +113,7 @@ export class WorkOrderSearchQueryDto extends WorkOrderPageQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.keyword)
+  @MaxTextLength(workOrderMaxLength.keyword)
   keyword?: string;
 }
 
@@ -153,7 +154,7 @@ export class WorkOrderOwnerOptionsQueryDto extends WorkOrderPageQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(identityNameMaxLength)
+  @MaxTextLength(identityNameMaxLength)
   keyword?: string;
 }
 
@@ -169,9 +170,13 @@ export class ProductionNumberSuggestionDto {
 }
 
 export class CreateWorkOrderDto implements CreateWorkOrderInput {
-  @ApiProperty({ example: 'GD20261201-1', description: '按提交的工单号保存，重复时返回 409。' })
+  @ApiProperty({
+    example: 'GD20261201-1',
+    maxLength: productionNumberMaxLength,
+    description: '按提交的工单号保存，重复时返回 409。',
+  })
   @IsString()
-  @MaxLength(31)
+  @MaxTextLength(productionNumberMaxLength)
   workOrderNo!: string;
 
   @ApiPropertyOptional(workOrderTypeEnum)
@@ -198,21 +203,21 @@ export class CreateWorkOrderDto implements CreateWorkOrderInput {
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.customerName)
+  @MaxTextLength(workOrderMaxLength.customerName)
   customerName?: string | null;
 
   @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.externalOrderNo })
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.externalOrderNo)
+  @MaxTextLength(workOrderMaxLength.externalOrderNo)
   externalOrderNo?: string | null;
 
   @ApiPropertyOptional({ ...nullableString, maxLength: workOrderMaxLength.qualityLevel })
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.qualityLevel)
+  @MaxTextLength(workOrderMaxLength.qualityLevel)
   qualityLevel?: string | null;
 
   @ApiProperty({ format: 'date', example: '2026-12-01' })
@@ -227,7 +232,7 @@ export class CreateWorkOrderDto implements CreateWorkOrderInput {
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.remark)
+  @MaxTextLength(workOrderMaxLength.remark)
   remark?: string | null;
 }
 
@@ -253,20 +258,20 @@ export class WorkOrderReasonDto extends WorkOrderVersionDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(workOrderMaxLength.reason)
+  @MaxTextLength(workOrderMaxLength.reason)
   reason!: string;
 }
 
 export class WorkOrderCloseDto extends WorkOrderVersionDto {
   @ApiPropertyOptional({
     ...nullableString,
-    maxLength: workOrderMaxLength.reason,
-    description: '未生产关闭时必填。完工归档时可省略。',
+    maxLength: workOrderMaxLength.remark,
+    description: `未生产关闭时须填写关闭原因，最多 ${workOrderMaxLength.reason} 字。完工归档时可填归档备注，最多 ${workOrderMaxLength.remark} 字。`,
   })
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.reason)
+  @MaxTextLength(workOrderMaxLength.remark)
   reason?: string | null;
 }
 
@@ -415,7 +420,7 @@ export class WorkOrderItemDto
   @ApiProperty(nullableString)
   closedByName!: string | null;
 
-  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.reason })
+  @ApiProperty({ ...nullableString, maxLength: workOrderMaxLength.remark })
   closeReason!: string | null;
 
   @ApiProperty({ type: String, enum: [...workOrderCloseTypes], nullable: true })

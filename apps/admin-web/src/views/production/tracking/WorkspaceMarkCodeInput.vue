@@ -8,7 +8,6 @@
       :model-value="modelValue"
       :placeholder="placeholder"
       inputmode="numeric"
-      :maxlength="trackingItemMarkCodeMaxLength"
       :aria-label="label"
       :aria-invalid="feedback?.state === 'invalid'"
       :aria-describedby="feedback ? id + '-feedback' : undefined"
@@ -36,7 +35,6 @@
   </div>
 </template>
 <script setup lang="ts">
-import { trackingItemMarkCodeMaxLength } from '@mes/contracts/production';
 import type { MarkFieldFeedback } from './use-workspace-mark-validation';
 defineProps<{
   id: string;

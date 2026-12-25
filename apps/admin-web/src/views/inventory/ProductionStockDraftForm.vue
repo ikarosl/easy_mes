@@ -206,7 +206,11 @@
 </template>
 
 <script setup lang="ts">
-import { inventoryMaxLines, inventoryMaxQuantity } from '@mes/contracts/inventory';
+import {
+  inventoryMaxLength,
+  inventoryMaxLines,
+  inventoryMaxQuantity,
+} from '@mes/contracts/inventory';
 import { ElMessage } from 'element-plus';
 import { computed, ref, watch } from 'vue';
 import {
@@ -246,7 +250,7 @@ let searchedKeyword: string | undefined;
 const taskRevision = ref(0);
 const tasks = usePagedSearchOptions({
   active: () => props.active,
-  keywordLimit: 200,
+  keywordLimit: inventoryMaxLength.keyword,
   async fetchPage(query, signal) {
     const list = isReturn.value ? listProductionReturnTaskOptions : listProductionIssueTaskOptions;
     const { data } = await list(query, { signal });

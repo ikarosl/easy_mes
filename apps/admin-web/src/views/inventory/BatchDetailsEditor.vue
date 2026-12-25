@@ -10,7 +10,7 @@
       >库位 <strong>{{ batch.storageLocation || '—' }}</strong></span
     >
     <span
-      >参数 <strong>{{ batch.batchParameter || '—' }}</strong></span
+      >参数/信息 <strong>{{ batch.batchParameter || '—' }}</strong></span
     >
     <span
       >批次备注 <strong class="batch-remark">{{ batch.batchRemark || '—' }}</strong></span

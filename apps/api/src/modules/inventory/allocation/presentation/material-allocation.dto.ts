@@ -1,9 +1,11 @@
 import {
+  inventoryMaxLength,
   inventoryMaxLines,
   inventoryMaxQuantity,
   materialAllocationDisplayStatuses,
   type MaterialAllocationDisplayStatus,
 } from '@mes/contracts/inventory';
+import { productMaxLength } from '@mes/contracts/product';
 import { materialRequestKinds, type MaterialRequestKind } from '@mes/contracts/production';
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
@@ -16,12 +18,12 @@ import {
   IsNotEmpty,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
   InventoryBatchCodeQueryDto,
@@ -41,11 +43,11 @@ class MaterialAllocationScopeDto extends InventoryPageQueryDto {
   @ApiPropertyOptional(idField) @optional() @validId() demandId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
-  @ApiPropertyOptional({ type: String, maxLength: 200 })
+  @ApiPropertyOptional({ type: String, maxLength: inventoryMaxLength.keyword })
   @optional()
   @Transform(trim)
   @IsString()
-  @MaxLength(200)
+  @MaxTextLength(inventoryMaxLength.keyword)
   keyword?: string;
 }
 
@@ -70,14 +72,14 @@ export class MaterialAllocationDemandQueryDto extends IntersectionType(
   @ApiPropertyOptional({
     type: String,
     minLength: 1,
-    maxLength: 50,
+    maxLength: productMaxLength.itemCode,
     description: '精确匹配物料编码',
   })
   @optional()
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(50)
+  @MaxTextLength(productMaxLength.itemCode)
   materialCode?: string;
 }
 
@@ -110,11 +112,11 @@ export class AllocateMaterialDto extends MaterialAllocationDemandVersionDto {
 }
 
 export class ReleaseMaterialAllocationDto extends MaterialAllocationDemandVersionDto {
-  @ApiPropertyOptional({ type: String, maxLength: 2000 })
+  @ApiPropertyOptional({ type: String, maxLength: inventoryMaxLength.reason })
   @optional()
   @Transform(trim)
   @IsString()
-  @MaxLength(2000)
+  @MaxTextLength(inventoryMaxLength.reason)
   reason?: string;
 }
 

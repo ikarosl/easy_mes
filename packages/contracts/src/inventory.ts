@@ -1,3 +1,5 @@
+import { defaultKeywordLimit } from './text.js';
+
 import { purchaseOrderPermissions } from './procurement.js';
 
 export const inventoryPermissions = {
@@ -65,8 +67,11 @@ export const shipmentOutboundPermissions = {
 } as const;
 
 export const shipmentLinkStatuses = ['linked', 'unlinked'] as const;
-export const shipmentLogisticsLimit = 100;
-export const shipmentRemarkLimit = 2000;
+export const shipmentMaxLength = {
+  carrier: 50,
+  trackingNo: 100,
+  remark: 200,
+} as const;
 
 export const purchaseInboundPermissions = {
   view: 'warehouse:purchase-inbounds:view',
@@ -102,6 +107,20 @@ export const otherInboundPermissions = {
   confirm: 'warehouse:other-inbounds:confirm',
   cancel: 'warehouse:other-inbounds:cancel',
 } as const;
+
+export const storageLocationNameMaxLength = 100;
+export const storageLocationPermissions = {
+  manage: 'warehouse:storage-locations:manage',
+} as const;
+export const storageLocationOptionPermissions = [
+  storageLocationPermissions.manage,
+  purchaseInboundPermissions.create,
+  purchaseInboundPermissions.update,
+  purchaseInboundPermissions.confirm,
+  otherInboundPermissions.create,
+  otherInboundPermissions.update,
+  otherInboundPermissions.confirm,
+] as const;
 
 const purchaseSourceOrderTypes = ['purchase'] as const;
 export type PurchaseSourceOrderType = (typeof purchaseSourceOrderTypes)[number];
@@ -157,7 +176,9 @@ export const inventoryTargetModes = ['new', 'existing'] as const;
 export type InventoryTargetMode = (typeof inventoryTargetModes)[number];
 export const inventoryTargetModeLabels = { new: '新建批次', existing: '已有批次' } as const;
 
-export const inventoryBatchStatuses = ['available', 'frozen', 'disabled'] as const;
+export const inventoryBatchUpdateStatuses = ['available', 'frozen'] as const;
+export type InventoryBatchUpdateStatus = (typeof inventoryBatchUpdateStatuses)[number];
+export const inventoryBatchStatuses = [...inventoryBatchUpdateStatuses, 'disabled'] as const;
 export type InventoryBatchStatus = (typeof inventoryBatchStatuses)[number];
 export const inventoryBatchStatusLabels = {
   available: '可用',
@@ -186,7 +207,14 @@ export const inventoryTransactionDetailTypes = [
 ] as const;
 export type InventoryTransactionDetailType = (typeof inventoryTransactionDetailTypes)[number];
 
-export const inventoryBatchParameterLimit = 50;
+export const inventoryMaxLength = {
+  keyword: defaultKeywordLimit,
+  batchParameter: 50,
+  batchRemark: 200,
+  lineRemark: 200,
+  orderRemark: 500,
+  reason: 200,
+} as const;
 export const inventoryExpiryWarningDays = 30;
 export const inventoryMaxLines = 50;
 export const outputInboundLimit = inventoryMaxLines;

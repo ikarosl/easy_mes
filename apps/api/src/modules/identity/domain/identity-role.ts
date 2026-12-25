@@ -13,7 +13,10 @@ export const identityRoleStatuses = {
 
 export type IdentityRoleStatus = (typeof identityRoleStatuses)[keyof typeof identityRoleStatuses];
 
-export const identityRoleDescriptionMaxLength = 255;
+export {
+  identityRoleDescriptionMaxLength,
+  identityRoleNameMaxLength,
+} from '@mes/contracts/identity';
 export const identityRoleVersionMax = 4294967295;
 
 export const identityRoleErrorCodes = {

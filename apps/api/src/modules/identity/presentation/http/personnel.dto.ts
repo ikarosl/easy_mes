@@ -1,18 +1,11 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PickType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsNotEmpty,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsString, Max, Min, ValidateIf } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import {
   personnelCategories,
   personnelStatuses,
+  personnelTextLimit,
   type PersonnelCategory,
   type PersonnelStatus,
 } from '@mes/contracts/personnel';
@@ -28,11 +21,11 @@ export class PersonnelOptionQueryDto extends PickType(ListIdentityUsersQueryDto,
   'page',
   'pageSize',
 ]) {
-  @ApiPropertyOptional({ type: String, maxLength: 100 })
+  @ApiPropertyOptional({ type: String, maxLength: personnelTextLimit.keyword })
   @ValidateIf((_o, v) => v !== undefined)
   @Transform(trim)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(personnelTextLimit.keyword)
   keyword?: string;
 
   @ApiPropertyOptional({ enum: personnelCategories })
@@ -47,17 +40,17 @@ export class PersonnelListQueryDto extends PersonnelOptionQueryDto {
   status?: PersonnelStatus;
 }
 export class SavePersonnelDto implements PersonnelInput {
-  @ApiProperty({ type: String, maxLength: 64 })
+  @ApiProperty({ type: String, maxLength: personnelTextLimit.code })
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(64)
+  @MaxTextLength(personnelTextLimit.code)
   code!: string;
-  @ApiProperty({ type: String, maxLength: 64 })
+  @ApiProperty({ type: String, maxLength: personnelTextLimit.name })
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(64)
+  @MaxTextLength(personnelTextLimit.name)
   name!: string;
   @ApiProperty({ enum: personnelCategories })
   @IsIn(personnelCategories)

@@ -1,3 +1,7 @@
+import { defaultKeywordLimit } from './text.js';
+
+export const personnelTextLimit = { code: 64, name: 64, keyword: defaultKeywordLimit } as const;
+
 export const personnelCategories = ['leader', 'operator'] as const;
 export type PersonnelCategory = (typeof personnelCategories)[number];
 export const personnelCategoryLabels = { leader: '组长', operator: '操作员' } as const;

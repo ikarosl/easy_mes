@@ -7,15 +7,16 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Length,
+  IsNotEmpty,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { identityNameMaxLength } from '../../domain/identity.js';
 import {
   identityRoleStatuses,
   identityRoleDescriptionMaxLength,
+  identityRoleNameMaxLength,
   identityRoleVersionMax,
   type IdentityRoleStatus,
 } from '../../domain/identity-role.js';
@@ -34,28 +35,30 @@ export class ListIdentityRolesQueryDto extends PickType(ListIdentityUsersQueryDt
   @IsOptional()
   @Transform(trimText)
   @IsString()
-  @MaxLength(identityNameMaxLength)
+  @MaxTextLength(identityNameMaxLength)
   name?: string;
 
   @ApiPropertyOptional({ maxLength: identityNameMaxLength })
   @IsOptional()
   @Transform(trimText)
   @IsString()
-  @MaxLength(identityNameMaxLength)
+  @MaxTextLength(identityNameMaxLength)
   code?: string;
 }
 
 export class CreateIdentityRoleDto {
-  @ApiProperty({ minLength: 1, maxLength: identityNameMaxLength })
+  @ApiProperty({ minLength: 1, maxLength: identityRoleNameMaxLength })
   @Transform(trimText)
   @IsString()
-  @Length(1, identityNameMaxLength)
+  @IsNotEmpty()
+  @MaxTextLength(identityRoleNameMaxLength)
   name!: string;
 
   @ApiProperty({ minLength: 1, maxLength: identityNameMaxLength })
   @Transform(trimText)
   @IsString()
-  @Length(1, identityNameMaxLength)
+  @IsNotEmpty()
+  @MaxTextLength(identityNameMaxLength)
   code!: string;
 
   @ApiPropertyOptional({
@@ -66,7 +69,7 @@ export class CreateIdentityRoleDto {
   @IsOptional()
   @Transform(trimText)
   @IsString()
-  @MaxLength(identityRoleDescriptionMaxLength)
+  @MaxTextLength(identityRoleDescriptionMaxLength)
   description?: string | null;
 
   @ApiProperty({ enum: identityRoleStatuses })

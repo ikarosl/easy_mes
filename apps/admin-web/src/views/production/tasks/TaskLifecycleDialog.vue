@@ -136,7 +136,7 @@
           v-model="reason"
           type="textarea"
           :rows="3"
-          :maxlength="workOrderMaxLength.reason"
+          v-bind="textLimit(workOrderMaxLength.reason)"
           show-word-limit
           @update:model-value="reasonError = undefined"
         />
@@ -156,6 +156,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import {
   taskFinishModeLabels,
   taskFinishModes,

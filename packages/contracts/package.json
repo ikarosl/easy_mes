@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./identity": {
+      "types": "./src/identity.ts",
+      "import": "./dist/identity.js"
+    },
     "./inventory": {
       "types": "./src/inventory.ts",
       "import": "./dist/inventory.js"
@@ -16,9 +20,17 @@
       "types": "./src/personnel.ts",
       "import": "./dist/personnel.js"
     },
+    "./product": {
+      "types": "./src/product.ts",
+      "import": "./dist/product.js"
+    },
     "./production": {
       "types": "./src/production.ts",
       "import": "./dist/production.js"
+    },
+    "./text": {
+      "types": "./src/text.ts",
+      "import": "./dist/text.js"
     }
   },
   "files": [

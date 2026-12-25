@@ -11,4 +11,4 @@
 | `GET /api/product/technical-files/:id/content` | `product:files:download` | 下载当前启用且可读取的文件，以原始文件名保存 |
 | 增减产品或物料的规格书关联 | `product:files:attach` | 同时需要对应资料的新增或编辑权限 |
 
-单份可上传的文件最大为 20 MiB，支持图片、Office 文档、PDF、DWG 和 DXF。扩展名和 MIME 类型须匹配。每次上传独立登记，SOP 版本由系统按北京时间生成，规格书的版本为空。规格书在保存产品或物料时登记关联。移除关联后的文件由[附件模块](../../attachment/README.md)按保留引用和生命周期规则处理。
+文件名含扩展名最多 255 个字符。单份可上传的文件最大为 20 MiB，支持图片、Office 文档、PDF、DWG 和 DXF。扩展名和 MIME 类型须匹配。每次上传独立登记，SOP 版本由系统按北京时间生成，规格书的版本为空。规格书在保存产品或物料时登记关联。移除关联后的文件由[附件模块](../../attachment/README.md)按保留引用和生命周期规则处理。

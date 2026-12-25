@@ -20,6 +20,7 @@
         <el-input
           ref="nameInput"
           v-model="fields.name"
+          v-bind="textLimit(identityRoleNameMaxLength)"
           placeholder="请输入角色名称"
           :readonly="submitting"
           :aria-invalid="Boolean(fieldErrors.name) || undefined"
@@ -33,6 +34,7 @@
       >
         <el-input
           v-model="fields.code"
+          v-bind="textLimit(identityNameMaxLength)"
           placeholder="请输入角色编码"
           :readonly="submitting"
           :aria-invalid="Boolean(fieldErrors.code) || undefined"
@@ -53,7 +55,9 @@
       >
         <el-input
           v-model="fields.description"
+          v-bind="textLimit(identityRoleDescriptionMaxLength)"
           type="textarea"
+          show-word-limit
           :rows="3"
           :readonly="submitting"
           :aria-invalid="Boolean(fieldErrors.description) || undefined"
@@ -74,6 +78,12 @@
 </template>
 
 <script setup lang="ts">
+import {
+  identityNameMaxLength,
+  identityRoleNameMaxLength,
+  identityRoleDescriptionMaxLength,
+} from '@mes/contracts/identity';
+import { textLimit } from '../../../text-limit';
 import type { InputInstance } from 'element-plus';
 import { useTemplateRef } from 'vue';
 import {

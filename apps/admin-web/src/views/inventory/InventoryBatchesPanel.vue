@@ -1,11 +1,6 @@
 <template>
   <InventoryListPanel
-    v-model:keyword="keyword"
     label="库存批次"
-    :keyword-label="materialId ? undefined : '库存批次'"
-    :placeholder="
-      kind === 'material' ? '搜索批号、供应商、物料编码或名称' : '搜索批号、产品编码或名称'
-    "
     :loading="loading"
     :error="error"
     :page="page"
@@ -29,12 +24,33 @@
       v-if="!materialId"
       #filters
     >
+      <el-form-item label="库存批号">
+        <el-input
+          v-model="batchCode"
+          class="batch-filter"
+          clearable
+          v-bind="textLimit(inventoryMaxLength.keyword)"
+          placeholder="可输入部分批号"
+          @clear="search"
+        />
+      </el-form-item>
+      <el-form-item :label="inventoryItemKindLabels[kind]">
+        <el-input
+          v-model="itemKeyword"
+          class="batch-filter"
+          clearable
+          v-bind="textLimit(inventoryMaxLength.keyword)"
+          placeholder="编码或名称"
+          @clear="search"
+        />
+      </el-form-item>
       <el-form-item label="批次状态">
         <el-select
           v-model="status"
           clearable
           class="batch-status-filter"
           placeholder="全部"
+          @clear="search"
         >
           <el-option
             v-for="item in inventoryBatchStatuses"
@@ -45,14 +61,42 @@
         </el-select>
       </el-form-item>
     </template>
+    <template
+      v-if="!materialId && kind === 'material'"
+      #filterActions
+    >
+      <el-button
+        link
+        type="primary"
+        :aria-expanded="moreFilters"
+        @click="moreFilters = !moreFilters"
+      >
+        {{ moreFilters ? '收起筛选' : '更多筛选'
+        }}<span v-if="!moreFilters && supplierName.trim()">（1）</span>
+        <el-icon class="el-icon--right"><ArrowUp v-if="moreFilters" /><ArrowDown v-else /></el-icon>
+      </el-button>
+    </template>
+    <template
+      v-if="moreFilters"
+      #extraFilters
+    >
+      <el-form-item label="供应商">
+        <el-input
+          v-model="supplierName"
+          class="batch-filter"
+          clearable
+          v-bind="textLimit(inventoryMaxLength.keyword)"
+          placeholder="供应商名称"
+          @clear="search"
+        />
+      </el-form-item>
+    </template>
     <el-table
       v-loading="loading"
       :data="result?.items ?? []"
       :row-class-name="expiryRowClass"
       row-key="id"
-      :empty-text="
-        error ? '库存批次未加载' : materialId ? '暂无可用库存批次' : '当前筛选下暂无库存批次'
-      "
+      :empty-text="emptyText"
     >
       <el-table-column
         v-if="!materialId"
@@ -66,7 +110,13 @@
             v-if="row.materialId"
             link
             type="primary"
-            @click="$emit('open-material', row.materialId, 'available')"
+            @click="
+              $emit(
+                'open-material',
+                row.materialId,
+                row.batchStatus === 'frozen' ? 'frozen' : 'available',
+              )
+            "
           >
             {{ row.code }}
           </el-button>
@@ -87,14 +137,14 @@
           <el-button
             link
             type="primary"
-            @click="$emit('open-batch', row.id)"
+            @click="$emit('open-batch', row.id, 'transactions')"
             >{{ row.batchCode }}</el-button
           >
         </template>
       </el-table-column>
       <el-table-column
         label="有效期至"
-        width="130"
+        :width="materialId ? 112 : 130"
       >
         <template #default="{ row }">
           {{ row.expiresOn || '—' }}
@@ -109,7 +159,7 @@
       <el-table-column
         v-if="kind === 'material'"
         label="供应商"
-        min-width="120"
+        :min-width="materialId ? 100 : 120"
         show-overflow-tooltip
       >
         <template #default="{ row }">
@@ -118,19 +168,20 @@
       </el-table-column>
       <el-table-column
         label="库位"
-        min-width="100"
+        :min-width="materialId ? 90 : 100"
         show-overflow-tooltip
       >
         <template #default="{ row }">{{ row.storageLocation || '—' }}</template>
       </el-table-column>
       <el-table-column
         label="参数"
-        min-width="105"
+        :min-width="materialId ? 80 : 105"
         show-overflow-tooltip
       >
         <template #default="{ row }">{{ row.batchParameter || '—' }}</template>
       </el-table-column>
       <el-table-column
+        v-if="!materialId"
         label="批次状态"
         width="94"
       >
@@ -141,18 +192,23 @@
         </template>
       </el-table-column>
       <el-table-column
-        label="可用库存"
+        :label="drawerView === 'available' ? '可用库存' : '库存'"
         min-width="100"
         align="right"
       >
         <template #default="{ row }"
-          >{{ formatInventoryQuantity(row.availableQuantity) }} {{ row.unit }}</template
+          >{{
+            formatInventoryQuantity(
+              drawerView === 'available' ? row.availableQuantity : row.bookQuantity,
+            )
+          }}
+          {{ row.unit }}</template
         >
       </el-table-column>
       <el-table-column
-        v-if="kind === 'material'"
+        v-if="kind === 'material' && drawerView !== 'frozen'"
         label="可分配"
-        min-width="100"
+        :min-width="materialId ? 90 : 100"
         align="right"
       >
         <template #default="{ row }">
@@ -161,16 +217,19 @@
       </el-table-column>
       <el-table-column
         label="操作"
-        width="82"
+        width="92"
+        fixed="right"
         align="center"
       >
         <template #default="{ row }">
-          <el-button
-            link
-            type="primary"
-            @click="$emit('open-batch', row.id)"
-            >查流水</el-button
+          <button
+            type="button"
+            class="text-action"
+            :aria-label="`查看 ${row.batchCode} 的变更记录`"
+            @click="$emit('open-batch', row.id, 'history')"
           >
+            变更记录
+          </button>
         </template>
       </el-table-column>
     </el-table>
@@ -178,19 +237,25 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowDown, ArrowUp } from '@element-plus/icons-vue';
 import {
   inventoryExpiryWarningDays,
   inventoryBatchStatusLabels,
   inventoryBatchStatuses,
   inventoryItemKindLabels,
+  inventoryMaxLength,
   type InventoryBatchStatus,
   type InventoryItemKind,
 } from '@mes/contracts/inventory';
-import { ref } from 'vue';
-import type { InventoryBatchDto } from '../../api/generated/api.schemas';
+import { computed, ref } from 'vue';
+import type {
+  InventoryBatchDto,
+  ListInventoryBatchesParams,
+} from '../../api/generated/api.schemas';
 import { listInventoryBatches } from '../../api/generated/inventory';
+import { textLimit } from '../../text-limit';
 import InventoryListPanel from './InventoryListPanel.vue';
-import type { MaterialStockView } from './inventory-navigation';
+import type { BatchView, MaterialStockView } from './inventory-navigation';
 import { batchStatusMeta, formatInventoryQuantity } from './inventory-presentation';
 import { useInventoryList } from './use-inventory-list';
 
@@ -199,20 +264,28 @@ const props = withDefaults(
     kind: InventoryItemKind;
     revision: number;
     materialId?: string;
+    materialView?: 'available' | 'frozen';
     enabled?: boolean;
     showAllocations?: boolean;
   }>(),
-  { enabled: true },
+  { enabled: true, materialView: 'available' },
 );
 const emit = defineEmits<{
   refresh: [];
   'open-material': [id: string, view: MaterialStockView];
-  'open-batch': [id: string];
+  'open-batch': [id: string, view: BatchView];
   'open-allocations': [];
 }>();
-const keyword = ref('');
+const batchCode = ref('');
+const itemKeyword = ref('');
+const supplierName = ref('');
+const moreFilters = ref(false);
 const status = ref<InventoryBatchStatus | ''>('');
-let filters: { keyword?: string; batchStatus?: InventoryBatchStatus } = {};
+const drawerView = computed(() => (props.materialId ? props.materialView : undefined));
+let filters: Pick<
+  ListInventoryBatchesParams,
+  'batchCode' | 'itemKeyword' | 'supplierName' | 'batchStatus'
+> = {};
 
 const { result, loading, error, page, pageSize, load, changePage, changePageSize } =
   useInventoryList({
@@ -225,14 +298,21 @@ const { result, loading, error, page, pageSize, load, changePage, changePageSize
           ...filters,
           kind: props.kind,
           materialId: props.materialId,
-          batchStatus: props.materialId ? 'available' : filters.batchStatus,
-          positiveAvailableOnly: props.materialId ? true : undefined,
+          batchStatus: drawerView.value ?? filters.batchStatus,
+          ...(drawerView.value === 'available' ? { positiveAvailableOnly: true } : {}),
         },
         { signal },
       );
       return data;
     },
   });
+
+const emptyText = computed(() => {
+  if (error.value) return '库存批次未加载';
+  if (drawerView.value === 'available') return '暂无可用批次';
+  if (drawerView.value === 'frozen') return '暂无冻结批次';
+  return '当前筛选下暂无库存批次';
+});
 
 function expiryRowClass({ row }: { row: InventoryBatchDto }) {
   if (row.expiryDays === null || row.expiryDays > inventoryExpiryWarningDays) return '';
@@ -251,20 +331,30 @@ function refresh(): void {
 }
 
 function search(): void {
-  filters = { keyword: keyword.value.trim() || undefined, batchStatus: status.value || undefined };
+  filters = {
+    batchCode: batchCode.value.trim() || undefined,
+    itemKeyword: itemKeyword.value.trim() || undefined,
+    supplierName: supplierName.value.trim() || undefined,
+    batchStatus: status.value || undefined,
+  };
   changePage(1);
 }
 
 function reset(): void {
-  keyword.value = '';
+  batchCode.value = '';
+  itemKeyword.value = '';
+  supplierName.value = '';
   status.value = '';
   search();
 }
 </script>
 
 <style scoped>
+.batch-filter {
+  max-width: 184px;
+}
 .batch-status-filter {
-  width: 132px;
+  width: 124px;
 }
 .secondary-cell {
   color: var(--el-text-color-secondary);

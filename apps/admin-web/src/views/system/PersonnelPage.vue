@@ -10,6 +10,7 @@
         <el-form-item label="关键字"
           ><el-input
             v-model="query.keyword"
+            v-bind="textLimit(personnelTextLimit.keyword)"
             clearable
             placeholder="人员编号 / 姓名"
         /></el-form-item>
@@ -141,7 +142,7 @@
           required
           ><el-input
             v-model="form.code"
-            maxlength="64"
+            v-bind="textLimit(personnelTextLimit.code)"
             :disabled="Boolean(editing)"
         /></el-form-item>
         <el-form-item
@@ -149,7 +150,7 @@
           required
           ><el-input
             v-model="form.name"
-            maxlength="64"
+            v-bind="textLimit(personnelTextLimit.name)"
         /></el-form-item>
         <el-form-item
           label="类别"
@@ -196,6 +197,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../text-limit';
 import { computed, onActivated, onScopeDispose, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Plus, Refresh } from '@element-plus/icons-vue';
@@ -204,6 +206,7 @@ import {
   personnelCategoryLabels,
   personnelStatusLabels,
   personnelStatuses,
+  personnelTextLimit,
   personnelPermissions,
   type PersonnelCategory,
   type PersonnelStatus,

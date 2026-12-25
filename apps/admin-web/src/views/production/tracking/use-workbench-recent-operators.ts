@@ -1,3 +1,5 @@
+import { personnelTextLimit } from '@mes/contracts/personnel';
+import { textLength } from '@mes/contracts/text';
 import { computed, shallowRef, watch } from 'vue';
 import { listTrackingPersonnelOptions } from '../../../api/generated/identity-personnel';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
@@ -22,7 +24,7 @@ export function isWorkbenchPersonKey(value: unknown): value is WorkbenchPersonKe
     'code' in value &&
     typeof value.code === 'string' &&
     value.code.length > 0 &&
-    value.code.length <= 64
+    textLength(value.code) <= personnelTextLimit.code
   );
 }
 

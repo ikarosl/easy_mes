@@ -7,6 +7,7 @@ import { catalogPageDefaults, catalogPageSizeMax } from '../../application/catal
 import {
   finishedProductKind,
   productAcquireMethods,
+  productMaxLength,
   productStatuses,
   productVersionMax,
   type ProductStatus,
@@ -31,6 +32,8 @@ export const catalogAcquireMethod = {
   enum: [...productAcquireMethods],
   enumName: 'ProductAcquireMethod',
 };
+export const catalogSpecValues = { type: String, maxLength: productMaxLength.specValues };
+
 export const catalogSpecificationFileIds = {
   type: 'array' as const,
   items: { type: 'string', pattern: databaseIdPattern.source },

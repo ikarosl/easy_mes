@@ -51,6 +51,8 @@
 
 `item_batch` 每行是一个可反复出入库的批次。批次对象和单位建批后固定，余额随流水变化。
 
+[库存批次](../README.md#怎样查库存批次)按 `batch_code` 查批号，按 `item_code_snapshot` 和当前物料或产品名称查货品。供应商名称只参与物料批次筛选。统计总数时，只有筛选正可用量或正可分配量才合计余额，只有判断可分配量才需要核对物料、分类的启用状态和批次预留。
+
 | 字段 | 含义 |
 | --- | --- |
 | `id`、`batch_code VARCHAR(100)` | 批次 ID、唯一库存批号。与出入库单号分别取号。 |
@@ -59,9 +61,22 @@
 | `supplier_id BIGINT UNSIGNED`（可空） | 物料批次独立保存的供应商 ID。按物料、供应商、批次状态和 ID 建索引。批次列表按 ID 读取采购供应商的当前名称。成品批次留空。 |
 | `storage_location TEXT`、`expires_on DATE`、`batch_parameter VARCHAR(50)`、`batch_remark TEXT`（均可空） | 整批共用的库位、有效期至、参数和批次备注。明细备注单独保存在明细行的 `remark`。只存到期日，按[查询当天日期判断是否临期](purchase-inbound-design.md#哪些批次快到期了)。 |
 | `manual_unit_price VARCHAR(100)`（可空）、`price_source VARCHAR(16)`（可空） | 手动单价沿用采购报价的非负十进制输入。默认采用 `manual` 手动价或 `purchase` 采购推算价，未选择时留空。采购推算价按[采购取价公式](../../procurement/docs/purchase-receipt-design.md#库存批次的采购单价怎么算)实时计算，批次修改用版本号核对。 |
-| `batch_status VARCHAR(24)`、`version INT UNSIGNED`、`created_by`、`created_at` | 初始 `available`，冻结为 `frozen`，停用为 `disabled`。版本默认 1。保留建批人和建批时间。 |
+| `batch_status VARCHAR(24)`、`version INT UNSIGNED`、`created_by`、`created_at` | 初始 `available`，冻结为 `frozen`。`disabled` 仅供查询，不允许转入或转出。版本默认 1。保留建批人和建批时间。 |
 
-批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录有效期至、库位、参数和批次备注，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
+批次的采购行从已确认的采购入库明细取得。按批次 ID 核对[操作日志](../../../common/audit/docs/database.md)。`inventory.batch.details` 记录有效期至、库位、参数/信息和批次备注，`inventory.batch.status` 记录批次状态变更原因、前后状态和状态变更时的批次版本，`inventory.batch.supplier` 记录供应商，`inventory.batch-pricing.update` 记录手动单价和默认采用方式。每次修改可对照前后值和批次版本。[批次变更记录](../README.md#怎样查批次变更记录)按批次实际所属的物料或成品核对查看权限，只读取批次状态和批次资料两类操作。报价、税率和免收费数的更正查[采购单变更记录](../../procurement/README.md#怎样查这张单或某种物料改过什么)。
+
+### 库位名称保存在哪里？
+
+仓库模块在 `inventory_storage_location` 维护物料和成品共用的[库位列表](../README.md#库位在哪里维护)。每行一个库位，无外键。
+
+| 字段（均非空） | 用途 |
+| --- | --- |
+| `id BIGINT UNSIGNED` | 自增主键。按此 ID 查[操作日志](../../../common/audit/docs/database.md)中的新增（`inventory.storage-location.create`）和修改（`inventory.storage-location.update`）。 |
+| `name VARCHAR(100)` | 去掉首尾空白后的库位名称。唯一索引 `uk_inventory_storage_location_name` 覆盖启用和停用的库位，按 `utf8mb4_0900_ai_ci` 比较，不区分大小写和重音。 |
+| `enabled TINYINT UNSIGNED` | 默认 1（启用）。0 表示停用，下拉列表只查启用的名称。 |
+| `version INT UNSIGNED` | 从 1 开始。修改时核对版本，名称或状态变更后加 1。 |
+
+入库草稿的 `inbound_detail.draft_storage_location` 和批次的 `item_batch.storage_location` 直接保存名称，允许为空。保存和确认入库时不按库位表校验名称。核对已有记录时直接读对应的文字，不能用当前名称反查库位 ID。
 
 ### 库存流水与余额缓存
 
@@ -75,7 +90,7 @@
 
 仓库在同一事务内追加流水并更新对应缓存。物料记账更新两张缓存，成品记账只更新批次余额。核对或重建时按流水汇总数量，物料余额按批次当前状态归类。查不到对应的余额行时，数量按零计。
 
-冻结物料批次时，批次账面数量不变。库存模块在变更状态的同一事务内，将这批数量从物料余额的可用批次移到冻结批次。页面上可用库存和可领用账面量的区别见[库存余额](../README.md#库存历史和当前余额分别查哪里)。
+[冻结或解冻批次](../README.md#怎样冻结或解冻批次)时，按版本号核对批次。批次账面数量不变。物料按每种库存状态的余额在 `inventory_material_balance` 的可用批次和冻结批次之间转移。批次状态、版本、物料余额和操作日志在同一事务内更新。成品直接查 `inventory_batch_balance`，不写物料余额。
 
 ### 数量更正
 

@@ -48,12 +48,10 @@ type CreateProductInput = Pick<
   CreateProduct,
   'itemCode' | 'productName' | 'categoryId' | 'unit' | 'acquireMethod'
 > &
-  Partial<Omit<CreateProduct, 'specValues' | 'specificationFileIds'>> & {
-    specValues?: unknown;
+  Partial<Omit<CreateProduct, 'specificationFileIds'>> & {
     specificationFileIds?: unknown;
   };
-type UpdateProductInput = Omit<UpdateProduct, 'specValues' | 'specificationFileIds'> & {
-  specValues?: unknown;
+type UpdateProductInput = Omit<UpdateProduct, 'specificationFileIds'> & {
   specificationFileIds?: unknown;
 };
 
@@ -151,7 +149,7 @@ export class ProductService {
         categoryId: input.categoryId,
         unit: input.unit.trim(),
         acquireMethod: input.acquireMethod,
-        specValues: normalizeCatalogSpecValues(input.specValues),
+        specValues: normalizeCatalogSpecValues(input.specValues) ?? '',
         specificationFileIds: normalizeSpecificationFileIds(input.specificationFileIds),
         status: input.status ?? 1,
         remark: input.remark?.trim() || null,
@@ -170,8 +168,7 @@ export class ProductService {
       {
         ...input,
         productName: input.productName?.trim(),
-        specValues:
-          input.specValues === undefined ? undefined : normalizeCatalogSpecValues(input.specValues),
+        specValues: normalizeCatalogSpecValues(input.specValues),
         specificationFileIds: normalizeSpecificationFileIds(input.specificationFileIds),
         remark: normalizeOptionalRemark(input.remark),
       },

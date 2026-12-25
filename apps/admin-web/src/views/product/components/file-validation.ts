@@ -1,4 +1,8 @@
-import { TECHNICAL_FILE_EXTENSIONS, TECHNICAL_FILE_MAX_SIZE_BYTES } from '@mes/utils';
+import {
+  TECHNICAL_FILE_EXTENSIONS,
+  TECHNICAL_FILE_NAME_MAX_LENGTH,
+  TECHNICAL_FILE_MAX_SIZE_BYTES,
+} from '@mes/utils';
 import { getFileExtension } from '../../../utils/file-preview';
 
 /** el-upload accept 提示值；仅优化文件选择器过滤，不作为校验依据。 */
@@ -12,6 +16,9 @@ export const validateTechnicalFileUpload = (file: {
   name: string;
   size: number;
 }): string | null => {
+  if (!file.name.trim() || file.name.length > TECHNICAL_FILE_NAME_MAX_LENGTH) {
+    return `文件名不能为空，含扩展名最多 ${TECHNICAL_FILE_NAME_MAX_LENGTH} 个字符。`;
+  }
   const extension = getFileExtension(file.name).slice(1);
   if (!(TECHNICAL_FILE_EXTENSIONS as readonly string[]).includes(extension)) {
     return `不支持的文件类型，仅支持：${SUPPORTED_EXTENSIONS_LABEL}`;

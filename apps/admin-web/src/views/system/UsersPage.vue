@@ -13,6 +13,7 @@
         <el-form-item label="关键字：">
           <el-input
             v-model="query.keyword"
+            v-bind="textLimit(identityNameMaxLength)"
             clearable
             placeholder="账号、姓名或角色"
           />
@@ -20,6 +21,7 @@
         <el-form-item label="用户账号：">
           <el-input
             v-model="query.username"
+            v-bind="textLimit(identityNameMaxLength)"
             clearable
             placeholder="请输入用户账号"
           />
@@ -27,6 +29,7 @@
         <el-form-item label="姓名：">
           <el-input
             v-model="query.displayName"
+            v-bind="textLimit(identityNameMaxLength)"
             clearable
             placeholder="请输入姓名"
           />
@@ -274,6 +277,8 @@
 </template>
 
 <script setup lang="ts">
+import { identityNameMaxLength } from '@mes/contracts/identity';
+import { textLimit } from '../../text-limit';
 import { Key, Plus, Refresh } from '@element-plus/icons-vue';
 import { computed, onActivated, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue';
 import {

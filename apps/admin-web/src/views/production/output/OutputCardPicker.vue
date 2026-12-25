@@ -10,7 +10,6 @@
         v-model="scanText"
         aria-label="追踪卡号或烤盘号"
         placeholder="扫追踪卡号，也可输入卡号后按回车"
-        :maxlength="150"
         clearable
         :disabled="!result || locked || loading"
         :readonly="scanning"
@@ -126,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import { isScanTooLong } from '../tracking/tracking-scan';
 import type { InputInstance } from 'element-plus';
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import InlineHint from '../../../components/InlineHint.vue';
@@ -176,6 +176,7 @@ function focusScan(): void {
 
 async function scan(code: string): Promise<void> {
   if (!code.trim() || props.locked || busy.value || !result.value) return;
+  if (isScanTooLong(code)) return;
   scanText.value = '';
   await load(1, code.trim());
   await nextTick();

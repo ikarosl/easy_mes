@@ -1,3 +1,5 @@
+import { identityNameMaxLength } from '@mes/contracts/identity';
+
 export interface IdentitySessionKey {
   userId: string;
   sessionId: string;
@@ -46,7 +48,7 @@ export const identityErrorCodes = {
   selfDisableNotAllowed: 'SELF_DISABLE_NOT_ALLOWED',
 } as const;
 
-export const identityNameMaxLength = 64;
+export { identityNameMaxLength };
 export const identityUserRoleLimit = 50;
 export const identityUserBatchLimit = 100;
 export const identityPasswordLength = { min: 6, max: 128 } as const;

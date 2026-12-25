@@ -8,14 +8,12 @@
         v-model="keyword"
         placeholder="搜索实际单件刻码"
         clearable
-        maxlength="160"
         aria-label="搜索实际单件刻码"
       />
       <el-input
         v-model="cardNo"
         placeholder="筛选追踪卡号"
         clearable
-        maxlength="150"
         aria-label="筛选追踪卡号"
       />
       <el-select
@@ -222,7 +220,7 @@
             <el-input
               v-model="reason"
               :disabled="editLocked"
-              :maxlength="taskTextLimit"
+              v-bind="textLimit(workOrderMaxLength.reason)"
               aria-label="更改原因"
               aria-required="true"
               placeholder="必填"
@@ -323,7 +321,12 @@
 </template>
 
 <script setup lang="ts">
-import { taskTextLimit, trackingItemMarkAvailabilityBatchSize } from '@mes/contracts/production';
+import { isMarkQueryTooLong, isScanTooLong } from './tracking-scan';
+import { textLimit } from '../../../text-limit';
+import {
+  workOrderMaxLength,
+  trackingItemMarkAvailabilityBatchSize,
+} from '@mes/contracts/production';
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowReactive, shallowRef, watch } from 'vue';
@@ -433,6 +436,7 @@ useTrackingCloseGuard('production-workbench', () =>
 );
 
 function search(): void {
+  if (isMarkQueryTooLong(keyword.value) || isScanTooLong(cardNo.value)) return;
   cardNo.value = normalizeTrackingCardNo(cardNo.value);
   filters.value = {
     keyword: normalizeTrackingItemMarkCode(keyword.value),
@@ -442,6 +446,7 @@ function search(): void {
   changePage(1);
 }
 function filterCard(code: string): void {
+  if (isScanTooLong(code)) return;
   cardNo.value = normalizeTrackingCardNo(code);
   filters.value = { ...filters.value, cardNo: cardNo.value };
   changePage(1);

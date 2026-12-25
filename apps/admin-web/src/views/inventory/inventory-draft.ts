@@ -19,8 +19,6 @@ import type {
 } from '../../api/generated/api.schemas';
 import { formatInventoryQuantity } from './inventory-presentation';
 
-export const inventoryTextLimit = 2000;
-
 export type BatchFields = Pick<
   InventoryLineDto,
   'storageLocation' | 'expiresOn' | 'batchParameter' | 'batchRemark'

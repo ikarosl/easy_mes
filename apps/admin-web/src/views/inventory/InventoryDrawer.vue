@@ -40,9 +40,19 @@
             label="批次状态"
             class-name="batch-status"
           >
-            <el-tag :type="batchStatusMeta(batch.batchStatus).type">{{
-              batchStatusMeta(batch.batchStatus).label
-            }}</el-tag>
+            <span class="batch-status-content">
+              <el-tag :type="batchStatusMeta(batch.batchStatus).type">{{
+                batchStatusMeta(batch.batchStatus).label
+              }}</el-tag>
+              <BatchStatusActions
+                ref="batchStatus"
+                :key="batch.id"
+                :batch="batch"
+                :enabled="visible"
+                :reload="load"
+                @saved="batchSaved(true)"
+              />
+            </span>
           </el-descriptions-item>
           <el-descriptions-item :label="inventoryItemKindLabels[kind]"
             >{{ batch.code }} · {{ batch.name }}</el-descriptions-item
@@ -59,7 +69,7 @@
               :batch="batch"
               :enabled="visible"
               :reload="load"
-              @saved="batchSaved"
+              @saved="batchSaved(false)"
             />
           </el-descriptions-item>
           <el-descriptions-item
@@ -72,11 +82,11 @@
               :batch="batch"
               :enabled="visible"
               :reload="load"
-              @saved="batchSaved"
+              @saved="batchSaved(false)"
             />
           </el-descriptions-item>
-          <el-descriptions-item label="可用库存"
-            >{{ formatInventoryQuantity(batch.availableQuantity) }}
+          <el-descriptions-item label="库存"
+            >{{ formatInventoryQuantity(batch.bookQuantity) }}
             {{ batch.unit }}</el-descriptions-item
           >
           <el-descriptions-item
@@ -112,16 +122,39 @@
           show-reconciliation
           @saved="load"
         />
-        <InventoryTransactions
-          :key="[batch.id, contentLocation.transactionId].join('/')"
-          :batch-id="batch.id"
-          :unit="batch.unit"
-          :transaction-id="contentLocation.transactionId"
-          :enabled="visible"
-          :revision="revision"
-          @open-order="openOrder"
-          @clear-trace="$emit('clear-trace')"
-        />
+        <el-tabs
+          :key="`batch-tabs-${batch.id}`"
+          :model-value="contentLocation.batchView"
+          @tab-change="changeBatchView"
+        >
+          <el-tab-pane
+            name="transactions"
+            label="库存流水"
+            lazy
+          >
+            <InventoryTransactions
+              :key="contentLocation.transactionId"
+              :batch-id="batch.id"
+              :unit="batch.unit"
+              :transaction-id="contentLocation.transactionId"
+              :enabled="visible && contentLocation.batchView === 'transactions'"
+              :revision="revision"
+              @open-order="openOrder"
+              @clear-trace="$emit('clear-trace')"
+            />
+          </el-tab-pane>
+          <el-tab-pane
+            name="history"
+            label="变更记录"
+            lazy
+          >
+            <InventoryBatchHistory
+              :batch-id="batch.id"
+              :enabled="visible && contentLocation.batchView === 'history'"
+              :revision="revision"
+            />
+          </el-tab-pane>
+        </el-tabs>
       </template>
       <div
         v-if="material && material.materialId === contentLocation?.materialId"
@@ -157,6 +190,18 @@
                 当前不可领用（可领用账面量 {{ formatInventoryQuantity(material.issuableQuantity) }}
                 {{ material.unit }}）
               </span>
+            </dd>
+          </div>
+          <div>
+            <dt>冻结库存</dt>
+            <dd>
+              <el-button
+                link
+                type="primary"
+                @click="$emit('change-material-view', 'frozen')"
+              >
+                {{ formatInventoryQuantity(material.frozenQuantity) }} {{ material.unit }}
+              </el-button>
             </dd>
           </div>
           <div>
@@ -215,19 +260,28 @@
           @tab-change="changeMaterialView"
         >
           <el-tab-pane
-            label="可用批次"
-            name="available"
+            v-for="tab in materialBatchTabs"
+            :key="tab.name"
+            :label="tab.label"
+            :name="tab.name"
             lazy
           >
+            <p
+              v-if="tab.name === 'frozen'"
+              class="frozen-note"
+            >
+              冻结批次的库存未计入可用库存，不能用于出库或分配。
+            </p>
             <InventoryBatchesPanel
               :key="material.materialId"
+              :material-view="tab.name"
               kind="material"
               :material-id="material.materialId"
               :enabled="
-                visible && !contentLocation.batchId && contentLocation.materialView === 'available'
+                visible && !contentLocation.batchId && contentLocation.materialView === tab.name
               "
               :revision="revision"
-              @open-batch="$emit('open-batch', $event)"
+              @open-batch="(id, view) => $emit('open-batch', id, view)"
               @refresh="load"
             />
           </el-tab-pane>
@@ -278,12 +332,15 @@ import { useLatestReadRequest } from '../../composables/requests/use-latest-read
 import { useAuthStore } from '../../stores/auth';
 import BatchPricingPanel from './BatchPricingPanel.vue';
 import BatchDetailsEditor from './BatchDetailsEditor.vue';
+import BatchStatusActions from './BatchStatusActions.vue';
 import BatchSupplierField from './BatchSupplierField.vue';
 import InventoryBatchesPanel from './InventoryBatchesPanel.vue';
+import InventoryBatchHistory from './InventoryBatchHistory.vue';
 import InventoryMaterialDemandPanel from './InventoryMaterialDemandPanel.vue';
 import InventoryTransactions from './InventoryTransactions.vue';
 import {
   isMaterialStockView,
+  type BatchView,
   type MaterialAllocationScope,
   type MaterialStockView,
   type OrderLocation,
@@ -291,6 +348,11 @@ import {
 } from './inventory-navigation';
 import { batchStatusMeta, formatInventoryQuantity } from './inventory-presentation';
 import { inventoryReadError } from './use-inventory-list';
+
+const materialBatchTabs = [
+  { name: 'available', label: '可用批次' },
+  { name: 'frozen', label: '冻结批次' },
+] as const;
 
 const props = defineProps<{
   kind: InventoryItemKind;
@@ -300,17 +362,19 @@ const props = defineProps<{
   keepOpenOnTabSwitch?: boolean;
 }>();
 const emit = defineEmits<{
-  'open-batch': [id: string];
+  'open-batch': [id: string, view: BatchView];
+  'change-batch-view': [view: BatchView];
   'open-order': [direction: InventoryDirection, location: OrderLocation];
   'open-allocations': [scope: MaterialAllocationScope];
   'change-material-view': [view: MaterialStockView];
   'clear-trace': [];
-  'batch-saved': [];
+  'batch-saved': [balanceChanged: boolean];
   close: [];
 }>();
 const auth = useAuthStore();
 const canViewPricing = computed(() => auth.hasPermission(batchPricingPermissions.view));
 const batchPricing = useTemplateRef('batchPricing');
+const batchStatus = useTemplateRef('batchStatus');
 const batchDetails = useTemplateRef('batchDetails');
 const batchSupplier = useTemplateRef('batchSupplier');
 const generation = auth.sessionGeneration;
@@ -408,6 +472,11 @@ async function load(): Promise<InventoryBatchDto | undefined> {
   }
 }
 
+function changeBatchView(value: string | number): void {
+  if (value === props.location?.batchView) return;
+  if (value === 'history' || value === 'transactions') emit('change-batch-view', value);
+}
+
 function changeMaterialView(value: string | number): void {
   if (isMaterialStockView(value)) emit('change-material-view', value);
 }
@@ -421,12 +490,13 @@ function openTaskAllocations(taskId: string, taskNo: string): void {
   });
 }
 
-function batchSaved(): void {
+function batchSaved(balanceChanged: boolean): void {
   batchPricing.value?.refreshIfIdle();
-  emit('batch-saved');
+  emit('batch-saved', balanceChanged);
 }
 
 async function discardEdits(): Promise<boolean> {
+  if ((await batchStatus.value?.discard()) === false) return false;
   if ((await batchDetails.value?.discard()) === false) return false;
   if ((await batchSupplier.value?.discard()) === false) return false;
   return (await batchPricing.value?.discard()) !== false;
@@ -467,6 +537,15 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
 .batch-overview :deep(.batch-status) {
   width: 23%;
 }
+.batch-overview :deep(.batch-status .el-descriptions__content) {
+  white-space: nowrap;
+}
+.batch-status-content {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .batch-overview :deep(.el-descriptions__content) {
   overflow-wrap: anywhere;
 }
@@ -474,6 +553,11 @@ async function openOrder(direction: InventoryDirection, order: OrderLocation): P
   .batch-overview :deep(.el-descriptions__label) {
     width: 22%;
   }
+}
+.frozen-note {
+  margin: 0 0 12px;
+  color: var(--el-text-color-regular);
+  font-size: var(--el-font-size-base);
 }
 .issuance-state {
   color: var(--el-text-color-secondary);

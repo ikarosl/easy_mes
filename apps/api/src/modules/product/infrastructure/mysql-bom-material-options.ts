@@ -3,11 +3,10 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { BomMaterialFilter } from '../application/ports/product-bom.repository.js';
 import type { CatalogPage } from '../application/ports/product.repository.js';
 import type { ProductBomMaterial } from '../domain/product-bom.js';
-import { normalizeProductSpecValues } from '../domain/product-spec-values.js';
 import { catalogLikePattern, queryCatalogPage } from './mysql-product-catalog.js';
 
 export interface BomMaterialRow extends RowDataPacket, ProductBomMaterial {
-  spec_values?: unknown;
+  spec_values?: string;
 }
 
 export const bomMaterialsWithCategory =
@@ -83,10 +82,6 @@ export function databaseIdPlaceholders(ids: readonly string[]): string {
 export function mapBomMaterial(row: BomMaterialRow): ProductBomMaterial {
   const { materialId, materialCode, materialName, unit } = row;
   const material: ProductBomMaterial = { materialId, materialCode, materialName, unit };
-  if (row.spec_values !== undefined) {
-    material.specValues = normalizeProductSpecValues(
-      typeof row.spec_values === 'string' ? JSON.parse(row.spec_values) : row.spec_values,
-    );
-  }
+  if (row.spec_values !== undefined) material.specValues = row.spec_values;
   return material;
 }

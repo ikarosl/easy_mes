@@ -36,7 +36,6 @@
           <el-input
             v-model="endText"
             inputmode="numeric"
-            :maxlength="trackingItemMarkCodeMaxLength"
             :disabled="locked"
             :aria-invalid="Boolean(endError)"
             aria-describedby="batch-mark-end-feedback"

@@ -150,7 +150,7 @@ export class MysqlIncomingInspectionReports implements IncomingInspectionReportR
       expiresOn: row.expires_on,
       resultNote: row.result_note,
       correctionReason: row.correction_reason,
-      inspectionDetails: readInspectionDetails(row.inspection_details),
+      inspectionDetails: readInspectionDetails(row.inspection_details, 'saved'),
     };
   }
 

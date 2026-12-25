@@ -1,5 +1,4 @@
 import { type ProductAcquireMethod, type ProductStatus } from '../../domain/product.js';
-import type { ProductSpecValues } from '../../domain/product-spec-values.js';
 
 export const materialKind = 'material';
 export const materialPermissions = {
@@ -18,7 +17,7 @@ export interface MaterialFields {
   materialName: string;
   categoryId: string;
   acquireMethod: ProductAcquireMethod;
-  specValues: ProductSpecValues;
+  specValues: string;
   specificationFileIds: string[];
   remark: string | null;
 }

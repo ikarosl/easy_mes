@@ -22,10 +22,7 @@ export function makeMaterialFields(row?: MaterialDto): MaterialFields {
     unit: row?.unit ?? 'pcs',
     acquireMethod: row?.acquireMethod ?? 'purchased',
     remark: row?.remark ?? '',
-    specValues: {
-      columns: row?.specValues.columns.map((column) => ({ ...column })) ?? [],
-      rows: row?.specValues.rows.map((values) => ({ ...values })) ?? [],
-    },
+    specValues: row?.specValues ?? '',
     specificationFiles: specificationFilesFor(row),
   };
 }

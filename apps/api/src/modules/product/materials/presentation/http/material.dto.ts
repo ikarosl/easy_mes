@@ -1,16 +1,8 @@
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsIn,
-  IsNotEmpty,
-  IsObject,
-  IsOptional,
-  IsString,
-  MaxLength,
-  ValidateBy,
-  ValidateIf,
-} from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateBy, ValidateIf } from 'class-validator';
+import { MaxTextLength } from '../../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { AttachmentFileDto } from '../../../../attachment/public.js';
 import {
@@ -28,10 +20,10 @@ import {
   catalogDatabaseId,
   catalogDateTime,
   catalogSpecificationFileIds,
+  catalogSpecValues,
   catalogStatus,
   trimString,
 } from '../../../presentation/http/catalog.dto.js';
-import { ProductSpecValuesDto } from '../../../presentation/http/product.dto.js';
 import type { CatalogPage } from '../../../application/ports/product.repository.js';
 import type { MaterialWithFiles } from '../../application/material.repository.js';
 
@@ -45,7 +37,7 @@ export class MaterialListQueryDto extends CatalogStatusQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.keyword)
+  @MaxTextLength(productMaxLength.keyword)
   keyword?: string;
 
   @ApiPropertyOptional({ ...materialCode, description: '精确查询物料编码。' })
@@ -53,7 +45,7 @@ export class MaterialListQueryDto extends CatalogStatusQueryDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.itemCode)
+  @MaxTextLength(productMaxLength.itemCode)
   materialCode?: string;
 
   @ApiPropertyOptional({ ...materialCode, description: '按编码前缀查找相似物料，含停用物料。' })
@@ -61,7 +53,7 @@ export class MaterialListQueryDto extends CatalogStatusQueryDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.itemCode)
+  @MaxTextLength(productMaxLength.itemCode)
   codePrefix?: string;
 
   @ApiPropertyOptional(catalogDatabaseId)
@@ -80,7 +72,7 @@ class MaterialFieldsDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.productName)
+  @MaxTextLength(productMaxLength.productName)
   materialName!: string;
 
   @ApiProperty(catalogDatabaseId)
@@ -91,17 +83,17 @@ class MaterialFieldsDto {
   @IsIn(productAcquireMethods)
   acquireMethod!: ProductAcquireMethod;
 
-  @ApiPropertyOptional({ type: ProductSpecValuesDto })
+  @ApiPropertyOptional(catalogSpecValues)
   @ValidateIf((_object, value) => value !== undefined)
-  @Transform(({ obj, key }) => obj[key] as unknown)
-  @IsObject()
-  specValues?: ProductSpecValuesDto;
+  @IsString()
+  @MaxTextLength(productMaxLength.specValues)
+  specValues?: string;
 
   @ApiPropertyOptional(materialRemark)
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.remark)
+  @MaxTextLength(productMaxLength.remark)
   remark?: string | null;
 
   @ApiPropertyOptional({
@@ -118,14 +110,14 @@ export class CreateMaterialDto extends MaterialFieldsDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.itemCode)
+  @MaxTextLength(productMaxLength.itemCode)
   materialCode!: string;
 
   @ApiProperty(unit)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.unit)
+  @MaxTextLength(productMaxLength.unit)
   unit!: string;
 }
 
@@ -165,8 +157,8 @@ export class MaterialDto extends ProductVersionDto implements MaterialWithFiles 
   @ApiProperty(catalogAcquireMethod)
   acquireMethod!: ProductAcquireMethod;
 
-  @ApiProperty({ type: ProductSpecValuesDto })
-  specValues!: ProductSpecValuesDto;
+  @ApiProperty(catalogSpecValues)
+  specValues!: string;
 
   @ApiProperty(catalogStatus)
   status!: ProductStatus;

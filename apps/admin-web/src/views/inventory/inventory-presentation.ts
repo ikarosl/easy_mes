@@ -74,7 +74,8 @@ export function stockStatusLabel(value: string): string {
 
 const quantityFormatter = new Intl.NumberFormat('zh-CN');
 
-export function formatInventoryQuantity(value: string | number): string {
+export function formatInventoryQuantity(value: string | number | null | undefined): string {
+  if (value == null) return '—';
   return quantityFormatter.format(typeof value === 'string' ? BigInt(value) : value);
 }
 

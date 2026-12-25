@@ -1,15 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  ValidateBy,
-} from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, Max, Min, ValidateBy } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
   identityUserPageDefaults,
@@ -63,21 +55,21 @@ export class ListIdentityUsersQueryDto {
   @IsOptional()
   @Transform(trimQueryText)
   @IsString()
-  @MaxLength(identityNameMaxLength)
+  @MaxTextLength(identityNameMaxLength)
   keyword?: string;
 
   @ApiPropertyOptional({ maxLength: identityNameMaxLength })
   @IsOptional()
   @Transform(trimQueryText)
   @IsString()
-  @MaxLength(identityNameMaxLength)
+  @MaxTextLength(identityNameMaxLength)
   username?: string;
 
   @ApiPropertyOptional({ maxLength: identityNameMaxLength })
   @IsOptional()
   @Transform(trimQueryText)
   @IsString()
-  @MaxLength(identityNameMaxLength)
+  @MaxTextLength(identityNameMaxLength)
   displayName?: string;
 
   @ApiPropertyOptional({ pattern: databaseIdPattern.source, example: '1' })

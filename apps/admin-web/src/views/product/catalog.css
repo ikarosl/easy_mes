@@ -63,9 +63,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.product-identity,
-.product-spec-summary {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 20px;
@@ -73,12 +70,6 @@
 .product-code {
   color: var(--el-text-color-secondary);
   font-size: 12px;
-}
-.product-spec-summary {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 .form-section-title {
   margin: 4px 0 12px;
@@ -103,12 +94,8 @@
   table-layout: fixed;
 }
 .detail-specs {
-  margin-top: 16px;
-}
-.spec-error {
-  margin: 4px 0 0;
-  color: var(--el-color-danger);
-  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 1120px) {
   .query-actions {

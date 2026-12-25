@@ -1,3 +1,4 @@
+import { textLength } from '@mes/contracts/text';
 import { permissionMatches } from '@mes/utils';
 import { Inject, Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
@@ -5,6 +6,7 @@ import { isDatabaseId } from '../../../common/persistence/database-id.js';
 import {
   type IdentityRolePermissionCatalogEntry,
   identityRoleDescriptionMaxLength,
+  identityRoleNameMaxLength,
   identityRoleErrorCodes,
   identityRolePermissions,
   identityRoleStatuses,
@@ -127,8 +129,11 @@ export class IdentityRoleService {
 function normalizeFields(fields: IdentityRoleFields): IdentityRoleFields {
   const name = normalizeIdentityDisplayName(fields.name);
   const code = normalizeIdentityDisplayName(fields.code);
-  if (!name || !code) {
-    throw invalidInput('角色名称和编码须为 1 至 ' + identityNameMaxLength + ' 个字符');
+  if (!name || textLength(name) > identityRoleNameMaxLength) {
+    throw invalidInput(`角色名称须为 1 至 ${identityRoleNameMaxLength} 个字符`);
+  }
+  if (!code) {
+    throw invalidInput(`角色编码须为 1 至 ${identityNameMaxLength} 个字符`);
   }
   const { status } = fields;
   if (status !== identityRoleStatuses.enabled && status !== identityRoleStatuses.disabled) {
@@ -137,10 +142,10 @@ function normalizeFields(fields: IdentityRoleFields): IdentityRoleFields {
   const description = fields.description?.trim() ?? fields.description;
   if (
     description &&
-    (Array.from(description).length > identityRoleDescriptionMaxLength ||
+    (textLength(description) > identityRoleDescriptionMaxLength ||
       /[\uD800-\uDFFF]/u.test(description))
   ) {
-    throw invalidInput('角色描述最多可输入 ' + identityRoleDescriptionMaxLength + ' 个字符');
+    throw invalidInput('角色说明最多可输入 ' + identityRoleDescriptionMaxLength + ' 个字符');
   }
   return { name, code, status, description: description === '' ? null : description };
 }

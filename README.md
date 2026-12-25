@@ -42,7 +42,9 @@ API 和管理端的端口可在 `.env` 中通过 `APP_PORT` 和 `WEB_PORT` 调�
 
 ## 怎样初始化数据库？
 
-准备好 MySQL 实例和连接配置，设置至少 32 字节的随机 `JWT_SECRET`。从仓库根目录运行 `corepack pnpm build`。首次启用账号登录时，设置 `ADMIN_PASSWORD` 并运行 `corepack pnpm db:init`。它连接 `DB_NAME` 指定的库，缺库时创建该库，再执行迁移，在用户表为空时创建第一个管理员，并初始化[五个岗位角色](apps/api/src/modules/identity/README.md#怎样使用岗位权限模板)。缺库时账号需要相应的建库权限。已有登录账号的环境用 `corepack pnpm db:migrate:status` 查看待执行迁移，用 `corepack pnpm db:migrate` 升级。操作前的备份和停写要求见[数据库包](packages/database/README.md#怎样执行迁移和降级)。
+准备好 MySQL 实例和连接配置，设置至少 32 字节的随机 `JWT_SECRET`。从仓库根目录运行 `corepack pnpm build`。首次启用账号登录时，设置 `ADMIN_PASSWORD` 并运行 `corepack pnpm db:init`。它连接 `DB_NAME` 指定的库，缺库时创建该库，再执行迁移，在用户表为空时创建第一个管理员，并初始化[岗位角色](apps/api/src/modules/identity/README.md#怎样使用岗位权限模板)。缺库时账号需要相应的建库权限。
+
+已有登录账号的环境用 `corepack pnpm db:migrate:status` 查看待执行迁移，用 `corepack pnpm db:migrate` 升级。操作前的备份和停写要求见[数据库包](packages/database/README.md#怎样执行迁移和降级)。要补齐新增的岗位角色，另按[岗位权限模板说明](apps/api/src/modules/identity/README.md#怎样使用岗位权限模板)运行初始化脚本。
 
 ## 类型检查与构建
 

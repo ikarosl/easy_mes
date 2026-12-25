@@ -16,6 +16,7 @@ import {
   purchaseInboundPermissions,
   shipmentPermissions,
   shipmentOutboundPermissions,
+  storageLocationPermissions,
 } from '@mes/contracts/inventory';
 import {
   productionOutputPermissions,
@@ -51,6 +52,12 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
     group: '库存查询',
     name: '查看成品库存',
     code: inventoryPermissions.viewFinishedProduct,
+  },
+  {
+    parentGroup: '仓储管理',
+    group: '库位管理',
+    name: '维护库位',
+    code: storageLocationPermissions.manage,
   },
   ...[
     { group: '其他入库', permissions: otherInboundPermissions },

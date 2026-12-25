@@ -185,7 +185,7 @@
               v-model="reason"
               type="textarea"
               :rows="2"
-              :maxlength="taskTextLimit"
+              v-bind="textLimit(workOrderMaxLength.reason)"
               show-word-limit
               @input="reasonError = ''"
             />
@@ -232,8 +232,9 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import {
-  taskTextLimit,
+  workOrderMaxLength,
   trackingReportCorrectionHours,
   workbenchPermissions,
 } from '@mes/contracts/production';

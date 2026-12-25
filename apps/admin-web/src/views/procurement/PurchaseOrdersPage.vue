@@ -14,7 +14,7 @@
             v-model="keyword"
             class="keyword-filter"
             placeholder="采购单号、供应商或生产任务号"
-            maxlength="100"
+            v-bind="textLimit(procurementMaxLength.keyword)"
             clearable
             @clear="search"
           />
@@ -28,9 +28,7 @@
             v-model="demandId"
             class="demand-filter"
             inputmode="numeric"
-            maxlength="20"
             clearable
-            @input="demandIdError = ''"
             @clear="search"
           />
         </el-form-item>
@@ -505,10 +503,12 @@ import {
   purchaseInboundRecordPermissions,
 } from '@mes/contracts/inventory';
 import {
+  procurementMaxLength,
   purchaseOrderPermissions,
   purchaseOrderStatuses,
   purchaseOrderStatusLabels,
 } from '@mes/contracts/procurement';
+import { textLimit } from '../../text-limit';
 import { taskPermissions } from '@mes/contracts/production';
 import { formatBeijingDateTime } from '@mes/utils';
 import { ElMessage, type TableInstance } from 'element-plus';
@@ -554,7 +554,7 @@ import PurchaseOrderActionDialog from './PurchaseOrderActionDialog.vue';
 import PurchaseDemandDialog from './PurchaseDemandDialog.vue';
 import PurchaseOrderEditorDialog from './PurchaseOrderEditorDialog.vue';
 import PurchaseOrderLines from './PurchaseOrderLines.vue';
-import type { PurchaseAction } from './purchase-order-form';
+import { locatedId, purchaseIdError, type PurchaseAction } from './purchase-order-form';
 import { presentPurchaseHistory } from './purchase-order-history';
 
 defineOptions({ name: 'PurchaseOrdersPage' });
@@ -688,7 +688,7 @@ const status = ref<ListPurchaseOrdersParams['status']>();
 const filter = shallowRef<ListPurchaseOrdersParams>({});
 const taskNo = ref('');
 const demandId = ref('');
-const demandIdError = ref('');
+const demandIdError = computed(() => purchaseIdError(demandId.value));
 const isTaskLookup = computed(() =>
   Boolean(filter.value.taskId && keyword.value.trim() === taskNo.value),
 );
@@ -826,7 +826,6 @@ function setFilters(next: ListPurchaseOrdersParams, nextTaskNo = ''): void {
   source.value = next.source;
   status.value = next.status;
   demandId.value = next.demandId ?? '';
-  demandIdError.value = '';
   page.value = 1;
   void refreshList();
 }
@@ -849,10 +848,7 @@ function replaceListLocation(): void {
 }
 function search(): void {
   const id = demandId.value.trim();
-  if (id && !locatedId(id)) {
-    demandIdError.value = '请输入有效的需求 ID。';
-    return;
-  }
+  if (demandIdError.value) return;
   const taskId = isTaskLookup.value ? filter.value.taskId : undefined;
   setFilters(
     {
@@ -1032,13 +1028,6 @@ function scrollToLine(): void {
   anchor.scrollIntoView({ block: 'nearest' });
 }
 
-function locatedId(id: unknown): string | undefined {
-  return typeof id === 'string' &&
-    /^[1-9][0-9]{0,19}$/.test(id) &&
-    (id.length < 20 || id <= '18446744073709551615')
-    ? id
-    : undefined;
-}
 function applyListLocation(): void {
   if (route.fullPath === lastListPath) return;
   lastListPath = route.fullPath;

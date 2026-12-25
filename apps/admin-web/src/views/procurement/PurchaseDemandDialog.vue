@@ -41,7 +41,7 @@
         <el-input
           v-model="keyword"
           clearable
-          maxlength="100"
+          v-bind="textLimit(procurementMaxLength.keyword)"
           placeholder="物料编码或名称"
           :disabled="!task || locked"
           style="width: 210px"
@@ -243,6 +243,8 @@
   </RouteDialog>
 </template>
 <script setup lang="ts">
+import { procurementMaxLength } from '@mes/contracts/procurement';
+import { textLimit } from '../../text-limit';
 import {
   calculatePurchaseLineAmount,
   PURCHASE_ORDER_DEFAULT_TAX_RATE_PERCENT,

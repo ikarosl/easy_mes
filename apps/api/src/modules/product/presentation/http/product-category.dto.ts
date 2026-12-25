@@ -1,14 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsIn,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  MaxLength,
-  ValidateBy,
-  ValidateIf,
-} from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateBy, ValidateIf } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import type {
   CatalogPage,
@@ -48,18 +41,18 @@ class ProductCategoryKindQueryDto extends CatalogStatusQueryDto {
 }
 
 export class ProductCategoryQueryDto extends ProductCategoryKindQueryDto {
-  @ApiPropertyOptional({ maxLength: productMaxLength.categoryCode })
+  @ApiPropertyOptional({ maxLength: productMaxLength.categoryCodeQuery })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.categoryCode)
+  @MaxTextLength(productMaxLength.categoryCodeQuery)
   categoryCode?: string;
 
-  @ApiPropertyOptional({ maxLength: productMaxLength.categoryName })
+  @ApiPropertyOptional({ maxLength: productMaxLength.categoryNameQuery })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.categoryName)
+  @MaxTextLength(productMaxLength.categoryNameQuery)
   categoryName?: string;
 }
 
@@ -68,7 +61,7 @@ export class ProductCategoryOptionsQueryDto extends ProductCategoryKindQueryDto 
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.keyword)
+  @MaxTextLength(productMaxLength.keyword)
   keyword?: string;
 }
 
@@ -81,14 +74,14 @@ class ProductCategoryFieldsDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.categoryCode)
+  @MaxTextLength(productMaxLength.categoryCode)
   categoryCode!: string;
 
   @ApiProperty(categoryName)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.categoryName)
+  @MaxTextLength(productMaxLength.categoryName)
   categoryName!: string;
 
   @ApiPropertyOptional(parentId)
@@ -100,7 +93,7 @@ class ProductCategoryFieldsDto {
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.remark)
+  @MaxTextLength(productMaxLength.remark)
   remark?: string | null;
 }
 

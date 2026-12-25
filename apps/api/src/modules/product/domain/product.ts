@@ -1,5 +1,6 @@
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
-import type { ProductSpecValues } from './product-spec-values.js';
+
+export { productMaxLength } from '@mes/contracts/product';
 
 export const productCategoryPermissions = {
   view: 'product:categories:view',
@@ -37,15 +38,6 @@ export const productCategoryKinds = [finishedProductKind, 'material'] as const;
 export const productAcquireMethods = ['self_made', 'outsourced', 'purchased'] as const;
 export const productStatuses = [0, 1] as const;
 export const productVersionMax = 4_294_967_295;
-export const productMaxLength = {
-  categoryCode: 64,
-  categoryName: 100,
-  itemCode: 50,
-  productName: 50,
-  unit: 20,
-  remark: 5000,
-  keyword: 255,
-};
 
 export type ProductAcquireMethod = (typeof productAcquireMethods)[number];
 export type ProductCategoryKind = (typeof productCategoryKinds)[number];
@@ -80,7 +72,7 @@ export interface ProductFields {
   productName: string;
   categoryId: string;
   acquireMethod: ProductAcquireMethod;
-  specValues: ProductSpecValues;
+  specValues: string;
   specificationFileIds: string[];
   remark: string | null;
 }

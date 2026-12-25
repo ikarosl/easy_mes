@@ -1,5 +1,3 @@
-import type { ProductSpecValues } from './product-spec-values.js';
-
 export const productBomQuantityMax = 99_999_999;
 export const productBomLineMax = 200;
 
@@ -8,7 +6,7 @@ export interface ProductBomMaterial {
   materialCode: string;
   materialName: string;
   unit: string;
-  specValues?: ProductSpecValues;
+  specValues?: string;
 }
 
 export interface ProductBomLine extends ProductBomMaterial {

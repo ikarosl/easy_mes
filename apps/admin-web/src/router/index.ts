@@ -1,3 +1,4 @@
+import { storageLocationPermissions } from '@mes/contracts/inventory';
 import {
   incomingInspectionPermissions,
   purchaseOrderPermissions,
@@ -82,6 +83,16 @@ const pages: RouteRecordRaw[] = [
       title: '成品库存',
       keepAliveName: 'FinishedInventoryPage',
       permission: inventoryPagePermissions,
+    },
+  },
+  {
+    path: 'inventory/storage-locations',
+    name: 'inventory-storage-locations',
+    component: () => import('../views/inventory/StorageLocationsPage.vue'),
+    meta: {
+      title: '库位管理',
+      keepAliveName: 'StorageLocationsPage',
+      permission: storageLocationPermissions.manage,
     },
   },
   {

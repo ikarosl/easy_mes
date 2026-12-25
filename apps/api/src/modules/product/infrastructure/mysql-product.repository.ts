@@ -25,7 +25,6 @@ import {
   type ProductStatus,
   type ProductStatusChange,
 } from '../domain/product.js';
-import { normalizeProductSpecValues } from '../domain/product-spec-values.js';
 import {
   requireSpecificationFilePermission,
   sameSpecificationFileIds,
@@ -50,7 +49,7 @@ interface ProductRow extends WorkOrderProductRow {
   category_name: string;
   item_kind: typeof finishedProductKind;
   acquire_method: ProductAcquireMethod;
-  spec_values: unknown;
+  spec_values: string;
   specification_file_ids: unknown;
   status: ProductStatus;
   remark: string | null;
@@ -135,7 +134,7 @@ export class MysqlProductRepository extends ProductRepository {
           input.categoryId,
           input.unit,
           input.acquireMethod,
-          JSON.stringify(input.specValues),
+          input.specValues,
           hasSpecificationFiles ? JSON.stringify(specificationFileIds) : null,
           input.status,
           input.remark,
@@ -190,7 +189,7 @@ export class MysqlProductRepository extends ProductRepository {
           input.productName ?? before.productName,
           categoryId,
           input.acquireMethod ?? before.acquireMethod,
-          JSON.stringify(input.specValues ?? before.specValues),
+          input.specValues ?? before.specValues,
           specificationChanged ? JSON.stringify(specificationFileIds) : null,
           input.remark === undefined ? before.remark : input.remark,
           actor.userId,
@@ -326,8 +325,6 @@ function mapWorkOrderProduct(row: WorkOrderProductRow): WorkOrderProductOption {
 }
 
 function mapProduct(row: ProductRow): Product {
-  const specValues: unknown =
-    typeof row.spec_values === 'string' ? JSON.parse(row.spec_values) : row.spec_values;
   return {
     id: String(row.id),
     itemCode: row.item_code,
@@ -338,7 +335,7 @@ function mapProduct(row: ProductRow): Product {
     categoryName: row.category_name,
     itemKind: row.item_kind,
     acquireMethod: row.acquire_method,
-    specValues: normalizeProductSpecValues(specValues),
+    specValues: row.spec_values,
     specificationFileIds: readSpecificationFileIds(row.specification_file_ids),
     status: row.status,
     remark: row.remark,

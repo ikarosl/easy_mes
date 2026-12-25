@@ -10,7 +10,7 @@
           v-model="list.query.keyword"
           clearable
           placeholder="搜索文件名"
-          maxlength="100"
+          v-bind="textLimit(defaultKeywordLimit)"
       /></el-form-item>
       <el-form-item label="类型"
         ><el-select
@@ -277,6 +277,8 @@
 </template>
 
 <script setup lang="ts">
+import { defaultKeywordLimit } from '@mes/contracts/text';
+import { textLimit } from '../../text-limit';
 import { computed, onActivated, onDeactivated, onScopeDispose, ref, watch } from 'vue';
 import { Refresh } from '@element-plus/icons-vue';
 import { formatBeijingDateTime } from '@mes/utils';

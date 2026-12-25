@@ -13,7 +13,7 @@
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
-            maxlength="255"
+            v-bind="textLimit(productMaxLength.keyword)"
             placeholder="工序编码或名称"
             clearable
           />
@@ -213,7 +213,7 @@
       >
         <el-input
           v-model="draft.fields.stepCode"
-          maxlength="100"
+          v-bind="textLimit(processStepMaxLength.code)"
           placeholder="例如 GX-001"
           @input="clearFieldError('stepCode')"
         />
@@ -225,7 +225,7 @@
       >
         <el-input
           v-model="draft.fields.stepName"
-          maxlength="100"
+          v-bind="textLimit(processStepMaxLength.name)"
           placeholder="例如装配、调试、检验"
           @input="clearFieldError('stepName')"
         />
@@ -245,9 +245,10 @@
       <el-form-item label="工序说明">
         <el-input
           v-model="draft.fields.description"
+          v-bind="textLimit(processStepMaxLength.description)"
           type="textarea"
+          show-word-limit
           :rows="3"
-          maxlength="255"
           placeholder="填写操作要求、检验要求或注意事项"
         />
       </el-form-item>
@@ -257,7 +258,9 @@
       >
         <el-input
           v-model="draft.fields.remark"
+          v-bind="textLimit(processStepMaxLength.remark)"
           type="textarea"
+          show-word-limit
           :rows="2"
           @input="clearFieldError('remark')"
         />
@@ -320,6 +323,9 @@
 </template>
 
 <script setup lang="ts">
+import { processStepMaxLength, productMaxLength } from '@mes/contracts/product';
+import { textLength } from '@mes/contracts/text';
+import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { computed, reactive, shallowRef } from 'vue';
 import type { ListProcessStepsParams, ProcessStepDto } from '../../api/generated/api.schemas';
@@ -422,12 +428,12 @@ const {
   },
   validate(fields, row) {
     const errors: Partial<Record<keyof ProcessFields, string>> = {};
-    const codeError = checkCatalogText(fields.stepCode, '工序编码', 100);
-    const nameError = checkCatalogText(fields.stepName, '工序名称', 100);
+    const codeError = checkCatalogText(fields.stepCode, '工序编码', processStepMaxLength.code);
+    const nameError = checkCatalogText(fields.stepName, '工序名称', processStepMaxLength.name);
     if (codeError) errors.stepCode = codeError;
     if (nameError) errors.stepName = nameError;
-    if (new TextEncoder().encode(fields.remark.trim()).byteLength > 65_535) {
-      errors.remark = '备注内容过长，请缩短后保存。';
+    if (textLength(fields.remark.trim()) > processStepMaxLength.remark) {
+      errors.remark = `备注最多填写 ${processStepMaxLength.remark} 个字符。`;
     }
     if (row && fields.enabled !== (row.status === 1) && !canChangeStatus.value) {
       errors.enabled = '当前账号没有调整工序状态的权限。';

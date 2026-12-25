@@ -1,16 +1,8 @@
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsIn,
-  IsNotEmpty,
-  IsObject,
-  IsOptional,
-  IsString,
-  MaxLength,
-  ValidateBy,
-  ValidateIf,
-} from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateBy, ValidateIf } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import { AttachmentFileDto } from '../../../attachment/public.js';
 import type {
@@ -25,12 +17,6 @@ import {
   type ProductAcquireMethod,
   type ProductStatus,
 } from '../../domain/product.js';
-import {
-  productSpecColumnKey,
-  productSpecLimits,
-  type ProductSpecColumn,
-  type ProductSpecValues,
-} from '../../domain/product-spec-values.js';
 import { isSpecificationFileIds } from '../../domain/product-specification-files.js';
 import {
   CatalogPageDto,
@@ -41,6 +27,7 @@ import {
   catalogDateTime,
   catalogItemKind,
   catalogSpecificationFileIds,
+  catalogSpecValues,
   catalogStatus,
   trimString,
 } from './catalog.dto.js';
@@ -55,7 +42,7 @@ export class ProductListQueryDto extends CatalogStatusQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.keyword)
+  @MaxTextLength(productMaxLength.keyword)
   keyword?: string;
 
   @ApiPropertyOptional(catalogDatabaseId)
@@ -69,35 +56,12 @@ export class ProductListQueryDto extends CatalogStatusQueryDto {
   acquireMethod?: ProductAcquireMethod;
 }
 
-export class ProductSpecColumnDto implements ProductSpecColumn {
-  @ApiProperty({ pattern: productSpecColumnKey.source })
-  key!: string;
-
-  @ApiProperty({ minLength: 1, maxLength: productSpecLimits.columnLabel })
-  label!: string;
-}
-
-export class ProductSpecValuesDto implements ProductSpecValues {
-  @ApiProperty({ type: [ProductSpecColumnDto], maxItems: productSpecLimits.columns })
-  columns!: ProductSpecColumnDto[];
-
-  @ApiProperty({
-    type: 'array',
-    maxItems: productSpecLimits.rows,
-    items: {
-      type: 'object',
-      additionalProperties: { type: 'string', maxLength: productSpecLimits.cell },
-    },
-  })
-  rows!: Record<string, string>[];
-}
-
 class ProductFieldsDto {
   @ApiProperty(name)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.productName)
+  @MaxTextLength(productMaxLength.productName)
   productName!: string;
 
   @ApiProperty(catalogDatabaseId)
@@ -108,11 +72,11 @@ class ProductFieldsDto {
   @IsIn(productAcquireMethods)
   acquireMethod!: ProductAcquireMethod;
 
-  @ApiPropertyOptional({ type: ProductSpecValuesDto })
+  @ApiPropertyOptional(catalogSpecValues)
   @ValidateIf((_object, value) => value !== undefined)
-  @Transform(({ obj, key }) => obj[key] as unknown)
-  @IsObject()
-  specValues?: ProductSpecValuesDto;
+  @IsString()
+  @MaxTextLength(productMaxLength.specValues)
+  specValues?: string;
 
   @ApiPropertyOptional({
     ...catalogSpecificationFileIds,
@@ -126,7 +90,7 @@ class ProductFieldsDto {
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.remark)
+  @MaxTextLength(productMaxLength.remark)
   remark?: string | null;
 }
 
@@ -135,14 +99,14 @@ export class CreateProductDto extends ProductFieldsDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.itemCode)
+  @MaxTextLength(productMaxLength.itemCode)
   itemCode!: string;
 
   @ApiProperty(unit)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(productMaxLength.unit)
+  @MaxTextLength(productMaxLength.unit)
   unit!: string;
 
   @ApiPropertyOptional({ ...catalogStatus, default: 1 })
@@ -184,8 +148,8 @@ export class ProductDto extends ProductVersionDto implements ProductWithSpecific
   @ApiProperty(catalogAcquireMethod)
   acquireMethod!: ProductAcquireMethod;
 
-  @ApiProperty({ type: ProductSpecValuesDto })
-  specValues!: ProductSpecValuesDto;
+  @ApiProperty(catalogSpecValues)
+  specValues!: string;
 
   @ApiProperty(catalogSpecificationFileIds)
   specificationFileIds!: string[];

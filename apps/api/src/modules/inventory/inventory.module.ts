@@ -3,7 +3,9 @@ import { listOutstandingMaterialDemands } from '../production/public.js';
 import { IdentityModule } from '../identity/public.js';
 import { correctStockLine } from './infrastructure/stock-line-correction.js';
 import { updateBatchDetails } from './infrastructure/update-batch-details.js';
+import { updateBatchStatus } from './infrastructure/update-batch-status.js';
 import { updateBatchSupplier } from './infrastructure/update-batch-supplier.js';
+import { listBatchHistory } from './infrastructure/queries/batch-history.js';
 import { listPurchaseDraftSources } from './infrastructure/queries/purchase-source-options.js';
 import { InventoryRepository } from './application/inventory.repository.js';
 import {
@@ -49,6 +51,9 @@ import {
   linkShipment,
 } from './shipments/infrastructure/shipment-write.js';
 import { InventoryMaterialAllocationModule } from './allocation/inventory-material-allocation.module.js';
+import { StorageLocationRepository } from './storage-locations/application/storage-location.repository.js';
+import { MysqlStorageLocationRepository } from './storage-locations/infrastructure/mysql-storage-location.repository.js';
+import { StorageLocationController } from './storage-locations/presentation/storage-location.controller.js';
 
 const inventoryRepository = {
   createShipmentOutbound,
@@ -57,12 +62,14 @@ const inventoryRepository = {
   confirmOutputInbound,
   updateBatchSupplier,
   updateBatchDetails,
+  updateBatchStatus,
   listPurchaseDraftSources,
   listLineCorrections,
   correctLine: correctStockLine,
   listBalances,
   listMaterialDemands: listOutstandingMaterialDemands,
   listBatches,
+  listBatchHistory,
   listItemOptions,
   listOrders,
   listPurchaseInboundRecords,
@@ -89,10 +96,11 @@ const shipments = {
 
 @Module({
   imports: [IdentityModule, InventoryMaterialAllocationModule, ProductionStockModule],
-  controllers: [InventoryController, ShipmentController],
+  controllers: [InventoryController, ShipmentController, StorageLocationController],
   providers: [
     { provide: InventoryRepository, useValue: inventoryRepository },
     { provide: ShipmentRepository, useValue: shipments },
+    { provide: StorageLocationRepository, useClass: MysqlStorageLocationRepository },
   ],
 })
 export class InventoryModule {}

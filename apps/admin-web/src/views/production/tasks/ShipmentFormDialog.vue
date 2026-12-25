@@ -140,7 +140,7 @@
             <el-form-item label="快递公司">
               <el-input
                 v-model="fields.carrier"
-                :maxlength="shipmentLogisticsLimit"
+                v-bind="textLimit(shipmentMaxLength.carrier)"
                 placeholder="选填"
                 clearable
               />
@@ -148,7 +148,7 @@
             <el-form-item label="快递单号">
               <el-input
                 v-model="fields.trackingNo"
-                :maxlength="shipmentLogisticsLimit"
+                v-bind="textLimit(shipmentMaxLength.trackingNo)"
                 placeholder="选填"
                 clearable
               />
@@ -159,7 +159,7 @@
               v-model="fields.remark"
               type="textarea"
               :autosize="{ minRows: 2, maxRows: 6 }"
-              :maxlength="shipmentRemarkLimit"
+              v-bind="textLimit(shipmentMaxLength.remark)"
               show-word-limit
               placeholder="选填"
             />
@@ -199,14 +199,11 @@
 </template>
 
 <script setup lang="ts">
-import {
-  shipmentLogisticsLimit,
-  shipmentPermissions,
-  shipmentRemarkLimit,
-} from '@mes/contracts/inventory';
+import { shipmentMaxLength, shipmentPermissions } from '@mes/contracts/inventory';
 import { beijingWallDateTimeToISOString, formatBeijingDateTime } from '@mes/utils';
 import { ElMessage } from 'element-plus';
 import { computed, reactive, shallowRef } from 'vue';
+import { textLimit } from '../../../text-limit';
 import type { ShipmentOutboundOptionDto } from '../../../api/generated/api.schemas';
 import {
   createShipment,

@@ -1,7 +1,7 @@
 import {
+  procurementMaxLength,
   purchaseReceiptMaxLines,
   purchaseReceiptMaxQuantity,
-  purchaseReceiptMaxTextLength,
 } from '@mes/contracts/procurement';
 import { toBeijingISOString } from '@mes/utils';
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
@@ -17,12 +17,12 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { SupplierQueryDto } from '../../../presentation/http/supplier.dto.js';
 import type {
@@ -62,10 +62,13 @@ function isReceiptDateTime(value: unknown): boolean {
 }
 
 export class ReceiptQueryDto extends SupplierQueryDto {
-  @ApiPropertyOptional({ maxLength: 100, description: '按完整到货单号精确筛选' })
+  @ApiPropertyOptional({
+    maxLength: procurementMaxLength.receiptNo,
+    description: '按完整到货单号精确筛选',
+  })
   @IsOptional()
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(procurementMaxLength.receiptNo)
   receiptNo?: string;
 
   @ApiPropertyOptional({ ...idSchema, description: '按采购明细 ID 筛选，返回该行历次到货' })
@@ -132,18 +135,26 @@ export class ConfirmReceiptDto implements ConfirmReceiptInput {
   @ValidateBy({ name: 'receiptDateTime', validator: { validate: isReceiptDateTime } })
   receivedAt!: string;
 
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: purchaseReceiptMaxTextLength })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: procurementMaxLength.handoverEvidence,
+  })
   @IsOptional()
   @Transform(trimText)
   @IsString()
-  @MaxLength(purchaseReceiptMaxTextLength)
+  @MaxTextLength(procurementMaxLength.handoverEvidence)
   handoverEvidence?: string | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: purchaseReceiptMaxTextLength })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: procurementMaxLength.receiptRemark,
+  })
   @IsOptional()
   @Transform(trimText)
   @IsString()
-  @MaxLength(purchaseReceiptMaxTextLength)
+  @MaxTextLength(procurementMaxLength.receiptRemark)
   remark?: string | null;
 
   @ApiProperty({ type: [ConfirmReceiptLineDto], minItems: 1, maxItems: purchaseReceiptMaxLines })
@@ -163,11 +174,11 @@ class VoidReceiptLineDto extends ReceiptVersionDto {
 }
 
 export class VoidReceiptDto extends ReceiptVersionDto implements VoidReceiptInput {
-  @ApiProperty({ minLength: 1, maxLength: purchaseReceiptMaxTextLength })
+  @ApiProperty({ minLength: 1, maxLength: procurementMaxLength.reason })
   @Transform(trimText)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(purchaseReceiptMaxTextLength)
+  @MaxTextLength(procurementMaxLength.reason)
   reason!: string;
 
   @ApiProperty({ type: [VoidReceiptLineDto], minItems: 1, maxItems: purchaseReceiptMaxLines })
@@ -181,11 +192,11 @@ export class VoidReceiptDto extends ReceiptVersionDto implements VoidReceiptInpu
 }
 
 export class RecordReceiptHandlingDto {
-  @ApiProperty({ minLength: 1, maxLength: purchaseReceiptMaxTextLength })
+  @ApiProperty({ minLength: 1, maxLength: procurementMaxLength.handlingNote })
   @Transform(trimText)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(purchaseReceiptMaxTextLength)
+  @MaxTextLength(procurementMaxLength.handlingNote)
   note!: string;
 }
 

@@ -42,7 +42,7 @@
             v-model="reason"
             type="textarea"
             :autosize="{ minRows: 3, maxRows: 8 }"
-            :maxlength="workOrderMaxLength.reason"
+            v-bind="textLimit(workOrderMaxLength.reason)"
             :disabled="locked"
             show-word-limit
             placeholder="请填写撤销原因"
@@ -81,6 +81,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import {
   productionOutputNo,
   productionOutputPermissions,

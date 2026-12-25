@@ -108,15 +108,7 @@
         min-width="200"
       >
         <template #default="{ row }">
-          <el-tooltip
-            v-if="row.material?.specValues?.rows.length"
-            :popper-style="{ maxWidth: '480px', whiteSpace: 'normal', overflowWrap: 'anywhere' }"
-            placement="top"
-          >
-            <template #content>{{ formatSpecSummary(row.material.specValues) }}</template>
-            <div class="bom-spec-summary">{{ formatSpecSummary(row.material.specValues) }}</div>
-          </el-tooltip>
-          <span v-else>—</span>
+          <SpecificationSummary :text="row.material?.specValues" />
         </template>
       </el-table-column>
       <el-table-column
@@ -184,6 +176,7 @@
 </template>
 
 <script setup lang="ts">
+import { productMaxLength } from '@mes/contracts/product';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { computed, ref } from 'vue';
@@ -199,8 +192,8 @@ import RouteDialog from '../../../components/RouteDialog.vue';
 import SubmissionNotice from '../../../components/requests/SubmissionNotice.vue';
 import { useBomDialog } from '../../../composables/use-bom-dialog';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
-import { formatSpecSummary } from '../catalog-presentation';
 import { canShowCatalogError } from '../use-catalog-list';
+import SpecificationSummary from './SpecificationSummary.vue';
 
 const props = defineProps<{
   product: ProductDto;
@@ -276,7 +269,7 @@ const {
 
 const materials = usePagedSearchOptions<MaterialOption & { id: string }>({
   active: () => current() && props.canEdit,
-  keywordLimit: 255,
+  keywordLimit: productMaxLength.keyword,
   async fetchPage(query, signal) {
     const { data } = await listBomMaterialOptions(query, { signal, skipErrorHandling: true });
     return {
@@ -393,11 +386,6 @@ async function saveBom(): Promise<void> {
 }
 .material-table :deep(.el-input-number) {
   width: 100%;
-}
-.bom-spec-summary {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .bom-field {
   margin: 0;

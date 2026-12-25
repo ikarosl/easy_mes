@@ -17,12 +17,12 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import type { CatalogPage } from '../../../application/ports/product.repository.js';
 import { productStatuses, type ProductStatus } from '../../../domain/product.js';
@@ -72,7 +72,7 @@ export class ProcessRouteListQueryDto extends PickType(CatalogStatusQueryDto, [
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(processRouteMaxLength.keyword)
+  @MaxTextLength(processRouteMaxLength.keyword)
   keyword?: string;
 
   @ApiPropertyOptional(routeStatus)
@@ -86,21 +86,21 @@ class ProcessRouteFieldsDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(processRouteMaxLength.code)
+  @MaxTextLength(processRouteMaxLength.code)
   routeCode!: string;
 
   @ApiProperty(routeName)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(processRouteMaxLength.name)
+  @MaxTextLength(processRouteMaxLength.name)
   routeName!: string;
 
   @ApiPropertyOptional(remark)
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(processRouteMaxLength.remark)
+  @MaxTextLength(processRouteMaxLength.remark)
   remark?: string | null;
 }
 
@@ -201,7 +201,7 @@ export class ProcessRouteStepInputDto implements ProcessRouteStepInput {
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(processRouteMaxLength.remark)
+  @MaxTextLength(processRouteMaxLength.remark)
   remark?: string | null;
 }
 

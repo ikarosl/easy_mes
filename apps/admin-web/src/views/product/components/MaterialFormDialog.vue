@@ -32,6 +32,7 @@
         >
           <el-input
             v-model="draft.fields.materialCode"
+            v-bind="textLimit(catalogTextLengths.itemCode)"
             :disabled="Boolean(draft.row)"
             placeholder="请输入物料编码"
             @input="$emit('clear-error', 'materialCode')"
@@ -44,6 +45,7 @@
         >
           <el-input
             v-model="draft.fields.materialName"
+            v-bind="textLimit(catalogTextLengths.productName)"
             placeholder="请输入物料名称"
             @input="$emit('clear-error', 'materialName')"
           />
@@ -78,8 +80,8 @@
         >
           <el-input
             v-model="draft.fields.unit"
+            v-bind="textLimit(catalogTextLengths.unit)"
             :disabled="Boolean(draft.row)"
-            :maxlength="catalogTextLengths.unit"
             placeholder="pcs"
             @input="$emit('clear-error', 'unit')"
           />
@@ -110,9 +112,10 @@
       >
         <el-input
           v-model="draft.fields.remark"
+          v-bind="textLimit(catalogTextLengths.remark)"
           type="textarea"
+          show-word-limit
           :rows="2"
-          :maxlength="catalogTextLengths.remark"
           @input="$emit('clear-error', 'remark')"
         />
       </el-form-item>
@@ -132,28 +135,16 @@
         />
       </el-form-item>
     </section>
-    <section
-      class="form-section"
-      aria-label="规格参数"
-    >
-      <h3 class="form-section-title">规格参数</h3>
-      <ProductSpecifications
-        v-model="draft.fields.specValues"
-        :disabled="submitting"
-        @update:model-value="$emit('clear-error', 'specValues')"
-      />
-      <p
-        v-if="errors.specValues"
-        class="spec-error"
-        role="alert"
-      >
-        {{ errors.specValues }}
-      </p>
-    </section>
+    <ProductSpecifications
+      v-model="draft.fields.specValues"
+      :error="errors.specValues"
+      @update:model-value="$emit('clear-error', 'specValues')"
+    />
   </CatalogFormDialog>
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import { computed } from 'vue';
 import type { MaterialDto } from '../../../api/generated/api.schemas';
 import InlineHint from '../../../components/InlineHint.vue';

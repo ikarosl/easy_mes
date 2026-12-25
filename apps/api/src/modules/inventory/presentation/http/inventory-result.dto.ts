@@ -1,12 +1,15 @@
 import { inventorySourceTypes, type InventorySourceType } from '@mes/contracts/inventory';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { OutstandingMaterialDemand } from '../../../production/public.js';
-import type {
-  InventoryBalance,
-  InventoryKind,
-  InventoryDirection,
-  PurchaseInboundRecord,
-  PurchaseInboundRecordPage,
+import {
+  inventoryBatchHistoryFields,
+  type InventoryBalance,
+  type InventoryBatchHistory,
+  type InventoryBatchHistoryField,
+  type InventoryKind,
+  type InventoryDirection,
+  type PurchaseInboundRecord,
+  type PurchaseInboundRecordPage,
 } from '../../application/stock-queries.js';
 
 export class InventoryBalanceDto implements InventoryBalance {
@@ -20,6 +23,8 @@ export class InventoryBalanceDto implements InventoryBalance {
   unit!: string;
   @ApiProperty({ type: String })
   availableQuantity!: string;
+  @ApiProperty({ type: String, description: '冻结批次的剩余数量合计，不计入可用库存。' })
+  frozenQuantity!: string;
   @ApiProperty({ type: Boolean, description: '物料及直属物料分类均已启用。' })
   issuable!: boolean;
   @ApiProperty({ type: String, description: '可供生产领用的账面数量。' })
@@ -100,6 +105,8 @@ export class InventoryBatchDto extends BatchDetailsDto {
   unit!: string;
   @ApiProperty({ type: String })
   batchStatus!: string;
+  @ApiProperty({ type: String, description: '本批各库存状态合计的账面数量。' })
+  bookQuantity!: string;
   @ApiProperty({ type: String })
   availableQuantity!: string;
   @ApiProperty({ type: String, description: '本批可领用账面量扣除生产预留后的数量。' })
@@ -363,6 +370,27 @@ export class InventoryMaterialDemandPageDto extends StockPageMetaDto {
 export class InventoryBatchPageDto extends StockPageMetaDto {
   @ApiProperty({ type: [InventoryBatchDto] })
   items!: InventoryBatchDto[];
+}
+
+export class InventoryBatchHistoryFieldDto implements InventoryBatchHistoryField {
+  @ApiProperty({ enum: Object.values(inventoryBatchHistoryFields).flat() })
+  field!: InventoryBatchHistoryField['field'];
+  @ApiProperty({ type: String, nullable: true }) before!: string | null;
+  @ApiProperty({ type: String, nullable: true }) after!: string | null;
+}
+
+export class InventoryBatchHistoryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+  @ApiProperty() actorName!: string;
+  @ApiProperty({ enum: Object.keys(inventoryBatchHistoryFields) })
+  action!: InventoryBatchHistory['action'];
+  @ApiProperty({ type: String, nullable: true }) reason!: string | null;
+  @ApiProperty({ type: [InventoryBatchHistoryFieldDto] }) fields!: InventoryBatchHistoryFieldDto[];
+}
+
+export class InventoryBatchHistoryPageDto extends StockPageMetaDto {
+  @ApiProperty({ type: [InventoryBatchHistoryDto] }) items!: InventoryBatchHistoryDto[];
 }
 
 export class InventoryTransactionPageDto extends StockPageMetaDto {

@@ -1,4 +1,5 @@
-import { incomingInspectionQuantityMax } from '@mes/contracts/procurement';
+import { incomingInspectionQuantityMax, procurementMaxLength } from '@mes/contracts/procurement';
+import { textLength } from '@mes/contracts/text';
 import { normalizeJsonTable, toBeijingISOString, type JsonTableData } from '@mes/utils';
 import type {
   CreateIncomingInspectionReportDto,
@@ -41,7 +42,7 @@ export function initialIncomingInspectionDraft(
     previousRecordId: report?.id ?? null,
     correctionReason: '',
     inspectionDetails: report
-      ? normalizeJsonTable(report.inspectionDetails)
+      ? normalizeJsonTable(report.inspectionDetails, 'saved')
       : {
           columns: Object.entries(inspectionColumnLabels).map(([key, label]) => ({ key, label })),
           rows: ['外观', '包装要求', '材料证明', '数量'].map((inspectionItem) => ({
@@ -86,6 +87,12 @@ export function incomingInspectionPayload(
   if (!inspectedAt || !/^[1-9]\d{3}-/.test(inspectedAt)) throw new Error('请选择有效的检验时间。');
   const correctionReason = draft.correctionReason.trim() || null;
   if (draft.previousRecordId && !correctionReason) throw new Error('请填写修订原因。');
+  if (textLength(draft.resultNote) > procurementMaxLength.inspectionRemark) {
+    throw new Error(`备注最多填写 ${procurementMaxLength.inspectionRemark} 个字符。`);
+  }
+  if (correctionReason && textLength(correctionReason) > procurementMaxLength.correctionReason) {
+    throw new Error(`修订原因最多填写 ${procurementMaxLength.correctionReason} 个字符。`);
+  }
   return {
     inspectionMethod: draft.inspectionMethod,
     qualifiedQuantity: quantities.qualifiedQuantity,

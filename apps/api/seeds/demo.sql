@@ -3,7 +3,7 @@ INSERT INTO item_categories (category_code, category_name, item_kind, created_by
 VALUES ('DEMO-FINISHED', '演示成品', 'finished_product', @demo_actor, @demo_actor);
 
 -- @statement
-SET @finished_category = LAST_INSERT_ID(), @empty_spec = '{"columns":[],"rows":[]}';
+SET @finished_category = LAST_INSERT_ID(), @empty_spec = '';
 
 -- @statement
 INSERT INTO products

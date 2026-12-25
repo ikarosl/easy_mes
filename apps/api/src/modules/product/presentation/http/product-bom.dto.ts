@@ -7,12 +7,12 @@ import {
   IsObject,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import type { CatalogPage } from '../../application/ports/product.repository.js';
 import {
@@ -30,9 +30,9 @@ import {
   CatalogPageQueryDto,
   ProductVersionDto,
   catalogDatabaseId,
+  catalogSpecValues,
   trimString,
 } from './catalog.dto.js';
-import { ProductSpecValuesDto } from './product.dto.js';
 
 const quantityPerUnit = { type: 'integer' as const, minimum: 1, maximum: productBomQuantityMax };
 
@@ -72,10 +72,10 @@ export class ProductBomMaterialOptionDto implements ProductBomMaterial {
   unit!: string;
 
   @ApiPropertyOptional({
-    type: ProductSpecValuesDto,
+    ...catalogSpecValues,
     description: '查询物料清单和物料候选时返回物料规格参数',
   })
-  specValues?: ProductSpecValuesDto;
+  specValues?: string;
 }
 
 class ProductBomLineDto extends ProductBomMaterialOptionDto implements ProductBomLine {
@@ -102,7 +102,7 @@ export class ProductBomMaterialOptionsQueryDto extends CatalogPageQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(productMaxLength.keyword)
+  @MaxTextLength(productMaxLength.keyword)
   keyword?: string;
 }
 

@@ -71,6 +71,28 @@
         </template>
       </el-table-column>
       <el-table-column
+        label="冻结库存"
+        min-width="125"
+        align="right"
+      >
+        <template #default="{ row }">
+          <el-button
+            class="quantity-link"
+            link
+            type="primary"
+            @click="$emit('open-material', row.materialId, 'frozen')"
+          >
+            {{ formatInventoryQuantity(row.frozenQuantity) }} {{ row.unit }}
+          </el-button>
+          <div
+            v-if="row.frozenQuantity && row.frozenQuantity !== '0'"
+            class="secondary-cell"
+          >
+            未计入可用库存
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column
         label="可分配"
         min-width="110"
         align="right"

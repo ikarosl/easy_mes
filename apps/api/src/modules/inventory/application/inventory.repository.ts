@@ -1,8 +1,13 @@
-import type { InventorySourceType, InventoryTargetMode } from '@mes/contracts/inventory';
+import type {
+  InventoryBatchUpdateStatus,
+  InventorySourceType,
+  InventoryTargetMode,
+} from '@mes/contracts/inventory';
 import type { OutstandingMaterialDemand } from '../../production/public.js';
 import type {
   InventoryBalance,
   InventoryBatch,
+  InventoryBatchHistory,
   InventoryDirection,
   InventoryItemOption,
   InventoryKind,
@@ -55,6 +60,11 @@ export interface StockCreateInput extends StockDraftInput {
 
 export interface StockVersionInput {
   version: number;
+}
+
+export interface BatchStatusUpdateInput extends StockVersionInput {
+  status: InventoryBatchUpdateStatus;
+  reason: string;
 }
 
 export interface ConfirmOutputInboundInput {
@@ -139,6 +149,11 @@ export abstract class InventoryRepository {
     input: BatchDetailsInput & StockVersionInput,
     context: StockWriteContext,
   ): Promise<StockWriteResult>;
+  abstract updateBatchStatus(
+    id: string,
+    input: BatchStatusUpdateInput,
+    context: StockWriteContext,
+  ): Promise<StockWriteResult>;
   abstract updateBatchSupplier(
     id: string,
     input: { version: number; supplierId: string | null },
@@ -170,6 +185,11 @@ export abstract class InventoryRepository {
   abstract listBatches(
     query: StockSearch & { kind: InventoryKind },
   ): Promise<InventoryPage<InventoryBatch>>;
+  abstract listBatchHistory(
+    id: string,
+    query: Pick<StockSearch, 'page' | 'pageSize'>,
+    canViewMaterials: boolean,
+  ): Promise<InventoryPage<InventoryBatchHistory>>;
   abstract listItemOptions(
     query: StockSearch & { kind: InventoryKind },
   ): Promise<InventoryPage<InventoryItemOption>>;

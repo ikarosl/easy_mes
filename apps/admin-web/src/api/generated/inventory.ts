@@ -6,6 +6,7 @@
  */
 import type {
   BatchDetailsUpdateDto,
+  BatchStatusUpdateDto,
   BatchSupplierUpdateDto,
   CancelInventoryOrderDto,
   CancelInventoryOrderParams,
@@ -17,6 +18,7 @@ import type {
   CreateInventoryOrderParams,
   CreateShipmentDto,
   InventoryBalancePageDto,
+  InventoryBatchHistoryPageDto,
   InventoryBatchPageDto,
   InventoryCommandResultDto,
   InventoryItemOptionPageDto,
@@ -28,6 +30,7 @@ import type {
   InventoryVersionDto,
   LinkShipmentDto,
   ListInventoryBalancesParams,
+  ListInventoryBatchHistoryParams,
   ListInventoryBatchOptionsParams,
   ListInventoryBatchesParams,
   ListInventoryItemOptionsParams,
@@ -112,6 +115,23 @@ export const listInventoryBatches = (
 ) => {
   return apiRequest<InventoryBatchPageDto>(
     { url: `/api/inventory/batches`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查看库存批次变更记录
+ */
+export const listInventoryBatchHistory = (
+  id: string,
+  params?: ListInventoryBatchHistoryParams,
+  options?: SecondParameter<typeof apiRequest<InventoryBatchHistoryPageDto>>,
+) => {
+  return apiRequest<InventoryBatchHistoryPageDto>(
+    {
+      url: `/api/inventory/batches/${encodeURIComponent(String(id))}/history`,
+      method: 'GET',
+      params,
+    },
     options,
   );
 };
@@ -357,6 +377,24 @@ export const updateInventoryBatchDetails = (
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       data: batchDetailsUpdateDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 冻结或解冻库存批次
+ */
+export const updateInventoryBatchStatus = (
+  id: string,
+  batchStatusUpdateDto: BatchStatusUpdateDto,
+  options?: SecondParameter<typeof apiRequest<InventoryCommandResultDto>>,
+) => {
+  return apiRequest<InventoryCommandResultDto>(
+    {
+      url: `/api/inventory/batches/${encodeURIComponent(String(id))}/status`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: batchStatusUpdateDto,
     },
     options,
   );
@@ -760,6 +798,9 @@ export type ListInventoryMaterialDemandsResult = NonNullable<
 export type ListInventoryBatchesResult = NonNullable<
   Awaited<ReturnType<typeof listInventoryBatches>>
 >;
+export type ListInventoryBatchHistoryResult = NonNullable<
+  Awaited<ReturnType<typeof listInventoryBatchHistory>>
+>;
 export type ListInventoryBatchOptionsResult = NonNullable<
   Awaited<ReturnType<typeof listInventoryBatchOptions>>
 >;
@@ -805,6 +846,9 @@ export type ListPurchaseInboundRecordsResult = NonNullable<
 >;
 export type UpdateInventoryBatchDetailsResult = NonNullable<
   Awaited<ReturnType<typeof updateInventoryBatchDetails>>
+>;
+export type UpdateInventoryBatchStatusResult = NonNullable<
+  Awaited<ReturnType<typeof updateInventoryBatchStatus>>
 >;
 export type UpdateInventoryBatchSupplierResult = NonNullable<
   Awaited<ReturnType<typeof updateInventoryBatchSupplier>>

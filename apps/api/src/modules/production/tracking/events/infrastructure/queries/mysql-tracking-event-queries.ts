@@ -7,6 +7,7 @@ import {
   actualScrapQuantitySql,
 } from '../mysql-scrap-quantities.js';
 import { trackingCardNotFound, trackingVisitAuditActions } from '../../../core/domain/tracking.js';
+import { workOrderPageDefaults } from '../../../../application/work-order.service.js';
 import { trackingReportCorrectionSql } from '../../../core/infrastructure/mysql-tracking-query.js';
 import type {
   TrackingAbnormality,
@@ -40,6 +41,15 @@ export async function readTrackingItemMarks(
   connection: TrackingQueryConnection,
   query: TrackingItemMarkQuery,
 ): Promise<TrackingEventPage<TrackingItemMark>> {
+  // 刻码列按 ASCII 存储，非 ASCII 搜索词不可能匹配，避免数据库转换字符集失败。
+  if (query.keyword && /[^\p{ASCII}]/u.test(query.keyword)) {
+    return {
+      items: [],
+      total: 0,
+      page: query.page ?? workOrderPageDefaults.page,
+      pageSize: query.pageSize ?? workOrderPageDefaults.pageSize,
+    };
+  }
   const filters: string[] = [];
   const values: string[] = [];
   if (query.taskId) {

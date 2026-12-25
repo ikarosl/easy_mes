@@ -58,6 +58,7 @@ import {
   BatchSupplierUpdateDto,
   CorrectInventoryLineDto,
   BatchDetailsUpdateDto,
+  BatchStatusUpdateDto,
   InventorySourceSearchDto,
   PurchaseBatchQueryDto,
   CreateInventoryOrderDto,
@@ -86,6 +87,7 @@ import {
 } from './inventory.dto.js';
 import {
   InventoryBalancePageDto,
+  InventoryBatchHistoryPageDto,
   InventoryBatchPageDto,
   InventoryCommandResultDto,
   PurchaseSourceOptionPageDto,
@@ -233,6 +235,32 @@ export class InventoryController {
     return this.inventory.listBatches(query);
   }
 
+  @Get('batches/:id/history')
+  @RequirePermission(stockViewPermissions)
+  @ApiOperation({ operationId: 'listInventoryBatchHistory', summary: '查看库存批次变更记录' })
+  @ApiOkResponse({ type: InventoryBatchHistoryPageDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  async batchHistory(
+    @Param() { id }: InventoryOrderIdDto,
+    @Query() query: InventoryPageQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<InventoryBatchHistoryPageDto> {
+    const canViewMaterials = permissionMatches(
+      actor.permissions,
+      inventoryViewPermissions.material,
+    );
+    const page = await this.inventory.listBatchHistory(id, query, canViewMaterials);
+    const actors = await this.identity.findUserOptions(page.items.map((row) => row.actorId));
+    return {
+      ...page,
+      items: page.items.map(({ actorId, ...row }) => ({
+        ...row,
+        actorName:
+          actors.get(actorId)?.displayName || (actorId === '0' ? '系统' : `用户 ID ${actorId}`),
+      })),
+    };
+  }
+
   @Get('batch-options')
   @RequirePermission([
     ...stockBatchOptionPermissions,
@@ -252,7 +280,12 @@ export class InventoryController {
     ) {
       throw new ForbiddenException();
     }
-    return this.inventory.listBatches({ ...query, batchStatus: 'available' });
+    const { batchCode, ...options } = query;
+    return this.inventory.listBatches({
+      ...options,
+      exactBatchCode: batchCode,
+      batchStatus: 'available',
+    });
   }
 
   @Get('transactions')
@@ -442,6 +475,20 @@ export class InventoryController {
     @Req() req: ApiRequest,
   ) {
     return this.inventory.updateBatchDetails(id, input, this.batchContext(req));
+  }
+
+  @Patch('batches/:id/status')
+  @RequirePermission([inbound.confirm, purchaseInbound.confirm])
+  @ApiOperation({ operationId: 'updateInventoryBatchStatus', summary: '冻结或解冻库存批次' })
+  @ApiOkResponse({ type: InventoryCommandResultDto })
+  @ApiHeader(idempotencyHeader)
+  @ApiConflictResponse({ type: ApiErrorDto })
+  updateBatchStatus(
+    @Param() { id }: InventoryOrderIdDto,
+    @Body() input: BatchStatusUpdateDto,
+    @Req() req: ApiRequest,
+  ) {
+    return this.inventory.updateBatchStatus(id, input, this.batchContext(req));
   }
 
   @Patch('batches/:id/supplier')

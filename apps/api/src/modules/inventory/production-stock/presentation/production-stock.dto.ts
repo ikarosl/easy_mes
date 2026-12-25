@@ -1,4 +1,4 @@
-import { inventoryMaxLines } from '@mes/contracts/inventory';
+import { inventoryMaxLength, inventoryMaxLines } from '@mes/contracts/inventory';
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -7,12 +7,13 @@ import {
   IsArray,
   IsOptional,
   IsString,
-  MaxLength,
   ValidateBy,
   ValidateNested,
 } from 'class-validator';
+import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import {
+  InventoryDraftDto,
   InventoryDraftLineDto,
   InventoryPageQueryDto,
 } from '../../presentation/http/inventory.dto.js';
@@ -22,11 +23,11 @@ const validId = () => ValidateBy({ name: 'databaseId', validator: { validate: is
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class ProductionStockSearchDto extends InventoryPageQueryDto {
-  @ApiPropertyOptional({ type: String, maxLength: 200 })
+  @ApiPropertyOptional({ type: String, maxLength: inventoryMaxLength.keyword })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(200)
+  @MaxTextLength(inventoryMaxLength.keyword)
   keyword?: string;
 }
 
@@ -41,7 +42,7 @@ class ProductionReturnLineDto extends PickType(InventoryDraftLineDto, ['quantity
   @ApiProperty(idField) @validId() originalIssueDetailId!: string;
 }
 
-class ProductionStockDraftDto extends PickType(InventoryDraftLineDto, ['remark']) {
+class ProductionStockDraftDto extends PickType(InventoryDraftDto, ['remark']) {
   @ApiProperty(idField) @validId() taskId!: string;
 }
 

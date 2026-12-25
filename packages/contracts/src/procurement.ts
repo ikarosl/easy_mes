@@ -1,3 +1,19 @@
+import { defaultKeywordLimit } from './text.js';
+
+export const procurementMaxLength = {
+  keyword: defaultKeywordLimit,
+  supplierName: 100,
+  orderRemark: 500,
+  pricingNote: 200,
+  reason: 200,
+  receiptNo: 100,
+  handoverEvidence: 100,
+  receiptRemark: 500,
+  handlingNote: 500,
+  inspectionRemark: 500,
+  correctionReason: 200,
+} as const;
+
 export const purchaseOrderPermissions = {
   view: 'procurement:orders:view',
   create: 'procurement:orders:create',
@@ -43,7 +59,6 @@ export const receiptPermissions = {
 } as const;
 export const purchaseReceiptMaxLines = 100;
 export const purchaseReceiptMaxQuantity = 99_999_999;
-export const purchaseReceiptMaxTextLength = 2_000;
 
 export const incomingInspectionPermissions = {
   view: 'quality:inbound-inspections:view',
@@ -52,4 +67,3 @@ export const incomingInspectionPermissions = {
 export const incomingInspectionMethods = ['full', 'sampling'] as const;
 export const incomingInspectionMethodLabels = { full: '全检', sampling: '抽检' } as const;
 export const incomingInspectionQuantityMax = 99_999_999;
-export const incomingInspectionTextMaxLength = 4_000;

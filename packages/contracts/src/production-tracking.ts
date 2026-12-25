@@ -36,11 +36,12 @@ export const trackingMarkAuditActions = {
   cancel: 'production.tracking.item_mark.cancel',
 } as const;
 export const trackingScrapCorrectionAuditAction = 'production.tracking.abnormality.correct_scrap';
+export const trackingCardNumberMaxLength = 150;
 export const trackingCardBatchLimit = 100;
 export const trackingItemMarkCodeMaxLength = 32;
 export const trackingItemMarkAvailabilityBatchSize = 200;
 export const trackingAbnormalityLabelLimit = 20;
-export const trackingAbnormalityLabelMaxLength = 5000;
+export const trackingAbnormalityLabelMaxLength = 50;
 export const trackingResolutions = ['repair', 'scrap'] as const;
 export type TrackingResolution = (typeof trackingResolutions)[number];
 export const trackingResolutionLabels = { repair: '返修', scrap: '报废' } as const;
@@ -54,4 +55,5 @@ export const quantityChangeScenarioLabels = {
   scrap: '报废扣量',
   scrap_correction: '更正报废',
 } as const;
+export const bakingTrayRemarkMaxLength = 200;
 export const maxBakingTrayBatchSize = 1_000;

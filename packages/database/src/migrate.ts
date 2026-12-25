@@ -33,6 +33,7 @@ const identityTables = [
 ];
 const maxUnsignedBigint = 18_446_744_073_709_551_615n;
 const initialTables: ReadonlyMap<string, readonly string[]> = new Map([
+  ['0052_inventory_storage_location', ['inventory_storage_location']],
   ['0048_finished_product_shipments', ['finished_product_shipment', 'shipment_outbound']],
   ['0040_production_output', ['production_output']],
   ['0027_production_baking_trays', ['production_baking_tray']],
@@ -113,6 +114,7 @@ const migrationsKeepingInitialTables = new Set([
   '0049_tracking_report_input',
   '0050_shared_abnormality_labels',
   '0051_work_report_quantities',
+  '0053_catalog_spec_text',
   singleMaterialsMigration,
 ]);
 
@@ -462,6 +464,21 @@ async function applyMigration(
     if (invalid.length) {
       throw new MigrationError(
         `报工明细 ${invalid[0].id} 的投入量超出 1 至 99,999,999，请核对盘量、报工量和报废量后再执行 0051。`,
+      );
+    }
+  }
+  if (migration.name === '0053_catalog_spec_text') {
+    const [specs] = await connection.query<RowDataPacket[]>(
+      `SELECT '产品' AS kind, item_code AS code FROM products
+       WHERE spec_values <> JSON_OBJECT('columns', JSON_ARRAY(), 'rows', JSON_ARRAY())
+       UNION ALL
+       SELECT '物料', material_code FROM materials
+       WHERE spec_values <> JSON_OBJECT('columns', JSON_ARRAY(), 'rows', JSON_ARRAY())
+       LIMIT 1`,
+    );
+    if (specs.length) {
+      throw new MigrationError(
+        `${specs[0].kind} ${specs[0].code} 仍有规格表。请先备份并核对要保留的文字，按数据库说明处理后再执行 0053。`,
       );
     }
   }

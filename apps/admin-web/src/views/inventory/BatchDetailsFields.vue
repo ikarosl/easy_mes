@@ -41,26 +41,35 @@
     </div>
     <label
       >库位
-      <el-input
+      <RemoteSearchSelect
         v-model="fields.storageLocation"
         size="small"
         aria-label="库位"
-        :maxlength="inventoryTextLimit"
+        :options="locations.items.value"
+        :loading="locations.loading.value"
+        :error="locations.failed.value"
+        :has-more="locations.hasMore.value"
+        :missing-selection-label="fields.storageLocation ?? undefined"
         :disabled="readOnly"
-        :placeholder="readOnly ? '—' : '选填'"
-        clearable
+        :placeholder="readOnly ? '—' : '选填，可搜索'"
+        empty-text="暂无匹配的库位"
+        paginated
+        @open="locations.open"
+        @search="locations.search"
+        @refresh="locations.refresh"
+        @load-more="locations.loadMore"
       />
     </label>
     <label
-      >参数
+      >参数/信息
       <el-input
         v-model="fields.batchParameter"
         size="small"
-        aria-label="参数"
+        aria-label="参数/信息"
         clearable
-        :maxlength="inventoryBatchParameterLimit"
+        v-bind="textLimit(inventoryMaxLength.batchParameter)"
         :disabled="readOnly"
-        :placeholder="readOnly ? '—' : '选填，最多 50 字'"
+        :placeholder="readOnly ? '—' : `选填，最多 ${inventoryMaxLength.batchParameter} 字`"
       />
     </label>
     <label
@@ -70,7 +79,9 @@
         type="textarea"
         size="small"
         aria-label="批次备注"
-        :maxlength="inventoryTextLimit"
+        v-bind="textLimit(inventoryMaxLength.batchRemark)"
+        show-word-limit
+        word-limit-position="outside"
         :autosize="{ minRows: 1, maxRows: 3 }"
         resize="none"
         :disabled="readOnly"
@@ -115,11 +126,27 @@
 </template>
 
 <script setup lang="ts">
-import { inventoryBatchParameterLimit } from '@mes/contracts/inventory';
+import { inventoryMaxLength, storageLocationNameMaxLength } from '@mes/contracts/inventory';
 import { computed, ref } from 'vue';
-import { inventoryTextLimit, type BatchFields, type InboundFields } from './inventory-draft';
+import { listStorageLocationOptions } from '../../api/generated/storage-locations';
+import RemoteSearchSelect from '../../components/RemoteSearchSelect.vue';
+import { usePagedSearchOptions } from '../../composables/use-paged-search-options';
+import { textLimit } from '../../text-limit';
+import type { BatchFields, InboundFields } from './inventory-draft';
 
 const props = defineProps<{ fields: BatchFields; inbound?: InboundFields; readOnly?: boolean }>();
+const locations = usePagedSearchOptions({
+  keywordLimit: storageLocationNameMaxLength,
+  active: () => !props.readOnly,
+  async fetchPage(query, signal) {
+    const { data } = await listStorageLocationOptions(query, { signal, skipErrorHandling: true });
+    return {
+      total: data.total,
+      items: data.items.map((name) => ({ id: name, value: name, label: name })),
+    };
+  },
+});
+
 const calculating = ref(false);
 const units = ['天', '个月', '年'] as const;
 const unit = ref<(typeof units)[number]>('个月');
@@ -148,6 +175,9 @@ function applyDate() {
 </script>
 
 <style scoped>
+.el-textarea:not(.is-disabled) {
+  margin-bottom: 14px;
+}
 .batch-fields {
   display: grid;
   grid-template-columns: 150px minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1.35fr);

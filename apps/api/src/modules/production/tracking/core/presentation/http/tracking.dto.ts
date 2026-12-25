@@ -1,3 +1,4 @@
+import { MaxTextLength } from '../../../../../../common/http/max-text-length.js';
 import {
   reportTypes,
   type ReportType,
@@ -29,7 +30,6 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateBy,
   ValidateIf,
@@ -115,7 +115,7 @@ export class TrackingCardListQueryDto extends WorkOrderPageQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(trackingCardNumberMaxLength)
+  @MaxTextLength(trackingCardNumberMaxLength)
   keyword?: string;
 
   @ApiPropertyOptional(databaseId)
@@ -192,25 +192,25 @@ export class TrackingReportQueryDto extends WorkOrderPageQueryDto {
   @IsIn(reportTypes)
   reportType?: ReportType;
 
-  @ApiPropertyOptional({ maxLength: 100 })
+  @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(workOrderMaxLength.keyword)
   stepKeyword?: string;
 
-  @ApiPropertyOptional({ maxLength: 100 })
+  @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(workOrderMaxLength.keyword)
   operatorKeyword?: string;
 
-  @ApiPropertyOptional({ maxLength: 100 })
+  @ApiPropertyOptional({ maxLength: workOrderMaxLength.keyword })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
-  @MaxLength(100)
+  @MaxTextLength(workOrderMaxLength.keyword)
   leaderKeyword?: string;
 
   @ApiPropertyOptional({ format: 'date' })
@@ -250,7 +250,7 @@ class TrackingCreationDto extends TrackingPersonnelInputDto {
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MaxLength(workOrderMaxLength.remark)
+  @MaxTextLength(workOrderMaxLength.remark)
   remark?: string | null;
 }
 
@@ -358,7 +358,7 @@ export class ScanProductionTrackingCardDto
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(trackingCardNumberMaxLength)
+  @MaxTextLength(trackingCardNumberMaxLength)
   cardNo!: string;
 
   @ApiPropertyOptional({

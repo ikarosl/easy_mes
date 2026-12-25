@@ -41,9 +41,6 @@ export function useMaterialEditor(scope: CatalogPageScope, refreshList: () => Pr
         if (codeError) errors.materialCode = codeError;
         if (unitError) errors.unit = unitError;
       }
-      if (fields.specValues.columns.some((column) => !column.label.trim())) {
-        errors.specValues = '请填写规格参数表的每一列名称。';
-      }
       if (fields.specificationFiles.length > SPECIFICATION_FILE_MAX_COUNT) {
         errors.specificationFiles = `最多关联 ${SPECIFICATION_FILE_MAX_COUNT} 份规格书。`;
       } else if (
@@ -73,13 +70,7 @@ export function useMaterialEditor(scope: CatalogPageScope, refreshList: () => Pr
         materialName: fields.materialName.trim(),
         categoryId: fields.categoryId,
         acquireMethod: fields.acquireMethod,
-        specValues: {
-          columns: fields.specValues.columns.map((column) => ({
-            ...column,
-            label: column.label.trim(),
-          })),
-          rows: fields.specValues.rows,
-        },
+        specValues: fields.specValues.trim() ? fields.specValues : '',
         specificationFileIds: changedSpecificationFileIds(
           fields.specificationFiles,
           row?.specificationFileIds,

@@ -81,7 +81,7 @@
                   type="textarea"
                   :rows="2"
                   placeholder="选填，例如交接单号或包装标记，方便仓库核对"
-                  :maxlength="productionOutputRemarkLimit"
+                  v-bind="textLimit(productionOutputRemarkLimit)"
                   show-word-limit
                 />
               </el-form-item>
@@ -161,6 +161,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import {
   productionOutputNo,
   productionOutputPermissions,

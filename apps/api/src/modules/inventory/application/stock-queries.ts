@@ -20,6 +20,9 @@ export interface StockSearch {
   productId?: string;
   batchId?: string;
   batchCode?: string;
+  exactBatchCode?: string;
+  itemKeyword?: string;
+  supplierName?: string;
   transactionId?: string;
   purchaseOrderLineId?: string;
   batchStatus?: string;
@@ -54,6 +57,7 @@ export interface InventoryBalance {
   name: string;
   unit: string;
   availableQuantity: string;
+  frozenQuantity: string;
   issuable: boolean;
   issuableQuantity: string;
   reservedQuantity: string;
@@ -93,8 +97,31 @@ export interface InventoryBatch extends BatchDetails {
   name: string;
   unit: string;
   batchStatus: string;
+  bookQuantity: string;
   availableQuantity: string;
   availableToAllocateQuantity: string;
+}
+
+export const inventoryBatchHistoryFields = {
+  'inventory.batch.status': ['batchStatus'],
+  'inventory.batch.details': ['expiresOn', 'storageLocation', 'batchParameter', 'batchRemark'],
+} as const;
+
+type BatchHistoryAction = keyof typeof inventoryBatchHistoryFields;
+
+export interface InventoryBatchHistoryField {
+  field: (typeof inventoryBatchHistoryFields)[BatchHistoryAction][number];
+  before: string | null;
+  after: string | null;
+}
+
+export interface InventoryBatchHistory {
+  id: string;
+  createdAt: string;
+  actorId: string;
+  action: BatchHistoryAction;
+  reason: string | null;
+  fields: InventoryBatchHistoryField[];
 }
 
 export interface InventoryTransaction {

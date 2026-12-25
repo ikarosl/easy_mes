@@ -37,7 +37,7 @@
 | `category_id` | `BIGINT UNSIGNED` | 否 | 创建时提供 | 直属分类的 `item_categories.id` |
 | `unit` | `VARCHAR(20)` | 否 | 创建时提供 | 基本单位，创建后固定 |
 | `acquire_method` | `VARCHAR(32)` | 否 | 创建时提供 | `self_made` 自制、`outsourced` 委外、`purchased` 外购 |
-| `spec_values` | `JSON` | 否 | 创建时由应用写入规格表或 `{"columns":[],"rows":[]}` | `columns` 保存有序的列标识和标题，`rows` 保存有序的行，行内按列标识保存文本 |
+| `spec_values` | `TEXT` | 否 | 未填时由应用写入空字符串 | [产品规格参数](../README.md#产品和物料的规格参数怎么填)，保留换行和缩进 |
 | `specification_file_ids` | `JSON` | 是 | `NULL` | 当前规格书附件的 ID 数组，ID 保存为十进制字符串，`NULL` 和空数组均表示无关联 |
 | `status` | `TINYINT` | 否 | `1` | `1` 启用，`0` 停用，受检查约束保护 |
 | `remark` | `TEXT` | 是 | `NULL` | 产品备注 |

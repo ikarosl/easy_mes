@@ -13,7 +13,7 @@
         <el-form-item label="关键字">
           <el-input
             v-model="query.keyword"
-            :maxlength="workOrderMaxLength.keyword"
+            v-bind="textLimit(workOrderMaxLength.keyword)"
             clearable
             placeholder="任务号、工单号、产品型号、产品"
           />
@@ -410,6 +410,7 @@
 </template>
 
 <script setup lang="ts">
+import { textLimit } from '../../../text-limit';
 import { useTaskAccess, type TaskFormMode } from './use-task-access';
 import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
 import { materialAllocationPermissions, shipmentPermissions } from '@mes/contracts/inventory';
