@@ -169,15 +169,12 @@ export const workOrderHistoryActions = {
 export interface TaskStepHistoryItem {
   id: string;
   stepName: string;
+  /** 按当时整条任务路线判断，单独修改一道同名工序也能定位。 */
+  repeatedName: boolean;
   stepCode: string;
   stepOrder: number;
   enabled: boolean;
-}
-
-export interface TaskStepHistorySnapshot {
-  id: string;
-  version: number;
-  steps: TaskStepHistoryItem[];
+  sopFiles: { id: string; originalName: string }[];
 }
 
 export const taskHistoryActions = {

@@ -124,11 +124,13 @@
 
 按 `task_id` 和 `route_step_id` 找到任务工序，再用该行 `id` 在 [attachment_references](../../attachment/docs/database.md#attachment_references) 中查 `owner_type = 'production_task_step'`、`owner_id` 为该行 ID、`slot = 'sop'` 的引用。每份附件一行，按 `attachment_id` 核对文件。首次保存或换路线后先取得新任务工序 ID 再关联。技术准备按路线步骤提交变动，每道工序的接口可接收最多 5 个不同附件 ID。同一路线中未提交的工序保留原关联，提交空数组解除该工序的关联。
 
-任务工序、附件引用和操作审计在同一事务中保存。按任务 ID 在 `production-task.update` 的 `preparedSteps` 中核对保存前后的 SOP 附件 ID。换路线或清空工序时，移除原任务工序的当前引用，保留 `production_batch_step` 的历史引用。新保存的任务工序只使用 `sop_file_ids`，历史默认和指定文件字段留空。
+任务工序、附件引用和操作审计在同一事务中保存。换路线或清空工序时，移除原任务工序的当前引用，保留 `production_batch_step` 的历史引用。新保存的任务工序只使用 `sop_file_ids`，历史默认和指定文件字段留空。
 
-`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。技术准备选定路线或调整工序时，用 `routeStepIds` 指定随卡工序，`orderedRouteStepIds` 指定全部来源步骤的顺序。按任务 ID 和 `production-task.update` 查 `preparedSteps`，可对照保存前后的排列和随卡设置。下达后调整随卡设置可省略顺序。锁定任务并核对版本后，只更新随卡设置或序号变化的工序。下达后调整没有变化时，保留任务版本，不新增变更记录。查历史作业和报工时包含已取消随卡的工序。
+`(task_id, step_order)` 和 `(task_id, route_step_id)` 分别唯一。同一标准工序可以出现多次。技术准备选定路线或调整工序时，用 `routeStepIds` 指定随卡工序，`orderedRouteStepIds` 指定全部来源步骤的顺序。下达后调整随卡设置可省略顺序。锁定任务并核对版本后，只更新随卡设置或序号变化的工序。下达后调整没有变化时，保留任务版本，不新增变更记录。查历史作业和报工时包含已取消随卡的工序。
 
-按任务 ID 和 `production-task.configure-steps` 查[操作日志](../../../common/audit/docs/database.md)。`before_data` 和 `after_data` 分别保留调整前后的任务 ID、版本和受影响的工序（`steps`）。按任务工序 ID（`steps[].id`）对照当时的工序名称、编码、序号和是否随卡。同一工序在路线里出现多次时，按 ID 区分。拖动时连带改变序号的行也会记录，包括不随卡的工序。[任务详情](../tasks/README.md#怎样设置随卡工序和顺序)会合并展示一次拖动引起的连续移位。
+按任务 ID 查[操作日志](../../../common/audit/docs/database.md)。技术准备查 `production-task.update`，下达后调整查 `production-task.configure-steps`。工序有变化时，`before_data.steps` 和 `after_data.steps` 只列受影响的工序。按任务工序 ID（`steps[].id`）对照两边，只在变更后出现的是新增，只在变更前出现的是移除。换路线会重建工序，不能按名称或序号配对。
+
+每道受影响的工序保留当时的名称、编码、序号、是否随卡和 SOP 文件清单（`sopFiles` 中的附件 ID 与原始文件名）。`repeatedName` 表示当时这张任务里还有同名工序。拖动时连带改变序号的行也会记录，包括不随卡的工序。[任务详情](../tasks/README.md#怎样设置随卡工序和顺序)会合并展示一次拖动引起的连续移位。
 
 ### 4. 一盘实物现在走到哪一站？
 

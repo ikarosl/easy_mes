@@ -151,20 +151,19 @@ export function describeTaskChange(
     const schema = { taskNo: field(text, '任务号'), productId: field(id, '产品 ID') };
     return before === null && matches(after, schema) ? changes(title, schema, null, after) : null;
   }
-  if (action === 'production-task.configure-steps')
-    return describeTaskStepChange(title, before, after);
-  if (
+  const configureSteps = action === 'production-task.configure-steps';
+  const editSteps =
     action === 'production-task.update' &&
-    after &&
+    after !== null &&
     typeof after === 'object' &&
-    Object.hasOwn(after, 'preparedSteps')
-  ) {
-    const prepared = { ...taskResultFields, preparedSteps: nullable(text, '任务工序') };
-    if (!matches(before, prepared) || !matches(after, prepared) || before.id !== after.id)
-      return null;
-    return changes(title, prepared, before, after);
-  }
-  const includesSteps =
+    Object.hasOwn(after, 'steps');
+  const steps = field((value) => (Array.isArray(value) ? String(value.length) : undefined));
+  const snapshot = configureSteps
+    ? { id: taskFields.id, version: taskFields.version, steps }
+    : editSteps
+      ? { ...taskResultFields, steps }
+      : taskResultFields;
+  const releaseSteps =
     action === 'production-task.release' &&
     !!after &&
     typeof after === 'object' &&
@@ -182,21 +181,26 @@ export function describeTaskChange(
   const schema =
     requiresReason ||
     (allowsReason && after !== null && typeof after === 'object' && Object.hasOwn(after, 'reason'))
-      ? { ...taskResultFields, reason: field(text) }
-      : includesSteps
+      ? { ...snapshot, reason: field(text) }
+      : releaseSteps
         ? { ...taskResultFields, requiredSteps: field(text) }
-        : taskResultFields;
+        : snapshot;
   if (!matches(after, schema)) return null;
   if (action === 'production-task.create') {
     return before === null ? changes(title, taskFields, null, after) : null;
   }
   if (
-    (!matches(before, taskResultFields) && !matches(before, taskFields)) ||
+    (!matches(before, snapshot) && (configureSteps || editSteps || !matches(before, taskFields))) ||
     before.id !== after.id
   )
     return null;
   const result = changes(title, taskFields, before, after);
-  if (includesSteps && typeof after.requiredSteps === 'string' && after.requiredSteps)
+  if (configureSteps || editSteps) {
+    const detail = describeTaskStepChange(title, before.steps, after.steps);
+    if (!detail || configureSteps) return detail;
+    result.fields?.push(...detail.fields);
+  }
+  if (releaseSteps && typeof after.requiredSteps === 'string' && after.requiredSteps)
     result.fields?.push({ label: '随卡工序', after: after.requiredSteps });
   if (action === 'production-task.finish') {
     const mode = lookup(taskFinishModeLabels, after.finishMode);

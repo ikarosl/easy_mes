@@ -172,6 +172,10 @@ export function assertTaskAction(task: TaskRecord, action: TaskAction): void {
   }
 }
 
+export function sameSopFiles(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
 export function changedTaskSteps(
   steps: readonly TaskStep[],
   { routeStepIds, orderedRouteStepIds }: Extract<TaskAction, { type: 'configure-steps' }>,

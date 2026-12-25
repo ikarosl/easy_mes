@@ -1,4 +1,4 @@
-import type { TaskAction, TaskStepHistorySnapshot } from '@mes/contracts/production';
+import type { TaskAction } from '@mes/contracts/production';
 import { withTransaction } from '@mes/database';
 import { Injectable } from '@nestjs/common';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
@@ -11,9 +11,10 @@ import {
   suggestProductionNumber,
 } from '../../../../common/numbering/mysql-business-number.js';
 import { assertNoProductionIssueForWorkOrder } from '../../../inventory/allocation/public.js';
-import { AttachmentReferenceService } from '../../../attachment/public.js';
+import { AttachmentReferenceService, AttachmentService } from '../../../attachment/public.js';
 import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import { closeTaskMaterials } from '../../material-demand/infrastructure/task-material-changes.js';
+import { taskStepHistory } from '../application/task-step-history.js';
 import {
   ProductionTaskRepository,
   type TaskChange,
@@ -29,6 +30,7 @@ import {
 import {
   taskErrorCodes,
   changedTaskSteps,
+  sameSopFiles,
   type TaskDraft,
   type TaskPlan,
   type TaskProductSnapshot,
@@ -53,7 +55,10 @@ const productAssignments =
 
 @Injectable()
 export class MysqlProductionTaskRepository extends ProductionTaskRepository {
-  constructor(private readonly references: AttachmentReferenceService) {
+  constructor(
+    private readonly references: AttachmentReferenceService,
+    private readonly attachments: AttachmentService,
+  ) {
     super();
   }
 
@@ -194,11 +199,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
             if (sopFileIds === undefined) continue;
             const step = byRouteStep.get(routeStepId);
             if (!step) throw versionConflict();
-            if (
-              step.sopFileIds.length === sopFileIds.length &&
-              step.sopFileIds.every((fileId, index) => fileId === sopFileIds[index])
-            )
-              continue;
+            if (sameSopFiles(step.sopFileIds, sopFileIds)) continue;
             await this.references.setReferences(
               'production_task_step',
               step.id,
@@ -213,13 +214,12 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
           }
         }
       }
-      let configured: { previous: TaskStoredDetail; changedIds: Set<string> } | undefined;
       if (change.type === 'configure-steps') {
         const previous = await readTaskDetail(db, id);
+        previousSteps = previous.steps;
         const changes = changedTaskSteps(previous.steps, change);
         if (!changes.length) return render(previous);
         await updateTaskSteps(db, previous, changes);
-        configured = { previous, changedIds: new Set(changes.map(({ step }) => step.id)) };
       }
       if (change.type === 'update' && change.taskNo !== before.taskNo) {
         await registerProductionNumber(db, 'production_batch', change.taskNo);
@@ -234,32 +234,26 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         .catch(handleNumberConflict);
       if (result.affectedRows !== 1) throw versionConflict();
       const after = await readTaskDetail(db, id);
-      if (configured) {
-        await writeTransactionalAudit(db, {
-          actorId,
-          action: 'production-task.configure-steps',
-          targetId: id,
-          before: stepAudit(configured.previous, configured.changedIds),
-          after: stepAudit(after, configured.changedIds),
-        });
-        return render(after);
-      }
-      const audit = taskAudit(after);
+      const steps =
+        previousSteps && (await taskStepHistory(previousSteps, after.steps, this.attachments));
+      const stepsOnly = change.type === 'configure-steps';
       const originalOrder =
         before.workOrderId === null ? undefined : orders.get(before.workOrderId);
+      const original = stepsOnly
+        ? { id, version: before.version }
+        : {
+            ...before,
+            workOrderNo: originalOrder?.workOrderNo ?? null,
+            workOrderStatus: originalOrder ? displayWorkOrderStatus(originalOrder.status) : null,
+          };
       await writeTransactionalAudit(db, {
         actorId,
         action: `production-task.${change.type}`,
         targetId: id,
-        before: {
-          ...before,
-          ...(previousSteps && { preparedSteps: preparedSteps(previousSteps) }),
-          workOrderNo: originalOrder?.workOrderNo ?? null,
-          workOrderStatus: originalOrder ? displayWorkOrderStatus(originalOrder.status) : null,
-        },
+        before: { ...original, ...(steps && { steps: steps.before }) },
         after: {
-          ...audit,
-          ...(previousSteps && { preparedSteps: preparedSteps(after.steps) }),
+          ...(stepsOnly ? { id, version: after.version } : taskAudit(after)),
+          ...(steps && { steps: steps.after }),
           ...('reason' in change && { reason: change.reason }),
           ...(change.type === 'release' && {
             requiredSteps: requiredSteps(after.steps),
@@ -269,22 +263,6 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       return render(after);
     });
   }
-}
-
-function stepAudit(
-  task: TaskStoredDetail,
-  changedIds: ReadonlySet<string>,
-): TaskStepHistorySnapshot {
-  const steps = task.steps
-    .filter(({ id }) => changedIds.has(id))
-    .map(({ id, stepName, stepCode, stepOrder, enabled }) => ({
-      id,
-      stepName,
-      stepCode,
-      stepOrder,
-      enabled,
-    }));
-  return { id: task.id, version: task.version, steps };
 }
 
 async function updateTaskSteps(
@@ -320,18 +298,6 @@ async function updateTaskSteps(
       [Number(enabled), task.id, ...ids],
     );
   }
-}
-
-function preparedSteps(steps: TaskStoredDetail['steps']): string | null {
-  return (
-    steps
-      .map(
-        (step) =>
-          `${step.stepOrder}. ${step.stepName} (${step.stepCode}) · ${step.enabled ? '随卡' : '不随卡'}` +
-          (step.sopFileIds.length ? ` · SOP 附件 ID ${step.sopFileIds.join('、')}` : ''),
-      )
-      .join('、') || null
-  );
 }
 
 function requiredSteps(steps: TaskStoredDetail['steps']): string {
