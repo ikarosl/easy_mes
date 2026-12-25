@@ -30,9 +30,16 @@ import {
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import type { WorkOrderPageScope } from '../work-orders/work-order-requests';
 import { reportStepLabel } from './tracking-presentation';
-import { showTrackingReadError, type AuxiliaryReport } from './tracking-requests';
+import {
+  showTrackingReadError,
+  type AuxiliaryReport,
+  type TrackingStep,
+} from './tracking-requests';
 
-type StepOption = AuxiliaryStepOptionDto & { stepOrder?: number | null };
+type StepOption = AuxiliaryStepOptionDto & {
+  stepOrder?: number | null;
+  sopFiles?: TrackingStep['sopFiles'];
+};
 const props = defineProps<{
   taskId: string | null;
   scope: WorkOrderPageScope;
@@ -42,6 +49,10 @@ const props = defineProps<{
 const model = defineModel<string>({ required: true });
 defineEmits<{ change: [] }>();
 const steps = shallowRef<StepOption[]>([]);
+const selectedSopFiles = computed(
+  () => steps.value.find((step) => step.id === model.value)?.sopFiles,
+);
+defineExpose({ selectedSopFiles });
 const loading = ref(false);
 const failed = ref(false);
 const reads = useLatestReadRequest(() => (loading.value = false));

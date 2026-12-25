@@ -22,11 +22,17 @@
         />
       </div>
       <div class="context-field">
-        <label
-          class="field-label"
-          for="workbench-step"
-          >当前工作工序</label
-        >
+        <div class="field-label step-heading">
+          <label for="workbench-step">当前工作工序</label>
+          <WorkbenchStepSopPreview
+            v-if="taskReady && taskId && selectedStep?.sopFiles.length"
+            :key="selectedStep.id"
+            :task-id="taskId"
+            :step-id="selectedStep.id"
+            :files="selectedStep.sopFiles"
+            :scope="scope"
+          />
+        </div>
         <el-select
           id="workbench-step"
           v-model="stepId"
@@ -482,6 +488,7 @@ import {
 } from './tracking-label-printing';
 import WorkbenchRecentReports from './WorkbenchRecentReports.vue';
 import WorkbenchRouteProgress from './WorkbenchRouteProgress.vue';
+import WorkbenchStepSopPreview from './WorkbenchStepSopPreview.vue';
 import {
   canUseTrackingCard,
   trackingQuantity,
@@ -593,7 +600,8 @@ const selectableSteps = computed(
         step.enabled || step.currentCardCount > 0 || step.id === currentCard.value?.currentStepId,
     ) ?? [],
 );
-const stepReady = computed(() => selectableSteps.value.some((step) => step.id === stepId.value));
+const selectedStep = computed(() => selectableSteps.value.find((step) => step.id === stepId.value));
+const stepReady = computed(() => Boolean(selectedStep.value));
 const canScan = computed(
   () => canOperate.value && taskReady.value && stepReady.value && Boolean(leaderId.value),
 );
@@ -1229,6 +1237,10 @@ useActivePageSerialScan(
 }
 .context-field .el-select {
   width: 100%;
+}
+.step-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
 }
 .context-plan {
   display: flex;

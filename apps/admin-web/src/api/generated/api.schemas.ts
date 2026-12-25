@@ -6947,6 +6947,8 @@ export interface TrackingTaskPageDto {
 }
 
 export interface TrackingStepDto {
+  /** 工作台可查看的本次任务工序 SOP。 */
+  sopFiles: TaskStepSopFileDto[];
   /** 该工序是否随卡。 */
   enabled: boolean;
   /** @pattern ^[1-9][0-9]{0,19}$ */

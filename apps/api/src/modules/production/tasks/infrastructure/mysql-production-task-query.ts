@@ -360,12 +360,15 @@ function mapWorkOrder(row: WorkOrderRow): TaskWorkOrder {
   };
 }
 
-function mapTaskStep(row: TaskStepRow): TaskStep {
-  const ids: unknown =
-    typeof row.sop_file_ids === 'string' ? JSON.parse(row.sop_file_ids) : (row.sop_file_ids ?? []);
+export function parseTaskStepSopIds(value: unknown): string[] {
+  const ids: unknown = typeof value === 'string' ? JSON.parse(value) : (value ?? []);
   if (!isTaskStepSopIds(ids)) throw new Error('任务工序 SOP 附件 ID 格式无效');
+  return ids;
+}
+
+function mapTaskStep(row: TaskStepRow): TaskStep {
   return {
-    sopFileIds: ids,
+    sopFileIds: parseTaskStepSopIds(row.sop_file_ids),
     id: row.id,
     routeStepId: row.route_step_id,
     enabled: row.enabled === 1,

@@ -114,6 +114,24 @@ export const getProductionTrackingWorkbench = (
   );
 };
 /**
+ * @summary 在生产工作台预览任务工序的 SOP
+ */
+export const getWorkbenchStepSopContent = (
+  taskId: string,
+  stepId: string,
+  fileId: string,
+  options?: SecondParameter<typeof apiRequest<Blob>>,
+) => {
+  return apiRequest<Blob>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(taskId))}/tracking-workbench/steps/${encodeURIComponent(String(stepId))}/sops/${encodeURIComponent(String(fileId))}/content`,
+      method: 'GET',
+      responseType: 'blob',
+    },
+    options,
+  );
+};
+/**
  * @summary 查询全部启用的辅助工序
  */
 export const listAuxiliarySteps = (
@@ -582,6 +600,9 @@ export type ListProductionTrackingTaskOptionsResult = NonNullable<
 >;
 export type GetProductionTrackingWorkbenchResult = NonNullable<
   Awaited<ReturnType<typeof getProductionTrackingWorkbench>>
+>;
+export type GetWorkbenchStepSopContentResult = NonNullable<
+  Awaited<ReturnType<typeof getWorkbenchStepSopContent>>
 >;
 export type ListAuxiliaryStepsResult = NonNullable<Awaited<ReturnType<typeof listAuxiliarySteps>>>;
 export type CreateTaskStepReportResult = NonNullable<

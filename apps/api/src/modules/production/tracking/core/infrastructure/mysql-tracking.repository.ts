@@ -71,6 +71,7 @@ import {
   readReportSummary,
   readTrackingSteps,
   readTrackingWorkbench,
+  readWorkbenchSopIds,
 } from './mysql-tracking-query.js';
 import {
   assignTrackingOperator,
@@ -137,6 +138,10 @@ export class MysqlTrackingRepository extends TrackingRepository {
 
   getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench> {
     return withTransaction((db) => readTrackingWorkbench(db, taskId, includeSummary));
+  }
+
+  getWorkbenchSopIds(taskId: string, stepId?: string): Promise<Map<string, string[]>> {
+    return withTransaction((db) => readWorkbenchSopIds(db, taskId, stepId));
   }
 
   listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>> {

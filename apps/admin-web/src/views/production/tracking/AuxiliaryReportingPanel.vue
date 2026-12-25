@@ -26,12 +26,25 @@
             search-placeholder="请选择组长"
           />
         </el-form-item>
-        <el-form-item label="工序">
+        <el-form-item>
+          <div class="step-heading">
+            <label for="auxiliary-step">工序</label>
+            <WorkbenchStepSopPreview
+              v-if="taskId && stepPicker?.selectedSopFiles?.length"
+              :key="stepId"
+              :task-id="taskId"
+              :step-id="stepId"
+              :files="stepPicker.selectedSopFiles"
+              :scope="scope"
+            />
+          </div>
           <AuxiliaryStepSelect
+            id="auxiliary-step"
+            ref="stepPicker"
             v-model="stepId"
             :task-id="taskId"
             :scope="scope"
-            :disabled="readonly"
+            :disabled="locked"
             @change="resetEntry"
           />
         </el-form-item>
@@ -135,6 +148,7 @@ import {
 import AuxiliaryReportRecords from './AuxiliaryReportRecords.vue';
 import TrackingCandidatePicker from './TrackingCandidatePicker.vue';
 import TrackingSubmissionNotice from './TrackingSubmissionNotice.vue';
+import WorkbenchStepSopPreview from './WorkbenchStepSopPreview.vue';
 import {
   lastTrackingChange,
   trackingIdPattern,
@@ -154,6 +168,7 @@ const taskId = ref<string | null>(null);
 const leaderId = ref<string | null>(null);
 const operatorId = ref<string | null>(null);
 const stepId = ref('');
+const stepPicker = useTemplateRef<InstanceType<typeof AuxiliaryStepSelect>>('stepPicker');
 const quantity = ref('');
 const scrap = ref('0');
 const expected = computed(() => expectedWorkQuantity(quantity.value, scrap.value));
@@ -277,6 +292,17 @@ async function discard() {
 }
 .fields :deep(.el-form-item) {
   min-width: 0;
+}
+.step-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  width: 100%;
+  margin-bottom: 8px;
+  color: var(--el-text-color-regular);
+  line-height: 22px;
 }
 .fields :deep(.remote-search-select),
 .fields :deep(.el-input-number),

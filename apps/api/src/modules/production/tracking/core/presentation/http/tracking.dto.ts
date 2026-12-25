@@ -35,6 +35,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { isWorkOrderDate } from '../../../../domain/work-order.js';
+import { TaskStepSopFileDto } from '../../../../tasks/presentation/http/production-task.dto.js';
 import { isDatabaseId } from '../../../../../../common/persistence/database-id.js';
 import { toQueryBoolean } from '../../../../../../presentation/http/query-transform.js';
 import {
@@ -102,6 +103,16 @@ export class TrackingTaskParamDto {
   @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
   taskId!: string;
+}
+
+export class WorkbenchStepSopParamDto extends TrackingTaskParamDto {
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  stepId!: string;
+
+  @ApiProperty(databaseId)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  fileId!: string;
 }
 
 export class TrackingVisitParamDto {
@@ -890,6 +901,9 @@ export class TrackingReportCorrectionPageDto extends PageDto {
 }
 
 export class TrackingStepDto implements TrackingStep {
+  @ApiProperty({ type: [TaskStepSopFileDto], description: '工作台可查看的本次任务工序 SOP。' })
+  sopFiles!: TaskStepSopFileDto[];
+
   @ApiProperty({ description: '该工序是否随卡。' })
   enabled!: boolean;
 

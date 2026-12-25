@@ -12,14 +12,17 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   Post,
   Query,
   Req,
+  type StreamableFile,
 } from '@nestjs/common';
 import {
+  ApiBadGatewayResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -38,9 +41,10 @@ import {
   RequirePermission,
 } from '../../../../../../common/security/auth.decorators.js';
 import { ApiErrorDto } from '../../../../../../presentation/http/api-error.dto.js';
+import { attachmentBinaryContent, streamAttachment } from '../../../../../attachment/public.js';
 import type { IdentityPrincipal } from '../../../../../identity/public.js';
 import { WorkOrderPageQueryDto } from '../../../../presentation/http/work-order.dto.js';
-import { TrackingService } from '../../application/tracking.service.js';
+import { TrackingService, workbenchSopMimeTypes } from '../../application/tracking.service.js';
 import {
   AuxiliaryReportInputDto,
   AuxiliaryCorrectionPageDto,
@@ -70,10 +74,14 @@ import {
   TrackingVisitParamDto,
   TrackingWorkbenchDto,
   TrackingWorkbenchQueryDto,
+  WorkbenchStepSopParamDto,
   VoidProductionTrackingCardDto,
 } from './tracking.dto.js';
 
 const trackingViewPermissions = [trackingPermissions.view, workbenchPermissions.view];
+const workbenchSopContent = Object.fromEntries(
+  Object.entries(attachmentBinaryContent).filter(([mime]) => workbenchSopMimeTypes.has(mime)),
+);
 
 @ApiTags('production-tracking')
 @ApiBearerAuth()
@@ -122,8 +130,30 @@ export class TrackingController {
   getWorkbench(
     @Param() { taskId }: TrackingTaskParamDto,
     @Query() { includeSummary }: TrackingWorkbenchQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
   ): Promise<TrackingWorkbenchDto> {
-    return this.tracking.getWorkbench(taskId, includeSummary);
+    return this.tracking.getWorkbench(
+      taskId,
+      includeSummary,
+      permissionMatches(actor.permissions, workbenchPermissions.view),
+    );
+  }
+
+  @Get('tasks/:taskId/tracking-workbench/steps/:stepId/sops/:fileId/content')
+  @RequirePermission(workbenchPermissions.view)
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    operationId: 'getWorkbenchStepSopContent',
+    summary: '在生产工作台预览任务工序的 SOP',
+  })
+  @ApiOkResponse({ content: workbenchSopContent })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  @ApiBadGatewayResponse({ type: ApiErrorDto })
+  async getWorkbenchStepSopContent(
+    @Param() { taskId, stepId, fileId }: WorkbenchStepSopParamDto,
+  ): Promise<StreamableFile> {
+    return streamAttachment(await this.tracking.getWorkbenchStepSopContent(taskId, stepId, fileId));
   }
 
   @Get('tracking-workbench/auxiliary-steps')

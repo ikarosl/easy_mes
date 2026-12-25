@@ -131,6 +131,7 @@ export abstract class TrackingRepository {
   abstract getCard(cardId: string): Promise<TrackingCardDetail>;
   abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
   abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
+  abstract getWorkbenchSopIds(taskId: string, stepId?: string): Promise<Map<string, string[]>>;
   abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>>;
   abstract getReportSummary(filter: ReportSummaryFilter): Promise<StepReportSummary[]>;
   abstract reportAuxiliary(

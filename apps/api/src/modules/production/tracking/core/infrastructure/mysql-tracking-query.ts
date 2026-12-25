@@ -7,6 +7,7 @@ import {
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import { isCanonicalTrackingCardNo } from '@mes/utils/tracking-card-barcode';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { parseTaskStepSopIds } from '../../../tasks/infrastructure/mysql-production-task-query.js';
 import { cardReadyForOutputSql } from './mysql-tracking-output-condition.js';
 import { trackingInputQuantity } from './mysql-work-report.js';
 import type {
@@ -180,6 +181,7 @@ interface TrackingReportedQuantityRow extends TrackingStepCountRow {
 const taskColumns = `t.id, t.task_no, t.task_type, t.work_order_id, w.work_order_no,
   t.product_id, t.product_code, t.product_name, t.unit, t.status, t.planned_quantity`;
 const taskFrom = 'production_task t LEFT JOIN production_work_order w ON w.id = t.work_order_id';
+const reportableTask = "t.status IN ('pending','doing') AND t.task_type = 'mass_production'";
 const taskKeywordFilter = `(t.task_no LIKE ? ESCAPE '!' OR w.work_order_no LIKE ? ESCAPE '!'
   OR t.product_code LIKE ? ESCAPE '!' OR t.product_name LIKE ? ESCAPE '!')`;
 const cardColumns = `c.id, c.card_no, c.task_id, t.task_no, t.status AS task_status, t.work_order_id, w.work_order_no,
@@ -271,8 +273,7 @@ export async function listTrackingTaskOptions(
   const conditions: string[] = [];
   const values: string[] = [];
   conditions.push('t.released_at IS NOT NULL');
-  if (filter.scope === 'auxiliary')
-    conditions.push("t.status IN ('pending','doing') AND t.task_type = 'mass_production'");
+  if (filter.scope === 'auxiliary') conditions.push(reportableTask);
   if (filter.scope === 'active')
     conditions.push("t.status = 'doing' AND t.task_type = 'mass_production'");
   if (filter.keyword) {
@@ -503,6 +504,25 @@ export async function readTrackingCards(
     if (!card || voidBlockedReason === undefined) throw trackingCardNotFound();
     return { ...card, voidBlockedReason, visits: history.get(id) ?? [] };
   });
+}
+
+export async function readWorkbenchSopIds(
+  db: PoolConnection,
+  taskId: string,
+  stepId?: string,
+): Promise<Map<string, string[]>> {
+  interface SopRow extends RowDataPacket {
+    id: string;
+    sop_file_ids: unknown;
+  }
+  const [rows] = await db.execute<SopRow[]>(
+    `SELECT s.id, s.sop_file_ids FROM production_task_step s
+     JOIN production_task t ON t.id = s.task_id
+     WHERE t.id = CAST(? AS UNSIGNED) AND t.released_at IS NOT NULL AND ${reportableTask}
+       AND s.sop_file_ids IS NOT NULL ${stepId ? 'AND s.id = CAST(? AS UNSIGNED)' : ''}`,
+    stepId ? [taskId, stepId] : [taskId],
+  );
+  return new Map(rows.map((row) => [row.id, parseTaskStepSopIds(row.sop_file_ids)]));
 }
 
 export async function readTrackingSteps(

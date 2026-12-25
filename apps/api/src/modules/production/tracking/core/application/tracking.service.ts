@@ -1,5 +1,7 @@
 import { normalizeTrackingCardNo } from '@mes/utils/tracking-card-barcode';
+import { TECHNICAL_FILE_MIME_TYPES_BY_EXTENSION } from '@mes/utils';
 import { BusinessRuleError } from '../../../../../common/business-rule-error.js';
+import { AttachmentService, type AttachmentContent } from '../../../../attachment/public.js';
 import { ProcessStepService } from '../../../../product/processes/public.js';
 import { Injectable } from '@nestjs/common';
 import {
@@ -14,7 +16,6 @@ import {
   type StepReportSummary,
   type TrackingScanResult,
   type TrackingTask,
-  type TrackingWorkbench,
 } from '../domain/tracking.js';
 import {
   TrackingRepository,
@@ -37,6 +38,11 @@ import {
   type TrackingVisitCommandInput,
 } from './tracking.repository.js';
 
+const previewExtensions = ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] as const;
+export const workbenchSopMimeTypes: ReadonlySet<string> = new Set(
+  previewExtensions.flatMap((extension) => TECHNICAL_FILE_MIME_TYPES_BY_EXTENSION[extension]),
+);
+
 function assertReportDates({ startDate, endDate }: ReportSummaryFilter): void {
   if (startDate && endDate && startDate > endDate)
     throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '开始日期不能晚于结束日期');
@@ -47,6 +53,7 @@ export class TrackingService {
   constructor(
     private readonly repository: TrackingRepository,
     private readonly steps: ProcessStepService,
+    private readonly attachments: AttachmentService,
   ) {}
 
   listCards(filter: TrackingCardFilter): Promise<TrackingPage<TrackingCard>> {
@@ -64,8 +71,49 @@ export class TrackingService {
     return this.repository.listTaskOptions(filter);
   }
 
-  getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench> {
-    return this.repository.getWorkbench(taskId, includeSummary);
+  async getWorkbench(taskId: string, includeSummary: boolean | undefined, canViewSops: boolean) {
+    const workbench = await this.repository.getWorkbench(taskId, includeSummary);
+    const idsByStep =
+      canViewSops && workbench.steps.length
+        ? await this.repository.getWorkbenchSopIds(taskId)
+        : new Map<string, string[]>();
+    const ids = [...idsByStep.values()].flat();
+    const files = ids.length ? await this.attachments.getManyTechnicalFiles(ids) : [];
+    const byId = new Map(
+      files
+        .filter((file) => file.fileType === 'sop' && file.status === 1)
+        .map(({ id, originalName }) => [id, { id, originalName }]),
+    );
+    return {
+      ...workbench,
+      steps: workbench.steps.map((step) => ({
+        ...step,
+        sopFiles: (idsByStep.get(step.id) ?? []).flatMap((id) => byId.get(id) ?? []),
+      })),
+    };
+  }
+
+  async getWorkbenchStepSopContent(
+    taskId: string,
+    stepId: string,
+    fileId: string,
+  ): Promise<AttachmentContent> {
+    const ids = await this.repository.getWorkbenchSopIds(taskId, stepId);
+    const [file] = ids.get(stepId)?.includes(fileId)
+      ? await this.attachments.getManyTechnicalFiles([fileId])
+      : [];
+    if (
+      file?.fileType !== 'sop' ||
+      file.status !== 1 ||
+      !workbenchSopMimeTypes.has(file.mimeType)
+    ) {
+      throw new BusinessRuleError(
+        'not-found',
+        'PRODUCTION_TASK_STEP_SOP_NOT_FOUND',
+        '找不到这道任务工序可预览的 SOP',
+      );
+    }
+    return this.attachments.readCurrent(fileId);
   }
 
   listAuxiliarySteps() {
