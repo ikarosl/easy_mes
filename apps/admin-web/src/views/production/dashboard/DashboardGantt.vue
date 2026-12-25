@@ -1,177 +1,174 @@
 <template>
   <div class="gantt-tools">
-    <el-button
-      size="small"
-      @click="collapsed = []"
-      >展开本页</el-button
-    ><el-button
-      size="small"
-      @click="collapsed = groups.map((group) => group.id)"
-      >收起本页</el-button
-    ><span class="legend"
-      ><i class="planned" />计划<i class="actual" />实际<i class="delayed" />延期区段</span
-    ><el-button
-      size="small"
-      :disabled="zoom <= 10"
-      @click="zoom = Math.max(10, zoom - 10)"
-      >缩小</el-button
-    ><el-button
-      size="small"
-      :disabled="zoom >= 100"
-      @click="zoom = Math.min(100, zoom + 10)"
-      >放大</el-button
-    ><el-button
-      size="small"
-      @click="today"
-      >回到今天</el-button
-    >
+    <slot />
+    <div class="legend">
+      <span><i class="planned" />计划</span>
+      <span><i class="actual" />实际</span>
+      <span><i class="delayed" />延期区段</span>
+    </div>
+    <span class="scope-hint">计划或实际生产时间与所选日期有重叠，计划日期不全的任务也显示。</span>
+    <div class="controls">
+      <el-button-group size="small">
+        <el-button
+          :disabled="zoomLevel <= minZoom"
+          @click="zoomLevel--"
+          >缩小</el-button
+        >
+        <el-button
+          :disabled="zoomLevel >= 4"
+          @click="zoomLevel++"
+          >放大</el-button
+        >
+      </el-button-group>
+      <el-button
+        size="small"
+        :disabled="!includesToday"
+        @click="today"
+        >回到今天</el-button
+      >
+    </div>
   </div>
   <div
     ref="viewport"
     class="gantt-scroll"
     tabindex="0"
-    aria-label="排期时间轴，可横向滚动"
+    aria-label="任务排期时间轴"
     @scroll.passive="syncScroll"
   >
-    <div :style="{ width: `${labelWidth + trackWidth}px`, '--label-width': `${labelWidth}px` }">
+    <div
+      class="chart"
+      :class="{ 'has-flow': canViewFlow }"
+      :style="{
+        '--label-width': labelWidth + 'px',
+        '--tick-width': tickDays * zoom + 'px',
+        '--today': todayPosition + 'px',
+        width: labelWidth + timelineWidth + 'px',
+      }"
+    >
       <div class="timeline-row head">
-        <div class="fixed-label">工单 / 任务</div>
-        <div
-          class="axis"
-          :style="{ width: `${timelineWidth}px` }"
-        >
+        <div class="fixed-label">
+          <span class="task-name">任务号 / 产品</span>
+          <span class="status">任务状态</span>
+          <span
+            class="output"
+            title="已确认产出按任务累计，不限所选日期"
+            >累计产出 / 订单数量</span
+          >
+          <span
+            v-if="canViewFlow"
+            class="flow"
+            >工序</span
+          >
+        </div>
+        <div class="axis">
           <span
             v-for="tick in ticks"
             :key="tick.date"
-            :style="{ left: `${tick.left}px` }"
+            :style="{ left: tick.left + 'px' }"
+            :title="tick.date"
             >{{ tick.date.slice(5) }}</span
+          >
+          <span
+            v-if="includesToday"
+            class="today"
+            :style="{ left: todayLabelLeft + 'px' }"
+            :title="beijingDate()"
+            >今天</span
           >
         </div>
       </div>
-      <template
-        v-for="group in groups"
-        :key="group.id"
+      <div
+        v-for="row in rows"
+        :key="row.item.taskId ?? undefined"
+        class="timeline-row task"
+        :class="{ selected: canViewFlow && selectedId && row.item.taskId === selectedId }"
       >
-        <div class="timeline-row group">
-          <div class="fixed-label">
+        <div class="fixed-label">
+          <div class="task-name">
+            <strong :title="row.item.taskNo ?? ''">{{ row.item.taskNo }}</strong>
+            <small :title="row.item.productName">{{ row.item.productName }}</small>
+          </div>
+          <div class="status">
+            <span :class="row.item.status">{{ taskStatus(row.item) }}</span>
+            <small
+              v-if="row.delayLabel"
+              class="delay-label"
+              >{{ row.delayLabel }}</small
+            >
+          </div>
+          <div class="output">
             <button
-              class="expander"
-              :aria-expanded="!collapsed.includes(group.id)"
-              :aria-label="`${collapsed.includes(group.id) ? '展开' : '收起'}${group.label}`"
-              @click="toggle(group.id)"
+              v-if="
+                lookupOutput &&
+                row.output === undefined &&
+                row.item.taskId &&
+                row.item.unit &&
+                row.item.status !== 'cancelled'
+              "
+              type="button"
+              class="text-action"
+              :disabled="loadingOutput"
+              :aria-label="row.item.taskNo + ' 查询已确认产出'"
+              @click="$emit('lookup', row.item.taskId)"
             >
-              {{ collapsed.includes(group.id) ? '›' : '⌄' }}
+              查询
             </button>
-            <span :title="group.label">{{ group.label }}</span>
+            <strong v-else>{{ row.output === undefined ? '—' : quantity(row.output) }}</strong>
+            <span class="divider"> / </span>{{ quantity(row.item.plannedQuantity) }}
+            <small>{{ row.item.unit }}</small>
           </div>
-          <div
-            class="track group-track"
-            :style="{ width: `${timelineWidth}px` }"
+          <button
+            v-if="canViewFlow"
+            type="button"
+            class="flow text-action"
+            :aria-label="
+              row.item.taskNo +
+              (row.item.taskId === selectedId ? ' 当前任务，查看工序' : ' 查看工序')
+            "
+            @click="$emit('select', row.item)"
           >
-            <template v-if="group.planBar">
-              <div
-                class="bar planned"
-                :style="group.planBar.style"
-                :title="group.planBar.title"
-              />
-              <span
-                v-if="planLabels.has(group.planBar)"
-                class="plan-label"
-                :style="planLabels.get(group.planBar)"
-                :title="group.planBar.title"
-                >{{ group.planBar.label }}</span
-              >
-            </template>
-            <span
-              v-else
-              class="missing"
-              :style="noticePosition"
-              :title="group.planText"
-              >{{ group.hasPlanDates ? '工单计划在当前范围之外' : group.planText }}</span
-            >
-          </div>
+            {{ row.item.taskId === selectedId ? '当前任务' : '查看工序' }}
+          </button>
         </div>
-        <template v-if="!collapsed.includes(group.id)">
-          <div
-            v-for="{ item, planBar, actualBar, delayedBar, delayLabel } in group.rows"
-            :key="item.taskId ?? `order-${item.workOrderId}`"
-            class="timeline-row task"
-            :class="{ selected: item.taskId && item.taskId === selectedId }"
-          >
-            <div class="fixed-label task-label">
-              <div class="label-content">
-                <span :title="item.taskNo ?? '尚未创建任务'">{{
-                  item.taskNo ?? '尚未创建任务'
-                }}</span
-                ><small
-                  >{{ taskStatus(item) }} · {{ quantity(item.plannedQuantity) }}
-                  {{ item.unit }}</small
-                >
-                <strong
-                  v-if="delayLabel"
-                  class="delay-label"
-                  >{{ delayLabel }}</strong
-                >
-              </div>
-              <el-button
-                v-if="item.taskId && canViewFlow"
-                link
-                type="primary"
-                @click="$emit('select', item)"
-                >{{ item.taskId === selectedId ? '当前任务' : '查看工序' }}</el-button
-              >
-            </div>
+        <div
+          class="track"
+          :class="{ 'show-today': includesToday }"
+        >
+          <template v-if="row.planBar">
             <div
-              class="track"
-              :style="{ width: `${timelineWidth}px`, backgroundSize: `${tickDays * zoom}px 100%` }"
+              class="bar planned"
+              :style="row.planBar.style"
+              :title="row.planBar.title"
+            />
+            <span
+              v-if="planLabels.has(row.planBar)"
+              class="plan-label"
+              :style="planLabels.get(row.planBar)"
+              :title="row.planBar.title"
+              >{{ row.planBar.label }}</span
             >
-              <template v-if="planBar">
-                <div
-                  class="bar planned"
-                  :style="planBar.style"
-                  :title="planBar.title"
-                />
-                <span
-                  v-if="planLabels.has(planBar)"
-                  class="plan-label"
-                  :style="planLabels.get(planBar)"
-                  :title="planBar.title"
-                  >{{ planBar.label }}</span
-                >
-              </template>
-              <span
-                v-else-if="item.taskId"
-                class="missing"
-                :style="noticePosition"
-                :title="planDates(item.planStartDate, item.planEndDate)"
-                >{{
-                  item.planStartDate && item.planEndDate
-                    ? '计划在当前范围之外'
-                    : planDates(item.planStartDate, item.planEndDate)
-                }}</span
-              >
-              <div
-                v-if="actualBar"
-                class="bar actual"
-                :style="actualBar"
-                :title="actualDates(item)"
-              />
-              <div
-                v-if="delayedBar"
-                class="bar actual delayed"
-                :style="delayedBar"
-                :title="`${delayLabel} · ${actualDates(item)}`"
-              />
-              <div
-                v-if="todayPosition >= 0 && todayPosition <= timelineWidth"
-                class="today-line"
-                :style="{ left: `${todayPosition}px` }"
-                title="今天"
-              />
-            </div>
-          </div>
-        </template>
-      </template>
+          </template>
+          <span
+            v-else
+            class="missing"
+            :style="noticePosition"
+            :title="planDates(row.item.planStartDate, row.item.planEndDate)"
+            >{{ planNotice(row.item) }}</span
+          >
+          <div
+            v-if="row.actualBar"
+            class="bar actual"
+            :style="row.actualBar"
+            :title="actualDates(row.item)"
+          />
+          <div
+            v-if="row.delayedBar"
+            class="bar actual delayed"
+            :style="row.delayedBar"
+            :title="row.delayLabel + ' · ' + actualDates(row.item)"
+          />
+        </div>
+      </div>
     </div>
   </div>
   <span
@@ -186,9 +183,7 @@
     aria-hidden="true"
     >0000-00-00 至 0000-00-00</span
   >
-  <p class="hint">
-    按任务分页，独立任务和未建任务的工单也会显示。实际进度从开工算到结束或当前时间，包含等待时间。
-  </p>
+  <p class="hint">已确认产出按任务累计。实际时段从开工算到结束或当前时间，包含等待时间。</p>
 </template>
 <script setup lang="ts">
 import { formatBeijingDateTime } from '@mes/utils';
@@ -206,14 +201,16 @@ import {
 } from './dashboard-presentation';
 const props = defineProps<{
   items: DashboardScheduleItemDto[];
+  outputByTaskId: ReadonlyMap<string, number>;
+  lookupOutput: boolean;
+  loadingOutput: boolean;
   startDate: string;
   endDate: string;
   selectedId: string | null;
   canViewFlow: boolean;
 }>();
-defineEmits<{ select: [item: DashboardScheduleItemDto] }>();
-const collapsed = ref<string[]>([]);
-const zoom = ref(30);
+defineEmits<{ select: [item: DashboardScheduleItemDto]; lookup: [taskId: string] }>();
+const zoomLevel = ref(0);
 const viewport = ref<HTMLDivElement>();
 const shortLabelMeasure = ref<HTMLSpanElement>();
 const longLabelMeasure = ref<HTMLSpanElement>();
@@ -222,13 +219,13 @@ const longLabelWidth = ref(0);
 const viewportWidth = ref(0);
 const scrollLeft = ref(0);
 const labelGap = 6;
-const labelWidth = computed(() =>
-  viewportWidth.value
-    ? Math.min(310, Math.max(154, viewportWidth.value - longLabelWidth.value - 2 * labelGap))
-    : 310,
-);
-const visibleWidth = computed(() => Math.max(0, viewportWidth.value - labelWidth.value));
-const noticePosition = computed(() => ({ left: `${scrollLeft.value + labelGap}px` }));
+const labelWidth = computed(() => {
+  const fullWidth = props.canViewFlow ? 484 : 414;
+  if (viewportWidth.value >= 750) return fullWidth;
+  return Math.max(185, Math.min(280, Math.floor(viewportWidth.value * 0.55)));
+});
+const visibleWidth = computed(() => Math.max(130, viewportWidth.value - labelWidth.value));
+const noticePosition = computed(() => ({ left: `${scrollLeft.value + 10}px` }));
 function syncScroll(): void {
   scrollLeft.value = viewport.value?.scrollLeft ?? 0;
 }
@@ -260,17 +257,34 @@ const days = computed(() =>
     Math.round((dateValue(props.endDate) - dateValue(props.startDate)) / dayMilliseconds) + 1,
   ),
 );
+// 首页按整月适配，长区间留出每周日期的宽度。
+const fitDayWidth = computed(() => visibleWidth.value / days.value);
+const minZoom = computed(() => (fitDayWidth.value < 12 ? -1 : 0));
+const zoom = computed(() =>
+  Math.max(fitDayWidth.value, Math.max(12, fitDayWidth.value) * 1.5 ** zoomLevel.value),
+);
 const timelineWidth = computed(() => days.value * zoom.value);
-const trackWidth = computed(() => Math.max(timelineWidth.value, visibleWidth.value));
-const tickDays = computed(() => (zoom.value >= 60 ? 1 : 7));
+const tickDays = computed(() => (zoom.value >= 56 ? 1 : zoom.value >= 20 ? 3 : 7));
+const todayPosition = computed(
+  () => ((dateValue(beijingDate()) - dateValue(props.startDate)) / dayMilliseconds) * zoom.value,
+);
+const includesToday = computed(
+  () => todayPosition.value >= 0 && todayPosition.value < timelineWidth.value,
+);
+const todayLabelLeft = computed(() =>
+  Math.max(0, Math.min(todayPosition.value - 18, timelineWidth.value - 36)),
+);
 const ticks = computed(() =>
   Array.from({ length: Math.ceil(days.value / tickDays.value) }, (_, index) => ({
     date: shiftDate(props.startDate, index * tickDays.value),
     left: index * tickDays.value * zoom.value,
-  })),
-);
-const todayPosition = computed(
-  () => ((dateValue(beijingDate()) - dateValue(props.startDate)) / dayMilliseconds) * zoom.value,
+  })).filter(
+    (tick) =>
+      tick.left + 43 <= timelineWidth.value &&
+      (!includesToday.value ||
+        tick.left + 48 < todayLabelLeft.value ||
+        tick.left > todayLabelLeft.value + 36),
+  ),
 );
 type BarBounds = { left: number; width: number };
 type PlannedBar = BarBounds & {
@@ -279,47 +293,15 @@ type PlannedBar = BarBounds & {
   title: string;
   showsYears: boolean;
 };
-type ScheduleRow = {
-  item: DashboardScheduleItemDto;
-  planBar?: PlannedBar;
-  actualBar?: CSSProperties;
-  delayedBar?: CSSProperties;
-  delayLabel?: string;
-};
-const groups = computed(() => {
+const rows = computed(() => {
   const now = Date.now();
-  const result = new Map<
-    string,
-    {
-      id: string;
-      label: string;
-      planText: string;
-      planBar?: PlannedBar;
-      hasPlanDates: boolean;
-      rows: ScheduleRow[];
-    }
-  >();
-  for (const item of props.items) {
-    const groupId = item.workOrderId ?? 'task-' + item.taskId;
-    let group = result.get(groupId);
-    if (!group) {
-      group = {
-        id: groupId,
-        label: `${item.workOrderNo ?? '独立任务'} · ${item.productName}`,
-        planText: !item.workOrderId
-          ? '未关联工单'
-          : planDates(item.workOrderPlanStartDate, item.workOrderPlanEndDate),
-        planBar: plannedBar(item.workOrderPlanStartDate, item.workOrderPlanEndDate),
-        hasPlanDates: Boolean(item.workOrderPlanStartDate && item.workOrderPlanEndDate),
-        rows: [],
-      };
-      result.set(groupId, group);
-    }
+  return props.items.map((item) => {
     const delay = taskScheduleDelay(item, now);
     const actualStart = Date.parse(item.startedAt ?? '');
     const actualEnd = item.endedAt ? Date.parse(item.endedAt) : now;
-    group.rows.push({
+    return {
       item,
+      output: item.taskId ? props.outputByTaskId.get(item.taskId) : undefined,
       planBar: plannedBar(item.planStartDate, item.planEndDate),
       actualBar: bar(actualStart, actualEnd),
       delayedBar:
@@ -327,24 +309,21 @@ const groups = computed(() => {
           ? bar(Math.max(actualStart, delay.overdueFrom), actualEnd)
           : undefined,
       delayLabel: delay?.label,
-    });
-  }
-  return [...result.values()];
+    };
+  });
 });
 const planLabels = computed(() => {
   const labels = new Map<PlannedBar, CSSProperties>();
-  for (const group of groups.value) {
-    for (const plan of [group.planBar, ...group.rows.map((row) => row.planBar)]) {
-      if (!plan) continue;
-      const style = placePlanLabel(plan);
-      if (style) labels.set(plan, style);
-    }
+  for (const { planBar } of rows.value) {
+    if (!planBar) continue;
+    const style = placePlanLabel(planBar);
+    if (style) labels.set(planBar, style);
   }
   return labels;
 });
 function placePlanLabel(plan: PlannedBar): CSSProperties | undefined {
   const left = scrollLeft.value;
-  const right = Math.min(trackWidth.value, left + visibleWidth.value);
+  const right = Math.min(timelineWidth.value, left + visibleWidth.value);
   const width = plan.showsYears ? longLabelWidth.value : shortLabelWidth.value;
   const barEnd = plan.left + plan.width;
   const visibleStart = Math.max(left, plan.left);
@@ -354,13 +333,12 @@ function placePlanLabel(plan: PlannedBar): CSSProperties | undefined {
   if (visibleEnd - visibleStart >= width) {
     return {
       left: `${(visibleStart + visibleEnd - width) / 2}px`,
-      background: 'var(--el-color-primary-light-9)',
     };
   }
   if (right - barEnd >= width + labelGap) return { left: `${barEnd + labelGap}px` };
   if (plan.left - left >= width + labelGap) return { left: `${plan.left - width - labelGap}px` };
-  // 两侧都放不下时，把日期移到计划条下方。
-  return { left: `${Math.min(visibleStart, right - width)}px`, top: '28px' };
+  // 窄屏优先完整展示计划条，悬停时可查日期。
+  return undefined;
 }
 function barBounds(start: number, end: number): BarBounds | undefined {
   const rangeStart = dateValue(props.startDate);
@@ -405,198 +383,288 @@ function planDates(start: string | null, end: string | null): string {
   if (start && end) return `计划 ${start} 至 ${end}`;
   if (start) return `计划开始 ${start}，结束未设置`;
   if (end) return `计划结束 ${end}，开始未设置`;
-  return '计划日期未完整设置';
+  return '未设置计划日期';
 }
-function toggle(id: string): void {
-  collapsed.value = collapsed.value.includes(id)
-    ? collapsed.value.filter((value) => value !== id)
-    : [...collapsed.value, id];
+function planNotice(item: DashboardScheduleItemDto): string {
+  if (item.planStartDate && item.planEndDate) return '计划在所选日期外';
+  if (item.planStartDate) return `${item.planStartDate.slice(5)} 开始，未设结束日`;
+  if (item.planEndDate) return `未设开始日，${item.planEndDate.slice(5)} 结束`;
+  return '未设计划日期';
 }
 function today(): void {
-  viewport.value?.scrollTo({ left: Math.max(0, todayPosition.value - 160), behavior: 'smooth' });
+  viewport.value?.scrollTo({
+    left: Math.max(0, todayPosition.value - visibleWidth.value / 2),
+    behavior: 'smooth',
+  });
 }
 </script>
 <style scoped>
-.gantt-tools {
+.gantt-tools,
+.controls,
+.legend,
+.legend span {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.gantt-tools {
+  gap: 12px 24px;
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
-.legend {
+.controls {
   margin-left: auto;
-  display: flex;
-  gap: 8px;
-  align-items: center;
+}
+.legend {
+  gap: 18px;
   font-size: 12px;
+  color: var(--el-text-color-regular);
 }
 .legend i {
   width: 20px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 .gantt-scroll {
+  container-type: inline-size;
   overflow: auto;
   max-height: 570px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .timeline-row {
-  display: flex;
-  min-height: 38px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  display: grid;
+  grid-template-columns: var(--label-width) minmax(0, 1fr);
+  --row-color: var(--el-bg-color);
+  background-color: var(--row-color);
 }
-.fixed-label {
-  width: var(--label-width);
-  flex-shrink: 0;
-  box-sizing: border-box;
-  padding: 8px 12px;
-  position: sticky;
-  left: 0;
-  background: var(--el-bg-color);
-  z-index: 3;
-  border-right: 1px solid var(--el-border-color-lighter);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.timeline-row + .timeline-row {
+  min-height: 50px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
-.fixed-label span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.task:hover {
+  --row-color: var(--el-fill-color-lighter);
+}
+.task.selected {
+  --row-color: var(--el-color-primary-light-9);
+}
+.selected .fixed-label {
+  box-shadow: inset 3px 0 var(--el-color-primary);
 }
 .head {
   position: sticky;
   top: 0;
-  z-index: 5;
-  background: var(--el-fill-color-light);
+  z-index: 3;
+  --row-color: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  font-weight: 500;
 }
-.head .fixed-label,
-.group .fixed-label {
-  background: var(--el-fill-color-light);
+.fixed-label {
+  position: sticky;
+  left: 0;
+  background: var(--row-color);
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 125px;
+  align-items: center;
+  column-gap: 8px;
+  padding: 5px 12px;
+  border-right: 1px solid var(--el-border-color-lighter);
+}
+.has-flow .fixed-label {
+  grid-template-columns: minmax(0, 1fr) 96px 125px 62px;
+}
+.task-name,
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.task-name strong,
+.task-name small {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 18px;
+}
+.task-name strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.task-name small,
+.output small {
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
+.output {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.output strong {
+  font-size: 14px;
   font-weight: 600;
 }
-.axis {
+.output small {
+  margin-left: 4px;
+}
+.divider {
+  color: var(--el-text-color-secondary);
+}
+.flow,
+.status {
+  text-align: center;
+}
+.status {
+  font-size: 12px;
+}
+.status .doing {
+  color: var(--el-color-primary-dark-2);
+}
+.status .completed {
+  color: var(--el-color-success-dark-2);
+}
+.status .cancelled,
+.status .draft {
+  color: var(--el-text-color-regular);
+}
+.delay-label {
+  color: var(--el-color-danger-dark-2);
+  font-size: 12px;
+}
+.axis,
+.track {
   position: relative;
-  height: 38px;
+  overflow: hidden;
+  background-image: linear-gradient(
+    to right,
+    transparent calc(100% - 1px),
+    var(--el-border-color-lighter) 0
+  );
+  background-size: var(--tick-width) 100%;
+}
+.axis {
+  height: 34px;
 }
 .axis span {
   position: absolute;
-  top: 10px;
-  padding-left: 5px;
-  font-size: 12px;
+  top: 7px;
+  line-height: 20px;
+  padding-left: 6px;
 }
-.track {
-  position: relative;
-  flex-shrink: 0;
-  background-image: linear-gradient(to right, var(--el-border-color-lighter) 1px, transparent 1px);
+.axis .today {
+  width: 36px;
+  background: var(--el-color-warning-light-8);
+  color: var(--el-color-warning-dark-2);
+  border-radius: 4px;
+  font-weight: 600;
 }
-.group-track {
-  background: var(--el-fill-color-lighter);
-  box-sizing: border-box;
+.show-today::after {
+  content: '';
+  position: absolute;
+  left: var(--today);
+  height: 100%;
+  border-left: 1px dashed var(--el-color-warning);
+  pointer-events: none;
 }
-.group {
-  min-height: 48px;
+.bar {
+  position: absolute;
+  border-radius: 3px;
 }
-.task-label {
-  justify-content: space-between;
-  padding-left: 28px;
+.planned {
+  background: var(--el-color-primary-light-8);
+  border: 1px solid var(--el-color-primary-light-5);
 }
-.label-content {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.task-label small {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
+.bar.planned {
+  top: calc(50% - 18px);
+  height: 17px;
 }
 .plan-label {
   position: absolute;
-  top: 8px;
-  z-index: 2;
+  top: calc(50% - 18px);
+  z-index: 1;
   width: max-content;
-  border-radius: 3px;
   padding: 0 4px;
-  background: var(--el-bg-color);
   color: var(--el-text-color-primary);
   font-size: 12px;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  line-height: 18px;
+  line-height: 17px;
   white-space: nowrap;
-}
-.group-track .plan-label {
-  background: var(--el-fill-color-lighter);
 }
 .label-measure {
   position: fixed;
-  top: 0;
   left: 0;
   visibility: hidden;
   pointer-events: none;
 }
-.delay-label {
-  align-self: flex-start;
-  background: var(--el-color-danger-light-9);
-  border: 1px solid var(--el-color-danger-light-5);
-  border-radius: 4px;
-  color: var(--el-text-color-primary);
-  padding: 1px 5px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.task {
-  min-height: 72px;
-}
-.selected .fixed-label {
-  background: var(--el-color-primary-light-9);
-}
-.bar {
-  position: absolute;
-  height: 20px;
-  box-sizing: border-box;
-  border-radius: 4px;
-}
-.planned {
-  background: var(--el-color-primary-light-9);
-  border: 1px solid var(--el-color-primary-light-5);
-  top: 7px;
-}
 .actual {
   background: var(--el-color-primary);
-  top: 48px;
+}
+.bar.actual {
+  top: calc(50% + 3px);
+  height: 13px;
 }
 .delayed {
   background: var(--el-color-danger);
 }
-.today-line {
-  position: absolute;
-  height: 100%;
-  border-left: 2px dashed var(--el-color-warning);
-  z-index: 1;
-}
 .missing {
   position: absolute;
-  top: 9px;
+  top: calc(50% - 18px);
   white-space: nowrap;
   font-size: 12px;
+  line-height: 17px;
   color: var(--el-text-color-secondary);
 }
-.expander {
-  flex-shrink: 0;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  font-size: 22px;
-  width: 24px;
-  color: var(--el-text-color-primary);
-}
+.scope-hint,
 .hint {
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+.hint {
   margin: 10px 0 0;
+}
+@container (width < 920px) {
+  .scope-hint {
+    order: 1;
+    width: 100%;
+  }
+}
+@container (width < 750px) {
+  .fixed-label,
+  .has-flow .fixed-label {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'name status' 'output flow';
+    padding: 6px 8px;
+    row-gap: 4px;
+    font-size: 12px;
+  }
+  .task-name {
+    grid-area: name;
+  }
+  .status {
+    grid-area: status;
+    text-align: right;
+  }
+  .output {
+    grid-area: output;
+    text-align: left;
+  }
+  .flow {
+    grid-area: flow;
+    text-align: right;
+  }
+  .head .output {
+    grid-column: 1 / -1;
+  }
+  .head .flow {
+    display: none;
+  }
+}
+@container (width < 320px) {
+  .fixed-label {
+    position: static;
+  }
 }
 </style>

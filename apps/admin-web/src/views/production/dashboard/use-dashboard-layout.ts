@@ -2,12 +2,12 @@ import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useAuthStore } from '../../../stores/auth';
 
-const allModules = ['schedule', 'flow', 'output', 'abnormalities'] as const;
+const allModules = ['output', 'abnormalities', 'schedule', 'flow'] as const;
 type Module = (typeof allModules)[number];
 export const moduleLabels = {
-  schedule: '工单 / 任务排期',
+  schedule: '任务排期',
   flow: '工序流转',
-  output: '产出数量对比',
+  output: '每日产出',
   abnormalities: '异常原因排行',
 } satisfies Record<Module, string>;
 

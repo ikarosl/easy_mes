@@ -1,15 +1,11 @@
 <template>
   <div class="chart-tools">
-    <el-radio-group
-      v-model="groupBy"
-      size="small"
-      ><el-radio-button
-        v-for="value in dashboardOutputGroups"
-        :key="value"
-        :value="value"
-        >{{ outputLabels[value] }}</el-radio-button
-      ></el-radio-group
-    ><el-button
+    <slot />
+    <span class="legend"
+      ><i class="actual" />已确认产出{{ commonUnit ? '（' + commonUnit + '）' : '' }}</span
+    >
+    <el-button
+      class="refresh"
       size="small"
       :loading="read.state.loading"
       @click="load"
@@ -30,15 +26,18 @@
   >
     <el-empty
       v-if="read.state.data && !read.state.data.items.length"
-      description="当前筛选范围暂无产出对比数据"
+      description="所选日期内暂无已确认产出"
       :image-size="55"
     />
+    <div
+      v-else-if="items.length === 1"
+      class="single"
+    >
+      <span>{{ items[0].label }}</span>
+      <span>{{ items[0].productCode }} / {{ items[0].productName }}</span>
+      <strong>{{ quantity(items[0].outputQuantity) }} {{ items[0].unit }}</strong>
+    </div>
     <template v-else-if="items.length">
-      <div class="legend">
-        <span v-if="commonUnit">单位 {{ commonUnit }}</span>
-        <span v-if="groupBy === 'task'"><i class="plan" />订单数量</span
-        ><span><i class="actual" />已确认产出</span>
-      </div>
       <div class="plot-scroll">
         <div
           class="plot"
@@ -51,13 +50,6 @@
           >
             <div class="columns">
               <div
-                v-if="item.plannedQuantity !== null"
-                class="column plan"
-                :style="{ height: height(item.plannedQuantity) }"
-              >
-                <span>{{ quantity(item.plannedQuantity) }}</span>
-              </div>
-              <div
                 class="column actual"
                 :style="{ height: height(item.outputQuantity) }"
               >
@@ -65,12 +57,12 @@
               </div>
             </div>
             <div class="bar-label">
-              <strong :title="item.label">{{ item.label }}</strong>
+              <strong :title="item.label">{{ item.label.slice(5) }}</strong>
               <div class="bar-product">
                 <span
                   class="bar-product-name"
                   :title="`${item.productCode} / ${item.productName}`"
-                  >{{ item.productCode }} / {{ item.productName }}</span
+                  >{{ item.productCode }}</span
                 >
                 <span
                   v-if="mixedUnits"
@@ -85,37 +77,34 @@
     </template>
   </div>
   <PaginationFooter
+    v-if="(read.state.data?.total ?? 0) > pageSize"
     :total="read.state.data?.total ?? 0"
     :current-page="page"
     :page-size="pageSize"
     :show-page-size="false"
+    layout="prev, pager, next"
     compact
     :disabled="read.state.loading"
     @page-change="changePage"
   />
-  <p class="hint">
-    {{
-      groupBy === 'task'
-        ? '按排期筛选任务，比较每张任务的订单数量和累计已确认产出。'
-        : '按北京时间和登记时的产品、单位汇总。没有确认产出的日期不显示。'
-    }}<span v-if="mixedUnits && !read.state.error">本页含不同单位，柱高仅在相同单位之间比较。</span>
+  <p
+    v-if="items.length && !read.state.error"
+    class="hint"
+  >
+    按确认日期、登记时的产品和单位统计。<span v-if="mixedUnits">柱高仅在相同单位之间比较。</span>
   </p>
 </template>
 <script setup lang="ts">
 import type {
   DashboardOutputItemPageDto,
-  GetDashboardOutputGroupBy,
   GetDashboardScheduleParams,
 } from '../../../api/generated/api.schemas';
 import { getDashboardOutput } from '../../../api/generated/production-dashboard';
-import { dashboardOutputGroups } from '@mes/contracts/production';
 import { computed, ref, watch } from 'vue';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
 import { useDashboardRead } from './use-dashboard-read';
 import { quantity } from './dashboard-presentation';
 const props = defineProps<{ query: GetDashboardScheduleParams }>();
-const outputLabels = { task: '按任务', day: '按日' };
-const groupBy = ref<GetDashboardOutputGroupBy>('task');
 const page = ref(1);
 const pageSize = 6;
 const read = useDashboardRead<DashboardOutputItemPageDto>({
@@ -124,22 +113,14 @@ const read = useDashboardRead<DashboardOutputItemPageDto>({
 const items = computed(() => read.state.data?.items ?? []);
 const mixedUnits = computed(() => items.value.some((item) => item.unit !== items.value[0]?.unit));
 const commonUnit = computed(() => (mixedUnits.value ? undefined : items.value[0]?.unit));
-const maximum = computed(() =>
-  Math.max(
-    1,
-    ...items.value.flatMap((item) => [
-      Number(item.plannedQuantity ?? 0),
-      Number(item.outputQuantity),
-    ]),
-  ),
-);
+const maximum = computed(() => Math.max(1, ...items.value.map((item) => item.outputQuantity)));
 function height(value: number): string {
-  return `${(Number(value) / maximum.value) * 155}px`;
+  return `${(value / maximum.value) * 100}%`;
 }
 async function load(): Promise<void> {
   await read.load((signal) =>
     getDashboardOutput(
-      { ...props.query, groupBy: groupBy.value, page: page.value, pageSize },
+      { ...props.query, groupBy: 'day', page: page.value, pageSize },
       { signal, skipErrorHandling: true },
     ),
   );
@@ -150,7 +131,7 @@ function changePage(value: number): void {
   void load();
 }
 watch(
-  [() => props.query, groupBy],
+  () => props.query,
   () => {
     page.value = 1;
     read.clear();
@@ -168,25 +149,39 @@ defineExpose({ refresh: load });
   gap: 12px;
 }
 .chart-tools {
-  justify-content: space-between;
+  flex-wrap: wrap;
   margin-bottom: 12px;
 }
-.charts {
-  min-height: 260px;
+.refresh {
+  margin-left: auto;
 }
-.legend,
+.charts[aria-busy='true'] {
+  min-height: 60px;
+}
+.single {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding: 12px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+  align-items: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.single strong {
+  color: var(--el-color-success-dark-2);
+  margin-left: auto;
+  font-size: 16px;
+}
 .hint {
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .legend {
-  justify-content: flex-end;
-  margin-bottom: 8px;
-}
-.legend span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
 }
 .legend i {
   width: 14px;
@@ -197,12 +192,12 @@ defineExpose({ refresh: load });
   overflow-x: auto;
 }
 .plot {
-  --plot-height: 160px;
+  --plot-height: 96px;
   --value-label-space: 22px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--slot-count), minmax(0, 1fr));
-  min-width: calc(125px * var(--slot-count));
+  min-width: calc(66px * var(--slot-count));
   padding-top: var(--value-label-space);
 }
 .plot::before {
@@ -216,9 +211,9 @@ defineExpose({ refresh: load });
   background: repeating-linear-gradient(
     to top,
     transparent 0,
-    transparent 38px,
-    var(--el-border-color-lighter) 39px,
-    transparent 40px
+    transparent 30px,
+    var(--el-border-color-lighter) 31px,
+    transparent 32px
   );
 }
 .bar-group {
@@ -245,9 +240,6 @@ defineExpose({ refresh: load });
   transform: translateX(-50%);
   font-size: 12px;
   white-space: nowrap;
-}
-.plan {
-  background: var(--el-color-primary-light-5);
 }
 .actual {
   background: var(--el-color-success);

@@ -2,9 +2,7 @@
   <section class="dashboard">
     <div class="toolbar">
       <h1>生产看板</h1>
-      <span class="toolbar-note">{{
-        refreshedAt ? `排期更新于 ${refreshedAt}` : '按工单和任务查看生产情况'
-      }}</span
+      <span class="toolbar-note">{{ refreshedAt ? `排期更新于 ${refreshedAt}` : '' }}</span
       ><el-button @click="openSettings">自定义看板</el-button
       ><el-button
         type="primary"
@@ -13,66 +11,64 @@
         >刷新看板</el-button
       >
     </div>
-    <el-form
-      class="filters"
-      label-position="top"
-      @submit.prevent="applyFilters"
-    >
-      <el-form-item label="任务"
-        ><DashboardSelect
-          v-model="draft.taskId"
-          kind="tasks"
-          label="全部任务"
-      /></el-form-item>
-      <el-form-item label="产品"
-        ><DashboardSelect
-          v-model="draft.productId"
-          kind="products"
-          label="全部产品"
-      /></el-form-item>
-      <el-form-item label="任务状态"
-        ><el-select
-          v-model="draft.status"
-          clearable
-          placeholder="全部状态"
-          ><el-option
-            v-for="item in taskStatusOptions"
-            :key="item.value"
-            :value="item.value"
-            :label="item.label" /></el-select
-      ></el-form-item>
-      <el-form-item label="关键字"
-        ><el-input
-          v-model="draft.keyword"
-          clearable
-          v-bind="textLimit(workOrderMaxLength.keyword)"
-          placeholder="单号、产品编码或名称"
-      /></el-form-item>
-      <el-form-item class="filter-actions"
-        ><el-button
-          type="primary"
-          native-type="submit"
-          >查询</el-button
-        ><el-button @click="resetFilters">重置</el-button></el-form-item
+    <div class="filter-panel">
+      <el-form
+        class="filters"
+        label-position="left"
+        @submit.prevent="applyFilters"
       >
-    </el-form>
-    <DashboardDateRange
-      :range="query"
-      @apply="applyDates"
-    />
+        <el-form-item label="任务"
+          ><DashboardSelect
+            v-model="draft.taskId"
+            kind="tasks"
+            label="全部任务"
+        /></el-form-item>
+        <el-form-item label="产品"
+          ><DashboardSelect
+            v-model="draft.productId"
+            kind="products"
+            label="全部产品"
+        /></el-form-item>
+        <el-form-item label="任务状态"
+          ><el-select
+            v-model="draft.status"
+            clearable
+            placeholder="全部状态"
+            ><el-option
+              v-for="item in taskStatusOptions"
+              :key="item.value"
+              :value="item.value"
+              :label="item.label" /></el-select
+        ></el-form-item>
+        <el-form-item class="filter-actions"
+          ><el-button
+            type="primary"
+            native-type="submit"
+            >查询</el-button
+          ><el-button @click="resetFilters">重置</el-button></el-form-item
+        >
+      </el-form>
+      <DashboardDateRange
+        :range="query"
+        @apply="applyDates"
+      />
+    </div>
     <div class="dashboard-grid">
       <section
         v-for="module in visibleModules"
         :key="module"
         ref="panels"
         :data-panel="module"
-        class="panel"
-        :class="{ wide: module === 'schedule' || module === 'flow' }"
+        class="panel inline-compact-pagination"
+        :class="{ wide: !pairCharts || module === 'schedule' || module === 'flow' }"
       >
-        <header>
+        <header
+          v-if="
+            module === 'flow' || (module === 'schedule' && (!tasks.length || schedule.state.error))
+          "
+        >
           <h2>{{ moduleLabels[module] }}</h2>
-          <span v-if="module === 'schedule'">按任务分页</span
-          ><span v-else-if="module === 'flow'">当前选中任务</span>
+          <span v-if="module === 'flow'">当前选中任务</span>
         </header>
         <template v-if="module === 'schedule'">
           <el-alert
@@ -93,28 +89,58 @@
             class="schedule-body"
           >
             <DashboardGantt
-              v-if="schedule.state.data?.items.length"
-              :items="schedule.state.data.items"
+              v-if="tasks.length"
+              :items="tasks"
+              :output-by-task-id="outputByTaskId"
+              :lookup-output="lookupOutput"
+              :loading-output="outputs.state.loading"
               :start-date="query.startDate"
               :end-date="query.endDate"
               :selected-id="selectedId"
               :can-view-flow="canTrack"
+              @lookup="loadOutputs"
               @select="selectTask"
-            /><el-empty
+            >
+              <h2>{{ moduleLabels.schedule }}</h2>
+            </DashboardGantt>
+            <el-empty
               v-else-if="schedule.state.data"
-              description="当前筛选范围没有排期记录"
+              :description="
+                schedule.state.data.total ? '本页排期尚未创建任务' : '当前筛选范围没有任务'
+              "
               :image-size="55"
             />
           </div>
-          <PaginationFooter
-            :total="schedule.state.data?.total ?? 0"
-            :current-page="page"
-            :page-size="pageSize"
-            :page-sizes="[3, 5, 10]"
-            :disabled="schedule.state.loading"
-            @page-change="changePage"
-            @update:page-size="changeSize"
-          />
+          <el-alert
+            v-if="outputs.state.error"
+            type="warning"
+            :closable="false"
+            title="已确认产出未加载"
+          >
+            <el-button
+              link
+              @click="loadOutputs(lastLookup)"
+              >重试</el-button
+            >
+          </el-alert>
+          <div class="schedule-footer">
+            <span
+              v-if="unassignedCount"
+              class="omitted"
+              >本页有 {{ unassignedCount }} 条排期尚未创建任务，未在图中显示。</span
+            >
+            <PaginationFooter
+              :total="schedule.state.data?.total ?? 0"
+              compact
+              total-suffix="条排期"
+              :current-page="page"
+              :page-size="pageSize"
+              :page-sizes="[5, 10, 20]"
+              :disabled="schedule.state.loading"
+              @page-change="changePage"
+              @update:page-size="changeSize"
+            />
+          </div>
         </template>
         <template v-else-if="module === 'flow'">
           <DashboardFlowTaskSelect
@@ -157,12 +183,16 @@
           v-else-if="module === 'output'"
           ref="outputPanels"
           :query="query"
-        />
+        >
+          <h2>{{ moduleLabels.output }}</h2>
+        </DashboardOutput>
         <DashboardAbnormalities
           v-else
           ref="abnormalityPanels"
           :query="query"
-        />
+        >
+          <h2>{{ moduleLabels.abnormalities }}</h2>
+        </DashboardAbnormalities>
       </section>
     </div>
     <RouteDialog
@@ -214,7 +244,6 @@
   </section>
 </template>
 <script setup lang="ts">
-import { textLimit } from '../../../text-limit';
 import type {
   DashboardOptionDto,
   DashboardOptionPageDto,
@@ -225,13 +254,14 @@ import type {
 } from '../../../api/generated/api.schemas';
 import {
   getDashboardOptions,
+  getDashboardOutput,
   getDashboardSchedule,
 } from '../../../api/generated/production-dashboard';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { computed, reactive, ref, onMounted, watch, nextTick, useTemplateRef } from 'vue';
 import { useAuthStore } from '../../../stores/auth';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
-import { trackingPermissions, workOrderMaxLength } from '@mes/contracts/production';
+import { trackingPermissions } from '@mes/contracts/production';
 import { taskStatusOptions } from '../tasks/task-presentation';
 import type { FlowMode } from './dashboard-presentation';
 import { moduleLabels, useDashboardLayout } from './use-dashboard-layout';
@@ -245,10 +275,7 @@ import DashboardFlowTaskSelect from './DashboardFlowTaskSelect.vue';
 import DashboardOutput from './DashboardOutput.vue';
 import DashboardAbnormalities from './DashboardAbnormalities.vue';
 defineOptions({ name: 'ProductionDashboard' });
-type DashboardFilter = Pick<
-  GetDashboardScheduleParams,
-  'taskId' | 'productId' | 'status' | 'keyword'
->;
+type DashboardFilter = Pick<GetDashboardScheduleParams, 'taskId' | 'productId' | 'status'>;
 type Panel = { refresh: () => Promise<void> };
 const auth = useAuthStore();
 const canTrack = auth.hasPermission(trackingPermissions.view);
@@ -264,7 +291,7 @@ const initialRange = { startDate: monthStart, endDate: monthEnd(monthStart, 1) }
 const draft = reactive<DashboardFilter>({});
 const query = ref<GetDashboardScheduleParams>({ ...initialRange });
 const page = ref(1);
-const pageSize = ref(3);
+const pageSize = ref(10);
 const selectedTask = ref<DashboardOptionDto | null>(null);
 const selectedId = computed(() => selectedTask.value?.id ?? null);
 const flowMode = ref<FlowMode>('current');
@@ -273,7 +300,6 @@ const flowScope = computed<GetDashboardOptionsParams>(() => ({
   taskId: query.value.taskId,
   productId: query.value.productId,
   status: query.value.status,
-  keyword: query.value.keyword,
   onlyInProgress: onlyInProgress.value || undefined,
 }));
 const flowScopeKey = computed(() => JSON.stringify(flowScope.value));
@@ -282,6 +308,16 @@ const refreshedAt = ref('');
 const schedule = useDashboardRead<DashboardScheduleItemPageDto>({
   keepPreviousData: true,
 });
+const tasks = computed(() => schedule.state.data?.items.filter((item) => item.taskId) ?? []);
+const unassignedCount = computed(
+  () => (schedule.state.data?.items.length ?? 0) - tasks.value.length,
+);
+const outputs = useDashboardRead<Map<string, number>>({ keepPreviousData: true });
+const outputByTaskId = computed(() => outputs.state.data ?? new Map<string, number>());
+// 排期与产出的排序不同。超过产出接口单页上限时，按需查单个任务，避免逐页遍历。
+const outputPageSize = 100;
+const lookupOutput = computed(() => (schedule.state.data?.total ?? 0) > outputPageSize);
+const lastLookup = ref<string>();
 const panels = useTemplateRef<HTMLElement[]>('panels');
 const flowPanels = ref<Panel[]>([]);
 const outputPanels = ref<Panel[]>([]);
@@ -298,8 +334,14 @@ const {
   move,
   saveSettings,
 } = useDashboardLayout(canTrack);
+const pairCharts = computed(() => {
+  const output = visibleModules.value.indexOf('output');
+  const abnormalities = visibleModules.value.indexOf('abnormalities');
+  return output >= 0 && abnormalities >= 0 && Math.abs(output - abnormalities) === 1;
+});
 async function loadSchedule(): Promise<void> {
   if (!visibleModules.value.includes('schedule')) return;
+  outputs.clear();
   const result = await schedule.load((signal) =>
     getDashboardSchedule(
       { ...query.value, page: page.value, pageSize: pageSize.value },
@@ -308,7 +350,28 @@ async function loadSchedule(): Promise<void> {
   );
   if (result) {
     refreshedAt.value = new Date().toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai' });
+    if (!lookupOutput.value) await loadOutputs();
   }
+}
+async function loadOutputs(taskId?: string): Promise<void> {
+  if (!tasks.value.length) return;
+  lastLookup.value = taskId;
+  const filter = query.value;
+  await outputs.load(async (signal) => {
+    const { data } = await getDashboardOutput(
+      {
+        ...filter,
+        taskId: taskId ?? filter.taskId,
+        groupBy: 'task',
+        page: 1,
+        pageSize: taskId ? 1 : outputPageSize,
+      },
+      { signal, skipErrorHandling: true },
+    );
+    const quantities = new Map(outputByTaskId.value);
+    for (const item of data.items) quantities.set(item.key, item.outputQuantity);
+    return { data: quantities };
+  });
 }
 async function selectTask(item: DashboardScheduleItemDto): Promise<void> {
   if (!item.taskId) return;
@@ -369,7 +432,6 @@ function applyDates(range: Pick<GetDashboardScheduleParams, 'startDate' | 'endDa
 function applyFilters(): void {
   query.value = {
     ...draft,
-    keyword: draft.keyword?.trim() || undefined,
     startDate: query.value.startDate,
     endDate: query.value.endDate,
   };
@@ -383,7 +445,6 @@ function resetFilters(): void {
   draft.taskId = undefined;
   draft.productId = undefined;
   draft.status = undefined;
-  draft.keyword = undefined;
   applyFilters();
 }
 function changePage(value: number): void {
@@ -417,9 +478,10 @@ onMounted(async () => {
 </script>
 <style scoped>
 .dashboard {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 .toolbar {
   display: flex;
@@ -438,17 +500,21 @@ onMounted(async () => {
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }
-.filters {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(150px, 1fr));
-  gap: 0 16px;
+.filter-panel {
   background: var(--el-bg-color);
-  padding: 14px 16px 0;
+  padding: 14px 16px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
 }
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1.2fr)) minmax(190px, 1fr) auto;
+  gap: 12px 20px;
+  margin-bottom: 12px;
+}
 .filters :deep(.el-form-item) {
-  margin-bottom: 14px;
+  margin-bottom: 0;
+  min-width: 0;
 }
 .filters :deep(.el-select) {
   width: 100%;
@@ -459,7 +525,7 @@ onMounted(async () => {
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 .panel {
   background: var(--el-bg-color);
@@ -485,12 +551,33 @@ onMounted(async () => {
   font-size: 16px;
   font-weight: 600;
 }
+.panel[data-panel='output'],
+.panel[data-panel='abnormalities'] {
+  padding-block: 12px;
+}
+.panel[data-panel='output'] :deep(.el-empty),
+.panel[data-panel='abnormalities'] :deep(.el-empty) {
+  padding: 8px 0;
+}
 .panel header span {
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .schedule-body {
   min-height: 150px;
+}
+.schedule-footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 4px -12px -8px 0;
+}
+.omitted {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-right: auto;
 }
 .setting-row {
   display: flex;
@@ -503,17 +590,17 @@ onMounted(async () => {
   color: var(--el-text-color-secondary);
   line-height: 1.6;
 }
-@media (min-width: 1280px) {
+@container (width < 810px) {
   .filters {
-    grid-template-columns: repeat(4, minmax(150px, 1fr)) auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 1050px) {
+@container (width < 900px) {
   .dashboard-grid {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 760px) {
+@container (width < 500px) {
   .filters {
     grid-template-columns: minmax(0, 1fr);
   }

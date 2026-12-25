@@ -1,7 +1,9 @@
 <template>
   <div class="tools">
+    <slot />
     <el-radio-group
       v-model="groupBy"
+      aria-label="异常排行分组"
       size="small"
       ><el-radio-button
         v-for="value in dashboardAbnormalityGroups"
@@ -9,7 +11,15 @@
         :value="value"
         >{{ abnormalityLabels[value] }}</el-radio-button
       ></el-radio-group
-    ><el-button
+    >
+    <span
+      v-if="read.state.data && !read.state.error"
+      class="count"
+    >
+      有效随盘异常 {{ read.state.data.abnormalityCount }} 条
+    </span>
+    <el-button
+      class="refresh"
       size="small"
       :loading="read.state.loading"
       @click="load"
@@ -32,14 +42,17 @@
       v-if="read.state.data && !read.state.data.items.length"
       description="当前范围暂无有效异常记录"
       :image-size="55"
-    /><button
-      v-for="item in read.state.data?.items ?? []"
+    />
+    <button
+      v-for="(item, index) in visibleItems"
       :key="item.key"
+      type="button"
       class="bar-row"
-      :aria-label="`查看${item.label}的异常明细`"
+      :aria-label="`查看${item.label}的异常明细，${item.count} ${unit}`"
       :disabled="read.state.loading"
       @click="openDetails(item)"
     >
+      <span class="rank">{{ rankOffset + index + 1 }}</span>
       <span
         class="label"
         :title="item.label"
@@ -48,26 +61,40 @@
         ><span
           class="bar"
           :style="{ width: `${(item.count / maximum) * 100}%` }" /></span
-      ><strong>{{ item.count }} 次</strong>
+      ><strong>{{ item.count }} {{ unit }}</strong>
     </button>
   </div>
+  <button
+    v-if="!read.state.error && total > previewSize"
+    type="button"
+    class="text-action toggle"
+    :aria-expanded="expanded"
+    :disabled="read.state.loading"
+    @click="toggleList"
+  >
+    {{ expanded ? '收起' : `查看全部（${total} 项）` }}
+  </button>
   <PaginationFooter
-    :total="read.state.data?.total ?? 0"
+    v-if="expanded && total > pageSize && !read.state.error"
+    :total="total"
+    total-suffix="项"
     :current-page="page"
     :page-size="pageSize"
     :show-page-size="false"
+    layout="prev, pager, next"
     compact
     :disabled="read.state.loading"
     @page-change="changePage"
   />
-  <p class="hint">
+  <p
+    v-if="total && !read.state.error"
+    class="hint"
+  >
     {{
       groupBy === 'reason'
-        ? '按标签出现次数统计，多标签可重复计次，不等于不良件数。'
-        : '同名发现工序合并统计，未到站的单列。'
-    }}只统计随盘异常，已撤销的报废不计入。<span v-if="read.state.data && !read.state.error"
-      >当前范围共 {{ read.state.data.abnormalityCount }} 条有效异常。</span
-    >
+        ? '按登记日期统计，每个标签分别计次，次数不等于不良件数。'
+        : '按登记日期统计异常条数，同名发现工序合并，未指定工序的单列。'
+    }}已撤销的报废不计入。
   </p>
   <RouteDialog
     v-model="detailsOpen"
@@ -163,10 +190,19 @@ import { useDashboardRead } from './use-dashboard-read';
 const props = defineProps<{ query: GetDashboardScheduleParams }>();
 const abnormalityLabels = { reason: '按原因', step: '按工序' };
 const groupBy = ref<GetDashboardAbnormalitiesGroupBy>('reason');
+const unit = computed(() => (groupBy.value === 'reason' ? '次' : '条'));
 const page = ref(1);
-const pageSize = 6;
+const expanded = ref(false);
+const previewSize = 5;
+const pageSize = 10;
 const detailPageSize = 10;
 const read = useDashboardRead<DashboardAbnormalityItemPageDto>({ keepPreviousData: true });
+const total = computed(() => read.state.data?.total ?? 0);
+const rankOffset = computed(() => ((read.state.data?.page ?? 1) - 1) * pageSize);
+const visibleItems = computed(() => {
+  const items = read.state.data?.items ?? [];
+  return expanded.value ? items : items.slice(0, previewSize);
+});
 const router = useRouter();
 const auth = useAuthStore();
 const canTrace = computed(() => auth.hasPermission(trackingPermissions.view));
@@ -222,10 +258,18 @@ function changePage(value: number): void {
   page.value = value;
   void load();
 }
+function toggleList(): void {
+  expanded.value = !expanded.value;
+  if (page.value !== 1) {
+    read.clear();
+    changePage(1);
+  }
+}
 watch(
   [() => props.query, groupBy],
   () => {
     page.value = 1;
+    expanded.value = false;
     read.clear();
     void load();
   },
@@ -236,28 +280,48 @@ defineExpose({ refresh: load });
 <style scoped>
 .tools {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 12px;
+}
+.count {
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+}
+.refresh {
+  margin-left: auto;
 }
 .chart {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 260px;
+  gap: 4px;
+}
+.chart[aria-busy='true'] {
+  min-height: 60px;
 }
 .bar-row {
   display: grid;
   width: 100%;
   background: transparent;
   border: 0;
-  padding: 4px 0;
+  padding: 6px 0;
   color: inherit;
   cursor: pointer;
-  grid-template-columns: minmax(100px, 35%) 1fr 58px;
-  gap: 10px;
+  grid-template-columns: 2em minmax(0, 32%) 1fr minmax(4em, max-content);
+  gap: 8px;
   align-items: center;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   text-align: left;
+}
+.bar-row:hover .label,
+.bar-row:focus-visible .label {
+  color: var(--el-color-primary);
+}
+.rank {
+  color: var(--el-text-color-secondary);
+  text-align: center;
 }
 .label {
   overflow: hidden;
@@ -266,18 +330,25 @@ defineExpose({ refresh: load });
 }
 .bar-track {
   min-width: 0;
+  background: var(--el-fill-color-light);
+  border-radius: 3px;
 }
 .bar {
   display: block;
   background: var(--el-color-warning);
-  height: 20px;
-  border-radius: 0 4px 4px 0;
+  height: 10px;
+  border-radius: 3px;
 }
 .bar-row strong {
   text-align: right;
   font-weight: 500;
 }
+.toggle {
+  margin-top: 8px;
+  font-size: 13px;
+}
 .hint {
+  margin: 10px 0 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
   line-height: 1.6;

@@ -81,7 +81,6 @@ function choosePeriod(): void {
 </script>
 <style scoped>
 .date-toolbar {
-  margin-bottom: 16px;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
