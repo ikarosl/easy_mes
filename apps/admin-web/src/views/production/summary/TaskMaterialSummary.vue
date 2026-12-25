@@ -12,6 +12,7 @@ const props = defineProps<{
   total: string | null;
   output: number;
   outputUnit: string | null;
+  canEdit: boolean;
 }>();
 const emit = defineEmits<{
   selectSource: [issue: TaskMaterialIssueDto, source: BatchPriceSource];
@@ -261,6 +262,9 @@ const orderLines = computed(() => {
                       v-else-if="issue.manualUnitPrice === null && issue.purchaseUnitPrice === null"
                     >
                       暂无可用单价
+                    </span>
+                    <span v-else-if="!canEdit">
+                      {{ issue.source ? batchPriceSourceLabels[issue.source] : '未选来源' }}
                     </span>
                     <el-select
                       v-else

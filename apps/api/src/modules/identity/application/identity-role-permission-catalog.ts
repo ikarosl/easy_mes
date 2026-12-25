@@ -523,6 +523,12 @@ export const identityRolePermissionCatalog: readonly IdentityRolePermissionCatal
   { parentGroup: '生产管理', group: '生产任务', name: '查看任务', code: taskPermissions.view },
   {
     parentGroup: '生产管理',
+    group: '生产汇总',
+    name: '保存核算结果',
+    code: taskPermissions.saveCost,
+  },
+  {
+    parentGroup: '生产管理',
     group: '生产产出',
     name: '登记产出',
     code: productionOutputPermissions.confirm,

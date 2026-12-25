@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
+import { productionOutputNo } from '@mes/contracts/production';
 import type {
   ListProductionTaskOutputsReceipt,
   ProductionTaskDetailDto,
@@ -134,9 +135,10 @@ watch([showOutputs, filter, pageSize], () => {
       >
         <el-table-column
           label="产出编号"
-          prop="id"
           min-width="108"
-        />
+        >
+          <template #default="{ row }">{{ productionOutputNo(row.id) }}</template>
+        </el-table-column>
         <el-table-column
           label="来源"
           min-width="168"

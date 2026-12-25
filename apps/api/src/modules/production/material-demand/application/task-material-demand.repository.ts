@@ -19,7 +19,15 @@ import type {
 
 export type TaskMaterialTask = Pick<
   TaskRecord,
-  'id' | 'status' | 'productId' | 'workOrderId' | 'plannedQuantity' | 'version'
+  | 'id'
+  | 'status'
+  | 'productId'
+  | 'workOrderId'
+  | 'plannedQuantity'
+  | 'version'
+  | 'taskNo'
+  | 'productName'
+  | 'unit'
 >;
 
 export type StoredTaskMaterialDemand = Omit<TaskMaterialDemandLine, 'materialName'>;
@@ -47,6 +55,7 @@ export abstract class TaskMaterialDemandRepository {
   abstract checkTask(taskId: string): Promise<void>;
   abstract list(taskId: string, page: TaskPagination): Promise<TaskPage<StoredTaskMaterialDemand>>;
   abstract summary(taskId: string): Promise<{
+    task: TaskMaterialTask;
     demands: StoredTaskMaterialDemand[];
     issues: TaskMaterialIssue[];
   }>;

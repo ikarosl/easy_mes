@@ -49,11 +49,12 @@ export class TaskMaterialDemandService {
   }
 
   async summary(id: string): Promise<{
+    task: TaskMaterialTask;
     demands: TaskMaterialDemandLine[];
     issues: TaskMaterialIssue[];
   }> {
-    const { demands, issues } = await this.repository.summary(id);
-    return { demands: await this.addMaterialNames(demands), issues };
+    const { task, demands, issues } = await this.repository.summary(id);
+    return { task, demands: await this.addMaterialNames(demands), issues };
   }
 
   listGroups(id: string, query: Partial<TaskPagination>): Promise<TaskMaterialDemandGroupPage> {

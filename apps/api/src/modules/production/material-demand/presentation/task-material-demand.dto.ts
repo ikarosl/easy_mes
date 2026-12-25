@@ -207,7 +207,10 @@ export class TaskMaterialOptionPageDto extends PageDto {
   items!: TaskMaterialOptionDto[];
 }
 
-class TaskMaterialDemandLineDto extends WorkOrderVersionDto implements TaskMaterialDemandLine {
+export class TaskMaterialDemandLineDto
+  extends WorkOrderVersionDto
+  implements TaskMaterialDemandLine
+{
   @ApiProperty(databaseId)
   id!: string;
 
@@ -289,7 +292,7 @@ class TaskMaterialReturnDto {
   quantity!: number;
 }
 
-class TaskMaterialIssueDto implements TaskMaterialIssue {
+export class TaskMaterialIssueDto implements TaskMaterialIssue {
   @ApiProperty({ ...databaseId, description: '领料出库明细 ID' })
   id!: string;
 
@@ -322,17 +325,6 @@ class TaskMaterialIssueDto implements TaskMaterialIssue {
 
   @ApiProperty({ type: [TaskMaterialReturnDto] })
   returns!: TaskMaterialReturnDto[];
-}
-
-export class TaskMaterialSummaryDto {
-  @ApiProperty({ type: [TaskMaterialDemandLineDto], description: '本任务全部初始和人工追加需求' })
-  demands!: TaskMaterialDemandLineDto[];
-
-  @ApiProperty({
-    type: [TaskMaterialIssueDto],
-    description: '按原领料明细列出已确认的领料和退料，数量包含更正',
-  })
-  issues!: TaskMaterialIssueDto[];
 }
 
 export class TaskMaterialDemandGroupDto implements TaskMaterialDemandGroup {

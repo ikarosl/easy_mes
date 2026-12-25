@@ -89,6 +89,7 @@ export const taskPermissions = {
   prepare: 'production:tasks:prepare',
   update: 'production:tasks:update',
   transition: 'production:tasks:transition',
+  saveCost: 'production:tasks:save-cost',
 } as const;
 
 export const productionOutputPermissions = {

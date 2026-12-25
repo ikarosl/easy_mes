@@ -33,6 +33,12 @@ export function unitCost(amount: string | null, output: number): string {
   return amount === null || !output ? '—' : money(new Money(amount).div(output).toFixed(), 4);
 }
 
+export function amountChange(amount: string, previous: string): string {
+  const delta = new Money(amount).minus(previous);
+  if (delta.isZero()) return '无变化';
+  return (delta.gt(0) ? '增加 ' : '减少 ') + money(delta.abs().toFixed()) + ' 元';
+}
+
 export function costShare(amount: string | null, total: string | null): number | null {
   if (amount === null || total === null || new Money(total).isZero()) return null;
   return new Money(amount).div(total).toNumber();

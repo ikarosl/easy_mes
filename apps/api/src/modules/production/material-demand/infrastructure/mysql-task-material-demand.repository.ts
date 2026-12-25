@@ -129,10 +129,10 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
 
   summary(taskId: string) {
     return withTransaction(async (db) => {
-      await readTask(db, taskId);
+      const task = await readTask(db, taskId);
       const demands = await readDemandLines(db, taskId);
       const issues = await readTaskMaterialIssues(db, taskId);
-      return { demands, issues };
+      return { task, demands, issues };
     });
   }
 
@@ -345,7 +345,7 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
 
 async function readTask(db: PoolConnection, id: string): Promise<TaskMaterialTask> {
   const [[task]] = await db.execute<(RowDataPacket & TaskMaterialTask)[]>(
-    `SELECT CAST(id AS CHAR) AS id, status, CAST(product_id AS CHAR) AS productId,
+    `SELECT CAST(id AS CHAR) AS id, task_no AS taskNo, product_name AS productName, unit, status, CAST(product_id AS CHAR) AS productId,
       CAST(work_order_id AS CHAR) AS workOrderId, planned_quantity AS plannedQuantity, version
      FROM production_task WHERE id = CAST(? AS UNSIGNED)`,
     [id],

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Refresh } from '@element-plus/icons-vue';
 import { taskPermissions, trackingPermissions } from '@mes/contracts/production';
-import { computed, onActivated, ref, shallowRef, watch } from 'vue';
+import { computed, onActivated, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type {
   ProductionTaskDetailDto,
@@ -17,6 +17,8 @@ import RemoteSearchSelect from '../../../components/RemoteSearchSelect.vue';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
 import { usePagedSearchOptions } from '../../../composables/use-paged-search-options';
 import { useAuthStore } from '../../../stores/auth';
+import { useTabsStore } from '../../../stores/tabs';
+import { RouteMessageBox } from '../../../utils/route-message-box';
 import { lastOutputChange } from '../output/output-changes';
 import { lastTaskChange } from '../tasks/task-changes';
 import { taskStatusMeta } from '../tasks/task-presentation';
@@ -36,6 +38,43 @@ const canCost = computed(() => costingPermissions.every(auth.hasPermission));
 const canReadTask = computed(() => auth.hasPermission(taskPermissions.view));
 const view = ref<'reports' | 'costing'>('reports');
 const taskId = ref<string | null>(null);
+const pending = ref<'dirty' | 'saving' | 'clean'>('clean');
+onScopeDispose(useTabsStore().registerCloseGuard('production-task-summary', () => pending.value));
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  event.preventDefault();
+  event.returnValue = '';
+}
+watch(pending, (state, _, onCleanup) => {
+  if (state === 'clean') return;
+  window.addEventListener('beforeunload', warnBeforeUnload);
+  onCleanup(() => window.removeEventListener('beforeunload', warnBeforeUnload));
+});
+
+async function allowDiscard() {
+  if (pending.value === 'saving') return false;
+  if (pending.value === 'clean') return true;
+  return RouteMessageBox.confirm(
+    '继续会放弃本次试算的单价选择。如已提交，请先核对核算历史。',
+    '放弃本次试算',
+    { type: 'warning', confirmButtonText: '放弃', cancelButtonText: '保留' },
+  ).then(
+    () => true,
+    () => false,
+  );
+}
+
+// 从生产任务直接跳回已缓存的汇总页时，同样要保护上一张任务的试算。
+onScopeDispose(
+  router.beforeEach((to) => {
+    if (to.name === 'production-task-summary' && (to.query.taskId || null) !== taskId.value)
+      return allowDiscard();
+  }),
+);
+
+async function refreshTask() {
+  if (await allowDiscard()) await loadTask();
+}
 const task = shallowRef<ProductionTaskDetailDto | null>(null);
 const trackingTask = shallowRef<(TrackingTaskDto & Pick<TrackingWorkbenchDto, 'steps'>) | null>(
   null,
@@ -83,6 +122,8 @@ const options = computed(() => items.value.map(({ id, label }) => ({ value: id, 
 
 async function loadTask() {
   reads.invalidate();
+  pending.value = 'clean';
+  stale = false;
   task.value = null;
   trackingTask.value = null;
   failed.value = false;
@@ -106,6 +147,7 @@ async function loadTask() {
   }
 }
 
+let stale = false;
 watch(
   () => route.fullPath,
   () => {
@@ -121,15 +163,14 @@ watch(
   },
   { immediate: true },
 );
-let stale = false;
 watch([lastTaskChange, lastOutputChange], ([change, output], [previous]) => {
   if (!taskId.value || (change !== previous ? change : output)?.taskId !== taskId.value) return;
-  if (active()) void loadTask();
+  if (active() && pending.value === 'clean') void loadTask();
   else stale = true;
 });
 onActivated(() => {
-  if (taskId.value && (stale || (!current.value && !loading.value))) void loadTask();
-  stale = false;
+  if (taskId.value && pending.value === 'clean' && (stale || (!current.value && !loading.value)))
+    void loadTask();
 });
 
 function openView(next: string | number, id = taskId.value) {
@@ -163,6 +204,7 @@ function openView(next: string | number, id = taskId.value) {
         <RemoteSearchSelect
           id="summary-task"
           :model-value="taskId"
+          :disabled="pending === 'saving'"
           :options="options"
           :selected-label="current ? taskLabel(current) : undefined"
           :missing-selection-label="failed ? '无法读取所选任务' : '正在加载任务…'"
@@ -185,13 +227,14 @@ function openView(next: string | number, id = taskId.value) {
         >
         <el-tooltip
           v-if="taskId"
-          :content="view === 'costing' ? '刷新任务数据并恢复默认单价来源' : '刷新任务数据'"
+          content="刷新任务数据"
         >
           <el-button
             :icon="Refresh"
             :loading="loading"
             aria-label="刷新任务数据"
-            @click="loadTask"
+            :disabled="pending === 'saving'"
+            @click="refreshTask"
           />
         </el-tooltip>
       </div>
@@ -223,13 +266,15 @@ function openView(next: string | number, id = taskId.value) {
       <TaskCostSummary
         v-if="view === 'costing'"
         :key="task.id"
-        :task="task"
+        :task-id="task.id"
+        @pending="pending = $event"
+        @refresh="refreshTask"
       />
     </KeepAlive>
     <el-empty
       v-if="view === 'costing' && !taskId"
       class="summary-panel"
-      description="请选择一张生产任务，查看用料并试算材料费。"
+      description="请选择一张生产任务，查看用料与材料费核算记录。"
     />
   </div>
 </template>

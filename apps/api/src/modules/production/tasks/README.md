@@ -25,7 +25,7 @@
 
 要查本任务的报工，见[在哪里查两种报工？](../docs/workbench-reporting.md#在哪里查两种报工)
 
-在任务列表点「更多 → 生产汇总」，可按权限核对本任务的[报工量与累计产出](../docs/workbench-reporting.md#报工汇总的数量怎么算)，或按已确认的领退料[试算材料费](../docs/material-demand.md#怎样按任务试算材料费)。
+在任务列表点「更多 → 生产汇总」，可按权限核对本任务的[报工量与累计产出](../docs/workbench-reporting.md#报工汇总的数量怎么算)，或按已确认的领退料[核算材料费](../docs/material-demand.md#怎样按任务核算材料费)。
 
 要核对入库状态、登记或撤销产出，见[产出记录](../docs/output.md)。
 

@@ -1,0 +1,1 @@
+DROP TABLE production_task_cost_line, production_task_cost;

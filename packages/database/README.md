@@ -157,6 +157,10 @@ Remove-Item Env:ALLOW_DEMO_SEED
 
 自由文本无法还原成原表格，不支持直接降级。迁移中断或需要回退时，保持停写并恢复修改规格前的备份和原版应用。
 
+## 升级到 0054 后谁能保存核算结果？
+
+`0054_production_task_costs` 新建[任务核算记录和领料明细](../../apps/api/src/modules/production/docs/database.md#怎样从核算历史查到每笔领退料)两张空表。已有任务、库存单据和角色授权保持不变。更新 API 和管理端后，按[核算权限](../../apps/api/src/modules/production/docs/material-demand.md#怎样按任务核算材料费)给需要保存结果的角色补选「保存核算结果」。只有两张新表都为空时，迁移命令才允许降级。
+
 ## 中断后怎样恢复？
 
 同一目标库的迁移进程通过 MySQL 会话锁串行执行。运行器检查已登记的文件名、编号、两份 SQL 的 SHA-256 校验和，并校验初始建表的存在状态。迁移会先登记 `applying` 或 `reverting`，等 MySQL 完成 DDL 后再登记 `applied` 或 `reverted`。降级之后仍保留文件校验和。

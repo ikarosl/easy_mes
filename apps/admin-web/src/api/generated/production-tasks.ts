@@ -18,6 +18,7 @@ import type {
   ListProductionTaskProductOptionsParams,
   ListProductionTaskWorkOrderOptionsParams,
   ListProductionTasksParams,
+  ListTaskCostsParams,
   ListTaskMaterialDemandGroupDemandsParams,
   ListTaskMaterialDemandGroupsParams,
   ListTaskMaterialDemandsParams,
@@ -30,6 +31,9 @@ import type {
   ProductionTaskPageDto,
   ProductionTaskStepDto,
   ProductionTaskWorkOrderOptionPageDto,
+  SaveTaskCostDto,
+  TaskCostPageDto,
+  TaskCostRecordDto,
   TaskMaterialCloseResultDto,
   TaskMaterialDemandGroupPageDto,
   TaskMaterialDemandPageDto,
@@ -38,6 +42,7 @@ import type {
   TaskMaterialRequestResultDto,
   TaskMaterialSummaryDto,
   UpdateProductionTaskDto,
+  WorkOrderIdParamDto,
   WorkOrderOutputPageDto,
   WorkOrderOwnerOptionPageDto,
   WorkOrderProductOptionPageDto,
@@ -79,21 +84,6 @@ export const listTaskMaterialDemands = (
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands`,
       method: 'GET',
       params,
-    },
-    options,
-  );
-};
-/**
- * @summary 查询单个任务全部用料、领退料和试算单价
- */
-export const getTaskMaterialSummary = (
-  id: string,
-  options?: SecondParameter<typeof apiRequest<TaskMaterialSummaryDto>>,
-) => {
-  return apiRequest<TaskMaterialSummaryDto>(
-    {
-      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/summary`,
-      method: 'GET',
     },
     options,
   );
@@ -181,6 +171,68 @@ export const closeTaskMaterialDemand = (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       data: closeTaskMaterialDemandDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 查询本任务用料、领退料、试算单价和最新核算结果
+ */
+export const getTaskMaterialSummary = (
+  id: string,
+  options?: SecondParameter<typeof apiRequest<TaskMaterialSummaryDto>>,
+) => {
+  return apiRequest<TaskMaterialSummaryDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/material-demands/summary`,
+      method: 'GET',
+    },
+    options,
+  );
+};
+/**
+ * @summary 按已确认产出和领退料保存一版材料费核算结果
+ */
+export const saveTaskCost = (
+  id: string,
+  saveTaskCostDto: SaveTaskCostDto,
+  options?: SecondParameter<typeof apiRequest<WorkOrderIdParamDto>>,
+) => {
+  return apiRequest<WorkOrderIdParamDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/costs`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: saveTaskCostDto,
+    },
+    options,
+  );
+};
+/**
+ * @summary 按保存版本倒序查看本任务的核算历史
+ */
+export const listTaskCosts = (
+  id: string,
+  params?: ListTaskCostsParams,
+  options?: SecondParameter<typeof apiRequest<TaskCostPageDto>>,
+) => {
+  return apiRequest<TaskCostPageDto>(
+    { url: `/api/production/tasks/${encodeURIComponent(String(id))}/costs`, method: 'GET', params },
+    options,
+  );
+};
+/**
+ * @summary 查看保存时的产出、领退料和明细采用单价
+ */
+export const getTaskCost = (
+  id: string,
+  costId: string,
+  options?: SecondParameter<typeof apiRequest<TaskCostRecordDto>>,
+) => {
+  return apiRequest<TaskCostRecordDto>(
+    {
+      url: `/api/production/tasks/${encodeURIComponent(String(id))}/costs/${encodeURIComponent(String(costId))}`,
+      method: 'GET',
     },
     options,
   );
@@ -502,9 +554,6 @@ export type ListProductionTaskOutputsResult = NonNullable<
 export type ListTaskMaterialDemandsResult = NonNullable<
   Awaited<ReturnType<typeof listTaskMaterialDemands>>
 >;
-export type GetTaskMaterialSummaryResult = NonNullable<
-  Awaited<ReturnType<typeof getTaskMaterialSummary>>
->;
 export type PreviewTaskInitialMaterialsResult = NonNullable<
   Awaited<ReturnType<typeof previewTaskInitialMaterials>>
 >;
@@ -520,6 +569,12 @@ export type AddTaskMaterialDemandsResult = NonNullable<
 export type CloseTaskMaterialDemandResult = NonNullable<
   Awaited<ReturnType<typeof closeTaskMaterialDemand>>
 >;
+export type GetTaskMaterialSummaryResult = NonNullable<
+  Awaited<ReturnType<typeof getTaskMaterialSummary>>
+>;
+export type SaveTaskCostResult = NonNullable<Awaited<ReturnType<typeof saveTaskCost>>>;
+export type ListTaskCostsResult = NonNullable<Awaited<ReturnType<typeof listTaskCosts>>>;
+export type GetTaskCostResult = NonNullable<Awaited<ReturnType<typeof getTaskCost>>>;
 export type ListTaskMaterialDemandGroupsResult = NonNullable<
   Awaited<ReturnType<typeof listTaskMaterialDemandGroups>>
 >;

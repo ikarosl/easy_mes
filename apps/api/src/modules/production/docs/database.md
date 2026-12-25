@@ -8,6 +8,7 @@
 | 卡 → 任务 | 任务当前选定的产品及单位 | 同一任务可以集中更正产品，现场不用更新每张卡 |
 | 卡 → 到站记录 → 任务工序 | 按到站时间和作业 ID 查到站组长和操作员，按作业 ID 关联报工明细 | 后续任务改用其他路线，仍能查到这张卡走过的工序 |
 | 实物码 → 有效绑定 → 卡 | 当前归属的卡，以及曾经发生的解绑和改号 | 正常编码释放后可重新绑定，仍能查到原办理记录 |
+| 任务 → [核算历史](#怎样从核算历史查到每笔领退料) → 领料明细 | 每次核算时的产出、领退料、采用单价和材料费 | 退料或改价后，仍能复查当时的结果 |
 
 ## 怎样汇总追踪卡和辅助报工？
 
@@ -304,3 +305,40 @@
 | `version` | INT UNSIGNED，默认 1 | 关闭、分配和领料时复查本行，避免并发覆盖 |
 
 按提料记录和物料设唯一键，按物料和状态索引查活动需求。按保留备料的工单 ID 可查指定给采购查看的已关闭行。先从提料记录查原任务，再按任务的当前归属展示活动需求。已领数量取[该需求的分配和已确认领料明细](../../inventory/docs/database.md#哪条需求占用了哪批料)，计入领料数量更正。关闭时锁定本行，复查待领料单和未释放的分配。操作日志记录关闭的办理人、时间和原因。
+
+## 怎样从核算历史查到每笔领退料？
+
+在 `production_task_cost` 按 `task_id` 查任务的核算记录，按 `revision` 倒序查看历次保存结果。每次保存只新增一版。生产模块在同一事务中核对任务和核算依据，写入核算记录、明细、操作日志和请求去重回执。办理权限、保存条件和待复核的判断见[用料与核算](material-demand.md#怎样按任务核算材料费)。
+
+### 核算时的任务、产出和材料费保存在哪里？
+
+`production_task_cost` 一行记录一次保存的核算结果。唯一索引 `uk_production_task_cost_revision` 保证同一任务的核算版本号不重复。查[操作日志](../../../common/audit/docs/database.md#operation_log)时，按 `action = 'production.task.material-cost.save'` 和 `target_id = production_task_cost.id` 找到本次保存。
+
+| 字段 | 类型 | 用途 |
+| --- | --- | --- |
+| `id` / `task_id` | ID / ID | 自增主键、所属生产任务 `production_task.id` |
+| `revision` | INT UNSIGNED | 本任务的核算版本号，从 1 开始 |
+| `basis` | CHAR(64) | 保存时的核算依据摘要，不含上一版记录 ID，供复核时比较 |
+| `task_no` / `product_id` / `product_name` | VARCHAR(50) / ID / VARCHAR(50) | 保存时的任务号、产品 ID 和名称 |
+| `unit` / `planned_quantity` | VARCHAR(20) / INT UNSIGNED | 产品计量单位和订单数量 |
+| `output_quantity` | BIGINT UNSIGNED | 当时的已确认产出合计，含待入库数量。当前数量可按[产出记录](#每笔产出怎样查来源和入库情况)核对 |
+| `total_amount` / `unit_cost` | 各 VARCHAR(384) | 材料费合计（元）、单件材料费（元/产品计量单位） |
+| `saved_by` / `saved_by_name` | ID / VARCHAR(64) | 保存人的登录账号 ID 和当时的显示名称 |
+| `saved_at` | 时间点，默认当前时间 | 保存时间 |
+
+### 同一批次分次领料，怎样核对单价？
+
+`production_task_cost_line` 每行对应一版核算中的一笔领料明细。唯一索引 `uk_production_task_cost_line_issue` 保证同一版只计入每笔领料一次。用 `issue_id` 查[原领料明细](../../inventory/docs/database.md#哪条需求占用了哪批料) `outbound_detail.id`，再用 `inbound_detail.original_issue_detail_id` 查对应退料。后续退料或数量更正会改变当前单据，核对历史金额时应使用该版保存的数量和单价。
+
+| 字段 | 类型 | 用途 |
+| --- | --- | --- |
+| `id` / `cost_id` | ID / ID | 自增主键、核算记录 `production_task_cost.id` |
+| `issue_id` / `order_no` | ID / VARCHAR(100) | 领料出库明细 ID 和领料单号 |
+| `material_id` / `material_code` / `material_name` | ID / VARCHAR(50) / VARCHAR(50) | 物料 ID、编码和名称 |
+| `unit` | VARCHAR(20) | 物料计量单位 |
+| `batch_id` / `batch_code` | ID / VARCHAR(100) | 库存批次 `item_batch.id` 和批号 |
+| `issued_quantity` / `returned_quantity` | 各 INT UNSIGNED | 本笔领料量和对应的已确认退料量合计，均含保存前的数量更正 |
+| `price_source` / `unit_price` | 可空 VARCHAR(16) / 可空 VARCHAR(384) | 采用的来源（`manual` 手动单价、`purchase` 采购单价）和单价。净领量为零时两项均为空 |
+| `amount` | VARCHAR(384) | 本笔净领量乘以采用单价所得金额（元）。净领量为零时记 0 |
+
+两表的 ID 关联由生产模块核对，不设跨表外键。单价和金额以十进制文本保存，保留计算精度，避免将采购推算价先按显示位数舍入后再乘以净领量。

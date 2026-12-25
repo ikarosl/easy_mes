@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import { TaskCostService } from './costs/application/task-cost.service.js';
+import { TaskCostRepository } from './costs/application/task-cost.repository.js';
+import { MysqlTaskCostRepository } from './costs/infrastructure/mysql-task-cost.repository.js';
+import { TaskCostController } from './costs/presentation/task-cost.controller.js';
 import { DashboardQueries } from './dashboard/application/dashboard-queries.js';
 import { MysqlDashboardQueries } from './dashboard/infrastructure/queries/mysql-dashboard-queries.js';
 import { DashboardController } from './dashboard/presentation/dashboard.controller.js';
@@ -41,6 +45,7 @@ import { WorkOrderBomController } from './work-order-bom/presentation/work-order
     WorkOrderController,
     WorkOrderBomController,
     TaskMaterialDemandController,
+    TaskCostController,
     TaskMaterialDemandGroupController,
     RetainedWorkOrderMaterialController,
   ],
@@ -49,6 +54,8 @@ import { WorkOrderBomController } from './work-order-bom/presentation/work-order
     WorkOrderService,
     WorkOrderBomService,
     TaskMaterialDemandService,
+    TaskCostService,
+    { provide: TaskCostRepository, useClass: MysqlTaskCostRepository },
     { provide: WorkOrderRepository, useClass: MysqlWorkOrderRepository },
     { provide: OutputReadRepository, useClass: MysqlOutputReadRepository },
     { provide: ProductionOutputs, useClass: MysqlProductionOutputs },

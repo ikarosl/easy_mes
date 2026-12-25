@@ -5579,65 +5579,6 @@ export interface TaskMaterialDemandPageDto {
   items: TaskMaterialDemandLineDto[];
 }
 
-export interface TaskMaterialReturnDto {
-  orderNo: string;
-  /**
-   * @minimum 0
-   * @maximum 99999999
-   */
-  quantity: number;
-}
-
-/**
- * @nullable
- */
-export type TaskMaterialIssueDtoPriceSource =
-  | (typeof TaskMaterialIssueDtoPriceSource)[keyof typeof TaskMaterialIssueDtoPriceSource]
-  | null;
-
-export const TaskMaterialIssueDtoPriceSource = {
-  manual: 'manual',
-  purchase: 'purchase',
-} as const;
-
-export interface TaskMaterialIssueDto {
-  /**
-   * 领料出库明细 ID
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  id: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  demandId: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  batchId: string;
-  batchCode: string;
-  orderNo: string;
-  /**
-   * @minimum 0
-   * @maximum 99999999
-   */
-  quantity: number;
-  /** @nullable */
-  priceSource: TaskMaterialIssueDtoPriceSource;
-  /** @nullable */
-  manualUnitPrice: string | null;
-  /**
-   * 采购推算价，试算时使用未按显示精度舍入的值
-   * @nullable
-   */
-  purchaseUnitPrice: string | null;
-  returns: TaskMaterialReturnDto[];
-}
-
-export interface TaskMaterialSummaryDto {
-  /** 本任务全部初始和人工追加需求 */
-  demands: TaskMaterialDemandLineDto[];
-  /** 按原领料明细列出已确认的领料和退料，数量包含更正 */
-  issues: TaskMaterialIssueDto[];
-}
-
 export interface TaskMaterialBasisLineDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   materialId: string;
@@ -5795,6 +5736,196 @@ export interface TaskMaterialCloseResultDto {
   version: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   demandId: string;
+}
+
+export interface TaskMaterialReturnDto {
+  orderNo: string;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
+/**
+ * @nullable
+ */
+export type TaskMaterialIssueDtoPriceSource =
+  | (typeof TaskMaterialIssueDtoPriceSource)[keyof typeof TaskMaterialIssueDtoPriceSource]
+  | null;
+
+export const TaskMaterialIssueDtoPriceSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface TaskMaterialIssueDto {
+  /**
+   * 领料出库明细 ID
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  demandId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  batchCode: string;
+  orderNo: string;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  quantity: number;
+  /** @nullable */
+  priceSource: TaskMaterialIssueDtoPriceSource;
+  /** @nullable */
+  manualUnitPrice: string | null;
+  /**
+   * 采购推算价，试算时使用未按显示精度舍入的值
+   * @nullable
+   */
+  purchaseUnitPrice: string | null;
+  returns: TaskMaterialReturnDto[];
+}
+
+/**
+ * @nullable
+ */
+export type TaskCostLineDtoSource =
+  | (typeof TaskCostLineDtoSource)[keyof typeof TaskCostLineDtoSource]
+  | null;
+
+export const TaskCostLineDtoSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface TaskCostLineDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  issueId: string;
+  orderNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  unit: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  batchId: string;
+  batchCode: string;
+  /** @minimum 0 */
+  issuedQuantity: number;
+  /** @minimum 0 */
+  returnedQuantity: number;
+  /** @nullable */
+  source: TaskCostLineDtoSource;
+  /** @nullable */
+  unitPrice: string | null;
+  amount: string;
+}
+
+export interface TaskCostRecordDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @minimum 1 */
+  revision: number;
+  taskNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productName: string;
+  unit: string;
+  /** @minimum 1 */
+  plannedQuantity: number;
+  /** @minimum 1 */
+  outputQuantity: number;
+  totalAmount: string;
+  unitCost: string;
+  savedByName: string;
+  savedAt: string;
+  lines: TaskCostLineDto[];
+}
+
+export interface TaskMaterialSummaryDto {
+  taskNo: string;
+  /** @nullable */
+  productName: string | null;
+  /** @nullable */
+  unit: string | null;
+  /** @minimum 1 */
+  plannedQuantity: number;
+  /** @minimum 0 */
+  outputQuantity: number;
+  /** 本任务全部初始和人工追加需求 */
+  demands: TaskMaterialDemandLineDto[];
+  /** 按原领料明细列出已确认的领料和退料，数量包含更正 */
+  issues: TaskMaterialIssueDto[];
+  /** @pattern ^[0-9a-f]{64}$ */
+  basis: string;
+  latest: TaskCostRecordDto | null;
+  needsReview: boolean;
+  /** @minimum 0 */
+  historyCount: number;
+}
+
+export type TaskCostSourceDtoSource =
+  (typeof TaskCostSourceDtoSource)[keyof typeof TaskCostSourceDtoSource];
+
+export const TaskCostSourceDtoSource = {
+  manual: 'manual',
+  purchase: 'purchase',
+} as const;
+
+export interface TaskCostSourceDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  issueId: string;
+  source: TaskCostSourceDtoSource;
+}
+
+export interface SaveTaskCostDto {
+  /**
+   * 读取用料与核算时返回的依据，用于检查数据是否已变化。
+   * @pattern ^[0-9a-f]{64}$
+   */
+  basis: string;
+  /** 逐笔改选的单价来源。未改选的领料沿用当前批次设置。 */
+  sources: TaskCostSourceDto[];
+}
+
+export interface TaskCostItemDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @minimum 1 */
+  revision: number;
+  taskNo: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+  productName: string;
+  unit: string;
+  /** @minimum 1 */
+  plannedQuantity: number;
+  /** @minimum 1 */
+  outputQuantity: number;
+  totalAmount: string;
+  unitCost: string;
+  savedByName: string;
+  savedAt: string;
+}
+
+export interface TaskCostPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TaskCostItemDto[];
 }
 
 export interface TaskMaterialDemandGroupDto {
@@ -9572,6 +9703,19 @@ export type ListTaskMaterialOptionsParams = {
   pageSize?: number;
   /** @maxLength 100 */
   keyword?: string;
+};
+
+export type ListTaskCostsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };
 
 export type ListTaskMaterialDemandGroupsParams = {
