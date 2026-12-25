@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { previewReports, reportTotals, scrapRate } from './report-preview';
+import { formatQuantity } from '../work-orders/work-order-presentation';
 import type { SummaryTask } from './summary-preview';
 
-const props = defineProps<{ task: SummaryTask }>();
-const emit = defineEmits<{ showReports: [stepOrder: number] }>();
-const steps = computed(() =>
-  props.task.steps.map((name, index) => ({
-    name,
-    ...reportTotals(
-      previewReports.filter(
-        (row) => row.taskNo === props.task.taskNo && row.stepOrder === index + 1,
-      ),
-    ),
-  })),
+const props = defineProps<{ task: SummaryTask; output: number }>();
+const inbound = computed(() =>
+  props.task.outputs.reduce((sum, row) => sum + (row.inboundNo ? row.quantity : 0), 0),
 );
-const maxReport = computed(() => Math.max(1, ...steps.value.map((s) => s.tracking + s.auxiliary)));
+const quantities = computed(() => [
+  { label: '订单数量', value: props.task.planned },
+  { label: '已确认产出', value: props.output },
+  { label: '已入库', value: inbound.value },
+  { label: '待入库', value: props.output - inbound.value },
+]);
+const progress = computed(() => (props.output / props.task.planned) * 100);
+const showOutputs = ref(false);
 const filter = ref('all');
 const outputs = computed(() =>
   props.task.outputs.filter(
@@ -25,100 +24,52 @@ const outputs = computed(() =>
 </script>
 
 <template>
-  <div class="overview">
-    <section
-      class="summary-panel"
-      aria-label="工序报工"
-    >
-      <div class="detail-section-heading">
-        <div class="detail-section-label">
-          <strong>工序报工</strong>
-          <small>{{ task.steps.length }} 道工序</small>
-        </div>
-        <div class="legend">
-          <span>追踪卡报工</span>
-          <span>辅助报工</span>
-        </div>
+  <section
+    class="summary-panel overview"
+    aria-label="任务累计产出"
+  >
+    <dl>
+      <div
+        v-for="entry in quantities"
+        :key="entry.label"
+      >
+        <dt>{{ entry.label }}</dt>
+        <dd>{{ formatQuantity(entry.value) }} <small>pcs</small></dd>
       </div>
-      <el-table :data="steps">
-        <el-table-column
-          label="工序"
-          min-width="110"
-        >
-          <template #default="{ row, $index }">
-            <span class="step-number">{{ $index + 1 }}</span>
-            <button
-              class="text-action"
-              :aria-label="'查看第' + ($index + 1) + '道工序' + row.name + '的报工汇总'"
-              @click="emit('showReports', $index + 1)"
-            >
-              {{ row.name }}
-            </button>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="投入量"
-          prop="input"
-          min-width="78"
-          align="right"
-        />
-        <el-table-column
-          label="报废量"
-          min-width="78"
-          align="right"
-        >
-          <template #default="{ row }">
-            <span :class="{ scrap: row.scrap }">{{ row.scrap }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="报废率"
-          min-width="82"
-          align="right"
-        >
-          <template #default="{ row }">{{ scrapRate(row.scrap, row.input) }}</template>
-        </el-table-column>
-        <el-table-column
-          label="追踪卡报工"
-          prop="tracking"
-          min-width="108"
-          align="right"
-        />
-        <el-table-column
-          label="辅助报工"
-          prop="auxiliary"
-          min-width="96"
-          align="right"
-        />
-        <el-table-column
-          label="报工量"
-          min-width="208"
-          align="right"
-        >
-          <template #default="{ row }">
-            <div class="reported">
-              <div
-                class="bar"
-                aria-hidden="true"
-              >
-                <i :style="{ width: (row.tracking / maxReport) * 100 + '%' }" />
-                <i :style="{ width: (row.auxiliary / maxReport) * 100 + '%' }" />
-              </div>
-              <strong>{{ row.tracking + row.auxiliary }}</strong>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
-    </section>
+    </dl>
+    <div class="progress">
+      <div class="progress-label">
+        <span>任务产出进度</span>
+        <strong>{{ formatQuantity(progress) }}%</strong>
+      </div>
+      <el-progress
+        aria-label="任务产出进度"
+        :percentage="Math.min(progress, 100)"
+        :show-text="false"
+        :stroke-width="8"
+      />
+    </div>
+    <el-button
+      type="primary"
+      link
+      @click="showOutputs = true"
+    >
+      产出记录（{{ task.outputs.length }} 笔）
+    </el-button>
 
-    <section
-      class="summary-panel"
-      aria-label="产出记录"
+    <el-drawer
+      v-model="showOutputs"
+      title="产出记录"
+      size="min(960px, 100%)"
+      :lock-scroll="false"
+      :close-on-click-modal="false"
+      modal-class="route-dialog-overlay"
+      class="output-records"
     >
       <div class="detail-section-heading">
         <div class="detail-section-label">
-          <strong>产出记录</strong>
-          <small>{{ outputs.length }} 笔</small>
+          <strong>{{ task.taskNo }} / {{ task.product }}</strong>
+          <small>共 {{ outputs.length }} 笔</small>
         </div>
         <el-radio-group
           v-model="filter"
@@ -181,67 +132,86 @@ const outputs = computed(() =>
           <template #default="{ row }">{{ row.inboundNo ?? '—' }}</template>
         </el-table-column>
       </el-table>
-    </section>
-  </div>
+    </el-drawer>
+  </section>
 </template>
 
 <style scoped>
-.overview {
-  --auxiliary-color: #15ad98;
-  display: grid;
-  gap: 16px;
+:global(.output-records .el-drawer__header) {
+  margin-bottom: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--el-border-color-light);
 }
-.legend {
-  display: flex;
-  gap: 16px;
+.detail-section-heading {
+  margin: 0 0 12px;
+}
+.overview {
+  display: grid;
+  grid-template-columns: 1fr minmax(180px, 23%) auto;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 14px;
+  padding: 16px 20px;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+}
+dl > div + div {
+  border-left: 1px solid var(--el-border-color-lighter);
+  padding-left: 20px;
+}
+dt,
+.progress-label {
+  font-size: 13px;
   color: var(--el-text-color-regular);
+}
+dd {
+  margin: 4px 0 0;
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+  font-size: 23px;
+}
+dl > div:nth-child(2) dd {
+  color: var(--el-color-primary);
+}
+dd small {
+  color: var(--el-text-color-secondary);
+  font-weight: normal;
   font-size: 13px;
 }
-.legend span::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
-}
-.legend span:first-child::before,
-.bar i:first-child {
-  background: var(--el-color-primary);
-}
-.legend span:last-child::before,
-.bar i:last-child {
-  background: var(--auxiliary-color);
-}
-.step-number {
-  display: inline-block;
-  width: 22px;
-  margin-right: 10px;
-  border-radius: 50%;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary-dark-2);
-  font-size: 12px;
-  line-height: 22px;
-  text-align: center;
-}
-.scrap {
-  color: var(--el-color-warning-dark-2);
-  font-weight: 600;
-}
-.reported {
-  display: grid;
-  grid-template-columns: 1fr 44px;
-  align-items: center;
-  padding-left: 8px;
-}
-.bar {
+.progress-label {
   display: flex;
-  overflow: hidden;
-  height: 7px;
-  border-radius: 5px;
-  background: var(--el-fill-color);
+  justify-content: space-between;
+  margin-bottom: 10px;
 }
-.overview :deep(td.el-table__cell) {
-  padding-block: 12px;
+.progress-label strong {
+  color: var(--el-color-primary-dark-2);
+}
+@container (width < 815px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px;
+  }
+  dl {
+    grid-column: 1 / -1;
+  }
+  dl > div + div {
+    padding-left: 12px;
+  }
+  dd {
+    font-size: 19px;
+  }
+}
+@container (width < 440px) {
+  dl {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 12px;
+  }
+  dl > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: none;
+  }
 }
 </style>

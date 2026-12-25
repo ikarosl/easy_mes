@@ -1,66 +1,28 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { batchPriceSources } from '@mes/contracts/inventory';
+import type { BatchPriceSource } from '@mes/contracts/inventory';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { batchPriceSourceLabels } from '../../inventory/batch-pricing-presentation';
 import { formatOrderTime, formatQuantity } from '../work-orders/work-order-presentation';
-import { netIssued, type SummaryTask } from './summary-preview';
+import type { SummaryTask } from './summary-preview';
+import { groupMaterials, money, sumAmount, type CostGroup } from './material-cost-preview';
+import TaskMaterialSummary from './TaskMaterialSummary.vue';
 
 const props = defineProps<{ task: SummaryTask; output: number }>();
-const materials = props.task.materials.filter((material) => material.issues.length);
+const materials = props.task.materials;
 const defaults = materials.map((item) => item.issues.map((issue) => issue.defaultSource));
 const sources = ref(defaults.map((row) => [...row]));
-const expanded = ref(materials.slice(0, 1).map((item) => item.code));
 const changed = computed(() =>
   defaults.some((item, i) => item.some((value, j) => sources.value[i][j] !== value)),
 );
 function resetPrices() {
   sources.value = defaults.map((row) => [...row]);
 }
-function sumAmount(lines: { amount: number | null }[]) {
-  let sum = 0;
-  for (const line of lines) {
-    if (line.amount === null) return null;
-    sum += line.amount;
-  }
-  return sum;
+function selectSource(materialIndex: number, lineIndex: number, source: BatchPriceSource) {
+  sources.value[materialIndex][lineIndex] = source;
 }
-function groupMaterials(beforeReturn = false) {
-  return materials.map(({ code, name, unit, issues }, i) => {
-    const lines = issues.map((issue, j) => {
-      const source = sources.value[i][j];
-      const price = issue.priceInCents[source];
-      const net = beforeReturn ? issue.quantity : netIssued(issue);
-      return {
-        name,
-        unit,
-        batch: issue.batch,
-        orderNo: issue.orderNo,
-        net,
-        prices: issue.priceInCents,
-        source,
-        price,
-        amount: price === null ? null : price * net,
-      };
-    });
-    return {
-      code,
-      name,
-      unit,
-      lines,
-      net: lines.reduce((sum, line) => sum + line.net, 0),
-      amount: sumAmount(lines),
-    };
-  });
-}
-type CostGroup = ReturnType<typeof groupMaterials>[number];
-function onExpand(_row: CostGroup, open: CostGroup[]) {
-  expanded.value = open.map((item) => item.code);
-}
-const rows = computed(() => groupMaterials());
-const missing = computed(
-  () => rows.value.flatMap((row) => row.lines).filter((line) => line.price === null).length,
-);
+const rows = computed(() => groupMaterials(materials, sources.value));
+const missing = computed(() => rows.value.reduce((sum, row) => sum + row.missing, 0));
 const total = computed(() => sumAmount(rows.value));
 const unitCost = computed(() =>
   total.value === null || !props.output ? null : total.value / props.output,
@@ -84,17 +46,13 @@ if (props.task.review) {
     time: '2026-12-20 17:00:00',
     total: props.task.review.confirmedCents,
     output: props.output,
-    lines: groupMaterials(true).flatMap((row) => row.lines),
+    lines: groupMaterials(materials, defaults, true).flatMap((row) => row.lines),
   });
 }
 const previous = computed(() => history.value[0]);
 const historyIndex = ref(0);
 const selected = computed(() => history.value[historyIndex.value]);
-const share = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 2 });
 
-function money(cents: number | null, digits = 2) {
-  return cents === null ? '—' : (cents / 100).toFixed(digits);
-}
 function difference(amount: number, previousTotal: number) {
   const delta = amount - previousTotal;
   if (!delta) return '无变化';
@@ -122,7 +80,7 @@ function confirmPreview() {
     >
       <div class="detail-section-heading">
         <div class="detail-section-label">
-          <strong>成品材料费</strong>
+          <strong>核算状态</strong>
           <el-tag
             v-if="mode === 'review'"
             size="small"
@@ -142,6 +100,12 @@ function confirmPreview() {
           >
         </div>
         <div class="inline-actions">
+          <el-button
+            v-if="canEdit"
+            :disabled="!changed"
+            @click="resetPrices"
+            >恢复默认单价来源</el-button
+          >
           <el-button
             :disabled="!history.length"
             @click="showHistory = true"
@@ -166,12 +130,16 @@ function confirmPreview() {
       </div>
       <dl>
         <div>
-          <dt>材料费合计（元）</dt>
-          <dd>{{ money(total) }}</dd>
+          <dt>订单数量（pcs）</dt>
+          <dd>{{ formatQuantity(task.planned) }}</dd>
         </div>
         <div>
           <dt>已确认产出（pcs）</dt>
-          <dd>{{ output }}</dd>
+          <dd>{{ formatQuantity(output) }}</dd>
+        </div>
+        <div>
+          <dt>材料费合计（元）</dt>
+          <dd>{{ money(total) }}</dd>
         </div>
         <div>
           <dt>单件材料费（元/件）</dt>
@@ -196,147 +164,14 @@ function confirmPreview() {
       </div>
     </section>
 
-    <section
+    <TaskMaterialSummary
       class="summary-panel"
-      aria-label="材料费明细"
-    >
-      <div class="detail-section-heading">
-        <div class="detail-section-label">
-          <strong>材料费明细</strong>
-          <small>按净领量试算</small>
-        </div>
-        <el-button
-          v-if="canEdit"
-          :disabled="!changed"
-          @click="resetPrices"
-          >恢复默认单价来源</el-button
-        >
-      </div>
-      <el-table
-        class="cost-table"
-        :data="rows"
-        row-key="code"
-        :expand-row-keys="expanded"
-        empty-text="暂无领料记录"
-        @expand-change="onExpand"
-      >
-        <el-table-column
-          type="expand"
-          width="44"
-        >
-          <template #default="{ row, $index }: { row: CostGroup; $index: number }">
-            <div class="batches">
-              <table :aria-label="row.name + '批次单价'">
-                <thead>
-                  <tr>
-                    <th>库存批次 / 领料单号</th>
-                    <th>净领量</th>
-                    <th>采购推算价（元）</th>
-                    <th>手动单价（元）</th>
-                    <th class="source">单价来源</th>
-                    <th>金额（元）</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(line, index) in row.lines"
-                    :key="line.orderNo + '/' + line.batch"
-                  >
-                    <td>
-                      {{ line.batch }}
-                      <div class="secondary">{{ line.orderNo }}</div>
-                    </td>
-                    <td>{{ formatQuantity(line.net, line.unit) }}</td>
-                    <td :class="{ active: line.source === 'purchase' }">
-                      {{ money(line.prices.purchase) }}
-                    </td>
-                    <td :class="{ active: line.source === 'manual' }">
-                      {{ money(line.prices.manual) }}
-                    </td>
-                    <td class="source">
-                      <el-select
-                        v-if="canEdit"
-                        v-model="sources[$index][index]"
-                        :aria-label="line.batch + ' 单价来源'"
-                      >
-                        <el-option
-                          v-for="source in batchPriceSources"
-                          :key="source"
-                          :label="batchPriceSourceLabels[source]"
-                          :value="source"
-                          :disabled="line.prices[source] === null"
-                        />
-                      </el-select>
-                      <span v-else>{{ batchPriceSourceLabels[line.source] }}</span>
-                    </td>
-                    <td>{{ money(line.amount) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="物料"
-          min-width="128"
-        >
-          <template #default="{ row }">
-            {{ row.name }}
-            <div class="secondary">{{ row.code }} · {{ row.lines.length }} 笔领料</div>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="净领量"
-          align="right"
-          min-width="100"
-        >
-          <template #default="{ row }">{{ formatQuantity(row.net, row.unit) }}</template>
-        </el-table-column>
-        <el-table-column
-          label="材料费（元）"
-          min-width="128"
-          align="right"
-        >
-          <template #default="{ row }">
-            <span
-              v-if="row.amount === null"
-              class="missing"
-              >单价待定</span
-            >
-            <strong v-else>{{ money(row.amount) }}</strong>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="单件分摊（元/件）"
-          min-width="154"
-          align="right"
-        >
-          <template #default="{ row }">{{
-            money(output && row.amount !== null ? row.amount / output : null, 4)
-          }}</template>
-        </el-table-column>
-        <el-table-column
-          label="成本占比"
-          min-width="175"
-          align="right"
-        >
-          <template #default="{ row }">
-            <div
-              v-if="total"
-              class="share"
-            >
-              <el-progress
-                :percentage="(100 * row.amount) / total"
-                :show-text="false"
-                :stroke-width="7"
-              />
-              <span>{{ share.format(row.amount / total) }}</span>
-            </div>
-            <span v-else>—</span>
-          </template>
-        </el-table-column>
-      </el-table>
-    </section>
+      :materials="rows"
+      :total="total"
+      :output="output"
+      :can-edit="canEdit"
+      @select-source="selectSource"
+    />
 
     <RouteDialog
       v-model="showHistory"
@@ -456,11 +291,15 @@ function confirmPreview() {
 <style scoped>
 .cost-summary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+.inline-actions {
+  row-gap: 8px;
 }
 dl {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 0 16px 20px;
 }
 dl > div + div {
@@ -487,55 +326,9 @@ dl > div:last-child dd {
   background: var(--el-color-warning-light-9);
   line-height: 1.6;
 }
-.missing {
-  color: var(--el-color-warning-dark-2);
-}
 .secondary {
   color: var(--el-text-color-secondary);
   font-size: 12px;
-}
-.cost-table :deep(td.el-table__expanded-cell) {
-  padding: 0;
-}
-.batches {
-  padding: 6px 0 8px 44px;
-  background: var(--el-fill-color-lighter);
-  font-size: 13px;
-  overflow-x: auto;
-}
-.batches table {
-  width: 100%;
-  min-width: 740px;
-  text-align: right;
-  border-collapse: collapse;
-}
-.batches th,
-.batches td {
-  padding: 6px 12px;
-}
-.batches th {
-  color: var(--el-text-color-secondary);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.batches td {
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-.batches tr > :first-child {
-  text-align: left;
-}
-.batches .source {
-  width: 162px;
-  text-align: center;
-}
-.active {
-  color: var(--el-color-primary-dark-2);
-  font-weight: 600;
-}
-.share {
-  display: grid;
-  grid-template-columns: 1fr 66px;
-  align-items: center;
 }
 .history-heading,
 .history-values {
@@ -553,9 +346,9 @@ dl > div:last-child dd {
   padding: 12px;
   background: var(--el-fill-color-lighter);
 }
-@container (max-width: 520px) {
+@container (max-width: 680px) {
   dl {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
   dl > div + div {

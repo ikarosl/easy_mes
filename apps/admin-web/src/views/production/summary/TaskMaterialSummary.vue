@@ -1,11 +1,29 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { batchPriceSources, type BatchPriceSource } from '@mes/contracts/inventory';
+import { batchPriceSourceLabels } from '../../inventory/batch-pricing-presentation';
 import RouteDialog from '../../../components/RouteDialog.vue';
 import { formatQuantity } from '../work-orders/work-order-presentation';
-import { netIssued, type SummaryMaterial } from './summary-preview';
+import type { SummaryMaterial } from './summary-preview';
+import { money, sumAmount, type CostGroup } from './material-cost-preview';
 
-const props = defineProps<{ materials: SummaryMaterial[] }>();
-const filter = ref<'all' | 'added' | 'returned' | 'pending'>('all');
+const props = defineProps<{
+  materials: CostGroup[];
+  total: number | null;
+  output: number;
+  canEdit: boolean;
+}>();
+const emit = defineEmits<{
+  selectSource: [materialIndex: number, lineIndex: number, source: BatchPriceSource];
+}>();
+const quantityColumns = [
+  { key: 'issued', label: '已领' },
+  { key: 'returned', label: '已退' },
+  { key: 'net', label: '净领' },
+  { key: 'pending', label: '待领' },
+  { key: 'closed', label: '已关闭' },
+] as const;
+const filter = ref<'all' | 'added' | 'returned' | 'pending' | 'missing'>('all');
 const materialCode = ref('');
 const materialName = ref('');
 const batchCode = ref('');
@@ -20,25 +38,11 @@ function resetFilters() {
   batchCode.value = '';
 }
 
-const rows = computed(() =>
-  props.materials.map((material) => {
-    const issued = material.issues.reduce((sum, issue) => sum + issue.quantity, 0);
-    const net = material.issues.reduce((sum, issue) => sum + netIssued(issue), 0);
-    return {
-      ...material,
-      added: material.additions?.reduce((sum, addition) => sum + addition.quantity, 0) ?? 0,
-      issued,
-      pending: material.demand - issued - material.closed,
-      returned: issued - net,
-      net,
-    };
-  }),
-);
 function containsText(value: string, term: string) {
   return value.toLowerCase().includes(term.toLowerCase());
 }
 const filtered = computed(() =>
-  rows.value.filter(
+  props.materials.filter(
     (row) =>
       (filter.value === 'all' || row[filter.value] > 0) &&
       containsText(row.code, materialCode.value) &&
@@ -46,16 +50,30 @@ const filtered = computed(() =>
       (!batchCode.value || row.issues.some((issue) => containsText(issue.batch, batchCode.value))),
   ),
 );
+const share = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 2 });
+function summary({ columns }: { columns: { property?: string }[] }) {
+  const amount = sumAmount(filtered.value);
+  return columns.map(({ property }) => {
+    if (property === 'name')
+      return filtered.value.length === props.materials.length ? '合计' : '筛选小计';
+    if (property === 'amount') return money(amount);
+    if (property === 'share')
+      return props.total && amount !== null ? share.format(amount / props.total) : '—';
+    return '';
+  });
+}
 function hasIssues(row: SummaryMaterial) {
   return row.issues.length > 0;
 }
 const expandable = computed(() => filtered.value.filter(hasIssues).map((row) => row.code));
 const expanded = ref(expandable.value.slice(0, 1));
 const allExpanded = computed(
-  () => expandable.value.length > 0 && expanded.value.length === expandable.value.length,
+  () =>
+    expandable.value.length > 0 && expandable.value.every((code) => expanded.value.includes(code)),
 );
 watch([materialCode, materialName, batchCode, filter], () => {
-  expanded.value = hasSearch.value ? expandable.value : expandable.value.slice(0, 1);
+  expanded.value =
+    hasSearch.value || filter.value === 'missing' ? expandable.value : expandable.value.slice(0, 1);
 });
 function onExpand(_row: SummaryMaterial, openRows: SummaryMaterial[]) {
   expanded.value = openRows.map((row) => row.code);
@@ -85,6 +103,8 @@ const orderLines = computed(() => {
       <div class="detail-section-label">
         <strong>用料明细</strong>
         <small>{{ filtered.length }} 种物料</small>
+        <small v-if="batchCode">匹配的批次已标出，物料小计含全部批次。核算按整张任务计算。</small>
+        <small v-else-if="hasSearch || filter !== 'all'">核算按整张任务计算</small>
       </div>
       <div class="inline-actions">
         <el-radio-group
@@ -96,6 +116,7 @@ const orderLines = computed(() => {
           <el-radio-button value="added">有追加</el-radio-button>
           <el-radio-button value="returned">有退料</el-radio-button>
           <el-radio-button value="pending">有待领</el-radio-button>
+          <el-radio-button value="missing">缺少单价</el-radio-button>
         </el-radio-group>
         <el-button
           :disabled="!expandable.length"
@@ -138,6 +159,8 @@ const orderLines = computed(() => {
       class="material-table"
       :data="filtered"
       row-key="code"
+      :show-summary="filtered.length > 0"
+      :summary-method="summary"
       :row-expandable="hasIssues"
       :expand-row-keys="expanded"
       :empty-text="hasSearch || filter !== 'all' ? '未找到符合条件的物料' : '暂无用料需求'"
@@ -147,7 +170,7 @@ const orderLines = computed(() => {
         type="expand"
         width="44"
       >
-        <template #default="{ row }: { row: SummaryMaterial }">
+        <template #default="{ row }: { row: CostGroup }">
           <div class="batches">
             <table :aria-label="row.name + '领退料明细'">
               <thead>
@@ -173,12 +196,30 @@ const orderLines = computed(() => {
                   >
                     净领
                   </th>
+                  <th
+                    scope="col"
+                    class="price-source"
+                  >
+                    单价来源
+                  </th>
+                  <th
+                    scope="col"
+                    class="number"
+                  >
+                    单价（元）
+                  </th>
+                  <th
+                    scope="col"
+                    class="number"
+                  >
+                    金额（元）
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 <tr
-                  v-for="issue in row.issues"
-                  :key="issue.orderNo + '/' + issue.batch"
+                  v-for="(issue, index) in row.lines"
+                  :key="index"
                 >
                   <td :class="{ match: batchCode && containsText(issue.batch, batchCode) }">
                     {{ issue.batch }}
@@ -211,8 +252,42 @@ const orderLines = computed(() => {
                     </div>
                   </td>
                   <td class="number">{{ formatQuantity(issue.quantity) }}</td>
-                  <td class="number">{{ formatQuantity(issue.quantity - netIssued(issue)) }}</td>
-                  <td class="number">{{ formatQuantity(netIssued(issue)) }}</td>
+                  <td class="number">{{ formatQuantity(issue.quantity - issue.net) }}</td>
+                  <td class="number">{{ formatQuantity(issue.net) }}</td>
+                  <td class="price-source">
+                    <el-select
+                      v-if="canEdit"
+                      :model-value="issue.source"
+                      :aria-label="issue.batch + ' 单价来源'"
+                      :fit-input-width="false"
+                      @update:model-value="emit('selectSource', row.materialIndex, index, $event)"
+                    >
+                      <el-option
+                        v-for="source in batchPriceSources"
+                        :key="source"
+                        :label="batchPriceSourceLabels[source]"
+                        :value="source"
+                        :disabled="issue.priceInCents[source] === null"
+                      >
+                        {{ batchPriceSourceLabels[source] }}
+                        <span class="option-price">{{
+                          issue.priceInCents[source] === null
+                            ? '暂无单价'
+                            : money(issue.priceInCents[source]) + ' 元'
+                        }}</span>
+                      </el-option>
+                    </el-select>
+                    <span v-else>{{ batchPriceSourceLabels[issue.source] }}</span>
+                  </td>
+                  <td class="number">
+                    <span
+                      v-if="issue.price === null"
+                      class="pending"
+                      >待定</span
+                    >
+                    <span v-else>{{ money(issue.price) }}</span>
+                  </td>
+                  <td class="number">{{ money(issue.amount) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -221,7 +296,8 @@ const orderLines = computed(() => {
       </el-table-column>
       <el-table-column
         label="物料"
-        min-width="122"
+        prop="name"
+        min-width="102"
       >
         <template #default="{ row }">
           {{ row.name }}
@@ -231,12 +307,12 @@ const orderLines = computed(() => {
       <el-table-column
         prop="unit"
         label="单位"
-        width="72"
+        width="60"
         align="center"
       />
       <el-table-column
         label="需求量"
-        min-width="154"
+        min-width="144"
         align="right"
       >
         <template #default="{ row }">
@@ -256,43 +332,64 @@ const orderLines = computed(() => {
         </template>
       </el-table-column>
       <el-table-column
-        label="待领"
-        min-width="90"
+        v-for="column in quantityColumns"
+        :key="column.key"
+        :label="column.label"
+        :min-width="column.key === 'closed' ? 78 : 64"
         align="right"
       >
-        <template #default="{ row }">
-          <span :class="{ pending: row.pending }">{{ formatQuantity(row.pending) }}</span>
+        <template #default="{ row }: { row: CostGroup }">
+          <strong v-if="column.key === 'net'">{{ formatQuantity(row.net) }}</strong>
+          <span
+            v-else
+            :class="{ pending: column.key === 'pending' && row.pending }"
+            >{{ formatQuantity(row[column.key]) }}</span
+          >
         </template>
       </el-table-column>
       <el-table-column
-        label="已关闭"
-        min-width="90"
+        prop="amount"
+        label="材料费（元）"
+        min-width="128"
         align="right"
       >
-        <template #default="{ row }">{{ formatQuantity(row.closed) }}</template>
+        <template #default="{ row }: { row: CostGroup }">
+          <span
+            v-if="row.amount === null"
+            class="pending"
+            >缺少单价</span
+          >
+          <template v-else>
+            <strong>{{ money(row.amount) }}</strong>
+            <div
+              v-if="output"
+              class="secondary"
+            >
+              {{ money(row.amount / output, 4) }} 元/件
+            </div>
+          </template>
+        </template>
       </el-table-column>
       <el-table-column
-        label="已领"
-        min-width="90"
+        prop="share"
+        label="成本占比"
+        min-width="122"
         align="right"
       >
-        <template #default="{ row }">{{ formatQuantity(row.issued) }}</template>
-      </el-table-column>
-      <el-table-column
-        label="已退"
-        min-width="90"
-        align="right"
-      >
-        <template #default="{ row }">{{ formatQuantity(row.returned) }}</template>
-      </el-table-column>
-      <el-table-column
-        label="净领"
-        min-width="92"
-        align="right"
-      >
-        <template #default="{ row }"
-          ><strong>{{ formatQuantity(row.net) }}</strong></template
-        >
+        <template #default="{ row }: { row: CostGroup }">
+          <div
+            v-if="total && row.amount !== null"
+            class="share"
+          >
+            <el-progress
+              :percentage="(100 * row.amount) / total"
+              :show-text="false"
+              :stroke-width="6"
+            />
+            <span>{{ share.format(row.amount / total) }}</span>
+          </div>
+          <span v-else>—</span>
+        </template>
       </el-table-column>
     </el-table>
     <RouteDialog
@@ -424,7 +521,8 @@ const orderLines = computed(() => {
   font-weight: 600;
 }
 .batches {
-  padding: 6px 0 8px 44px;
+  padding: 6px 0 8px 36px;
+  overflow-x: auto;
   background: var(--el-fill-color-lighter);
   font-size: 13px;
 }
@@ -435,7 +533,8 @@ const orderLines = computed(() => {
 }
 .batches th,
 .batches td {
-  padding: 7px 12px;
+  padding: 6px 8px;
+  white-space: nowrap;
 }
 .batches :is(th, td):last-child {
   padding-right: 16px;
@@ -449,7 +548,22 @@ const orderLines = computed(() => {
 }
 .number {
   text-align: right;
-  width: 12%;
+}
+.price-source {
+  width: 150px;
+  text-align: center;
+}
+.price-source .el-select {
+  min-width: 126px;
+}
+.option-price {
+  margin-left: 12px;
+  font-weight: 400;
+}
+.share {
+  display: grid;
+  grid-template-columns: 1fr 64px;
+  align-items: center;
 }
 .match {
   font-weight: 600;

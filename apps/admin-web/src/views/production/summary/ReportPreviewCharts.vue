@@ -9,6 +9,7 @@ const props = defineProps<{
   groups: ReportGroup[];
   grouping: ReportGrouping;
   showDaily: boolean;
+  showComparison: boolean;
 }>();
 const days = computed(() => {
   const totals = new Map<string, { trackingQuantity: number; auxiliaryQuantity: number }>();
@@ -50,6 +51,7 @@ const columnWidth = computed(() => (props.grouping === 'operator' ? 76 : 116));
       </div>
     </section>
     <section
+      v-if="showComparison"
       :aria-label="comparisonTitle"
       :style="{ flexBasis: Math.max(360, groups.length * columnWidth + 48) + 'px' }"
     >

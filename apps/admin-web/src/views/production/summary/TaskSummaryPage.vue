@@ -2,71 +2,38 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { taskStatusMeta } from '../tasks/task-presentation';
-import { formatQuantity } from '../work-orders/work-order-presentation';
-import TaskProductionOverview from './TaskProductionOverview.vue';
-import TaskMaterialSummary from './TaskMaterialSummary.vue';
-import TaskCostSummary from './TaskCostSummary.vue';
 import ReportPreviewPanel from './ReportPreviewPanel.vue';
+import TaskProductionOverview from './TaskProductionOverview.vue';
+import TaskCostSummary from './TaskCostSummary.vue';
 import { previewTasks } from './summary-preview';
-import { processNames } from './report-preview';
 
 defineOptions({ name: 'TaskSummaryPage' });
 const router = useRouter();
 const route = useRoute();
-const view = ref('overview');
-const reportTask = ref('');
-const reportStep = ref('');
-const reportSession = ref(0);
-const taskNo = ref(previewTasks[0].taskNo);
-const task = computed(
-  () => previewTasks.find((item) => item.taskNo === taskNo.value) ?? previewTasks[0],
-);
+const view = ref<'reports' | 'costing'>('reports');
+const reportTaskNo = ref('');
+const task = ref(previewTasks[0]);
+const allTasks = computed(() => view.value === 'reports' && !reportTaskNo.value);
 const status = computed(() => taskStatusMeta(task.value.status));
 const output = computed(() => task.value.outputs.reduce((sum, row) => sum + row.quantity, 0));
-const inbound = computed(() =>
-  task.value.outputs.reduce((sum, row) => sum + (row.inboundNo ? row.quantity : 0), 0),
-);
-const quantities = computed(() => [
-  { label: '订单数量', value: task.value.planned },
-  { label: '已确认产出', value: output.value },
-  { label: '已入库', value: inbound.value },
-  { label: '待入库', value: output.value - inbound.value },
-]);
 
 watch(
   () => route.fullPath,
   () => {
     if (route.name !== 'production-task-summary') return;
-    const { view: next, task: taskParam, step } = route.query;
-    view.value =
-      next === 'materials' || next === 'costing' || next === 'reports' ? next : 'overview';
-    if (next !== 'reports') return;
-    const selected = previewTasks.find((item) => item.taskNo === taskParam);
-    reportTask.value = selected?.taskNo ?? '';
-    const options = selected ? selected.steps.map((_, i) => String(i + 1)) : processNames;
-    reportStep.value = typeof step === 'string' && options.includes(step) ? step : '';
+    view.value = route.query.view === 'costing' ? 'costing' : 'reports';
+    const selected = previewTasks.find((item) => item.taskNo === route.query.task);
+    // 从全部任务切到核算时沿用上次查看的任务，返回时保留跨任务报工筛选。
+    if (selected) task.value = selected;
+    reportTaskNo.value = selected?.taskNo ?? '';
   },
   { immediate: true },
 );
 
-function openReports(task: string, step: string) {
+function openView(next: string | number, taskNo = reportTaskNo.value) {
   void router.replace({
     name: 'production-task-summary',
-    query: { view: 'reports', task: task || undefined, step: step || undefined },
-  });
-}
-
-function showStepReports(order: number) {
-  reportSession.value++;
-  openReports(taskNo.value, String(order));
-}
-
-function changeView(next: string | number) {
-  if (next === view.value) return;
-  if (next === 'reports') return openReports(reportTask.value, reportStep.value);
-  void router.replace({
-    name: 'production-task-summary',
-    query: { view: next === 'overview' ? undefined : next },
+    query: { view: next === 'costing' ? 'costing' : 'reports', task: taskNo || undefined },
   });
 }
 </script>
@@ -76,59 +43,31 @@ function changeView(next: string | number) {
     <div class="summary-tabs">
       <el-tabs
         :model-value="view"
-        @tab-change="changeView"
+        @tab-change="openView"
       >
-        <el-tab-pane
-          label="生产概况"
-          name="overview"
-        />
         <el-tab-pane
           label="报工汇总"
           name="reports"
         />
         <el-tab-pane
-          label="用料汇总"
-          name="materials"
-        />
-        <el-tab-pane
-          label="成品核算"
+          label="用料与核算"
           name="costing"
         />
       </el-tabs>
-      <el-tag
-        type="warning"
-        size="small"
-        >示例数据</el-tag
-      >
-    </div>
-    <KeepAlive :max="1">
-      <ReportPreviewPanel
-        v-if="view === 'reports'"
-        :key="reportSession"
-        :task-no="reportTask"
-        :step="reportStep"
-        @select-scope="openReports"
-      />
-    </KeepAlive>
-    <section
-      v-if="view !== 'reports'"
-      class="context summary-panel"
-      aria-label="任务和产出"
-    >
       <div class="task-picker">
-        <div class="task-label">
-          <label for="summary-task">生产任务</label>
-          <el-tag
-            :type="status.type"
-            size="small"
-            >{{ status.label }}</el-tag
-          >
-        </div>
+        <label for="summary-task">生产任务</label>
         <el-select
           id="summary-task"
-          v-model="taskNo"
+          :model-value="allTasks ? '' : task.taskNo"
           filterable
+          placeholder="全部任务"
+          @change="openView(view, $event)"
         >
+          <el-option
+            v-if="view === 'reports'"
+            value=""
+            label="全部任务"
+          />
           <el-option
             v-for="item in previewTasks"
             :key="item.taskNo"
@@ -139,36 +78,36 @@ function changeView(next: string | number) {
             <span class="option-status">{{ taskStatusMeta(item.status).label }}</span>
           </el-option>
         </el-select>
-      </div>
-      <dl>
-        <div
-          v-for="entry in quantities"
-          :key="entry.label"
+        <el-tag
+          v-if="!allTasks"
+          :type="status.type"
+          size="small"
+          >{{ status.label }}</el-tag
         >
-          <dt>{{ entry.label }}</dt>
-          <dd>{{ formatQuantity(entry.value) }} <small>pcs</small></dd>
-        </div>
-      </dl>
-    </section>
+      </div>
+      <el-tag
+        type="warning"
+        size="small"
+        >示例数据</el-tag
+      >
+    </div>
 
     <TaskProductionOverview
-      v-show="view === 'overview'"
-      :key="taskNo"
+      v-if="view === 'reports' && !allTasks"
+      :key="task.taskNo"
       :task="task"
-      @show-reports="showStepReports"
+      :output="output"
     />
     <KeepAlive>
-      <TaskMaterialSummary
-        v-if="view === 'materials'"
-        :key="taskNo"
-        class="summary-panel"
-        :materials="task.materials"
+      <ReportPreviewPanel
+        v-if="view === 'reports'"
+        :task-no="reportTaskNo"
       />
     </KeepAlive>
     <KeepAlive>
       <TaskCostSummary
         v-if="view === 'costing'"
-        :key="taskNo"
+        :key="task.taskNo"
         :task="task"
         :output="output"
       />
@@ -186,14 +125,14 @@ function changeView(next: string | number) {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   border-bottom: 2px solid var(--el-border-color-light);
 }
 .summary-tabs .el-tabs {
   flex: 1;
   min-width: 0;
   margin-bottom: -2px;
-  --el-tabs-header-height: 40px;
+  --el-tabs-header-height: 46px;
 }
 .summary-tabs :deep(.el-tabs__header) {
   margin: 0;
@@ -221,24 +160,19 @@ function changeView(next: string | number) {
 .task-summary :deep(.el-table__inner-wrapper::before) {
   height: 0;
 }
-.context {
-  display: grid;
-  grid-template-columns: minmax(285px, 34%) 1fr;
-  gap: 24px;
-  align-items: center;
-  padding: 16px 20px;
-  margin-bottom: 16px;
-}
-.task-label {
+.task-picker {
   display: flex;
-  gap: 8px;
   align-items: center;
-  margin-bottom: 8px;
+  gap: 10px;
+  min-width: 0;
 }
-.task-label,
-dt {
-  font-size: 13px;
+.task-picker label {
+  flex: none;
   color: var(--el-text-color-regular);
+}
+.task-picker .el-select {
+  width: 312px;
+  min-width: 0;
 }
 .option-status {
   float: right;
@@ -246,48 +180,18 @@ dt {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
-dl {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  margin: 0;
-  border-left: 1px solid var(--el-border-color-lighter);
-}
-dl > div {
-  padding-left: clamp(12px, 3cqw, 44px);
-}
-dd {
-  margin: 6px 0 0;
-  color: var(--el-text-color-primary);
-  font-weight: 600;
-  font-size: 24px;
-}
-dl > div:nth-child(2) dd {
-  color: var(--el-color-primary);
-}
-dd small {
-  color: var(--el-text-color-secondary);
-  font-size: 13px;
-  font-weight: 400;
-}
-@container (max-width: 745px) {
-  .context {
-    grid-template-columns: 1fr;
-    gap: 16px;
+@container (width < 760px) {
+  .summary-tabs {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 12px;
   }
-  dl {
-    border: 0;
+  .task-picker {
+    order: 1;
+    width: 100%;
   }
-  dl > div {
-    padding: 0;
-  }
-  dd {
-    font-size: 20px;
-  }
-}
-@container (max-width: 400px) {
-  dl {
-    grid-template-columns: repeat(2, 1fr);
-    row-gap: 12px;
+  .task-picker .el-select {
+    flex: 1;
   }
 }
 </style>
