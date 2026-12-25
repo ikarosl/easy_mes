@@ -496,7 +496,8 @@
               随卡工序需逐盘确认报工，辅助报工可选择全部任务工序。
               <template v-if="canUploadSop()">
                 每道工序可选传一份 SOP，单份不超过 {{ TECHNICAL_FILE_MAX_SIZE_MIB }} MiB。建议使用
-                PDF 或图片，方便直接预览。保存后仅对本任务生效，下达后只能查看。
+                PDF 或图片。5 MiB 以内的文本 DXF 可试用线框和标注预览，DWG
+                暂不支持预览。保存后仅对本任务生效，下达后只能查看。
               </template>
             </InlineHint>
             <TaskStepList

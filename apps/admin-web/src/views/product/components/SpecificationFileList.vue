@@ -26,6 +26,11 @@
           @click="run(file.id, 'preview')"
           >预览</el-button
         >
+        <slot
+          v-else-if="canDownload && $slots.dxf && getFileExtension(file.originalName) === '.dxf'"
+          name="dxf"
+          :file="file"
+        />
         <el-text
           v-else-if="canDownload && previewOnly"
           type="info"
@@ -67,7 +72,7 @@ import {
   useTechnicalFileActions,
   type TechnicalFile,
 } from '../../../composables/use-technical-file-actions';
-import { canPreviewFile } from '../../../utils/file-preview';
+import { canPreviewFile, getFileExtension } from '../../../utils/file-preview';
 
 const props = withDefaults(
   defineProps<{
