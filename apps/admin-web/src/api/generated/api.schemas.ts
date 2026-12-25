@@ -4154,7 +4154,7 @@ export interface UploadProcessStepSopFormDto {
    * @maximum 4294967295
    */
   version: number;
-  file: Blob | File;
+  file: Blob;
 }
 
 export interface SetProcessStepDefaultSopDto {

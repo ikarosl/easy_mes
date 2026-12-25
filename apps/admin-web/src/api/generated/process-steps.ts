@@ -11,9 +11,7 @@ import type {
   ProcessStepOptionDto,
   ProcessStepPageDto,
   ProductStatusUpdateDto,
-  SetProcessStepDefaultSopDto,
   UpdateProcessStepDto,
-  UploadProcessStepSopFormDto,
 } from './api.schemas';
 
 import { apiRequest } from '../http';
@@ -109,46 +107,6 @@ export const setProcessStepStatus = (
     options,
   );
 };
-/**
- * @summary 上传并设置工序默认 SOP
- */
-export const uploadProcessStepSop = (
-  id: string,
-  uploadProcessStepSopFormDto: UploadProcessStepSopFormDto,
-  options?: SecondParameter<typeof apiRequest<ProcessStepDto>>,
-) => {
-  const formData = new FormData();
-  formData.append(`version`, uploadProcessStepSopFormDto.version.toString());
-  formData.append(`file`, uploadProcessStepSopFormDto.file);
-
-  return apiRequest<ProcessStepDto>(
-    {
-      url: `/api/product/process-steps/${encodeURIComponent(String(id))}/sop`,
-      method: 'POST',
-      headers: { 'Content-Type': 'multipart/form-data' },
-      data: formData,
-    },
-    options,
-  );
-};
-/**
- * @summary 关联已有 SOP 或移除默认 SOP
- */
-export const setProcessStepDefaultSop = (
-  id: string,
-  setProcessStepDefaultSopDto: SetProcessStepDefaultSopDto,
-  options?: SecondParameter<typeof apiRequest<ProcessStepDto>>,
-) => {
-  return apiRequest<ProcessStepDto>(
-    {
-      url: `/api/product/process-steps/${encodeURIComponent(String(id))}/default-sop`,
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      data: setProcessStepDefaultSopDto,
-    },
-    options,
-  );
-};
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -163,10 +121,4 @@ export type GetProcessStepResult = NonNullable<Awaited<ReturnType<typeof getProc
 export type UpdateProcessStepResult = NonNullable<Awaited<ReturnType<typeof updateProcessStep>>>;
 export type SetProcessStepStatusResult = NonNullable<
   Awaited<ReturnType<typeof setProcessStepStatus>>
->;
-export type UploadProcessStepSopResult = NonNullable<
-  Awaited<ReturnType<typeof uploadProcessStepSop>>
->;
-export type SetProcessStepDefaultSopResult = NonNullable<
-  Awaited<ReturnType<typeof setProcessStepDefaultSop>>
 >;

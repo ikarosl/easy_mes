@@ -2,7 +2,7 @@
 
 ## `process_steps` 保存哪些工序资料？
 
-每行是一道标准工序。产品模块写入工序资料，其他业务按工序 ID 建立引用。工序停用后保留原行及其 ID。谁能办理、默认 SOP 怎样维护，见[标准工序](../README.md)。
+每行是一道标准工序。产品模块写入工序资料，其他业务按工序 ID 建立引用。工序停用后保留原行及其 ID。办理权限和默认 SOP 的开放范围见[标准工序](../README.md)。
 
 | 字段 | 类型 | 可空 | 默认值或生成规则 | 含义 |
 | --- | --- | --- | --- | --- |
@@ -22,4 +22,4 @@
 
 `uk_process_steps_code` 按 `utf8mb4_0900_ai_ci` 比较工序编码。附件和办理人以 ID 关联。更新时先锁定工序并核对版本，写入成功后版本加一。标准工序供其他业务选用时，产品模块在办理事务中加共享锁并核对工序已启用。
 
-保存默认 SOP 时，通过[附件模块](../../../attachment/README.md)核对文件用途、状态和生命周期。工序记录、`product_process_step/default_sop` 引用和[成功操作审计](../../../../common/audit/docs/database.md#operation_log)同事务保存。停用工序时保留当前默认 SOP 引用。
+默认 SOP 的专用接口暂时关闭。在 [attachment_references](../../../attachment/docs/database.md#attachment_references) 中按 `owner_type = 'product_process_step'`、`owner_id` 为工序 ID 和 `slot = 'default_sop'` 查询。用 `attachment_id` 核对 `process_steps.default_sop_file_id`，按工序 ID 在[操作审计](../../../../common/audit/docs/database.md#operation_log)核对变更。停用工序时保留当前默认 SOP 引用。

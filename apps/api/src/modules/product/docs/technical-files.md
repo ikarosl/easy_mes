@@ -1,6 +1,6 @@
 # 产品技术文件
 
-产品模块提供规格书和 SOP 的文件入口。文件元数据、内容存储、回收和清理由[附件模块](../../attachment/README.md)负责。关联条件分别见[产品规格书](../README.md#产品怎样关联规格书)、[物料规格书](../materials/README.md#怎样管理物料规格书)和[工序默认 SOP](../processes/README.md#怎样上传或移除默认-sop)。
+产品模块提供规格书和 SOP 的通用文件接口。文件元数据、内容存储、回收和清理由[附件模块](../../attachment/README.md)负责。[标准工序默认 SOP](../processes/README.md#默认-sop-还能改吗)的专用接口已暂停，不影响[产品规格书](../README.md#产品怎样关联规格书)和[物料规格书](../materials/README.md#怎样管理物料规格书)。
 
 ## 怎样查询、上传或下载技术文件？
 
