@@ -11,6 +11,7 @@ import type {
   BatchPricePageQuery,
   InventoryBatchPricing,
   PurchaseLineInventoryReconciliation,
+  PurchaseLineReconciliationTotals,
   PurchaseStockPrice,
   ReconciliationBatch,
 } from '../../application/inventory-pricing.repository.js';
@@ -56,7 +57,23 @@ async function getPurchaseStockPrice(
   return pricePurchaseStock(quote, quantities.get(id) ?? '0');
 }
 
-export function getBatchPricing(batchId: string): Promise<InventoryBatchPricing> {
+async function readReconciliationTotals(
+  db: PoolConnection,
+  { purchaseOrderLineId, cumulativeInboundQuantity }: PurchaseStockPrice,
+): Promise<PurchaseLineReconciliationTotals> {
+  const linkedBatchInboundQuantity = await readLinkedBatchInboundQuantity(db, purchaseOrderLineId);
+  return {
+    linkedBatchInboundQuantity,
+    quantityDifference: (
+      BigInt(linkedBatchInboundQuantity) - BigInt(cumulativeInboundQuantity)
+    ).toString(),
+  };
+}
+
+export function getBatchPricing(
+  batchId: string,
+  includeReconciliation = false,
+): Promise<InventoryBatchPricing> {
   return withTransaction(async (db) => {
     const { version, materialId, purchaseOrderLineId, priceSource, manualUnitPrice } =
       await readResolvedPricingBatch(db, batchId);
@@ -74,6 +91,10 @@ export function getBatchPricing(batchId: string): Promise<InventoryBatchPricing>
       priceSource,
       manualUnitPrice,
       purchasePrice,
+      reconciliation:
+        includeReconciliation && purchasePrice
+          ? await readReconciliationTotals(db, purchasePrice)
+          : null,
       selectedUnitPrice: priceSource === null ? null : unitPrices[priceSource],
     };
   });
@@ -96,16 +117,12 @@ export function getPurchaseLineReconciliation(
 ): Promise<PurchaseLineInventoryReconciliation> {
   return withTransaction(async (db) => {
     const purchasePrice = await getPurchaseStockPrice(db, await requirePurchaseQuote(id));
-    const { cumulativeInboundQuantity } = purchasePrice;
-    const linkedBatchInboundQuantity = await readLinkedBatchInboundQuantity(db, id);
+    const totals = await readReconciliationTotals(db, purchasePrice);
     const batches = await readReconciliationBatches(db, id, query);
     return {
       purchasePrice,
-      linkedBatchInboundQuantity,
-      cumulativeInboundQuantity,
-      quantityDifference: (
-        BigInt(linkedBatchInboundQuantity) - BigInt(cumulativeInboundQuantity)
-      ).toString(),
+      cumulativeInboundQuantity: purchasePrice.cumulativeInboundQuantity,
+      ...totals,
       batches,
     };
   });

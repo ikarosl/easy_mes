@@ -11,6 +11,7 @@ import {
   type BatchPricingUpdateResult,
   type InventoryBatchPricing,
   type PurchaseLineInventoryReconciliation,
+  type PurchaseLineReconciliationTotals,
   type PurchasePriceStatus,
   type PurchaseStockPrice,
   type ReconciliationBatch,
@@ -47,6 +48,11 @@ class PricingPageDto {
   @ApiProperty({ type: Number }) pageSize!: number;
 }
 
+class PurchaseLineReconciliationTotalsDto implements PurchaseLineReconciliationTotals {
+  @ApiProperty(text) linkedBatchInboundQuantity!: string;
+  @ApiProperty(text) quantityDifference!: string;
+}
+
 export class InventoryBatchPricingDto implements InventoryBatchPricing {
   @ApiProperty(text) batchId!: string;
   @ApiProperty({ type: Number }) version!: number;
@@ -57,6 +63,8 @@ export class InventoryBatchPricingDto implements InventoryBatchPricing {
   @ApiProperty({ type: PurchaseStockPriceDto, nullable: true })
   purchasePrice!: PurchaseStockPriceDto | null;
   @ApiProperty(nullableText) selectedUnitPrice!: string | null;
+  @ApiProperty({ type: PurchaseLineReconciliationTotalsDto, nullable: true })
+  reconciliation!: PurchaseLineReconciliationTotalsDto | null;
 }
 
 export class ReconciliationBatchDto implements ReconciliationBatch {
@@ -80,11 +88,12 @@ export class ReconciliationBatchPageDto
   @ApiProperty({ type: [ReconciliationBatchDto] }) items!: ReconciliationBatchDto[];
 }
 
-export class PurchaseLineInventoryReconciliationDto implements PurchaseLineInventoryReconciliation {
+export class PurchaseLineInventoryReconciliationDto
+  extends PurchaseLineReconciliationTotalsDto
+  implements PurchaseLineInventoryReconciliation
+{
   @ApiProperty({ type: PurchaseStockPriceDto }) purchasePrice!: PurchaseStockPriceDto;
-  @ApiProperty(text) linkedBatchInboundQuantity!: string;
   @ApiProperty(text) cumulativeInboundQuantity!: string;
-  @ApiProperty(text) quantityDifference!: string;
   @ApiProperty({ type: ReconciliationBatchPageDto }) batches!: ReconciliationBatchPageDto;
 }
 

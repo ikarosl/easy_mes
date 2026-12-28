@@ -170,11 +170,9 @@ import { RouterLink, useRoute } from 'vue-router';
 import type {
   BatchPricingUpdateResultDto,
   InventoryBatchPricingDto,
-  PurchaseLineInventoryReconciliationDto,
 } from '../../api/generated/api.schemas';
 import {
   getInventoryBatchPricing,
-  getPurchaseLineInventoryReconciliation,
   updateInventoryBatchPricing,
 } from '../../api/generated/inventory-pricing';
 import InlineHint from '../../components/InlineHint.vue';
@@ -219,7 +217,11 @@ const canUpdate = computed(
 const canView = computed(() => auth.hasPermission(batchPricingPermissions.view));
 const pricing = shallowRef<InventoryBatchPricingDto>();
 const latest = shallowRef<InventoryBatchPricingDto>();
-const reconciliation = shallowRef<PurchaseLineInventoryReconciliationDto>();
+const reconciliation = computed(() => {
+  const entry = pricing.value;
+  if (!entry?.purchasePrice || !entry.reconciliation) return;
+  return { purchasePrice: entry.purchasePrice, ...entry.reconciliation };
+});
 const draft = ref<PricingDraft>();
 const showErrors = ref(false);
 const loading = ref(false);
@@ -290,10 +292,11 @@ async function load(reviewLatest = false): Promise<void> {
   loading.value = true;
   readError.value = '';
   try {
-    const { data } = await getInventoryBatchPricing(props.batchId, {
-      signal: current.signal,
-      skipErrorHandling: true,
-    });
+    const { data } = await getInventoryBatchPricing(
+      props.batchId,
+      { includeReconciliation: props.showReconciliation },
+      { signal: current.signal, skipErrorHandling: true },
+    );
     if (!current.isCurrent()) return;
     if (reviewLatest) {
       latest.value = data;
@@ -302,15 +305,6 @@ async function load(reviewLatest = false): Promise<void> {
       if (startEditing) {
         startEditing = false;
         edit();
-      }
-      reconciliation.value = undefined;
-      if (props.showReconciliation && data.purchaseOrderLineId) {
-        const { data: summary } = await getPurchaseLineInventoryReconciliation(
-          data.purchaseOrderLineId,
-          { page: 1, pageSize: 1 },
-          { signal: current.signal, skipErrorHandling: true },
-        );
-        if (current.isCurrent()) reconciliation.value = summary;
       }
     }
   } catch (cause) {

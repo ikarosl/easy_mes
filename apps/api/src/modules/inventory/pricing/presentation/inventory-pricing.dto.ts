@@ -2,8 +2,17 @@ import { batchPriceSources, type BatchPriceSource } from '@mes/contracts/invento
 import { PURCHASE_ORDER_AMOUNT_TEXT_MAX_LENGTH } from '@mes/utils/procurement-amount';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, Matches, MaxLength, ValidateBy } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  ValidateBy,
+} from 'class-validator';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
+import { toQueryBoolean } from '../../../../presentation/http/query-transform.js';
 import { InventoryVersionDto } from '../../presentation/http/inventory.dto.js';
 import type { BatchPricingUpdate } from '../application/inventory-pricing.repository.js';
 
@@ -16,6 +25,17 @@ export class PricingBatchParamDto {
   @ApiProperty(idField)
   @validId()
   batchId!: string;
+}
+
+export class BatchPricingQueryDto {
+  @ApiPropertyOptional({
+    default: false,
+    description: '有采购取价依据时，同时核对该采购行关联批次的累计入库量和差额。',
+  })
+  @IsOptional()
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  includeReconciliation?: boolean;
 }
 
 export class InventoryPurchaseLineParamDto {

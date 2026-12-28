@@ -6,6 +6,7 @@
  */
 import type {
   BatchPricingUpdateResultDto,
+  GetInventoryBatchPricingParams,
   GetPurchaseLineInventoryReconciliationParams,
   InventoryBatchPricingDto,
   PurchaseLineInventoryReconciliationDto,
@@ -21,10 +22,15 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
  */
 export const getInventoryBatchPricing = (
   batchId: string,
+  params?: GetInventoryBatchPricingParams,
   options?: SecondParameter<typeof apiRequest<InventoryBatchPricingDto>>,
 ) => {
   return apiRequest<InventoryBatchPricingDto>(
-    { url: `/api/inventory/batches/${encodeURIComponent(String(batchId))}/pricing`, method: 'GET' },
+    {
+      url: `/api/inventory/batches/${encodeURIComponent(String(batchId))}/pricing`,
+      method: 'GET',
+      params,
+    },
     options,
   );
 };

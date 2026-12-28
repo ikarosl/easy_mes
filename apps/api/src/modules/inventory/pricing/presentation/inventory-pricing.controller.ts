@@ -26,6 +26,7 @@ import {
   PurchaseLineInventoryReconciliationDto,
 } from './inventory-pricing-result.dto.js';
 import {
+  BatchPricingQueryDto,
   InventoryPurchaseLineParamDto,
   PricingBatchParamDto,
   UpdateInventoryBatchPricingDto,
@@ -46,8 +47,11 @@ export class InventoryPricingController {
   @ApiOperation({ operationId: 'getInventoryBatchPricing', summary: '查看物料批次单价' })
   @ApiOkResponse({ type: InventoryBatchPricingDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
-  getBatchPricing(@Param() { batchId }: PricingBatchParamDto) {
-    return this.pricing.getBatchPricing(batchId);
+  getBatchPricing(
+    @Param() { batchId }: PricingBatchParamDto,
+    @Query() { includeReconciliation }: BatchPricingQueryDto,
+  ) {
+    return this.pricing.getBatchPricing(batchId, includeReconciliation);
   }
 
   @Patch('inventory/batches/:batchId/pricing')

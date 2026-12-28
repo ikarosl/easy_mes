@@ -31,6 +31,7 @@ export interface BatchPricingSettings {
 export interface InventoryBatchPricing extends BatchPricingSettings {
   purchasePrice: PurchaseStockPrice | null;
   selectedUnitPrice: string | null;
+  reconciliation: PurchaseLineReconciliationTotals | null;
 }
 
 export interface ReconciliationBatch {
@@ -47,11 +48,14 @@ export interface ReconciliationBatch {
   manualUnitPrice: string | null;
 }
 
-export interface PurchaseLineInventoryReconciliation {
-  purchasePrice: PurchaseStockPrice;
+export interface PurchaseLineReconciliationTotals {
   linkedBatchInboundQuantity: string;
-  cumulativeInboundQuantity: string;
   quantityDifference: string;
+}
+
+export interface PurchaseLineInventoryReconciliation extends PurchaseLineReconciliationTotals {
+  purchasePrice: PurchaseStockPrice;
+  cumulativeInboundQuantity: string;
   batches: InventoryPage<ReconciliationBatch>;
 }
 
@@ -75,7 +79,10 @@ export interface BatchPricingUpdateResult {
 export type BatchPricePageQuery = Pick<StockSearch, 'page' | 'pageSize' | 'keyword'>;
 
 export abstract class InventoryPricingRepository {
-  abstract getBatchPricing(batchId: string): Promise<InventoryBatchPricing>;
+  abstract getBatchPricing(
+    batchId: string,
+    includeReconciliation?: boolean,
+  ): Promise<InventoryBatchPricing>;
   abstract getPurchaseLineReconciliation(
     id: string,
     query: BatchPricePageQuery,

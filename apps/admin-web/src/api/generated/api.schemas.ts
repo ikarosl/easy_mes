@@ -3078,6 +3078,11 @@ export interface PurchaseStockPriceDto {
   purchasePriceStatus: PurchaseStockPriceDtoPurchasePriceStatus;
 }
 
+export interface PurchaseLineReconciliationTotalsDto {
+  linkedBatchInboundQuantity: string;
+  quantityDifference: string;
+}
+
 /**
  * @nullable
  */
@@ -3103,6 +3108,7 @@ export interface InventoryBatchPricingDto {
   purchasePrice: PurchaseStockPriceDto | null;
   /** @nullable */
   selectedUnitPrice: string | null;
+  reconciliation: PurchaseLineReconciliationTotalsDto | null;
 }
 
 /**
@@ -3184,10 +3190,10 @@ export interface ReconciliationBatchPageDto {
 }
 
 export interface PurchaseLineInventoryReconciliationDto {
-  purchasePrice: PurchaseStockPriceDto;
   linkedBatchInboundQuantity: string;
-  cumulativeInboundQuantity: string;
   quantityDifference: string;
+  purchasePrice: PurchaseStockPriceDto;
+  cumulativeInboundQuantity: string;
   batches: ReconciliationBatchPageDto;
 }
 
@@ -9288,6 +9294,11 @@ export type ListProductionReturnCandidatesParams = {
   keyword?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
+};
+
+export type GetInventoryBatchPricingParams = {
+  /** 有采购取价依据时，同时核对该采购行关联批次的累计入库量和差额。 */
+  includeReconciliation?: boolean;
 };
 
 export type GetPurchaseLineInventoryReconciliationParams = {

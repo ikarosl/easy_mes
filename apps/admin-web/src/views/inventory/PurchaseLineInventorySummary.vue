@@ -5,7 +5,7 @@
     size="small"
   >
     <el-descriptions-item label="累计实收">
-      {{ formatInventoryQuantity(result.cumulativeInboundQuantity) }} {{ unit }}
+      {{ formatInventoryQuantity(result.purchasePrice.cumulativeInboundQuantity) }} {{ unit }}
     </el-descriptions-item>
     <el-descriptions-item label="关联批次累计入库量">
       {{ formatInventoryQuantity(result.linkedBatchInboundQuantity) }} {{ unit }}
@@ -32,7 +32,12 @@ import InlineHint from '../../components/InlineHint.vue';
 import { purchaseStockPriceLabel } from './batch-pricing-presentation';
 import { formatInventoryQuantity } from './inventory-presentation';
 
-const props = defineProps<{ result: PurchaseLineInventoryReconciliationDto }>();
+const props = defineProps<{
+  result: Pick<
+    PurchaseLineInventoryReconciliationDto,
+    'purchasePrice' | 'linkedBatchInboundQuantity' | 'quantityDifference'
+  >;
+}>();
 const unit = computed(() => props.result.purchasePrice.unit);
 const positive = computed(() => BigInt(props.result.quantityDifference) > 0n);
 </script>
