@@ -45,7 +45,8 @@ import {
   TaskMaterialCloseResultDto,
   TaskMaterialDemandIdParamDto,
   TaskMaterialDemandPageDto,
-  TaskMaterialDemandGroupDemandsQueryDto,
+  TaskMaterialDemandQueryDto,
+  TaskMaterialDemandStatusQueryDto,
   TaskMaterialDemandGroupPageDto,
   TaskMaterialRequestIdParamDto,
   TaskMaterialPreviewDto,
@@ -73,11 +74,14 @@ export class TaskMaterialDemandController {
 
   @Get()
   @RequirePermission(taskPermissions.view)
-  @ApiOperation({ operationId: 'listTaskMaterialDemands', summary: '查询任务的用料需求' })
+  @ApiOperation({
+    operationId: 'listTaskMaterialDemands',
+    summary: '查询任务的用料需求，可按状态和需求行筛选',
+  })
   @ApiOkResponse({ type: TaskMaterialDemandPageDto })
   list(
     @Param() { id }: WorkOrderIdParamDto,
-    @Query() query: WorkOrderPageQueryDto,
+    @Query() query: TaskMaterialDemandQueryDto,
   ): Promise<TaskMaterialDemandPageDto> {
     return this.service.list(id, query);
   }
@@ -188,9 +192,9 @@ export class TaskMaterialDemandGroupController {
   @ApiOkResponse({ type: TaskMaterialDemandPageDto })
   listGroupDemands(
     @Param() { id, requestId }: TaskMaterialRequestIdParamDto,
-    @Query() query: TaskMaterialDemandGroupDemandsQueryDto,
+    @Query() query: TaskMaterialDemandStatusQueryDto,
   ): Promise<TaskMaterialDemandPageDto> {
-    return this.service.listGroupDemands(id, requestId, query);
+    return this.service.list(id, { ...query, requestId });
   }
 }
 

@@ -74,7 +74,7 @@ export const listProductionTaskOutputs = (
   );
 };
 /**
- * @summary 查询任务的用料需求
+ * @summary 查询任务的用料需求，可按状态和需求行筛选
  */
 export const listTaskMaterialDemands = (
   id: string,

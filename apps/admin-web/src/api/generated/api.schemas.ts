@@ -9807,6 +9807,12 @@ export type ListTaskMaterialDemandsParams = {
    * @maximum 100
    */
   pageSize?: number;
+  status?: MaterialDemandStatus;
+  /**
+   * 仅核对本任务的指定需求行
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  demandId?: string;
 };
 
 export type ListTaskMaterialOptionsParams = {

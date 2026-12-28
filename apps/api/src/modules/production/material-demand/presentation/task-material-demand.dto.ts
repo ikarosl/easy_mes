@@ -380,11 +380,18 @@ export class TaskMaterialDemandGroupPageDto extends PageDto {
   items!: TaskMaterialDemandGroupDto[];
 }
 
-export class TaskMaterialDemandGroupDemandsQueryDto extends WorkOrderPageQueryDto {
+export class TaskMaterialDemandStatusQueryDto extends WorkOrderPageQueryDto {
   @ApiPropertyOptional({ enum: materialDemandStatuses, enumName: 'MaterialDemandStatus' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(materialDemandStatuses)
   status?: MaterialDemandStatus;
+}
+
+export class TaskMaterialDemandQueryDto extends TaskMaterialDemandStatusQueryDto {
+  @ApiPropertyOptional({ ...databaseId, description: '仅核对本任务的指定需求行' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
+  demandId?: string;
 }
 
 export class TaskMaterialRequestIdParamDto extends WorkOrderIdParamDto {

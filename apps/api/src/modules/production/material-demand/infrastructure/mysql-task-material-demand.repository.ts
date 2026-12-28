@@ -22,6 +22,7 @@ import {
   type CreateTaskMaterialRequest,
   type PreparedTaskMaterialLine,
   type StoredTaskMaterialDemand,
+  type TaskMaterialDemandFilter,
   type TaskMaterialDemandGroupPage,
   type TaskMaterialTask,
 } from '../application/task-material-demand.repository.js';
@@ -64,11 +65,29 @@ const demandFrom = `FROM production_material_request r
   JOIN production_material_demand d ON d.request_id = r.id`;
 const taskScope = 'WHERE r.task_id = CAST(? AS UNSIGNED)';
 
+function demandScope(taskId: string, filter: TaskMaterialDemandFilter = {}) {
+  const conditions = [taskScope];
+  const values = [taskId];
+  if (filter.requestId) {
+    conditions.push('r.id = CAST(? AS UNSIGNED)');
+    values.push(filter.requestId);
+  }
+  if (filter.demandId) {
+    conditions.push('d.id = CAST(? AS UNSIGNED)');
+    values.push(filter.demandId);
+  }
+  if (filter.status) {
+    // 确认和更正领料时同步更新需求状态。按待领状态核对与保存时锁定的行一致。
+    conditions.push('d.status = ?');
+    values.push(filter.status);
+  }
+  return { where: conditions.join(' AND '), values };
+}
+
 async function readDemandLines(
   db: PoolConnection,
-  taskId: string,
+  scope: ReturnType<typeof demandScope>,
   page?: TaskPagination,
-  group?: { requestId: string; status?: MaterialDemandStatus },
 ): Promise<StoredTaskMaterialDemand[]> {
   const [rows] = await db.execute<StoredDemandRow[]>(
     `SELECT CAST(d.id AS CHAR) AS id, CAST(r.id AS CHAR) AS requestId,
@@ -82,16 +101,9 @@ async function readDemandLines(
       d.closed_quantity AS closedQuantity, d.status,
       CAST(d.retained_for_work_order_id AS CHAR) AS retainedForWorkOrderId, d.version
      ${demandFrom} LEFT JOIN (${materialDemandIssuedTotalsQuery()}) issued ON issued.demand_id = d.id
-     ${taskScope}
-     ${group ? 'AND r.id = CAST(? AS UNSIGNED)' : ''}
-     ${group?.status ? 'AND d.status = ?' : ''}
+     ${scope.where}
      ORDER BY r.id DESC, d.id ${page ? 'LIMIT ? OFFSET ?' : ''}`,
-    [
-      taskId,
-      ...(group ? [group.requestId] : []),
-      ...(group?.status ? [group.status] : []),
-      ...(page ? [page.pageSize, (page.page - 1) * page.pageSize] : []),
-    ],
+    [...scope.values, ...(page ? [page.pageSize, (page.page - 1) * page.pageSize] : [])],
   );
   return rows.map((row) => ({
     ...row,
@@ -118,19 +130,27 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
     await withTransaction((db) => readTask(db, taskId));
   }
 
-  list(id: string, page: TaskPagination): Promise<TaskPage<StoredTaskMaterialDemand>> {
+  list(
+    id: string,
+    page: TaskPagination,
+    filter: TaskMaterialDemandFilter,
+  ): Promise<TaskPage<StoredTaskMaterialDemand>> {
     return withTransaction(async (db) => {
-      await readTask(db, id);
-      const total = await countRows(db, demandFrom, taskScope, id);
+      // RequireVisibleTask 已核对任务存在和查看权限，指定分组时再核对分组归属。
+      if (filter.requestId && !(await requestBelongsToTask(db, id, filter.requestId))) {
+        throw new BusinessRuleError('not-found', taskErrorCodes.notFound, '需求分组不存在。');
+      }
+      const scope = demandScope(id, filter);
+      const total = await countRows(db, demandFrom, scope.where, ...scope.values);
       if (page.page > Math.ceil(total / page.pageSize)) return { total, items: [], ...page };
-      return { total, ...page, items: await readDemandLines(db, id, page) };
+      return { total, ...page, items: await readDemandLines(db, scope, page) };
     });
   }
 
   summary(taskId: string) {
     return withTransaction(async (db) => {
       const task = await readTask(db, taskId);
-      const demands = await readDemandLines(db, taskId);
+      const demands = await readDemandLines(db, demandScope(taskId));
       const issues = await readTaskMaterialIssues(db, taskId);
       return { task, demands, issues };
     });
@@ -183,27 +203,6 @@ export class MysqlTaskMaterialDemandRepository extends TaskMaterialDemandReposit
           outstandingQuantity: Number(row.outstandingQuantity),
           closedQuantity: Number(row.closedQuantity),
         })),
-      };
-    });
-  }
-
-  listGroupDemands(
-    taskId: string,
-    requestId: string,
-    page: TaskPagination,
-    status?: MaterialDemandStatus,
-  ): Promise<TaskPage<StoredTaskMaterialDemand>> {
-    return withTransaction(async (db) => {
-      await readTask(db, taskId);
-      if (!(await requestBelongsToTask(db, taskId, requestId))) {
-        throw new BusinessRuleError('not-found', taskErrorCodes.notFound, '需求分组不存在。');
-      }
-      const total = await countGroupDemandRows(db, taskId, requestId, status);
-      if (page.page > Math.ceil(total / page.pageSize)) return { total, items: [], ...page };
-      return {
-        total,
-        ...page,
-        items: await readDemandLines(db, taskId, page, { requestId, status }),
       };
     });
   }
@@ -367,11 +366,11 @@ async function countRows(
   db: PoolConnection,
   from: string,
   scope: string,
-  id: string,
+  ...values: string[]
 ): Promise<number> {
   const [[result]] = await db.execute<(RowDataPacket & { total: string })[]>(
     `SELECT COUNT(*) AS total ${from} ${scope}`,
-    [id],
+    values,
   );
   return Number(result.total);
 }
@@ -387,22 +386,6 @@ async function readRequestSummary(
     [taskId],
   );
   return { total: Number(result.total), initialConfirmed: Number(result.initialCount) > 0 };
-}
-
-async function countGroupDemandRows(
-  db: PoolConnection,
-  taskId: string,
-  requestId: string,
-  status?: MaterialDemandStatus,
-): Promise<number> {
-  const [[result]] = await db.execute<(RowDataPacket & { total: string })[]>(
-    `SELECT COUNT(*) AS total FROM production_material_request r
-     JOIN production_material_demand d ON d.request_id = r.id
-     WHERE r.task_id = CAST(? AS UNSIGNED) AND r.id = CAST(? AS UNSIGNED)
-     ${status ? 'AND d.status = ?' : ''}`,
-    [taskId, requestId, ...(status ? [status] : [])],
-  );
-  return Number(result.total);
 }
 
 async function requestBelongsToTask(
