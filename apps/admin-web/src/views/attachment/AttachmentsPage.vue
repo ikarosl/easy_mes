@@ -5,11 +5,11 @@
       class="query-panel"
       @submit.prevent="!pending && list.search()"
     >
-      <el-form-item label="文件名"
+      <el-form-item label="关键字"
         ><el-input
           v-model="list.query.keyword"
           clearable
-          placeholder="搜索文件名"
+          placeholder="文件名或版本号"
           v-bind="textLimit(defaultKeywordLimit)"
       /></el-form-item>
       <el-form-item label="类型"

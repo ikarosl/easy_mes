@@ -291,7 +291,10 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
     parameters: (string | number)[],
   ): void {
     if (!keyword) return;
-    conditions.push('(file_name LIKE ? OR original_name LIKE ? OR version_no LIKE ?)');
-    parameters.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+    const pattern = `%${keyword.replace(/[!%_]/g, '!$&')}%`;
+    conditions.push(
+      "(file_name LIKE ? ESCAPE '!' OR original_name LIKE ? ESCAPE '!' OR version_no LIKE ? ESCAPE '!')",
+    );
+    parameters.push(pattern, pattern, pattern);
   }
 }
