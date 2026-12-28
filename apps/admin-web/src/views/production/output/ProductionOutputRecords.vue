@@ -184,7 +184,7 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import type {
   ProductionOutputRecordDto,
-  WorkOrderFinalOutputDto,
+  ProductionTaskOutputSummaryDto,
 } from '../../../api/generated/api.schemas';
 import { listProductionTaskOutputs } from '../../../api/generated/production-tasks';
 import { listWorkOrderOutputs } from '../../../api/generated/work-orders';
@@ -203,7 +203,7 @@ import { lastOutputChange } from './output-changes';
 const props = defineProps<{
   kind: 'task' | 'workOrder';
   compact?: boolean;
-  owner: { id: string; productCode?: string | null; finalOutput: WorkOrderFinalOutputDto };
+  owner: { id: string; productCode?: string | null; finalOutput: ProductionTaskOutputSummaryDto };
   visible: boolean;
   scope: WorkOrderPageScope;
   canRevoke?: boolean;

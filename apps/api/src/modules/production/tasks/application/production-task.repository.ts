@@ -67,25 +67,55 @@ export interface TaskWithOrder extends TaskRecord {
   workOrderStatus: WorkOrderStatus | null;
 }
 
-export interface TaskItem extends TaskWithOrder {
-  finalOutput: WorkOrderFinalOutput;
+export type TaskListRecord = Pick<
+  TaskWithOrder,
+  | 'id'
+  | 'taskNo'
+  | 'taskType'
+  | 'workOrderId'
+  | 'workOrderNo'
+  | 'workOrderStatus'
+  | 'productModel'
+  | 'marketOwnerId'
+  | 'productId'
+  | 'productCode'
+  | 'productName'
+  | 'unit'
+  | 'ownerId'
+  | 'plannedQuantity'
+  | 'planEndDate'
+  | 'routeId'
+  | 'status'
+  | 'materialStatus'
+  | 'releasedAt'
+>;
+
+interface TaskOwners {
   marketOwnerName: string | null;
   ownerName: string | null;
   ownerEnabled: boolean | null;
+}
+
+export interface TaskItem extends TaskListRecord, TaskOwners {
+  finalOutput: Pick<
+    WorkOrderFinalOutput,
+    'availableQuantity' | 'inboundQuantity' | 'pendingInboundQuantity' | 'confirmedOutputCount'
+  >;
+}
+
+export interface TaskDetail extends TaskWithOrder, TaskOwners {
+  finalOutput: WorkOrderFinalOutput;
   releasedByName: string | null;
   startedByName: string | null;
   completedByName: string | null;
   cancelledByName: string | null;
+  workOrderType: WorkOrderType | null;
+  steps: TaskStepDetail[];
+  workOrderAllocation: TaskWorkOrderAllocation | null;
 }
 
 export interface TaskStepDetail extends TaskStep {
   sopFiles: { id: string; originalName: string }[];
-}
-
-export interface TaskDetail extends TaskItem {
-  workOrderType: WorkOrderType | null;
-  steps: TaskStepDetail[];
-  workOrderAllocation: TaskWorkOrderAllocation | null;
 }
 
 export interface TaskStoredDetail extends TaskWithOrder {
@@ -123,7 +153,7 @@ export type TaskChange =
 
 export abstract class ProductionTaskRepository {
   abstract suggestNumber(): Promise<string>;
-  abstract list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>>;
+  abstract list(filter: TaskListFilter): Promise<TaskPage<TaskListRecord>>;
   abstract listOptions(filter: TaskOptionFilter): Promise<TaskPage<TaskOption>>;
   abstract listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>>;
   abstract find(id: string): Promise<TaskStoredDetail>;

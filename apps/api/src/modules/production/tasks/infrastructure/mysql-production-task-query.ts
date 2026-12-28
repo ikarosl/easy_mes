@@ -5,6 +5,7 @@ import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import { readWorkOrderTaskTotals } from '../../infrastructure/mysql-work-order-task-totals.js';
 import type {
   TaskListFilter,
+  TaskListRecord,
   TaskOption,
   TaskOptionFilter,
   TaskPage,
@@ -23,7 +24,7 @@ import {
   type TaskWorkOrder,
 } from '../domain/production-task.js';
 
-interface TaskRow extends RowDataPacket {
+interface TaskListRow extends RowDataPacket {
   id: string;
   task_no: string;
   task_type: TaskRecord['taskType'];
@@ -36,13 +37,16 @@ interface TaskRow extends RowDataPacket {
   market_owner_id: string | null;
   product_model: string | null;
   planned_quantity: number;
-  plan_start_date: string | null;
   plan_end_date: string | null;
   route_id: string | null;
-  route_code: string | null;
   status: TaskRecord['status'];
-  remark: string | null;
   released_at: string | null;
+}
+
+interface TaskRow extends TaskListRow {
+  plan_start_date: string | null;
+  route_code: string | null;
+  remark: string | null;
   released_by: string | null;
   started_at: string | null;
   started_by: string | null;
@@ -59,13 +63,13 @@ interface TaskRow extends RowDataPacket {
   version: number;
 }
 
-interface TaskWithOrderRow extends TaskRow {
+interface TaskWithOrderRow extends TaskListRow {
   material_status: TaskWithOrder['materialStatus'];
   work_order_no: string | null;
   work_order_status: TaskWorkOrder['status'] | null;
 }
 
-interface TaskDetailRow extends TaskWithOrderRow {
+interface TaskDetailRow extends TaskWithOrderRow, TaskRow {
   work_order_type: TaskWorkOrder['orderType'] | null;
   work_order_planned_quantity: number | null;
   work_order_unit: string | null;
@@ -98,12 +102,13 @@ interface CountRow extends RowDataPacket {
   total: string;
 }
 
-const taskColumns = `t.id, t.task_no, t.task_type,t.market_owner_id,t.product_model, t.work_order_id, t.product_id, t.product_code,
-  t.product_name, t.unit, t.owner_id, t.planned_quantity, t.plan_start_date, t.plan_end_date,
-  t.route_id, t.route_code, t.status, t.remark, t.released_at, t.released_by, t.started_at,
+const taskListColumns = `t.id, t.task_no, t.task_type, t.market_owner_id, t.product_model, t.work_order_id,
+  t.product_id, t.product_code, t.product_name, t.unit, t.owner_id, t.planned_quantity,
+  t.plan_end_date, t.route_id, t.status, t.released_at`;
+const taskColumns = `${taskListColumns}, t.plan_start_date, t.route_code, t.remark, t.released_by, t.started_at,
   t.started_by, t.completed_at, t.completed_by, t.finish_mode, t.finish_reason, t.cancelled_at,
   t.cancelled_by, t.cancel_reason, t.created_by, t.created_at, t.updated_at, t.version`;
-const taskWithOrderColumns = `${taskColumns}, w.work_order_no, w.status AS work_order_status,
+const orderAndMaterialColumns = `w.work_order_no, w.status AS work_order_status,
   CASE WHEN EXISTS (
     SELECT 1 FROM production_material_request r JOIN production_material_demand d ON d.request_id = r.id
     WHERE r.task_id = t.id AND d.status = 'open'
@@ -175,18 +180,21 @@ export async function listTaskOptions(
 export async function listTasks(
   db: PoolConnection,
   filter: TaskListFilter,
-): Promise<TaskPage<TaskWithOrder>> {
+): Promise<TaskPage<TaskListRecord>> {
   const { conditions, values } = taskConditions(filter);
   const rows = await readPage<TaskWithOrderRow>(
     db,
     filter,
-    taskWithOrderColumns,
+    `${taskListColumns}, ${orderAndMaterialColumns}`,
     taskWithOrderFrom,
     conditions,
     values,
     't.created_at DESC, t.id DESC',
   );
-  return { ...rows, items: rows.items.map(mapTaskWithOrder) };
+  return {
+    ...rows,
+    items: rows.items.map((row) => ({ ...mapTaskListFields(row), ...mapOrderAndMaterial(row) })),
+  };
 }
 
 export async function listOpenTaskWorkOrders(
@@ -264,7 +272,7 @@ export async function lockTaskWorkOrders(
 
 export async function readTaskDetail(db: PoolConnection, id: string): Promise<TaskStoredDetail> {
   const [[row]] = await db.execute<TaskDetailRow[]>(
-    `SELECT ${taskWithOrderColumns}, w.order_type AS work_order_type,
+    `SELECT ${taskColumns}, ${orderAndMaterialColumns}, w.order_type AS work_order_type,
        w.planned_quantity AS work_order_planned_quantity, w.unit AS work_order_unit
      FROM ${taskWithOrderFrom} WHERE t.id = CAST(? AS UNSIGNED)`,
     [id],
@@ -276,7 +284,8 @@ export async function readTaskDetail(db: PoolConnection, id: string): Promise<Ta
     [id],
   );
   const task = {
-    ...mapTaskWithOrder(row),
+    ...mapTask(row),
+    ...mapOrderAndMaterial(row),
     workOrderType: row.work_order_type,
     steps: steps.map(mapTaskStep),
   };
@@ -322,7 +331,7 @@ async function readPage<Row extends RowDataPacket>(
   return { items, total, page, pageSize };
 }
 
-function mapTask(row: TaskRow): TaskRecord {
+function mapTaskListFields(row: TaskListRow) {
   return {
     id: row.id,
     taskNo: row.task_no,
@@ -336,13 +345,19 @@ function mapTask(row: TaskRow): TaskRecord {
     productModel: row.product_model,
     ownerId: row.owner_id,
     plannedQuantity: row.planned_quantity,
-    planStartDate: row.plan_start_date,
     planEndDate: row.plan_end_date,
     routeId: row.route_id,
-    routeCode: row.route_code,
     status: row.status,
-    remark: row.remark,
     releasedAt: row.released_at === null ? null : toBeijingDateTime(row.released_at),
+  };
+}
+
+function mapTask(row: TaskRow): TaskRecord {
+  return {
+    ...mapTaskListFields(row),
+    planStartDate: row.plan_start_date,
+    routeCode: row.route_code,
+    remark: row.remark,
     releasedBy: row.released_by,
     startedAt: row.started_at === null ? null : toBeijingDateTime(row.started_at),
     startedBy: row.started_by,
@@ -360,9 +375,8 @@ function mapTask(row: TaskRow): TaskRecord {
   };
 }
 
-function mapTaskWithOrder(row: TaskWithOrderRow): TaskWithOrder {
+function mapOrderAndMaterial(row: TaskWithOrderRow) {
   return {
-    ...mapTask(row),
     materialStatus: row.material_status,
     workOrderNo: row.work_order_no,
     workOrderStatus:

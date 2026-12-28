@@ -276,7 +276,7 @@ export class WorkOrderCloseDto extends WorkOrderVersionDto {
 }
 
 export class WorkOrderFinalOutputDto implements WorkOrderFinalOutput {
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({ type: 'integer', minimum: 0, description: '累计已确认产出，包含待入库量。' })
   availableQuantity!: number;
 
   @ApiProperty({ type: 'integer', minimum: 0 })
@@ -288,10 +288,14 @@ export class WorkOrderFinalOutputDto implements WorkOrderFinalOutput {
   @ApiProperty({ type: 'integer', nullable: true, description: '没有已确认产出时，产量差额未知。' })
   plannedShortfallQuantity!: number | null;
 
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description: '有已确认产出的任务数。同一任务多次产出只计一次。',
+  })
   finalizedBatchCount!: number;
 
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({ type: 'integer', minimum: 0, description: '已确认产出笔数。' })
   confirmedOutputCount!: number;
 }
 

@@ -45,6 +45,7 @@ import {
   type TaskDetail,
   type TaskItem,
   type TaskListFilter,
+  type TaskListRecord,
   type TaskOption,
   type TaskOptionFilter,
   type TaskPage,
@@ -78,12 +79,25 @@ export class ProductionTaskService {
       ...pagination(query),
       keyword: query.keyword?.trim() || undefined,
     });
-    const users = await this.resolveUsers(page.items);
-    const routes = await this.resolveDraftRouteCodes(page.items);
+    const ownerIds = page.items.flatMap(({ ownerId, marketOwnerId }) => [ownerId, marketOwnerId]);
+    const users = await this.identity.findUserOptions(ownerIds.filter((id) => id !== null));
     const summaries = await this.outputs.summaries('task', page.items);
     return {
       ...page,
-      items: page.items.map((task) => displayTask(task, users, routes, summaries.get(task.id)!)),
+      items: page.items.map((task) => {
+        const { availableQuantity, inboundQuantity, pendingInboundQuantity, confirmedOutputCount } =
+          summaries.get(task.id)!;
+        return {
+          ...task,
+          ...taskOwners(task, users),
+          finalOutput: {
+            availableQuantity,
+            inboundQuantity,
+            pendingInboundQuantity,
+            confirmedOutputCount,
+          },
+        };
+      }),
     };
   }
 
@@ -566,12 +580,23 @@ function normalizeAction(action: TaskAction): TaskAction {
   return { ...action, reason };
 }
 
+function taskOwners(task: TaskListRecord, users: ReadonlyMap<string, IdentityUserOption>) {
+  const owner = task.ownerId ? users.get(task.ownerId) : undefined;
+  return {
+    marketOwnerName: task.marketOwnerId
+      ? (users.get(task.marketOwnerId)?.displayName ?? null)
+      : null,
+    ownerName: owner?.displayName ?? null,
+    ownerEnabled: owner?.enabled ?? null,
+  };
+}
+
 function displayTask(
   task: TaskWithOrder,
   users: ReadonlyMap<string, IdentityUserOption>,
   routes: ReadonlyMap<string, string>,
-  finalOutput: TaskItem['finalOutput'],
-): TaskItem {
+  finalOutput: TaskDetail['finalOutput'],
+) {
   const nameFor = (id: string | null) =>
     id === null ? null : (users.get(id)?.displayName ?? null);
   return {
@@ -581,9 +606,7 @@ function displayTask(
       task.status === 'draft' && task.routeId !== null
         ? (routes.get(task.routeId) ?? null)
         : task.routeCode,
-    marketOwnerName: nameFor(task.marketOwnerId),
-    ownerName: nameFor(task.ownerId),
-    ownerEnabled: task.ownerId ? (users.get(task.ownerId)?.enabled ?? null) : null,
+    ...taskOwners(task, users),
     releasedByName: nameFor(task.releasedBy),
     startedByName: nameFor(task.startedBy),
     completedByName: nameFor(task.completedBy),

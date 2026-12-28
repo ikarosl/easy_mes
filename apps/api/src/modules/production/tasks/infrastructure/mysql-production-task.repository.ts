@@ -21,6 +21,7 @@ import {
   type TaskCommandContext,
   type TaskDetail,
   type TaskListFilter,
+  type TaskListRecord,
   type TaskOption,
   type TaskOptionFilter,
   type TaskPage,
@@ -69,7 +70,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
     return suggestProductionNumber('production_batch');
   }
 
-  list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>> {
+  list(filter: TaskListFilter): Promise<TaskPage<TaskListRecord>> {
     return withTransaction((db) => listTasks(db, filter));
   }
 

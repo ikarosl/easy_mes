@@ -4987,7 +4987,10 @@ export interface WorkOrderTaskProgressDto {
 }
 
 export interface WorkOrderFinalOutputDto {
-  /** @minimum 0 */
+  /**
+   * 累计已确认产出，包含待入库量。
+   * @minimum 0
+   */
   availableQuantity: number;
   /** @minimum 0 */
   inboundQuantity: number;
@@ -4998,9 +5001,15 @@ export interface WorkOrderFinalOutputDto {
    * @nullable
    */
   plannedShortfallQuantity: number | null;
-  /** @minimum 0 */
+  /**
+   * 有已确认产出的任务数。同一任务多次产出只计一次。
+   * @minimum 0
+   */
   finalizedBatchCount: number;
-  /** @minimum 0 */
+  /**
+   * 已确认产出笔数。
+   * @minimum 0
+   */
   confirmedOutputCount: number;
 }
 
@@ -6171,13 +6180,22 @@ export const ProductionTaskType = {
   research: 'research',
 } as const;
 
-export type ProductionTaskFinishMode =
-  (typeof ProductionTaskFinishMode)[keyof typeof ProductionTaskFinishMode];
-
-export const ProductionTaskFinishMode = {
-  normal: 'normal',
-  early: 'early',
-} as const;
+export interface ProductionTaskOutputSummaryDto {
+  /**
+   * 累计已确认产出，包含待入库量。
+   * @minimum 0
+   */
+  availableQuantity: number;
+  /** @minimum 0 */
+  inboundQuantity: number;
+  /** @minimum 0 */
+  pendingInboundQuantity: number;
+  /**
+   * 已确认产出笔数。
+   * @minimum 0
+   */
+  confirmedOutputCount: number;
+}
 
 /**
  * @nullable
@@ -6204,12 +6222,6 @@ export const ProductionTaskItemDtoMaterialStatus = {
 } as const;
 
 export interface ProductionTaskItemDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  finalOutput: WorkOrderFinalOutputDto;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   taskNo: string;
@@ -6258,74 +6270,17 @@ export interface ProductionTaskItemDto {
    */
   plannedQuantity: number;
   /** @nullable */
-  planStartDate: string | null;
-  /** @nullable */
   planEndDate: string | null;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */
   routeId: string | null;
-  /** @nullable */
-  routeCode: string | null;
   status: ProductionTaskStatus;
   materialStatus: ProductionTaskItemDtoMaterialStatus;
-  /**
-   * @maxLength 500
-   * @nullable
-   */
-  remark: string | null;
   /** @nullable */
   releasedAt: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  releasedBy: string | null;
-  /** @nullable */
-  releasedByName: string | null;
-  /** @nullable */
-  startedAt: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  startedBy: string | null;
-  /** @nullable */
-  startedByName: string | null;
-  /** @nullable */
-  completedAt: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  completedBy: string | null;
-  /** @nullable */
-  completedByName: string | null;
-  finishMode: ProductionTaskFinishMode | null;
-  /**
-   * @maxLength 200
-   * @nullable
-   */
-  finishReason: string | null;
-  /** @nullable */
-  cancelledAt: string | null;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  cancelledBy: string | null;
-  /** @nullable */
-  cancelledByName: string | null;
-  /**
-   * @maxLength 200
-   * @nullable
-   */
-  cancelReason: string | null;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
+  finalOutput: ProductionTaskOutputSummaryDto;
 }
 
 export interface ProductionTaskPageDto {
@@ -6381,9 +6336,15 @@ export interface ProductionTaskStepDto {
   sopFiles: TaskStepSopFileDto[];
   /** 该工序是否随卡。 */
   enabled: boolean;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
+  /**
+   * 任务工序 ID，用于报工。技术准备预览时临时取路线步骤 ID，保存后以任务详情为准。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
   id: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
+  /**
+   * 路线步骤 ID，同一标准工序在路线中的不同位置各有一个 ID。
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
   routeStepId: string;
   /** @minimum 1 */
   stepOrder: number;
@@ -6431,6 +6392,14 @@ export interface ProductionTaskWorkOrderOptionPageDto {
   pageSize: number;
   items: ProductionTaskWorkOrderOptionDto[];
 }
+
+export type ProductionTaskFinishMode =
+  (typeof ProductionTaskFinishMode)[keyof typeof ProductionTaskFinishMode];
+
+export const ProductionTaskFinishMode = {
+  normal: 'normal',
+  early: 'early',
+} as const;
 
 export interface ProductionTaskWorkOrderAllocationDto {
   /**
@@ -6483,12 +6452,6 @@ export const ProductionTaskDetailDtoWorkOrderType = {
 } as const;
 
 export interface ProductionTaskDetailDto {
-  /**
-   * @minimum 1
-   * @maximum 4294967295
-   */
-  version: number;
-  finalOutput: WorkOrderFinalOutputDto;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   taskNo: string;
@@ -6537,25 +6500,31 @@ export interface ProductionTaskDetailDto {
    */
   plannedQuantity: number;
   /** @nullable */
-  planStartDate: string | null;
-  /** @nullable */
   planEndDate: string | null;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$
    */
   routeId: string | null;
-  /** @nullable */
-  routeCode: string | null;
   status: ProductionTaskStatus;
   materialStatus: ProductionTaskDetailDtoMaterialStatus;
+  /** @nullable */
+  releasedAt: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  finalOutput: WorkOrderFinalOutputDto;
+  /** @nullable */
+  planStartDate: string | null;
+  /** @nullable */
+  routeCode: string | null;
   /**
    * @maxLength 500
    * @nullable
    */
   remark: string | null;
-  /** @nullable */
-  releasedAt: string | null;
   /**
    * @nullable
    * @pattern ^[1-9][0-9]{0,19}$

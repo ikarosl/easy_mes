@@ -22,7 +22,7 @@ interface OutputTotalsRow extends RowDataPacket {
   available: string;
   received: string;
   outputCount: string;
-  tasks: string;
+  tasks: string | number;
 }
 
 type OutputRow = RowDataPacket &
@@ -74,12 +74,14 @@ export class MysqlOutputReadRepository extends OutputReadRepository {
   async summaries(scope: OutputScope, owners: readonly OutputOwner[]) {
     if (!owners.length) return new Map<string, WorkOrderFinalOutput>();
     const ownerId = ownerColumn[scope];
+    // 按任务分组时，每个有产出的分组都只包含一个任务。
+    const taskCount = scope === 'task' ? '1' : 'COUNT(DISTINCT o.task_id)';
     // 已更正产品的历史产出仍在明细里。汇总只相加同一产品、同一单位的有效产出。
     const [rows] = await withTransaction((db) =>
       db.execute<OutputTotalsRow[]>(
         `SELECT CAST(${ownerId} AS CHAR) AS ownerId, SUM(o.quantity) AS available,
           SUM(IF(d.production_output_id IS NULL, 0, o.quantity)) AS received,
-          COUNT(*) AS outputCount, COUNT(DISTINCT o.task_id) AS tasks
+          COUNT(*) AS outputCount, ${taskCount} AS tasks
         ${outputFrom}
         LEFT JOIN inbound_detail d ON d.production_output_id = o.id
         WHERE ${ownerId} IN (${owners.map(() => 'CAST(? AS UNSIGNED)').join(', ')})

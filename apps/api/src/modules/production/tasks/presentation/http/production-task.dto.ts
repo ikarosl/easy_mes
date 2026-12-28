@@ -340,10 +340,7 @@ export class FinishProductionTaskDto extends CloseTaskWithMaterialsDto {
   mode!: TaskFinishMode;
 }
 
-export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskItem {
-  @ApiProperty({ type: WorkOrderFinalOutputDto })
-  finalOutput!: WorkOrderFinalOutputDto;
-
+class ProductionTaskBaseDto {
   @ApiProperty(databaseId)
   id!: string;
 
@@ -396,16 +393,10 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   plannedQuantity!: number;
 
   @ApiProperty(nullableDate)
-  planStartDate!: string | null;
-
-  @ApiProperty(nullableDate)
   planEndDate!: string | null;
 
   @ApiProperty(nullableId)
   routeId!: string | null;
-
-  @ApiProperty(nullableString)
-  routeCode!: string | null;
 
   @ApiProperty(taskStatusEnum)
   status!: TaskItem['status'];
@@ -413,11 +404,95 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
   @ApiProperty({ type: String, enum: [...taskMaterialStatuses] })
   materialStatus!: TaskItem['materialStatus'];
 
-  @ApiProperty(nullableRemark)
-  remark!: string | null;
-
   @ApiProperty(nullableDateTime)
   releasedAt!: string | null;
+}
+
+export class ProductionTaskOutputSummaryDto extends PickType(WorkOrderFinalOutputDto, [
+  'availableQuantity',
+  'inboundQuantity',
+  'pendingInboundQuantity',
+  'confirmedOutputCount',
+] as const) {}
+
+export class ProductionTaskItemDto extends ProductionTaskBaseDto implements TaskItem {
+  @ApiProperty({ type: ProductionTaskOutputSummaryDto })
+  finalOutput!: ProductionTaskOutputSummaryDto;
+}
+
+export class TaskStepSopFileDto {
+  @ApiProperty(databaseId)
+  id!: string;
+
+  @ApiProperty()
+  originalName!: string;
+}
+
+export class ProductionTaskStepDto implements TaskStepDetail {
+  @ApiProperty({ type: [String] })
+  sopFileIds!: string[];
+
+  @ApiProperty({ type: [TaskStepSopFileDto] })
+  sopFiles!: TaskStepSopFileDto[];
+
+  @ApiProperty({ description: '该工序是否随卡。' })
+  enabled!: boolean;
+
+  @ApiProperty({
+    ...databaseId,
+    description: '任务工序 ID，用于报工。技术准备预览时临时取路线步骤 ID，保存后以任务详情为准。',
+  })
+  id!: string;
+
+  @ApiProperty({
+    ...databaseId,
+    description: '路线步骤 ID，同一标准工序在路线中的不同位置各有一个 ID。',
+  })
+  routeStepId!: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  stepOrder!: number;
+
+  @ApiProperty()
+  stepCode!: string;
+
+  @ApiProperty()
+  stepName!: string;
+
+  @ApiProperty(nullableString)
+  remark!: string | null;
+}
+
+export class ProductionTaskWorkOrderAllocationDto implements TaskWorkOrderAllocation {
+  @ApiProperty(plannedQuantity)
+  plannedQuantity!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description: '当前工单下所有未取消任务的订单数量之和。',
+  })
+  assignedQuantity!: number;
+
+  @ApiProperty()
+  unit!: string;
+}
+
+export class ProductionTaskDetailDto
+  extends IntersectionType(ProductionTaskBaseDto, WorkOrderVersionDto)
+  implements TaskDetail
+{
+  @ApiProperty({ type: WorkOrderFinalOutputDto })
+  finalOutput!: WorkOrderFinalOutputDto;
+
+  @ApiProperty(nullableDate)
+  planStartDate!: string | null;
+
+  @ApiProperty(nullableString)
+  routeCode!: string | null;
+
+  @ApiProperty(nullableRemark)
+  remark!: string | null;
 
   @ApiProperty(nullableId)
   releasedBy!: string | null;
@@ -469,61 +544,7 @@ export class ProductionTaskItemDto extends WorkOrderVersionDto implements TaskIt
 
   @ApiProperty(dateTime)
   updatedAt!: string;
-}
 
-export class TaskStepSopFileDto {
-  @ApiProperty(databaseId)
-  id!: string;
-
-  @ApiProperty()
-  originalName!: string;
-}
-
-export class ProductionTaskStepDto implements TaskStepDetail {
-  @ApiProperty({ type: [String] })
-  sopFileIds!: string[];
-
-  @ApiProperty({ type: [TaskStepSopFileDto] })
-  sopFiles!: TaskStepSopFileDto[];
-
-  @ApiProperty({ description: '该工序是否随卡。' })
-  enabled!: boolean;
-
-  @ApiProperty(databaseId)
-  id!: string;
-
-  @ApiProperty(databaseId)
-  routeStepId!: string;
-
-  @ApiProperty({ type: 'integer', minimum: 1 })
-  stepOrder!: number;
-
-  @ApiProperty()
-  stepCode!: string;
-
-  @ApiProperty()
-  stepName!: string;
-
-  @ApiProperty(nullableString)
-  remark!: string | null;
-}
-
-export class ProductionTaskWorkOrderAllocationDto implements TaskWorkOrderAllocation {
-  @ApiProperty(plannedQuantity)
-  plannedQuantity!: number;
-
-  @ApiProperty({
-    type: 'integer',
-    minimum: 0,
-    description: '当前工单下所有未取消任务的订单数量之和。',
-  })
-  assignedQuantity!: number;
-
-  @ApiProperty()
-  unit!: string;
-}
-
-export class ProductionTaskDetailDto extends ProductionTaskItemDto implements TaskDetail {
   @ApiProperty({ type: String, enum: [...workOrderTypes], nullable: true })
   workOrderType!: WorkOrderType | null;
 
