@@ -91,7 +91,7 @@ docker compose run -T --rm --no-deps --pull never api \
   node dist/scripts/ensure-technical-file-bucket.js
 ```
 
-*手动建桶*：在 minio管理后台中填写桶名:technical-file-bucket 这个桶名是 配置的环境变量名，上方脚本创建 也需要在compose 中进行配置，默认：technical-file-bucket
+手动建桶时，在 MinIO 控制台填写 API 实际使用的 `S3_BUCKET`。[API 模板](../compose/coolify/api.yml)默认使用 `mes-technical-files`。启用[附件备份](backup.md)时，核对 MinIO 资源的 `S3_BUCKET` 与 API 一致。
 
 启动 API 和 Web 后，按[部署验收步骤](coolify-single-server.md#部署与换库)检查依赖、登录和附件。
 

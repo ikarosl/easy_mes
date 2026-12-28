@@ -12,11 +12,18 @@ services:
     environment:
       MINIO_ROOT_USER: '{{environment.MES_SHARED_USER}}'
       MINIO_ROOT_PASSWORD: '{{environment.MES_SHARED_PASSWORD}}'
+      S3_BUCKET: ${S3_BUCKET:-mes-technical-files}
     volumes:
       - minio-restore-drill-01:/mnt/data
       - type: bind
         source: ./minio-restore-drill-01.license
         target: /run/secrets/minio.license
+      - /srv/easy-mes/backups/attachments:/backups
+      # 在 Coolify 的持久化存储中填写 infra/backup/backup-minio.sh 的内容。
+      - type: bind
+        source: ./backup-minio.sh
+        target: /scripts/backup-minio.sh
+        is_directory: false
     ports:
       - '${MINIO_CONSOLE_PORT:-19001}:9001'
     healthcheck:

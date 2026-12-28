@@ -8,5 +8,6 @@
 | 构建并推送镜像 | [镜像交付](runbooks/api-image-release.md) | [构建脚本](../scripts/build-image.mjs)、[API Dockerfile](docker/api.Dockerfile)、[Web Dockerfile](docker/web.Dockerfile) |
 | 配置服务器和证书 | [单机 Coolify 部署](runbooks/coolify-single-server.md) | [部署变量对照表](deploy.env.example)、[Nginx 模板](nginx/default.conf.template) |
 | 初始化数据库、管理员和附件桶 | [镜像内操作](runbooks/database-initialization.md) | [API Compose](compose/coolify/api.yml)、[数据库迁移](../packages/database/README.md#怎样执行迁移和降级) |
+| 配置 MySQL 全备、MinIO 增量备份和失败邮件 | [单机备份](runbooks/backup.md) | [数据库脚本](backup/backup-mysql.sh)、[附件脚本](backup/backup-minio.sh) |
 
 升级、换库、证书续期和恢复操作见[运维手册索引](runbooks/README.md)。真实凭据和许可证由对应环境保管。

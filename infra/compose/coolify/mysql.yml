@@ -10,10 +10,19 @@ services:
       MYSQL_USER: '{{environment.MES_SHARED_USER}}'
       MYSQL_PASSWORD: '{{environment.MES_SHARED_PASSWORD}}'
       MYSQL_ROOT_PASSWORD: '{{environment.MES_SHARED_PASSWORD}}'
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-3}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-3}
+      BACKUP_KEEP_HALF_YEARLY: ${BACKUP_KEEP_HALF_YEARLY:-2}
     ports:
       - '${MYSQL_PUBLIC_PORT:-13306}:3306'
     volumes:
       - mysql-data:/var/lib/mysql
+      - /srv/easy-mes/backups/database:/backups
+      # 在 Coolify 的持久化存储中填写 infra/backup/backup-mysql.sh 的内容。
+      - type: bind
+        source: ./backup-mysql.sh
+        target: /scripts/backup-mysql.sh
+        is_directory: false
     healthcheck:
       test: ['CMD', 'mysqladmin', 'ping', '--silent', '--protocol=tcp', '-h', '127.0.0.1']
       interval: 10s
