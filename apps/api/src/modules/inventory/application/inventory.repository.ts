@@ -205,7 +205,7 @@ export abstract class InventoryRepository {
   ): Promise<InventoryOrderDetail>;
   abstract listPurchaseInboundRecords(
     purchaseOrderLineId: string,
-    query: Pick<StockSearch, 'page' | 'pageSize'>,
+    query: Pick<StockSearch, 'page' | 'pageSize'> & { includePurchaseLineCheck?: boolean },
   ): Promise<PurchaseInboundRecordPage>;
   abstract listPurchaseInboundSources(
     query: PurchaseInboundSourceQuery,

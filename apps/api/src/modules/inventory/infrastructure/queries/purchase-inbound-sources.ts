@@ -3,6 +3,7 @@ import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import {
   listPurchaseInboundReceiptSources,
+  readPurchaseInboundLineCheck,
   readPurchaseInboundReceiptSources,
   type PurchaseInboundReceiptSource,
 } from '../../../procurement/receipts/public.js';
@@ -22,7 +23,11 @@ import {
 
 export function listPurchaseInboundRecords(
   purchaseOrderLineId: string,
-  { page = 1, pageSize = 10 }: Pick<StockSearch, 'page' | 'pageSize'>,
+  {
+    page = 1,
+    pageSize = 10,
+    includePurchaseLineCheck,
+  }: Pick<StockSearch, 'page' | 'pageSize'> & { includePurchaseLineCheck?: boolean },
 ): Promise<PurchaseInboundRecordPage> {
   return withTransaction(async (db) => {
     const scope = `${confirmedInboundFrom} AND ${purchaseInboundCondition}
@@ -39,6 +44,9 @@ export function listPurchaseInboundRecords(
       total: Number(summary.total),
       batchCount: Number(summary.batchCount),
       cumulativeInboundQuantity: summary.cumulativeInboundQuantity,
+      purchaseLineCheck: includePurchaseLineCheck
+        ? await readPurchaseInboundLineCheck(db, purchaseOrderLineId)
+        : null,
       items: [],
     };
     if (page > Math.ceil(result.total / pageSize)) return result;

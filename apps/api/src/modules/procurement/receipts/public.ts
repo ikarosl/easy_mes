@@ -16,4 +16,6 @@ export {
 export {
   hasPurchaseReceiptHistory,
   listPurchaseLineReceiptFacts,
+  readPurchaseInboundLineCheck,
+  type PurchaseInboundLineCheck,
 } from './infrastructure/queries/mysql-receipt-order-facts.js';

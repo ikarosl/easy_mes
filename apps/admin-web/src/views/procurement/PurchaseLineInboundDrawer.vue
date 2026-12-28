@@ -17,7 +17,7 @@
       <InventoryListRefresh
         label="刷新采购入库明细"
         :loading="loading"
-        @refresh="load"
+        @refresh="load()"
       />
     </div>
     <InlineHint
@@ -289,23 +289,53 @@ let pageSize = 10;
 function changePage(next: number, size = pageSize): void {
   page = next;
   pageSize = size;
-  void load();
+  void load(true);
 }
 
-async function load(): Promise<void> {
+function matchesLine(line: PurchaseLineDto, records: PurchaseInboundRecordPageDto): boolean {
+  const check = records.purchaseLineCheck;
+  return (
+    check?.version === line.version &&
+    check.receivedQuantity === line.receivedQuantity &&
+    records.cumulativeInboundQuantity === line.cumulativeInboundQuantity
+  );
+}
+
+async function load(paging = false): Promise<void> {
   if (!enabled.value || !reads.isActive()) return;
   const read = reads.begin(() => enabled.value);
   loading.value = true;
   error.value = '';
   const options = { signal: read.signal, skipErrorHandling: true };
   try {
-    const [{ data: order }, { data: records }] = await Promise.all([
-      getPurchaseOrder(props.line.orderId, options),
-      listPurchaseInboundRecords({ purchaseOrderLineId: props.line.id, page, pageSize }, options),
+    const previous = paging ? result.value : undefined;
+    const [current, { data: records }] = await Promise.all([
+      previous ? undefined : getPurchaseOrder(props.line.orderId, options),
+      listPurchaseInboundRecords(
+        {
+          purchaseOrderLineId: props.line.id,
+          page,
+          pageSize,
+          includePurchaseLineCheck: Boolean(previous),
+        },
+        options,
+      ),
     ]);
     if (!read.isCurrent()) return;
+    // 只有采购行版本、累计到货和累计入库都没变，才沿用已核对的金额。
+    if (previous && matchesLine(previous.line, records)) {
+      result.value = { ...previous, records };
+      return;
+    }
+    const order = current?.data ?? (await getPurchaseOrder(props.line.orderId, options)).data;
+    if (!read.isCurrent()) return;
     const line = order.lines.find((item) => item.id === props.line.id);
-    if (!line || line.cumulativeInboundQuantity !== records.cumulativeInboundQuantity) {
+    if (
+      !line ||
+      (previous
+        ? !matchesLine(line, records)
+        : line.cumulativeInboundQuantity !== records.cumulativeInboundQuantity)
+    ) {
       error.value = '采购行或入库数量已变化，请刷新后核对。';
       result.value = undefined;
       return;

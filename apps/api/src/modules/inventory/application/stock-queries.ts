@@ -7,6 +7,7 @@ import type {
 import type {
   PurchaseInboundReceiptQuery,
   PurchaseInboundReceiptSource,
+  PurchaseInboundLineCheck,
 } from '../../procurement/receipts/public.js';
 import type { PurchaseSourceLine } from '../../procurement/public.js';
 export type { InventoryKind, InventoryDirection };
@@ -271,6 +272,7 @@ export interface PurchaseInboundRecord {
 export interface PurchaseInboundRecordPage extends InventoryPage<PurchaseInboundRecord> {
   batchCount: number;
   cumulativeInboundQuantity: string;
+  purchaseLineCheck: PurchaseInboundLineCheck | null;
 }
 
 export interface PurchaseSourceOption extends PurchaseSourceLine {

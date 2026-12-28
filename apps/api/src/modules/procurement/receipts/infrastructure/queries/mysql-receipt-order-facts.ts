@@ -19,6 +19,30 @@ interface PurchaseLineReceiptFacts {
   singleReceiptNo: string | null;
 }
 
+const receivedTotal = 'SUM(CASE WHEN r.is_voided = 0 THEN l.received_quantity ELSE 0 END)';
+
+export interface PurchaseInboundLineCheck {
+  version: number;
+  receivedQuantity: string;
+}
+
+/** 采购行版本随改价和免收费调整递增。到货登记和作废须另外核对累计量。 */
+export async function readPurchaseInboundLineCheck(
+  db: PoolConnection,
+  purchaseOrderLineId: string,
+): Promise<PurchaseInboundLineCheck | null> {
+  const [[line]] = await db.execute<(RowDataPacket & PurchaseInboundLineCheck)[]>(
+    `SELECT p.version, CAST(${receivedTotal} AS CHAR) AS receivedQuantity
+     FROM procurement_order_line p
+     LEFT JOIN procurement_receipt_line l ON l.purchase_order_line_id = p.id
+     LEFT JOIN procurement_receipt r ON r.id = l.receipt_id
+     WHERE p.id = CAST(? AS UNSIGNED)
+     GROUP BY p.id, p.version`,
+    [purchaseOrderLineId],
+  );
+  return line ?? null;
+}
+
 /** 同一到货单内采购行唯一。作废单计入历史张数，有效数量只累计未作废单据。 */
 export async function listPurchaseLineReceiptFacts(
   db: PoolConnection,
@@ -33,7 +57,7 @@ export async function listPurchaseLineReceiptFacts(
     })[]
   >(
     `SELECT CAST(l.purchase_order_line_id AS CHAR) AS id,
-            CAST(SUM(CASE WHEN r.is_voided = 0 THEN l.received_quantity ELSE 0 END) AS CHAR) AS quantity,
+            CAST(${receivedTotal} AS CHAR) AS quantity,
             COUNT(*) AS receiptCount,
             CASE WHEN COUNT(*) = 1 THEN MAX(r.receipt_no) END AS singleReceiptNo
      FROM procurement_receipt r JOIN procurement_receipt_line l ON l.receipt_id = r.id

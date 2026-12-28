@@ -16,6 +16,7 @@ import {
   shipmentPermissions,
   type InventorySourceType,
 } from '@mes/contracts/inventory';
+import { purchaseOrderPermissions } from '@mes/contracts/procurement';
 import { permissionMatches } from '@mes/utils';
 import {
   Body,
@@ -456,7 +457,16 @@ export class InventoryController {
     summary: '按采购行查询已确认的采购入库明细',
   })
   @ApiOkResponse({ type: PurchaseInboundRecordPageDto })
-  listPurchaseInboundRecords(@Query() query: PurchaseInboundRecordsQueryDto) {
+  listPurchaseInboundRecords(
+    @Query() query: PurchaseInboundRecordsQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ) {
+    if (
+      query.includePurchaseLineCheck &&
+      !permissionMatches(actor.permissions, purchaseOrderPermissions.view)
+    ) {
+      throw new ForbiddenException('核对采购行需要查看采购单权限。');
+    }
     return this.inventory.listPurchaseInboundRecords(query.purchaseOrderLineId, query);
   }
 

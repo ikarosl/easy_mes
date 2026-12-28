@@ -2170,6 +2170,11 @@ export interface PurchaseInboundRecordDto {
   confirmedAt: string;
 }
 
+export interface PurchaseInboundLineCheckDto {
+  version: number;
+  receivedQuantity: string;
+}
+
 export interface PurchaseInboundRecordPageDto {
   page: number;
   pageSize: number;
@@ -2177,6 +2182,7 @@ export interface PurchaseInboundRecordPageDto {
   items: PurchaseInboundRecordDto[];
   batchCount: number;
   cumulativeInboundQuantity: string;
+  purchaseLineCheck: PurchaseInboundLineCheckDto | null;
 }
 
 export interface BatchDetailsUpdateDto {
@@ -9028,6 +9034,8 @@ export type ListPurchaseInboundRecordsParams = {
   pageSize?: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   purchaseOrderLineId: string;
+  /** 翻页时同时核对采购行版本和累计到货，需要查看采购单权限。 */
+  includePurchaseLineCheck?: boolean;
 };
 
 export type ConfirmInventoryOrderParams = {

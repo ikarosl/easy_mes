@@ -893,6 +893,10 @@ function stopExpanded(id: string): void {
 }
 
 async function loadExpanded(id: string): Promise<void> {
+  if (detailId.value === id) {
+    if (!detailLoading.value) await reloadDetail();
+    return;
+  }
   const order = details.get(id)?.order;
   stopExpanded(id);
   if (!scope.isCurrent() || !active.value) return;
@@ -934,12 +938,13 @@ async function reloadDetail(): Promise<void> {
   detailRefreshOnReturn = true;
   if (!active.value) return;
   const read = detailReads.begin(() => scope.isCurrent() && detailId.value === id);
+  stopExpanded(id);
   detailError.value = '';
   detailLoading.value = true;
   try {
     const { data } = await getPurchaseOrder(id, { signal: read.signal, skipErrorHandling: true });
     if (!read.isCurrent()) return;
-    detail.value = data;
+    updatePurchaseDetail(data);
     detailRefreshOnReturn = false;
     if (lineId && !data.lines.some((entry) => entry.id === lineId)) {
       detailError.value = '这张采购单中已找不到指定采购行。';
@@ -949,6 +954,9 @@ async function reloadDetail(): Promise<void> {
   } catch (cause) {
     if (!read.isCurrent()) return;
     detailError.value = readError(cause);
+    if (expanded.value.includes(id)) {
+      details.set(id, { order: details.get(id)?.order, error: detailError.value });
+    }
     detailRefreshOnReturn = false;
   } finally {
     if (read.isCurrent()) detailLoading.value = false;
@@ -1003,8 +1011,10 @@ function invoke(order: PurchaseDetailDto, { type, lineId }: OpenIntent): string 
 }
 
 function closeDetail(done?: () => void): void {
+  const id = detailId.value;
   detailReads.invalidate();
   detailId.value = undefined;
+  if (id && expanded.value.includes(id) && !details.has(id)) void loadExpanded(id);
   detail.value = undefined;
   detailError.value = '';
   detailRefreshOnReturn = false;
@@ -1113,21 +1123,25 @@ function savedDraft(id: string, created: boolean): void {
   if (created) openDetail(id);
 }
 function refreshChanged(id: string): void {
-  if (active.value && expanded.value.includes(id)) void loadExpanded(id);
-  else details.delete(id);
-  if (detailId.value === id) void reloadDetail();
+  refreshOrder(id);
   void refreshList();
 }
 
-watch(changedPurchaseOrders, (ids) => {
-  for (const id of ids) {
-    if (active.value && expanded.value.includes(id)) void loadExpanded(id);
-    else details.delete(id);
-    if (detailId.value === id) {
-      if (active.value) void reloadDetail();
-      else detailRefreshOnReturn = true;
-    }
+function refreshOrder(id: string): void {
+  // 打开的详情负责刷新同一张单的展开行。失活期间只标记，返回后再读。
+  if (detailId.value === id) {
+    details.delete(id);
+    detail.value = undefined;
+    void reloadDetail();
+  } else if (active.value && expanded.value.includes(id)) {
+    void loadExpanded(id);
+  } else {
+    details.delete(id);
   }
+}
+
+watch(changedPurchaseOrders, (ids) => {
+  for (const id of ids) refreshOrder(id);
   if (active.value) void refreshList();
   else refreshOnReturn = true;
 });
@@ -1141,7 +1155,7 @@ onActivated(() => {
   if (refreshOnReturn && !loading.value) void refreshList();
   if (detailRefreshOnReturn && !detailLoading.value) reloadDetail();
   for (const id of expanded.value)
-    if (!details.has(id) || !details.get(id)?.order) void loadExpanded(id);
+    if (id !== detailId.value && !details.get(id)?.order) void loadExpanded(id);
 });
 onDeactivated(() => {
   scrollToFocusedLine = Boolean(focusedLineId.value);

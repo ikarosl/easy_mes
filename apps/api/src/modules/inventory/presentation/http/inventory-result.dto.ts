@@ -441,6 +441,11 @@ export class PurchaseSourceOptionPageDto extends StockPageMetaDto {
   @ApiProperty({ type: [PurchaseSourceOptionDto] }) items!: PurchaseSourceOptionDto[];
 }
 
+class PurchaseInboundLineCheckDto {
+  @ApiProperty() version!: number;
+  @ApiProperty() receivedQuantity!: string;
+}
+
 export class PurchaseInboundRecordPageDto
   extends StockPageMetaDto
   implements PurchaseInboundRecordPage
@@ -448,6 +453,8 @@ export class PurchaseInboundRecordPageDto
   @ApiProperty({ type: [PurchaseInboundRecordDto] }) items!: PurchaseInboundRecordDto[];
   @ApiProperty() batchCount!: number;
   @ApiProperty() cumulativeInboundQuantity!: string;
+  @ApiProperty({ type: PurchaseInboundLineCheckDto, nullable: true })
+  purchaseLineCheck!: PurchaseInboundLineCheckDto | null;
 }
 
 export class PurchaseInboundSourcePageDto extends StockPageMetaDto {

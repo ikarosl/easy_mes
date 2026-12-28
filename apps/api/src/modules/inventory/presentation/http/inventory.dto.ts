@@ -39,6 +39,7 @@ import {
 } from 'class-validator';
 import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId, databaseIdPattern } from '../../../../common/persistence/database-id.js';
+import { toQueryBoolean } from '../../../../presentation/http/query-transform.js';
 import type { InventoryDirection, InventoryKind } from '../../application/stock-queries.js';
 
 const idField = { type: String, pattern: databaseIdPattern.source };
@@ -236,6 +237,15 @@ export class InventoryOrderQueryDto extends IntersectionType(
 }
 export class PurchaseInboundRecordsQueryDto extends InventoryPageQueryDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: '翻页时同时核对采购行版本和累计到货，需要查看采购单权限。',
+  })
+  @optional()
+  @Transform(toQueryBoolean)
+  @IsBoolean()
+  includePurchaseLineCheck?: boolean;
 }
 export class PurchaseBatchQueryDto extends SearchDto {
   @ApiProperty(idField) @validId() purchaseOrderLineId!: string;
