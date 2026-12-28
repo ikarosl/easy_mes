@@ -14,6 +14,7 @@ import type {
   ProductDto,
   ProductPageDto,
   ProductStatusUpdateDto,
+  SavedProductBomDto,
   SavedProductDto,
   UpdateProductBomDto,
   UpdateProductDto,
@@ -112,9 +113,9 @@ export const getProductBom = (
 export const updateProductBom = (
   id: string,
   updateProductBomDto: UpdateProductBomDto,
-  options?: SecondParameter<typeof apiRequest<ProductBomDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductBomDto>>,
 ) => {
-  return apiRequest<ProductBomDto>(
+  return apiRequest<SavedProductBomDto>(
     {
       url: `/api/product/products/${encodeURIComponent(String(id))}/bom`,
       method: 'PUT',

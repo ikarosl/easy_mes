@@ -11,6 +11,7 @@ import {
   type BomMaterialFilter,
   type BomReadOptions,
   type ProductBomUpdateContext,
+  type SavedProductBom,
 } from './ports/product-bom.repository.js';
 import type { CatalogPage } from './ports/product.repository.js';
 
@@ -30,7 +31,7 @@ export class ProductBomService {
     productId: string,
     input: UpdateProductBom,
     context: ProductBomUpdateContext,
-  ): Promise<ProductBom> {
+  ): Promise<SavedProductBom> {
     const materialIds = new Set(input.lines.map((line) => line.materialId));
     if (materialIds.size !== input.lines.length) {
       throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '同一物料只能添加一次');

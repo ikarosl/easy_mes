@@ -37,6 +37,7 @@ import {
 } from '../../../presentation/http/catalog.dto.js';
 import type {
   ReplaceProcessRouteSteps,
+  SavedProcessRouteSteps,
   SetProcessRouteStatus,
   UpdateProcessRoute,
 } from '../../application/process-route.repository.js';
@@ -142,6 +143,10 @@ export class SavedProcessRouteDto extends ProductVersionDto {
   @ApiProperty(routeName)
   routeName!: string;
 }
+
+export class SavedProcessRouteStepsDto
+  extends PickType(SavedProcessRouteDto, ['id', 'version'])
+  implements SavedProcessRouteSteps {}
 
 export class ProcessRouteListItemDto extends SavedProcessRouteDto implements ProcessRouteListItem {
   @ApiProperty(routeStatus)

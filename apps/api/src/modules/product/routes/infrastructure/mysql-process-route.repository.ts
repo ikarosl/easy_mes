@@ -18,6 +18,7 @@ import {
   type CreateProcessRoute,
   type ProcessRouteFilter,
   type SavedProcessRoute,
+  type SavedProcessRouteSteps,
   type ProcessRouteStatusResult,
   type ReplaceProcessRouteSteps,
   type SetProcessRouteStatus,
@@ -272,7 +273,7 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
     id: string,
     { version, items }: ReplaceProcessRouteSteps,
     actorId: string,
-  ): Promise<ProcessRouteSteps> {
+  ): Promise<SavedProcessRouteSteps> {
     return writeCatalog(async (connection) => {
       const route = await lockRoute(connection, id, version);
       requireDraftRoute(route.status);
@@ -284,15 +285,15 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
         [actorId, id, version],
       );
       if (result.affectedRows !== 1) throw productVersionConflict();
-      const response = { version: version + 1, items: after };
+      const saved = { id: route.id, version: version + 1 };
       await writeTransactionalAudit(connection, {
         actorId,
         action: 'route.steps.replace',
         targetId: id,
         before: { version, items: before },
-        after: response,
+        after: { version: saved.version, items: after },
       });
-      return response;
+      return saved;
     });
   }
 

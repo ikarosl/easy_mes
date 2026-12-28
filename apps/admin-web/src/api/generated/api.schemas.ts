@@ -3751,6 +3751,16 @@ export interface UpdateProductBomDto {
   lines: ProductBomLineInputDto[];
 }
 
+export interface SavedProductBomDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  productId: string;
+}
+
 export interface CreateProductDto {
   /**
    * @minLength 1
@@ -4475,6 +4485,16 @@ export interface ReplaceProcessRouteStepsDto {
    * @maxItems 200
    */
   items: ProcessRouteStepInputDto[];
+}
+
+export interface SavedProcessRouteStepsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
 }
 
 export interface DashboardOptionDto {

@@ -45,6 +45,7 @@ import {
   DeleteProcessRouteQueryDto,
   ProcessRouteListItemDto,
   SavedProcessRouteDto,
+  SavedProcessRouteStepsDto,
   ProcessRouteStatusResultDto,
   ProcessRouteListQueryDto,
   ProcessRouteOptionDto,
@@ -156,14 +157,14 @@ export class ProcessRouteController {
   @Put(':id/steps')
   @RequirePermission(processRoutePermissions.manageSteps)
   @ApiOperation({ operationId: 'replaceProcessRouteSteps', summary: '保存草稿工艺路线的工序顺序' })
-  @ApiOkResponse({ type: ProcessRouteStepsDto })
+  @ApiOkResponse({ type: SavedProcessRouteStepsDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   replaceSteps(
     @Param() { id }: CatalogIdParamDto,
     @Body() body: ReplaceProcessRouteStepsDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProcessRouteStepsDto> {
+  ): Promise<SavedProcessRouteStepsDto> {
     return this.routes.replaceSteps(id, body, actorId);
   }
 }

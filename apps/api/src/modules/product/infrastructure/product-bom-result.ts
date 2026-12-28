@@ -1,37 +1,22 @@
 import { isDatabaseId } from '../../../common/persistence/database-id.js';
-import {
-  productBomLineMax,
-  productBomQuantityMax,
-  type ProductBom,
-  type ProductBomLine,
-} from '../domain/product-bom.js';
+import type { SavedProductBom } from '../application/ports/product-bom.repository.js';
 import { productVersionMax } from '../domain/product.js';
 
-export function decodeProductBomResult(value: unknown): ProductBom {
+export function decodeProductBomResult(
+  value: unknown,
+  productId: string,
+  previousVersion: number,
+): SavedProductBom {
   if (
     !isRecord(value) ||
     !isDatabaseId(value.productId) ||
+    value.productId !== productId ||
     !isPositiveInteger(value.version, productVersionMax) ||
-    !Array.isArray(value.lines) ||
-    value.lines.length > productBomLineMax ||
-    !value.lines.every(isBomLine)
+    value.version !== previousVersion + 1
   ) {
     throw new Error('产品 BOM 保存结果格式无效');
   }
-  return { productId: value.productId, version: value.version, lines: value.lines };
-}
-
-function isBomLine(value: unknown): value is ProductBomLine {
-  return (
-    isRecord(value) &&
-    isDatabaseId(value.id) &&
-    isDatabaseId(value.materialId) &&
-    typeof value.materialCode === 'string' &&
-    typeof value.materialName === 'string' &&
-    typeof value.unit === 'string' &&
-    typeof value.selectable === 'boolean' &&
-    isPositiveInteger(value.quantityPerUnit, productBomQuantityMax)
-  );
+  return { productId: value.productId, version: value.version };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

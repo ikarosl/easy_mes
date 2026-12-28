@@ -203,6 +203,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
 
+type SavedProductBom = Awaited<ReturnType<typeof updateProductBom>>['data'];
 type ProductBom = Awaited<ReturnType<typeof getProductBom>>['data'];
 type MaterialOption = Awaited<ReturnType<typeof listBomMaterialOptions>>['data']['items'][number];
 type SelectedMaterial = MaterialOption & { selectable?: boolean };
@@ -242,7 +243,7 @@ const {
   close,
   save,
   retry,
-} = useBomDialog<ProductBom, ProductBom>({
+} = useBomDialog<ProductBom, SavedProductBom>({
   label: '物料清单',
   routeName: 'product-products',
   visible: () => props.visible,
@@ -263,7 +264,10 @@ const {
     baseline.value = fingerprint();
   },
   close: () => emit('close'),
-  resultMatches: matchesBom,
+  resultMatches: (result) =>
+    result?.productId === props.product.id &&
+    version.value !== undefined &&
+    result.version === version.value + 1,
   saved: () => emit('saved'),
 });
 

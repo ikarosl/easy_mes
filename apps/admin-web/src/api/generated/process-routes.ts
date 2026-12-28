@@ -14,6 +14,7 @@ import type {
   ProcessRouteStepsDto,
   ReplaceProcessRouteStepsDto,
   SavedProcessRouteDto,
+  SavedProcessRouteStepsDto,
   SetProcessRouteStatusDto,
   UpdateProcessRouteDto,
 } from './api.schemas';
@@ -133,9 +134,9 @@ export const listProcessRouteSteps = (
 export const replaceProcessRouteSteps = (
   id: string,
   replaceProcessRouteStepsDto: ReplaceProcessRouteStepsDto,
-  options?: SecondParameter<typeof apiRequest<ProcessRouteStepsDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProcessRouteStepsDto>>,
 ) => {
-  return apiRequest<ProcessRouteStepsDto>(
+  return apiRequest<SavedProcessRouteStepsDto>(
     {
       url: `/api/product/process-routes/${encodeURIComponent(String(id))}/steps`,
       method: 'PUT',

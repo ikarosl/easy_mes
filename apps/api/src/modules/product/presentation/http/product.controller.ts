@@ -35,6 +35,7 @@ import {
 } from './catalog.dto.js';
 import {
   ProductBomDto,
+  SavedProductBomDto,
   ProductBomMaterialOptionPageDto,
   ProductBomMaterialOptionsQueryDto,
   UpdateProductBomDto,
@@ -106,7 +107,7 @@ export class ProductController {
     description: '同一账号使用原标识、产品 ID 和完整请求体重试时，12 小时内可重获首次保存结果。',
     schema: { type: 'string', minLength: 1, maxLength: 150 },
   })
-  @ApiOkResponse({ type: ProductBomDto })
+  @ApiOkResponse({ type: SavedProductBomDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.notFound })
   @ApiConflictResponse({
     type: ApiErrorDto,
@@ -122,7 +123,7 @@ export class ProductController {
     @Body() body: UpdateProductBomDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductBomDto> {
+  ): Promise<SavedProductBomDto> {
     const keys = request.headersDistinct['idempotency-key'];
     const key =
       keys === undefined ? undefined : readIdempotencyKey(keys.length === 1 ? keys[0] : keys);

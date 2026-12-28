@@ -9,6 +9,7 @@ import {
   type BomMaterialFilter,
   type BomReadOptions,
   type ProductBomUpdateContext,
+  type SavedProductBom,
 } from '../application/ports/product-bom.repository.js';
 import type { CatalogPage } from '../application/ports/product.repository.js';
 import type {
@@ -60,7 +61,7 @@ export class MysqlProductBomRepository extends ProductBomRepository {
     productId: string,
     input: UpdateProductBom,
     context: ProductBomUpdateContext,
-  ): Promise<ProductBom> {
+  ): Promise<SavedProductBom> {
     const lines = input.lines.map(({ materialId, quantityPerUnit }) => ({
       materialId,
       quantityPerUnit,
@@ -90,7 +91,8 @@ export class MysqlProductBomRepository extends ProductBomRepository {
         );
         if (result.affectedRows !== 1) throw productVersionConflict();
 
-        const after = await readProductBom(connection, productId, { lock: 'update' });
+        const saved = { productId, version: before.version + 1 };
+        const after = { ...saved, lines: await readBomLines(connection, productId, true) };
         await writeTransactionalAudit(connection, {
           actorId: context.actorId,
           action: 'product.bom.update',
@@ -98,7 +100,7 @@ export class MysqlProductBomRepository extends ProductBomRepository {
           before,
           after,
         });
-        return after;
+        return saved;
       });
 
     if (context.key === undefined) return work();
@@ -108,7 +110,7 @@ export class MysqlProductBomRepository extends ProductBomRepository {
         key: context.key,
         scope: 'product.bom.update.v1',
         input: { productId, version: input.version, lines },
-        decodeResult: decodeProductBomResult,
+        decodeResult: (value) => decodeProductBomResult(value, productId, input.version),
       },
       work,
     );
@@ -139,6 +141,19 @@ async function readProductBom(
   );
   if (!product) throw new BusinessRuleError('not-found', productErrorCodes.notFound, '产品不存在');
 
+  return {
+    productId,
+    version: product.version,
+    lines: await readBomLines(connection, productId, Boolean(lock), includeSpecs),
+  };
+}
+
+async function readBomLines(
+  connection: Pick<PoolConnection, 'execute'>,
+  productId: string,
+  lock: boolean,
+  includeSpecs = false,
+): Promise<ProductBom['lines']> {
   const [rows] = await connection.execute<BomLineRow[]>(
     `SELECT b.id, ${bomMaterialColumns(includeSpecs)}, b.quantity_per_unit AS quantityPerUnit,
       (${bomMaterialSelectionCondition}) AS selectable
@@ -148,16 +163,12 @@ async function readProductBom(
      ORDER BY b.id ${lock ? 'FOR SHARE' : ''}`,
     [productId],
   );
-  return {
-    productId,
-    version: product.version,
-    lines: rows.map((row) => ({
-      ...mapBomMaterial(row),
-      id: row.id,
-      quantityPerUnit: row.quantityPerUnit,
-      selectable: Number(row.selectable) === 1,
-    })),
-  };
+  return rows.map((row) => ({
+    ...mapBomMaterial(row),
+    id: row.id,
+    quantityPerUnit: row.quantityPerUnit,
+    selectable: Number(row.selectable) === 1,
+  }));
 }
 
 async function requireBomMaterials(

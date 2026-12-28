@@ -37,6 +37,7 @@ export type SavedProcessRoute = Pick<
   ProcessRouteListItem,
   'id' | 'version' | 'routeCode' | 'routeName'
 >;
+export type SavedProcessRouteSteps = Pick<ProcessRouteListItem, 'id' | 'version'>;
 export type ProcessRouteStatusResult = Pick<ProcessRouteListItem, 'id' | 'status'>;
 
 export abstract class ProcessRouteRepository {
@@ -61,5 +62,5 @@ export abstract class ProcessRouteRepository {
     id: string,
     input: ReplaceProcessRouteSteps,
     actorId: string,
-  ): Promise<ProcessRouteSteps>;
+  ): Promise<SavedProcessRouteSteps>;
 }

@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
+import type { SavedProductBom } from '../../application/ports/product-bom.repository.js';
 import type { CatalogPage } from '../../application/ports/product.repository.js';
 import {
   productBomLineMax,
@@ -89,10 +90,12 @@ class ProductBomLineDto extends ProductBomMaterialOptionDto implements ProductBo
   selectable!: boolean;
 }
 
-export class ProductBomDto extends ProductVersionDto implements ProductBom {
+export class SavedProductBomDto extends ProductVersionDto implements SavedProductBom {
   @ApiProperty(catalogDatabaseId)
   productId!: string;
+}
 
+export class ProductBomDto extends SavedProductBomDto implements ProductBom {
   @ApiProperty({ type: [ProductBomLineDto] })
   lines!: ProductBomLineDto[];
 }

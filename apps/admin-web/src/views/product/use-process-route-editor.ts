@@ -106,14 +106,10 @@ export function useProcessRouteEditor(
           { version: row.version, items },
           options,
         );
-        if (
-          !Number.isInteger(data?.version) ||
-          data.version <= row.version ||
-          !Array.isArray(data.items)
-        ) {
+        if (data?.id !== row.id || data.version !== row.version + 1) {
           throw new ApiRequestError('工序顺序保存结果待确认。', { isIndeterminate: true });
         }
-        return { data: { ...row, version: data.version } };
+        return { data: { ...data, routeCode: row.routeCode, routeName: row.routeName } };
       }
       const payload = {
         routeCode: fields.routeCode.trim(),

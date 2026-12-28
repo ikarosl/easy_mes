@@ -15,6 +15,8 @@ export interface ProductBomUpdateContext {
   requestId: string;
 }
 
+export type SavedProductBom = Pick<ProductBom, 'productId' | 'version'>;
+
 export abstract class ProductBomRepository {
   abstract getProductBom(productId: string, options?: BomReadOptions): Promise<ProductBom>;
   abstract lockProductBom(productId: string): Promise<ProductBom>;
@@ -22,7 +24,7 @@ export abstract class ProductBomRepository {
     productId: string,
     input: UpdateProductBom,
     context: ProductBomUpdateContext,
-  ): Promise<ProductBom>;
+  ): Promise<SavedProductBom>;
   abstract listBomMaterialOptions(
     filter: BomMaterialFilter,
   ): Promise<CatalogPage<ProductBomMaterial>>;

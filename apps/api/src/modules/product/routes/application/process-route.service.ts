@@ -16,6 +16,7 @@ import {
   type CreateProcessRoute,
   type ProcessRouteFilter,
   type SavedProcessRoute,
+  type SavedProcessRouteSteps,
   type ProcessRouteStatusResult,
   type ReplaceProcessRouteSteps,
   type SetProcessRouteStatus,
@@ -98,7 +99,7 @@ export class ProcessRouteService {
     id: string,
     input: ReplaceProcessRouteSteps,
     actorId: string,
-  ): Promise<ProcessRouteSteps> {
+  ): Promise<SavedProcessRouteSteps> {
     return this.routes.replaceSteps(
       id,
       { version: input.version, items: normalizeSteps(input.items) },
