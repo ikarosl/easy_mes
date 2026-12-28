@@ -5,6 +5,8 @@ import { displayWorkOrderStatus } from '../../domain/work-order.js';
 import { readWorkOrderTaskTotals } from '../../infrastructure/mysql-work-order-task-totals.js';
 import type {
   TaskListFilter,
+  TaskOption,
+  TaskOptionFilter,
   TaskPage,
   TaskPagination,
   TaskSearchFilter,
@@ -113,10 +115,7 @@ const taskWithOrderFrom =
 const workOrderColumns = `w.id, w.work_order_no, w.order_type, w.product_id,
   w.product_code, w.product_name, w.unit, w.planned_quantity, w.status`;
 
-export async function listTasks(
-  db: PoolConnection,
-  filter: TaskListFilter,
-): Promise<TaskPage<TaskWithOrder>> {
+function taskConditions(filter: TaskListFilter) {
   const conditions: string[] = [];
   const values: string[] = [];
   if (filter.visibility?.scope === 'assigned') {
@@ -154,6 +153,30 @@ export async function listTasks(
     conditions.push('t.task_type = ?');
     values.push(filter.taskType);
   }
+  return { conditions, values };
+}
+
+export async function listTaskOptions(
+  db: PoolConnection,
+  filter: TaskOptionFilter,
+): Promise<TaskPage<TaskOption>> {
+  const { conditions, values } = taskConditions(filter);
+  return readPage<RowDataPacket & TaskOption>(
+    db,
+    filter,
+    't.id, t.task_no AS taskNo, t.product_name AS productName, t.product_model AS productModel',
+    filter.keyword ? taskWithOrderFrom : 'production_task t',
+    conditions,
+    values,
+    't.created_at DESC, t.id DESC',
+  );
+}
+
+export async function listTasks(
+  db: PoolConnection,
+  filter: TaskListFilter,
+): Promise<TaskPage<TaskWithOrder>> {
+  const { conditions, values } = taskConditions(filter);
   const rows = await readPage<TaskWithOrderRow>(
     db,
     filter,

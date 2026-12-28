@@ -34,6 +34,13 @@ export interface TaskSearchFilter extends TaskPagination {
   productId?: string;
 }
 
+export interface TaskOptionFilter extends TaskPagination {
+  keyword?: string;
+  visibility: TaskVisibility;
+}
+
+export type TaskOption = Pick<TaskRecord, 'id' | 'taskNo' | 'productName' | 'productModel'>;
+
 export interface TaskListFilter extends TaskSearchFilter {
   workOrderId?: string;
   ownerId?: string;
@@ -117,6 +124,7 @@ export type TaskChange =
 export abstract class ProductionTaskRepository {
   abstract suggestNumber(): Promise<string>;
   abstract list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>>;
+  abstract listOptions(filter: TaskOptionFilter): Promise<TaskPage<TaskOption>>;
   abstract listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>>;
   abstract find(id: string): Promise<TaskStoredDetail>;
 

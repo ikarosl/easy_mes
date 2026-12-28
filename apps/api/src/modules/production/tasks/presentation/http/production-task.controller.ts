@@ -50,6 +50,7 @@ import {
   WorkOrderProductOptionPageDto,
   WorkOrderProductOptionsQueryDto,
   WorkOrderReasonDto,
+  WorkOrderSearchQueryDto,
   WorkOrderVersionDto,
 } from '../../../presentation/http/work-order.dto.js';
 
@@ -62,6 +63,7 @@ import {
   CloseTaskWithMaterialsDto,
   ProductionTaskDetailDto,
   ProductionTaskListQueryDto,
+  ProductionTaskOptionPageDto,
   TaskOutputQueryDto,
   ProductionTaskPageDto,
   ProductionTaskSearchQueryDto,
@@ -105,6 +107,21 @@ export class ProductionTaskController {
     @CurrentActor() actor: IdentityPrincipal,
   ): Promise<ProductionTaskPageDto> {
     return this.tasks.list({ ...query, visibility: taskVisibility(actor) });
+  }
+
+  @Get('options')
+  @RequirePermission(taskPermissions.view)
+  @ApiOperation({
+    operationId: 'listProductionTaskOptions',
+    summary: '分页查询生产任务选项',
+    description: '沿用任务列表的可见范围，按任务号、工单号、产品编码、名称或型号查找。',
+  })
+  @ApiOkResponse({ type: ProductionTaskOptionPageDto })
+  listOptions(
+    @Query() query: WorkOrderSearchQueryDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ): Promise<ProductionTaskOptionPageDto> {
+    return this.tasks.listOptions(query, taskVisibility(actor));
   }
 
   @Get('number-suggestion')

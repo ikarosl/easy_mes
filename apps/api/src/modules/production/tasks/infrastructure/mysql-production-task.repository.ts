@@ -21,6 +21,8 @@ import {
   type TaskCommandContext,
   type TaskDetail,
   type TaskListFilter,
+  type TaskOption,
+  type TaskOptionFilter,
   type TaskPage,
   type TaskSearchFilter,
   type TaskStoredDetail,
@@ -40,6 +42,7 @@ import {
 } from '../domain/production-task.js';
 import {
   listOpenTaskWorkOrders,
+  listTaskOptions,
   listTasks,
   lockTask,
   lockTaskWorkOrders,
@@ -68,6 +71,10 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
 
   list(filter: TaskListFilter): Promise<TaskPage<TaskWithOrder>> {
     return withTransaction((db) => listTasks(db, filter));
+  }
+
+  listOptions(filter: TaskOptionFilter): Promise<TaskPage<TaskOption>> {
+    return withTransaction((db) => listTaskOptions(db, filter));
   }
 
   listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>> {

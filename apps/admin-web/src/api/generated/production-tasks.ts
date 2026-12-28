@@ -13,6 +13,7 @@ import type {
   CreateProductionTaskDto,
   FinishProductionTaskDto,
   ListProductionTaskHistoryParams,
+  ListProductionTaskOptionsParams,
   ListProductionTaskOutputsParams,
   ListProductionTaskOwnerOptionsParams,
   ListProductionTaskProductOptionsParams,
@@ -28,6 +29,7 @@ import type {
   ProductionHistoryPageDto,
   ProductionNumberSuggestionDto,
   ProductionTaskDetailDto,
+  ProductionTaskOptionPageDto,
   ProductionTaskPageDto,
   ProductionTaskStepDto,
   ProductionTaskWorkOrderOptionPageDto,
@@ -299,6 +301,19 @@ export const createProductionTask = (
       headers: { 'Content-Type': 'application/json' },
       data: createProductionTaskDto,
     },
+    options,
+  );
+};
+/**
+ * 沿用任务列表的可见范围，按任务号、工单号、产品编码、名称或型号查找。
+ * @summary 分页查询生产任务选项
+ */
+export const listProductionTaskOptions = (
+  params?: ListProductionTaskOptionsParams,
+  options?: SecondParameter<typeof apiRequest<ProductionTaskOptionPageDto>>,
+) => {
+  return apiRequest<ProductionTaskOptionPageDto>(
+    { url: `/api/production/tasks/options`, method: 'GET', params },
     options,
   );
 };
@@ -581,6 +596,9 @@ export type ListProductionTasksResult = NonNullable<
 >;
 export type CreateProductionTaskResult = NonNullable<
   Awaited<ReturnType<typeof createProductionTask>>
+>;
+export type ListProductionTaskOptionsResult = NonNullable<
+  Awaited<ReturnType<typeof listProductionTaskOptions>>
 >;
 export type SuggestProductionTaskNumberResult = NonNullable<
   Awaited<ReturnType<typeof suggestProductionTaskNumber>>

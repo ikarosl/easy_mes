@@ -8,7 +8,10 @@ import type {
   TrackingTaskDto,
   TrackingWorkbenchDto,
 } from '../../../api/generated/api.schemas';
-import { getProductionTask, listProductionTasks } from '../../../api/generated/production-tasks';
+import {
+  getProductionTask,
+  listProductionTaskOptions,
+} from '../../../api/generated/production-tasks';
 import {
   getProductionTrackingWorkbench,
   listProductionTrackingTaskOptions,
@@ -110,7 +113,7 @@ const {
   async fetchPage(query, signal) {
     const options = { signal, skipErrorHandling: true };
     const { data } = canReadTask.value
-      ? await listProductionTasks(query, options)
+      ? await listProductionTaskOptions(query, options)
       : await listProductionTrackingTaskOptions({ ...query, scope: 'all' }, options);
     return {
       total: data.total,
@@ -137,7 +140,7 @@ async function loadTask() {
       const { data } = await getProductionTask(id, options);
       if (read.isCurrent()) task.value = data;
     } else {
-      const { data } = await getProductionTrackingWorkbench(id, {}, options);
+      const { data } = await getProductionTrackingWorkbench(id, { includeSummary: false }, options);
       if (read.isCurrent()) trackingTask.value = { ...data.task, steps: data.steps };
     }
   } catch {

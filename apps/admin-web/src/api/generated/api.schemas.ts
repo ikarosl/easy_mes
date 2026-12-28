@@ -6204,6 +6204,32 @@ export interface ProductionTaskPageDto {
   items: ProductionTaskItemDto[];
 }
 
+export interface ProductionTaskOptionDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  taskNo: string;
+  /** @nullable */
+  productModel: string | null;
+  /** @nullable */
+  productName: string | null;
+}
+
+export interface ProductionTaskOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: ProductionTaskOptionDto[];
+}
+
 export interface TaskStepSopFileDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
@@ -9809,6 +9835,21 @@ export const ListProductionTasksPreparation = {
   unassigned: 'unassigned',
   assigned: 'assigned',
 } as const;
+
+export type ListProductionTaskOptionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  keyword?: string;
+};
 
 export type ListProductionTaskOwnerOptionsParams = {
   /**

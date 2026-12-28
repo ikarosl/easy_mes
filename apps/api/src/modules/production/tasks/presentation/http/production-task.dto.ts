@@ -12,7 +12,13 @@ import {
   type ReviewedTaskDemand,
   type WorkOrderType,
 } from '@mes/contracts/production';
-import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  PartialType,
+  PickType,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -54,6 +60,7 @@ import type {
   TaskStepDetail,
   TaskItem,
   TaskListFilter,
+  TaskOption,
   TaskPage,
   TaskWorkOrderAllocation,
   TaskWorkOrderOption,
@@ -530,6 +537,15 @@ export class ProductionTaskDetailDto extends ProductionTaskItemDto implements Ta
 export class ProductionTaskPageDto extends PageDto implements TaskPage<TaskItem> {
   @ApiProperty({ type: [ProductionTaskItemDto] })
   items!: ProductionTaskItemDto[];
+}
+
+export class ProductionTaskOptionDto
+  extends PickType(ProductionTaskItemDto, ['id', 'taskNo', 'productName', 'productModel'] as const)
+  implements TaskOption {}
+
+export class ProductionTaskOptionPageDto extends PageDto implements TaskPage<TaskOption> {
+  @ApiProperty({ type: [ProductionTaskOptionDto] })
+  items!: ProductionTaskOptionDto[];
 }
 
 export class ProductionTaskWorkOrderOptionDto

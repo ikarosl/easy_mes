@@ -45,6 +45,8 @@ import {
   type TaskDetail,
   type TaskItem,
   type TaskListFilter,
+  type TaskOption,
+  type TaskOptionFilter,
   type TaskPage,
   type TaskPagination,
   type TaskSearchFilter,
@@ -83,6 +85,17 @@ export class ProductionTaskService {
       ...page,
       items: page.items.map((task) => displayTask(task, users, routes, summaries.get(task.id)!)),
     };
+  }
+
+  listOptions(
+    query: Partial<TaskPagination> & { keyword?: string },
+    visibility: TaskOptionFilter['visibility'],
+  ): Promise<TaskPage<TaskOption>> {
+    return this.repository.listOptions({
+      ...pagination(query),
+      keyword: query.keyword?.trim() || undefined,
+      visibility,
+    });
   }
 
   listOwnerOptions(query: Partial<IdentityUserOptionFilter>): Promise<IdentityUserOptionPage> {
