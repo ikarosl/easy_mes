@@ -59,6 +59,10 @@ export interface DashboardScheduleItem {
   endedAt: string | null;
 }
 
+export interface DashboardScheduleRow extends DashboardScheduleItem {
+  outputQuantity: number | null;
+}
+
 export interface DashboardStep {
   id: string;
   name: string;
@@ -154,7 +158,7 @@ export interface DashboardAbnormalityDetail {
 
 export abstract class DashboardQueries {
   abstract options(kind: OptionKind, query: OptionQuery): Promise<WorkOrderPage<DashboardOption>>;
-  abstract schedule(query: ScheduleQuery): Promise<WorkOrderPage<DashboardScheduleItem>>;
+  abstract schedule(query: ScheduleQuery): Promise<WorkOrderPage<DashboardScheduleRow>>;
   abstract output(query: OutputQuery): Promise<WorkOrderPage<DashboardOutputItem>>;
   abstract flow(taskId: string): Promise<DashboardFlow>;
   abstract cards(taskId: string, query: CardQuery): Promise<WorkOrderPage<DashboardCard>>;

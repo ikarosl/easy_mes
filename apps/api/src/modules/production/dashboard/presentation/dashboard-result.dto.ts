@@ -11,6 +11,7 @@ import {
 import type {
   DashboardOption,
   DashboardScheduleItem,
+  DashboardScheduleRow,
   DashboardStep,
   DashboardPeriodStep,
   DashboardFlow,
@@ -224,9 +225,21 @@ export class DashboardOptionPageDto extends PageDto {
   items!: DashboardOptionDto[];
 }
 
+export class DashboardScheduleRowDto
+  extends DashboardScheduleItemDto
+  implements DashboardScheduleRow
+{
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description: '按任务累计的已确认产出，未建任务、未关联产品或已取消时为空',
+  })
+  outputQuantity!: number | null;
+}
+
 export class DashboardScheduleItemPageDto extends PageDto {
-  @ApiProperty({ type: [DashboardScheduleItemDto] })
-  items!: DashboardScheduleItemDto[];
+  @ApiProperty({ type: [DashboardScheduleRowDto] })
+  items!: DashboardScheduleRowDto[];
 }
 
 export class DashboardCardPageDto extends PageDto {

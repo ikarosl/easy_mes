@@ -10,6 +10,7 @@ import type {
 } from '../../application/dashboard-queries.js';
 import {
   paged,
+  readRows,
   scopeFor,
   taskSource,
   scheduleSource,
@@ -28,7 +29,29 @@ export async function schedule(db: PoolConnection, query: ScheduleQuery) {
     scope.values,
     "CASE WHEN d.workOrderId IS NOT NULL THEN 1 WHEN d.status='doing' THEN 0 ELSE 2 END, COALESCE(d.workOrderId,d.taskId) DESC,d.taskId",
   );
-  return { ...page, items: page.items.map(scheduleItem) };
+  // 只汇总已通过权限和排期筛选的这一页。累计数量不受产出确认日期限制。
+  const ids = page.items.flatMap((row) =>
+    row.taskId && row.status !== 'cancelled' ? [row.taskId] : [],
+  );
+  const totals = ids.length
+    ? await readRows<{ taskId: string; quantity: string }>(
+        db,
+        `SELECT d.taskId, COALESCE(SUM(o.quantity), 0) quantity
+         FROM (SELECT id taskId, product_id productId, unit FROM production_task) d
+         LEFT JOIN production_output o ON ${confirmedTaskOutput}
+         WHERE d.taskId IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(',')}) AND d.productId IS NOT NULL
+         GROUP BY d.taskId`,
+        ids,
+      )
+    : [];
+  const quantities = new Map(totals.map((row) => [row.taskId, Number(row.quantity)]));
+  return {
+    ...page,
+    items: page.items.map((row) => ({
+      ...scheduleItem(row),
+      outputQuantity: row.taskId ? (quantities.get(row.taskId) ?? null) : null,
+    })),
+  };
 }
 
 export function options(db: PoolConnection, kind: OptionKind, query: OptionQuery) {

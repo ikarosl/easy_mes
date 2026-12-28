@@ -4491,6 +4491,108 @@ export interface DashboardOptionPageDto {
 /**
  * @nullable
  */
+export type DashboardScheduleRowDtoStatus =
+  | (typeof DashboardScheduleRowDtoStatus)[keyof typeof DashboardScheduleRowDtoStatus]
+  | null;
+
+export const DashboardScheduleRowDtoStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  doing: 'doing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface DashboardScheduleRowDto {
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /** @nullable */
+  workOrderNo: string | null;
+  /** @nullable */
+  workOrderPlanStartDate: string | null;
+  /** @nullable */
+  workOrderPlanEndDate: string | null;
+  productName: string;
+  unit: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  taskId: string | null;
+  /** @nullable */
+  taskNo: string | null;
+  /** @nullable */
+  status: DashboardScheduleRowDtoStatus;
+  /** @minimum 0 */
+  plannedQuantity: number;
+  /** @nullable */
+  planStartDate: string | null;
+  /** @nullable */
+  planEndDate: string | null;
+  /** @nullable */
+  startedAt: string | null;
+  /** @nullable */
+  endedAt: string | null;
+  /**
+   * 按任务累计的已确认产出，未建任务、未关联产品或已取消时为空
+   * @nullable
+   */
+  outputQuantity: number | null;
+}
+
+export interface DashboardScheduleItemPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardScheduleRowDto[];
+}
+
+export interface DashboardOutputItemDto {
+  key: string;
+  label: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  plannedQuantity: number | null;
+  /** @minimum 0 */
+  outputQuantity: number;
+}
+
+export interface DashboardOutputItemPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardOutputItemDto[];
+}
+
+/**
+ * @nullable
+ */
 export type DashboardScheduleItemDtoStatus =
   | (typeof DashboardScheduleItemDtoStatus)[keyof typeof DashboardScheduleItemDtoStatus]
   | null;
@@ -4536,53 +4638,6 @@ export interface DashboardScheduleItemDto {
   startedAt: string | null;
   /** @nullable */
   endedAt: string | null;
-}
-
-export interface DashboardScheduleItemPageDto {
-  /** @minimum 0 */
-  total: number;
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize: number;
-  items: DashboardScheduleItemDto[];
-}
-
-export interface DashboardOutputItemDto {
-  key: string;
-  label: string;
-  productCode: string;
-  productName: string;
-  unit: string;
-  /**
-   * @minimum 0
-   * @nullable
-   */
-  plannedQuantity: number | null;
-  /** @minimum 0 */
-  outputQuantity: number;
-}
-
-export interface DashboardOutputItemPageDto {
-  /** @minimum 0 */
-  total: number;
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize: number;
-  items: DashboardOutputItemDto[];
 }
 
 export interface DashboardStepDto {

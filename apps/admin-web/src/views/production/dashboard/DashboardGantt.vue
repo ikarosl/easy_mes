@@ -97,23 +97,9 @@
             >
           </div>
           <div class="output">
-            <button
-              v-if="
-                lookupOutput &&
-                row.output === undefined &&
-                row.item.taskId &&
-                row.item.unit &&
-                row.item.status !== 'cancelled'
-              "
-              type="button"
-              class="text-action"
-              :disabled="loadingOutput"
-              :aria-label="row.item.taskNo + ' 查询已确认产出'"
-              @click="$emit('lookup', row.item.taskId)"
-            >
-              查询
-            </button>
-            <strong v-else>{{ row.output === undefined ? '—' : quantity(row.output) }}</strong>
+            <strong>{{
+              row.item.outputQuantity === null ? '—' : quantity(row.item.outputQuantity)
+            }}</strong>
             <span class="divider"> / </span>{{ quantity(row.item.plannedQuantity) }}
             <small>{{ row.item.unit }}</small>
           </div>
@@ -187,7 +173,7 @@
 </template>
 <script setup lang="ts">
 import { formatBeijingDateTime } from '@mes/utils';
-import type { DashboardScheduleItemDto } from '../../../api/generated/api.schemas';
+import type { DashboardScheduleRowDto } from '../../../api/generated/api.schemas';
 import { computed, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import {
@@ -200,16 +186,13 @@ import {
   quantity,
 } from './dashboard-presentation';
 const props = defineProps<{
-  items: DashboardScheduleItemDto[];
-  outputByTaskId: ReadonlyMap<string, number>;
-  lookupOutput: boolean;
-  loadingOutput: boolean;
+  items: DashboardScheduleRowDto[];
   startDate: string;
   endDate: string;
   selectedId: string | null;
   canViewFlow: boolean;
 }>();
-defineEmits<{ select: [item: DashboardScheduleItemDto]; lookup: [taskId: string] }>();
+defineEmits<{ select: [item: DashboardScheduleRowDto] }>();
 const zoomLevel = ref(0);
 const viewport = ref<HTMLDivElement>();
 const shortLabelMeasure = ref<HTMLSpanElement>();
@@ -301,7 +284,6 @@ const rows = computed(() => {
     const actualEnd = item.endedAt ? Date.parse(item.endedAt) : now;
     return {
       item,
-      output: item.taskId ? props.outputByTaskId.get(item.taskId) : undefined,
       planBar: plannedBar(item.planStartDate, item.planEndDate),
       actualBar: bar(actualStart, actualEnd),
       delayedBar:
@@ -374,7 +356,7 @@ function plannedBar(start: string | null, end: string | null): PlannedBar | unde
   const label = showsYears ? `${start} 至 ${end}` : `${start.slice(5)} 至 ${end.slice(5)}`;
   return { ...bounds, style: barStyle(bounds), label, title: planDates(start, end), showsYears };
 }
-function actualDates(item: DashboardScheduleItemDto): string {
+function actualDates(item: DashboardScheduleRowDto): string {
   if (!item.startedAt) return '未开工';
   const end = item.endedAt ? formatBeijingDateTime(item.endedAt) : '当前';
   return `实际 ${formatBeijingDateTime(item.startedAt)} 至 ${end}`;
@@ -385,7 +367,7 @@ function planDates(start: string | null, end: string | null): string {
   if (end) return `计划结束 ${end}，开始未设置`;
   return '未设置计划日期';
 }
-function planNotice(item: DashboardScheduleItemDto): string {
+function planNotice(item: DashboardScheduleRowDto): string {
   if (item.planStartDate && item.planEndDate) return '计划在所选日期外';
   if (item.planStartDate) return `${item.planStartDate.slice(5)} 开始，未设结束日`;
   if (item.planEndDate) return `未设开始日，${item.planEndDate.slice(5)} 结束`;

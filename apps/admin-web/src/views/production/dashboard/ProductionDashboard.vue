@@ -91,14 +91,10 @@
             <DashboardGantt
               v-if="tasks.length"
               :items="tasks"
-              :output-by-task-id="outputByTaskId"
-              :lookup-output="lookupOutput"
-              :loading-output="outputs.state.loading"
               :start-date="query.startDate"
               :end-date="query.endDate"
               :selected-id="selectedId"
               :can-view-flow="canTrack"
-              @lookup="loadOutputs"
               @select="selectTask"
             >
               <h2>{{ moduleLabels.schedule }}</h2>
@@ -111,18 +107,6 @@
               :image-size="55"
             />
           </div>
-          <el-alert
-            v-if="outputs.state.error"
-            type="warning"
-            :closable="false"
-            title="已确认产出未加载"
-          >
-            <el-button
-              link
-              @click="loadOutputs(lastLookup)"
-              >重试</el-button
-            >
-          </el-alert>
           <div class="schedule-footer">
             <span
               v-if="unassignedCount"
@@ -254,7 +238,6 @@ import type {
 } from '../../../api/generated/api.schemas';
 import {
   getDashboardOptions,
-  getDashboardOutput,
   getDashboardSchedule,
 } from '../../../api/generated/production-dashboard';
 import RouteDialog from '../../../components/RouteDialog.vue';
@@ -312,12 +295,6 @@ const tasks = computed(() => schedule.state.data?.items.filter((item) => item.ta
 const unassignedCount = computed(
   () => (schedule.state.data?.items.length ?? 0) - tasks.value.length,
 );
-const outputs = useDashboardRead<Map<string, number>>({ keepPreviousData: true });
-const outputByTaskId = computed(() => outputs.state.data ?? new Map<string, number>());
-// 排期与产出的排序不同。超过产出接口单页上限时，按需查单个任务，避免逐页遍历。
-const outputPageSize = 100;
-const lookupOutput = computed(() => (schedule.state.data?.total ?? 0) > outputPageSize);
-const lastLookup = ref<string>();
 const panels = useTemplateRef<HTMLElement[]>('panels');
 const flowPanels = ref<Panel[]>([]);
 const outputPanels = ref<Panel[]>([]);
@@ -341,7 +318,6 @@ const pairCharts = computed(() => {
 });
 async function loadSchedule(): Promise<void> {
   if (!visibleModules.value.includes('schedule')) return;
-  outputs.clear();
   const result = await schedule.load((signal) =>
     getDashboardSchedule(
       { ...query.value, page: page.value, pageSize: pageSize.value },
@@ -350,28 +326,7 @@ async function loadSchedule(): Promise<void> {
   );
   if (result) {
     refreshedAt.value = new Date().toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai' });
-    if (!lookupOutput.value) await loadOutputs();
   }
-}
-async function loadOutputs(taskId?: string): Promise<void> {
-  if (!tasks.value.length) return;
-  lastLookup.value = taskId;
-  const filter = query.value;
-  await outputs.load(async (signal) => {
-    const { data } = await getDashboardOutput(
-      {
-        ...filter,
-        taskId: taskId ?? filter.taskId,
-        groupBy: 'task',
-        page: 1,
-        pageSize: taskId ? 1 : outputPageSize,
-      },
-      { signal, skipErrorHandling: true },
-    );
-    const quantities = new Map(outputByTaskId.value);
-    for (const item of data.items) quantities.set(item.key, item.outputQuantity);
-    return { data: quantities };
-  });
 }
 async function selectTask(item: DashboardScheduleItemDto): Promise<void> {
   if (!item.taskId) return;
