@@ -584,11 +584,6 @@ export const adjustProductionTrackingQuantity = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListProductionTrackingCardsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTrackingCards>>
 >;

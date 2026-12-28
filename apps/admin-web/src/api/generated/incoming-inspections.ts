@@ -112,11 +112,6 @@ export const getIncomingInspectionReport = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListInspectionReceiptsResult = NonNullable<
   Awaited<ReturnType<typeof listInspectionReceipts>>
 >;

@@ -71,11 +71,6 @@ export const revokeProductionOutput = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListProductionOutputCandidatesResult = NonNullable<
   Awaited<ReturnType<typeof listProductionOutputCandidates>>
 >;

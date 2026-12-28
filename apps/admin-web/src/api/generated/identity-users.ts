@@ -171,11 +171,6 @@ export const disableIdentityUser = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListIdentityUsersResult = NonNullable<Awaited<ReturnType<typeof listIdentityUsers>>>;
 export type CreateIdentityUserResult = NonNullable<Awaited<ReturnType<typeof createIdentityUser>>>;
 export type ListIdentityUserRolesResult = NonNullable<

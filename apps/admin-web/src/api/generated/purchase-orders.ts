@@ -300,11 +300,6 @@ export const updatePurchaseOrderLinePricing = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListPurchaseOrdersResult = NonNullable<Awaited<ReturnType<typeof listPurchaseOrders>>>;
 export type CreatePurchaseOrderResult = NonNullable<
   Awaited<ReturnType<typeof createPurchaseOrder>>

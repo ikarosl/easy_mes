@@ -146,11 +146,6 @@ export const downloadTechnicalFile = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListAttachmentsResult = NonNullable<Awaited<ReturnType<typeof listAttachments>>>;
 export type ListAttachmentReferencesResult = NonNullable<
   Awaited<ReturnType<typeof listAttachmentReferences>>

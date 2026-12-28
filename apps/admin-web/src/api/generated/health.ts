@@ -28,10 +28,5 @@ export const healthReady = (options?: SecondParameter<typeof apiRequest<Readines
     { skipAuth: true, ...options },
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type HealthLiveResult = NonNullable<Awaited<ReturnType<typeof healthLive>>>;
 export type HealthReadyResult = NonNullable<Awaited<ReturnType<typeof healthReady>>>;

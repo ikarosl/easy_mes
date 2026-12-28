@@ -95,11 +95,6 @@ export const setMaterialStatus = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListMaterialsResult = NonNullable<Awaited<ReturnType<typeof listMaterials>>>;
 export type CreateMaterialResult = NonNullable<Awaited<ReturnType<typeof createMaterial>>>;
 export type GetMaterialResult = NonNullable<Awaited<ReturnType<typeof getMaterial>>>;

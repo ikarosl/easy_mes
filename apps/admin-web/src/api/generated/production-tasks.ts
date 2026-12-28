@@ -543,11 +543,6 @@ export const reopenProductionTask = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListProductionTaskOutputsResult = NonNullable<
   Awaited<ReturnType<typeof listProductionTaskOutputs>>
 >;

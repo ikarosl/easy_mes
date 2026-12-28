@@ -104,6 +104,8 @@ corepack pnpm image:build:web
 | 哪些 TypeScript 类型需要前后端共用，放在哪里？ | [共享业务类型](docs/architecture.md#前后端共用的-typescript-类型放在哪里) |
 | 类型、命名、依赖和日志怎么写？ | [编码约定](docs/coding-standards.md) |
 | 接口、权限和分页有什么约定，前端请求函数怎么更新？ | [业务 HTTP 接口](docs/api-conventions.md) |
+| 怎样在提交前检查模块依赖、接口返回和生成文件？ | [架构检查](docs/architecture-checks.md) |
+| 怎样减少接口多查的数据，防止保存后重复读取？ | [接口查询与页面刷新待办清单](docs/api-query-checklist.md) |
 | 业务表怎么设计，数据库怎么升级？ | [数据库设计与升级](docs/database-conventions.md) |
 | 管理端怎么切换标签、保留草稿、处理错误和连接扫码枪、打印机？ | [管理端页面与交互](apps/admin-web/docs/architecture.md) |
 | 哪些检查日常做，什么时候补回归测试？ | [验证与测试](docs/testing-strategy.md) |

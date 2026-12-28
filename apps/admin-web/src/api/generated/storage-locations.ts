@@ -77,11 +77,6 @@ export const updateStorageLocation = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListStorageLocationsResult = NonNullable<
   Awaited<ReturnType<typeof listStorageLocations>>
 >;

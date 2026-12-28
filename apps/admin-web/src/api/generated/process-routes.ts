@@ -144,11 +144,6 @@ export const replaceProcessRouteSteps = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListProcessRoutesResult = NonNullable<Awaited<ReturnType<typeof listProcessRoutes>>>;
 export type CreateProcessRouteResult = NonNullable<Awaited<ReturnType<typeof createProcessRoute>>>;
 export type ListProcessRouteOptionsResult = NonNullable<

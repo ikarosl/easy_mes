@@ -63,11 +63,6 @@ export const updateSupplier = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListSuppliersResult = NonNullable<Awaited<ReturnType<typeof listSuppliers>>>;
 export type CreateSupplierResult = NonNullable<Awaited<ReturnType<typeof createSupplier>>>;
 export type UpdateSupplierResult = NonNullable<Awaited<ReturnType<typeof updateSupplier>>>;

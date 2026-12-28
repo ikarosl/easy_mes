@@ -160,11 +160,6 @@ export const voidPurchaseReceipt = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListPurchaseReceiptsResult = NonNullable<
   Awaited<ReturnType<typeof listPurchaseReceipts>>
 >;

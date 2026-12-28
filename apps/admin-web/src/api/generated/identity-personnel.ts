@@ -77,11 +77,6 @@ export const updatePersonnel = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListPersonnelResult = NonNullable<Awaited<ReturnType<typeof listPersonnel>>>;
 export type CreatePersonnelResult = NonNullable<Awaited<ReturnType<typeof createPersonnel>>>;
 export type ListTrackingPersonnelOptionsResult = NonNullable<

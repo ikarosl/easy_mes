@@ -109,11 +109,6 @@ export const setIdentityRolePermissions = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListIdentityRolesResult = NonNullable<Awaited<ReturnType<typeof listIdentityRoles>>>;
 export type CreateIdentityRoleResult = NonNullable<Awaited<ReturnType<typeof createIdentityRole>>>;
 export type UpdateIdentityRoleResult = NonNullable<Awaited<ReturnType<typeof updateIdentityRole>>>;

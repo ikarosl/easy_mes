@@ -63,11 +63,6 @@ export const getPurchaseLineInventoryReconciliation = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type GetInventoryBatchPricingResult = NonNullable<
   Awaited<ReturnType<typeof getInventoryBatchPricing>>
 >;

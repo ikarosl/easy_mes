@@ -11,6 +11,9 @@
   "scripts": {
     "dev": "turbo watch dev:serve",
     "openapi:generate": "node scripts/generate-openapi.mjs",
+    "openapi:check": "node scripts/generate-openapi.mjs --check",
+    "lint": "eslint apps/api/src",
+    "architecture:check": "node scripts/architecture/check.mjs",
     "dev:api": "turbo watch dev:serve --filter=@mes/api",
     "dev:admin": "turbo watch dev:serve --filter=@mes/admin-web",
     "build": "turbo run build:run",
@@ -44,8 +47,11 @@
     }
   },
   "devDependencies": {
+    "@typescript-eslint/parser": "^8.77.0",
+    "eslint": "^10.17.0",
     "orval": "8.51.0",
     "prettier": "3.8.3",
-    "turbo": "^2.10.5"
+    "turbo": "^2.10.5",
+    "typescript": "catalog:"
   }
 }

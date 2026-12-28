@@ -263,11 +263,6 @@ export const listWorkOrderRetainedMaterialDemands = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListWorkOrdersResult = NonNullable<Awaited<ReturnType<typeof listWorkOrders>>>;
 export type CreateWorkOrderResult = NonNullable<Awaited<ReturnType<typeof createWorkOrder>>>;
 export type SuggestWorkOrderNumberResult = NonNullable<

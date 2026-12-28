@@ -159,11 +159,6 @@ export const getDashboardAbnormalityDetails = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type GetDashboardOptionsResult = NonNullable<
   Awaited<ReturnType<typeof getDashboardOptions>>
 >;

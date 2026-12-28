@@ -71,11 +71,6 @@ export const changeCurrentPassword = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type LoginResult = NonNullable<Awaited<ReturnType<typeof login>>>;
 export type RefreshSessionResult = NonNullable<Awaited<ReturnType<typeof refreshSession>>>;
 export type LogoutResult = NonNullable<Awaited<ReturnType<typeof logout>>>;

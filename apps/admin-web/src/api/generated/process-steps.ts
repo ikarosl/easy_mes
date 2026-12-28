@@ -107,11 +107,6 @@ export const setProcessStepStatus = (
     options,
   );
 };
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 export type ListProcessStepsResult = NonNullable<Awaited<ReturnType<typeof listProcessSteps>>>;
 export type CreateProcessStepResult = NonNullable<Awaited<ReturnType<typeof createProcessStep>>>;
 export type ListProcessStepOptionsResult = NonNullable<
