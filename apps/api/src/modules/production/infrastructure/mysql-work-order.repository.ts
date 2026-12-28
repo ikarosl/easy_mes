@@ -13,9 +13,10 @@ import {
 } from '../../../common/numbering/mysql-business-number.js';
 import {
   WorkOrderRepository,
+  type PrepareWorkOrderChange,
+  type SavedWorkOrder,
   type WorkOrderChange,
   type WorkOrderCreateContext,
-  type WorkOrderDetail,
   type WorkOrderListFilter,
   type WorkOrderPage,
   type WorkOrderWithTaskTotals,
@@ -168,8 +169,8 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
   createOnce(
     context: WorkOrderCreateContext,
     order: WorkOrderDraftInput & { workOrderNo: string },
-    work: () => Promise<WorkOrderDetail>,
-  ): Promise<WorkOrderDetail> {
+    work: () => Promise<SavedWorkOrder>,
+  ): Promise<SavedWorkOrder> {
     return executeIdempotently(
       {
         ...context,
@@ -181,7 +182,7 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
     );
   }
 
-  create(order: WorkOrderDraft, actorId: string, workOrderNo: string): Promise<WorkOrderRecord> {
+  create(order: WorkOrderDraft, actorId: string, workOrderNo: string): Promise<SavedWorkOrder> {
     return withTransaction(async (connection) => {
       await registerProductionNumber(connection, 'work_order', workOrderNo);
       return createWorkOrder(connection, order, actorId, workOrderNo);
@@ -192,16 +193,19 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
     id: string,
     version: number,
     actorId: string,
-    prepare: (before: WorkOrderWithTasks) => Promise<WorkOrderChange>,
-    render: (after: WorkOrderWithTasks) => Promise<WorkOrderDetail>,
-  ): Promise<WorkOrderDetail> {
+    prepare: PrepareWorkOrderChange,
+  ): Promise<SavedWorkOrder> {
     return withTransaction(async (connection) => {
       const before = await readWorkOrder(connection, id, true);
       if (before.version !== version) throw workOrderVersionConflict();
 
       // 任务写入先取得所属工单的锁。取得工单锁后再建立一致性读视图，不锁任务行。
-      const tasks = await readWorkOrderTasks(connection, id);
-      const change = await prepare({ order: before, tasks });
+      const change = await prepare(before, async () => {
+        const [rows] = await connection.execute<
+          (RowDataPacket & Pick<WorkOrderTaskSummary, 'status'>)[]
+        >('SELECT status FROM production_task WHERE work_order_id = CAST(? AS UNSIGNED)', [id]);
+        return rows.map(({ status }) => status);
+      });
       const { assignments, values } = workOrderChangeSql(change, actorId);
       const [result] = await connection.execute<ResultSetHeader>(
         `UPDATE production_work_order SET ${assignments}, version = version + 1
@@ -218,7 +222,7 @@ export class MysqlWorkOrderRepository extends WorkOrderRepository {
         before,
         after,
       });
-      return render({ order: after, tasks });
+      return writeResult(after);
     });
   }
 }
@@ -228,7 +232,7 @@ export async function createWorkOrder(
   order: WorkOrderDraft,
   actorId: string,
   workOrderNo: string,
-): Promise<WorkOrderRecord> {
+): Promise<SavedWorkOrder> {
   await connection
     .execute<ResultSetHeader>(
       `INSERT INTO production_work_order (
@@ -249,7 +253,11 @@ export async function createWorkOrder(
     before: null,
     after,
   });
-  return after;
+  return writeResult(after);
+}
+
+function writeResult({ id, workOrderNo, version }: WorkOrderRecord): SavedWorkOrder {
+  return { id, workOrderNo, version };
 }
 
 function workOrderChangeSql(change: WorkOrderChange, actorId: string) {

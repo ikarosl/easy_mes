@@ -24,7 +24,7 @@ export function useWorkOrdersList(scope: WorkOrderPageScope) {
   let previousQuery = '';
   let request: AbortController | undefined;
 
-  async function loadOrders(): Promise<void> {
+  async function loadOrders(afterSave = false): Promise<void> {
     if (!scope.isCurrent()) return;
     request?.abort();
     const current = new AbortController();
@@ -50,7 +50,12 @@ export function useWorkOrdersList(scope: WorkOrderPageScope) {
     } catch (cause) {
       if (!isLatest()) return;
       listFailed.value = true;
-      showWorkOrderReadError(cause, '工单列表未加载，请刷新列表重试。', scope.isActive());
+      if (afterSave) result.value = undefined;
+      showWorkOrderReadError(
+        cause,
+        afterSave ? '已保存，刷新失败，请重新加载工单列表。' : '工单列表未加载，请刷新列表重试。',
+        scope.isActive(),
+      );
     } finally {
       if (isLatest()) loading.value = false;
     }

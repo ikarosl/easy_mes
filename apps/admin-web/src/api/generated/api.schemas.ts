@@ -5518,6 +5518,17 @@ export interface CreateWorkOrderDto {
   remark?: string | null;
 }
 
+export interface SavedWorkOrderDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  workOrderNo: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
 export interface UpdateWorkOrderDto {
   orderType?: WorkOrderType;
   /** @pattern ^[1-9][0-9]{0,19}$ */

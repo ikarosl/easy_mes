@@ -15,6 +15,7 @@ import type {
   ProductionHistoryPageDto,
   ProductionNumberSuggestionDto,
   RetainedWorkOrderMaterialPageDto,
+  SavedWorkOrderDto,
   UpdateWorkOrderDto,
   WorkOrderBomDto,
   WorkOrderCloseDto,
@@ -49,9 +50,9 @@ export const listWorkOrders = (
  */
 export const createWorkOrder = (
   createWorkOrderDto: CreateWorkOrderDto,
-  options?: SecondParameter<typeof apiRequest<WorkOrderDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedWorkOrderDto>>,
 ) => {
-  return apiRequest<WorkOrderDetailDto>(
+  return apiRequest<SavedWorkOrderDto>(
     {
       url: `/api/production/work-orders`,
       method: 'POST',
@@ -114,9 +115,9 @@ export const getWorkOrder = (
 export const updateWorkOrder = (
   id: string,
   updateWorkOrderDto: UpdateWorkOrderDto,
-  options?: SecondParameter<typeof apiRequest<WorkOrderDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedWorkOrderDto>>,
 ) => {
-  return apiRequest<WorkOrderDetailDto>(
+  return apiRequest<SavedWorkOrderDto>(
     {
       url: `/api/production/work-orders/${encodeURIComponent(String(id))}`,
       method: 'PATCH',
@@ -166,9 +167,9 @@ export const listWorkOrderOutputs = (
 export const releaseWorkOrder = (
   id: string,
   workOrderVersionDto: WorkOrderVersionDto,
-  options?: SecondParameter<typeof apiRequest<WorkOrderDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedWorkOrderDto>>,
 ) => {
-  return apiRequest<WorkOrderDetailDto>(
+  return apiRequest<SavedWorkOrderDto>(
     {
       url: `/api/production/work-orders/${encodeURIComponent(String(id))}/actions/release`,
       method: 'POST',
@@ -184,9 +185,9 @@ export const releaseWorkOrder = (
 export const cancelWorkOrder = (
   id: string,
   workOrderReasonDto: WorkOrderReasonDto,
-  options?: SecondParameter<typeof apiRequest<WorkOrderDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedWorkOrderDto>>,
 ) => {
-  return apiRequest<WorkOrderDetailDto>(
+  return apiRequest<SavedWorkOrderDto>(
     {
       url: `/api/production/work-orders/${encodeURIComponent(String(id))}/actions/cancel`,
       method: 'POST',
@@ -203,9 +204,9 @@ export const cancelWorkOrder = (
 export const completeWorkOrder = (
   id: string,
   workOrderVersionDto: WorkOrderVersionDto,
-  options?: SecondParameter<typeof apiRequest<WorkOrderDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedWorkOrderDto>>,
 ) => {
-  return apiRequest<WorkOrderDetailDto>(
+  return apiRequest<SavedWorkOrderDto>(
     {
       url: `/api/production/work-orders/${encodeURIComponent(String(id))}/actions/complete`,
       method: 'POST',
@@ -222,9 +223,9 @@ export const completeWorkOrder = (
 export const closeWorkOrder = (
   id: string,
   workOrderCloseDto: WorkOrderCloseDto,
-  options?: SecondParameter<typeof apiRequest<WorkOrderDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedWorkOrderDto>>,
 ) => {
-  return apiRequest<WorkOrderDetailDto>(
+  return apiRequest<SavedWorkOrderDto>(
     {
       url: `/api/production/work-orders/${encodeURIComponent(String(id))}/actions/close`,
       method: 'POST',

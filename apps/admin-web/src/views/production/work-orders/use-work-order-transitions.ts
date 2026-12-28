@@ -5,7 +5,11 @@ import {
 } from '@mes/contracts/production';
 import { ElMessage } from 'element-plus';
 import { onScopeDispose, ref } from 'vue';
-import type { WorkOrderDetailDto, WorkOrderItemDto } from '../../../api/generated/api.schemas';
+import type {
+  SavedWorkOrderDto,
+  WorkOrderDetailDto,
+  WorkOrderItemDto,
+} from '../../../api/generated/api.schemas';
 import {
   cancelWorkOrder,
   closeWorkOrder,
@@ -17,7 +21,7 @@ import { canCloseUnproducedWorkOrder, canCompleteWorkOrder } from './work-order-
 import {
   canShowRequestError,
   readWorkOrder,
-  requireWorkOrderDetail,
+  requireSavedWorkOrder,
   showWorkOrderReadError,
   type WorkOrderPageScope,
 } from './work-order-requests';
@@ -76,10 +80,7 @@ export function canConfirmWorkOrderTransition(transition: WorkOrderTransition): 
   return canCloseUnproducedWorkOrder(order);
 }
 
-export function useWorkOrderTransitions(
-  scope: WorkOrderPageScope,
-  onSaved: (order: WorkOrderDetailDto) => void,
-) {
+export function useWorkOrderTransitions(scope: WorkOrderPageScope, onSaved: (id: string) => void) {
   const transition = ref<WorkOrderTransition>();
   let detailRequest: AbortController | undefined;
 
@@ -149,6 +150,7 @@ export function useWorkOrderTransitions(
     action.reasonError = undefined;
     action.failure = undefined;
     action.submitting = true;
+    let saved: SavedWorkOrderDto;
     let sent = false;
     try {
       const { id, version } = order;
@@ -159,12 +161,7 @@ export function useWorkOrderTransitions(
         },
       };
       const response = await submitTransition(mode, id, version, reason, options);
-      const saved = requireWorkOrderDetail(response.data, id);
-      if (!scope.isCurrent()) return;
-      discardTransition();
-      if (scope.isActive())
-        ElMessage.success(`工单 ${saved.workOrderNo} ${workOrderActions[mode].success}。`);
-      onSaved(saved);
+      saved = requireSavedWorkOrder(response.data, order);
     } catch (cause) {
       if (!scope.isCurrent()) return;
       const error = getRequestError(cause);
@@ -194,9 +191,15 @@ export function useWorkOrderTransitions(
       if ((!sent || error.isIndeterminate || error.status === 408) && scope.isActive()) {
         ElMessage.warning({ message: action.failure, grouping: true });
       }
+      return;
     } finally {
       action.submitting = false;
     }
+    if (!scope.isCurrent()) return;
+    discardTransition();
+    if (scope.isActive())
+      ElMessage.success(`工单 ${saved.workOrderNo} ${workOrderActions[mode].success}。`);
+    onSaved(saved.id);
   }
 
   onScopeDispose(discardTransition);

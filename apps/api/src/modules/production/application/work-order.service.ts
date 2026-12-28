@@ -28,6 +28,7 @@ import {
 } from '../domain/work-order.js';
 import {
   WorkOrderRepository,
+  type SavedWorkOrder,
   type WorkOrderCreateContext,
   type WorkOrderDetail,
   type WorkOrderItem,
@@ -96,7 +97,7 @@ export class WorkOrderService {
     return this.repository.suggestNumber();
   }
 
-  create(input: CreateWorkOrderInput, context: WorkOrderCreateContext): Promise<WorkOrderDetail> {
+  create(input: CreateWorkOrderInput, context: WorkOrderCreateContext): Promise<SavedWorkOrder> {
     const draft = { ...prepareWorkOrderPlan(input), productId: input.productId };
     return this.repository.createOnce(
       context,
@@ -104,41 +105,30 @@ export class WorkOrderService {
       async () => {
         if (draft.workOrderOwnerId !== null) await this.requireEnabledOwner(draft.workOrderOwnerId);
         const product = await this.requireProduct(draft.productId);
-        const order = await this.repository.create(
-          { ...draft, ...product },
-          context.actorId,
-          input.workOrderNo,
-        );
-        return this.displayDetail({ order, tasks: [] });
+        return this.repository.create({ ...draft, ...product }, context.actorId, input.workOrderNo);
       },
     );
   }
 
-  update(id: string, input: UpdateWorkOrderInput, actorId: string): Promise<WorkOrderDetail> {
-    return this.repository.change(
-      id,
-      input.version,
-      actorId,
-      async ({ order: before }) => {
-        assertDraftCanBeEdited(before.status);
-        const plan = prepareWorkOrderPlan(input, before);
-        if (plan.workOrderOwnerId !== null && plan.workOrderOwnerId !== before.workOrderOwnerId) {
-          await this.requireEnabledOwner(plan.workOrderOwnerId);
-        }
-        const product = await this.requireProduct(input.productId ?? before.productId);
-        const snapshot =
-          input.productId === undefined && before.productCode !== null
-            ? {
-                ...product,
-                productCode: before.productCode,
-                productName: before.productName,
-                unit: before.unit,
-              }
-            : product;
-        return { type: 'update', draft: { ...plan, ...snapshot } };
-      },
-      (after) => this.displayDetail(after),
-    );
+  update(id: string, input: UpdateWorkOrderInput, actorId: string): Promise<SavedWorkOrder> {
+    return this.repository.change(id, input.version, actorId, async (before) => {
+      assertDraftCanBeEdited(before.status);
+      const plan = prepareWorkOrderPlan(input, before);
+      if (plan.workOrderOwnerId !== null && plan.workOrderOwnerId !== before.workOrderOwnerId) {
+        await this.requireEnabledOwner(plan.workOrderOwnerId);
+      }
+      const product = await this.requireProduct(input.productId ?? before.productId);
+      const snapshot =
+        input.productId === undefined && before.productCode !== null
+          ? {
+              ...product,
+              productCode: before.productCode,
+              productName: before.productName,
+              unit: before.unit,
+            }
+          : product;
+      return { type: 'update', draft: { ...plan, ...snapshot } };
+    });
   }
 
   async transition(
@@ -146,7 +136,7 @@ export class WorkOrderService {
     version: number,
     action: WorkOrderAction,
     actorId: string,
-  ): Promise<WorkOrderDetail> {
+  ): Promise<SavedWorkOrder> {
     if (action.type === 'cancel') {
       const reason = action.reason.trim();
       if (!reason) {
@@ -154,36 +144,34 @@ export class WorkOrderService {
       }
       action = { ...action, reason };
     }
-    return this.repository.change(
-      id,
-      version,
-      actorId,
-      async ({ order: before, tasks }) => {
-        assertWorkOrderAction(before.status, action.type);
-        if (action.type === 'release') {
-          if (before.workOrderOwnerId === null) {
-            throw new BusinessRuleError(
-              'invalid-input',
-              workOrderErrorCodes.ownerRequired,
-              '下达前请为草稿工单指派负责人',
-            );
-          }
-          prepareWorkOrderPlan(before);
-          await this.requireEnabledOwner(before.workOrderOwnerId);
-          return { type: 'release', product: await this.requireProduct(before.productId) };
+    return this.repository.change(id, version, actorId, async (before, readTaskStatuses) => {
+      assertWorkOrderAction(before.status, action.type);
+      if (action.type === 'release') {
+        if (before.workOrderOwnerId === null) {
+          throw new BusinessRuleError(
+            'invalid-input',
+            workOrderErrorCodes.ownerRequired,
+            '下达前请为草稿工单指派负责人',
+          );
         }
-        if (action.type === 'complete') {
-          assertWorkOrderTasksCompleted(tasks);
-        }
-        if (action.type === 'close') {
-          const reason = action.reason?.trim() || null;
-          const closeType = resolveWorkOrderCloseType(before.status, tasks, reason);
-          return { type: 'close', closeType, reason };
-        }
-        return action;
-      },
-      (after) => this.displayDetail(after),
-    );
+        prepareWorkOrderPlan(before);
+        await this.requireEnabledOwner(before.workOrderOwnerId);
+        return { type: 'release', product: await this.requireProduct(before.productId) };
+      }
+      if (action.type === 'complete') {
+        assertWorkOrderTasksCompleted(await readTaskStatuses());
+      }
+      if (action.type === 'close') {
+        const reason = action.reason?.trim() || null;
+        const closeType = resolveWorkOrderCloseType(
+          before.status,
+          before.status === 'completed' ? [] : await readTaskStatuses(),
+          reason,
+        );
+        return { type: 'close', closeType, reason };
+      }
+      return action;
+    });
   }
 
   private async requireProduct(id: string | null): Promise<WorkOrderProductSnapshot> {

@@ -1,6 +1,10 @@
 import { ElMessage } from 'element-plus';
 import { ApiRequestError, getRequestError } from '../../../api/http';
-import type { WorkOrderDetailDto } from '../../../api/generated/api.schemas';
+import type {
+  CreateWorkOrderDto,
+  SavedWorkOrderDto,
+  WorkOrderDetailDto,
+} from '../../../api/generated/api.schemas';
 import { getWorkOrder } from '../../../api/generated/work-orders';
 import { rejectPagePermission } from '../../../router';
 
@@ -23,6 +27,23 @@ export function showWorkOrderReadError(cause: unknown, message: string, active: 
     return;
   }
   if (active && canShowRequestError(error)) ElMessage.error({ message, grouping: true });
+}
+
+export function requireSavedWorkOrder(
+  result: SavedWorkOrderDto,
+  submitted: WorkOrderDetailDto | CreateWorkOrderDto,
+): SavedWorkOrderDto {
+  const previous = 'id' in submitted ? submitted : undefined;
+  if (
+    typeof result?.id !== 'string' ||
+    !/^[1-9][0-9]{0,19}$/u.test(result.id) ||
+    (previous && result.id !== previous.id) ||
+    result.workOrderNo !== submitted.workOrderNo ||
+    result.version !== (previous?.version ?? 0) + 1
+  ) {
+    throw new ApiRequestError('请核对工单保存结果。', { isIndeterminate: true });
+  }
+  return result;
 }
 
 export function requireWorkOrderDetail(order: WorkOrderDetailDto, id?: string): WorkOrderDetailDto {

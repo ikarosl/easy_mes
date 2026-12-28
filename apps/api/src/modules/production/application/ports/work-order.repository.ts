@@ -1,4 +1,5 @@
 import type {
+  TaskStatus,
   WorkOrderAction,
   WorkOrderProductSnapshot,
   WorkOrderStatus,
@@ -58,6 +59,8 @@ export interface WorkOrderDetail extends WorkOrderItem {
   batches: WorkOrderTaskSummary[];
 }
 
+export type SavedWorkOrder = Pick<WorkOrderRecord, 'id' | 'workOrderNo' | 'version'>;
+
 export interface WorkOrderCreateContext {
   actorId: string;
   requestId: string;
@@ -70,6 +73,11 @@ export type WorkOrderChange =
   | (Extract<WorkOrderAction, { type: 'close' }> & { closeType: WritableWorkOrderCloseType })
   | { type: 'update'; draft: WorkOrderDraft };
 
+export type PrepareWorkOrderChange = (
+  before: WorkOrderRecord,
+  readTaskStatuses: () => Promise<TaskStatus[]>,
+) => Promise<WorkOrderChange>;
+
 export abstract class WorkOrderRepository {
   abstract suggestNumber(): Promise<string>;
   abstract list(filter: WorkOrderListFilter): Promise<WorkOrderPage<WorkOrderWithTaskTotals>>;
@@ -81,20 +89,19 @@ export abstract class WorkOrderRepository {
   abstract createOnce(
     context: WorkOrderCreateContext,
     order: WorkOrderDraftInput & { workOrderNo: string },
-    work: () => Promise<WorkOrderDetail>,
-  ): Promise<WorkOrderDetail>;
+    work: () => Promise<SavedWorkOrder>,
+  ): Promise<SavedWorkOrder>;
 
   abstract create(
     order: WorkOrderDraft,
     actorId: string,
     workOrderNo: string,
-  ): Promise<WorkOrderRecord>;
+  ): Promise<SavedWorkOrder>;
 
   abstract change(
     id: string,
     version: number,
     actorId: string,
-    prepare: (before: WorkOrderWithTasks) => Promise<WorkOrderChange>,
-    render: (after: WorkOrderWithTasks) => Promise<WorkOrderDetail>,
-  ): Promise<WorkOrderDetail>;
+    prepare: PrepareWorkOrderChange,
+  ): Promise<SavedWorkOrder>;
 }

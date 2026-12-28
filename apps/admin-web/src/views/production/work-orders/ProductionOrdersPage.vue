@@ -104,7 +104,7 @@
               circle
               aria-label="刷新列表"
               :loading="loading"
-              @click="loadOrders"
+              @click="loadOrders()"
             />
           </el-tooltip>
         </template>
@@ -343,7 +343,8 @@
       </el-table>
 
       <PaginationFooter
-        :total="result?.total ?? 0"
+        v-if="result"
+        :total="result.total"
         :current-page="currentPage"
         :page-size="pageSize"
         :disabled="loading"
@@ -512,8 +513,7 @@ const loadingEditId = ref<string>();
 let detailRequest: AbortController | undefined;
 let editRequest: AbortController | undefined;
 let confirmingDiscard = false;
-let refreshAffectedOrderList = false;
-let affectedOrderDetailId: string | undefined;
+let pendingRefresh: { detailId?: string; afterSave: boolean } | undefined;
 
 const {
   draft,
@@ -564,12 +564,14 @@ function openDetailBom(): void {
   if (activeOrder.value) openBom(activeOrder.value);
 }
 
-function applySavedOrder(order: WorkOrderDetailDto): void {
-  if (detailId.value === order.id) {
-    activeOrder.value = order;
-    detailHistory.refresh();
+function applySavedOrder(id: string): void {
+  const refreshOpenDetail = detailId.value === id;
+  if (refreshOpenDetail) {
+    detailRequest?.abort();
+    detailRequest = undefined;
+    activeOrder.value = undefined;
   }
-  void loadOrders();
+  refreshAfterChange(refreshOpenDetail ? id : undefined, true);
 }
 
 function stopEditRead(): void {
@@ -602,12 +604,12 @@ function showOrderDetail(id: string): void {
   void refreshDetail();
 }
 
-function refreshDetailAndHistory(): void {
-  void refreshDetail();
+function refreshDetailAndHistory(afterSave = false): void {
+  void refreshDetail(afterSave);
   detailHistory.refresh();
 }
 
-async function refreshDetail(): Promise<void> {
+async function refreshDetail(afterSave = false): Promise<void> {
   const id = detailId.value;
   if (!id || !scope.isCurrent()) return;
   detailRequest?.abort();
@@ -622,7 +624,11 @@ async function refreshDetail(): Promise<void> {
   } catch (cause) {
     if (!current()) return;
     detailFailed.value = true;
-    showWorkOrderReadError(cause, '工单详情未加载，请刷新详情重试。', pageActive.value);
+    showWorkOrderReadError(
+      cause,
+      afterSave ? '已保存，刷新失败，请重新加载工单详情。' : '工单详情未加载，请刷新详情重试。',
+      pageActive.value,
+    );
   } finally {
     if (current()) detailLoading.value = false;
   }
@@ -744,15 +750,17 @@ watch(
   locateWorkOrder,
   { immediate: true },
 );
-function refreshAfterChange(affectedDetailId?: string): void {
+function refreshAfterChange(affectedDetailId?: string, afterSave = false): void {
   if (!scope.isCurrent()) return;
   if (!pageActive.value) {
-    refreshAffectedOrderList = true;
-    if (affectedDetailId) affectedOrderDetailId = affectedDetailId;
+    pendingRefresh = {
+      detailId: affectedDetailId ?? pendingRefresh?.detailId,
+      afterSave: afterSave || Boolean(pendingRefresh?.afterSave),
+    };
     return;
   }
-  void loadOrders();
-  if (affectedDetailId) refreshDetailAndHistory();
+  void loadOrders(afterSave);
+  if (affectedDetailId && affectedDetailId === detailId.value) refreshDetailAndHistory(afterSave);
 }
 watch(lastOutputChange, () => refreshAfterChange(detailId.value));
 watch(
@@ -779,12 +787,10 @@ watch(
 onMounted(loadOrders);
 onActivated(() => {
   pageActive.value = true;
-  if (refreshAffectedOrderList) {
-    refreshAffectedOrderList = false;
-    void loadOrders();
+  if (pendingRefresh) {
+    refreshAfterChange(pendingRefresh.detailId, pendingRefresh.afterSave);
+    pendingRefresh = undefined;
   }
-  if (affectedOrderDetailId && affectedOrderDetailId === detailId.value) refreshDetailAndHistory();
-  affectedOrderDetailId = undefined;
 });
 onDeactivated(() => {
   pageActive.value = false;

@@ -1,7 +1,11 @@
 import { IDEMPOTENCY_KEY_HEADER } from '@mes/request';
 import { ElMessage } from 'element-plus';
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
-import type { CreateWorkOrderDto, WorkOrderDetailDto } from '../../../api/generated/api.schemas';
+import type {
+  CreateWorkOrderDto,
+  SavedWorkOrderDto,
+  WorkOrderDetailDto,
+} from '../../../api/generated/api.schemas';
 import { createWorkOrder, updateWorkOrder } from '../../../api/generated/work-orders';
 import { getRequestError } from '../../../api/http';
 import {
@@ -16,7 +20,7 @@ import {
 import {
   canShowRequestError,
   readWorkOrder,
-  requireWorkOrderDetail,
+  requireSavedWorkOrder,
   showWorkOrderReadError,
   type WorkOrderPageScope,
 } from './work-order-requests';
@@ -49,10 +53,7 @@ function createIdempotencyKey(): string {
   );
 }
 
-export function useWorkOrderEditor(
-  scope: WorkOrderPageScope,
-  onSaved: (order: WorkOrderDetailDto) => void,
-) {
+export function useWorkOrderEditor(scope: WorkOrderPageScope, onSaved: (id: string) => void) {
   const draft = ref<WorkOrderDraft>();
   const submitting = ref(false);
   const fieldErrors = ref<WorkOrderFieldErrors>({});
@@ -125,6 +126,7 @@ export function useWorkOrderEditor(
     if (!body) return;
 
     const order = editing.order;
+    let saved: SavedWorkOrderDto;
     let sent = false;
     submitting.value = true;
     if (!recovering) saveFailure.value = undefined;
@@ -135,7 +137,7 @@ export function useWorkOrderEditor(
           sent = true;
         },
       };
-      let data: WorkOrderDetailDto;
+      let data: SavedWorkOrderDto;
       if (order) {
         ({ data } = await updateWorkOrder(order.id, workOrderUpdate(body, order), options));
       } else {
@@ -150,13 +152,7 @@ export function useWorkOrderEditor(
           headers: { [IDEMPOTENCY_KEY_HEADER]: intent.key },
         }));
       }
-      const saved = requireWorkOrderDetail(data, order?.id);
-      if (!scope.isCurrent()) return;
-      discardDraft();
-      if (scope.isActive()) {
-        ElMessage.success(`工单 ${saved.workOrderNo} ${order ? '已保存' : '已新增'}。`);
-      }
-      onSaved(saved);
+      saved = requireSavedWorkOrder(data, order ?? body);
     } catch (cause) {
       if (!scope.isCurrent()) return;
       const error = getRequestError(cause);
@@ -193,9 +189,16 @@ export function useWorkOrderEditor(
           setFailure({ kind: 'rejected', message: error.message });
         }
       }
+      return;
     } finally {
       submitting.value = false;
     }
+    if (!scope.isCurrent()) return;
+    discardDraft();
+    if (scope.isActive()) {
+      ElMessage.success(`工单 ${saved.workOrderNo} ${order ? '已保存' : '已新增'}。`);
+    }
+    onSaved(saved.id);
   }
 
   async function refreshLatestOrder(): Promise<void> {

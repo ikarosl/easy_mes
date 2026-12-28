@@ -38,6 +38,7 @@ import { workOrderErrorCodes } from '../../domain/work-order.js';
 import { ProductionHistoryPageDto } from './production-history.dto.js';
 import {
   CreateWorkOrderDto,
+  SavedWorkOrderDto,
   UpdateWorkOrderDto,
   WorkOrderCloseDto,
   WorkOrderDetailDto,
@@ -154,10 +155,10 @@ export class WorkOrderController {
     name: 'Idempotency-Key',
     required: true,
     description:
-      '相同账号使用同一标识重试相同的建单内容时，返回首次保存的草稿详情。至少保留 12 小时。',
+      '相同账号使用同一标识重试相同的建单内容时，返回首次保存的工单 ID、工单号和版本。至少保留 12 小时。',
     schema: { type: 'string', minLength: 1, maxLength: 150 },
   })
-  @ApiCreatedResponse({ type: WorkOrderDetailDto })
+  @ApiCreatedResponse({ type: SavedWorkOrderDto })
   @ApiConflictResponse({
     type: ApiErrorDto,
     description: 'NUMBER_ALREADY_USED 或 IDEMPOTENCY_CONFLICT',
@@ -171,7 +172,7 @@ export class WorkOrderController {
     @Body() body: CreateWorkOrderDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<WorkOrderDetailDto> {
+  ): Promise<SavedWorkOrderDto> {
     const keys = request.headersDistinct['idempotency-key'];
     return this.service.create(body, {
       key: readIdempotencyKey(keys?.length === 1 ? keys[0] : keys),
@@ -183,7 +184,7 @@ export class WorkOrderController {
   @Patch(':id')
   @RequirePermission(workOrderPermissions.update)
   @ApiOperation({ operationId: 'updateWorkOrder', summary: '编辑工单草稿' })
-  @ApiOkResponse({ type: WorkOrderDetailDto })
+  @ApiOkResponse({ type: SavedWorkOrderDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
   @ApiConflictResponse({ type: ApiErrorDto, description: changeConflict })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -191,7 +192,7 @@ export class WorkOrderController {
     @Param() { id }: WorkOrderIdParamDto,
     @Body() body: UpdateWorkOrderDto,
     @CurrentActorId() actorId: string,
-  ): Promise<WorkOrderDetailDto> {
+  ): Promise<SavedWorkOrderDto> {
     return this.service.update(id, body, actorId);
   }
 
@@ -199,7 +200,7 @@ export class WorkOrderController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(workOrderPermissions.transition)
   @ApiOperation({ operationId: 'releaseWorkOrder', summary: '下达工单' })
-  @ApiOkResponse({ type: WorkOrderDetailDto })
+  @ApiOkResponse({ type: SavedWorkOrderDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
   @ApiConflictResponse({ type: ApiErrorDto, description: changeConflict })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -207,7 +208,7 @@ export class WorkOrderController {
     @Param() { id }: WorkOrderIdParamDto,
     @Body() { version }: WorkOrderVersionDto,
     @CurrentActorId() actorId: string,
-  ): Promise<WorkOrderDetailDto> {
+  ): Promise<SavedWorkOrderDto> {
     return this.service.transition(id, version, { type: 'release' }, actorId);
   }
 
@@ -215,7 +216,7 @@ export class WorkOrderController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(workOrderPermissions.transition)
   @ApiOperation({ operationId: 'cancelWorkOrder', summary: '取消工单草稿' })
-  @ApiOkResponse({ type: WorkOrderDetailDto })
+  @ApiOkResponse({ type: SavedWorkOrderDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
   @ApiConflictResponse({ type: ApiErrorDto, description: changeConflict })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -223,7 +224,7 @@ export class WorkOrderController {
     @Param() { id }: WorkOrderIdParamDto,
     @Body() { version, reason }: WorkOrderReasonDto,
     @CurrentActorId() actorId: string,
-  ): Promise<WorkOrderDetailDto> {
+  ): Promise<SavedWorkOrderDto> {
     return this.service.transition(id, version, { type: 'cancel', reason }, actorId);
   }
 
@@ -235,7 +236,7 @@ export class WorkOrderController {
     summary: '确认工单完工',
     description: '已下达的工单须至少有一张未取消任务，且所有未取消任务均已结束。',
   })
-  @ApiOkResponse({ type: WorkOrderDetailDto })
+  @ApiOkResponse({ type: SavedWorkOrderDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
   @ApiConflictResponse({
     type: ApiErrorDto,
@@ -246,7 +247,7 @@ export class WorkOrderController {
     @Param() { id }: WorkOrderIdParamDto,
     @Body() { version }: WorkOrderVersionDto,
     @CurrentActorId() actorId: string,
-  ): Promise<WorkOrderDetailDto> {
+  ): Promise<SavedWorkOrderDto> {
     return this.service.transition(id, version, { type: 'complete' }, actorId);
   }
 
@@ -258,7 +259,7 @@ export class WorkOrderController {
     summary: '未生产关闭或完工归档',
     description: '已下达的工单没有未取消任务时可以填写原因关闭。已完工的工单可以归档。',
   })
-  @ApiOkResponse({ type: WorkOrderDetailDto })
+  @ApiOkResponse({ type: SavedWorkOrderDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: workOrderErrorCodes.notFound })
   @ApiConflictResponse({
     type: ApiErrorDto,
@@ -269,7 +270,7 @@ export class WorkOrderController {
     @Param() { id }: WorkOrderIdParamDto,
     @Body() { version, reason }: WorkOrderCloseDto,
     @CurrentActorId() actorId: string,
-  ): Promise<WorkOrderDetailDto> {
+  ): Promise<SavedWorkOrderDto> {
     return this.service.transition(id, version, { type: 'close', reason: reason ?? null }, actorId);
   }
 }

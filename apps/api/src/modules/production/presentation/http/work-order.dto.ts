@@ -15,6 +15,7 @@ import {
   IntersectionType,
   OmitType,
   PartialType,
+  PickType,
 } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -45,6 +46,7 @@ import type {
   WorkOrderProductOptionPage,
 } from '../../../product/public.js';
 import type {
+  SavedWorkOrder,
   WorkOrderDetail,
   WorkOrderFinalOutput,
   WorkOrderItem,
@@ -442,6 +444,10 @@ export class WorkOrderItemDto
   @ApiProperty({ type: WorkOrderFinalOutputDto })
   finalOutput!: WorkOrderFinalOutputDto;
 }
+
+export class SavedWorkOrderDto
+  extends PickType(WorkOrderItemDto, ['id', 'workOrderNo', 'version'] as const)
+  implements SavedWorkOrder {}
 
 export class WorkOrderDetailDto extends WorkOrderItemDto implements WorkOrderDetail {
   @ApiProperty({

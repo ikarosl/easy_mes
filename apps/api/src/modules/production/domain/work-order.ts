@@ -152,9 +152,9 @@ export function assertWorkOrderAction(
   }
 }
 
-export function assertWorkOrderTasksCompleted(tasks: readonly WorkOrderTaskSummary[]): void {
-  const current = tasks.filter(({ status }) => status !== 'cancelled');
-  if (!current.length || current.some(({ status }) => status !== 'completed')) {
+export function assertWorkOrderTasksCompleted(statuses: readonly TaskStatus[]): void {
+  const current = statuses.filter((status) => status !== 'cancelled');
+  if (!current.length || current.some((status) => status !== 'completed')) {
     throw new BusinessRuleError(
       'conflict',
       workOrderErrorCodes.completionNotAllowed,
@@ -165,11 +165,11 @@ export function assertWorkOrderTasksCompleted(tasks: readonly WorkOrderTaskSumma
 
 export function resolveWorkOrderCloseType(
   status: WorkOrderRecord['status'],
-  tasks: readonly WorkOrderTaskSummary[],
+  taskStatuses: readonly TaskStatus[],
   reason: string | null,
 ): WritableWorkOrderCloseType {
   if (status === 'completed') return 'completed_archive';
-  if (tasks.some((task) => task.status !== 'cancelled')) {
+  if (taskStatuses.some((taskStatus) => taskStatus !== 'cancelled')) {
     throw new BusinessRuleError(
       'conflict',
       workOrderErrorCodes.closeNotAllowed,
