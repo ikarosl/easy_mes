@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { personnelCategoryLabels, type PersonnelCategory } from '@mes/contracts/personnel';
-import { DatabaseError, withTransaction } from '@mes/database';
+import { DatabaseError, getPool, withTransaction } from '@mes/database';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
@@ -10,15 +10,33 @@ import {
   type PersonnelItem,
   type PersonnelQuery,
   type PersonnelOption,
+  type PersonnelOptionQuery,
 } from '../application/tracking-personnel-directory.js';
 
 type PersonnelRow = RowDataPacket & PersonnelItem;
-const selectPersonnel =
-  'SELECT CAST(id AS CHAR) id, code, name, category, status, version FROM identity_personnel';
+const optionColumns = 'CAST(id AS CHAR) id, code, name, category';
+const selectPersonnel = `SELECT ${optionColumns}, status, version FROM identity_personnel`;
+const selectOptions = `SELECT ${optionColumns} FROM identity_personnel`;
 
 @Injectable()
 export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory {
-  list({ page = 1, pageSize = 10, keyword, category, status }: PersonnelQuery) {
+  list(query: PersonnelQuery) {
+    return this.queryPage<PersonnelItem>(selectPersonnel, query);
+  }
+  options(query: PersonnelOptionQuery) {
+    return this.queryPage<PersonnelOption>(selectOptions, { ...query, status: 'active' });
+  }
+  private async queryPage<T extends PersonnelOption>(
+    select: string,
+    {
+      page = 1,
+      pageSize = 10,
+      keyword,
+      category,
+      status,
+      ids,
+    }: PersonnelQuery & PersonnelOptionQuery,
+  ) {
     const conditions: string[] = [],
       params: string[] = [];
     if (keyword) {
@@ -34,7 +52,17 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
       conditions.push('status=?');
       params.push(status);
     }
+    if (ids) {
+      conditions.push(`id IN (${ids.map(() => 'CAST(? AS UNSIGNED)').join(', ')})`);
+      params.push(...ids);
+    }
     const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
+    const ordered = select + where + ' ORDER BY code,id';
+    // 已知 ID 全部能放在第一页时，直接用返回的行数，不必另查总数。
+    if (ids && page === 1 && ids.length <= pageSize) {
+      const [items] = await getPool().execute<(RowDataPacket & T)[]>(ordered, params);
+      return { items, total: items.length, page, pageSize };
+    }
     return withTransaction(async (db) => {
       const [[count]] = await db.execute<RowDataPacket[]>(
         'SELECT COUNT(*) total FROM identity_personnel' + where,
@@ -44,19 +72,13 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
       const [items] =
         page > Math.ceil(total / pageSize)
           ? [[]]
-          : await db.query<PersonnelRow[]>(
-              selectPersonnel + where + ' ORDER BY code,id LIMIT ? OFFSET ?',
-              [...params, pageSize, (page - 1) * pageSize],
-            );
+          : await db.query<(RowDataPacket & T)[]>(ordered + ' LIMIT ? OFFSET ?', [
+              ...params,
+              pageSize,
+              (page - 1) * pageSize,
+            ]);
       return { items, total, page, pageSize };
     });
-  }
-  async options(query: Omit<PersonnelQuery, 'status'>) {
-    const page = await this.list({ ...query, status: 'active' });
-    return {
-      ...page,
-      items: page.items.map(({ id, code, name, category }) => ({ id, code, name, category })),
-    };
   }
   async requireActive(
     id: string,

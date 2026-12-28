@@ -18,6 +18,9 @@ export interface PersonnelQuery {
   category?: PersonnelCategory;
   status?: PersonnelStatus;
 }
+export interface PersonnelOptionQuery extends Omit<PersonnelQuery, 'status'> {
+  ids?: readonly string[];
+}
 export interface PersonnelInput {
   code: string;
   name: string;
@@ -32,7 +35,7 @@ export interface PersonnelPage<T> {
 }
 export abstract class TrackingPersonnelDirectory {
   abstract list(query: PersonnelQuery): Promise<PersonnelPage<PersonnelItem>>;
-  abstract options(query: Omit<PersonnelQuery, 'status'>): Promise<PersonnelPage<PersonnelOption>>;
+  abstract options(query: PersonnelOptionQuery): Promise<PersonnelPage<PersonnelOption>>;
   abstract requireActive(
     id: string,
     db: PoolConnection,

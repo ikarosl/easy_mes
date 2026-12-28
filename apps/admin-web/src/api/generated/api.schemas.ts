@@ -8418,6 +8418,8 @@ export type ListTrackingPersonnelOptionsParams = {
   /** @maxLength 100 */
   keyword?: string;
   category?: ListTrackingPersonnelOptionsCategory;
+  /** 按逗号分隔的现场人员 ID 查询，最多 100 个。与关键字、类别同时生效。 */
+  ids?: string;
 };
 
 export type ListTrackingPersonnelOptionsCategory =

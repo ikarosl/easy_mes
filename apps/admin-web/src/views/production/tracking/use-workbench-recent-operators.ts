@@ -21,6 +21,7 @@ export function isWorkbenchPersonKey(value: unknown): value is WorkbenchPersonKe
     'id' in value &&
     typeof value.id === 'string' &&
     trackingIdPattern.test(value.id) &&
+    (value.id.length < 20 || value.id <= '18446744073709551615') &&
     'code' in value &&
     typeof value.code === 'string' &&
     value.code.length > 0 &&
@@ -37,25 +38,33 @@ function readOperatorKeys(userId: string): WorkbenchPersonKey[] {
   }
 }
 
+async function findEnabledPeople(
+  people: readonly WorkbenchPersonKey[],
+  signal: AbortSignal,
+  category?: 'leader',
+): Promise<WorkbenchRecentOperator[]> {
+  const ids = [...new Set(people.map((person) => person.id))];
+  if (!ids.length) return [];
+  try {
+    const { data } = await listTrackingPersonnelOptions(
+      { ids: ids.join(','), category, page: 1, pageSize: ids.length },
+      { signal, skipErrorHandling: true },
+    );
+    return data.items.filter((item) =>
+      people.some((person) => item.id === person.id && item.code === person.code),
+    );
+  } catch {
+    // 查询失败时仍可手动搜索人员。
+    return [];
+  }
+}
+
 export async function findEnabledPerson(
   person: WorkbenchPersonKey,
   signal: AbortSignal,
   category?: 'leader',
 ): Promise<WorkbenchRecentOperator | undefined> {
-  const pageSize = 100;
-  try {
-    for (let page = 1; ; page += 1) {
-      const { data } = await listTrackingPersonnelOptions(
-        { keyword: person.code, category, page, pageSize },
-        { signal, skipErrorHandling: true },
-      );
-      const match = data.items.find((item) => item.id === person.id && item.code === person.code);
-      if (match || page * pageSize >= data.total) return match;
-    }
-  } catch {
-    // 查询失败时仍可手动搜索人员。
-    return undefined;
-  }
+  return (await findEnabledPeople([person], signal, category))[0];
 }
 
 export function useWorkbenchRecentOperators(
@@ -77,15 +86,12 @@ export function useWorkbenchRecentOperators(
     if (!account || !enabled() || !reads.isActive() || !keys.value.length) return;
     const read = reads.begin(() => userId() === account && enabled());
     const requested = keys.value;
-    const found = await Promise.all(
-      requested.map((operator) => findEnabledPerson(operator, read.signal)),
-    );
+    // 最近操作员可包含启用的组长，只有恢复登记组长时才限定类别。
+    const found = await findEnabledPeople(requested, read.signal);
     if (!read.isCurrent()) return;
     const next = new Map(available.value);
     requested.forEach(({ id }) => next.delete(id));
-    found.forEach((operator) => {
-      if (operator) next.set(operator.id, operator);
-    });
+    found.forEach((operator) => next.set(operator.id, operator));
     available.value = next;
   }
 
