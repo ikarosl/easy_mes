@@ -1,9 +1,23 @@
 import { toBeijingDateString } from '@mes/utils';
-import type { DashboardScheduleItemDto } from '../../../api/generated/api.schemas';
+import type {
+  DashboardScheduleRowDto,
+  DashboardCardStage,
+  DashboardStepDto,
+} from '../../../api/generated/api.schemas';
 import { taskStatusMeta } from '../tasks/task-presentation';
-export const flowModes = ['current', 'period'] as const;
-export type FlowMode = (typeof flowModes)[number];
-export const flowModeLabels = { current: '当前在制', period: '期间流转' };
+export type FlowMetric = 'all' | DashboardCardStage | 'reports' | 'abnormalities';
+export const flowMetricLabels = {
+  all: '在制',
+  pending: '待报工',
+  transfer: '待转站',
+  output: '待产出',
+  reports: '报工量',
+  abnormalities: '随盘异常',
+} satisfies Record<FlowMetric, string>;
+export const defaultFlowMetric: FlowMetric = 'reports';
+export function showsCardCounts(step: DashboardStepDto): boolean {
+  return step.required || step.cardCount > 0;
+}
 export function beijingDate(value = Date.now()) {
   return toBeijingDateString(value);
 }
@@ -18,11 +32,11 @@ export function shiftDate(date: string, days: number): string {
 export function quantity(value: string | number): string {
   return Number(value).toLocaleString('zh-CN');
 }
-export function taskStatus(item: DashboardScheduleItemDto): string {
+export function taskStatus(item: DashboardScheduleRowDto): string {
   return item.status ? taskStatusMeta(item.status).label : '未建任务';
 }
 export function taskScheduleDelay(
-  item: DashboardScheduleItemDto,
+  item: DashboardScheduleRowDto,
   now: number,
 ): { label: string; overdueFrom: number } | undefined {
   if (!item.status || item.status === 'cancelled' || !item.planEndDate) return;

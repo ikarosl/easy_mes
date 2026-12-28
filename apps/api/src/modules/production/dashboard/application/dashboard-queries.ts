@@ -1,5 +1,6 @@
 import type {
   TaskStatus,
+  ReportType,
   dashboardAbnormalityGroups,
   dashboardOutputGroups,
   dashboardOptionKinds,
@@ -24,7 +25,6 @@ export interface DashboardFilter extends Partial<WorkOrderPagination> {
 }
 export interface OptionQuery extends DashboardFilter {
   search?: string;
-  onlyInProgress?: boolean;
 }
 export type ScheduleQuery = DashboardFilter & DashboardRange;
 export type OutputQuery = ScheduleQuery & { groupBy: (typeof dashboardOutputGroups)[number] };
@@ -32,10 +32,15 @@ export type AbnormalityQuery = ScheduleQuery & {
   groupBy: (typeof dashboardAbnormalityGroups)[number];
 };
 export type AbnormalityDetailsQuery = AbnormalityQuery & { groupKey: string };
-export interface CardQuery extends Partial<WorkOrderPagination> {
-  stepId?: string;
+export const dashboardCardStages = ['pending', 'transfer', 'output'] as const;
+export type DashboardCardStage = (typeof dashboardCardStages)[number];
+interface StepQuery extends Partial<WorkOrderPagination> {
+  stepId: string;
 }
-export type VisitQuery = CardQuery & DashboardRange;
+export interface CardQuery extends StepQuery {
+  stage?: DashboardCardStage;
+}
+export type StepDetailsQuery = StepQuery & DashboardRange;
 
 export interface DashboardOption {
   id: string;
@@ -70,25 +75,15 @@ export interface DashboardStep {
   required: boolean;
   quantity: number;
   cardCount: number;
-  oldestArrival: string | null;
+  pendingCount: number;
+  transferCount: number;
+  outputCount: number;
   reportedQuantity: number;
-  auxiliaryQuantity: number;
-}
-
-export interface DashboardPeriodStep {
-  id: string;
-  name: string;
-  order: number;
-  required: boolean;
-  arrivedCardCount: number;
-  completedCardCount: number;
-  reportedQuantity: number;
-  auxiliaryQuantity: number;
   abnormalityCount: number;
 }
 
 export interface DashboardFlow {
-  task: DashboardScheduleItem;
+  task: { taskNo: string; plannedQuantity: number; unit: string };
   routeCode: string | null;
   asOf: string;
   steps: DashboardStep[];
@@ -97,16 +92,8 @@ export interface DashboardFlow {
   outputQuantity: number;
 }
 
-export interface DashboardPeriodFlow {
-  task: DashboardScheduleItem;
-  routeCode: string | null;
-  asOf: string;
-  steps: DashboardPeriodStep[];
-  outputQuantity: number;
-  abnormalityCount: number;
-}
-
 export interface DashboardCard {
+  stage: DashboardCardStage;
   id: string;
   cardNo: string;
   quantity: number;
@@ -116,18 +103,22 @@ export interface DashboardCard {
   abnormalityCount: number;
 }
 
-export interface DashboardPeriodVisit {
+export interface DashboardStepReport {
   id: string;
-  cardId: string;
-  cardNo: string;
-  stepName: string;
-  arrivedAt: string;
-  completedAt: string | null;
-  arrivedInPeriod: boolean;
-  completedInPeriod: boolean;
-  reportedQuantity: number | null;
-  personnelName: string;
+  cardId: string | null;
+  cardNo: string | null;
+  reportType: ReportType;
+  operatorName: string | null;
+  inputQuantity: number;
+  scrapQuantity: number;
+  reportedQuantity: number;
+  completedAt: string;
 }
+
+export type DashboardStepAbnormality = Pick<
+  DashboardAbnormalityDetail,
+  'id' | 'cardId' | 'cardNo' | 'description' | 'createdAt'
+>;
 
 export interface DashboardOutputItem {
   key: string;
@@ -160,13 +151,16 @@ export abstract class DashboardQueries {
   abstract options(kind: OptionKind, query: OptionQuery): Promise<WorkOrderPage<DashboardOption>>;
   abstract schedule(query: ScheduleQuery): Promise<WorkOrderPage<DashboardScheduleRow>>;
   abstract output(query: OutputQuery): Promise<WorkOrderPage<DashboardOutputItem>>;
-  abstract flow(taskId: string): Promise<DashboardFlow>;
+  abstract flow(taskId: string, query: DashboardRange): Promise<DashboardFlow>;
   abstract cards(taskId: string, query: CardQuery): Promise<WorkOrderPage<DashboardCard>>;
-  abstract periodFlow(taskId: string, query: DashboardRange): Promise<DashboardPeriodFlow>;
-  abstract periodVisits(
+  abstract stepReports(
     taskId: string,
-    query: VisitQuery,
-  ): Promise<WorkOrderPage<DashboardPeriodVisit>>;
+    query: StepDetailsQuery,
+  ): Promise<WorkOrderPage<DashboardStepReport>>;
+  abstract stepAbnormalities(
+    taskId: string,
+    query: StepDetailsQuery,
+  ): Promise<WorkOrderPage<DashboardStepAbnormality>>;
   abstract abnormalities(
     query: AbnormalityQuery,
   ): Promise<WorkOrderPage<DashboardAbnormalityItem> & { abnormalityCount: number }>;

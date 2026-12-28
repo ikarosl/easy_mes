@@ -9,9 +9,8 @@ import {
 } from '@mes/contracts/production';
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { ValidateIf, ValidateBy, IsIn, IsString, IsBoolean } from 'class-validator';
+import { ValidateIf, ValidateBy, IsIn, IsString } from 'class-validator';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
-import { toQueryBoolean } from '../../../../presentation/http/query-transform.js';
 import { isWorkOrderDate } from '../../domain/work-order.js';
 import {
   databaseId,
@@ -19,7 +18,11 @@ import {
   WorkOrderSearchQueryDto,
   trimString,
 } from '../../presentation/http/work-order.dto.js';
-import type { OptionKind } from '../application/dashboard-queries.js';
+import {
+  dashboardCardStages,
+  type DashboardCardStage,
+  type OptionKind,
+} from '../application/dashboard-queries.js';
 
 export class DashboardOptionsParamDto {
   @ApiProperty({ enum: [...dashboardOptionKinds] })
@@ -51,11 +54,6 @@ export class DashboardOptionsQueryDto extends DashboardFilterDto {
   @IsString()
   @MaxTextLength(workOrderMaxLength.keyword)
   search?: string;
-  @ApiPropertyOptional()
-  @ValidateIf((_o, value) => value !== undefined)
-  @Transform(toQueryBoolean)
-  @IsBoolean()
-  onlyInProgress?: boolean;
 }
 export class DashboardRangeDto {
   @ApiProperty({ format: 'date' })
@@ -87,13 +85,18 @@ export class DashboardDetailQueryDto extends DashboardAbnormalityQueryDto {
   })
   groupKey!: string;
 }
-export class DashboardCardQueryDto extends WorkOrderPageQueryDto {
-  @ApiPropertyOptional(databaseId)
-  @ValidateIf((_o, value) => value !== undefined)
+class DashboardStepQueryDto extends WorkOrderPageQueryDto {
+  @ApiProperty(databaseId)
   @ValidateBy({ name: 'databaseId', validator: { validate: isDatabaseId } })
-  stepId?: string;
+  stepId!: string;
 }
-export class DashboardVisitQueryDto extends IntersectionType(
-  DashboardCardQueryDto,
+export class DashboardCardQueryDto extends DashboardStepQueryDto {
+  @ApiPropertyOptional({ enum: dashboardCardStages, enumName: 'DashboardCardStage' })
+  @ValidateIf((_o, value) => value !== undefined)
+  @IsIn(dashboardCardStages)
+  stage?: DashboardCardStage;
+}
+export class DashboardStepDetailsQueryDto extends IntersectionType(
+  DashboardStepQueryDto,
   DashboardRangeDto,
 ) {}

@@ -68,7 +68,9 @@
           "
         >
           <h2>{{ moduleLabels[module] }}</h2>
-          <span v-if="module === 'flow'">当前选中任务</span>
+          <span v-if="module === 'flow'"
+            >报工及异常统计　{{ query.startDate }} 至 {{ query.endDate }}</span
+          >
         </header>
         <template v-if="module === 'schedule'">
           <el-alert
@@ -127,20 +129,6 @@
           </div>
         </template>
         <template v-else-if="module === 'flow'">
-          <DashboardFlowTaskSelect
-            :key="flowScopeKey"
-            :model-value="selectedTask"
-            :scope="flowScope"
-            @update:model-value="chooseFlowTask"
-          >
-            <el-checkbox
-              v-if="flowMode === 'current'"
-              :model-value="onlyInProgress"
-              :disabled="defaultTask.state.loading"
-              @change="filterInProgress(Boolean($event))"
-              >仅看有在制的任务</el-checkbox
-            >
-          </DashboardFlowTaskSelect>
           <el-alert
             v-if="defaultTask.state.error"
             :title="defaultTask.state.error"
@@ -156,11 +144,16 @@
           <div v-loading="defaultTask.state.loading">
             <DashboardFlow
               ref="flowPanels"
-              :mode="flowMode"
               :task-id="selectedId"
               :range="query"
-              @update:mode="changeFlowMode"
-            />
+            >
+              <DashboardFlowTaskSelect
+                :key="flowScopeKey"
+                :model-value="selectedTask"
+                :scope="flowScope"
+                @update:model-value="chooseFlowTask"
+              />
+            </DashboardFlow>
           </div>
         </template>
         <DashboardOutput
@@ -231,7 +224,7 @@
 import type {
   DashboardOptionDto,
   DashboardOptionPageDto,
-  DashboardScheduleItemDto,
+  DashboardScheduleRowDto,
   DashboardScheduleItemPageDto,
   GetDashboardOptionsParams,
   GetDashboardScheduleParams,
@@ -246,7 +239,6 @@ import { useAuthStore } from '../../../stores/auth';
 import PaginationFooter from '../../../components/PaginationFooter.vue';
 import { trackingPermissions } from '@mes/contracts/production';
 import { taskStatusOptions } from '../tasks/task-presentation';
-import type { FlowMode } from './dashboard-presentation';
 import { moduleLabels, useDashboardLayout } from './use-dashboard-layout';
 import { beijingDate } from './dashboard-presentation';
 import DashboardDateRange from './DashboardDateRange.vue';
@@ -277,13 +269,10 @@ const page = ref(1);
 const pageSize = ref(10);
 const selectedTask = ref<DashboardOptionDto | null>(null);
 const selectedId = computed(() => selectedTask.value?.id ?? null);
-const flowMode = ref<FlowMode>('current');
-const onlyInProgress = ref(false);
 const flowScope = computed<GetDashboardOptionsParams>(() => ({
   taskId: query.value.taskId,
   productId: query.value.productId,
   status: query.value.status,
-  onlyInProgress: onlyInProgress.value || undefined,
 }));
 const flowScopeKey = computed(() => JSON.stringify(flowScope.value));
 const defaultTask = useDashboardRead<DashboardOptionPageDto>();
@@ -328,9 +317,8 @@ async function loadSchedule(): Promise<void> {
     refreshedAt.value = new Date().toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai' });
   }
 }
-async function selectTask(item: DashboardScheduleItemDto): Promise<void> {
+async function selectTask(item: DashboardScheduleRowDto): Promise<void> {
   if (!item.taskId) return;
-  onlyInProgress.value = false;
   chooseFlowTask({
     id: item.taskId,
     label: [item.taskNo, item.productName, item.workOrderNo].filter(Boolean).join(' / '),
@@ -343,40 +331,13 @@ function chooseFlowTask(task: DashboardOptionDto | null): void {
   defaultTask.clear();
   selectedTask.value = task;
 }
-async function loadDefaultTask(preferredId?: string): Promise<void> {
+async function loadDefaultTask(): Promise<void> {
   if (!visibleModules.value.includes('flow')) return;
   const scope = { ...flowScope.value, page: 1, pageSize: 1 };
-  if (preferredId) {
-    const preferred = await defaultTask.load((signal) =>
-      getDashboardOptions(
-        'tasks',
-        { ...scope, taskId: preferredId },
-        { signal, skipErrorHandling: true },
-      ),
-    );
-    if (!preferred) return;
-    if (preferred.items[0]) {
-      selectedTask.value = preferred.items[0];
-      return;
-    }
-  }
   const result = await defaultTask.load((signal) =>
     getDashboardOptions('tasks', scope, { signal, skipErrorHandling: true }),
   );
   if (result) selectedTask.value = result.items[0] ?? null;
-}
-function filterInProgress(checked: boolean): void {
-  const preferredId = selectedId.value ?? undefined;
-  onlyInProgress.value = checked;
-  chooseFlowTask(null);
-  void loadDefaultTask(preferredId);
-}
-function changeFlowMode(mode: FlowMode): void {
-  flowMode.value = mode;
-  if (mode === 'period') {
-    onlyInProgress.value = false;
-    defaultTask.clear();
-  }
 }
 function applyDates(range: Pick<GetDashboardScheduleParams, 'startDate' | 'endDate'>): void {
   query.value = { ...query.value, ...range };
@@ -494,6 +455,7 @@ onMounted(async () => {
 }
 .panel > header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;

@@ -7,7 +7,7 @@
     :error="failed"
     :has-more="hasMore"
     :placeholder="label"
-    :empty-text="scope?.onlyInProgress ? '当前筛选范围内没有在制任务' : '没有匹配的记录'"
+    empty-text="没有匹配的记录"
     paginated
     @search="search"
     @open="open"

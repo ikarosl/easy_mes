@@ -16,7 +16,7 @@ import {
   DashboardScheduleQueryDto,
   DashboardOutputQueryDto,
   DashboardCardQueryDto,
-  DashboardVisitQueryDto,
+  DashboardStepDetailsQueryDto,
   DashboardAbnormalityQueryDto,
   DashboardDetailQueryDto,
 } from './dashboard-query.dto.js';
@@ -26,8 +26,8 @@ import {
   DashboardOutputItemPageDto,
   DashboardFlowDto,
   DashboardCardPageDto,
-  DashboardPeriodFlowDto,
-  DashboardPeriodVisitPageDto,
+  DashboardStepReportPageDto,
+  DashboardStepAbnormalityPageDto,
   DashboardAbnormalityItemPageDto,
   DashboardAbnormalityDetailPageDto,
 } from './dashboard-result.dto.js';
@@ -67,8 +67,6 @@ export class DashboardController {
     @Query() query: DashboardOptionsQueryDto,
     @CurrentActor() actor: IdentityPrincipal,
   ) {
-    if (query.onlyInProgress) requireTracking(actor);
-
     return this.dashboard.options(kind, { ...query, visibility: taskVisibility(actor) });
   }
 
@@ -89,12 +87,19 @@ export class DashboardController {
   }
 
   @Get('tasks/:id/flow')
-  @ApiOperation({ operationId: 'getDashboardFlow', summary: '查看任务当前在制' })
+  @ApiOperation({
+    operationId: 'getDashboardFlow',
+    summary: '查看任务当前在制及所选日期的工序报工量和随盘异常',
+  })
   @ApiOkResponse({ type: DashboardFlowDto })
-  flow(@Param() { id }: WorkOrderIdParamDto, @CurrentActor() actor: IdentityPrincipal) {
+  flow(
+    @Param() { id }: WorkOrderIdParamDto,
+    @Query() query: DashboardRangeDto,
+    @CurrentActor() actor: IdentityPrincipal,
+  ) {
     requireTracking(actor);
-
-    return this.dashboard.flow(id);
+    checkRange(query);
+    return this.dashboard.flow(id, query);
   }
 
   @Get('tasks/:id/cards')
@@ -110,30 +115,36 @@ export class DashboardController {
     return this.dashboard.cards(id, query);
   }
 
-  @Get('tasks/:id/period-flow')
-  @ApiOperation({ operationId: 'getDashboardPeriodFlow', summary: '按日期查询工序流转' })
-  @ApiOkResponse({ type: DashboardPeriodFlowDto })
-  periodFlow(
+  @Get('tasks/:id/step-reports')
+  @ApiOperation({
+    operationId: 'getDashboardStepReports',
+    summary: '按任务工序查询已完成的追踪卡报工和辅助报工',
+  })
+  @ApiOkResponse({ type: DashboardStepReportPageDto })
+  stepReports(
     @Param() { id }: WorkOrderIdParamDto,
-    @Query() query: DashboardRangeDto,
+    @Query() query: DashboardStepDetailsQueryDto,
     @CurrentActor() actor: IdentityPrincipal,
   ) {
     requireTracking(actor);
     checkRange(query);
-    return this.dashboard.periodFlow(id, query);
+    return this.dashboard.stepReports(id, query);
   }
 
-  @Get('tasks/:id/period-visits')
-  @ApiOperation({ operationId: 'getDashboardPeriodVisits', summary: '查询期间到站和报工明细' })
-  @ApiOkResponse({ type: DashboardPeriodVisitPageDto })
-  periodVisits(
+  @Get('tasks/:id/step-abnormalities')
+  @ApiOperation({
+    operationId: 'getDashboardStepAbnormalities',
+    summary: '按任务工序查询有效随盘异常',
+  })
+  @ApiOkResponse({ type: DashboardStepAbnormalityPageDto })
+  stepAbnormalities(
     @Param() { id }: WorkOrderIdParamDto,
-    @Query() query: DashboardVisitQueryDto,
+    @Query() query: DashboardStepDetailsQueryDto,
     @CurrentActor() actor: IdentityPrincipal,
   ) {
     requireTracking(actor);
     checkRange(query);
-    return this.dashboard.periodVisits(id, query);
+    return this.dashboard.stepAbnormalities(id, query);
   }
 
   @Get('abnormalities')

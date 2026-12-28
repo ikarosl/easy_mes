@@ -22,7 +22,7 @@
       size="small"
       @click="applyDates"
       >应用日期</el-button
-    ><span>最多查 {{ dashboardMaxDays }} 天。「当前在制」不受日期限制。</span>
+    ><span>最多查 {{ dashboardMaxDays }} 天。工序图中仅报工和异常按日期筛选。</span>
   </div>
 </template>
 <script setup lang="ts">

@@ -4655,54 +4655,11 @@ export interface DashboardOutputItemPageDto {
   items: DashboardOutputItemDto[];
 }
 
-/**
- * @nullable
- */
-export type DashboardScheduleItemDtoStatus =
-  | (typeof DashboardScheduleItemDtoStatus)[keyof typeof DashboardScheduleItemDtoStatus]
-  | null;
-
-export const DashboardScheduleItemDtoStatus = {
-  draft: 'draft',
-  pending: 'pending',
-  doing: 'doing',
-  completed: 'completed',
-  cancelled: 'cancelled',
-} as const;
-
-export interface DashboardScheduleItemDto {
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  workOrderId: string | null;
-  /** @nullable */
-  workOrderNo: string | null;
-  /** @nullable */
-  workOrderPlanStartDate: string | null;
-  /** @nullable */
-  workOrderPlanEndDate: string | null;
-  productName: string;
+export interface DashboardFlowTaskDto {
   unit: string;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  taskId: string | null;
-  /** @nullable */
-  taskNo: string | null;
-  /** @nullable */
-  status: DashboardScheduleItemDtoStatus;
   /** @minimum 0 */
   plannedQuantity: number;
-  /** @nullable */
-  planStartDate: string | null;
-  /** @nullable */
-  planEndDate: string | null;
-  /** @nullable */
-  startedAt: string | null;
-  /** @nullable */
-  endedAt: string | null;
+  taskNo: string;
 }
 
 export interface DashboardStepDto {
@@ -4717,16 +4674,35 @@ export interface DashboardStepDto {
   quantity: number;
   /** @minimum 0 */
   cardCount: number;
-  /** @nullable */
-  oldestArrival: string | null;
-  /** @minimum 0 */
+  /**
+   * 本站待报工的盘数
+   * @minimum 0
+   */
+  pendingCount: number;
+  /**
+   * 本站已报工，等待下一站接收的盘数
+   * @minimum 0
+   */
+  transferCount: number;
+  /**
+   * 随卡工序齐全，等待登记产出的盘数
+   * @minimum 0
+   */
+  outputCount: number;
+  /**
+   * 所选日期内完成的追踪卡报工量和辅助报工量之和
+   * @minimum 0
+   */
   reportedQuantity: number;
-  /** @minimum 0 */
-  auxiliaryQuantity: number;
+  /**
+   * 所选日期内登记在本任务工序上的有效随盘异常条数
+   * @minimum 0
+   */
+  abnormalityCount: number;
 }
 
 export interface DashboardFlowDto {
-  task: DashboardScheduleItemDto;
+  task: DashboardFlowTaskDto;
   /** @nullable */
   routeCode: string | null;
   asOf: string;
@@ -4739,7 +4715,16 @@ export interface DashboardFlowDto {
   outputQuantity: number;
 }
 
+export type DashboardCardStage = (typeof DashboardCardStage)[keyof typeof DashboardCardStage];
+
+export const DashboardCardStage = {
+  pending: 'pending',
+  transfer: 'transfer',
+  output: 'output',
+} as const;
+
 export interface DashboardCardDto {
+  stage: DashboardCardStage;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   cardNo: string;
@@ -4769,59 +4754,36 @@ export interface DashboardCardPageDto {
   items: DashboardCardDto[];
 }
 
-export interface DashboardPeriodStepDto {
+export type ReportType = (typeof ReportType)[keyof typeof ReportType];
+
+export const ReportType = {
+  tracking: 'tracking',
+  auxiliary: 'auxiliary',
+} as const;
+
+export interface DashboardStepReportDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
-  name: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  cardId: string | null;
+  /** @nullable */
+  cardNo: string | null;
+  reportType: ReportType;
+  /** @nullable */
+  operatorName: string | null;
   /** @minimum 0 */
-  order: number;
-  /** 该工序是否随卡。 */
-  required: boolean;
+  inputQuantity: number;
   /** @minimum 0 */
-  arrivedCardCount: number;
-  /** @minimum 0 */
-  completedCardCount: number;
+  scrapQuantity: number;
   /** @minimum 0 */
   reportedQuantity: number;
-  /** @minimum 0 */
-  auxiliaryQuantity: number;
-  /** @minimum 0 */
-  abnormalityCount: number;
+  completedAt: string;
 }
 
-export interface DashboardPeriodFlowDto {
-  task: DashboardScheduleItemDto;
-  /** @nullable */
-  routeCode: string | null;
-  asOf: string;
-  steps: DashboardPeriodStepDto[];
-  /** @minimum 0 */
-  outputQuantity: number;
-  /** @minimum 0 */
-  abnormalityCount: number;
-}
-
-export interface DashboardPeriodVisitDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  cardId: string;
-  cardNo: string;
-  stepName: string;
-  arrivedAt: string;
-  /** @nullable */
-  completedAt: string | null;
-  arrivedInPeriod: boolean;
-  completedInPeriod: boolean;
-  /**
-   * @minimum 0
-   * @nullable
-   */
-  reportedQuantity: number | null;
-  personnelName: string;
-}
-
-export interface DashboardPeriodVisitPageDto {
+export interface DashboardStepReportPageDto {
   /** @minimum 0 */
   total: number;
   /**
@@ -4834,7 +4796,33 @@ export interface DashboardPeriodVisitPageDto {
    * @maximum 100
    */
   pageSize: number;
-  items: DashboardPeriodVisitDto[];
+  items: DashboardStepReportDto[];
+}
+
+export interface DashboardStepAbnormalityDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  cardNo: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface DashboardStepAbnormalityPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: DashboardStepAbnormalityDto[];
 }
 
 export interface DashboardAbnormalityItemDto {
@@ -7400,13 +7388,6 @@ export interface AuxiliaryCorrectionPageDto {
   items: AuxiliaryCorrectionDto[];
 }
 
-export type ReportType = (typeof ReportType)[keyof typeof ReportType];
-
-export const ReportType = {
-  tracking: 'tracking',
-  auxiliary: 'auxiliary',
-} as const;
-
 export interface StepReportSummaryDto {
   productName: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
@@ -9640,7 +9621,6 @@ export type GetDashboardOptionsParams = {
   status?: GetDashboardOptionsStatus;
   /** @maxLength 100 */
   search?: string;
-  onlyInProgress?: boolean;
 };
 
 export type GetDashboardOptionsStatus =
@@ -9733,6 +9713,11 @@ export const GetDashboardOutputGroupBy = {
   day: 'day',
 } as const;
 
+export type GetDashboardFlowParams = {
+  startDate: string;
+  endDate: string;
+};
+
 export type GetDashboardCardsParams = {
   /**
    * @minimum 1
@@ -9745,15 +9730,11 @@ export type GetDashboardCardsParams = {
    */
   pageSize?: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  stepId?: string;
+  stepId: string;
+  stage?: DashboardCardStage;
 };
 
-export type GetDashboardPeriodFlowParams = {
-  startDate: string;
-  endDate: string;
-};
-
-export type GetDashboardPeriodVisitsParams = {
+export type GetDashboardStepReportsParams = {
   /**
    * @minimum 1
    * @maximum 9007199254740991
@@ -9765,7 +9746,24 @@ export type GetDashboardPeriodVisitsParams = {
    */
   pageSize?: number;
   /** @pattern ^[1-9][0-9]{0,19}$ */
-  stepId?: string;
+  stepId: string;
+  startDate: string;
+  endDate: string;
+};
+
+export type GetDashboardStepAbnormalitiesParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  stepId: string;
   startDate: string;
   endDate: string;
 };

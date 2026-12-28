@@ -57,10 +57,6 @@ export async function schedule(db: PoolConnection, query: ScheduleQuery) {
 export function options(db: PoolConnection, kind: OptionKind, query: OptionQuery) {
   const scope = scopeFor(query);
   scope.search(query.search);
-  if (query.onlyInProgress)
-    scope.match(`EXISTS(SELECT 1 FROM production_tracking_card c
- JOIN production_task_step s ON s.id=c.current_task_step_id AND s.task_id=c.task_id
- WHERE c.task_id=d.taskId AND c.status='in_progress')`);
   const [id, label] = {
     'work-orders': ['d.workOrderId', "CONCAT_WS(' / ',d.workOrderNo,d.productName)"],
     tasks: ['d.taskId', "CONCAT_WS(' / ',d.taskNo,d.productName,d.workOrderNo)"],

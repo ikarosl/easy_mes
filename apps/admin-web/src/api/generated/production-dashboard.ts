@@ -11,17 +11,18 @@ import type {
   DashboardFlowDto,
   DashboardOptionPageDto,
   DashboardOutputItemPageDto,
-  DashboardPeriodFlowDto,
-  DashboardPeriodVisitPageDto,
   DashboardScheduleItemPageDto,
+  DashboardStepAbnormalityPageDto,
+  DashboardStepReportPageDto,
   GetDashboardAbnormalitiesParams,
   GetDashboardAbnormalityDetailsParams,
   GetDashboardCardsParams,
+  GetDashboardFlowParams,
   GetDashboardOptionsParams,
   GetDashboardOutputParams,
-  GetDashboardPeriodFlowParams,
-  GetDashboardPeriodVisitsParams,
   GetDashboardScheduleParams,
+  GetDashboardStepAbnormalitiesParams,
+  GetDashboardStepReportsParams,
 } from './api.schemas';
 
 import { apiRequest } from '../http';
@@ -70,16 +71,18 @@ export const getDashboardOutput = (
   );
 };
 /**
- * @summary 查看任务当前在制
+ * @summary 查看任务当前在制及所选日期的工序报工量和随盘异常
  */
 export const getDashboardFlow = (
   id: string,
+  params: GetDashboardFlowParams,
   options?: SecondParameter<typeof apiRequest<DashboardFlowDto>>,
 ) => {
   return apiRequest<DashboardFlowDto>(
     {
       url: `/api/production/dashboard/tasks/${encodeURIComponent(String(id))}/flow`,
       method: 'GET',
+      params,
     },
     options,
   );
@@ -89,7 +92,7 @@ export const getDashboardFlow = (
  */
 export const getDashboardCards = (
   id: string,
-  params?: GetDashboardCardsParams,
+  params: GetDashboardCardsParams,
   options?: SecondParameter<typeof apiRequest<DashboardCardPageDto>>,
 ) => {
   return apiRequest<DashboardCardPageDto>(
@@ -102,16 +105,16 @@ export const getDashboardCards = (
   );
 };
 /**
- * @summary 按日期查询工序流转
+ * @summary 按任务工序查询已完成的追踪卡报工和辅助报工
  */
-export const getDashboardPeriodFlow = (
+export const getDashboardStepReports = (
   id: string,
-  params: GetDashboardPeriodFlowParams,
-  options?: SecondParameter<typeof apiRequest<DashboardPeriodFlowDto>>,
+  params: GetDashboardStepReportsParams,
+  options?: SecondParameter<typeof apiRequest<DashboardStepReportPageDto>>,
 ) => {
-  return apiRequest<DashboardPeriodFlowDto>(
+  return apiRequest<DashboardStepReportPageDto>(
     {
-      url: `/api/production/dashboard/tasks/${encodeURIComponent(String(id))}/period-flow`,
+      url: `/api/production/dashboard/tasks/${encodeURIComponent(String(id))}/step-reports`,
       method: 'GET',
       params,
     },
@@ -119,16 +122,16 @@ export const getDashboardPeriodFlow = (
   );
 };
 /**
- * @summary 查询期间到站和报工明细
+ * @summary 按任务工序查询有效随盘异常
  */
-export const getDashboardPeriodVisits = (
+export const getDashboardStepAbnormalities = (
   id: string,
-  params: GetDashboardPeriodVisitsParams,
-  options?: SecondParameter<typeof apiRequest<DashboardPeriodVisitPageDto>>,
+  params: GetDashboardStepAbnormalitiesParams,
+  options?: SecondParameter<typeof apiRequest<DashboardStepAbnormalityPageDto>>,
 ) => {
-  return apiRequest<DashboardPeriodVisitPageDto>(
+  return apiRequest<DashboardStepAbnormalityPageDto>(
     {
-      url: `/api/production/dashboard/tasks/${encodeURIComponent(String(id))}/period-visits`,
+      url: `/api/production/dashboard/tasks/${encodeURIComponent(String(id))}/step-abnormalities`,
       method: 'GET',
       params,
     },
@@ -168,11 +171,11 @@ export type GetDashboardScheduleResult = NonNullable<
 export type GetDashboardOutputResult = NonNullable<Awaited<ReturnType<typeof getDashboardOutput>>>;
 export type GetDashboardFlowResult = NonNullable<Awaited<ReturnType<typeof getDashboardFlow>>>;
 export type GetDashboardCardsResult = NonNullable<Awaited<ReturnType<typeof getDashboardCards>>>;
-export type GetDashboardPeriodFlowResult = NonNullable<
-  Awaited<ReturnType<typeof getDashboardPeriodFlow>>
+export type GetDashboardStepReportsResult = NonNullable<
+  Awaited<ReturnType<typeof getDashboardStepReports>>
 >;
-export type GetDashboardPeriodVisitsResult = NonNullable<
-  Awaited<ReturnType<typeof getDashboardPeriodVisits>>
+export type GetDashboardStepAbnormalitiesResult = NonNullable<
+  Awaited<ReturnType<typeof getDashboardStepAbnormalities>>
 >;
 export type GetDashboardAbnormalitiesResult = NonNullable<
   Awaited<ReturnType<typeof getDashboardAbnormalities>>

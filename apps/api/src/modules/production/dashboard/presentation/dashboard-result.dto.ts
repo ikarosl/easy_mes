@@ -1,5 +1,10 @@
-import { taskStatuses, type TaskStatus } from '@mes/contracts/production';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  taskStatuses,
+  type TaskStatus,
+  reportTypes,
+  type ReportType,
+} from '@mes/contracts/production';
+import { ApiProperty, PickType } from '@nestjs/swagger';
 import {
   databaseId,
   dateTime,
@@ -8,16 +13,16 @@ import {
   nullableString,
   PageDto,
 } from '../../presentation/http/work-order.dto.js';
+import { dashboardCardStages, type DashboardCardStage } from '../application/dashboard-queries.js';
 import type {
   DashboardOption,
   DashboardScheduleItem,
   DashboardScheduleRow,
   DashboardStep,
-  DashboardPeriodStep,
   DashboardFlow,
-  DashboardPeriodFlow,
   DashboardCard,
-  DashboardPeriodVisit,
+  DashboardStepReport,
+  DashboardStepAbnormality,
   DashboardOutputItem,
   DashboardAbnormalityItem,
   DashboardAbnormalityDetail,
@@ -74,38 +79,33 @@ export class DashboardStepDto implements DashboardStep {
   quantity!: number;
   @ApiProperty({ type: 'integer', minimum: 0 })
   cardCount!: number;
-  @ApiProperty(nullableDateTime)
-  oldestArrival!: string | null;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({ type: 'integer', minimum: 0, description: '本站待报工的盘数' })
+  pendingCount!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, description: '本站已报工，等待下一站接收的盘数' })
+  transferCount!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, description: '随卡工序齐全，等待登记产出的盘数' })
+  outputCount!: number;
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description: '所选日期内完成的追踪卡报工量和辅助报工量之和',
+  })
   reportedQuantity!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  auxiliaryQuantity!: number;
-}
-
-export class DashboardPeriodStepDto implements DashboardPeriodStep {
-  @ApiProperty(databaseId)
-  id!: string;
-  @ApiProperty()
-  name!: string;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  order!: number;
-  @ApiProperty({ description: '该工序是否随卡。' })
-  required!: boolean;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  arrivedCardCount!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  completedCardCount!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  reportedQuantity!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  auxiliaryQuantity!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description: '所选日期内登记在本任务工序上的有效随盘异常条数',
+  })
   abnormalityCount!: number;
 }
 
+class DashboardFlowTaskDto extends PickType(DashboardScheduleItemDto, ['plannedQuantity', 'unit']) {
+  @ApiProperty()
+  taskNo!: string;
+}
 export class DashboardFlowDto implements DashboardFlow {
-  @ApiProperty({ type: DashboardScheduleItemDto })
-  task!: DashboardScheduleItemDto;
+  @ApiProperty({ type: DashboardFlowTaskDto })
+  task!: DashboardFlowTaskDto;
   @ApiProperty(nullableString)
   routeCode!: string | null;
   @ApiProperty(dateTime)
@@ -120,22 +120,9 @@ export class DashboardFlowDto implements DashboardFlow {
   outputQuantity!: number;
 }
 
-export class DashboardPeriodFlowDto implements DashboardPeriodFlow {
-  @ApiProperty({ type: DashboardScheduleItemDto })
-  task!: DashboardScheduleItemDto;
-  @ApiProperty(nullableString)
-  routeCode!: string | null;
-  @ApiProperty(dateTime)
-  asOf!: string;
-  @ApiProperty({ type: [DashboardPeriodStepDto] })
-  steps!: DashboardPeriodStepDto[];
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  outputQuantity!: number;
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  abnormalityCount!: number;
-}
-
 export class DashboardCardDto implements DashboardCard {
+  @ApiProperty({ enum: dashboardCardStages, enumName: 'DashboardCardStage' })
+  stage!: DashboardCardStage;
   @ApiProperty(databaseId)
   id!: string;
   @ApiProperty()
@@ -152,27 +139,25 @@ export class DashboardCardDto implements DashboardCard {
   abnormalityCount!: number;
 }
 
-export class DashboardPeriodVisitDto implements DashboardPeriodVisit {
+export class DashboardStepReportDto implements DashboardStepReport {
   @ApiProperty(databaseId)
   id!: string;
-  @ApiProperty(databaseId)
-  cardId!: string;
-  @ApiProperty()
-  cardNo!: string;
-  @ApiProperty()
-  stepName!: string;
+  @ApiProperty(nullableId)
+  cardId!: string | null;
+  @ApiProperty(nullableString)
+  cardNo!: string | null;
+  @ApiProperty({ enum: reportTypes, enumName: 'ReportType' })
+  reportType!: ReportType;
+  @ApiProperty(nullableString)
+  operatorName!: string | null;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  inputQuantity!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  scrapQuantity!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  reportedQuantity!: number;
   @ApiProperty(dateTime)
-  arrivedAt!: string;
-  @ApiProperty(nullableDateTime)
-  completedAt!: string | null;
-  @ApiProperty()
-  arrivedInPeriod!: boolean;
-  @ApiProperty()
-  completedInPeriod!: boolean;
-  @ApiProperty({ type: 'integer', minimum: 0, nullable: true })
-  reportedQuantity!: number | null;
-  @ApiProperty()
-  personnelName!: string;
+  completedAt!: string;
 }
 
 export class DashboardOutputItemDto implements DashboardOutputItem {
@@ -247,9 +232,23 @@ export class DashboardCardPageDto extends PageDto {
   items!: DashboardCardDto[];
 }
 
-export class DashboardPeriodVisitPageDto extends PageDto {
-  @ApiProperty({ type: [DashboardPeriodVisitDto] })
-  items!: DashboardPeriodVisitDto[];
+export class DashboardStepReportPageDto extends PageDto {
+  @ApiProperty({ type: [DashboardStepReportDto] })
+  items!: DashboardStepReportDto[];
+}
+
+export class DashboardStepAbnormalityDto
+  extends PickType(DashboardAbnormalityDetailDto, [
+    'id',
+    'cardId',
+    'cardNo',
+    'description',
+    'createdAt',
+  ])
+  implements DashboardStepAbnormality {}
+export class DashboardStepAbnormalityPageDto extends PageDto {
+  @ApiProperty({ type: [DashboardStepAbnormalityDto] })
+  items!: DashboardStepAbnormalityDto[];
 }
 
 export class DashboardOutputItemPageDto extends PageDto {

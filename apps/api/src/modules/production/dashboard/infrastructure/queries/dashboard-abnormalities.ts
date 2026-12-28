@@ -1,10 +1,12 @@
 import { beijingWallDateTimeToISOString } from '@mes/utils';
 import type { PoolConnection } from 'mysql2/promise';
+import type { WorkOrderPage } from '../../../application/ports/work-order.repository.js';
 import type {
   AbnormalityQuery,
   AbnormalityDetailsQuery,
   DashboardAbnormalityItem,
   DashboardAbnormalityDetail,
+  DashboardStepAbnormality,
 } from '../../application/dashboard-queries.js';
 import { paged, readRows, scopeFor, taskSource, inRange } from './dashboard-scope.js';
 
@@ -60,11 +62,7 @@ export async function abnormalityDetails(db: PoolConnection, query: AbnormalityD
       `CAST(s.step_name AS BINARY)=(SELECT CAST(step_name AS BINARY) FROM production_task_step WHERE id=CAST(? AS UNSIGNED))`,
       query.groupKey,
     );
-  type Row = Omit<DashboardAbnormalityDetail, 'description'> & {
-    resolution: string;
-    quantity: number;
-    unit: string;
-  };
+  type Row = Omit<DashboardAbnormalityDetail, 'description'> & AbnormalityRow;
   const page = await paged<Row>(
     db,
     query,
@@ -73,6 +71,19 @@ export async function abnormalityDetails(db: PoolConnection, query: AbnormalityD
     scope.values,
     'a.created_at DESC,a.id DESC',
   );
+  return describeAbnormalities(db, page);
+}
+
+export type AbnormalityRow = Omit<DashboardStepAbnormality, 'description'> & {
+  resolution: string;
+  quantity: number;
+  unit: string;
+};
+
+export async function describeAbnormalities<T extends AbnormalityRow>(
+  db: PoolConnection,
+  page: WorkOrderPage<T>,
+) {
   const byId = new Map<string, string[]>();
   if (page.items.length) {
     const rows = await readRows<{ id: string; label: string }>(

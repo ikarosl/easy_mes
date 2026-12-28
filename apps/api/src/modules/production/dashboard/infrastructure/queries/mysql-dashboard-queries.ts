@@ -6,13 +6,13 @@ import {
   type ScheduleQuery,
   type OutputQuery,
   type CardQuery,
-  type VisitQuery,
+  type StepDetailsQuery,
   type DashboardRange,
   type AbnormalityQuery,
   type AbnormalityDetailsQuery,
 } from '../../application/dashboard-queries.js';
 import { options, schedule, output } from './dashboard-schedule.js';
-import { flow, cards, periodFlow, periodVisits } from './dashboard-flow.js';
+import { flow, cards, stepReports, stepAbnormalities } from './dashboard-flow.js';
 import { abnormalities, abnormalityDetails } from './dashboard-abnormalities.js';
 
 export class MysqlDashboardQueries extends DashboardQueries {
@@ -25,17 +25,17 @@ export class MysqlDashboardQueries extends DashboardQueries {
   output(query: OutputQuery) {
     return withTransaction((db) => output(db, query));
   }
-  flow(taskId: string) {
-    return withTransaction((db) => flow(db, taskId));
+  flow(taskId: string, query: DashboardRange) {
+    return withTransaction((db) => flow(db, taskId, query));
   }
   cards(taskId: string, query: CardQuery) {
     return withTransaction((db) => cards(db, taskId, query));
   }
-  periodFlow(taskId: string, query: DashboardRange) {
-    return withTransaction((db) => periodFlow(db, taskId, query));
+  stepReports(taskId: string, query: StepDetailsQuery) {
+    return withTransaction((db) => stepReports(db, taskId, query));
   }
-  periodVisits(taskId: string, query: VisitQuery) {
-    return withTransaction((db) => periodVisits(db, taskId, query));
+  stepAbnormalities(taskId: string, query: StepDetailsQuery) {
+    return withTransaction((db) => stepAbnormalities(db, taskId, query));
   }
   abnormalities(query: AbnormalityQuery) {
     return withTransaction((db) => abnormalities(db, query));

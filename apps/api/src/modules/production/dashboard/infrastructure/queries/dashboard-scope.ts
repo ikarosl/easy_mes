@@ -26,11 +26,12 @@ export async function paged<T>(
   sql: string,
   values: Binding[],
   order: string,
+  countFrom = `FROM (${sql}) matches_found`,
 ): Promise<WorkOrderPage<T>> {
   const { page, pageSize } = resolvePagination(query);
   const [count] = await readRows<{ total: string }>(
     db,
-    `SELECT COUNT(*) total FROM (${sql}) matches_found`,
+    `SELECT COUNT(*) total ${countFrom}`,
     values,
   );
   const total = Number(count?.total ?? 0);

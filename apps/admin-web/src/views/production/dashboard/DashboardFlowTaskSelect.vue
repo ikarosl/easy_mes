@@ -1,6 +1,10 @@
 <template>
   <div class="flow-task-picker">
-    <label for="dashboard-flow-task">查看任务</label>
+    <label
+      for="dashboard-flow-task"
+      title="任务按顶部查询条件筛选，不限排期日期"
+      >查看任务</label
+    >
     <DashboardSelect
       id="dashboard-flow-task"
       kind="tasks"
@@ -10,8 +14,6 @@
       label="搜索任务号、工单号或产品"
       @selected="emit('update:modelValue', $event)"
     />
-    <slot />
-    <span>任务按顶部查询条件筛选，不限排期日期。</span>
   </div>
 </template>
 <script setup lang="ts">
@@ -29,14 +31,10 @@ const emit = defineEmits<{ 'update:modelValue': [task: DashboardOptionDto | null
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 16px;
+  min-width: 0;
 }
 .flow-task-picker :deep(.remote-search-select) {
   width: 360px;
   max-width: 100%;
-}
-.flow-task-picker > span {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
 }
 </style>

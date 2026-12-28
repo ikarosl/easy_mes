@@ -5,63 +5,48 @@
   >
     <ol
       class="route-grid"
-      :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 220px))` }"
-      aria-label="工序流转，按编号顺序呈 S 型排列"
+      :style="{
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 224px))`,
+        '--route-gap': `${routeGap}px`,
+      }"
+      aria-label="任务工序，按序号排列"
     >
       <li
-        v-for="(node, index) in nodes"
-        :key="node?.id ?? 'output'"
+        v-for="(step, index) in steps"
+        :key="step.id"
         class="route-node"
+        :class="{ selected: selectedStep === step.id }"
         :style="position(index)"
       >
         <button
-          v-if="node"
-          class="step"
-          :class="{ selected: selectedStep === node.id }"
-          :aria-pressed="selectedStep === node.id"
-          @click="$emit('select', node.id)"
+          type="button"
+          class="step-heading"
+          @click="emit('select', step.id, defaultFlowMetric)"
         >
-          <span class="step-heading"
-            ><span class="step-number">{{ String(node.order).padStart(2, '0') }}</span
-            ><strong :title="node.name">{{ node.name }}</strong
-            ><small
-              v-if="!node.required"
-              class="optional"
-              >不随卡</small
-            ></span
+          <span class="step-number">{{ String(step.order).padStart(2, '0') }}</span>
+          <strong :title="step.name">{{ step.name }}</strong>
+          <small
+            v-if="!step.required"
+            class="optional"
+            >不随卡</small
           >
-          <template v-if="'arrivedCardCount' in node">
-            <span class="step-quantity"
-              >到站 {{ node.arrivedCardCount }} 盘 · 报工 {{ node.completedCardCount }} 盘</span
-            >
-            <span class="step-quantity"
-              >追踪卡报工 <b>{{ quantity(node.reportedQuantity) }}</b></span
-            >
-            <span class="step-quantity"
-              >辅助报工 <b>{{ quantity(node.auxiliaryQuantity) }}</b></span
-            >
-            <small>随盘异常 {{ node.abnormalityCount }} 条</small>
-          </template>
-          <template v-else>
-            <span class="step-quantity"
-              >在制 <b>{{ quantity(node.quantity) }}</b> {{ unit }} · {{ node.cardCount }} 盘</span
-            >
-            <small>{{
-              node.cardCount ? `最长停留 ${dwell(node.oldestArrival, asOf)}` : '暂无在制'
-            }}</small>
-          </template>
         </button>
-        <div
-          v-else
-          class="step output"
+        <button
+          v-for="row in metrics(step)"
+          :key="row.key"
+          type="button"
+          class="metric"
+          :class="row.key"
+          :aria-label="`${step.order} ${step.name} · ${flowMetricLabels[row.key]} ${row.text}`"
+          :aria-pressed="step.id === selectedStep && row.key === selectedMetric"
+          :disabled="row.text === '—'"
+          @click="emit('select', step.id, row.key)"
         >
-          <strong>{{ period ? '期间已确认产出' : '已确认产出' }}</strong
-          ><span class="step-quantity"
-            ><b>{{ quantity(outputQuantity) }}</b> {{ unit }}</span
-          >
-        </div>
+          <span>{{ flowMetricLabels[row.key] }}</span>
+          <span class="value">{{ row.text }}</span>
+        </button>
         <span
-          v-if="index < nodes.length - 1"
+          v-if="index < steps.length - 1"
           class="connector"
           :class="direction(index)"
           aria-hidden="true"
@@ -72,24 +57,45 @@
 </template>
 
 <script setup lang="ts">
-import type { DashboardPeriodStepDto, DashboardStepDto } from '../../../api/generated/api.schemas';
+import type { DashboardStepDto } from '../../../api/generated/api.schemas';
 import { computed, onBeforeUnmount, ref, watch, type CSSProperties } from 'vue';
-import { dwell, quantity } from './dashboard-presentation';
+import {
+  defaultFlowMetric,
+  showsCardCounts,
+  flowMetricLabels,
+  type FlowMetric,
+  quantity,
+} from './dashboard-presentation';
 
 const props = defineProps<{
-  steps: (DashboardStepDto | DashboardPeriodStepDto)[];
-  period?: boolean;
+  steps: DashboardStepDto[];
   selectedStep: string | null;
+  selectedMetric: FlowMetric;
   unit: string;
-  asOf: string;
-  outputQuantity: number;
 }>();
-defineEmits<{ select: [id: string] }>();
+const emit = defineEmits<{ select: [stepId: string, metric: FlowMetric] }>();
+function metrics(step: DashboardStepDto) {
+  const tracked = showsCardCounts(step);
+  const rows: { key: FlowMetric; text: string }[] = [];
+  const amount = (key: FlowMetric, n: number, unit: string) =>
+    rows.push({ key, text: tracked ? `${quantity(n)} ${unit}`.trim() : '—' });
+  amount('all', step.quantity, props.unit);
+  amount('pending', step.pendingCount, '盘');
+  amount('transfer', step.transferCount, '盘');
+  amount('output', step.outputCount, '盘');
+  rows.push(
+    { key: 'reports', text: quantity(step.reportedQuantity) },
+    { key: 'abnormalities', text: `${quantity(step.abnormalityCount)} 条` },
+  );
+  return rows;
+}
 const container = ref<HTMLDivElement>();
 const width = ref(0);
-const nodes = computed(() => [...props.steps, null]);
+// 列数只按可用宽度计算，工序少时也保留空列，避免卡片拉伸。
+const minCardWidth = 176;
+const routeGap = 24;
 const columns = computed(() =>
-  Math.min(nodes.value.length, Math.max(1, Math.floor((width.value + 32) / 252))),
+  Math.min(5, Math.max(1, Math.floor((width.value + routeGap) / (minCardWidth + routeGap)))),
 );
 let observer: ResizeObserver | undefined;
 watch(
@@ -122,91 +128,127 @@ function direction(index: number): 'down' | 'left' | 'right' {
 <style scoped>
 .route-container {
   min-width: 0;
-  padding: 4px 0 16px;
+  padding-bottom: 12px;
 }
 .route-grid {
   display: grid;
-  gap: 32px;
+  gap: var(--route-gap);
   padding: 0;
-  margin: 0;
   list-style: none;
+  margin: 0;
 }
 .route-node {
-  position: relative;
   min-width: 0;
   display: flex;
-}
-.step {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 116px;
-  padding: 14px 16px;
+  flex-direction: column;
+  position: relative;
+  padding: 8px;
+  background: var(--el-bg-color);
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
-  background: var(--el-fill-color-lighter);
+  font-variant-numeric: tabular-nums;
   color: var(--el-text-color-primary);
-  font: inherit;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 10px;
-  text-align: left;
-  cursor: pointer;
 }
-.step:hover {
-  border-color: var(--el-color-primary-light-5);
-}
-.step:focus-visible {
-  outline: 2px solid var(--el-color-primary);
-  outline-offset: 2px;
-}
-.step.selected {
+.route-node.selected {
   border-color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
 }
-.step-heading {
+button {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  text-align: left;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  border-radius: 4px;
+  padding: 2px 4px;
+  line-height: 20px;
+}
+button:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+}
+button:not(:disabled):hover {
+  background: var(--el-fill-color-light);
+  color: var(--el-color-primary);
+}
+button:disabled {
+  cursor: default;
+}
+.step-heading {
+  padding-block: 2px 4px;
+  font-size: 14px;
 }
 .step-heading strong {
   min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  line-height: 20px;
-}
-.optional {
-  flex-shrink: 0;
-  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .step-number {
-  flex-shrink: 0;
   font-size: 12px;
-  line-height: 20px;
+  flex-shrink: 0;
   color: var(--el-text-color-secondary);
 }
 .selected .step-number {
   color: var(--el-color-primary);
 }
-.step-quantity {
-  font-size: 14px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-}
-.step small {
-  color: var(--el-text-color-secondary);
+.optional {
+  flex-shrink: 0;
+  padding: 0 4px;
   font-size: 12px;
-  line-height: 18px;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color);
+  border-radius: 4px;
 }
-.step.output {
-  border-color: var(--el-color-success-light-5);
-  cursor: default;
+.metric {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
 }
-.output > strong {
-  color: var(--el-color-success);
+.metric > span:first-child {
+  flex-shrink: 0;
+}
+.metric .value {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+}
+.metric:disabled .value {
+  color: var(--el-text-color-secondary);
+}
+.metric.all {
   font-size: 14px;
+}
+.metric.all .value {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.metric.reports {
+  margin-top: auto;
+  position: relative;
+  padding-top: 10px;
+}
+.metric.reports::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 4px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.metric[aria-pressed='true'],
+.metric[aria-pressed='true'] .value,
+.metric:not(:disabled):hover .value {
+  color: var(--el-color-primary-dark-2);
+}
+.metric[aria-pressed='true'] .value {
+  font-weight: 700;
 }
 .connector {
   position: absolute;
@@ -224,7 +266,7 @@ function direction(index: number): 'down' | 'left' | 'right' {
 .right,
 .left {
   top: 50%;
-  width: 24px;
+  width: calc(var(--route-gap) - 8px);
   border-top: 1.5px solid currentColor;
 }
 .right {
@@ -246,7 +288,7 @@ function direction(index: number): 'down' | 'left' | 'right' {
 .down {
   top: calc(100% + 4px);
   left: 50%;
-  height: 24px;
+  height: calc(var(--route-gap) - 8px);
   border-left: 1.5px solid currentColor;
 }
 .down::after {
