@@ -13,6 +13,7 @@ import type {
   CompleteProductionTrackingVisitDto,
   CorrectAuxiliaryReportDto,
   CorrectProductionTrackingReportDto,
+  CorrectTrackingReportResultDto,
   CorrectTrackingScrapDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
@@ -54,6 +55,7 @@ import type {
   TrackingVisitParamDto,
   TrackingWorkbenchDto,
   VoidProductionTrackingCardDto,
+  VoidedTrackingCardDto,
 } from './api.schemas';
 
 import { apiRequest } from '../http';
@@ -332,9 +334,9 @@ export const completeProductionTrackingVisit = (
 export const correctProductionTrackingReport = (
   id: string,
   correctProductionTrackingReportDto: CorrectProductionTrackingReportDto,
-  options?: SecondParameter<typeof apiRequest<TrackingCardDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<CorrectTrackingReportResultDto>>,
 ) => {
-  return apiRequest<TrackingCardDetailDto>(
+  return apiRequest<CorrectTrackingReportResultDto>(
     {
       url: `/api/production/tracking-visits/${encodeURIComponent(String(id))}/actions/correct-report`,
       method: 'POST',
@@ -367,9 +369,9 @@ export const listProductionTrackingReportCorrections = (
 export const voidProductionTrackingCard = (
   cardId: string,
   voidProductionTrackingCardDto: VoidProductionTrackingCardDto,
-  options?: SecondParameter<typeof apiRequest<TrackingCardDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<VoidedTrackingCardDto>>,
 ) => {
-  return apiRequest<TrackingCardDetailDto>(
+  return apiRequest<VoidedTrackingCardDto>(
     {
       url: `/api/production/tracking-cards/${encodeURIComponent(String(cardId))}/actions/void`,
       method: 'POST',

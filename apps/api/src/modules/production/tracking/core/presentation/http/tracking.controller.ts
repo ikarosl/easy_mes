@@ -54,6 +54,7 @@ import {
   AssignProductionTrackingOperatorDto,
   CompleteProductionTrackingVisitDto,
   CorrectProductionTrackingReportDto,
+  CorrectTrackingReportResultDto,
   CreateProductionTrackingCardDto,
   CreateProductionTrackingCardsDto,
   ScanProductionTrackingCardDto,
@@ -76,6 +77,7 @@ import {
   TrackingWorkbenchQueryDto,
   WorkbenchStepSopParamDto,
   VoidProductionTrackingCardDto,
+  VoidedTrackingCardDto,
 } from './tracking.dto.js';
 
 const trackingViewPermissions = [trackingPermissions.view, workbenchPermissions.view];
@@ -352,14 +354,14 @@ export class TrackingController {
     operationId: 'correctProductionTrackingReport',
     summary: '更正追踪卡报工的操作员和数量',
   })
-  @ApiOkResponse({ type: TrackingCardDetailDto })
+  @ApiOkResponse({ type: CorrectTrackingReportResultDto })
   @ApiTrackingWrite()
   correctReport(
     @Param() { id }: TrackingVisitParamDto,
     @Body() input: CorrectProductionTrackingReportDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<TrackingCardDetailDto> {
+  ): Promise<CorrectTrackingReportResultDto> {
     return this.tracking.correctReport(id, input, commandContext(actorId, request));
   }
 
@@ -382,14 +384,14 @@ export class TrackingController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(trackingPermissions.manage)
   @ApiOperation({ operationId: 'voidProductionTrackingCard', summary: '作废误建卡并解除正常绑定' })
-  @ApiOkResponse({ type: TrackingCardDetailDto })
+  @ApiOkResponse({ type: VoidedTrackingCardDto })
   @ApiTrackingWrite()
   voidCard(
     @Param() { cardId }: TrackingCardParamDto,
     @Body() input: VoidProductionTrackingCardDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<TrackingCardDetailDto> {
+  ): Promise<VoidedTrackingCardDto> {
     return this.tracking.voidCard(cardId, input, commandContext(actorId, request));
   }
 }

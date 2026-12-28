@@ -272,11 +272,14 @@ import {
   lastTrackingChange,
   useReportCorrectionWindow,
   useTrackingCloseGuard,
-  type TrackingCard,
   type ProductionReport,
 } from './tracking-requests';
 import { useReportCorrectionHistory } from './use-report-correction-history';
 import { useTrackingSubmission } from './use-tracking-submission';
+
+type CorrectionResult = Awaited<
+  ReturnType<typeof correctProductionTrackingReport | typeof correctAuxiliaryReport>
+>['data'];
 
 const props = defineProps<{
   report: ProductionReport;
@@ -333,20 +336,17 @@ const dirty = computed(() =>
   Boolean(canEdit.value && (personnelId.value || changed.value || reason.value.trim())),
 );
 const reads = useLatestReadRequest(() => (refreshing.value = false));
-const mutation = useTrackingSubmission<TrackingCard | { id: string }>(props.scope, (result) => {
+const mutation = useTrackingSubmission<CorrectionResult>(props.scope, (result) => {
   const report = current.value;
-  if (report.reportType === 'auxiliary') return result.id === report.id;
-  return Boolean(
-    'visits' in result &&
-    result.id === report.cardId &&
-    result.version > report.cardVersion &&
-    result.visits?.some(
-      (visit) =>
-        visit.id === report.visitId &&
-        visit.operatorId === operatorId.value &&
-        visit.inputQuantity === input.value &&
-        visit.scrapQuantity === scrap.value,
-    ),
+  if (report.reportType === 'auxiliary') return 'id' in result && result.id === report.id;
+  return (
+    'visitId' in result &&
+    result.cardId === report.cardId &&
+    result.cardVersion === report.cardVersion + 1 &&
+    result.visitId === report.visitId &&
+    result.operatorId === operatorId.value &&
+    result.inputQuantity === input.value &&
+    result.scrapQuantity === scrap.value
   );
 });
 const { submitting, unconfirmed, retryable, conflict, failure } = mutation;
@@ -436,7 +436,7 @@ async function requestClose(): Promise<void> {
   if (await mutation.confirmDiscard(dirty.value)) emit('close');
 }
 
-function accept(result: { id: string } | undefined): void {
+function accept(result: CorrectionResult | undefined): void {
   if (!result) return;
   if (props.visible)
     ElMessage.success(current.value.reportType === 'tracking' ? '报工已更正' : '辅助报工已更正');

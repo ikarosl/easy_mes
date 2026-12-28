@@ -8,10 +8,12 @@ import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
 import { workOrderVersionMax } from '../../../domain/work-order.js';
 import { trackingCompletionKinds } from '../domain/tracking.js';
 import type {
+  CorrectTrackingReportResult,
   CreateTrackingCardsResult,
   TrackingCardDetail,
   TrackingScanResult,
   TrackingVisit,
+  VoidedTrackingCard,
 } from '../domain/tracking.js';
 
 type Validator = (value: unknown) => boolean;
@@ -23,8 +25,8 @@ const isBoolean: Validator = (value) => typeof value === 'boolean';
 const isDateTime: Validator = (value) =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+08:00$/.test(value);
 const isInteger =
-  (min: number, max = Number.MAX_SAFE_INTEGER): Validator =>
-  (value) =>
+  (min: number, max = Number.MAX_SAFE_INTEGER) =>
+  (value: unknown): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 const nullable =
   (test: Validator): Validator =>
@@ -117,17 +119,56 @@ export function decodeTrackingCard(value: unknown): TrackingCardDetail {
   return withVoidBlockedReason(value);
 }
 
-export function decodeTrackingCards(value: unknown): CreateTrackingCardsResult {
+export function decodeTrackingCards(
+  value: unknown,
+  quantities: readonly number[],
+): CreateTrackingCardsResult {
   const cards = isRecord(value) ? value.cards : undefined;
   if (
     !Array.isArray(cards) ||
     cards.length < 1 ||
     cards.length > trackingCardBatchLimit ||
-    !cards.every(isTrackingCardSnapshot)
+    cards.length !== quantities.length
   ) {
     throw new Error('批量建卡结果格式无效');
   }
-  return { cards: cards.map(withVoidBlockedReason) };
+  return {
+    cards: cards.map((card: unknown, index) => {
+      if (!isRecord(card)) throw new Error('批量建卡结果格式无效');
+      const { id, cardNo, quantity, unit } = card;
+      if (
+        !isDatabaseId(id) ||
+        typeof cardNo !== 'string' ||
+        !cardNo ||
+        quantity !== quantities[index] ||
+        typeof unit !== 'string'
+      ) {
+        throw new Error('批量建卡结果字段无效');
+      }
+      return { id, cardNo, quantity, unit };
+    }),
+  };
+}
+
+export function decodeVoidedTrackingCard(value: unknown): VoidedTrackingCard {
+  if (!isRecord(value) || !isDatabaseId(value.id)) throw new Error('追踪卡作废结果无效');
+  return { id: value.id };
+}
+
+export function decodeCorrectedTrackingReport(value: unknown): CorrectTrackingReportResult {
+  if (!isRecord(value)) throw new Error('更正报工结果格式无效');
+  const { cardId, cardVersion, visitId, operatorId, inputQuantity, scrapQuantity } = value;
+  if (
+    !isDatabaseId(cardId) ||
+    !isInteger(1, workOrderVersionMax)(cardVersion) ||
+    !isDatabaseId(visitId) ||
+    !isDatabaseId(operatorId) ||
+    !isInteger(1, workOrderQuantityMax)(inputQuantity) ||
+    !isInteger(0, inputQuantity)(scrapQuantity)
+  ) {
+    throw new Error('更正报工结果字段无效');
+  }
+  return { cardId, cardVersion, visitId, operatorId, inputQuantity, scrapQuantity };
 }
 
 export function decodeTrackingScan(value: unknown): TrackingScanResult {

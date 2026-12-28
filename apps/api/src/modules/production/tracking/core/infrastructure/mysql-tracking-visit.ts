@@ -13,6 +13,7 @@ import {
   trackingStateConflict,
   trackingVisitAuditActions,
   trackingVisitNotFound,
+  type CorrectTrackingReportResult,
   type TrackingCardDetail,
   type TrackingCompletionKind,
 } from '../domain/tracking.js';
@@ -126,11 +127,11 @@ export async function correctTrackingReport(
   visitId: string,
   input: CorrectTrackingReportInput,
   actorId: string,
-): Promise<TrackingCardDetail> {
+): Promise<CorrectTrackingReportResult> {
   const { card } = await lockVisitCard(db, visitId, input.version);
-  await correctConfirmedReport(db, personnel, card.id, visitId, input, actorId);
+  const report = await correctConfirmedReport(db, personnel, card.id, visitId, input, actorId);
   await bumpCardVersion(db, card);
-  return readTrackingCard(db, card.id);
+  return { ...report, cardVersion: card.version + 1 };
 }
 
 async function lockVisitCard(db: PoolConnection, visitId: string, version: number) {

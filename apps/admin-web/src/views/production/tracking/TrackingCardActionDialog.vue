@@ -386,7 +386,9 @@ const {
   retry,
   reset,
   confirmDiscard,
-} = useTrackingSubmission<{ id: string }>(props.scope, (result) => Boolean(result.id));
+} = useTrackingSubmission<{ id: string }>(props.scope, (result) =>
+  props.action === 'void' ? result.id === current.value.id : Boolean(result.id),
+);
 const refreshNeeded = computed(
   () =>
     conflict.value ||

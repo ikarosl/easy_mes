@@ -1,5 +1,6 @@
 import type { ReportType, TrackingCardStatus, TrackingResolution } from '@mes/contracts/production';
 import type {
+  CorrectTrackingReportResult,
   CreateTrackingCardsResult,
   TrackingCard,
   TrackingCardDetail,
@@ -13,6 +14,7 @@ import type {
   TrackingTaskScope,
   TrackingWorkbench,
   TrackingWorkbenchStatistics,
+  VoidedTrackingCard,
 } from '../domain/tracking.js';
 
 export interface TrackingPagination {
@@ -191,11 +193,11 @@ export abstract class TrackingRepository {
     visitId: string,
     input: CorrectTrackingReportInput,
     context: TrackingCommandContext,
-  ): Promise<TrackingCardDetail>;
+  ): Promise<CorrectTrackingReportResult>;
 
   abstract voidCard(
     cardId: string,
     input: TrackingCardVoidInput,
     context: TrackingCommandContext,
-  ): Promise<TrackingCardDetail>;
+  ): Promise<VoidedTrackingCard>;
 }

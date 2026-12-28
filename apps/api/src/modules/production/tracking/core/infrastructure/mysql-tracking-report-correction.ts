@@ -8,6 +8,7 @@ import {
   assertReportQuantities,
   trackingStateConflict,
   trackingVisitAuditActions,
+  type CorrectTrackingReportResult,
   type ReportQuantities,
   type TrackingReport,
 } from '../domain/tracking.js';
@@ -74,7 +75,7 @@ export async function correctConfirmedReport(
   visitId: string,
   input: CorrectTrackingReportInput,
   actorId: string,
-): Promise<void> {
+): Promise<Omit<CorrectTrackingReportResult, 'cardVersion'>> {
   const report = await lockCompletedReport(db, cardId, visitId);
   const quantitiesChanged =
     report.inputQuantity !== input.inputQuantity || report.scrapQuantity !== input.scrapQuantity;
@@ -100,6 +101,13 @@ export async function correctConfirmedReport(
     reason: input.reason,
     quantitiesChanged,
   });
+  return {
+    cardId: report.cardId,
+    visitId: report.visitId,
+    operatorId: operator.id,
+    inputQuantity: input.inputQuantity,
+    scrapQuantity: input.scrapQuantity,
+  };
 }
 
 export async function correctReportWithScrap(

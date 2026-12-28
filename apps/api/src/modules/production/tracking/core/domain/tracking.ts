@@ -274,9 +274,16 @@ export interface TrackingScanResult {
   previousStepPending: boolean;
 }
 
+export type CreatedTrackingCard = Pick<TrackingCard, 'id' | 'cardNo' | 'quantity' | 'unit'>;
+
 export interface CreateTrackingCardsResult {
-  cards: TrackingCardDetail[];
+  cards: CreatedTrackingCard[];
 }
+
+export type VoidedTrackingCard = Pick<TrackingCard, 'id'>;
+
+export type CorrectTrackingReportResult = Pick<TrackingReport, 'cardId' | 'cardVersion'> &
+  Pick<TrackingReportCorrection, 'visitId' | 'operatorId' | 'inputQuantity' | 'scrapQuantity'>;
 
 export function assertReportQuantities({ inputQuantity, scrapQuantity }: ReportQuantities): void {
   assertTrackingQuantity(inputQuantity);

@@ -12,6 +12,7 @@ import {
   assertTrackingQuantity,
   assertReportQuantities,
   splitTrackingCardQuantities,
+  type CorrectTrackingReportResult,
   type CreateTrackingCardsResult,
   type TrackingCard,
   type TrackingCardDetail,
@@ -21,6 +22,7 @@ import {
   type TrackingScanResult,
   type TrackingTaskOption,
   type TrackingWorkbenchStatistics,
+  type VoidedTrackingCard,
 } from '../domain/tracking.js';
 import {
   TrackingRepository,
@@ -245,7 +247,7 @@ export class TrackingService {
     visitId: string,
     input: CorrectTrackingReportInput,
     context: TrackingCommandContext,
-  ): Promise<TrackingCardDetail> {
+  ): Promise<CorrectTrackingReportResult> {
     return this.repository.correctReport(visitId, input, context);
   }
 
@@ -253,7 +255,7 @@ export class TrackingService {
     cardId: string,
     input: TrackingCardVoidInput,
     context: TrackingCommandContext,
-  ): Promise<TrackingCardDetail> {
+  ): Promise<VoidedTrackingCard> {
     return this.repository.voidCard(cardId, input, context);
   }
 }

@@ -41,6 +41,7 @@ import {
   trackingCardVersionConflict,
   trackingStateConflict,
   trackingVisitAuditActions,
+  type CorrectTrackingReportResult,
   type CreateTrackingCardsResult,
   type TrackingCard,
   type TrackingCardDetail,
@@ -52,6 +53,7 @@ import {
   type TrackingTaskOption,
   type TrackingWorkbench,
   type TrackingWorkbenchStatistics,
+  type VoidedTrackingCard,
 } from '../domain/tracking.js';
 import {
   lockTrackingCard,
@@ -68,7 +70,6 @@ import {
   listTrackingReports,
   listTrackingTaskOptions,
   readTrackingCard,
-  readTrackingCards,
   readReportSummary,
   readTrackingSteps,
   readTrackingWorkbench,
@@ -85,7 +86,13 @@ import {
   listAuxiliaryCorrections,
 } from './queries/mysql-auxiliary-corrections-query.js';
 import { listTrackingReportCorrections } from './queries/mysql-tracking-report-corrections-query.js';
-import { decodeTrackingCard, decodeTrackingCards, decodeTrackingScan } from './tracking-result.js';
+import {
+  decodeCorrectedTrackingReport,
+  decodeTrackingCard,
+  decodeTrackingCards,
+  decodeTrackingScan,
+  decodeVoidedTrackingCard,
+} from './tracking-result.js';
 import {
   openTrackingWork,
   recordAuxiliaryWork,
@@ -363,7 +370,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
       trackingCardAuditActions.createBulk,
       { taskId, ...input },
       context,
-      decodeTrackingCards,
+      (value) => decodeTrackingCards(value, quantities),
       async (db) => {
         const task = await lockTrackingTask(db, taskId);
         await requireCreationStep(db, task);
@@ -395,7 +402,14 @@ export class MysqlTrackingRepository extends TrackingRepository {
           before: null,
           after: { ...input, ...person, cardIds, cardNos, quantities },
         });
-        return { cards: await readTrackingCards(db, cardIds) };
+        return {
+          cards: cardIds.map((id, index) => ({
+            id,
+            cardNo: cardNos[index],
+            quantity: quantities[index],
+            unit: task.unit,
+          })),
+        };
       },
     );
   }
@@ -588,12 +602,12 @@ export class MysqlTrackingRepository extends TrackingRepository {
     visitId: string,
     input: CorrectTrackingReportInput,
     context: TrackingCommandContext,
-  ): Promise<TrackingCardDetail> {
+  ): Promise<CorrectTrackingReportResult> {
     return this.executeOnce(
       trackingVisitAuditActions.correctReport,
       { visitId, ...input },
       context,
-      decodeTrackingCard,
+      decodeCorrectedTrackingReport,
       (db) => correctTrackingReport(db, this.personnel, visitId, input, context.actorId),
     );
   }
@@ -602,12 +616,12 @@ export class MysqlTrackingRepository extends TrackingRepository {
     cardId: string,
     input: TrackingCardVoidInput,
     context: TrackingCommandContext,
-  ): Promise<TrackingCardDetail> {
+  ): Promise<VoidedTrackingCard> {
     return this.executeOnce(
       trackingCardAuditActions.void,
       { cardId, ...input },
       context,
-      decodeTrackingCard,
+      decodeVoidedTrackingCard,
       async (db) => {
         const task = await lockTrackingTaskForCard(db, cardId);
         const card = await lockTrackingCard(db, cardId, task.id);
@@ -632,7 +646,7 @@ export class MysqlTrackingRepository extends TrackingRepository {
           before: { status: card.status, version: card.version },
           after: { status: 'voided', version: card.version + 1, reason: input.reason },
         });
-        return readTrackingCard(db, cardId);
+        return { id: card.id };
       },
     );
   }

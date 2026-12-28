@@ -7584,8 +7584,26 @@ export interface CreateProductionTrackingCardsDto {
   quantityPerCard: number;
 }
 
+export interface CreatedTrackingCardDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /** @maxLength 150 */
+  cardNo: string;
+  unit: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  quantity: number;
+}
+
 export interface TrackingCardsCreatedDto {
-  cards: TrackingCardDetailDto[];
+  /**
+   * 按建卡顺序返回，补打使用本批原卡号。
+   * @minItems 1
+   * @maxItems 100
+   */
+  cards: CreatedTrackingCardDto[];
 }
 
 /**
@@ -7691,6 +7709,30 @@ export interface CorrectProductionTrackingReportDto {
   scrapQuantity: number;
 }
 
+export interface CorrectTrackingReportResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  cardId: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  visitId: string;
+  /**
+   * @minimum 1
+   * @maximum 99999999
+   */
+  inputQuantity: number;
+  /**
+   * @minimum 0
+   * @maximum 99999999
+   */
+  scrapQuantity: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  operatorId: string;
+  /**
+   * 本次更正后的追踪卡版本。
+   * @minimum 1
+   */
+  cardVersion: number;
+}
+
 export interface TrackingReportCorrectionDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   personnelId: string;
@@ -7776,6 +7818,11 @@ export interface VoidProductionTrackingCardDto {
    * @maxLength 200
    */
   reason: string;
+}
+
+export interface VoidedTrackingCardDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
 }
 
 export interface BakingTrayDto {

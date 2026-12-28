@@ -235,9 +235,17 @@ const {
   perform,
   retryCreate,
   confirmDiscard,
-} = useCreateTrackingCards<CardsCreated>(props.scope, (data) =>
-  Array.isArray(data.cards) ? data.cards : [],
-);
+} = useCreateTrackingCards<CardsCreated>(props.scope, ({ cards }) => {
+  const plan = preview.value;
+  if (!plan || !Array.isArray(cards) || cards.length !== plan.count) return [];
+  return cards.every(
+    (card, index) =>
+      card?.quantity === (index < plan.full ? plan.perCard : plan.tail) &&
+      typeof card.unit === 'string',
+  )
+    ? cards
+    : [];
+});
 const busy = computed(() => printing.value || submitting.value || reprinting.value);
 const canGenerate = computed(() =>
   Boolean(preview.value && preview.value.count <= trackingCardBatchLimit),

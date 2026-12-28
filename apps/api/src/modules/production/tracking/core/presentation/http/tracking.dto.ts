@@ -3,6 +3,7 @@ import {
   reportTypes,
   type ReportType,
   taskStatuses,
+  trackingCardBatchLimit,
   trackingCardStatuses,
   trackingResolutions,
   workOrderMaxLength,
@@ -69,6 +70,8 @@ import {
   trackingCompletionKinds,
   trackingTaskScopes,
   trackingWorkbenchStatistics,
+  type CorrectTrackingReportResult,
+  type CreatedTrackingCard,
   type CreateTrackingCardsResult,
   type TrackingCard,
   type TrackingCardDetail,
@@ -87,6 +90,7 @@ import {
   type TrackingWorkbench,
   type TrackingWorkbenchStatistics,
   type TrackingWorkbenchSummary,
+  type VoidedTrackingCard,
 } from '../../domain/tracking.js';
 
 const quantityInput = { type: 'integer', minimum: 1, maximum: workOrderQuantityMax } as const;
@@ -994,7 +998,40 @@ export class TrackingScanResultDto implements TrackingScanResult {
   previousStepPending!: boolean;
 }
 
+class CreatedTrackingCardDto
+  extends PickType(TrackingCardDto, ['id', 'cardNo', 'unit'])
+  implements CreatedTrackingCard
+{
+  @ApiProperty(quantityInput)
+  quantity!: number;
+}
+
 export class TrackingCardsCreatedDto implements CreateTrackingCardsResult {
-  @ApiProperty({ type: [TrackingCardDetailDto] })
-  cards!: TrackingCardDetailDto[];
+  @ApiProperty({
+    type: [CreatedTrackingCardDto],
+    minItems: 1,
+    maxItems: trackingCardBatchLimit,
+    description: '按建卡顺序返回，补打使用本批原卡号。',
+  })
+  cards!: CreatedTrackingCardDto[];
+}
+
+export class VoidedTrackingCardDto
+  extends PickType(TrackingCardDto, ['id'])
+  implements VoidedTrackingCard {}
+
+export class CorrectTrackingReportResultDto
+  extends IntersectionType(
+    TrackingCardParamDto,
+    PickType(TrackingReportCorrectionDto, [
+      'visitId',
+      'operatorId',
+      'inputQuantity',
+      'scrapQuantity',
+    ]),
+  )
+  implements CorrectTrackingReportResult
+{
+  @ApiProperty({ type: 'integer', minimum: 1, description: '本次更正后的追踪卡版本。' })
+  cardVersion!: number;
 }
