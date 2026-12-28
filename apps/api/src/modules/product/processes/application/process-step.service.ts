@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { AttachmentService, type AttachmentUpload } from '../../../attachment/public.js';
 import { catalogPageFilter, normalizeOptionalRemark } from '../../application/catalog-input.js';
-import type { CatalogPage, ProductEditor } from '../../application/ports/product.repository.js';
+import type {
+  CatalogPage,
+  CatalogStatusResult,
+  ProductEditor,
+} from '../../application/ports/product.repository.js';
 import { uploadProductTechnicalFile } from '../../application/upload-product-technical-file.js';
 import type { ProductStatusChange } from '../../domain/product.js';
 import type {
@@ -13,6 +17,7 @@ import type {
 import {
   ProcessStepRepository,
   type ProcessStepFilter,
+  type SavedProcessStep,
   type ProcessStepSopChange,
   type UpdateProcessStep,
 } from './process-step.repository.js';
@@ -44,7 +49,7 @@ export class ProcessStepService {
     return this.steps.get(id);
   }
 
-  create(input: CreateProcessStep, actorId: string): Promise<ProcessStepWithSop> {
+  create(input: CreateProcessStep, actorId: string): Promise<SavedProcessStep> {
     return this.steps.create(
       {
         stepCode: input.stepCode.trim(),
@@ -58,7 +63,7 @@ export class ProcessStepService {
     );
   }
 
-  update(id: string, input: UpdateProcessStep, actor: ProductEditor): Promise<ProcessStepWithSop> {
+  update(id: string, input: UpdateProcessStep, actor: ProductEditor): Promise<SavedProcessStep> {
     return this.steps.update(
       id,
       {
@@ -72,7 +77,7 @@ export class ProcessStepService {
     );
   }
 
-  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<ProcessStepWithSop> {
+  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<CatalogStatusResult> {
     return this.steps.setStatus(id, input, actorId);
   }
 

@@ -5,7 +5,11 @@ import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql
 import { writeTransactionalAudit } from '../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { AttachmentReferenceService, AttachmentService } from '../../../attachment/public.js';
-import type { CatalogPage, ProductEditor } from '../../application/ports/product.repository.js';
+import type {
+  CatalogPage,
+  CatalogStatusResult,
+  ProductEditor,
+} from '../../application/ports/product.repository.js';
 import {
   productVersionConflict,
   type ProductStatus,
@@ -19,6 +23,7 @@ import {
 import {
   ProcessStepRepository,
   type ProcessStepFilter,
+  type SavedProcessStep,
   type ProcessStepSopChange,
   type UpdateProcessStep,
 } from '../application/process-step.repository.js';
@@ -98,7 +103,7 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
     return step;
   }
 
-  create(input: ProcessStepFields, actorId: string): Promise<ProcessStepWithSop> {
+  create(input: ProcessStepFields, actorId: string): Promise<SavedProcessStep> {
     return writeCatalog(async (db) => {
       await db.execute(
         `INSERT INTO process_steps (step_code, step_name, step_type, description, status, remark, created_by, updated_by)
@@ -114,17 +119,19 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
           actorId,
         ],
       );
-      return this.auditAndIncludeSop(
-        db,
-        await readProcessStep(db, null),
-        null,
+      const after = await readProcessStep(db, null);
+      await writeTransactionalAudit(db, {
         actorId,
-        'process-step.create',
-      );
+        action: 'process-step.create',
+        targetId: after.id,
+        before: null,
+        after,
+      });
+      return savedProcessStep(after);
     }, processStepCodeTaken);
   }
 
-  update(id: string, input: UpdateProcessStep, actor: ProductEditor): Promise<ProcessStepWithSop> {
+  update(id: string, input: UpdateProcessStep, actor: ProductEditor): Promise<SavedProcessStep> {
     return writeCatalog(async (db) => {
       const before = await lockForUpdate(db, id, input.version);
       const status = input.status ?? before.status;
@@ -147,17 +154,19 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
         ],
       );
       if (result.affectedRows !== 1) throw productVersionConflict();
-      return this.auditAndIncludeSop(
-        db,
-        await readProcessStep(db, id),
+      const after = await readProcessStep(db, id);
+      await writeTransactionalAudit(db, {
+        actorId: actor.userId,
+        action: 'process-step.update',
+        targetId: after.id,
         before,
-        actor.userId,
-        'process-step.update',
-      );
+        after,
+      });
+      return savedProcessStep(after);
     }, processStepCodeTaken);
   }
 
-  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<ProcessStepWithSop> {
+  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<CatalogStatusResult> {
     return writeCatalog(async (db) => {
       const before = await lockForUpdate(db, id, input.version);
       const [result] = await db.execute<ResultSetHeader>(
@@ -167,13 +176,15 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
         [input.status, actorId, id, input.version],
       );
       if (result.affectedRows !== 1) throw productVersionConflict();
-      return this.auditAndIncludeSop(
-        db,
-        await readProcessStep(db, id),
-        before,
+      const after = await readProcessStep(db, id);
+      await writeTransactionalAudit(db, {
         actorId,
-        'process-step.status',
-      );
+        action: 'process-step.status',
+        targetId: after.id,
+        before,
+        after,
+      });
+      return { id: after.id, status: after.status };
     });
   }
 
@@ -205,7 +216,10 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
         [input.fileId, actorId, id, input.version],
       );
       if (result.affectedRows !== 1) throw productVersionConflict();
-      return this.auditAndIncludeSop(db, await readProcessStep(db, id), before, actorId, action);
+      const after = await readProcessStep(db, id);
+      await writeTransactionalAudit(db, { actorId, action, targetId: after.id, before, after });
+      const [step] = await this.includeSopFiles([after]);
+      return step;
     });
   }
 
@@ -240,18 +254,6 @@ export class MysqlProcessStepRepository extends ProcessStepRepository {
       }
       return mapProcessStepOption(row);
     });
-  }
-
-  private async auditAndIncludeSop(
-    db: PoolConnection,
-    after: ProcessStep,
-    before: ProcessStep | null,
-    actorId: string,
-    action: string,
-  ): Promise<ProcessStepWithSop> {
-    await writeTransactionalAudit(db, { actorId, action, targetId: after.id, before, after });
-    const [step] = await this.includeSopFiles([after]);
-    return step;
   }
 
   private async includeSopFiles<T extends ProcessStepRouteDefinition>(
@@ -319,6 +321,10 @@ function mapProcessStep(row: ProcessStepRow): ProcessStep {
     createdAt: beijingWallDateTimeToISOString(row.created_at),
     updatedAt: beijingWallDateTimeToISOString(row.updated_at),
   };
+}
+
+function savedProcessStep({ id, version, stepCode, stepName }: ProcessStep): SavedProcessStep {
+  return { id, version, stepCode, stepName };
 }
 
 function processStepCodeTaken(): BusinessRuleError {

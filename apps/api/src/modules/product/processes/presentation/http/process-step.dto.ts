@@ -24,6 +24,7 @@ import {
 } from '../../../presentation/http/catalog.dto.js';
 import type {
   ProcessStepSopChange,
+  SavedProcessStep,
   UpdateProcessStep,
 } from '../../application/process-step.repository.js';
 import {
@@ -154,6 +155,10 @@ export class ProcessStepDto
   @ApiProperty(catalogDateTime)
   updatedAt!: string;
 }
+
+export class SavedProcessStepDto
+  extends PickType(ProcessStepDto, ['id', 'version', 'stepCode', 'stepName'])
+  implements SavedProcessStep {}
 
 export class ProcessStepPageDto extends CatalogPageDto implements CatalogPage<ProcessStepDto> {
   @ApiProperty({ type: [ProcessStepDto] })

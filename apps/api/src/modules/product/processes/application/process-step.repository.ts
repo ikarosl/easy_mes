@@ -1,10 +1,12 @@
 import type {
   CatalogPage,
+  CatalogStatusResult,
   CatalogPageFilter,
   ProductEditor,
 } from '../../application/ports/product.repository.js';
 import type { ProductStatus, ProductStatusChange } from '../../domain/product.js';
 import type {
+  ProcessStep,
   ProcessStepFields,
   ProcessStepOption,
   ProcessStepRouteDefinition,
@@ -17,6 +19,8 @@ export interface ProcessStepFilter extends CatalogPageFilter {
   status?: ProductStatus;
 }
 
+export type SavedProcessStep = Pick<ProcessStep, 'id' | 'version' | 'stepCode' | 'stepName'>;
+
 export type UpdateProcessStep = Partial<ProcessStepFields> & { version: number };
 
 export interface ProcessStepSopChange {
@@ -28,17 +32,17 @@ export abstract class ProcessStepRepository {
   abstract list(filter: ProcessStepFilter): Promise<CatalogPage<ProcessStepWithSop>>;
   abstract listOptions(): Promise<ProcessStepOption[]>;
   abstract get(id: string): Promise<ProcessStepWithSop>;
-  abstract create(input: ProcessStepFields, actorId: string): Promise<ProcessStepWithSop>;
+  abstract create(input: ProcessStepFields, actorId: string): Promise<SavedProcessStep>;
   abstract update(
     id: string,
     input: UpdateProcessStep,
     actor: ProductEditor,
-  ): Promise<ProcessStepWithSop>;
+  ): Promise<SavedProcessStep>;
   abstract setStatus(
     id: string,
     input: ProductStatusChange,
     actorId: string,
-  ): Promise<ProcessStepWithSop>;
+  ): Promise<CatalogStatusResult>;
   abstract requireCurrentVersion(id: string, version: number): Promise<void>;
   abstract setDefaultSop(
     id: string,

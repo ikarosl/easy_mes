@@ -330,7 +330,11 @@ import { textLength } from '@mes/contracts/text';
 import { textLimit } from '../../text-limit';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import { computed, reactive, shallowRef } from 'vue';
-import type { ListProcessStepsParams, ProcessStepDto } from '../../api/generated/api.schemas';
+import type {
+  ListProcessStepsParams,
+  ProcessStepDto,
+  SavedProcessStepDto,
+} from '../../api/generated/api.schemas';
 import {
   createProcessStep,
   listProcessSteps,
@@ -418,7 +422,7 @@ const {
   reviewList,
   returnToDraft,
   toggleStatus,
-} = useCatalogActions<ProcessStepDto, ProcessFields>(scope, {
+} = useCatalogActions<ProcessStepDto, ProcessFields, SavedProcessStepDto>(scope, {
   label: '工序',
   disableDescription: '停用后将无法新选此工序。可重新启用。',
   recordLabel: (row) => `工序「${row.stepName}（${row.stepCode}）」`,

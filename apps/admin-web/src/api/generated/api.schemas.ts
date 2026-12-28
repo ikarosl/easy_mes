@@ -4157,6 +4157,26 @@ export interface CreateProcessStepDto {
   remark?: string | null;
 }
 
+export interface SavedProcessStepDto {
+  /**
+   * @minLength 1
+   * @maxLength 32
+   */
+  stepCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  stepName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
 export interface UpdateProcessStepDto {
   status?: ProductStatus;
   /**

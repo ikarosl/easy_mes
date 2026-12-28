@@ -38,6 +38,7 @@ import type { ProductEditor } from '../../../application/ports/product.repositor
 import { technicalFilePermissions } from '../../../domain/product.js';
 import {
   CatalogIdParamDto,
+  CatalogStatusResultDto,
   ProductStatusUpdateDto,
 } from '../../../presentation/http/catalog.dto.js';
 import {
@@ -54,6 +55,7 @@ import {
   ProcessStepOptionDto,
   ProcessStepPageDto,
   ProcessStepQueryDto,
+  SavedProcessStepDto,
   SetProcessStepDefaultSopDto,
   UpdateProcessStepDto,
   UploadProcessStepSopDto,
@@ -98,13 +100,13 @@ export class ProcessStepController {
   @Post()
   @RequirePermission(processStepPermissions.create)
   @ApiOperation({ operationId: 'createProcessStep', summary: '新增标准工序' })
-  @ApiCreatedResponse({ type: ProcessStepDto })
+  @ApiCreatedResponse({ type: SavedProcessStepDto })
   @ApiConflictResponse({ type: ApiErrorDto, description: processStepErrorCodes.codeTaken })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
   create(
     @Body() body: CreateProcessStepDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProcessStepDto> {
+  ): Promise<SavedProcessStepDto> {
     return this.steps.create(body, actorId);
   }
 
@@ -115,7 +117,7 @@ export class ProcessStepController {
     summary: '编辑标准工序',
     description: '改变启停状态时须同时具有变更工序状态权限。',
   })
-  @ApiOkResponse({ type: ProcessStepDto })
+  @ApiOkResponse({ type: SavedProcessStepDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: processStepErrorCodes.notFound })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -123,21 +125,21 @@ export class ProcessStepController {
     @Param() { id }: CatalogIdParamDto,
     @Body() body: UpdateProcessStepDto,
     @CurrentActor() actor: ProductEditor,
-  ): Promise<ProcessStepDto> {
+  ): Promise<SavedProcessStepDto> {
     return this.steps.update(id, body, actor);
   }
 
   @Patch(':id/status')
   @RequirePermission(processStepPermissions.changeStatus)
   @ApiOperation({ operationId: 'setProcessStepStatus', summary: '启用或停用标准工序' })
-  @ApiOkResponse({ type: ProcessStepDto })
+  @ApiOkResponse({ type: CatalogStatusResultDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: processStepErrorCodes.notFound })
   setStatus(
     @Param() { id }: CatalogIdParamDto,
     @Body() body: ProductStatusUpdateDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProcessStepDto> {
+  ): Promise<CatalogStatusResultDto> {
     return this.steps.setStatus(id, body, actorId);
   }
 

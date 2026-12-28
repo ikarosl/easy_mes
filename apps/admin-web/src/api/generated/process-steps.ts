@@ -5,12 +5,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  CatalogStatusResultDto,
   CreateProcessStepDto,
   ListProcessStepsParams,
   ProcessStepDto,
   ProcessStepOptionDto,
   ProcessStepPageDto,
   ProductStatusUpdateDto,
+  SavedProcessStepDto,
   UpdateProcessStepDto,
 } from './api.schemas';
 
@@ -35,9 +37,9 @@ export const listProcessSteps = (
  */
 export const createProcessStep = (
   createProcessStepDto: CreateProcessStepDto,
-  options?: SecondParameter<typeof apiRequest<ProcessStepDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProcessStepDto>>,
 ) => {
-  return apiRequest<ProcessStepDto>(
+  return apiRequest<SavedProcessStepDto>(
     {
       url: `/api/product/process-steps`,
       method: 'POST',
@@ -77,9 +79,9 @@ export const getProcessStep = (
 export const updateProcessStep = (
   id: string,
   updateProcessStepDto: UpdateProcessStepDto,
-  options?: SecondParameter<typeof apiRequest<ProcessStepDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProcessStepDto>>,
 ) => {
-  return apiRequest<ProcessStepDto>(
+  return apiRequest<SavedProcessStepDto>(
     {
       url: `/api/product/process-steps/${encodeURIComponent(String(id))}`,
       method: 'PATCH',
@@ -95,9 +97,9 @@ export const updateProcessStep = (
 export const setProcessStepStatus = (
   id: string,
   productStatusUpdateDto: ProductStatusUpdateDto,
-  options?: SecondParameter<typeof apiRequest<ProcessStepDto>>,
+  options?: SecondParameter<typeof apiRequest<CatalogStatusResultDto>>,
 ) => {
-  return apiRequest<ProcessStepDto>(
+  return apiRequest<CatalogStatusResultDto>(
     {
       url: `/api/product/process-steps/${encodeURIComponent(String(id))}/status`,
       method: 'PATCH',
