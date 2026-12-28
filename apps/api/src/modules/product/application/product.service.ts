@@ -26,6 +26,7 @@ import {
   type CatalogPage,
   type CreateProduct,
   type CreateProductCategory,
+  type SavedProductCategory,
   type ProductCategoryFilter,
   type ProductCategoryOptionFilter,
   type ProductEditor,
@@ -89,7 +90,10 @@ export class ProductService {
     return this.categories.get(id);
   }
 
-  createCategory(input: CreateProductCategoryInput, actorId: string): Promise<ProductCategory> {
+  createCategory(
+    input: CreateProductCategoryInput,
+    actorId: string,
+  ): Promise<SavedProductCategory> {
     return this.categories.create(
       {
         categoryCode: input.categoryCode.trim(),
@@ -107,7 +111,7 @@ export class ProductService {
     id: string,
     input: UpdateProductCategory,
     actorId: string,
-  ): Promise<ProductCategory> {
+  ): Promise<SavedProductCategory> {
     return this.categories.update(
       id,
       {
@@ -124,7 +128,7 @@ export class ProductService {
     id: string,
     input: ProductStatusChange,
     actorId: string,
-  ): Promise<ProductCategory> {
+  ): Promise<CatalogStatusResult> {
     return this.categories.setStatus(id, input, actorId);
   }
 

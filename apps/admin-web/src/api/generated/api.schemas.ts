@@ -421,6 +421,10 @@ export interface SavePersonnelDto {
   status: SavePersonnelDtoStatus;
 }
 
+export interface PersonnelCreatedDto {
+  id: string;
+}
+
 export type UpdatePersonnelDtoCategory =
   (typeof UpdatePersonnelDtoCategory)[keyof typeof UpdatePersonnelDtoCategory];
 
@@ -691,6 +695,16 @@ export interface CreateSupplierDto {
    * @maxLength 100
    */
   supplierName: string;
+}
+
+export interface SavedSupplierDto {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  supplierName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
 }
 
 export interface UpdateSupplierDto {
@@ -3545,6 +3559,26 @@ export interface CreateProductCategoryDto {
   status?: ProductStatus;
 }
 
+export interface SavedProductCategoryDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 32
+   */
+  categoryCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  categoryName: string;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
 export interface UpdateProductCategoryDto {
   itemKind?: ProductCategoryKind;
   /**
@@ -3580,6 +3614,12 @@ export interface ProductStatusUpdateDto {
    * @maximum 4294967295
    */
   version: number;
+  status: ProductStatus;
+}
+
+export interface CatalogStatusResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
   status: ProductStatus;
 }
 
@@ -3843,12 +3883,6 @@ export interface UpdateProductDto {
    * @maximum 4294967295
    */
   version: number;
-}
-
-export interface CatalogStatusResultDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  id: string;
-  status: ProductStatus;
 }
 
 export interface AttachmentFileDto {

@@ -11,6 +11,7 @@ export interface PersonnelItem extends PersonnelOption {
   status: PersonnelStatus;
   version: number;
 }
+export type PersonnelCreated = Pick<PersonnelItem, 'id'>;
 export interface PersonnelQuery {
   page?: number;
   pageSize?: number;
@@ -41,10 +42,10 @@ export abstract class TrackingPersonnelDirectory {
     db: PoolConnection,
     category?: PersonnelCategory,
   ): Promise<PersonnelOption>;
-  abstract create(input: PersonnelInput, actorId: string): Promise<PersonnelItem>;
+  abstract create(input: PersonnelInput, actorId: string): Promise<PersonnelCreated>;
   abstract update(
     id: string,
     input: Pick<PersonnelInput, 'name' | 'category' | 'status'> & { version: number },
     actorId: string,
-  ): Promise<PersonnelItem>;
+  ): Promise<void>;
 }

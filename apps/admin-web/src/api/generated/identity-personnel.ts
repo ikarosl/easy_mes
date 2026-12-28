@@ -7,7 +7,7 @@
 import type {
   ListPersonnelParams,
   ListTrackingPersonnelOptionsParams,
-  PersonnelItemDto,
+  PersonnelCreatedDto,
   PersonnelOptionPageDto,
   PersonnelPageDto,
   SavePersonnelDto,
@@ -35,9 +35,9 @@ export const listPersonnel = (
  */
 export const createPersonnel = (
   savePersonnelDto: SavePersonnelDto,
-  options?: SecondParameter<typeof apiRequest<PersonnelItemDto>>,
+  options?: SecondParameter<typeof apiRequest<PersonnelCreatedDto>>,
 ) => {
-  return apiRequest<PersonnelItemDto>(
+  return apiRequest<PersonnelCreatedDto>(
     {
       url: `/api/identity/personnel`,
       method: 'POST',
@@ -65,9 +65,9 @@ export const listTrackingPersonnelOptions = (
 export const updatePersonnel = (
   id: string,
   updatePersonnelDto: UpdatePersonnelDto,
-  options?: SecondParameter<typeof apiRequest<PersonnelItemDto>>,
+  options?: SecondParameter<typeof apiRequest<void>>,
 ) => {
-  return apiRequest<PersonnelItemDto>(
+  return apiRequest<void>(
     {
       url: `/api/identity/personnel/${encodeURIComponent(String(id))}`,
       method: 'PATCH',

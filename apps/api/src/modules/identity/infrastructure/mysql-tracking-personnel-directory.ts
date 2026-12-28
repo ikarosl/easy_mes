@@ -6,6 +6,7 @@ import { writeTransactionalAudit } from '../../../common/audit/transactional-aud
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
   TrackingPersonnelDirectory,
+  type PersonnelCreated,
   type PersonnelInput,
   type PersonnelItem,
   type PersonnelQuery,
@@ -99,7 +100,7 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
       );
     return { id: row.id, code: row.code, name: row.name, category: row.category };
   }
-  create(input: PersonnelInput, actorId: string) {
+  create(input: PersonnelInput, actorId: string): Promise<PersonnelCreated> {
     return withTransaction(async (db) => {
       try {
         await db.execute(
@@ -121,14 +122,14 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
         before: null,
         after,
       });
-      return after;
+      return { id: after.id };
     });
   }
   update(
     id: string,
     input: Pick<PersonnelInput, 'name' | 'category' | 'status'> & { version: number },
     actorId: string,
-  ) {
+  ): Promise<void> {
     return withTransaction(async (db) => {
       const [[before]] = await db.execute<PersonnelRow[]>(
         selectPersonnel + ' WHERE id=CAST(? AS UNSIGNED) FOR UPDATE',
@@ -160,7 +161,6 @@ export class MysqlTrackingPersonnelDirectory extends TrackingPersonnelDirectory 
         before,
         after,
       });
-      return after;
     });
   }
 }

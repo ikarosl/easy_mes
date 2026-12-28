@@ -1,10 +1,17 @@
-import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  PartialType,
+  PickType,
+} from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateBy, ValidateIf } from 'class-validator';
 import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
 import type {
   CatalogPage,
+  SavedProductCategory,
   UpdateProductCategory,
 } from '../../application/ports/product.repository.js';
 import {
@@ -144,6 +151,10 @@ export class ProductCategoryDto
   @ApiProperty(catalogDateTime)
   updatedAt!: string;
 }
+
+export class SavedProductCategoryDto
+  extends PickType(ProductCategoryDto, ['id', 'version', 'categoryCode', 'categoryName'])
+  implements SavedProductCategory {}
 
 export class ProductCategoryDetailDto extends ProductCategoryDto implements ProductCategoryDetail {
   @ApiProperty({

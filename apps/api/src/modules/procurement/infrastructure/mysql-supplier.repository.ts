@@ -4,6 +4,7 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { writeTransactionalAudit } from '../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
+  type SavedSupplier,
   type SupplierListFilter,
   type SupplierPage,
   SupplierRepository,
@@ -23,7 +24,8 @@ interface CountRow extends RowDataPacket {
   total: string;
 }
 
-const selectSuppliers = 'SELECT id, supplier_name, version, created_at, updated_at FROM procurement_supplier';
+const selectSuppliers =
+  'SELECT id, supplier_name, version, created_at, updated_at FROM procurement_supplier';
 
 @Injectable()
 export class MysqlSupplierRepository extends SupplierRepository {
@@ -50,7 +52,7 @@ export class MysqlSupplierRepository extends SupplierRepository {
     });
   }
 
-  create(supplierName: string, actorId: string): Promise<Supplier> {
+  create(supplierName: string, actorId: string): Promise<SavedSupplier> {
     return withTransaction(async (connection) => {
       await writeSupplier(
         connection,
@@ -68,11 +70,11 @@ export class MysqlSupplierRepository extends SupplierRepository {
         before: null,
         after,
       });
-      return after;
+      return { id: after.id, supplierName: after.supplierName };
     });
   }
 
-  update(id: string, command: UpdateSupplierCommand, actorId: string): Promise<Supplier> {
+  update(id: string, command: UpdateSupplierCommand, actorId: string): Promise<SavedSupplier> {
     return withTransaction(async (connection) => {
       const before = await readSupplierById(connection, id, true);
       if (before.version !== command.version) throw versionConflictError();
@@ -93,7 +95,7 @@ export class MysqlSupplierRepository extends SupplierRepository {
         before,
         after,
       });
-      return after;
+      return { id: after.id, supplierName: after.supplierName };
     });
   }
 }
@@ -120,7 +122,12 @@ async function writeSupplier(
     const [result] = await connection.execute<ResultSetHeader>(statement, parameters);
     return result;
   } catch (error: unknown) {
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ER_DUP_ENTRY') {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'ER_DUP_ENTRY'
+    ) {
       throw new BusinessRuleError(
         'conflict',
         supplierErrorCodes.nameTaken,

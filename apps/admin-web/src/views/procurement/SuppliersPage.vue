@@ -334,7 +334,11 @@ async function saveSupplier(): Promise<void> {
 
     if (disposed) return;
     const savedName = result.data?.supplierName;
-    if (typeof savedName !== 'string') {
+    if (
+      typeof result.data?.id !== 'string' ||
+      savedName !== supplierName ||
+      (editing.kind === 'rename' && result.data.id !== editing.original.id)
+    ) {
       showUnconfirmedSave();
       return;
     }

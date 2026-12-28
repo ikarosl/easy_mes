@@ -18,8 +18,14 @@ export interface UpdateSupplierCommand {
   version: number;
 }
 
+export type SavedSupplier = Pick<Supplier, 'id' | 'supplierName'>;
+
 export abstract class SupplierRepository {
   abstract list(filter: SupplierListFilter): Promise<SupplierPage>;
-  abstract create(supplierName: string, actorId: string): Promise<Supplier>;
-  abstract update(id: string, command: UpdateSupplierCommand, actorId: string): Promise<Supplier>;
+  abstract create(supplierName: string, actorId: string): Promise<SavedSupplier>;
+  abstract update(
+    id: string,
+    command: UpdateSupplierCommand,
+    actorId: string,
+  ): Promise<SavedSupplier>;
 }

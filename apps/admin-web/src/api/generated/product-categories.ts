@@ -5,14 +5,15 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  CatalogStatusResultDto,
   CreateProductCategoryDto,
   ListProductCategoriesParams,
   ListProductCategoryOptionsParams,
   ProductCategoryDetailDto,
-  ProductCategoryDto,
   ProductCategoryOptionPageDto,
   ProductCategoryPageDto,
   ProductStatusUpdateDto,
+  SavedProductCategoryDto,
   UpdateProductCategoryDto,
 } from './api.schemas';
 
@@ -37,9 +38,9 @@ export const listProductCategories = (
  */
 export const createProductCategory = (
   createProductCategoryDto: CreateProductCategoryDto,
-  options?: SecondParameter<typeof apiRequest<ProductCategoryDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductCategoryDto>>,
 ) => {
-  return apiRequest<ProductCategoryDto>(
+  return apiRequest<SavedProductCategoryDto>(
     {
       url: `/api/product/categories`,
       method: 'POST',
@@ -81,9 +82,9 @@ export const getProductCategory = (
 export const updateProductCategory = (
   id: string,
   updateProductCategoryDto: UpdateProductCategoryDto,
-  options?: SecondParameter<typeof apiRequest<ProductCategoryDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductCategoryDto>>,
 ) => {
-  return apiRequest<ProductCategoryDto>(
+  return apiRequest<SavedProductCategoryDto>(
     {
       url: `/api/product/categories/${encodeURIComponent(String(id))}`,
       method: 'PATCH',
@@ -99,9 +100,9 @@ export const updateProductCategory = (
 export const setProductCategoryStatus = (
   id: string,
   productStatusUpdateDto: ProductStatusUpdateDto,
-  options?: SecondParameter<typeof apiRequest<ProductCategoryDto>>,
+  options?: SecondParameter<typeof apiRequest<CatalogStatusResultDto>>,
 ) => {
-  return apiRequest<ProductCategoryDto>(
+  return apiRequest<CatalogStatusResultDto>(
     {
       url: `/api/product/categories/${encodeURIComponent(String(id))}/status`,
       method: 'PATCH',

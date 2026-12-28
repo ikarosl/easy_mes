@@ -1,10 +1,11 @@
 import { procurementMaxLength } from '@mes/contracts/procurement';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateBy } from 'class-validator';
 import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { databaseIdPattern, isDatabaseId } from '../../../../common/persistence/database-id.js';
 import type {
+  SavedSupplier,
   SupplierPage,
   UpdateSupplierCommand,
 } from '../../application/ports/supplier.repository.js';
@@ -87,6 +88,10 @@ export class SupplierItemDto extends UpdateSupplierDto implements Supplier {
   @ApiProperty({ format: 'date-time', example: '2026-01-01T09:00:00.000+08:00' })
   updatedAt!: string;
 }
+
+export class SavedSupplierDto
+  extends PickType(SupplierItemDto, ['id', 'supplierName'])
+  implements SavedSupplier {}
 
 export class SupplierPageDto implements SupplierPage {
   @ApiProperty({ type: [SupplierItemDto] })

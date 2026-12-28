@@ -20,6 +20,7 @@ import {
   type PersonnelStatus,
 } from '@mes/contracts/personnel';
 import type {
+  PersonnelCreated,
   PersonnelInput,
   PersonnelItem,
   PersonnelOption,
@@ -92,6 +93,9 @@ export class PersonnelOptionDto implements PersonnelOption {
   @ApiProperty({ type: String }) name!: string;
   @ApiProperty({ enum: personnelCategories }) category!: PersonnelCategory;
 }
+export class PersonnelCreatedDto
+  extends PickType(PersonnelOptionDto, ['id'])
+  implements PersonnelCreated {}
 export class PersonnelItemDto extends PersonnelOptionDto implements PersonnelItem {
   @ApiProperty({ enum: personnelStatuses }) status!: PersonnelStatus;
   @ApiProperty({ type: 'integer' }) version!: number;

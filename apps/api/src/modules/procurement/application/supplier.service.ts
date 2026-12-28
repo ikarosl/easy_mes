@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { normalizeSupplierName, type Supplier } from '../domain/supplier.js';
+import { normalizeSupplierName } from '../domain/supplier.js';
 import {
+  type SavedSupplier,
   type SupplierListFilter,
   type SupplierPage,
   SupplierRepository,
@@ -22,11 +23,11 @@ export class SupplierService {
     });
   }
 
-  create(supplierName: string, actorId: string): Promise<Supplier> {
+  create(supplierName: string, actorId: string): Promise<SavedSupplier> {
     return this.repository.create(normalizeSupplierName(supplierName), actorId);
   }
 
-  update(id: string, command: UpdateSupplierCommand, actorId: string): Promise<Supplier> {
+  update(id: string, command: UpdateSupplierCommand, actorId: string): Promise<SavedSupplier> {
     return this.repository.update(
       id,
       { supplierName: normalizeSupplierName(command.supplierName), version: command.version },

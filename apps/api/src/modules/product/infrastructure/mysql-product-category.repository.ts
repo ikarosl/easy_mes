@@ -6,7 +6,9 @@ import { BusinessRuleError } from '../../../common/business-rule-error.js';
 import {
   ProductCategoryRepository,
   type CatalogPage,
+  type CatalogStatusResult,
   type CreateProductCategory,
+  type SavedProductCategory,
   type ProductCategoryFilter,
   type ProductCategoryOptionFilter,
   type UpdateProductCategory,
@@ -113,7 +115,7 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
     });
   }
 
-  create(input: CreateProductCategory, actorId: string): Promise<ProductCategory> {
+  create(input: CreateProductCategory, actorId: string): Promise<SavedProductCategory> {
     return writeCatalog(async (connection) => {
       if (input.parentId !== null) {
         await requireEnabledParentCategory(connection, input.parentId, input.itemKind);
@@ -141,11 +143,11 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
         before: null,
         after,
       });
-      return after;
+      return savedProductCategory(after);
     }, categoryCodeTaken);
   }
 
-  update(id: string, input: UpdateProductCategory, actorId: string): Promise<ProductCategory> {
+  update(id: string, input: UpdateProductCategory, actorId: string): Promise<SavedProductCategory> {
     return writeCatalog(async (connection) => {
       const before = await readCategory(connection, id, 'FOR UPDATE');
       if (before.version !== input.version) throw productVersionConflict();
@@ -185,11 +187,11 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
         before,
         after,
       });
-      return after;
+      return savedProductCategory(after);
     }, categoryCodeTaken);
   }
 
-  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<ProductCategory> {
+  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<CatalogStatusResult> {
     return writeCatalog(async (connection) => {
       const before = await readCategory(connection, id, 'FOR UPDATE');
       if (before.version !== input.version) throw productVersionConflict();
@@ -207,7 +209,7 @@ export class MysqlProductCategoryRepository extends ProductCategoryRepository {
         before,
         after,
       });
-      return after;
+      return { id: after.id, status: after.status };
     });
   }
 }
@@ -306,6 +308,15 @@ function categoryCodeTaken(): BusinessRuleError {
     productErrorCodes.categoryCodeTaken,
     '分类编码已存在，请使用其他编码',
   );
+}
+
+function savedProductCategory({
+  id,
+  version,
+  categoryCode,
+  categoryName,
+}: ProductCategory): SavedProductCategory {
+  return { id, version, categoryCode, categoryName };
 }
 
 function mapCategoryOption(row: ProductCategoryOptionRow): ProductCategoryOption {

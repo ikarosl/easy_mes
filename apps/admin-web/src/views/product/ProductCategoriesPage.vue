@@ -313,6 +313,7 @@ import { computed, reactive, shallowRef } from 'vue';
 import type {
   ListProductCategoriesParams,
   ProductCategoryDto,
+  SavedProductCategoryDto,
 } from '../../api/generated/api.schemas';
 import {
   createProductCategory,
@@ -402,7 +403,7 @@ const {
   reviewList,
   returnToDraft,
   toggleStatus,
-} = useCatalogActions<ProductCategoryDto, CategoryFields>(scope, {
+} = useCatalogActions<ProductCategoryDto, CategoryFields, SavedProductCategoryDto>(scope, {
   label: '分类',
   draftPending: () => loadingCategoryId.value !== undefined,
   disableDescription:

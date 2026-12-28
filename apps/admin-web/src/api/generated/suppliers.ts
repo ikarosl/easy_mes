@@ -7,7 +7,7 @@
 import type {
   CreateSupplierDto,
   ListSuppliersParams,
-  SupplierItemDto,
+  SavedSupplierDto,
   SupplierPageDto,
   UpdateSupplierDto,
 } from './api.schemas';
@@ -33,9 +33,9 @@ export const listSuppliers = (
  */
 export const createSupplier = (
   createSupplierDto: CreateSupplierDto,
-  options?: SecondParameter<typeof apiRequest<SupplierItemDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedSupplierDto>>,
 ) => {
-  return apiRequest<SupplierItemDto>(
+  return apiRequest<SavedSupplierDto>(
     {
       url: `/api/procurement/suppliers`,
       method: 'POST',
@@ -51,9 +51,9 @@ export const createSupplier = (
 export const updateSupplier = (
   id: string,
   updateSupplierDto: UpdateSupplierDto,
-  options?: SecondParameter<typeof apiRequest<SupplierItemDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedSupplierDto>>,
 ) => {
-  return apiRequest<SupplierItemDto>(
+  return apiRequest<SavedSupplierDto>(
     {
       url: `/api/procurement/suppliers/${encodeURIComponent(String(id))}`,
       method: 'PATCH',

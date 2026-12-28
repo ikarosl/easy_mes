@@ -1,7 +1,18 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -12,7 +23,7 @@ import { CurrentActorId, RequirePermission } from '../../../../common/security/a
 import { TrackingPersonnelDirectory } from '../../application/tracking-personnel-directory.js';
 import { IdentityUserIdParamDto } from './auth.dto.js';
 import {
-  PersonnelItemDto,
+  PersonnelCreatedDto,
   PersonnelListQueryDto,
   PersonnelOptionPageDto,
   PersonnelOptionQueryDto,
@@ -52,19 +63,23 @@ export class PersonnelController {
   @Post()
   @RequirePermission(personnelPermissions.manage)
   @ApiOperation({ operationId: 'createPersonnel', summary: '新增现场人员' })
-  @ApiCreatedResponse({ type: PersonnelItemDto })
-  create(@Body() body: SavePersonnelDto, @CurrentActorId() actorId: string) {
+  @ApiCreatedResponse({ type: PersonnelCreatedDto })
+  create(
+    @Body() body: SavePersonnelDto,
+    @CurrentActorId() actorId: string,
+  ): Promise<PersonnelCreatedDto> {
     return this.personnel.create(body, actorId);
   }
   @Patch(':id')
   @RequirePermission(personnelPermissions.manage)
   @ApiOperation({ operationId: 'updatePersonnel', summary: '编辑现场人员姓名、类别和状态' })
-  @ApiOkResponse({ type: PersonnelItemDto })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
   update(
     @Param() { id }: IdentityUserIdParamDto,
     @Body() body: UpdatePersonnelDto,
     @CurrentActorId() actorId: string,
-  ) {
+  ): Promise<void> {
     return this.personnel.update(id, body, actorId);
   }
 }

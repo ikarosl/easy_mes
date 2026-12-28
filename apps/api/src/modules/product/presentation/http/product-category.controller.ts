@@ -22,11 +22,15 @@ import {
   productPermissions,
 } from '../../domain/product.js';
 import { materialPermissions } from '../../materials/domain/material.js';
-import { CatalogIdParamDto, ProductStatusUpdateDto } from './catalog.dto.js';
+import {
+  CatalogIdParamDto,
+  CatalogStatusResultDto,
+  ProductStatusUpdateDto,
+} from './catalog.dto.js';
 import {
   CreateProductCategoryDto,
   ProductCategoryDetailDto,
-  ProductCategoryDto,
+  SavedProductCategoryDto,
   ProductCategoryOptionPageDto,
   ProductCategoryOptionsQueryDto,
   ProductCategoryPageDto,
@@ -83,14 +87,14 @@ export class ProductCategoryController {
   @Post()
   @RequirePermission(productCategoryPermissions.create)
   @ApiOperation({ operationId: 'createProductCategory', summary: '新增分类' })
-  @ApiCreatedResponse({ type: ProductCategoryDto })
+  @ApiCreatedResponse({ type: SavedProductCategoryDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
   create(
     @Body() body: CreateProductCategoryDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProductCategoryDto> {
+  ): Promise<SavedProductCategoryDto> {
     return this.productService.createCategory(body, actorId);
   }
 
@@ -101,7 +105,7 @@ export class ProductCategoryController {
     summary: '编辑分类',
     description: '修改对象类型时，分类不能关联产品、物料、上级或下级分类。停用的关联也计入。',
   })
-  @ApiOkResponse({ type: ProductCategoryDto })
+  @ApiOkResponse({ type: SavedProductCategoryDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -109,14 +113,14 @@ export class ProductCategoryController {
     @Param() { id }: CatalogIdParamDto,
     @Body() body: UpdateProductCategoryDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProductCategoryDto> {
+  ): Promise<SavedProductCategoryDto> {
     return this.productService.updateCategory(id, body, actorId);
   }
 
   @Patch(':id/status')
   @RequirePermission(productCategoryPermissions.changeStatus)
   @ApiOperation({ operationId: 'setProductCategoryStatus', summary: '启用或停用分类' })
-  @ApiOkResponse({ type: ProductCategoryDto })
+  @ApiOkResponse({ type: CatalogStatusResultDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto, description: productErrorCodes.concurrentModification })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -124,7 +128,7 @@ export class ProductCategoryController {
     @Param() { id }: CatalogIdParamDto,
     @Body() body: ProductStatusUpdateDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProductCategoryDto> {
+  ): Promise<CatalogStatusResultDto> {
     return this.productService.setCategoryStatus(id, body, actorId);
   }
 }

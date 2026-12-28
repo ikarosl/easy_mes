@@ -71,23 +71,28 @@ export interface ProductWithSpecificationFiles extends Product {
   specificationFiles: TechnicalFileName[];
 }
 
+export type SavedProductCategory = Pick<
+  ProductCategory,
+  'id' | 'version' | 'categoryCode' | 'categoryName'
+>;
+
 export abstract class ProductCategoryRepository {
   abstract list(filter: ProductCategoryFilter): Promise<CatalogPage<ProductCategory>>;
   abstract listOptions(
     filter: ProductCategoryOptionFilter,
   ): Promise<CatalogPage<ProductCategoryOption>>;
   abstract get(id: string): Promise<ProductCategoryDetail>;
-  abstract create(input: CreateProductCategory, actorId: string): Promise<ProductCategory>;
+  abstract create(input: CreateProductCategory, actorId: string): Promise<SavedProductCategory>;
   abstract update(
     id: string,
     input: UpdateProductCategory,
     actorId: string,
-  ): Promise<ProductCategory>;
+  ): Promise<SavedProductCategory>;
   abstract setStatus(
     id: string,
     input: ProductStatusChange,
     actorId: string,
-  ): Promise<ProductCategory>;
+  ): Promise<CatalogStatusResult>;
 }
 
 export type SavedProduct = Pick<Product, 'id' | 'version' | 'itemCode' | 'productName'>;

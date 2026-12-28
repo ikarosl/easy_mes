@@ -20,7 +20,7 @@ import { supplierErrorCodes, supplierPermissions } from '../../domain/supplier.j
 import {
   CreateSupplierDto,
   SupplierIdParamDto,
-  SupplierItemDto,
+  SavedSupplierDto,
   SupplierPageDto,
   SupplierQueryDto,
   UpdateSupplierDto,
@@ -47,17 +47,20 @@ export class SupplierController {
   @Post()
   @RequirePermission(supplierPermissions.create)
   @ApiOperation({ operationId: 'createSupplier', summary: '创建供应商' })
-  @ApiCreatedResponse({ type: SupplierItemDto })
+  @ApiCreatedResponse({ type: SavedSupplierDto })
   @ApiConflictResponse({ type: ApiErrorDto, description: supplierErrorCodes.nameTaken })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
-  create(@Body() body: CreateSupplierDto, @CurrentActorId() actorId: string): Promise<SupplierItemDto> {
+  create(
+    @Body() body: CreateSupplierDto,
+    @CurrentActorId() actorId: string,
+  ): Promise<SavedSupplierDto> {
     return this.supplierService.create(body.supplierName, actorId);
   }
 
   @Patch(':id')
   @RequirePermission(supplierPermissions.update)
   @ApiOperation({ operationId: 'updateSupplier', summary: '修改供应商名称' })
-  @ApiOkResponse({ type: SupplierItemDto })
+  @ApiOkResponse({ type: SavedSupplierDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: supplierErrorCodes.notFound })
   @ApiConflictResponse({
     type: ApiErrorDto,
@@ -68,7 +71,7 @@ export class SupplierController {
     @Param() { id }: SupplierIdParamDto,
     @Body() body: UpdateSupplierDto,
     @CurrentActorId() actorId: string,
-  ): Promise<SupplierItemDto> {
+  ): Promise<SavedSupplierDto> {
     return this.supplierService.update(id, body, actorId);
   }
 }
