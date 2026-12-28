@@ -34,6 +34,8 @@ import type {
   ProductionTaskStepDto,
   ProductionTaskWorkOrderOptionPageDto,
   SaveTaskCostDto,
+  SavedProductionTaskDto,
+  SavedTaskStepsDto,
   TaskCostPageDto,
   TaskCostRecordDto,
   TaskMaterialCloseResultDto,
@@ -292,9 +294,9 @@ export const listProductionTasks = (
  */
 export const createProductionTask = (
   createProductionTaskDto: CreateProductionTaskDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductionTaskDto>>,
 ) => {
-  return apiRequest<ProductionTaskDetailDto>(
+  return apiRequest<SavedProductionTaskDto>(
     {
       url: `/api/production/tasks`,
       method: 'POST',
@@ -421,9 +423,9 @@ export const getProductionTask = (
 export const updateProductionTask = (
   id: string,
   updateProductionTaskDto: UpdateProductionTaskDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductionTaskDto>>,
 ) => {
-  return apiRequest<ProductionTaskDetailDto>(
+  return apiRequest<SavedProductionTaskDto>(
     {
       url: `/api/production/tasks/${encodeURIComponent(String(id))}`,
       method: 'PATCH',
@@ -456,9 +458,9 @@ export const listProductionTaskHistory = (
 export const configureProductionTaskSteps = (
   id: string,
   configureTaskStepsDto: ConfigureTaskStepsDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedTaskStepsDto>>,
 ) => {
-  return apiRequest<ProductionTaskDetailDto>(
+  return apiRequest<SavedTaskStepsDto>(
     {
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/configure-steps`,
       method: 'POST',
@@ -474,9 +476,9 @@ export const configureProductionTaskSteps = (
 export const releaseProductionTask = (
   id: string,
   workOrderVersionDto: WorkOrderVersionDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductionTaskDto>>,
 ) => {
-  return apiRequest<ProductionTaskDetailDto>(
+  return apiRequest<SavedProductionTaskDto>(
     {
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/release`,
       method: 'POST',
@@ -492,9 +494,9 @@ export const releaseProductionTask = (
 export const startProductionTask = (
   id: string,
   workOrderVersionDto: WorkOrderVersionDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductionTaskDto>>,
 ) => {
-  return apiRequest<ProductionTaskDetailDto>(
+  return apiRequest<SavedProductionTaskDto>(
     {
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/start`,
       method: 'POST',
@@ -510,9 +512,9 @@ export const startProductionTask = (
 export const finishProductionTask = (
   id: string,
   finishProductionTaskDto: FinishProductionTaskDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductionTaskDto>>,
 ) => {
-  return apiRequest<ProductionTaskDetailDto>(
+  return apiRequest<SavedProductionTaskDto>(
     {
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/finish`,
       method: 'POST',
@@ -528,9 +530,9 @@ export const finishProductionTask = (
 export const cancelProductionTask = (
   id: string,
   closeTaskWithMaterialsDto: CloseTaskWithMaterialsDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductionTaskDto>>,
 ) => {
-  return apiRequest<ProductionTaskDetailDto>(
+  return apiRequest<SavedProductionTaskDto>(
     {
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/cancel`,
       method: 'POST',
@@ -546,9 +548,9 @@ export const cancelProductionTask = (
 export const reopenProductionTask = (
   id: string,
   workOrderReasonDto: WorkOrderReasonDto,
-  options?: SecondParameter<typeof apiRequest<ProductionTaskDetailDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductionTaskDto>>,
 ) => {
-  return apiRequest<ProductionTaskDetailDto>(
+  return apiRequest<SavedProductionTaskDto>(
     {
       url: `/api/production/tasks/${encodeURIComponent(String(id))}/actions/reopen`,
       method: 'POST',

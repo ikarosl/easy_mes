@@ -1,4 +1,3 @@
-import type { TaskAction } from '@mes/contracts/production';
 import { withTransaction } from '@mes/database';
 import { Injectable } from '@nestjs/common';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
@@ -18,8 +17,11 @@ import { taskStepHistory } from '../application/task-step-history.js';
 import {
   ProductionTaskRepository,
   type TaskChange,
+  type TaskStateAction,
+  type ConfigureSteps,
+  type SavedTaskSteps,
   type TaskCommandContext,
-  type TaskDetail,
+  type SavedTask,
   type TaskListFilter,
   type TaskListRecord,
   type TaskOption,
@@ -27,7 +29,6 @@ import {
   type TaskPage,
   type TaskSearchFilter,
   type TaskStoredDetail,
-  type TaskWithOrder,
   type TaskWorkOrderOption,
 } from '../application/production-task.repository.js';
 import {
@@ -47,10 +48,11 @@ import {
   listTasks,
   lockTask,
   lockTaskWorkOrders,
+  readTaskRecord,
   readTaskDetail,
   readTaskSteps,
 } from './mysql-production-task-query.js';
-import { decodeTaskResult } from './production-task-result.js';
+import { decodeTaskResult, decodeSavedTaskSteps } from './production-task-result.js';
 
 type SqlValue = string | number | null;
 type ChangeSql = { assignments: string; values: SqlValue[] };
@@ -87,23 +89,23 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
     return withTransaction((db) => readTaskDetail(db, id));
   }
 
+  findSteps(id: string) {
+    return withTransaction((db) => readTaskSteps(db, id));
+  }
+
   executeOnce(
     context: TaskCommandContext,
-    action: 'create' | 'update' | TaskAction['type'],
+    action: 'create' | 'update' | TaskStateAction['type'],
     input: object,
-    work: () => Promise<TaskDetail>,
-  ): Promise<TaskDetail> {
+    work: () => Promise<SavedTask>,
+  ): Promise<SavedTask> {
     return executeIdempotently(
       { ...context, input, scope: `production.task.${action}.v3`, decodeResult: decodeTaskResult },
       work,
     );
   }
 
-  create(
-    actorId: string,
-    taskNo: string,
-    prepare: () => Promise<TaskDraft>,
-  ): Promise<TaskStoredDetail> {
+  create(actorId: string, taskNo: string, prepare: () => Promise<TaskDraft>): Promise<SavedTask> {
     return withTransaction(async (db) => {
       const draft = await prepare();
       await registerProductionNumber(db, 'production_batch', taskNo);
@@ -120,7 +122,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       const [[{ id }]] = await db.execute<(RowDataPacket & { id: string })[]>(
         'SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id',
       );
-      const after = await readTaskDetail(db, id);
+      const after = await readTaskRecord(db, id);
       await writeTransactionalAudit(db, {
         actorId,
         action: 'production-task.create',
@@ -128,8 +130,63 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         before: null,
         after: taskAudit(after),
       });
-      return after;
+      return savedTask(after);
     });
+  }
+
+  configureSteps(
+    id: string,
+    version: number,
+    action: ConfigureSteps,
+    context: TaskCommandContext,
+    authorize: (task: TaskRecord, orders: ReadonlyMap<string, TaskWorkOrder>) => void,
+  ): Promise<SavedTaskSteps> {
+    return executeIdempotently(
+      {
+        ...context,
+        input: { id, version, ...action },
+        scope: 'production.task.configure-steps.v3',
+        decodeResult: decodeSavedTaskSteps,
+      },
+      () =>
+        withTransaction(async (db) => {
+          const task = await lockTask(db, id);
+          if (task.version !== version) throw versionConflict();
+          authorize(task, await lockTaskWorkOrders(db, [task.workOrderId]));
+
+          const before = await readTaskSteps(db, id);
+          const changes = changedTaskSteps(before, action);
+          if (!changes.length) return { id, version };
+          await updateTaskSteps(db, { id, steps: before }, changes);
+          const [result] = await db.execute<ResultSetHeader>(
+            'UPDATE production_task SET updated_at = CURRENT_TIMESTAMP(3), version = version + 1 WHERE id = CAST(? AS UNSIGNED) AND version = ?',
+            [id, version],
+          );
+          if (result.affectedRows !== 1) throw versionConflict();
+
+          // 调整随卡和顺序不改变工序身份或附件。用已写入的值生成差异，保留未改工序用于同名判断。
+          const byId = new Map(changes.map((change) => [change.step.id, change]));
+          const after = before
+            .map((step) => {
+              const change = byId.get(step.id);
+              return change
+                ? { ...step, enabled: change.enabled, stepOrder: change.stepOrder }
+                : step;
+            })
+            .sort((a, b) => a.stepOrder - b.stepOrder);
+          const steps = await taskStepHistory(before, after, this.attachments);
+          if (!steps) throw new Error('任务工序变更记录缺失');
+          const saved = { id, version: version + 1 };
+          await writeTransactionalAudit(db, {
+            actorId: context.actorId,
+            action: 'production-task.configure-steps',
+            targetId: id,
+            before: { id, version, steps: steps.before },
+            after: { ...saved, steps: steps.after },
+          });
+          return saved;
+        }),
+    );
   }
 
   change(
@@ -141,8 +198,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       before: TaskRecord,
       orders: ReadonlyMap<string, TaskWorkOrder>,
     ) => Promise<TaskChange>,
-    render: (after: TaskStoredDetail) => Promise<TaskDetail>,
-  ): Promise<TaskDetail> {
+  ): Promise<SavedTask> {
     return withTransaction(async (db) => {
       // 先锁任务，再按 ID 锁工单。工单完工只锁工单，以普通查询读取已提交的任务。
       const before = await lockTask(db, id);
@@ -222,12 +278,6 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
           }
         }
       }
-      if (change.type === 'configure-steps') {
-        previousSteps = await readTaskSteps(db, id);
-        const changes = changedTaskSteps(previousSteps, change);
-        if (!changes.length) return render(await readTaskDetail(db, id, previousSteps));
-        await updateTaskSteps(db, { id, steps: previousSteps }, changes);
-      }
       if (change.type === 'update' && change.taskNo !== before.taskNo) {
         await registerProductionNumber(db, 'production_batch', change.taskNo);
       }
@@ -240,35 +290,25 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         )
         .catch(handleNumberConflict);
       if (result.affectedRows !== 1) throw versionConflict();
-      const after = await readTaskDetail(db, id);
-      const detail = await render(after);
+      const after = await readTaskRecord(db, id);
       const steps =
-        previousSteps && (await taskStepHistory(previousSteps, detail.steps, this.attachments));
-      const stepsOnly = change.type === 'configure-steps';
-      const originalOrder =
-        before.workOrderId === null ? undefined : orders.get(before.workOrderId);
-      const original = stepsOnly
-        ? { id, version: before.version }
-        : {
-            ...before,
-            workOrderNo: originalOrder?.workOrderNo ?? null,
-            workOrderStatus: originalOrder ? displayWorkOrderStatus(originalOrder.status) : null,
-          };
+        previousSteps &&
+        (await taskStepHistory(previousSteps, await readTaskSteps(db, id), this.attachments));
       await writeTransactionalAudit(db, {
         actorId,
         action: `production-task.${change.type}`,
         targetId: id,
-        before: { ...original, ...(steps && { steps: steps.before }) },
+        before: { ...taskAudit(before, orders), ...(steps && { steps: steps.before }) },
         after: {
-          ...(stepsOnly ? { id, version: after.version } : taskAudit(after)),
+          ...taskAudit(after, orders),
           ...(steps && { steps: steps.after }),
           ...('reason' in change && { reason: change.reason }),
           ...(change.type === 'release' && {
-            requiredSteps: requiredSteps(after.steps),
+            requiredSteps: requiredSteps(change.steps),
           }),
         },
       });
-      return detail;
+      return savedTask(after);
     });
   }
 }
@@ -317,8 +357,6 @@ function requiredSteps(steps: TaskStoredDetail['steps']): string {
 
 function changeSql(change: TaskChange, actorId: string): ChangeSql {
   switch (change.type) {
-    case 'configure-steps':
-      return { assignments: 'updated_at = CURRENT_TIMESTAMP(3)', values: [] };
     case 'update':
       return {
         assignments: `task_no = ?, work_order_id = CAST(? AS UNSIGNED),
@@ -413,14 +451,17 @@ function productValues(product: TaskProductSnapshot): SqlValue[] {
   return [product.productId, product.productCode, product.productName, product.unit];
 }
 
-function taskAudit({
-  materialStatus: _materialStatus,
-  steps: _steps,
-  workOrderAllocation: _allocation,
-  workOrderType: _orderType,
-  ...task
-}: TaskStoredDetail): Omit<TaskWithOrder, 'materialStatus'> {
-  return task;
+function savedTask({ id, taskNo, version, workOrderId }: TaskRecord): SavedTask {
+  return { id, taskNo, version, workOrderId };
+}
+
+function taskAudit(task: TaskRecord, orders?: ReadonlyMap<string, TaskWorkOrder>) {
+  const order = task.workOrderId === null ? undefined : orders?.get(task.workOrderId);
+  return {
+    ...task,
+    workOrderNo: order?.workOrderNo ?? null,
+    workOrderStatus: order ? displayWorkOrderStatus(order.status) : null,
+  };
 }
 
 function versionConflict(): BusinessRuleError {

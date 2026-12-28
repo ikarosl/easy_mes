@@ -591,6 +591,7 @@ import {
   readProductionTask,
   showTaskReadError,
   type ProductionTask,
+  type SavedTask,
   type TaskWorkOrderOption,
 } from './task-requests';
 import { useTaskSubmission } from './use-task-submission';
@@ -605,7 +606,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   close: [];
-  saved: [task: ProductionTask, previousWorkOrderId?: string | null];
+  saved: [task: SavedTask, previousWorkOrderId?: string | null];
 }>();
 
 const baseTask = shallowRef(props.task);
@@ -987,7 +988,7 @@ function changedValue<T>(previous: T | null, next: T): T | undefined {
   return previous === next ? undefined : next;
 }
 
-function applySaved(task?: ProductionTask): void {
+function applySaved(task?: SavedTask): void {
   if (failure.value?.code === 'NUMBER_ALREADY_USED') {
     errors.taskNo = failure.value.message;
     clearFailure();

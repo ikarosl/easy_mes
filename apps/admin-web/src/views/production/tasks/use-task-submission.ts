@@ -3,7 +3,7 @@ import { ElMessage } from 'element-plus';
 import { ref } from 'vue';
 import { getRequestError } from '../../../api/http';
 import { canShowRequestError, type WorkOrderPageScope } from '../work-orders/work-order-requests';
-import { requireProductionTask, type ProductionTask } from './task-requests';
+import { requireSavedTask } from './task-requests';
 
 interface Options {
   headers: Record<string, string>;
@@ -11,11 +11,11 @@ interface Options {
   skipErrorHandling: true;
 }
 
-type TaskMutation = (options: Options) => Promise<{ data: ProductionTask }>;
+type TaskMutation<T> = (options: Options) => Promise<{ data: T }>;
 type FailureKind = 'conflict' | 'unconfirmed' | 'rejected' | 'blocked';
 
-interface Submission {
-  send: TaskMutation;
+interface Submission<T> {
+  send: TaskMutation<T>;
   taskId?: string;
   key: string;
   createdAt: number;
@@ -33,10 +33,14 @@ function newKey(): string {
 }
 
 export function useTaskSubmission(scope: WorkOrderPageScope) {
+  return useTaskWrite(scope, requireSavedTask);
+}
+
+export function useTaskWrite<T>(scope: WorkOrderPageScope, validate: (value: T, id?: string) => T) {
   const submitting = ref(false);
   const failure = ref<{ kind: FailureKind; message: string; code?: string }>();
   const retryable = ref(false);
-  let current: Submission | undefined;
+  let current: Submission<T> | undefined;
 
   function clearFailure(): void {
     failure.value = undefined;
@@ -44,7 +48,7 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
     current = undefined;
   }
 
-  async function submit(send: TaskMutation, taskId?: string) {
+  async function submit(send: TaskMutation<T>, taskId?: string) {
     if (submitting.value || !scope.isCurrent()) return;
     if (failure.value && failure.value.kind !== 'rejected') return;
     const submission = {
@@ -66,7 +70,7 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
     return run(current, true);
   }
 
-  async function run(submission: Submission, retrying: boolean) {
+  async function run(submission: Submission<T>, retrying: boolean) {
     if (!retrying) clearFailure();
     current = submission;
     submitting.value = true;
@@ -80,7 +84,7 @@ export function useTaskSubmission(scope: WorkOrderPageScope) {
         },
       });
       if (!scope.isCurrent()) return;
-      const task = requireProductionTask(data, submission.taskId);
+      const task = validate(data, submission.taskId);
       clearFailure();
       return task;
     } catch (cause) {

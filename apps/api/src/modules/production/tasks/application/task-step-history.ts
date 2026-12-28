@@ -1,11 +1,10 @@
 import type { TaskStepHistoryItem } from '@mes/contracts/production';
 import type { AttachmentService } from '../../../attachment/public.js';
-import type { TaskStepDetail } from './production-task.repository.js';
 import { sameSopFiles, type TaskStep } from '../domain/production-task.js';
 
 export async function taskStepHistory(
   before: readonly TaskStep[],
-  after: readonly TaskStepDetail[],
+  after: readonly TaskStep[],
   attachments: AttachmentService,
 ) {
   // ID 只在同一道任务工序上保留。换路线后即使名称和位置都相同，也要分别记录移除和新增。
@@ -25,19 +24,11 @@ export async function taskStepHistory(
   }
   if (!changed.size) return;
 
-  // 复用本次保存返回的文件名。只有换路线或移除文件时，才需要另外查旧资料。
-  const currentIds = new Set(after.flatMap((step) => step.sopFileIds));
-  const names = new Map<string, string>();
-  for (const step of after) {
-    for (const file of step.sopFiles) names.set(file.id, file.originalName);
-  }
-  const removedIds = before.flatMap((step) =>
-    changed.has(step.id) ? step.sopFileIds.filter((id) => !currentIds.has(id)) : [],
+  const ids = [...before, ...after].flatMap((step) =>
+    changed.has(step.id) ? step.sopFileIds : [],
   );
-  if (removedIds.length) {
-    const files = await attachments.getTechnicalFileNames(removedIds, 'sop');
-    for (const file of files) names.set(file.id, file.originalName);
-  }
+  const files = ids.length ? await attachments.getTechnicalFileNames(ids, 'sop') : [];
+  const names = new Map(files.map((file) => [file.id, file.originalName]));
 
   function snapshot(steps: readonly TaskStep[]): TaskStepHistoryItem[] {
     const counts = new Map<string, number>();

@@ -1,4 +1,4 @@
-import { taskPermissions, type TaskAction } from '@mes/contracts/production';
+import { taskPermissions } from '@mes/contracts/production';
 import { Injectable } from '@nestjs/common';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { AttachmentService } from '../../../attachment/public.js';
@@ -41,6 +41,9 @@ import {
 import {
   ProductionTaskRepository,
   type TaskChange,
+  type SavedTask,
+  type TaskStateAction,
+  type ConfigureSteps,
   type TaskCommandContext,
   type TaskDetail,
   type TaskItem,
@@ -173,9 +176,9 @@ export class ProductionTaskService {
     return this.repository.suggestNumber();
   }
 
-  create(input: CreateTaskInput, context: TaskCommandContext): Promise<TaskDetail> {
-    return this.repository.executeOnce(context, 'create', { ...input }, async () => {
-      const task = await this.repository.create(context.actorId, input.taskNo, async () => {
+  create(input: CreateTaskInput, context: TaskCommandContext): Promise<SavedTask> {
+    return this.repository.executeOnce(context, 'create', { ...input }, () =>
+      this.repository.create(context.actorId, input.taskNo, async () => {
         const plan = createTaskPlan(input);
         await this.requireMarketOwner(input.marketOwnerId);
         return {
@@ -186,12 +189,11 @@ export class ProductionTaskService {
           productName: null,
           unit: null,
         };
-      });
-      return this.displayDetail(task);
-    });
+      }),
+    );
   }
 
-  update(id: string, input: UpdateTaskInput, context: TaskActorContext): Promise<TaskDetail> {
+  update(id: string, input: UpdateTaskInput, context: TaskActorContext): Promise<SavedTask> {
     const update = () =>
       this.repository.change(
         id,
@@ -206,7 +208,6 @@ export class ProductionTaskService {
           );
           return this.prepareUpdate(before, orders, input);
         },
-        (task) => this.displayDetail(task),
       );
     const materialDispositions = input.materialDispositions
       ?.map(({ demandId, disposition, version }) => ({ demandId, disposition, version }))
@@ -328,35 +329,40 @@ export class ProductionTaskService {
     };
   }
 
+  configureSteps(id: string, version: number, action: ConfigureSteps, context: TaskActorContext) {
+    return this.repository.configureSteps(id, version, action, context, (task, orders) => {
+      authorizeTaskAction(
+        { userId: context.actorId, permissions: context.permissions },
+        task,
+        action,
+      );
+      assertTaskAction(task, action);
+      currentOpenOrder(task, orders);
+    });
+  }
+
   runAction(
     id: string,
     version: number,
-    input: TaskAction,
+    input: TaskStateAction,
     context: TaskActorContext,
-  ): Promise<TaskDetail> {
+  ): Promise<SavedTask> {
     const action = normalizeAction(input);
     return this.repository.executeOnce(context, action.type, { id, version, ...action }, () =>
-      this.repository.change(
-        id,
-        version,
-        context.actorId,
-        null,
-        (task, orders) => {
-          authorizeTaskAction(
-            { userId: context.actorId, permissions: context.permissions },
-            task,
-            action,
-          );
-          return this.prepareAction(task, action, orders);
-        },
-        (task) => this.displayDetail(task),
-      ),
+      this.repository.change(id, version, context.actorId, null, (task, orders) => {
+        authorizeTaskAction(
+          { userId: context.actorId, permissions: context.permissions },
+          task,
+          action,
+        );
+        return this.prepareAction(task, action, orders);
+      }),
     );
   }
 
   private async prepareAction(
     task: TaskRecord,
-    action: TaskAction,
+    action: TaskStateAction,
     orders: ReadonlyMap<string, TaskWorkOrder>,
   ): Promise<TaskChange> {
     assertTaskAction(task, action);
@@ -396,7 +402,7 @@ export class ProductionTaskService {
           '研发任务无需设置工艺路线',
         );
       }
-      return { type: 'release', routeCode: null };
+      return { type: 'release', routeCode: null, steps: [] };
     }
     if (!task.routeId) {
       throw new BusinessRuleError(
@@ -406,7 +412,7 @@ export class ProductionTaskService {
       );
     }
     const route = await this.requireRoute(task.routeId);
-    const { steps } = await this.repository.find(task.id);
+    const steps = await this.repository.findSteps(task.id);
     const available = new Set(route.steps.map((step) => step.id));
     if (
       !steps.some((step) => step.enabled) ||
@@ -419,7 +425,7 @@ export class ProductionTaskService {
         '请回到技术准备，核对并保存随卡工序和顺序后再下达',
       );
     }
-    return { type: 'release', routeCode: route.routeCode };
+    return { type: 'release', routeCode: route.routeCode, steps };
   }
 
   private async requireRoute(id: string) {
@@ -563,7 +569,7 @@ function taskProductSnapshot({
   return { productId, productCode, productName, unit };
 }
 
-function normalizeAction(action: TaskAction): TaskAction {
+function normalizeAction(action: TaskStateAction): TaskStateAction {
   if (!('reason' in action)) return action;
   const reason = action.reason.trim();
   if (!reason) throw new BusinessRuleError('invalid-input', 'VALIDATION_ERROR', '请填写操作原因');

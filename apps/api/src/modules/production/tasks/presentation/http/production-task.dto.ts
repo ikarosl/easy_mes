@@ -478,6 +478,16 @@ export class ProductionTaskWorkOrderAllocationDto implements TaskWorkOrderAlloca
   unit!: string;
 }
 
+export class SavedProductionTaskDto extends IntersectionType(
+  PickType(ProductionTaskBaseDto, ['id', 'taskNo', 'workOrderId'] as const),
+  WorkOrderVersionDto,
+) {}
+
+export class SavedTaskStepsDto extends WorkOrderVersionDto {
+  @ApiProperty(databaseId)
+  id!: string;
+}
+
 export class ProductionTaskDetailDto
   extends IntersectionType(ProductionTaskBaseDto, WorkOrderVersionDto)
   implements TaskDetail

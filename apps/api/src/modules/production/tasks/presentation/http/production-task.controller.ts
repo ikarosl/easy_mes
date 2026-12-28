@@ -59,6 +59,8 @@ import { taskErrorCodes } from '../../domain/production-task.js';
 import {
   CreateProductionTaskDto,
   ConfigureTaskStepsDto,
+  SavedTaskStepsDto,
+  SavedProductionTaskDto,
   FinishProductionTaskDto,
   CloseTaskWithMaterialsDto,
   ProductionTaskDetailDto,
@@ -238,13 +240,13 @@ export class ProductionTaskController {
     summary: '创建生产任务草稿',
     description: '填写市场资料，等待技术部主管分派。',
   })
-  @ApiCreatedResponse({ type: ProductionTaskDetailDto })
+  @ApiCreatedResponse({ type: SavedProductionTaskDto })
   @ApiIdempotentTaskRequest()
   create(
     @Body() body: CreateProductionTaskDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
+  ): Promise<SavedProductionTaskDto> {
     return this.tasks.create(body, taskCommandContext(actorId, request));
   }
 
@@ -256,7 +258,7 @@ export class ProductionTaskController {
     description:
       '按权限编辑市场资料、分派技术负责人、补齐产品与路线或调整工单归属。分派或重新分派时只提交版本和技术负责人。技术准备选定路线或调整工序时，同时提交随卡工序和全部工序的顺序。下达前可按路线步骤提交任务工序 SOP 的变动，需有关联和移除文件权限。',
   })
-  @ApiOkResponse({ type: ProductionTaskDetailDto })
+  @ApiOkResponse({ type: SavedProductionTaskDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound })
   @ApiIdempotentTaskRequest()
   update(
@@ -264,7 +266,7 @@ export class ProductionTaskController {
     @Body() body: UpdateProductionTaskDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
+  ): Promise<SavedProductionTaskDto> {
     return this.tasks.update(id, body, taskCommandContext(actorId, request));
   }
 
@@ -274,14 +276,14 @@ export class ProductionTaskController {
     operationId: 'configureProductionTaskSteps',
     summary: '调整随卡工序和任务工序顺序',
   })
-  @ApiProductionTaskAction()
+  @ApiProductionTaskAction(SavedTaskStepsDto)
   configureSteps(
     @Param() { id }: WorkOrderIdParamDto,
     @Body() { version, routeStepIds, orderedRouteStepIds }: ConfigureTaskStepsDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
-    return this.tasks.runAction(
+  ): Promise<SavedTaskStepsDto> {
+    return this.tasks.configureSteps(
       id,
       version,
       { type: 'configure-steps', routeStepIds, orderedRouteStepIds },
@@ -298,7 +300,7 @@ export class ProductionTaskController {
     @Body() { version }: WorkOrderVersionDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
+  ): Promise<SavedProductionTaskDto> {
     return this.tasks.runAction(
       id,
       version,
@@ -316,7 +318,7 @@ export class ProductionTaskController {
     @Body() { version }: WorkOrderVersionDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
+  ): Promise<SavedProductionTaskDto> {
     return this.tasks.runAction(
       id,
       version,
@@ -334,7 +336,7 @@ export class ProductionTaskController {
     @Body() { version, mode, reason, reviewedDemands }: FinishProductionTaskDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
+  ): Promise<SavedProductionTaskDto> {
     return this.tasks.runAction(
       id,
       version,
@@ -352,7 +354,7 @@ export class ProductionTaskController {
     @Body() { version, reason, reviewedDemands }: CloseTaskWithMaterialsDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
+  ): Promise<SavedProductionTaskDto> {
     return this.tasks.runAction(
       id,
       version,
@@ -370,7 +372,7 @@ export class ProductionTaskController {
     @Body() { version, reason }: WorkOrderReasonDto,
     @CurrentActorId() actorId: string,
     @Req() request: ApiRequest,
-  ): Promise<ProductionTaskDetailDto> {
+  ): Promise<SavedProductionTaskDto> {
     return this.tasks.runAction(
       id,
       version,
@@ -399,10 +401,12 @@ function ApiIdempotentTaskRequest(): MethodDecorator {
   );
 }
 
-function ApiProductionTaskAction(): MethodDecorator {
+function ApiProductionTaskAction(
+  type: typeof SavedProductionTaskDto | typeof SavedTaskStepsDto = SavedProductionTaskDto,
+): MethodDecorator {
   return applyDecorators(
     HttpCode(HttpStatus.OK),
-    ApiOkResponse({ type: ProductionTaskDetailDto }),
+    ApiOkResponse({ type }),
     ApiNotFoundResponse({ type: ApiErrorDto, description: taskErrorCodes.notFound }),
     ApiIdempotentTaskRequest(),
   );

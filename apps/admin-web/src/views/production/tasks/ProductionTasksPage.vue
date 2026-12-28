@@ -346,13 +346,14 @@
       :scope="scope"
       :loading="detailLoading"
       :failed="detailFailed"
+      :saved-pending-refresh="savedPendingRefresh"
       :can-view-work-order="canViewWorkOrder"
       :can-view-tracking="canViewTracking"
       :can-view-shipments="canViewShipments"
       :can-view-purchases="canViewPurchases"
       @close="closeDetail"
       @refresh="refreshDetailAndHistory"
-      @saved="onTaskSaved"
+      @saved="onStepsSaved"
       @edit="openEditor"
       @command="openCommand"
       @outputs="openOutput"
@@ -479,6 +480,7 @@ import {
   readProductionTask,
   showTaskReadError,
   type ProductionTask,
+  type SavedTask,
   type ProductionTaskItem,
 } from './task-requests';
 import { useProductionTasksList } from './use-production-tasks-list';
@@ -546,6 +548,7 @@ const detailId = ref<string>();
 const detailHistory = useProductionHistory('task', detailId, scope);
 const detailLoading = ref(false);
 const detailFailed = ref(false);
+const savedPendingRefresh = ref(false);
 const selectedTask = shallowRef<ProductionTask>();
 const taskTable = ref<TableInstance>();
 const outputTask = shallowRef<ProductionTaskItem>();
@@ -610,7 +613,11 @@ function hasMoreActions(task: ProductionTaskItem): boolean {
 function openDetail(id: string): void {
   if (pendingSteps.value || taskDialogOpen.value) return;
   actionReads.invalidate();
-  if (detailId.value !== id) selectedTask.value = undefined;
+  if (detailId.value !== id) {
+    selectedTask.value = undefined;
+    savedPendingRefresh.value = false;
+    needsDetailRefresh = false;
+  }
   detailId.value = id;
   void refreshDetail();
 }
@@ -629,17 +636,28 @@ async function refreshDetail(): Promise<void> {
   detailFailed.value = false;
   try {
     const task = await readProductionTask(id, read.signal);
-    if (read.isCurrent()) selectedTask.value = task;
+    if (read.isCurrent()) {
+      selectedTask.value = task;
+      savedPendingRefresh.value = false;
+    }
   } catch (cause) {
     if (!read.isCurrent()) return;
     detailFailed.value = true;
-    showTaskReadError(cause, '任务详情未加载，请刷新详情重试。', scope.isActive(), true);
+    showTaskReadError(
+      cause,
+      savedPendingRefresh.value
+        ? '已保存，刷新失败，请重新加载任务详情。'
+        : '任务详情未加载，请刷新详情重试。',
+      scope.isActive(),
+      true,
+    );
   } finally {
     if (read.isCurrent()) detailLoading.value = false;
   }
 }
 
 function closeDetail(): void {
+  savedPendingRefresh.value = false;
   needsDetailRefresh = false;
   detailReads.invalidate();
   actionReads.invalidate();
@@ -757,14 +775,22 @@ function openPrimaryAction(row: ProductionTaskItem): void {
 function closeMutation(): void {
   mutation.value = undefined;
 }
-function onTaskSaved(task: ProductionTask, previousWorkOrderId?: string | null): void {
-  if (detailId.value === task.id) {
-    needsDetailRefresh = false;
-    detailReads.invalidate();
-    selectedTask.value = task;
-    detailFailed.value = false;
-    detailHistory.refresh();
-  }
+function refreshSavedDetail(id: string): void {
+  if (detailId.value !== id) return;
+  detailReads.invalidate();
+  selectedTask.value = undefined;
+  savedPendingRefresh.value = true;
+  if (pageActive.value) refreshDetailAndHistory();
+  else needsDetailRefresh = true;
+}
+
+function onStepsSaved(id: string, workOrderId: string | null): void {
+  refreshSavedDetail(id);
+  publishTaskChange(id, workOrderId);
+}
+
+function onTaskSaved(task: SavedTask, previousWorkOrderId?: string | null): void {
+  refreshSavedDetail(task.id);
   mutation.value = undefined;
   refreshListAfterChange();
   publishTaskChange(task.id, task.workOrderId, previousWorkOrderId);

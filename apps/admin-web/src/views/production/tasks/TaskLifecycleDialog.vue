@@ -195,7 +195,12 @@ import {
   taskStatusMeta,
   type TaskCommand,
 } from './task-presentation';
-import { readProductionTask, showTaskReadError, type ProductionTask } from './task-requests';
+import {
+  readProductionTask,
+  showTaskReadError,
+  type ProductionTask,
+  type SavedTask,
+} from './task-requests';
 import { useTaskSubmission } from './use-task-submission';
 
 const props = defineProps<{
@@ -206,7 +211,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   close: [];
-  saved: [task: ProductionTask, previousWorkOrderId?: string | null];
+  saved: [task: SavedTask, previousWorkOrderId?: string | null];
 }>();
 const currentTask = shallowRef(props.task);
 const requiredCount = computed(() => currentTask.value.steps.filter((step) => step.enabled).length);
@@ -348,7 +353,7 @@ async function save(): Promise<void> {
   applySaved(saved);
 }
 
-function applySaved(task?: ProductionTask): void {
+function applySaved(task?: SavedTask): void {
   if (!task) return;
   if (props.scope.isActive()) ElMessage.success(`任务 ${task.taskNo} ${action.value.success}。`);
   emit('saved', task, currentTask.value.workOrderId);

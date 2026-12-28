@@ -10,7 +10,11 @@
     <el-alert
       v-if="failed"
       class="detail-note"
-      title="任务详情未加载，请刷新详情。"
+      :title="
+        savedPendingRefresh
+          ? '已保存，刷新失败，请重新加载任务详情。'
+          : '任务详情未加载，请刷新详情。'
+      "
       type="error"
       :closable="false"
     />
@@ -351,7 +355,7 @@ import { RouteMessageBox } from '../../../utils/route-message-box';
 import { computed, ref, watch } from 'vue';
 import { configureProductionTaskSteps } from '../../../api/generated/production-tasks';
 import { useTaskStepDraft } from './use-task-step-draft';
-import { useTaskSubmission } from './use-task-submission';
+import { useTaskWrite } from './use-task-submission';
 import TaskStepList from './TaskStepList.vue';
 import ChangeHistoryTimeline from '../../../components/ChangeHistoryTimeline.vue';
 import DetailAsideLayout from '../../../components/DetailAsideLayout.vue';
@@ -372,7 +376,8 @@ import {
   typeOfTask,
   type TaskCommand,
 } from './task-presentation';
-import type { ProductionTask } from './task-requests';
+import { requireSavedTaskSteps, type ProductionTask } from './task-requests';
+import type { SavedTaskStepsDto } from '../../../api/generated/api.schemas';
 import { useTaskAccess, type TaskFormMode } from './use-task-access';
 
 const { canRun, canEdit, canConfigureSteps: mayConfigure } = useTaskAccess();
@@ -383,6 +388,7 @@ const props = defineProps<{
   scope: WorkOrderPageScope;
   loading: boolean;
   failed: boolean;
+  savedPendingRefresh: boolean;
 
   canViewWorkOrder: boolean;
   canViewTracking: boolean;
@@ -392,7 +398,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   refresh: [];
-  saved: [task: ProductionTask];
+  saved: [id: string, workOrderId: string | null];
   edit: [task: ProductionTask, mode: TaskFormMode];
   command: [task: ProductionTask, command: TaskCommand];
   outputs: [task: ProductionTask];
@@ -414,8 +420,9 @@ const {
   selection,
 } = useTaskStepDraft();
 const canConfigureSteps = computed(() => !!props.task && mayConfigure(props.task));
-const { submitting, failure, retryable, submit, retry, clearFailure } = useTaskSubmission(
+const { submitting, failure, retryable, submit, retry, clearFailure } = useTaskWrite(
   props.scope,
+  requireSavedTaskSteps,
 );
 defineExpose({ dirty, submitting });
 const stepChangeLocked = computed(
@@ -455,10 +462,11 @@ async function retryStepChange(): Promise<void> {
   applyStepChange(await retry());
 }
 
-function applyStepChange(saved?: ProductionTask): void {
+function applyStepChange(saved?: SavedTaskStepsDto): void {
   if (!saved || saved.id !== props.task?.id) return;
   if (props.visible) ElMessage.success('任务工序已保存。');
-  emit('saved', saved);
+  reset(steps.value);
+  emit('saved', saved.id, props.task.workOrderId);
 }
 
 async function allowDiscardSteps(action: '关闭详情' | '刷新详情'): Promise<boolean> {

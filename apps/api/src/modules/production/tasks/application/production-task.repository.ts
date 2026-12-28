@@ -130,6 +130,11 @@ export interface TaskCommandContext {
   requestId: string;
 }
 
+export type ConfigureSteps = Extract<TaskAction, { type: 'configure-steps' }>;
+export type TaskStateAction = Exclude<TaskAction, ConfigureSteps>;
+export type SavedTask = Pick<TaskRecord, 'id' | 'version' | 'taskNo' | 'workOrderId'>;
+export type SavedTaskSteps = Pick<TaskRecord, 'id' | 'version'>;
+
 export type TaskChange =
   | {
       type: 'update';
@@ -147,9 +152,9 @@ export type TaskChange =
       product: TaskProductSnapshot;
       materialDispositions?: DemandDisposition[];
     }
-  | { type: 'release'; routeCode: string | null }
+  | { type: 'release'; routeCode: string | null; steps: TaskStep[] }
   | (Extract<TaskAction, { type: 'reopen' }> & { status: 'pending' | 'doing' })
-  | Exclude<TaskAction, { type: 'release' | 'reopen' }>;
+  | Exclude<TaskStateAction, { type: 'release' | 'reopen' }>;
 
 export abstract class ProductionTaskRepository {
   abstract suggestNumber(): Promise<string>;
@@ -158,18 +163,28 @@ export abstract class ProductionTaskRepository {
   abstract listOpenWorkOrders(filter: TaskSearchFilter): Promise<TaskPage<TaskWorkOrderOption>>;
   abstract find(id: string): Promise<TaskStoredDetail>;
 
+  abstract findSteps(id: string): Promise<TaskStep[]>;
+
   abstract executeOnce(
     context: TaskCommandContext,
-    action: 'create' | 'update' | TaskAction['type'],
+    action: 'create' | 'update' | TaskStateAction['type'],
     input: object,
-    work: () => Promise<TaskDetail>,
-  ): Promise<TaskDetail>;
+    work: () => Promise<SavedTask>,
+  ): Promise<SavedTask>;
 
   abstract create(
     actorId: string,
     taskNo: string,
     prepare: () => Promise<TaskDraft>,
-  ): Promise<TaskStoredDetail>;
+  ): Promise<SavedTask>;
+
+  abstract configureSteps(
+    id: string,
+    version: number,
+    action: ConfigureSteps,
+    context: TaskCommandContext,
+    authorize: (task: TaskRecord, orders: ReadonlyMap<string, TaskWorkOrder>) => void,
+  ): Promise<SavedTaskSteps>;
 
   abstract change(
     id: string,
@@ -180,6 +195,5 @@ export abstract class ProductionTaskRepository {
       before: TaskRecord,
       orders: ReadonlyMap<string, TaskWorkOrder>,
     ) => Promise<TaskChange>,
-    render: (after: TaskStoredDetail) => Promise<TaskDetail>,
-  ): Promise<TaskDetail>;
+  ): Promise<SavedTask>;
 }

@@ -1,5 +1,9 @@
 import { ElMessage } from 'element-plus';
-import type { ShipmentDto } from '../../../api/generated/api.schemas';
+import type {
+  SavedProductionTaskDto,
+  SavedTaskStepsDto,
+  ShipmentDto,
+} from '../../../api/generated/api.schemas';
 import {
   getProductionTask,
   listProductionTaskWorkOrderOptions,
@@ -19,6 +23,29 @@ export type ProductionTaskItem = Awaited<
 export type TaskWorkOrderOption = Awaited<
   ReturnType<typeof listProductionTaskWorkOrderOptions>
 >['data']['items'][number];
+
+export type SavedTask = SavedProductionTaskDto;
+
+export function requireSavedTask(task: SavedTask, id?: string) {
+  if (
+    typeof task?.id !== 'string' ||
+    (id !== undefined && task.id !== id) ||
+    typeof task.taskNo !== 'string' ||
+    !Number.isInteger(task.version) ||
+    task.version < 1 ||
+    (task.workOrderId !== null && typeof task.workOrderId !== 'string')
+  ) {
+    throw new ApiRequestError('请核对任务保存结果。', { isIndeterminate: true });
+  }
+  return task;
+}
+
+export function requireSavedTaskSteps(result: SavedTaskStepsDto, id?: string) {
+  if (!id || result?.id !== id || !Number.isInteger(result.version) || result.version < 1) {
+    throw new ApiRequestError('请核对任务工序保存结果。', { isIndeterminate: true });
+  }
+  return result;
+}
 
 export function requireProductionTask(task: ProductionTask, id?: string): ProductionTask {
   if (

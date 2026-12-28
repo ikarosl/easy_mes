@@ -242,9 +242,17 @@ export async function listOpenTaskWorkOrders(
   };
 }
 
-export async function lockTask(db: PoolConnection, id: string): Promise<TaskRecord> {
+export function lockTask(db: PoolConnection, id: string): Promise<TaskRecord> {
+  return readTaskRecord(db, id, true);
+}
+
+export async function readTaskRecord(
+  db: PoolConnection,
+  id: string,
+  lock = false,
+): Promise<TaskRecord> {
   const [[row]] = await db.execute<TaskRow[]>(
-    `SELECT ${taskColumns} FROM production_task t WHERE t.id = CAST(? AS UNSIGNED) FOR UPDATE`,
+    `SELECT ${taskColumns} FROM production_task t WHERE t.id = CAST(? AS UNSIGNED) ${lock ? 'FOR UPDATE' : ''}`,
     [id],
   );
   if (!row) throw taskNotFound();
@@ -279,11 +287,7 @@ export async function readTaskSteps(db: PoolConnection, id: string): Promise<Tas
   return steps.map(mapTaskStep);
 }
 
-export async function readTaskDetail(
-  db: PoolConnection,
-  id: string,
-  knownSteps?: TaskStep[],
-): Promise<TaskStoredDetail> {
+export async function readTaskDetail(db: PoolConnection, id: string): Promise<TaskStoredDetail> {
   const [[row]] = await db.execute<TaskDetailRow[]>(
     `SELECT ${taskColumns}, ${orderAndMaterialColumns}, w.order_type AS work_order_type,
        w.planned_quantity AS work_order_planned_quantity, w.unit AS work_order_unit
@@ -295,7 +299,7 @@ export async function readTaskDetail(
     ...mapTask(row),
     ...mapOrderAndMaterial(row),
     workOrderType: row.work_order_type,
-    steps: knownSteps ?? (await readTaskSteps(db, id)),
+    steps: await readTaskSteps(db, id),
   };
   if (
     row.work_order_id === null ||

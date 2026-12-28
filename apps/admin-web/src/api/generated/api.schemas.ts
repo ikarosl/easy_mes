@@ -6586,6 +6586,22 @@ export interface CreateProductionTaskDto {
   remark?: string | null;
 }
 
+export interface SavedProductionTaskDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  taskNo: string;
+  /**
+   * @nullable
+   * @pattern ^[1-9][0-9]{0,19}$
+   */
+  workOrderId: string | null;
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+}
+
 export interface TaskStepSopInputDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   routeStepId: string;
@@ -6703,6 +6719,16 @@ export interface ConfigureTaskStepsDto {
    * @maxItems 200
    */
   orderedRouteStepIds?: string[];
+}
+
+export interface SavedTaskStepsDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
 }
 
 export interface ReviewedTaskDemandDto {
