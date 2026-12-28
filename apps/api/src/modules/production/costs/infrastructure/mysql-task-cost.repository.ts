@@ -19,6 +19,7 @@ import type {
   SaveTaskCost,
   TaskCostItem,
   TaskCostLine,
+  TaskCostVersion,
 } from '../domain/task-cost.js';
 
 type CostRow = RowDataPacket & Omit<TaskCostItem, 'outputQuantity'> & { outputQuantity: string };
@@ -144,7 +145,7 @@ export class MysqlTaskCostRepository extends TaskCostRepository {
     taskId: string,
     input: SaveTaskCost,
     context: CostCommandContext,
-    prepare: (latest: LatestTaskCost) => Promise<NewTaskCost>,
+    prepare: (latest: TaskCostVersion | null) => Promise<NewTaskCost>,
   ) {
     const { actorId, key, requestId } = context;
     return executeIdempotently(
@@ -161,7 +162,12 @@ export class MysqlTaskCostRepository extends TaskCostRepository {
           // 同一任务串行分配版本号。锁定后在同一事务读取产出、领退料和批次取价。
           const task = await lockTask(db, taskId);
           requireTaskAccess(task, context.actor);
-          const cost = await prepare(await readRecord(db, taskId));
+          const [[latest]] = await db.execute<(RowDataPacket & TaskCostVersion)[]>(
+            `SELECT CAST(id AS CHAR) AS id, revision FROM production_task_cost
+             WHERE task_id = CAST(? AS UNSIGNED) ORDER BY revision DESC LIMIT 1`,
+            [taskId],
+          );
+          const cost = await prepare(latest ?? null);
           return insertCost(db, taskId, cost, context);
         }),
     );

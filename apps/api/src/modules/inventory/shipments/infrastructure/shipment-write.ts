@@ -42,6 +42,7 @@ async function auditShipment(
     before,
     after,
   });
+  return after;
 }
 
 export function createShipment(input: NewShipment, context: StockWriteContext) {
@@ -70,9 +71,9 @@ export function createShipment(input: NewShipment, context: StockWriteContext) {
       ],
     );
     const id = await lastStockInsertId(db);
-    await auditShipment(db, id, context.actorId, null, 1);
+    const created = await auditShipment(db, id, context.actorId, null, 1);
     if (outboundId !== undefined && outboundVersion !== undefined)
-      await attachShipment(db, outboundId, id, 1, context.actorId, { version: outboundVersion });
+      await attachShipment(db, outboundId, { id, created, outboundVersion }, context.actorId);
     return id;
   });
 }
@@ -106,10 +107,12 @@ export function linkShipment(
     const actor = permissionMatches(context.permissions, shipmentOutboundPermissions.view)
       ? undefined
       : taskActor(context);
-    await attachShipment(db, input.outboundId, id, input.version, context.actorId, {
-      version: input.outboundVersion,
-      actor,
-    });
+    await attachShipment(
+      db,
+      input.outboundId,
+      { id, version: input.version, actor, outboundVersion: input.outboundVersion },
+      context.actorId,
+    );
     return id;
   });
 }

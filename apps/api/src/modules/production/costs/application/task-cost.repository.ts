@@ -10,6 +10,7 @@ import type {
   SaveTaskCost,
   TaskCostItem,
   TaskCostRecord,
+  TaskCostVersion,
 } from '../domain/task-cost.js';
 
 export interface CostCommandContext extends TaskCommandContext {
@@ -22,7 +23,7 @@ export abstract class TaskCostRepository {
     taskId: string,
     input: SaveTaskCost,
     context: CostCommandContext,
-    prepare: (latest: LatestTaskCost) => Promise<NewTaskCost>,
+    prepare: (latest: TaskCostVersion | null) => Promise<NewTaskCost>,
   ): Promise<{ id: string }>;
   abstract list(taskId: string, page: TaskPagination): Promise<TaskPage<TaskCostItem>>;
   abstract get(taskId: string, costId: string): Promise<TaskCostRecord>;

@@ -83,14 +83,17 @@ async function recordLinkChange(
   });
 }
 
+// 只有本事务刚登记的发货单可以复用审计时已锁定、已核对版本的记录。
+type ShipmentToLink =
+  | { id: string; created: LockedShipment; outboundVersion: number }
+  | { id: string; version: number; actor?: ShipmentActor; outboundVersion?: number };
+
 // 制单时只关联同一事务刚保存的草稿。后补关联须核对已确认单据的版本。
 export async function attachShipment(
   db: PoolConnection,
   outboundId: string,
-  shipmentId: string,
-  shipmentVersion: number,
+  target: ShipmentToLink,
   actorId: string,
-  confirmed?: { version: number; actor?: ShipmentActor },
 ) {
   const [[order]] = await db.execute<Outbound[]>(
     `SELECT x.task_id AS taskId,x.product_id AS productId,x.shipment_id AS shipmentId,h.status,h.version
@@ -100,10 +103,15 @@ export async function attachShipment(
   );
   if (!order)
     throw new BusinessRuleError('not-found', 'SHIPMENT_OUTBOUND_NOT_FOUND', '找不到发货出库单');
-  const shipment = await lockShipment(db, shipmentId, shipmentVersion, confirmed?.actor);
+  const { id: shipmentId, outboundVersion } = target;
+  const shipment =
+    'created' in target
+      ? target.created
+      : await lockShipment(db, shipmentId, target.version, target.actor);
   if (order.taskId !== shipment.taskId || order.productId !== shipment.productId)
     invalidStockDraft('发货单与出库单的任务和产品须一致');
-  if (confirmed) requireStockVersion(order.version, confirmed.version);
+  const confirmed = outboundVersion !== undefined;
+  if (confirmed) requireStockVersion(order.version, outboundVersion);
   if (
     order.status !== (confirmed ? 'completed' : 'pending_picking') ||
     order.shipmentId ||

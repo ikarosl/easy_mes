@@ -85,7 +85,7 @@ export function createShipmentOutbound(
         [id, task.taskId, task.taskNo, task.productId],
       );
       if (shipmentId !== undefined && shipmentVersion !== undefined) {
-        await attachShipment(db, id, shipmentId, shipmentVersion, context.actorId);
+        await attachShipment(db, id, { id: shipmentId, version: shipmentVersion }, context.actorId);
       }
       await auditStockWrite(db, 'outbound', 'shipment', 'create', id, context.actorId, null);
       return id;

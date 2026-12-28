@@ -37,7 +37,7 @@ export class TaskCostService {
         demands: data.demands,
         issues: data.issues,
         outputQuantity: data.outputQuantity,
-        basis: trialBasis(data, latest),
+        basis: trialBasis(data, latest?.record.id ?? null),
         latest: latest?.record ?? null,
         needsReview: !!latest && latest.basis !== savedBasis(data, latest.record.lines),
         historyCount: latest?.record.revision ?? 0,

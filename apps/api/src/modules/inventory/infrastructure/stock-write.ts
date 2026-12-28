@@ -337,7 +337,14 @@ export async function auditStockWrite(
   before: StockOrderSnapshot | null,
   postings?: object,
 ): Promise<void> {
-  const after = await readStockOrder(db, direction, id, sourceType);
+  // 取消只改单头和发货关联，明细沿用本事务已锁定的全部行。
+  const after = await readStockOrder(
+    db,
+    direction,
+    id,
+    sourceType,
+    action === 'cancel' ? before?.lines : undefined,
+  );
   await writeTransactionalAudit(db, {
     actorId,
     action: `inventory.${sourceType}_${direction}.${action}`,

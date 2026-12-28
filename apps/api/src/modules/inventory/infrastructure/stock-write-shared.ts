@@ -112,9 +112,10 @@ export async function readStockOrder(
   direction: InventoryDirection,
   id: string,
   sourceType: InventorySourceType,
+  unchangedLines?: StockLineRow[],
 ): Promise<StockOrderSnapshot> {
   const order = await readStockHeader(db, direction, id, sourceType, false);
-  const lines = await readStockLines(db, direction, id, false);
+  const lines = unchangedLines ?? (await readStockLines(db, direction, id, false));
   return { order, lines };
 }
 

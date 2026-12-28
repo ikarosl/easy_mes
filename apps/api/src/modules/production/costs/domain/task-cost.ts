@@ -60,6 +60,7 @@ export type NewTaskCost = Omit<TaskCostRecord, 'id' | 'savedByName' | 'savedAt'>
   basis: string;
 };
 export type LatestTaskCost = { record: TaskCostRecord; basis: string } | null;
+export type TaskCostVersion = Pick<TaskCostItem, 'id' | 'revision'>;
 
 const Money = createMoneyDecimal();
 const invalid = (message: string) =>
@@ -86,10 +87,10 @@ function issueBasis(issue: TaskMaterialIssue) {
 }
 
 // 试算期间任何可选单价或最新记录变化，都要求用户重新核对后再保存。
-export function trialBasis(data: TaskCostInputs, latest: LatestTaskCost): string {
+export function trialBasis(data: TaskCostInputs, latestId: string | null): string {
   return requestFingerprint({
     task: taskBasis(data),
-    latestId: latest?.record.id ?? null,
+    latestId,
     issues: data.issues.map((issue) => ({
       ...issueBasis(issue),
       priceSource: issue.priceSource,
@@ -118,10 +119,10 @@ export function savedBasis(data: TaskCostInputs, lines: TaskCostLine[]): string 
 
 export function prepareCost(
   data: TaskCostInputs,
-  latest: LatestTaskCost,
+  latest: TaskCostVersion | null,
   input: SaveTaskCost,
 ): NewTaskCost {
-  if (trialBasis(data, latest) !== input.basis) {
+  if (trialBasis(data, latest?.id ?? null) !== input.basis) {
     throw new BusinessRuleError(
       'conflict',
       'CONCURRENT_MODIFICATION',
@@ -180,7 +181,7 @@ export function prepareCost(
     unit: task.unit,
     plannedQuantity: task.plannedQuantity,
     outputQuantity,
-    revision: (latest?.record.revision ?? 0) + 1,
+    revision: (latest?.revision ?? 0) + 1,
     basis: savedBasis(data, lines),
     totalAmount: total.toFixed(),
     unitCost: total.div(outputQuantity).toFixed(),
