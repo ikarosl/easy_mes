@@ -28,9 +28,6 @@
     "mes/sql-in-loop | apps/api/src/modules/production/tracking/events/infrastructure/mysql-tracking-abnormalities.ts | recordScrappedTrackingMarks.connection.execute": 1,
     "mes/sql-in-loop | apps/api/src/modules/production/tracking/events/infrastructure/mysql-tracking-abnormalities.ts | resolveTrackingLabels.connection.execute": 1,
     "mes/sql-in-loop | apps/api/src/modules/production/tracking/events/infrastructure/mysql-tracking-item-marks.ts | saveTrackingItemMarks.connection.execute": 4,
-    "openapi/action-detail | apps/api/src/modules/production/tracking/core/presentation/http/tracking.controller.ts | assignProductionTrackingOperator:#/components/schemas/TrackingCardDetailDto": 1,
-    "openapi/action-detail | apps/api/src/modules/production/tracking/core/presentation/http/tracking.controller.ts | completeProductionTrackingVisit:#/components/schemas/TrackingCardDetailDto": 1,
-    "openapi/action-detail | apps/api/src/modules/production/tracking/core/presentation/http/tracking.controller.ts | createProductionTrackingCard:#/components/schemas/TrackingCardDetailDto": 1,
     "openapi/options-list | apps/api/src/modules/inventory/presentation/http/inventory.controller.ts | listInventoryBatchOptions:#/components/schemas/InventoryBatchPageDto": 1
   },
   "fields": {

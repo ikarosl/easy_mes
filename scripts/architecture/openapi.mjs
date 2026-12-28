@@ -25,16 +25,113 @@ function resolveRef(document, ref) {
   return target;
 }
 
+// 仅允许页面直接使用的完整结果。复核入口见 docs/architecture-checks.md。
+// 按字段路径核对，避免只比较数量时漏掉同时删减和新增的字段。
+const cardFields = `
+  productId productCode productName personnelId personnelCode personnelName version id cardNo
+  taskId taskNo taskStatus workOrderId workOrderNo unit quantity status currentStepId
+  currentStepName currentStepCompleted requiredStepsCompleted abnormalityCount abnormalityLabels
+  activeItemMarkCount scrappedItemMarkCount cancelledItemMarkCount remark createdBy createdAt
+  voidReason voidedAt voidedBy voidBlockedReason visits
+  visits[].productId visits[].productCode visits[].productName visits[].personnelId
+  visits[].personnelCode visits[].personnelName visits[].id visits[].cardId visits[].cardNo
+  visits[].taskId visits[].taskNo visits[].stepId visits[].stepOrder visits[].stepCode
+  visits[].stepName visits[].operatorId visits[].operatorCode visits[].operatorName
+  visits[].reportLeaderId visits[].reportLeaderCode visits[].reportLeaderName visits[].arrivedAt
+  visits[].arrivedBy visits[].completedAt visits[].completedBy visits[].completionKind
+  visits[].inputQuantity visits[].scrapQuantity visits[].reportedQuantity
+`
+  .trim()
+  .split(/\s+/u);
+const card = {
+  root: 'TrackingCardDetailDto',
+  at: '',
+  detail: 'TrackingCardDetailDto',
+  fields: cardFields,
+};
+const session = {
+  root: 'AuthSessionDto',
+  at: 'user',
+  detail: 'IdentityUserDto',
+  fields: [
+    'accessToken',
+    'user',
+    'user.id',
+    'user.username',
+    'user.displayName',
+    'user.permissions',
+  ],
+};
+const reviewedResults = new Map([
+  ['login', session],
+  ['refreshSession', session],
+  ['createProductionTrackingCard', card],
+  ['assignProductionTrackingOperator', card],
+  ['completeProductionTrackingVisit', card],
+  [
+    'scanProductionTrackingCard',
+    {
+      root: 'TrackingScanResultDto',
+      at: 'card',
+      detail: card.detail,
+      fields: [
+        'card',
+        'duplicate',
+        'createdCard',
+        'previousStepPending',
+        ...cardFields.map((field) => 'card.' + field),
+      ],
+    },
+  ],
+]);
+
+function checkWriteResponse({ id, roots, references, fields }, queries, report) {
+  const reviewed = reviewedResults.get(id);
+  const isReviewed =
+    reviewed &&
+    roots.size === 1 &&
+    roots.has('#/components/schemas/' + reviewed.root) &&
+    fields.size === reviewed.fields.length &&
+    reviewed.fields.every((field) => fields.has(field));
+  let matched = false;
+  for (const [ref, paths] of references) {
+    if (!queries.has(ref) && !/DetailDto$/u.test(ref)) continue;
+    for (const path of paths) {
+      if (isReviewed && path === reviewed.at && ref === '#/components/schemas/' + reviewed.detail) {
+        matched = true;
+        continue;
+      }
+      report(
+        'error',
+        'openapi/action-detail',
+        path + ':' + ref,
+        `成功响应的${path || '根节点'}返回 ${ref.split('/').at(-1)}，请精简保存结果或复核页面直接使用的依据。`,
+      );
+    }
+  }
+  if (reviewed && !matched) {
+    report(
+      'error',
+      'openapi/action-result-changed',
+      reviewed.root,
+      '已审阅的完整响应发生变化，请核对页面用途，更新或移除对应例外。',
+    );
+  }
+}
+
 function responseShape(document, operation) {
   const fields = new Set();
   const roots = new Set();
   const rows = new Set();
+  const references = new Map();
   const active = new Set();
   function walk(schema, path) {
     if (!schema || typeof schema !== 'object') return;
     const ref = schema.$ref;
     // 仅截断当前路径的循环引用，其他位置复用同一 DTO 仍要各自检查。
     if (ref && !active.has(ref)) {
+      if (!references.has(ref)) references.set(ref, new Set());
+      references.get(ref).add(path);
       if (!path) roots.add(ref);
       if (path === '[]' || path === 'items[]') rows.add(ref);
       active.add(ref);
@@ -57,28 +154,32 @@ function responseShape(document, operation) {
     const success = response.$ref ? resolveRef(document, response.$ref) : response;
     for (const media of Object.values(success.content ?? {})) walk(media.schema, '');
   }
-  return { fields, roots, rows };
+  return { fields, roots, rows, references };
 }
 
 export function inspectOpenapi(document) {
   const operations = [];
-  const details = new Set();
+  const queries = new Set();
   const lists = new Set();
   for (const [path, methods] of Object.entries(document.paths)) {
     for (const [method, op] of Object.entries(methods)) {
-      if (!op?.operationId) continue;
+      if (!op?.operationId) {
+        if (['post', 'put', 'patch', 'delete'].includes(method))
+          throw new Error(method + ' ' + path + ' 缺少 operationId');
+        continue;
+      }
       const id = op.operationId;
       const option =
         method === 'get' &&
         (/(?:Options|Candidates)$/u.test(id) ||
           /[-/](?:options|candidates|assignable)$/u.test(path));
-      const { roots, rows, fields } = responseShape(document, op);
-      operations.push({ id, path, method, option, roots, rows, fields });
+      const shape = responseShape(document, op);
+      operations.push({ id, path, method, option, ...shape });
       if (method !== 'get' || option) continue;
-      if (rows.size || fields.has('items')) {
-        for (const ref of [...roots, ...rows]) lists.add(ref);
-      } else {
-        for (const ref of roots) details.add(ref);
+      const { roots, rows, fields } = shape;
+      for (const ref of [...roots, ...rows]) {
+        queries.add(ref);
+        if (rows.size || fields.has('items')) lists.add(ref);
       }
     }
   }
@@ -86,7 +187,8 @@ export function inspectOpenapi(document) {
   const locations = controllerLocations();
   const findings = [];
   const counts = Object.create(null);
-  for (const { id, path, method, option, roots, rows, fields } of operations) {
+  for (const operation of operations) {
+    const { id, path, method, option, roots, rows, fields } = operation;
     if (Object.hasOwn(counts, id)) throw new Error(`OpenAPI 中的 operationId 重复 ${id}`);
     counts[id] = fields.size;
     const location = locations.get(id) ?? {
@@ -103,14 +205,7 @@ export function inspectOpenapi(document) {
       }
     }
     if (['post', 'put', 'patch', 'delete'].includes(method)) {
-      const detail = [...roots].find((ref) => details.has(ref) || /DetailDto$/u.test(ref));
-      if (detail)
-        report(
-          'warning',
-          'openapi/action-detail',
-          detail,
-          `保存后返回 ${detail.split('/').at(-1)}，请核对是否省去了详情查询。`,
-        );
+      checkWriteResponse(operation, queries, report);
     }
     if (option) {
       const shared = [...roots, ...rows].find((ref) => lists.has(ref));
