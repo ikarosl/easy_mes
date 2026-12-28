@@ -2921,16 +2921,8 @@ export interface ProductionStockTaskOptionDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   taskId: string;
   taskNo: string;
-  /**
-   * @nullable
-   * @pattern ^[1-9][0-9]{0,19}$
-   */
-  workOrderId: string | null;
   /** @nullable */
   workOrderNo: string | null;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  productId: string;
-  productCode: string;
   productName: string;
 }
 
@@ -2942,19 +2934,13 @@ export interface ProductionStockTaskOptionPageDto {
 }
 
 export interface ProductionIssueCandidateDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  batchId: string;
   batchCode: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId: string;
   code: string;
   name: string;
   unit: string;
   availableQuantity: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   allocationId: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  demandId: string;
 }
 
 export interface ProductionIssueCandidatePageDto {
@@ -2965,21 +2951,14 @@ export interface ProductionIssueCandidatePageDto {
 }
 
 export interface ProductionReturnCandidateDto {
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  batchId: string;
   batchCode: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  materialId: string;
   code: string;
   name: string;
   unit: string;
   availableQuantity: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   originalIssueDetailId: string;
-  /** @pattern ^[1-9][0-9]{0,19}$ */
-  originalIssueOrderId: string;
   originalIssueOrderNo: string;
-  originalIssueLineNo: number;
   issuedQuantity: string;
   returnedQuantity: string;
   pendingReturnQuantity: string;
@@ -8671,11 +8650,11 @@ export type ListInventoryBatchesParams = {
   productId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
-  batchStatus?: ListInventoryBatchesBatchStatus;
   /** 仅列出可用库存大于零的批次 */
   positiveAvailableOnly?: boolean;
   /** 仅列出仍有库存可分配的批次 */
   positiveAvailableToAllocateOnly?: boolean;
+  batchStatus?: ListInventoryBatchesBatchStatus;
   /**
    * 库存批号，完整批号精确匹配，也可输入日期、前缀或片段
    * @maxLength 100
@@ -8735,7 +8714,6 @@ export type ListInventoryBatchOptionsParams = {
   productId?: string;
   /** @pattern ^[1-9][0-9]{0,19}$ */
   batchId?: string;
-  batchStatus?: ListInventoryBatchOptionsBatchStatus;
   /** 仅列出可用库存大于零的批次 */
   positiveAvailableOnly?: boolean;
   /** 仅列出仍有库存可分配的批次 */
@@ -8758,15 +8736,6 @@ export type ListInventoryBatchOptionsKind =
 export const ListInventoryBatchOptionsKind = {
   material: 'material',
   finished_product: 'finished_product',
-} as const;
-
-export type ListInventoryBatchOptionsBatchStatus =
-  (typeof ListInventoryBatchOptionsBatchStatus)[keyof typeof ListInventoryBatchOptionsBatchStatus];
-
-export const ListInventoryBatchOptionsBatchStatus = {
-  available: 'available',
-  frozen: 'frozen',
-  disabled: 'disabled',
 } as const;
 
 export type ListInventoryTransactionsParams = {

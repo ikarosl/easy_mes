@@ -96,10 +96,6 @@ class InventoryBatchScopeDto extends IntersectionType(InventoryPageQueryDto, Inv
   @ApiPropertyOptional(idField) @optional() @validId() materialId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() productId?: string;
   @ApiPropertyOptional(idField) @optional() @validId() batchId?: string;
-  @ApiPropertyOptional({ enum: inventoryBatchStatuses })
-  @optional()
-  @IsIn(inventoryBatchStatuses)
-  batchStatus?: InventoryBatchStatus;
   @ApiPropertyOptional({ type: Boolean, description: '仅列出可用库存大于零的批次' })
   @optional()
   @Transform(({ value }: { value: unknown }) => {
@@ -120,6 +116,10 @@ class InventoryBatchScopeDto extends IntersectionType(InventoryPageQueryDto, Inv
   positiveAvailableToAllocateOnly?: boolean;
 }
 export class InventoryBatchQueryDto extends InventoryBatchScopeDto {
+  @ApiPropertyOptional({ enum: inventoryBatchStatuses })
+  @optional()
+  @IsIn(inventoryBatchStatuses)
+  batchStatus?: InventoryBatchStatus;
   @ApiPropertyOptional({
     maxLength: inventoryMaxLength.keyword,
     description: '库存批号，完整批号精确匹配，也可输入日期、前缀或片段',

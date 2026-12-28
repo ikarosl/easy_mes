@@ -75,17 +75,12 @@ class ProductionStockPageDto {
 class ProductionStockTaskOptionDto {
   @ApiProperty(idField) taskId!: string;
   @ApiProperty({ type: String }) taskNo!: string;
-  @ApiProperty({ ...idField, nullable: true }) workOrderId!: string | null;
   @ApiProperty({ type: String, nullable: true }) workOrderNo!: string | null;
-  @ApiProperty(idField) productId!: string;
-  @ApiProperty({ type: String }) productCode!: string;
   @ApiProperty({ type: String }) productName!: string;
 }
 
 class ProductionStockCandidateDto {
-  @ApiProperty(idField) batchId!: string;
   @ApiProperty({ type: String }) batchCode!: string;
-  @ApiProperty(idField) materialId!: string;
   @ApiProperty({ type: String }) code!: string;
   @ApiProperty({ type: String }) name!: string;
   @ApiProperty({ type: String }) unit!: string;
@@ -94,14 +89,11 @@ class ProductionStockCandidateDto {
 
 class ProductionIssueCandidateDto extends ProductionStockCandidateDto {
   @ApiProperty(idField) allocationId!: string;
-  @ApiProperty(idField) demandId!: string;
 }
 
 class ProductionReturnCandidateDto extends ProductionStockCandidateDto {
   @ApiProperty(idField) originalIssueDetailId!: string;
-  @ApiProperty(idField) originalIssueOrderId!: string;
   @ApiProperty({ type: String }) originalIssueOrderNo!: string;
-  @ApiProperty({ type: Number }) originalIssueLineNo!: number;
   @ApiProperty({ type: String }) issuedQuantity!: string;
   @ApiProperty({ type: String }) returnedQuantity!: string;
   @ApiProperty({ type: String }) pendingReturnQuantity!: string;

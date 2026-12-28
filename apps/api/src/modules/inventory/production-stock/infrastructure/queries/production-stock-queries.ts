@@ -45,8 +45,7 @@ function pageOf<T>(
 }
 
 function issueSourcesSql(filter = '') {
-  return `SELECT a.id AS allocation_id, a.demand_id, demand.task_id,
-           b.id AS batch_id, b.batch_code, demand.material_id,
+  return `SELECT a.id AS allocation_id, demand.task_id, b.batch_code,
            b.item_code_snapshot AS code, m.material_name AS name, b.unit_snapshot AS unit,
            a.allocated_quantity AS available_quantity
       FROM (${materialAllocationsQuery()}) a
@@ -136,15 +135,14 @@ export async function readTaskMaterialIssues(
   return [...issues.values()];
 }
 
-function returnSourcesSql(filter = '') {
-  const returned = `COALESCE((SELECT SUM(return_line.effective_quantity) ${returnFrom}
+const returned = `COALESCE((SELECT SUM(return_line.effective_quantity) ${returnFrom}
     AND return_order.status = 'completed' AND return_line.original_issue_detail_id = issue_line.id), 0)`;
+
+function returnSourcesSql(filter = '') {
   const pending = `COALESCE((SELECT SUM(return_line.quantity)
     ${returnFrom} AND return_order.status = 'pending' AND return_line.original_issue_detail_id = issue_line.id), 0)`;
-  return `SELECT issue_line.id AS original_issue_detail_id, issue_line.outbound_id AS original_issue_order_id,
-           issue_order.outbound_no AS original_issue_order_no, issue_line.line_no AS original_issue_line_no,
-           issue_line.production_task_id AS task_id, issue_line.batch_id, b.batch_code,
-           issue_line.material_id, issue_line.item_code_snapshot AS code,
+  return `SELECT issue_line.id AS original_issue_detail_id, issue_order.outbound_no AS original_issue_order_no,
+           issue_line.production_task_id AS task_id, b.batch_code, issue_line.item_code_snapshot AS code,
            issue_line.item_name_snapshot AS name, issue_line.unit_snapshot AS unit,
            CAST(issue_line.effective_quantity AS SIGNED) AS issued_quantity,
            ${returned} AS returned_quantity, ${pending} AS pending_return_quantity
@@ -152,11 +150,9 @@ function returnSourcesSql(filter = '') {
 }
 
 const returnAvailable = 'issued_quantity - returned_quantity - pending_return_quantity';
-const candidateColumns = `CAST(batch_id AS CHAR) AS batchId, batch_code AS batchCode,
-    CAST(material_id AS CHAR) AS materialId, code, name, unit`;
+const candidateColumns = 'batch_code AS batchCode, code, name, unit';
 const returnCandidateColumns = `CAST(original_issue_detail_id AS CHAR) AS originalIssueDetailId,
-    CAST(original_issue_order_id AS CHAR) AS originalIssueOrderId, original_issue_order_no AS originalIssueOrderNo,
-    original_issue_line_no AS originalIssueLineNo, ${candidateColumns},
+    original_issue_order_no AS originalIssueOrderNo, ${candidateColumns},
     CAST(issued_quantity AS CHAR) AS issuedQuantity, CAST(returned_quantity AS CHAR) AS returnedQuantity,
     CAST(pending_return_quantity AS CHAR) AS pendingReturnQuantity,
     CAST(${returnAvailable} AS CHAR) AS availableQuantity`;
@@ -169,8 +165,7 @@ function listTaskOptions(query: ProductionStockSearch, eligibleTasks: string) {
     values,
   );
   const sql = `SELECT CAST(t.id AS CHAR) AS taskId, t.task_no AS taskNo,
-      CAST(t.work_order_id AS CHAR) AS workOrderId, w.work_order_no AS workOrderNo,
-      CAST(t.product_id AS CHAR) AS productId, t.product_code AS productCode, t.product_name AS productName
+      w.work_order_no AS workOrderNo, t.product_name AS productName
     FROM production_task t LEFT JOIN production_work_order w ON w.id = t.work_order_id
     WHERE t.id IN (${eligibleTasks})${search}`;
   return pageOf<ProductionStockTaskOption>(sql, values, 'CAST(taskId AS UNSIGNED) DESC', query);
@@ -193,7 +188,7 @@ export function listReturnTaskOptions(query: ProductionStockSearch) {
 export function listIssueCandidates(query: ProductionStockCandidateSearch) {
   const values = [query.taskId];
   const search = searchText(['code', 'name', 'batch_code'], query.keyword, values);
-  const sql = `SELECT CAST(allocation_id AS CHAR) AS allocationId, CAST(demand_id AS CHAR) AS demandId,
+  const sql = `SELECT CAST(allocation_id AS CHAR) AS allocationId,
     ${candidateColumns}, CAST(available_quantity AS CHAR) AS availableQuantity
     FROM (${issueSourcesSql(` AND demand.task_id = ${idParameter}`)}) issue_sources
     WHERE available_quantity > 0${search}`;
@@ -230,15 +225,20 @@ export async function lockOriginalIssueDetails(db: PoolConnection, detailIds: re
   return batchIds;
 }
 
-/** 已无可退数量的原领料行仍可在单据详情中查看。 */
+type IssueQuantities = Pick<
+  ProductionReturnCandidate,
+  'originalIssueDetailId' | 'issuedQuantity' | 'returnedQuantity'
+>;
+
+/** 单据详情只核对已领和已退，已无可退数量的原领料行仍可查看。 */
 export async function readReturnSources(db: PoolConnection, detailIds: readonly string[]) {
-  if (!detailIds.length) return new Map<string, ProductionReturnCandidate & { taskId: string }>();
+  if (!detailIds.length) return new Map<string, IssueQuantities>();
   const filter = ' AND issue_line.id IN (' + detailIds.map(() => idParameter).join(', ') + ')';
-  const [rows] = await db.execute<
-    (RowDataPacket & ProductionReturnCandidate & { taskId: string })[]
-  >(
-    `SELECT CAST(task_id AS CHAR) AS taskId, ${returnCandidateColumns}
-       FROM (${returnSourcesSql(filter)}) return_sources`,
+  const [rows] = await db.execute<(RowDataPacket & IssueQuantities)[]>(
+    `SELECT CAST(issue_line.id AS CHAR) AS originalIssueDetailId,
+       CAST(issue_line.effective_quantity AS CHAR) AS issuedQuantity,
+       CAST(${returned} AS CHAR) AS returnedQuantity
+     ${originalIssueFrom}${filter}`,
     [...detailIds],
   );
   return new Map(rows.map((row) => [row.originalIssueDetailId, row]));
@@ -246,8 +246,8 @@ export async function readReturnSources(db: PoolConnection, detailIds: readonly 
 
 type CurrentIssueSource = Pick<
   ProductionReturnCandidate,
-  'originalIssueDetailId' | 'batchId' | 'materialId' | 'code' | 'name' | 'unit'
-> & { taskId: string; availableQuantity: bigint };
+  'originalIssueDetailId' | 'code' | 'name' | 'unit'
+> & { taskId: string; batchId: string; materialId: string; availableQuantity: bigint };
 
 /** 办理时先锁原领料行，再读取领料和各退料单的当前数量。 */
 export async function readCurrentReturnSources(db: PoolConnection, detailIds: readonly string[]) {

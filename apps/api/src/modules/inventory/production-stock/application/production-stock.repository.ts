@@ -19,17 +19,12 @@ export interface ProductionStockCandidateSearch extends ProductionStockSearch {
 export interface ProductionStockTaskOption {
   taskId: string;
   taskNo: string;
-  workOrderId: string | null;
   workOrderNo: string | null;
-  productId: string;
-  productCode: string;
   productName: string;
 }
 
 interface ProductionStockCandidate {
-  batchId: string;
   batchCode: string;
-  materialId: string;
   code: string;
   name: string;
   unit: string;
@@ -38,14 +33,11 @@ interface ProductionStockCandidate {
 
 export interface ProductionIssueCandidate extends ProductionStockCandidate {
   allocationId: string;
-  demandId: string;
 }
 
 export interface ProductionReturnCandidate extends ProductionStockCandidate {
   originalIssueDetailId: string;
-  originalIssueOrderId: string;
   originalIssueOrderNo: string;
-  originalIssueLineNo: number;
   issuedQuantity: string;
   returnedQuantity: string;
   pendingReturnQuantity: string;

@@ -234,7 +234,6 @@ const batches = usePagedSearchOptions({
         kind: props.kind,
         forOtherInbound: props.direction === 'inbound' || undefined,
         productId: props.shipmentTask?.productId,
-        batchStatus: props.shipmentTask ? 'available' : undefined,
       },
       { signal, skipErrorHandling: true },
     );
