@@ -11,6 +11,8 @@ import {
   type ProductEditor,
   type ProductFilter,
   type ProductWithSpecificationFiles,
+  type SavedProduct,
+  type CatalogStatusResult,
   type UpdateProduct,
   type WorkOrderProductOption,
   type WorkOrderProductOptionFilter,
@@ -117,7 +119,7 @@ export class MysqlProductRepository extends ProductRepository {
     return this.withSpecificationFiles(await readProduct(getPool(), id));
   }
 
-  create(input: CreateProduct, actor: ProductEditor): Promise<ProductWithSpecificationFiles> {
+  create(input: CreateProduct, actor: ProductEditor): Promise<SavedProduct> {
     return writeCatalog(async (connection) => {
       const specificationFileIds = input.specificationFileIds ?? [];
       const hasSpecificationFiles = specificationFileIds.length > 0;
@@ -159,15 +161,11 @@ export class MysqlProductRepository extends ProductRepository {
         before: null,
         after,
       });
-      return this.withSpecificationFiles(after);
+      return savedProduct(after);
     }, productCodeTaken);
   }
 
-  update(
-    id: string,
-    input: UpdateProduct,
-    actor: ProductEditor,
-  ): Promise<ProductWithSpecificationFiles> {
+  update(id: string, input: UpdateProduct, actor: ProductEditor): Promise<SavedProduct> {
     return writeCatalog(async (connection) => {
       const before = await readProduct(connection, id, true);
       if (before.version !== input.version) throw productVersionConflict();
@@ -215,15 +213,11 @@ export class MysqlProductRepository extends ProductRepository {
         before,
         after,
       });
-      return this.withSpecificationFiles(after);
+      return savedProduct(after);
     });
   }
 
-  setStatus(
-    id: string,
-    input: ProductStatusChange,
-    actorId: string,
-  ): Promise<ProductWithSpecificationFiles> {
+  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<CatalogStatusResult> {
     return writeCatalog(async (connection) => {
       const before = await readProduct(connection, id, true);
       if (before.version !== input.version) throw productVersionConflict();
@@ -241,7 +235,7 @@ export class MysqlProductRepository extends ProductRepository {
         before,
         after,
       });
-      return this.withSpecificationFiles(after);
+      return { id: after.id, status: after.status };
     });
   }
 
@@ -343,4 +337,8 @@ function mapProduct(row: ProductRow): Product {
     createdAt: row.created_at.replace(' ', 'T') + '+08:00',
     updatedAt: row.updated_at.replace(' ', 'T') + '+08:00',
   };
+}
+
+function savedProduct({ id, version, itemCode, productName }: Product): SavedProduct {
+  return { id, version, itemCode, productName };
 }

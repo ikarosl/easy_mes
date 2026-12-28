@@ -44,6 +44,8 @@ import {
   CreateProcessRouteDto,
   DeleteProcessRouteQueryDto,
   ProcessRouteListItemDto,
+  SavedProcessRouteDto,
+  ProcessRouteStatusResultDto,
   ProcessRouteListQueryDto,
   ProcessRouteOptionDto,
   ProcessRoutePageDto,
@@ -90,40 +92,40 @@ export class ProcessRouteController {
     operationId: 'createProcessRoute',
     summary: '新增草稿工艺路线，随附工序时还需要配置工序权限',
   })
-  @ApiCreatedResponse({ type: ProcessRouteListItemDto })
+  @ApiCreatedResponse({ type: SavedProcessRouteDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   create(
     @Body() body: CreateProcessRouteDto,
     @CurrentActor() actor: ProductEditor,
-  ): Promise<ProcessRouteListItemDto> {
+  ): Promise<SavedProcessRouteDto> {
     return this.routes.create(body, actor);
   }
 
   @Patch(':id')
   @RequirePermission(processRoutePermissions.update)
   @ApiOperation({ operationId: 'updateProcessRoute', summary: '编辑草稿工艺路线' })
-  @ApiOkResponse({ type: ProcessRouteListItemDto })
+  @ApiOkResponse({ type: SavedProcessRouteDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   update(
     @Param() { id }: CatalogIdParamDto,
     @Body() body: UpdateProcessRouteDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProcessRouteListItemDto> {
+  ): Promise<SavedProcessRouteDto> {
     return this.routes.update(id, body, actorId);
   }
 
   @Patch(':id/status')
   @RequirePermission(processRoutePermissions.changeStatus)
   @ApiOperation({ operationId: 'setProcessRouteStatus', summary: '启用、停用或归档工艺路线' })
-  @ApiOkResponse({ type: ProcessRouteListItemDto })
+  @ApiOkResponse({ type: ProcessRouteStatusResultDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   setStatus(
     @Param() { id }: CatalogIdParamDto,
     @Body() body: SetProcessRouteStatusDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProcessRouteListItemDto> {
+  ): Promise<ProcessRouteStatusResultDto> {
     return this.routes.setStatus(id, body, actorId);
   }
 

@@ -15,6 +15,8 @@ import {
   ProcessRouteRepository,
   type CreateProcessRoute,
   type ProcessRouteFilter,
+  type SavedProcessRoute,
+  type ProcessRouteStatusResult,
   type ReplaceProcessRouteSteps,
   type SetProcessRouteStatus,
   type TaskRouteDefinition,
@@ -48,7 +50,7 @@ export class ProcessRouteService {
   create(
     input: Omit<CreateProcessRoute, 'remark'> & { remark?: string | null },
     actor: ProductEditor,
-  ): Promise<ProcessRouteListItem> {
+  ): Promise<SavedProcessRoute> {
     if (input.items && !permissionMatches(actor.permissions, processRoutePermissions.manageSteps)) {
       throw new BusinessRuleError('forbidden', 'FORBIDDEN', '新增路线时带入工序需要配置工序权限');
     }
@@ -63,7 +65,7 @@ export class ProcessRouteService {
     );
   }
 
-  update(id: string, input: UpdateProcessRoute, actorId: string): Promise<ProcessRouteListItem> {
+  update(id: string, input: UpdateProcessRoute, actorId: string): Promise<SavedProcessRoute> {
     return this.routes.update(
       id,
       {
@@ -80,7 +82,7 @@ export class ProcessRouteService {
     id: string,
     input: SetProcessRouteStatus,
     actorId: string,
-  ): Promise<ProcessRouteListItem> {
+  ): Promise<ProcessRouteStatusResult> {
     return this.routes.setStatus(id, input, actorId);
   }
 

@@ -4,7 +4,6 @@ import { Transform } from 'class-transformer';
 import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateBy, ValidateIf } from 'class-validator';
 import { MaxTextLength } from '../../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../../common/persistence/database-id.js';
-import { AttachmentFileDto } from '../../../../attachment/public.js';
 import {
   productAcquireMethods,
   productMaxLength,
@@ -14,6 +13,7 @@ import {
 import { isSpecificationFileIds } from '../../../domain/product-specification-files.js';
 import {
   CatalogPageDto,
+  SpecificationFileDto,
   CatalogStatusQueryDto,
   ProductVersionDto,
   catalogAcquireMethod,
@@ -127,21 +127,23 @@ export class UpdateMaterialDto extends IntersectionType(
   ProductVersionDto,
 ) {}
 
-export class MaterialDto extends ProductVersionDto implements MaterialWithFiles {
-  @ApiProperty(catalogSpecificationFileIds)
-  specificationFileIds!: string[];
-
-  @ApiProperty({ type: [AttachmentFileDto], maxItems: SPECIFICATION_FILE_MAX_COUNT })
-  specificationFiles!: AttachmentFileDto[];
-
+export class SavedMaterialDto extends ProductVersionDto {
   @ApiProperty(catalogDatabaseId)
   id!: string;
 
   @ApiProperty(materialCode)
   materialCode!: string;
+}
 
+export class MaterialDto extends SavedMaterialDto implements MaterialWithFiles {
   @ApiProperty(materialName)
   materialName!: string;
+
+  @ApiProperty(catalogSpecificationFileIds)
+  specificationFileIds!: string[];
+
+  @ApiProperty({ type: [SpecificationFileDto], maxItems: SPECIFICATION_FILE_MAX_COUNT })
+  specificationFiles!: SpecificationFileDto[];
 
   @ApiProperty(catalogDatabaseId)
   categoryId!: string;

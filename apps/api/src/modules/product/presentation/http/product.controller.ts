@@ -28,7 +28,11 @@ import type { ProductEditor } from '../../application/ports/product.repository.j
 import { ProductBomService } from '../../application/product-bom.service.js';
 import { ProductService } from '../../application/product.service.js';
 import { productErrorCodes, productPermissions } from '../../domain/product.js';
-import { CatalogIdParamDto, ProductStatusUpdateDto } from './catalog.dto.js';
+import {
+  CatalogIdParamDto,
+  CatalogStatusResultDto,
+  ProductStatusUpdateDto,
+} from './catalog.dto.js';
 import {
   ProductBomDto,
   ProductBomMaterialOptionPageDto,
@@ -38,6 +42,7 @@ import {
 import {
   CreateProductDto,
   ProductDto,
+  SavedProductDto,
   ProductListQueryDto,
   ProductPageDto,
   UpdateProductDto,
@@ -131,21 +136,21 @@ export class ProductController {
   @Post()
   @RequirePermission(productPermissions.create)
   @ApiOperation({ operationId: 'createProduct', summary: '新增产品' })
-  @ApiCreatedResponse({ type: ProductDto })
+  @ApiCreatedResponse({ type: SavedProductDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
   create(
     @Body() body: CreateProductDto,
     @CurrentActor() actor: ProductEditor,
-  ): Promise<ProductDto> {
+  ): Promise<SavedProductDto> {
     return this.productService.createProduct(body, actor);
   }
 
   @Patch(':id')
   @RequirePermission(productPermissions.update)
   @ApiOperation({ operationId: 'updateProduct', summary: '编辑产品' })
-  @ApiOkResponse({ type: ProductDto })
+  @ApiOkResponse({ type: SavedProductDto })
   @ApiNotFoundResponse({
     type: ApiErrorDto,
     description: `${productErrorCodes.notFound} 或 ${productErrorCodes.categoryNotFound}`,
@@ -156,14 +161,14 @@ export class ProductController {
     @Param() { id }: CatalogIdParamDto,
     @Body() body: UpdateProductDto,
     @CurrentActor() actor: ProductEditor,
-  ): Promise<ProductDto> {
+  ): Promise<SavedProductDto> {
     return this.productService.updateProduct(id, body, actor);
   }
 
   @Patch(':id/status')
   @RequirePermission(productPermissions.changeStatus)
   @ApiOperation({ operationId: 'setProductStatus', summary: '启用或停用产品' })
-  @ApiOkResponse({ type: ProductDto })
+  @ApiOkResponse({ type: CatalogStatusResultDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.notFound })
   @ApiConflictResponse({ type: ApiErrorDto, description: productErrorCodes.concurrentModification })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -171,7 +176,7 @@ export class ProductController {
     @Param() { id }: CatalogIdParamDto,
     @Body() body: ProductStatusUpdateDto,
     @CurrentActorId() actorId: string,
-  ): Promise<ProductDto> {
+  ): Promise<CatalogStatusResultDto> {
     return this.productService.setProductStatus(id, body, actorId);
   }
 }

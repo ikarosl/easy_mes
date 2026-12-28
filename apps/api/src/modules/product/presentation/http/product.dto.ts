@@ -4,7 +4,6 @@ import { Transform } from 'class-transformer';
 import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateBy, ValidateIf } from 'class-validator';
 import { MaxTextLength } from '../../../../common/http/max-text-length.js';
 import { isDatabaseId } from '../../../../common/persistence/database-id.js';
-import { AttachmentFileDto } from '../../../attachment/public.js';
 import type {
   CatalogPage,
   ProductWithSpecificationFiles,
@@ -20,6 +19,7 @@ import {
 import { isSpecificationFileIds } from '../../domain/product-specification-files.js';
 import {
   CatalogPageDto,
+  SpecificationFileDto,
   CatalogStatusQueryDto,
   ProductVersionDto,
   catalogAcquireMethod,
@@ -120,7 +120,7 @@ export class UpdateProductDto extends IntersectionType(
   ProductVersionDto,
 ) {}
 
-export class ProductDto extends ProductVersionDto implements ProductWithSpecificationFiles {
+export class SavedProductDto extends ProductVersionDto {
   @ApiProperty(catalogDatabaseId)
   id!: string;
 
@@ -129,7 +129,9 @@ export class ProductDto extends ProductVersionDto implements ProductWithSpecific
 
   @ApiProperty(name)
   productName!: string;
+}
 
+export class ProductDto extends SavedProductDto implements ProductWithSpecificationFiles {
   @ApiProperty(catalogDatabaseId)
   categoryId!: string;
 
@@ -154,8 +156,8 @@ export class ProductDto extends ProductVersionDto implements ProductWithSpecific
   @ApiProperty(catalogSpecificationFileIds)
   specificationFileIds!: string[];
 
-  @ApiProperty({ type: [AttachmentFileDto], maxItems: SPECIFICATION_FILE_MAX_COUNT })
-  specificationFiles!: AttachmentFileDto[];
+  @ApiProperty({ type: [SpecificationFileDto], maxItems: SPECIFICATION_FILE_MAX_COUNT })
+  specificationFiles!: SpecificationFileDto[];
 
   @ApiProperty(catalogStatus)
   status!: ProductStatus;

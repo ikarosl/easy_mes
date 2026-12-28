@@ -403,7 +403,11 @@ import { Plus, Refresh } from '@element-plus/icons-vue';
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { ElMessage } from 'element-plus';
 import { computed, reactive, ref, shallowRef } from 'vue';
-import type { ListProductsParams, ProductDto } from '../../api/generated/api.schemas';
+import type {
+  ListProductsParams,
+  ProductDto,
+  SavedProductDto,
+} from '../../api/generated/api.schemas';
 import {
   createProduct,
   listProducts,
@@ -504,7 +508,7 @@ const {
   reviewList,
   returnToDraft,
   toggleStatus,
-} = useCatalogActions<ProductDto, ProductFields>(scope, {
+} = useCatalogActions<ProductDto, ProductFields, SavedProductDto>(scope, {
   label: '产品',
   draftPending: () => uploadingSpecifications.value,
   disableDescription: '停用后，新建工单时无法选择此产品，使用它的草稿也无法下达。可重新启用。',

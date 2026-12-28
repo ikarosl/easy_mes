@@ -31,6 +31,8 @@ import {
   type ProductEditor,
   type ProductFilter,
   type ProductWithSpecificationFiles,
+  type SavedProduct,
+  type CatalogStatusResult,
   type UpdateProduct,
   type UpdateProductCategory,
   type WorkOrderProductOption,
@@ -138,10 +140,7 @@ export class ProductService {
     return this.products.get(id);
   }
 
-  createProduct(
-    input: CreateProductInput,
-    actor: ProductEditor,
-  ): Promise<ProductWithSpecificationFiles> {
+  createProduct(input: CreateProductInput, actor: ProductEditor): Promise<SavedProduct> {
     return this.products.create(
       {
         itemCode: input.itemCode.trim(),
@@ -162,7 +161,7 @@ export class ProductService {
     id: string,
     input: UpdateProductInput,
     actor: ProductEditor,
-  ): Promise<ProductWithSpecificationFiles> {
+  ): Promise<SavedProduct> {
     return this.products.update(
       id,
       {
@@ -180,7 +179,7 @@ export class ProductService {
     id: string,
     input: ProductStatusChange,
     actorId: string,
-  ): Promise<ProductWithSpecificationFiles> {
+  ): Promise<CatalogStatusResult> {
     return this.products.setStatus(id, input, actorId);
   }
 

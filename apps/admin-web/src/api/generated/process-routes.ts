@@ -8,11 +8,12 @@ import type {
   CreateProcessRouteDto,
   DeleteProcessRouteParams,
   ListProcessRoutesParams,
-  ProcessRouteListItemDto,
   ProcessRouteOptionDto,
   ProcessRoutePageDto,
+  ProcessRouteStatusResultDto,
   ProcessRouteStepsDto,
   ReplaceProcessRouteStepsDto,
+  SavedProcessRouteDto,
   SetProcessRouteStatusDto,
   UpdateProcessRouteDto,
 } from './api.schemas';
@@ -38,9 +39,9 @@ export const listProcessRoutes = (
  */
 export const createProcessRoute = (
   createProcessRouteDto: CreateProcessRouteDto,
-  options?: SecondParameter<typeof apiRequest<ProcessRouteListItemDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProcessRouteDto>>,
 ) => {
-  return apiRequest<ProcessRouteListItemDto>(
+  return apiRequest<SavedProcessRouteDto>(
     {
       url: `/api/product/process-routes`,
       method: 'POST',
@@ -67,9 +68,9 @@ export const listProcessRouteOptions = (
 export const updateProcessRoute = (
   id: string,
   updateProcessRouteDto: UpdateProcessRouteDto,
-  options?: SecondParameter<typeof apiRequest<ProcessRouteListItemDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProcessRouteDto>>,
 ) => {
-  return apiRequest<ProcessRouteListItemDto>(
+  return apiRequest<SavedProcessRouteDto>(
     {
       url: `/api/product/process-routes/${encodeURIComponent(String(id))}`,
       method: 'PATCH',
@@ -102,9 +103,9 @@ export const deleteProcessRoute = (
 export const setProcessRouteStatus = (
   id: string,
   setProcessRouteStatusDto: SetProcessRouteStatusDto,
-  options?: SecondParameter<typeof apiRequest<ProcessRouteListItemDto>>,
+  options?: SecondParameter<typeof apiRequest<ProcessRouteStatusResultDto>>,
 ) => {
-  return apiRequest<ProcessRouteListItemDto>(
+  return apiRequest<ProcessRouteStatusResultDto>(
     {
       url: `/api/product/process-routes/${encodeURIComponent(String(id))}/status`,
       method: 'PATCH',

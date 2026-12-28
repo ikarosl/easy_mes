@@ -4,7 +4,11 @@ import {
   normalizeCatalogSpecValues,
   normalizeOptionalRemark,
 } from '../../application/catalog-input.js';
-import type { CatalogPage, ProductEditor } from '../../application/ports/product.repository.js';
+import type {
+  CatalogPage,
+  CatalogStatusResult,
+  ProductEditor,
+} from '../../application/ports/product.repository.js';
 import type { ProductStatusChange } from '../../domain/product.js';
 import { normalizeSpecificationFileIds } from '../../domain/product-specification-files.js';
 import {
@@ -12,6 +16,7 @@ import {
   type CreateMaterial,
   type MaterialFilter,
   type MaterialWithFiles,
+  type SavedMaterial,
   type UpdateMaterial,
 } from './material.repository.js';
 
@@ -42,7 +47,7 @@ export class MaterialService {
     return this.materials.get(id);
   }
 
-  create(input: CreateMaterialInput, actor: ProductEditor): Promise<MaterialWithFiles> {
+  create(input: CreateMaterialInput, actor: ProductEditor): Promise<SavedMaterial> {
     return this.materials.create(
       {
         materialCode: input.materialCode.trim(),
@@ -58,7 +63,7 @@ export class MaterialService {
     );
   }
 
-  update(id: string, input: UpdateMaterial, actor: ProductEditor): Promise<MaterialWithFiles> {
+  update(id: string, input: UpdateMaterial, actor: ProductEditor): Promise<SavedMaterial> {
     return this.materials.update(
       id,
       {
@@ -72,7 +77,7 @@ export class MaterialService {
     );
   }
 
-  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<MaterialWithFiles> {
+  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<CatalogStatusResult> {
     return this.materials.setStatus(id, input, actorId);
   }
 }

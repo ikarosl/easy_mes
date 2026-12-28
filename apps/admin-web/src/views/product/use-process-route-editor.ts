@@ -1,6 +1,10 @@
 import { ElMessage } from 'element-plus';
 import { computed, ref, shallowRef, watch } from 'vue';
-import type { ProcessRouteListItemDto, ProcessRouteStepDto } from '../../api/generated/api.schemas';
+import type {
+  ProcessRouteListItemDto,
+  ProcessRouteStepDto,
+  SavedProcessRouteDto,
+} from '../../api/generated/api.schemas';
 import {
   createProcessRoute,
   listProcessRouteSteps,
@@ -44,7 +48,7 @@ export function useProcessRouteEditor(
   const stepsFailed = ref(false);
   const reads = useLatestReadRequest(() => (loadingSteps.value = false));
 
-  const editor = useCatalogDraft<RouteEditorRow, RouteFields>(scope, {
+  const editor = useCatalogDraft<RouteEditorRow, RouteFields, SavedProcessRouteDto>(scope, {
     label: '工艺路线',
     recordLabel: routeLabel,
     canWrite(row) {

@@ -1,4 +1,4 @@
-import type { AttachmentService, TechnicalFileListItem } from '../../attachment/public.js';
+import type { AttachmentService, TechnicalFileName } from '../../attachment/public.js';
 import {
   isSpecificationFileIds,
   sortSpecificationFileIds,
@@ -16,17 +16,16 @@ export function readSpecificationFileIds(value: unknown): string[] {
 export async function includeSpecificationFiles<Item extends { specificationFileIds: string[] }>(
   attachments: AttachmentService,
   items: Item[],
-): Promise<(Item & { specificationFiles: TechnicalFileListItem[] })[]> {
+): Promise<(Item & { specificationFiles: TechnicalFileName[] })[]> {
   const ids = [...new Set(items.flatMap((item) => item.specificationFileIds))];
-  const byId = new Map<string, TechnicalFileListItem>();
+  const byId = new Map<string, TechnicalFileName>();
   // 分批读取避免超出数据库参数上限。
   for (let start = 0; start < ids.length; start += specificationMetadataBatchSize) {
-    const files = await attachments.getManyTechnicalFiles(
+    const files = await attachments.getTechnicalFileNames(
       ids.slice(start, start + specificationMetadataBatchSize),
+      'specification',
     );
-    for (const file of files) {
-      if (file.fileType === 'specification') byId.set(file.id, file);
-    }
+    for (const file of files) byId.set(file.id, file);
   }
   return items.map((item) => ({
     ...item,

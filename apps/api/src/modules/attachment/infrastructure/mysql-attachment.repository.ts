@@ -22,6 +22,7 @@ import type {
   AttachmentReferenceItem,
   AttachmentReferenceSlot,
   TechnicalFileListItem,
+  TechnicalFileName,
   TechnicalFileType,
 } from '../domain/attachment.js';
 import {
@@ -81,6 +82,20 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
     return withActiveConnection(getPool(), async (db) => {
       const rows = await readAttachmentsByIds(db, ids.filter(isDatabaseId));
       return rows.map(mapAttachmentFile);
+    });
+  }
+
+  async getDisplayNames(ids: string[], fileType: TechnicalFileType): Promise<TechnicalFileName[]> {
+    const validIds = ids.filter(isDatabaseId);
+    if (!validIds.length) return [];
+    return withActiveConnection(getPool(), async (db) => {
+      const placeholders = validIds.map(() => 'CAST(? AS UNSIGNED)').join(', ');
+      const [rows] = await db.execute<(RowDataPacket & TechnicalFileName)[]>(
+        `SELECT id, original_name AS originalName FROM attachments
+         WHERE file_type = ? AND id IN (${placeholders})`,
+        [fileType, ...validIds],
+      );
+      return rows.map(({ id, originalName }) => ({ id: String(id), originalName }));
     });
   }
 

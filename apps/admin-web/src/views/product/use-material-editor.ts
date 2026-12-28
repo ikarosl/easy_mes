@@ -1,6 +1,6 @@
 import { SPECIFICATION_FILE_MAX_COUNT } from '@mes/utils';
 import { computed, ref } from 'vue';
-import type { MaterialDto } from '../../api/generated/api.schemas';
+import type { MaterialDto, SavedMaterialDto } from '../../api/generated/api.schemas';
 import { createMaterial, setMaterialStatus, updateMaterial } from '../../api/generated/materials';
 import { useAuthStore } from '../../stores/auth';
 import { catalogTextLengths, checkCatalogText } from './catalog-presentation';
@@ -16,7 +16,7 @@ export function useMaterialEditor(scope: CatalogPageScope, refreshList: () => Pr
   const canUpload = computed(() => canAttach.value && auth.hasPermission('product:files:upload'));
   const canDownload = computed(() => auth.hasPermission('product:files:download'));
   const uploading = ref(false);
-  const editor = useCatalogActions<MaterialDto, MaterialFields>(scope, {
+  const editor = useCatalogActions<MaterialDto, MaterialFields, SavedMaterialDto>(scope, {
     label: '物料',
     draftPending: () => uploading.value,
     disableDescription: '停用后，新建采购单时无法选择此物料。可重新启用。',

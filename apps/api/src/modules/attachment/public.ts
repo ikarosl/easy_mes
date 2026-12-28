@@ -16,6 +16,7 @@ export {
   TECHNICAL_FILE_STORAGE_PROVIDERS,
   TECHNICAL_FILE_TYPES,
   type TechnicalFileListItem,
+  type TechnicalFileName,
   type TechnicalFileStorageProvider,
   type TechnicalFileType,
 } from './domain/attachment.js';

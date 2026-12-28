@@ -17,6 +17,8 @@ import {
   ProcessRouteRepository,
   type CreateProcessRoute,
   type ProcessRouteFilter,
+  type SavedProcessRoute,
+  type ProcessRouteStatusResult,
   type ReplaceProcessRouteSteps,
   type SetProcessRouteStatus,
   type TaskRouteDefinition,
@@ -151,7 +153,7 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
     }));
   }
 
-  create(input: CreateProcessRoute, actorId: string): Promise<ProcessRouteListItem> {
+  create(input: CreateProcessRoute, actorId: string): Promise<SavedProcessRoute> {
     return writeCatalog(async (connection) => {
       await connection.execute(
         `INSERT INTO process_routes (route_code, route_name, remark, created_by, updated_by)
@@ -170,14 +172,11 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
         before: null,
         after: input.items ? { ...after, items: steps } : after,
       });
-      return withStepSummary(
-        after,
-        steps.map((step) => step.stepName),
-      );
+      return savedProcessRoute(after);
     }, routeCodeTaken);
   }
 
-  update(id: string, input: UpdateProcessRoute, actorId: string): Promise<ProcessRouteListItem> {
+  update(id: string, input: UpdateProcessRoute, actorId: string): Promise<SavedProcessRoute> {
     return writeCatalog(async (connection) => {
       const before = await lockRoute(connection, id, input.version);
       requireDraftRoute(before.status);
@@ -202,8 +201,7 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
         before,
         after,
       });
-      const stepNames = await readRouteStepNames(connection, [id]);
-      return withStepSummary(after, stepNames.get(id) ?? []);
+      return savedProcessRoute(after);
     }, routeCodeTaken);
   }
 
@@ -211,7 +209,7 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
     id: string,
     { version, status }: SetProcessRouteStatus,
     actorId: string,
-  ): Promise<ProcessRouteListItem> {
+  ): Promise<ProcessRouteStatusResult> {
     return writeCatalog(async (connection) => {
       const before = await lockRoute(connection, id, version);
       requireRouteStatusTransition(before.status, status);
@@ -236,8 +234,7 @@ export class MysqlProcessRouteRepository extends ProcessRouteRepository {
         before,
         after,
       });
-      const stepNames = await readRouteStepNames(connection, [id]);
-      return withStepSummary(after, stepNames.get(id) ?? []);
+      return { id: after.id, status: after.status };
     });
   }
 
@@ -439,4 +436,8 @@ function routeCodeTaken(): BusinessRuleError {
     processRouteErrorCodes.codeTaken,
     '工艺路线编码已被使用，请换用其他编码',
   );
+}
+
+function savedProcessRoute({ id, version, routeCode, routeName }: ProcessRoute): SavedProcessRoute {
+  return { id, version, routeCode, routeName };
 }

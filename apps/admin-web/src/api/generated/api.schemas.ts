@@ -3606,31 +3606,10 @@ export const ProductItemKind = {
   finished_product: 'finished_product',
 } as const;
 
-export interface AttachmentFileDto {
+export interface SpecificationFileDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
-  fileName: string;
   originalName: string;
-  storageProvider: TechnicalFileStorageProvider;
-  /** @nullable */
-  bucket: string | null;
-  objectKey: string;
-  mimeType: string;
-  /** @minimum 0 */
-  sizeBytes: number;
-  checksumSha256: string;
-  fileType: TechnicalFileType;
-  /** @nullable */
-  versionNo: string | null;
-  /**
-   * @minimum 0
-   * @maximum 1
-   */
-  status: number;
-  /** @nullable */
-  createdAt: string | null;
-  /** @nullable */
-  updatedAt: string | null;
 }
 
 export interface ProductDto {
@@ -3672,7 +3651,7 @@ export interface ProductDto {
    */
   specificationFileIds: string[];
   /** @maxItems 5 */
-  specificationFiles: AttachmentFileDto[];
+  specificationFiles: SpecificationFileDto[];
   status: ProductStatus;
   /**
    * @maxLength 200
@@ -3816,6 +3795,26 @@ export interface CreateProductDto {
   status?: ProductStatus;
 }
 
+export interface SavedProductDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  itemCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  productName: string;
+}
+
 export interface UpdateProductDto {
   /**
    * @minLength 1
@@ -3843,6 +3842,39 @@ export interface UpdateProductDto {
    * @maximum 4294967295
    */
   version: number;
+}
+
+export interface CatalogStatusResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  status: ProductStatus;
+}
+
+export interface AttachmentFileDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  fileName: string;
+  originalName: string;
+  storageProvider: TechnicalFileStorageProvider;
+  /** @nullable */
+  bucket: string | null;
+  objectKey: string;
+  mimeType: string;
+  /** @minimum 0 */
+  sizeBytes: number;
+  checksumSha256: string;
+  fileType: TechnicalFileType;
+  /** @nullable */
+  versionNo: string | null;
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  status: number;
+  /** @nullable */
+  createdAt: string | null;
+  /** @nullable */
+  updatedAt: string | null;
 }
 
 export interface TechnicalFilePageDto {
@@ -3877,13 +3909,6 @@ export interface MaterialDto {
    * @maximum 4294967295
    */
   version: number;
-  /**
-   * @maxItems 5
-   * @items.pattern ^[1-9][0-9]{0,19}$
-   */
-  specificationFileIds: string[];
-  /** @maxItems 5 */
-  specificationFiles: AttachmentFileDto[];
   /** @pattern ^[1-9][0-9]{0,19}$ */
   id: string;
   /**
@@ -3896,6 +3921,13 @@ export interface MaterialDto {
    * @maxLength 50
    */
   materialName: string;
+  /**
+   * @maxItems 5
+   * @items.pattern ^[1-9][0-9]{0,19}$
+   */
+  specificationFileIds: string[];
+  /** @maxItems 5 */
+  specificationFiles: SpecificationFileDto[];
   /** @pattern ^[1-9][0-9]{0,19}$ */
   categoryId: string;
   /** @maxLength 32 */
@@ -3968,6 +4000,21 @@ export interface CreateMaterialDto {
    * @maxLength 20
    */
   unit: string;
+}
+
+export interface SavedMaterialDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  materialCode: string;
 }
 
 export interface UpdateMaterialDto {
@@ -4296,6 +4343,26 @@ export interface CreateProcessRouteDto {
   items?: ProcessRouteStepInputDto[];
 }
 
+export interface SavedProcessRouteDto {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   */
+  version: number;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 32
+   */
+  routeCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  routeName: string;
+}
+
 export interface UpdateProcessRouteDto {
   /**
    * @minLength 1
@@ -4335,6 +4402,12 @@ export interface SetProcessRouteStatusDto {
    */
   version: number;
   status: ProcessRouteStatusTarget;
+}
+
+export interface ProcessRouteStatusResultDto {
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  status: ProcessRouteStatus;
 }
 
 export interface ProcessRouteStepDto {

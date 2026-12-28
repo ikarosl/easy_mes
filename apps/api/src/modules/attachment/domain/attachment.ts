@@ -62,6 +62,8 @@ export interface TechnicalFileListItem {
   updatedAt: string | null;
 }
 
+export type TechnicalFileName = Pick<TechnicalFileListItem, 'id' | 'originalName'>;
+
 export interface AttachmentListItem extends TechnicalFileListItem {
   version: number;
   lifecycle: AttachmentLifecycle;

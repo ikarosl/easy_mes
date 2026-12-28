@@ -17,9 +17,9 @@ export type CatalogWriteOptions = {
   skipErrorHandling: true;
 };
 
-interface CatalogDraftActions<Row, Fields> {
+interface CatalogDraftActions<Row, Fields, Saved> {
   label: string;
-  recordLabel: (row: Row) => string;
+  recordLabel: (row: Saved) => string;
   canWrite: (row?: Row) => boolean;
   makeFields: (row?: Row) => Fields;
   validate: (fields: Fields, row?: Row) => CatalogFieldErrors<Fields>;
@@ -29,14 +29,15 @@ interface CatalogDraftActions<Row, Fields> {
     fields: Fields,
     row: Row | undefined,
     options: CatalogWriteOptions,
-  ) => Promise<{ data: Row }>;
+  ) => Promise<{ data: Saved }>;
   refreshList: () => Promise<void>;
 }
 
-export function useCatalogDraft<Row extends CatalogDraftRow, Fields extends object>(
-  scope: CatalogPageScope,
-  actions: CatalogDraftActions<Row, Fields>,
-) {
+export function useCatalogDraft<
+  Row extends CatalogDraftRow,
+  Fields extends object,
+  Saved extends CatalogDraftRow = Row,
+>(scope: CatalogPageScope, actions: CatalogDraftActions<Row, Fields, Saved>) {
   const draft = shallowRef<{ row?: Row; fields: Fields; baseline: string }>();
   const fieldErrors = ref<CatalogFieldErrors<Fields>>({});
   const submitting = ref(false);

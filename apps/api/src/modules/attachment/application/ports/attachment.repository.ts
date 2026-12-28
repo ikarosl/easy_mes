@@ -6,6 +6,7 @@ import type {
   AttachmentReferenceItem,
   AttachmentReferenceSlot,
   TechnicalFileListItem,
+  TechnicalFileName,
   TechnicalFileType,
 } from '../../domain/attachment.js';
 import type {
@@ -22,6 +23,10 @@ export abstract class AttachmentRepository {
   ): Promise<PageResult<TechnicalFileListItem>>;
   abstract getCurrent(id: string): Promise<TechnicalFileListItem>;
   abstract getManyForDisplay(ids: string[]): Promise<TechnicalFileListItem[]>;
+  abstract getDisplayNames(
+    ids: string[],
+    fileType: TechnicalFileType,
+  ): Promise<TechnicalFileName[]>;
   abstract getHistorical(id: string): Promise<TechnicalFileListItem>;
   abstract getForManagementDownload(id: string): Promise<TechnicalFileListItem>;
   abstract create(file: StoredAttachment, actorId: string): Promise<{ id: string }>;

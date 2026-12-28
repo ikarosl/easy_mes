@@ -23,6 +23,7 @@ import type { ProductEditor } from '../../../application/ports/product.repositor
 import { productErrorCodes, productPermissions } from '../../../domain/product.js';
 import {
   CatalogIdParamDto,
+  CatalogStatusResultDto,
   ProductStatusUpdateDto,
 } from '../../../presentation/http/catalog.dto.js';
 import { MaterialService } from '../../application/material.service.js';
@@ -30,6 +31,7 @@ import { materialErrorCodes, materialPermissions } from '../../domain/material.j
 import {
   CreateMaterialDto,
   MaterialDto,
+  SavedMaterialDto,
   MaterialListQueryDto,
   MaterialPageDto,
   UpdateMaterialDto,
@@ -71,21 +73,21 @@ export class MaterialController {
     summary: '新增物料',
     description: '关联规格书需要关联文件权限。',
   })
-  @ApiCreatedResponse({ type: MaterialDto })
+  @ApiCreatedResponse({ type: SavedMaterialDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: productErrorCodes.categoryNotFound })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
   create(
     @Body() body: CreateMaterialDto,
     @CurrentActor() actor: ProductEditor,
-  ): Promise<MaterialDto> {
+  ): Promise<SavedMaterialDto> {
     return this.materials.create(body, actor);
   }
 
   @Patch(':id')
   @RequirePermission(materialPermissions.update)
   @ApiOperation({ operationId: 'updateMaterial', summary: '编辑物料' })
-  @ApiOkResponse({ type: MaterialDto })
+  @ApiOkResponse({ type: SavedMaterialDto })
   @ApiConflictResponse({ type: ApiErrorDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -93,14 +95,14 @@ export class MaterialController {
     @Param() { id }: CatalogIdParamDto,
     @Body() body: UpdateMaterialDto,
     @CurrentActor() actor: ProductEditor,
-  ): Promise<MaterialDto> {
+  ): Promise<SavedMaterialDto> {
     return this.materials.update(id, body, actor);
   }
 
   @Patch(':id/status')
   @RequirePermission(materialPermissions.changeStatus)
   @ApiOperation({ operationId: 'setMaterialStatus', summary: '启用或停用物料' })
-  @ApiOkResponse({ type: MaterialDto })
+  @ApiOkResponse({ type: CatalogStatusResultDto })
   @ApiConflictResponse({ type: ApiErrorDto, description: productErrorCodes.concurrentModification })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: materialErrorCodes.notFound })
   @ApiPayloadTooLargeResponse({ type: ApiErrorDto })
@@ -108,7 +110,7 @@ export class MaterialController {
     @Param() { id }: CatalogIdParamDto,
     @Body() body: ProductStatusUpdateDto,
     @CurrentActorId() actorId: string,
-  ): Promise<MaterialDto> {
+  ): Promise<CatalogStatusResultDto> {
     return this.materials.setStatus(id, body, actorId);
   }
 }

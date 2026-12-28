@@ -124,7 +124,15 @@ export class DeleteProcessRouteQueryDto extends ProductVersionDto {
   declare version: number;
 }
 
-export class ProcessRouteListItemDto extends ProductVersionDto implements ProcessRouteListItem {
+export class ProcessRouteStatusResultDto {
+  @ApiProperty(catalogDatabaseId)
+  id!: string;
+
+  @ApiProperty(routeStatus)
+  status!: ProcessRouteStatus;
+}
+
+export class SavedProcessRouteDto extends ProductVersionDto {
   @ApiProperty(catalogDatabaseId)
   id!: string;
 
@@ -133,7 +141,9 @@ export class ProcessRouteListItemDto extends ProductVersionDto implements Proces
 
   @ApiProperty(routeName)
   routeName!: string;
+}
 
+export class ProcessRouteListItemDto extends SavedProcessRouteDto implements ProcessRouteListItem {
   @ApiProperty(routeStatus)
   status!: ProcessRouteStatus;
 

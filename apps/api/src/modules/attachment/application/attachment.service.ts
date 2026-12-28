@@ -9,6 +9,7 @@ import type {
   AttachmentListItem,
   AttachmentReferenceItem,
   TechnicalFileListItem,
+  TechnicalFileName,
   TechnicalFileType,
 } from '../domain/attachment.js';
 import type {
@@ -47,6 +48,11 @@ export class AttachmentService {
   /** 历史显示包括停用、软删除或已清理记录；不能用来判断新写入资格。 */
   getManyTechnicalFiles(ids: string[]): Promise<TechnicalFileListItem[]> {
     return this.files.getManyForDisplay([...new Set(ids)]);
+  }
+
+  /** 仅供业务记录展示原始文件名，下载仍需检查文件状态和权限。 */
+  getTechnicalFileNames(ids: string[], fileType: TechnicalFileType): Promise<TechnicalFileName[]> {
+    return this.files.getDisplayNames([...new Set(ids)], fileType);
   }
 
   requireAvailable(ids: string[], fileType: TechnicalFileType): Promise<TechnicalFileListItem[]> {

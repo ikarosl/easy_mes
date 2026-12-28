@@ -16,10 +16,10 @@ interface CatalogRow extends CatalogDraftRow {
   status: ProductStatusUpdateDto['status'];
 }
 
-interface CatalogActions<Row, Fields> {
+interface CatalogActions<Row, Fields, Saved> {
   label: string;
   disableDescription: string;
-  recordLabel: (row: Row) => string;
+  recordLabel: (row: Row | Saved) => string;
   makeFields: (row?: Row) => Fields;
   validate: (fields: Fields, row?: Row) => CatalogFieldErrors<Fields>;
   fieldFailure: (error: ApiRequestError) => CatalogFieldErrors<Fields> | undefined;
@@ -28,21 +28,22 @@ interface CatalogActions<Row, Fields> {
     fields: Fields,
     row: Row | undefined,
     options: CatalogWriteOptions,
-  ) => Promise<{ data: Row }>;
+  ) => Promise<{ data: Saved }>;
   setStatus: (
     id: string,
     body: ProductStatusUpdateDto,
     options: CatalogWriteOptions,
-  ) => Promise<{ data: Row }>;
+  ) => Promise<{ data: Pick<CatalogRow, 'id' | 'status'> }>;
   refreshList: () => Promise<void>;
 }
 
-export function useCatalogActions<Row extends CatalogRow, Fields extends object>(
-  scope: CatalogPageScope,
-  actions: CatalogActions<Row, Fields>,
-) {
+export function useCatalogActions<
+  Row extends CatalogRow,
+  Fields extends object,
+  Saved extends CatalogDraftRow = Row,
+>(scope: CatalogPageScope, actions: CatalogActions<Row, Fields, Saved>) {
   const changingStatusId = ref<string>();
-  const editor = useCatalogDraft<Row, Fields>(scope, {
+  const editor = useCatalogDraft<Row, Fields, Saved>(scope, {
     ...actions,
     canWrite: (row) => (row ? scope.canUpdate.value : scope.canCreate.value),
     operationPending: () =>

@@ -5,11 +5,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  CatalogStatusResultDto,
   CreateMaterialDto,
   ListMaterialsParams,
   MaterialDto,
   MaterialPageDto,
   ProductStatusUpdateDto,
+  SavedMaterialDto,
   UpdateMaterialDto,
 } from './api.schemas';
 
@@ -35,9 +37,9 @@ export const listMaterials = (
  */
 export const createMaterial = (
   createMaterialDto: CreateMaterialDto,
-  options?: SecondParameter<typeof apiRequest<MaterialDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedMaterialDto>>,
 ) => {
-  return apiRequest<MaterialDto>(
+  return apiRequest<SavedMaterialDto>(
     {
       url: `/api/product/materials`,
       method: 'POST',
@@ -65,9 +67,9 @@ export const getMaterial = (
 export const updateMaterial = (
   id: string,
   updateMaterialDto: UpdateMaterialDto,
-  options?: SecondParameter<typeof apiRequest<MaterialDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedMaterialDto>>,
 ) => {
-  return apiRequest<MaterialDto>(
+  return apiRequest<SavedMaterialDto>(
     {
       url: `/api/product/materials/${encodeURIComponent(String(id))}`,
       method: 'PATCH',
@@ -83,9 +85,9 @@ export const updateMaterial = (
 export const setMaterialStatus = (
   id: string,
   productStatusUpdateDto: ProductStatusUpdateDto,
-  options?: SecondParameter<typeof apiRequest<MaterialDto>>,
+  options?: SecondParameter<typeof apiRequest<CatalogStatusResultDto>>,
 ) => {
-  return apiRequest<MaterialDto>(
+  return apiRequest<CatalogStatusResultDto>(
     {
       url: `/api/product/materials/${encodeURIComponent(String(id))}/status`,
       method: 'PATCH',

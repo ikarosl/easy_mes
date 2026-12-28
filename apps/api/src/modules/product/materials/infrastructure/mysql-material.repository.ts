@@ -4,7 +4,11 @@ import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql
 import { writeTransactionalAudit } from '../../../../common/audit/transactional-audit-writer.js';
 import { BusinessRuleError } from '../../../../common/business-rule-error.js';
 import { AttachmentReferenceService, AttachmentService } from '../../../attachment/public.js';
-import type { CatalogPage, ProductEditor } from '../../application/ports/product.repository.js';
+import type {
+  CatalogPage,
+  CatalogStatusResult,
+  ProductEditor,
+} from '../../application/ports/product.repository.js';
 import {
   productVersionConflict,
   type ProductAcquireMethod,
@@ -30,6 +34,7 @@ import {
   type CreateMaterial,
   type MaterialFilter,
   type MaterialWithFiles,
+  type SavedMaterial,
   type UpdateMaterial,
 } from '../application/material.repository.js';
 import { materialErrorCodes, materialKind, type Material } from '../domain/material.js';
@@ -115,7 +120,7 @@ export class MysqlMaterialRepository extends MaterialRepository {
     return this.withSpecificationFiles(await readMaterial(getPool(), id));
   }
 
-  create(input: CreateMaterial, actor: ProductEditor): Promise<MaterialWithFiles> {
+  create(input: CreateMaterial, actor: ProductEditor): Promise<SavedMaterial> {
     const ids = input.specificationFileIds;
     if (ids.length) requireSpecificationFilePermission(actor.permissions);
     return writeCatalog(
@@ -154,7 +159,7 @@ export class MysqlMaterialRepository extends MaterialRepository {
           before: null,
           after: material,
         });
-        return this.withSpecificationFiles(material);
+        return savedMaterial(material);
       },
       () =>
         new BusinessRuleError(
@@ -165,7 +170,7 @@ export class MysqlMaterialRepository extends MaterialRepository {
     );
   }
 
-  update(id: string, input: UpdateMaterial, actor: ProductEditor): Promise<MaterialWithFiles> {
+  update(id: string, input: UpdateMaterial, actor: ProductEditor): Promise<SavedMaterial> {
     const actorId = actor.userId;
     return writeCatalog(async (connection) => {
       const before = await readMaterial(connection, id, true);
@@ -202,11 +207,11 @@ export class MysqlMaterialRepository extends MaterialRepository {
         before,
         after,
       });
-      return this.withSpecificationFiles(after);
+      return savedMaterial(after);
     });
   }
 
-  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<MaterialWithFiles> {
+  setStatus(id: string, input: ProductStatusChange, actorId: string): Promise<CatalogStatusResult> {
     return writeCatalog(async (connection) => {
       const before = await readMaterial(connection, id, true);
       if (before.version !== input.version) throw productVersionConflict();
@@ -224,7 +229,7 @@ export class MysqlMaterialRepository extends MaterialRepository {
         before,
         after,
       });
-      return this.withSpecificationFiles(after);
+      return { id: after.id, status: after.status };
     });
   }
 
@@ -267,4 +272,8 @@ function mapMaterial(row: MaterialRow): Material {
     createdAt: row.created_at.replace(' ', 'T') + '+08:00',
     updatedAt: row.updated_at.replace(' ', 'T') + '+08:00',
   };
+}
+
+function savedMaterial({ id, version, materialCode }: Material): SavedMaterial {
+  return { id, version, materialCode };
 }

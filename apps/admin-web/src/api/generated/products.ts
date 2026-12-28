@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  CatalogStatusResultDto,
   CreateProductDto,
   ListBomMaterialOptionsParams,
   ListProductsParams,
@@ -13,6 +14,7 @@ import type {
   ProductDto,
   ProductPageDto,
   ProductStatusUpdateDto,
+  SavedProductDto,
   UpdateProductBomDto,
   UpdateProductDto,
 } from './api.schemas';
@@ -38,9 +40,9 @@ export const listProducts = (
  */
 export const createProduct = (
   createProductDto: CreateProductDto,
-  options?: SecondParameter<typeof apiRequest<ProductDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductDto>>,
 ) => {
-  return apiRequest<ProductDto>(
+  return apiRequest<SavedProductDto>(
     {
       url: `/api/product/products`,
       method: 'POST',
@@ -80,9 +82,9 @@ export const getProduct = (
 export const updateProduct = (
   id: string,
   updateProductDto: UpdateProductDto,
-  options?: SecondParameter<typeof apiRequest<ProductDto>>,
+  options?: SecondParameter<typeof apiRequest<SavedProductDto>>,
 ) => {
-  return apiRequest<ProductDto>(
+  return apiRequest<SavedProductDto>(
     {
       url: `/api/product/products/${encodeURIComponent(String(id))}`,
       method: 'PATCH',
@@ -128,9 +130,9 @@ export const updateProductBom = (
 export const setProductStatus = (
   id: string,
   productStatusUpdateDto: ProductStatusUpdateDto,
-  options?: SecondParameter<typeof apiRequest<ProductDto>>,
+  options?: SecondParameter<typeof apiRequest<CatalogStatusResultDto>>,
 ) => {
-  return apiRequest<ProductDto>(
+  return apiRequest<CatalogStatusResultDto>(
     {
       url: `/api/product/products/${encodeURIComponent(String(id))}/status`,
       method: 'PATCH',

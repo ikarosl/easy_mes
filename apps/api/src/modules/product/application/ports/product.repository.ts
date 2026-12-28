@@ -1,4 +1,4 @@
-import type { TechnicalFileListItem } from '../../../attachment/public.js';
+import type { TechnicalFileName } from '../../../attachment/public.js';
 import type { IdentityPrincipal } from '../../../identity/public.js';
 import type {
   Product,
@@ -68,7 +68,7 @@ export type CreateProduct = Omit<ProductFields, 'specificationFileIds'> & {
 export type UpdateProduct = Partial<ProductFields> & { version: number };
 export type ProductEditor = Pick<IdentityPrincipal, 'userId' | 'permissions'>;
 export interface ProductWithSpecificationFiles extends Product {
-  specificationFiles: TechnicalFileListItem[];
+  specificationFiles: TechnicalFileName[];
 }
 
 export abstract class ProductCategoryRepository {
@@ -90,23 +90,19 @@ export abstract class ProductCategoryRepository {
   ): Promise<ProductCategory>;
 }
 
+export type SavedProduct = Pick<Product, 'id' | 'version' | 'itemCode' | 'productName'>;
+export type CatalogStatusResult = Pick<Product, 'id' | 'status'>;
+
 export abstract class ProductRepository {
   abstract list(filter: ProductFilter): Promise<CatalogPage<ProductWithSpecificationFiles>>;
   abstract get(id: string): Promise<ProductWithSpecificationFiles>;
-  abstract create(
-    input: CreateProduct,
-    actor: ProductEditor,
-  ): Promise<ProductWithSpecificationFiles>;
-  abstract update(
-    id: string,
-    input: UpdateProduct,
-    actor: ProductEditor,
-  ): Promise<ProductWithSpecificationFiles>;
+  abstract create(input: CreateProduct, actor: ProductEditor): Promise<SavedProduct>;
+  abstract update(id: string, input: UpdateProduct, actor: ProductEditor): Promise<SavedProduct>;
   abstract setStatus(
     id: string,
     input: ProductStatusChange,
     actorId: string,
-  ): Promise<ProductWithSpecificationFiles>;
+  ): Promise<CatalogStatusResult>;
   abstract listWorkOrderProductOptions(
     filter: WorkOrderProductOptionFilter,
   ): Promise<WorkOrderProductOptionPage>;

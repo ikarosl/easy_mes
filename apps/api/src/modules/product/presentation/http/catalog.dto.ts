@@ -101,3 +101,19 @@ export class ProductStatusUpdateDto extends ProductVersionDto implements Product
   @IsIn(productStatuses)
   status!: ProductStatus;
 }
+
+export class CatalogStatusResultDto {
+  @ApiProperty(catalogDatabaseId)
+  id!: string;
+
+  @ApiProperty(catalogStatus)
+  status!: ProductStatus;
+}
+
+export class SpecificationFileDto {
+  @ApiProperty(catalogDatabaseId)
+  id!: string;
+
+  @ApiProperty()
+  originalName!: string;
+}
