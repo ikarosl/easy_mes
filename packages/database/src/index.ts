@@ -2,7 +2,9 @@ import { loadWorkspaceEnv, readPort } from '@mes/config';
 import { createPool, type ConnectionOptions } from 'mysql2';
 import type { Pool, PoolConnection } from 'mysql2/promise';
 
+import { observePool } from './sql-metrics.js';
 import { withTransaction as runTransaction } from './transaction.js';
+export { withSqlMetrics } from './sql-metrics.js';
 export { DatabaseError, registerAfterCommit, withActiveConnection } from './transaction.js';
 export type { Pool as DatabasePool, PoolConnection as DatabaseConnection } from 'mysql2/promise';
 
@@ -73,6 +75,7 @@ export function getPool(): Pool {
     });
   });
   pool = connections.promise();
+  if (process.env.NODE_ENV === 'development') observePool(pool);
   return pool;
 }
 

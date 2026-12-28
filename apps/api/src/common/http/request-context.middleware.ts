@@ -1,3 +1,4 @@
+import { withSqlMetrics } from '@mes/database';
 import { Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -15,6 +16,12 @@ export interface ApiRequest extends IncomingMessage {
 
 const logger = new Logger('HttpRequest');
 
+function responseBytes(request: ApiRequest, response: ServerResponse): number | null {
+  if (request.method === 'HEAD' || [204, 205, 304].includes(response.statusCode)) return 0;
+  const length = Number(response.getHeader('content-length'));
+  return Number.isSafeInteger(length) && length >= 0 ? length : null;
+}
+
 export function requestContextMiddleware(
   request: ApiRequest,
   response: ServerResponse,
@@ -22,6 +29,8 @@ export function requestContextMiddleware(
 ): void {
   const requestId = randomUUID();
   const startedAt = performance.now();
+  const metrics =
+    process.env.NODE_ENV === 'development' ? { sqlCount: 0, sqlDurationMs: 0 } : undefined;
   request.requestId = requestId;
   response.setHeader('x-request-id', requestId);
 
@@ -34,6 +43,11 @@ export function requestContextMiddleware(
         path: request.route?.path,
         status: response.statusCode,
         durationMs: Math.round(performance.now() - startedAt),
+        ...(metrics && {
+          sqlCount: metrics.sqlCount,
+          sqlDurationMs: Math.round(metrics.sqlDurationMs * 100) / 100,
+          responseBytes: responseBytes(request, response),
+        }),
         errorCode: request.errorCode,
         ...request.diagnostic,
       };
@@ -44,5 +58,6 @@ export function requestContextMiddleware(
     }
   });
 
-  next();
+  if (metrics) withSqlMetrics(metrics, next);
+  else next();
 }
