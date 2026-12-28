@@ -48,6 +48,7 @@ import {
   lockTask,
   lockTaskWorkOrders,
   readTaskDetail,
+  readTaskSteps,
 } from './mysql-production-task-query.js';
 import { decodeTaskResult } from './production-task-result.js';
 
@@ -171,8 +172,7 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
       }
       let previousSteps: TaskStoredDetail['steps'] | undefined;
       if (change.type === 'update' && change.steps !== undefined) {
-        const previous = await readTaskDetail(db, id);
-        previousSteps = previous.steps;
+        previousSteps = await readTaskSteps(db, id);
         const replace = change.plan.routeId !== before.routeId || !previousSteps.length;
         if (replace) {
           for (const step of previousSteps) {
@@ -197,11 +197,11 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
               .filter((step) => step.enabled)
               .map((step) => step.routeStepId),
           });
-          await updateTaskSteps(db, previous, changes);
+          await updateTaskSteps(db, { id, steps: previousSteps }, changes);
         }
         if (change.steps.some((step) => step.sopFileIds !== undefined)) {
           // 首次保存或换路线后读取实际生成的任务工序 ID，重复的标准工序按路线步骤分别关联。
-          const current = replace ? (await readTaskDetail(db, id)).steps : previousSteps;
+          const current = replace ? await readTaskSteps(db, id) : previousSteps;
           const byRouteStep = new Map(current.map((step) => [step.routeStepId, step]));
           for (const { routeStepId, sopFileIds } of change.steps) {
             if (sopFileIds === undefined) continue;
@@ -223,11 +223,10 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         }
       }
       if (change.type === 'configure-steps') {
-        const previous = await readTaskDetail(db, id);
-        previousSteps = previous.steps;
-        const changes = changedTaskSteps(previous.steps, change);
-        if (!changes.length) return render(previous);
-        await updateTaskSteps(db, previous, changes);
+        previousSteps = await readTaskSteps(db, id);
+        const changes = changedTaskSteps(previousSteps, change);
+        if (!changes.length) return render(await readTaskDetail(db, id, previousSteps));
+        await updateTaskSteps(db, { id, steps: previousSteps }, changes);
       }
       if (change.type === 'update' && change.taskNo !== before.taskNo) {
         await registerProductionNumber(db, 'production_batch', change.taskNo);
@@ -242,8 +241,9 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
         .catch(handleNumberConflict);
       if (result.affectedRows !== 1) throw versionConflict();
       const after = await readTaskDetail(db, id);
+      const detail = await render(after);
       const steps =
-        previousSteps && (await taskStepHistory(previousSteps, after.steps, this.attachments));
+        previousSteps && (await taskStepHistory(previousSteps, detail.steps, this.attachments));
       const stepsOnly = change.type === 'configure-steps';
       const originalOrder =
         before.workOrderId === null ? undefined : orders.get(before.workOrderId);
@@ -268,14 +268,14 @@ export class MysqlProductionTaskRepository extends ProductionTaskRepository {
           }),
         },
       });
-      return render(after);
+      return detail;
     });
   }
 }
 
 async function updateTaskSteps(
   db: PoolConnection,
-  task: TaskStoredDetail,
+  task: Pick<TaskStoredDetail, 'id' | 'steps'>,
   changes: ReturnType<typeof changedTaskSteps>,
 ): Promise<void> {
   const moved = changes.filter(({ step, stepOrder }) => step.stepOrder !== stepOrder);

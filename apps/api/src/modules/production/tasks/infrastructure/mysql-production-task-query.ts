@@ -270,7 +270,20 @@ export async function lockTaskWorkOrders(
   return orders;
 }
 
-export async function readTaskDetail(db: PoolConnection, id: string): Promise<TaskStoredDetail> {
+export async function readTaskSteps(db: PoolConnection, id: string): Promise<TaskStep[]> {
+  const [steps] = await db.execute<TaskStepRow[]>(
+    `SELECT id, route_step_id, enabled, step_order, step_code, step_name, remark, sop_file_ids
+     FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED) ORDER BY step_order`,
+    [id],
+  );
+  return steps.map(mapTaskStep);
+}
+
+export async function readTaskDetail(
+  db: PoolConnection,
+  id: string,
+  knownSteps?: TaskStep[],
+): Promise<TaskStoredDetail> {
   const [[row]] = await db.execute<TaskDetailRow[]>(
     `SELECT ${taskColumns}, ${orderAndMaterialColumns}, w.order_type AS work_order_type,
        w.planned_quantity AS work_order_planned_quantity, w.unit AS work_order_unit
@@ -278,16 +291,11 @@ export async function readTaskDetail(db: PoolConnection, id: string): Promise<Ta
     [id],
   );
   if (!row) throw taskNotFound();
-  const [steps] = await db.execute<TaskStepRow[]>(
-    `SELECT id, route_step_id, enabled, step_order, step_code, step_name, remark, sop_file_ids
-     FROM production_task_step WHERE task_id = CAST(? AS UNSIGNED) ORDER BY step_order`,
-    [id],
-  );
   const task = {
     ...mapTask(row),
     ...mapOrderAndMaterial(row),
     workOrderType: row.work_order_type,
-    steps: steps.map(mapTaskStep),
+    steps: knownSteps ?? (await readTaskSteps(db, id)),
   };
   if (
     row.work_order_id === null ||

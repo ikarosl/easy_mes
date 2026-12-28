@@ -476,13 +476,9 @@ export class ProductionTaskService {
     const users = await this.resolveUsers([item]);
     const routes = await this.resolveDraftRouteCodes([item]);
     const summaries = await this.outputs.summaries('task', [item]);
-    const ids = [...new Set(steps.flatMap((step) => step.sopFileIds))];
-    const files = ids.length ? await this.attachments.getManyTechnicalFiles(ids) : [];
-    const byId = new Map(
-      files
-        .filter((file) => file.fileType === 'sop')
-        .map(({ id, originalName }) => [id, { id, originalName }]),
-    );
+    const ids = steps.flatMap((step) => step.sopFileIds);
+    const files = ids.length ? await this.attachments.getTechnicalFileNames(ids, 'sop') : [];
+    const byId = new Map(files.map((file) => [file.id, file]));
     return {
       ...displayTask(item, users, routes, summaries.get(item.id)!),
       workOrderType,
