@@ -1,4 +1,5 @@
 import { computed, onActivated, ref, shallowRef, watch, type Ref } from 'vue';
+import type { GetProductionTrackingWorkbenchParams } from '../../../api/generated/api.schemas';
 import { getProductionTrackingWorkbench } from '../../../api/generated/production-tracking';
 import { getRequestError } from '../../../api/http';
 import { useLatestReadRequest } from '../../../composables/requests/use-latest-read-request';
@@ -10,9 +11,10 @@ export function useTrackingWorkbench(
   taskId: Ref<string | null>,
   scope: ReturnType<typeof useTrackingPageScope>['scope'],
   {
-    includeSummary = false,
+    statistics,
+    includeSops,
     onTaskMissing,
-  }: { includeSummary?: boolean; onTaskMissing?(id: string): void } = {},
+  }: GetProductionTrackingWorkbenchParams & { onTaskMissing?(id: string): void } = {},
 ) {
   const context = shallowRef<TrackingWorkbench | null>(null);
   const loading = ref(false);
@@ -37,7 +39,7 @@ export function useTrackingWorkbench(
     try {
       const { data } = await getProductionTrackingWorkbench(
         id,
-        { includeSummary },
+        { statistics, includeSops },
         { signal: read.signal, skipErrorHandling: true },
       );
       if (read.isCurrent()) context.value = data;

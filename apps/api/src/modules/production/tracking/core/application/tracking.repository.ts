@@ -9,9 +9,10 @@ import type {
   ReportQuantities,
   StepReportSummary,
   TrackingScanResult,
-  TrackingTask,
+  TrackingTaskOption,
   TrackingTaskScope,
   TrackingWorkbench,
+  TrackingWorkbenchStatistics,
 } from '../domain/tracking.js';
 
 export interface TrackingPagination {
@@ -129,8 +130,11 @@ export interface CorrectTrackingReportInput extends AssignTrackingOperatorInput,
 export abstract class TrackingRepository {
   abstract listCards(filter: TrackingCardFilter): Promise<TrackingPage<TrackingCard>>;
   abstract getCard(cardId: string): Promise<TrackingCardDetail>;
-  abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>>;
-  abstract getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench>;
+  abstract listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTaskOption>>;
+  abstract getWorkbench(
+    taskId: string,
+    statistics: TrackingWorkbenchStatistics,
+  ): Promise<TrackingWorkbench>;
   abstract getWorkbenchSopIds(taskId: string, stepId?: string): Promise<Map<string, string[]>>;
   abstract listReports(filter: TrackingReportFilter): Promise<TrackingPage<ProductionReport>>;
   abstract getReportSummary(filter: ReportSummaryFilter): Promise<StepReportSummary[]>;

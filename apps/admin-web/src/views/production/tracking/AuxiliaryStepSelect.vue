@@ -97,8 +97,8 @@ async function loadSteps(open: boolean) {
     const loaded =
       props.report?.stepId === null
         ? (await listAuxiliarySteps(request)).data
-        : (await getProductionTrackingWorkbench(taskId, { includeSummary: false }, request)).data
-            .steps;
+        : (await getProductionTrackingWorkbench(taskId, { includeSops: !props.report }, request))
+            .data.steps;
     if (read.isCurrent()) steps.value = loaded;
   } catch (error) {
     if (!read.isCurrent()) return;

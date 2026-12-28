@@ -66,7 +66,7 @@
                 </div>
               </div>
               <div class="step-quantity">
-                <span>报工量 {{ trackingQuantity(step.reportedQuantity) }}</span>
+                <span>报工量 {{ trackingQuantity(step.reportedQuantity ?? null) }}</span>
                 <span>{{ completionPercent(step) }}%</span>
               </div>
               <el-progress
@@ -118,8 +118,8 @@ const emptyDescription = computed(() => {
 });
 function completionPercent(step: TrackingStep): number {
   const planned = Number(props.context?.task.plannedQuantity ?? 0);
-  if (planned <= 0) return 0;
-  return Math.max(0, Math.round((Number(step.reportedQuantity) / planned) * 100));
+  if (planned <= 0 || step.reportedQuantity === undefined) return 0;
+  return Math.max(0, Math.round((step.reportedQuantity / planned) * 100));
 }
 </script>
 

@@ -49,8 +49,9 @@ import {
   type ProductionReport,
   type StepReportSummary,
   type TrackingScanResult,
-  type TrackingTask,
+  type TrackingTaskOption,
   type TrackingWorkbench,
+  type TrackingWorkbenchStatistics,
 } from '../domain/tracking.js';
 import {
   lockTrackingCard,
@@ -132,12 +133,15 @@ export class MysqlTrackingRepository extends TrackingRepository {
     return withTransaction((db) => readTrackingCard(db, cardId));
   }
 
-  listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>> {
+  listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTaskOption>> {
     return withTransaction((db) => listTrackingTaskOptions(db, filter));
   }
 
-  getWorkbench(taskId: string, includeSummary?: boolean): Promise<TrackingWorkbench> {
-    return withTransaction((db) => readTrackingWorkbench(db, taskId, includeSummary));
+  getWorkbench(
+    taskId: string,
+    statistics: TrackingWorkbenchStatistics,
+  ): Promise<TrackingWorkbench> {
+    return withTransaction((db) => readTrackingWorkbench(db, taskId, statistics));
   }
 
   getWorkbenchSopIds(taskId: string, stepId?: string): Promise<Map<string, string[]>> {

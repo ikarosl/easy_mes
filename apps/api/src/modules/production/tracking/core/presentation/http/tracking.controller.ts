@@ -69,7 +69,7 @@ import {
   TrackingReportQueryDto,
   TrackingScanResultDto,
   TrackingTaskOptionsQueryDto,
-  TrackingTaskPageDto,
+  TrackingTaskOptionPageDto,
   TrackingTaskParamDto,
   TrackingVisitParamDto,
   TrackingWorkbenchDto,
@@ -113,8 +113,8 @@ export class TrackingController {
   @Get('tracking-workbench/task-options')
   @RequirePermission(trackingViewPermissions)
   @ApiOperation({ operationId: 'listProductionTrackingTaskOptions', summary: '查询追踪任务选项' })
-  @ApiOkResponse({ type: TrackingTaskPageDto })
-  listTaskOptions(@Query() query: TrackingTaskOptionsQueryDto): Promise<TrackingTaskPageDto> {
+  @ApiOkResponse({ type: TrackingTaskOptionPageDto })
+  listTaskOptions(@Query() query: TrackingTaskOptionsQueryDto): Promise<TrackingTaskOptionPageDto> {
     return this.tracking.listTaskOptions({
       ...pagination(query),
       keyword: query.keyword,
@@ -129,13 +129,13 @@ export class TrackingController {
   @ApiNotFoundResponse({ type: ApiErrorDto })
   getWorkbench(
     @Param() { taskId }: TrackingTaskParamDto,
-    @Query() { includeSummary }: TrackingWorkbenchQueryDto,
+    @Query() { statistics, includeSops }: TrackingWorkbenchQueryDto,
     @CurrentActor() actor: IdentityPrincipal,
   ): Promise<TrackingWorkbenchDto> {
     return this.tracking.getWorkbench(
       taskId,
-      includeSummary,
-      permissionMatches(actor.permissions, workbenchPermissions.view),
+      statistics ?? 'none',
+      includeSops === true && permissionMatches(actor.permissions, workbenchPermissions.view),
     );
   }
 

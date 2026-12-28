@@ -956,7 +956,7 @@ watch(
     try {
       const { data } = await getProductionTrackingWorkbench(
         id,
-        { includeSummary: false },
+        {},
         { signal: read.signal, skipErrorHandling: true },
       );
       loaded = data;

@@ -26,6 +26,7 @@ export abstract class AttachmentRepository {
   abstract getDisplayNames(
     ids: string[],
     fileType: TechnicalFileType,
+    enabledOnly: boolean,
   ): Promise<TechnicalFileName[]>;
   abstract getHistorical(id: string): Promise<TechnicalFileListItem>;
   abstract getForManagementDownload(id: string): Promise<TechnicalFileListItem>;

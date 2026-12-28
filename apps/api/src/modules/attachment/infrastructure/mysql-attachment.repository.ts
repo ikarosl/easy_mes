@@ -85,14 +85,18 @@ export class MysqlAttachmentRepository implements AttachmentRepository {
     });
   }
 
-  async getDisplayNames(ids: string[], fileType: TechnicalFileType): Promise<TechnicalFileName[]> {
+  async getDisplayNames(
+    ids: string[],
+    fileType: TechnicalFileType,
+    enabledOnly: boolean,
+  ): Promise<TechnicalFileName[]> {
     const validIds = ids.filter(isDatabaseId);
     if (!validIds.length) return [];
     return withActiveConnection(getPool(), async (db) => {
       const placeholders = validIds.map(() => 'CAST(? AS UNSIGNED)').join(', ');
       const [rows] = await db.execute<(RowDataPacket & TechnicalFileName)[]>(
         `SELECT id, original_name AS originalName FROM attachments
-         WHERE file_type = ? AND id IN (${placeholders})`,
+         WHERE file_type = ? ${enabledOnly ? 'AND status = 1' : ''} AND id IN (${placeholders})`,
         [fileType, ...validIds],
       );
       return rows.map(({ id, originalName }) => ({ id: String(id), originalName }));

@@ -68,6 +68,7 @@ import {
   trackingCardNumberMaxLength,
   trackingCompletionKinds,
   trackingTaskScopes,
+  trackingWorkbenchStatistics,
   type CreateTrackingCardsResult,
   type TrackingCard,
   type TrackingCardDetail,
@@ -84,6 +85,7 @@ import {
   type TrackingTaskScope,
   type TrackingVisit,
   type TrackingWorkbench,
+  type TrackingWorkbenchStatistics,
   type TrackingWorkbenchSummary,
 } from '../../domain/tracking.js';
 
@@ -164,13 +166,23 @@ export class TrackingTaskOptionsQueryDto extends WorkOrderSearchQueryDto {
 
 export class TrackingWorkbenchQueryDto {
   @ApiPropertyOptional({
-    default: true,
-    description: '默认返回任务汇总。设为 false 时返回任务资料和工序进度。',
+    enum: [...trackingWorkbenchStatistics],
+    enumName: 'TrackingWorkbenchStatistics',
+    default: 'none',
+    description: '默认只查任务与工序。steps 增加工序进度，all 同时增加任务汇总。',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(trackingWorkbenchStatistics)
+  statistics?: TrackingWorkbenchStatistics;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: '有工作台查看权限时，附上报工可预览的任务工序 SOP。',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(toQueryBoolean)
   @IsBoolean()
-  includeSummary?: boolean;
+  includeSops?: boolean;
 }
 
 export class ReportSummaryQueryDto {
@@ -731,9 +743,17 @@ export class TrackingCardPageDto extends PageDto {
   items!: TrackingCardDto[];
 }
 
-export class TrackingTaskPageDto extends PageDto {
-  @ApiProperty({ type: [TrackingTaskDto] })
-  items!: TrackingTaskDto[];
+export class TrackingTaskOptionDto extends PickType(TrackingTaskDto, [
+  'id',
+  'taskNo',
+  'taskType',
+  'productName',
+  'status',
+] as const) {}
+
+export class TrackingTaskOptionPageDto extends PageDto {
+  @ApiProperty({ type: [TrackingTaskOptionDto] })
+  items!: TrackingTaskOptionDto[];
 }
 
 export class AuxiliaryStepOptionDto extends PickType(TrackingVisitDto, [
@@ -919,28 +939,19 @@ export class TrackingStepDto implements TrackingStep {
   @ApiProperty()
   stepName!: string;
 
-  @ApiProperty({ ...nonnegativeInteger, description: '已到本站且待完工的卡数。' })
-  currentCardCount!: number;
+  @ApiPropertyOptional({ ...nonnegativeInteger, description: '已到本站且待完工的卡数。' })
+  currentCardCount?: number;
 
-  @ApiProperty({ ...nonnegativeInteger, description: '本站已结束的作业数，包含整盘报废。' })
-  completedCardCount!: number;
+  @ApiPropertyOptional({ ...nonnegativeInteger, description: '本站已结束的作业数，包含整盘报废。' })
+  completedCardCount?: number;
 
-  @ApiProperty({ ...nonnegativeInteger, description: '本站累计报工量。' })
-  reportedQuantity!: number;
+  @ApiPropertyOptional({ ...nonnegativeInteger, description: '本站累计报工量。' })
+  reportedQuantity?: number;
 }
 
 export class TrackingWorkbenchSummaryDto implements TrackingWorkbenchSummary {
   @ApiProperty(nonnegativeInteger)
   totalCardCount!: number;
-
-  @ApiProperty(nonnegativeInteger)
-  unusedCardCount!: number;
-
-  @ApiProperty(nonnegativeInteger)
-  inProgressCardCount!: number;
-
-  @ApiProperty(nonnegativeInteger)
-  completedCardCount!: number;
 
   @ApiProperty(nonnegativeInteger)
   scrappedCardCount!: number;

@@ -7019,6 +7019,40 @@ export const TrackingTaskScope = {
   auxiliary: 'auxiliary',
 } as const;
 
+export interface TrackingTaskOptionDto {
+  productName: string;
+  /** @pattern ^[1-9][0-9]{0,19}$ */
+  id: string;
+  taskNo: string;
+  taskType: WorkOrderType;
+  status: TaskStatus;
+}
+
+export interface TrackingTaskOptionPageDto {
+  /** @minimum 0 */
+  total: number;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize: number;
+  items: TrackingTaskOptionDto[];
+}
+
+export type TrackingWorkbenchStatistics =
+  (typeof TrackingWorkbenchStatistics)[keyof typeof TrackingWorkbenchStatistics];
+
+export const TrackingWorkbenchStatistics = {
+  none: 'none',
+  steps: 'steps',
+  all: 'all',
+} as const;
+
 export interface TrackingTaskDto {
   /** @pattern ^[1-9][0-9]{0,19}$ */
   productId: string;
@@ -7044,22 +7078,6 @@ export interface TrackingTaskDto {
   plannedQuantity: number;
 }
 
-export interface TrackingTaskPageDto {
-  /** @minimum 0 */
-  total: number;
-  /**
-   * @minimum 1
-   * @maximum 9007199254740991
-   */
-  page: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize: number;
-  items: TrackingTaskDto[];
-}
-
 export interface TrackingStepDto {
   /** 工作台可查看的本次任务工序 SOP。 */
   sopFiles: TaskStepSopFileDto[];
@@ -7075,28 +7093,22 @@ export interface TrackingStepDto {
    * 已到本站且待完工的卡数。
    * @minimum 0
    */
-  currentCardCount: number;
+  currentCardCount?: number;
   /**
    * 本站已结束的作业数，包含整盘报废。
    * @minimum 0
    */
-  completedCardCount: number;
+  completedCardCount?: number;
   /**
    * 本站累计报工量。
    * @minimum 0
    */
-  reportedQuantity: number;
+  reportedQuantity?: number;
 }
 
 export interface TrackingWorkbenchSummaryDto {
   /** @minimum 0 */
   totalCardCount: number;
-  /** @minimum 0 */
-  unusedCardCount: number;
-  /** @minimum 0 */
-  inProgressCardCount: number;
-  /** @minimum 0 */
-  completedCardCount: number;
   /** @minimum 0 */
   scrappedCardCount: number;
   /** @minimum 0 */
@@ -10060,8 +10072,10 @@ export type ListProductionTrackingTaskOptionsParams = {
 };
 
 export type GetProductionTrackingWorkbenchParams = {
-  /** 默认返回任务汇总。设为 false 时返回任务资料和工序进度。 */
-  includeSummary?: boolean;
+  /** 默认只查任务与工序。steps 增加工序进度，all 同时增加任务汇总。 */
+  statistics?: TrackingWorkbenchStatistics;
+  /** 有工作台查看权限时，附上报工可预览的任务工序 SOP。 */
+  includeSops?: boolean;
 };
 
 export type ListAuxiliaryCorrectionsParams = {

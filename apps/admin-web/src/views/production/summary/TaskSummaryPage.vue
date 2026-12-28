@@ -140,7 +140,7 @@ async function loadTask() {
       const { data } = await getProductionTask(id, options);
       if (read.isCurrent()) task.value = data;
     } else {
-      const { data } = await getProductionTrackingWorkbench(id, { includeSummary: false }, options);
+      const { data } = await getProductionTrackingWorkbench(id, {}, options);
       if (read.isCurrent()) trackingTask.value = { ...data.task, steps: data.steps };
     }
   } catch {

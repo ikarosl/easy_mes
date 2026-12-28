@@ -50,7 +50,7 @@ import type {
   TrackingReportCorrectionPageDto,
   TrackingReportPageDto,
   TrackingScanResultDto,
-  TrackingTaskPageDto,
+  TrackingTaskOptionPageDto,
   TrackingVisitParamDto,
   TrackingWorkbenchDto,
   VoidProductionTrackingCardDto,
@@ -89,9 +89,9 @@ export const getProductionTrackingCard = (
  */
 export const listProductionTrackingTaskOptions = (
   params?: ListProductionTrackingTaskOptionsParams,
-  options?: SecondParameter<typeof apiRequest<TrackingTaskPageDto>>,
+  options?: SecondParameter<typeof apiRequest<TrackingTaskOptionPageDto>>,
 ) => {
-  return apiRequest<TrackingTaskPageDto>(
+  return apiRequest<TrackingTaskOptionPageDto>(
     { url: `/api/production/tracking-workbench/task-options`, method: 'GET', params },
     options,
   );

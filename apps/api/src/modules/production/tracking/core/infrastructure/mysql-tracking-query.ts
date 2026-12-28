@@ -30,8 +30,10 @@ import {
   type StepReportSummary,
   type AuxiliaryReport,
   type TrackingTask,
+  type TrackingTaskOption,
   type TrackingVisit,
   type TrackingWorkbench,
+  type TrackingWorkbenchStatistics,
 } from '../domain/tracking.js';
 import { readTrackingCardVoidReasons } from './queries/mysql-tracking-card-void-query.js';
 
@@ -160,9 +162,6 @@ interface TrackingReportRow extends TrackingVisitRow {
 
 interface TrackingSummaryRow extends RowDataPacket {
   total_count: string;
-  unused_count: string;
-  in_progress_count: string;
-  completed_count: string;
   scrapped_count: string;
   voided_count: string;
   abnormality_count: string;
@@ -269,7 +268,7 @@ export async function listTrackingCards(
 export async function listTrackingTaskOptions(
   db: PoolConnection,
   filter: TrackingTaskFilter,
-): Promise<TrackingPage<TrackingTask>> {
+): Promise<TrackingPage<TrackingTaskOption>> {
   const conditions: string[] = [];
   const values: string[] = [];
   conditions.push('t.released_at IS NOT NULL');
@@ -281,16 +280,15 @@ export async function listTrackingTaskOptions(
     conditions.push(taskKeywordFilter);
     values.push(keyword, keyword, keyword, keyword);
   }
-  const page = await readTrackingPage<TrackingTaskRow>(
+  return readTrackingPage<RowDataPacket & TrackingTaskOption>(
     db,
     filter,
-    taskColumns,
-    taskFrom,
+    't.id, t.task_no AS taskNo, t.task_type AS taskType, t.product_name AS productName, t.status',
+    filter.keyword ? taskFrom : 'production_task t',
     conditions,
     values,
     't.created_at DESC, t.id DESC',
   );
-  return { ...page, items: page.items.map(mapTask) };
 }
 
 interface ReportSummaryRow extends RowDataPacket {
@@ -540,7 +538,7 @@ export async function readTrackingSteps(
 export async function readTrackingWorkbench(
   db: PoolConnection,
   taskId: string,
-  includeSummary = true,
+  statistics: TrackingWorkbenchStatistics,
 ): Promise<TrackingWorkbench> {
   const [[taskRow]] = await db.execute<TrackingTaskRow[]>(
     `SELECT ${taskColumns} FROM ${taskFrom} WHERE t.id = CAST(? AS UNSIGNED) AND t.released_at IS NOT NULL`,
@@ -549,6 +547,18 @@ export async function readTrackingWorkbench(
   if (!taskRow) throw trackingTaskNotFound();
   const task = mapTask(taskRow);
   const steps = await readTrackingSteps(db, taskId);
+  const workbench: TrackingWorkbench = {
+    task,
+    steps: steps.map((step) => ({
+      id: step.id,
+      enabled: step.enabled === 1,
+      stepOrder: step.step_order,
+      stepCode: step.step_code,
+      stepName: step.step_name,
+    })),
+  };
+  if (statistics === 'none') return workbench;
+
   const [current] = await db.execute<TrackingStepCountRow[]>(
     `SELECT v.task_step_id AS step_id, COUNT(*) AS card_count
      FROM production_tracking_card c JOIN production_tracking_visit v
@@ -566,28 +576,16 @@ export async function readTrackingWorkbench(
   );
   const currentCounts = new Map(current.map((row) => [row.step_id, Number(row.card_count)]));
   const completedByStep = new Map(completed.map((row) => [row.step_id, row]));
-  const workbench: TrackingWorkbench = {
-    task,
-    steps: steps.map((step) => {
-      const totals = completedByStep.get(step.id);
-      return {
-        id: step.id,
-        enabled: step.enabled === 1,
-        stepOrder: step.step_order,
-        stepCode: step.step_code,
-        stepName: step.step_name,
-        currentCardCount: currentCounts.get(step.id) ?? 0,
-        completedCardCount: Number(totals?.card_count ?? 0),
-        reportedQuantity: Number(totals?.quantity ?? 0),
-      };
-    }),
-  };
-  if (!includeSummary) return workbench;
+  for (const step of workbench.steps) {
+    const totals = completedByStep.get(step.id);
+    step.currentCardCount = currentCounts.get(step.id) ?? 0;
+    step.completedCardCount = Number(totals?.card_count ?? 0);
+    step.reportedQuantity = Number(totals?.quantity ?? 0);
+  }
+  if (statistics === 'steps') return workbench;
 
   const [[summary]] = await db.execute<TrackingSummaryRow[]>(
-    `SELECT COUNT(*) AS total_count, COALESCE(SUM(status = 'unused'), 0) AS unused_count,
-       COALESCE(SUM(status = 'in_progress'), 0) AS in_progress_count,
-       COALESCE(SUM(status = 'completed'), 0) AS completed_count,
+    `SELECT COUNT(*) AS total_count,
        COALESCE(SUM(status = 'scrapped'), 0) AS scrapped_count,
        COALESCE(SUM(status = 'voided'), 0) AS voided_count,
        (SELECT COALESCE(SUM(o.quantity), 0) FROM production_output o
@@ -603,9 +601,6 @@ export async function readTrackingWorkbench(
     ...workbench,
     summary: {
       totalCardCount: Number(summary.total_count),
-      unusedCardCount: Number(summary.unused_count),
-      inProgressCardCount: Number(summary.in_progress_count),
-      completedCardCount: Number(summary.completed_count),
       scrappedCardCount: Number(summary.scrapped_count),
       voidedCardCount: Number(summary.voided_count),
       abnormalityCount: Number(summary.abnormality_count),

@@ -567,6 +567,8 @@ const {
   refresh: refreshContext,
   taskLabel,
 } = useTrackingWorkbench(taskId, scope, {
+  statistics: 'steps',
+  includeSops: true,
   onTaskMissing(id) {
     if (id === restoredTaskId) setTask(null);
   },
@@ -597,7 +599,9 @@ const selectableSteps = computed(
   () =>
     context.value?.steps.filter(
       (step) =>
-        step.enabled || step.currentCardCount > 0 || step.id === currentCard.value?.currentStepId,
+        step.enabled ||
+        (step.currentCardCount ?? 0) > 0 ||
+        step.id === currentCard.value?.currentStepId,
     ) ?? [],
 );
 const selectedStep = computed(() => selectableSteps.value.find((step) => step.id === stepId.value));

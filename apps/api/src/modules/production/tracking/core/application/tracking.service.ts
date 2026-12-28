@@ -19,7 +19,8 @@ import {
   type ProductionReport,
   type StepReportSummary,
   type TrackingScanResult,
-  type TrackingTask,
+  type TrackingTaskOption,
+  type TrackingWorkbenchStatistics,
 } from '../domain/tracking.js';
 import {
   TrackingRepository,
@@ -81,23 +82,23 @@ export class TrackingService {
     return this.repository.getCard(cardId);
   }
 
-  listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTask>> {
+  listTaskOptions(filter: TrackingTaskFilter): Promise<TrackingPage<TrackingTaskOption>> {
     return this.repository.listTaskOptions(filter);
   }
 
-  async getWorkbench(taskId: string, includeSummary: boolean | undefined, canViewSops: boolean) {
-    const workbench = await this.repository.getWorkbench(taskId, includeSummary);
+  async getWorkbench(
+    taskId: string,
+    statistics: TrackingWorkbenchStatistics,
+    includeSops: boolean,
+  ) {
+    const workbench = await this.repository.getWorkbench(taskId, statistics);
     const idsByStep =
-      canViewSops && workbench.steps.length
+      includeSops && workbench.steps.length
         ? await this.repository.getWorkbenchSopIds(taskId)
         : new Map<string, string[]>();
     const ids = [...idsByStep.values()].flat();
-    const files = ids.length ? await this.attachments.getManyTechnicalFiles(ids) : [];
-    const byId = new Map(
-      files
-        .filter((file) => file.fileType === 'sop' && file.status === 1)
-        .map(({ id, originalName }) => [id, { id, originalName }]),
-    );
+    const files = ids.length ? await this.attachments.getTechnicalFileNames(ids, 'sop', true) : [];
+    const byId = new Map(files.map((file) => [file.id, file]));
     return {
       ...workbench,
       steps: workbench.steps.map((step) => ({

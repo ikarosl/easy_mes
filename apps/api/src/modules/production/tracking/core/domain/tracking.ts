@@ -24,6 +24,8 @@ export const trackingCompletionKinds = ['reported', 'scrapped'] as const;
 export type TrackingCompletionKind = (typeof trackingCompletionKinds)[number];
 export const trackingTaskScopes = ['all', 'active', 'auxiliary'] as const;
 export type TrackingTaskScope = (typeof trackingTaskScopes)[number];
+export const trackingWorkbenchStatistics = ['none', 'steps', 'all'] as const;
+export type TrackingWorkbenchStatistics = (typeof trackingWorkbenchStatistics)[number];
 
 export interface TrackingPersonnelSnapshot {
   personnelId: string;
@@ -40,6 +42,11 @@ export interface TrackingTask extends WorkOrderProductSnapshot {
   status: TaskStatus;
   plannedQuantity: number;
 }
+
+export type TrackingTaskOption = Pick<
+  TrackingTask,
+  'id' | 'taskNo' | 'taskType' | 'productName' | 'status'
+>;
 
 export interface TrackingCard extends WorkOrderProductSnapshot, TrackingPersonnelSnapshot {
   id: string;
@@ -241,16 +248,13 @@ export interface TrackingStep {
   stepOrder: number;
   stepCode: string;
   stepName: string;
-  currentCardCount: number;
-  completedCardCount: number;
-  reportedQuantity: number;
+  currentCardCount?: number;
+  completedCardCount?: number;
+  reportedQuantity?: number;
 }
 
 export interface TrackingWorkbenchSummary {
   totalCardCount: number;
-  unusedCardCount: number;
-  inProgressCardCount: number;
-  completedCardCount: number;
   scrappedCardCount: number;
   voidedCardCount: number;
   abnormalityCount: number;

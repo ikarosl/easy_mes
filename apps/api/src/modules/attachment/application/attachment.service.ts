@@ -51,8 +51,12 @@ export class AttachmentService {
   }
 
   /** 仅供业务记录展示原始文件名，下载仍需检查文件状态和权限。 */
-  getTechnicalFileNames(ids: string[], fileType: TechnicalFileType): Promise<TechnicalFileName[]> {
-    return this.files.getDisplayNames([...new Set(ids)], fileType);
+  getTechnicalFileNames(
+    ids: string[],
+    fileType: TechnicalFileType,
+    enabledOnly = false,
+  ): Promise<TechnicalFileName[]> {
+    return this.files.getDisplayNames([...new Set(ids)], fileType, enabledOnly);
   }
 
   requireAvailable(ids: string[], fileType: TechnicalFileType): Promise<TechnicalFileListItem[]> {

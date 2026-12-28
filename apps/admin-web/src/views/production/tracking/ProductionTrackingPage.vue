@@ -237,7 +237,7 @@
               ><span
                 >已完成 <strong>{{ step.completedCardCount }}</strong> 盘</span
               ><span
-                >报工 <strong>{{ trackingQuantity(step.reportedQuantity) }}</strong></span
+                >报工 <strong>{{ trackingQuantity(step.reportedQuantity ?? null) }}</strong></span
               >
             </div>
           </button>
@@ -638,7 +638,7 @@ const {
   error: contextError,
   refresh: refreshContext,
   taskLabel,
-} = useTrackingWorkbench(taskId, scope, { includeSummary: true });
+} = useTrackingWorkbench(taskId, scope, { statistics: 'all' });
 const cardTable = useTemplateRef<{ clearSelection: () => void }>('cardTable');
 const selectedCards = shallowRef<TrackingCardItem[]>([]);
 const labelCards = shallowRef<Pick<TrackingCardItem, 'id' | 'cardNo'>[]>();
