@@ -647,6 +647,7 @@ const scanResult = ref('');
 const scanInput = useTemplateRef<{ focus: () => void }>('scanInput');
 const composing = ref(false);
 const currentCard = shallowRef<TrackingCard>();
+let appliedCardChange: typeof lastTrackingChange.value;
 const pendingArrival = shallowRef<PendingArrival>();
 let lastScanRequest: ScanRequest | undefined;
 const currentRead = useLatestReadRequest(() => undefined);
@@ -774,6 +775,12 @@ function refreshSetup(): void {
   void refreshContext();
   void reports.refresh();
   void refreshCurrent();
+}
+function notifyCardChange(card: TrackingCard, retried: boolean): void {
+  const change = { taskId: card.taskId, cardId: card.id };
+  // 只跳过本窗口已回填的这次通知。重试可能取回首次提交的旧结果，仍要核对当前盘。
+  appliedCardChange = retried ? undefined : change;
+  lastTrackingChange.value = change;
 }
 const cardReadOnlyReason = computed(() => {
   const card = currentCard.value;
@@ -934,9 +941,9 @@ async function scan(code?: string): Promise<void> {
 }
 async function recoverScan(): Promise<void> {
   const payload = lastScanRequest;
-  if (active.value && payload) acceptScan(await retryScan(), payload);
+  if (active.value && payload) acceptScan(await retryScan(), payload, true);
 }
-function acceptScan(result: ScanResult | undefined, payload: ScanRequest): void {
+function acceptScan(result: ScanResult | undefined, payload: ScanRequest, retried = false): void {
   if (!result) {
     if (!scanUnknown.value && !scanConflict.value && scanFailure.value) {
       clearCard();
@@ -970,8 +977,7 @@ function acceptScan(result: ScanResult | undefined, payload: ScanRequest): void 
   if (payload.scanMode === 'tray') {
     scanResult.value = `${payload.cardNo} · ${result.card.cardNo}　${scanResult.value}`;
   }
-  if (!result.duplicate)
-    lastTrackingChange.value = { taskId: payload.taskId, cardId: result.card.id };
+  if (!result.duplicate) notifyCardChange(result.card, retried);
   if (active.value) void nextTick(() => scanInput.value?.focus());
 }
 function openPreviousStep(): void {
@@ -1000,7 +1006,7 @@ function refreshScan(): void {
   refreshSetup();
 }
 
-function acceptCreated(card: TrackingCard | undefined): void {
+function acceptCreated(card: TrackingCard | undefined, retried = false): void {
   if (!card) return;
   currentRead.invalidate();
   pendingArrival.value = undefined;
@@ -1018,7 +1024,7 @@ function acceptCreated(card: TrackingCard | undefined): void {
       });
     else ElMessage.success(printNotice.value);
   }
-  lastTrackingChange.value = { taskId: card.taskId, cardId: card.id };
+  notifyCardChange(card, retried);
 }
 async function createOne(print: boolean): Promise<void> {
   if (
@@ -1041,7 +1047,7 @@ async function createOne(print: boolean): Promise<void> {
   );
 }
 async function recoverCreate(): Promise<void> {
-  acceptCreated(await retryCreate());
+  acceptCreated(await retryCreate(), true);
 }
 async function discardCreate(): Promise<void> {
   if (await confirmDiscardCreate(false)) resetCreate();
@@ -1069,7 +1075,7 @@ async function refreshCurrent(): Promise<boolean> {
   }
 }
 
-function acceptVisit(card: TrackingCard | undefined): void {
+function acceptVisit(card: TrackingCard | undefined, retried = false): void {
   if (!card || card.id !== currentCard.value?.id || !scope.isCurrent()) return;
   currentRead.invalidate();
   currentCard.value = card;
@@ -1081,7 +1087,7 @@ function acceptVisit(card: TrackingCard | undefined): void {
   } else if (visit?.operatorId && visit.operatorCode && visit.operatorName) {
     rememberOperator({ id: visit.operatorId, code: visit.operatorCode, name: visit.operatorName });
   }
-  lastTrackingChange.value = { taskId: card.taskId, cardId: card.id };
+  notifyCardChange(card, retried);
 }
 async function saveCurrentVisit(operatorId?: string): Promise<void> {
   const card = currentCard.value;
@@ -1110,7 +1116,7 @@ async function saveCurrentVisit(operatorId?: string): Promise<void> {
   if (visitRejectionCode.value === 'PERSONNEL_UNAVAILABLE') void refreshRecentOperators();
 }
 async function recoverVisit(): Promise<void> {
-  if (active.value && canOperate.value) acceptVisit(await retryVisit());
+  if (active.value && canOperate.value) acceptVisit(await retryVisit(), true);
 }
 async function refreshVisit(): Promise<void> {
   if (refreshingVisit.value || savingVisit.value) return;
@@ -1181,6 +1187,7 @@ watch(lastTrackingChange, (change) => {
   if (change && change.taskId === taskId.value) {
     void refreshContext();
     void reports.refresh();
+    if (change === appliedCardChange) return;
     if (currentCard.value && (!change.cardId || change.cardId === currentCard.value.id)) {
       if (active.value) void refreshCurrent();
       else reloadCurrent = true;
